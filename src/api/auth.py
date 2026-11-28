@@ -25,7 +25,7 @@ from src.clinic.config import clinic_mode_enabled
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import password_check, is_safe_url
 from src.services import audit, login_lock
-from src.services.session_policy import clinic_wants_json
+from src.services.session_policy import clinic_session_policy_matches, clinic_wants_json
 from src.utils.localization import format_file_size, format_number, translate, api_error, request_language, default_language, LazyTranslation
 from src.auth.sso import (
     init_sso_client,
@@ -241,9 +241,7 @@ def _dummy_password_check(password):
 
 def clinic_session_matches(policy):
     return (session.get('_user_id') == current_user.get_id()
-            and session.get('clinic_security_version') == policy.security_version
-            and session.get('clinic_provider') == 'local'
-            and policy.login_policy in identity.LOCAL_POLICIES)
+            and clinic_session_policy_matches(policy))
 
 
 def clinic_recent_auth(policy):

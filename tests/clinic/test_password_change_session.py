@@ -78,6 +78,20 @@ def test_old_remember_cookie_cannot_sign_in_after_password_change(legacy_client,
     assert old_browser.get_cookie('remember_token') is None
 
 
+def test_disabling_an_account_ends_its_browser_session():
+    uid = user(password_hash=identity.hash_password(PASSWORD))
+    client = app.test_client()
+    assert login(client).status_code == 302
+    with app.app_context():
+        identity.set_status(uid, 'disabled')
+
+    response = client.get('/account')
+    assert response.location == '/login'
+    assert 'Bitte melde dich erneut an.' in client.get(response.location).get_data(as_text=True)
+    with client.session_transaction() as state:
+        assert '_user_id' not in state
+
+
 @pytest.mark.parametrize('field,value', [
     ('clinic_provider', None), ('clinic_security_version', None),
     ('clinic_provider', 'unknown'), ('clinic_security_version', -1),
