@@ -1362,6 +1362,7 @@ const BODY_PROPS = {
     pool: { type: String, default: null },
     openMode: { type: String, default: '' },
     openAudioEdits: { type: Boolean, default: false },
+    shouldReviewOnClose: { type: Function, default: () => true },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1397,8 +1398,8 @@ export const CorrectionBody = {
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             onSessionEnd: (navigate) => {
-                // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
-                if (navigate) return;
+                // Lease release has already queued the proposals. The host can defer review during navigation.
+                if (navigate && !props.shouldReviewOnClose()) return;
                 return new Promise((resolve) => {
                     finishSessionReview = resolve;
                     sessionReviewOpen.value = true;
@@ -2300,6 +2301,7 @@ export const CorrectionView = {
     emits: ['close'],
     template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
+        :should-review-on-close="shouldReviewOnClose"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
