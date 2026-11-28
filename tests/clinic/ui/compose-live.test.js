@@ -240,6 +240,51 @@ describe('phrases', () => {
     });
 });
 
+describe('restore', () => {
+    const cursor = { session_id: 's1', after_sequence: 1 };
+    const event = (sequence, event_id) => ({ sequence, event_id, generation: 1, text: 'Text ' + sequence,
+        phrase_id: 'p' + sequence, audio_url: '/original-' + sequence });
+
+    it('does not publish a partial recovery, then retries from the beginning and retains the stop checkpoint', async () => {
+        let broken = true;
+        const client = fakeClient(baseRoutes({
+            'POST /dictations/d1/resume': (_path, { body }) => body.cursor
+                ? (broken ? ok(position({ sequence: 2, next_cursor: cursor }))
+                    : ok(position({ sequence: 2, read_only: true, events: [event(2, 'second')], next_cursor: null })))
+                : ok(position({ sequence: 2, events: [event(1, 'first')], next_cursor: cursor })),
+        }));
+        const c = make(client);
+        expect((await c.restore()).phase).toBe('reconnecting');
+        expect(c.getState().session.phrases).toEqual([]);
+        expect(c.getState().actions.map((action) => action.id)).toEqual(['reconnect']);
+        broken = false;
+        const state = await c.reconnect();
+        expect(client.command).not.toHaveBeenCalled();
+        expect(state.phase).toBe('paused');
+        expect(state.session.phrases.map((p) => [p.text, p.audioUrl])).toEqual([
+            ['Text 1', '/original-1'], ['Text 2', '/original-2'],
+        ]);
+        await c.stop();
+        expect(client.command.mock.calls[0][0]).toMatchObject({ expected_revision: 3, payload: { last_sequence: 2 } });
+    });
+
+    it('does not allow start or concurrent recovery, and ignores a response after dispose', async () => {
+        let finish;
+        const pending = new Promise((resolve) => { finish = resolve; });
+        const client = fakeClient(baseRoutes({ 'POST /dictations/d1/resume': () => pending }));
+        const c = make(client);
+        const restoring = c.restore();
+        await c.restore();
+        await c.reconnect();
+        await c.start();
+        expect(client.request).toHaveBeenCalledTimes(1);
+        expect(client.command).not.toHaveBeenCalled();
+        c.dispose();
+        finish(ok(position({ sequence: 1, events: [event(1, 'first')] })));
+        expect((await restoring).session.phrases).toEqual([]);
+    });
+});
+
 describe('reconnect', () => {
     it('resumes from the durable checkpoint, adopts server phrases and returns to live', async () => {
         let phraseOk = false;
@@ -290,7 +335,8 @@ describe('reconnect', () => {
 describe('stop', () => {
     it('sends stop_live_session with generation and the durable checkpoint', async () => {
         const client = fakeClient(baseRoutes());
-        const c = await live(client);
+        const onStopConfirmed = vi.fn();
+        const c = await live(client, { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         const cmd = client.calls.filter((x) => x.kind === 'command').at(-1);
@@ -301,6 +347,8 @@ describe('stop', () => {
         expect(cmd.body.expected_revision).toBeGreaterThan(0);
         expect(state.phase).toBe('stopped');
         expect(state.actions.map((a) => a.id)).toEqual(['start']);
+        await c.stop();
+        expect(onStopConfirmed.mock.calls).toEqual([[{ dictationId: 'd1', sessionId: 's1' }]]);
     });
 
     it('stops from the paused state with the current positive revision', async () => {
@@ -316,22 +364,41 @@ describe('stop', () => {
 
     it('refuses to stop while a phrase cannot be saved', async () => {
         const client = fakeClient(baseRoutes({ 'POST /sessions/s1/phrases': fail('validation', 400) }));
-        const c = await live(client);
+        const onStopConfirmed = vi.fn();
+        const c = await live(client, { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         expect(client.calls.some((x) => x.kind === 'command' && x.body.command === 'stop_live_session')).toBe(false);
         expect(state.phase).toBe('live');
         expect(state.note).toBe('Beenden nicht möglich: Es gibt nicht gespeicherte Sätze.');
+        expect(onStopConfirmed).not.toHaveBeenCalled();
     });
 
     it('returns to the previous phase when the stop conflicts and keeps the text', async () => {
-        const c = await live(fakeClient(baseRoutes({ 'CMD stop_live_session': fail('conflict', 409) })));
+        const onStopConfirmed = vi.fn();
+        const c = await live(fakeClient(baseRoutes({ 'CMD stop_live_session': fail('conflict', 409) })), { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         expect(state.phase).toBe('live');
         expect(state.note).toBe('Beenden fehlgeschlagen. Bitte erneut versuchen.');
         expect(state.session.phrases.map((p) => p.text)).toEqual(['Guten Tag']);
         expect(state.session.phrases[0].state).toBe('server_saved');
+        expect(onStopConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('sends one stop while confirmation is pending and ignores its response after disposal', async () => {
+        let confirm;
+        const stop = new Promise((resolve) => { confirm = resolve; });
+        const onStopConfirmed = vi.fn();
+        const client = fakeClient(baseRoutes({ 'CMD stop_live_session': () => stop }));
+        const c = await live(client, { onStopConfirmed });
+        const finishing = c.stop();
+        await c.stop();
+        expect(client.calls.filter((x) => x.body?.command === 'stop_live_session')).toHaveLength(1);
+        c.dispose();
+        confirm(committed());
+        await finishing;
+        expect(onStopConfirmed).not.toHaveBeenCalled();
     });
 
     it('keeps unsaved text when a conflict blocks the stop', async () => {
