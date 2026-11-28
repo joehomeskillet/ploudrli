@@ -163,6 +163,11 @@ def _open_output(page, dictation_id):
     return page.get_by_test_id('output-view')
 
 
+def _dismiss_session_review(page):
+    dialog = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
+    dialog.get_by_role("button", name="Schliessen", exact=True).click()
+
+
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
     from src.models import AuditEvent, ProcessingJob
@@ -226,7 +231,10 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
-            edit = page.locator(".clinic-lease").get_by_role("button", name="Bearbeiten", exact=True)
+            _dismiss_session_review(page)
+            edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
+                "button", name="Bearbeiten", exact=True
+            )
             expect(edit).to_be_enabled()
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
@@ -332,6 +340,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert all(session.get(AuditEvent, key).to_dict() == value for key, value in prior_audit.items())
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
+            _dismiss_session_review(page)
             _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
