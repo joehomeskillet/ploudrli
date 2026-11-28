@@ -169,8 +169,9 @@ export const RecordingsView = {
       <p class="subtitle break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice || t.subtitle }}</p>
     </div>
     <div class="page-actions">
-      <button type="button" class="btn btn--ghost" data-testid="trash-toggle" aria-controls="crv-trash"
-              :aria-expanded="trashOpen" :disabled="trashBusy" @click="toggleTrash">Papierkorb</button>
+      <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
+              aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
+              @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"

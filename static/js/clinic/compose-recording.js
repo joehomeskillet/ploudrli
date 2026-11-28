@@ -1062,10 +1062,14 @@ export const RECORDING_TEMPLATE = `
           <template v-for="type in recordingTypes" :key="type.id">
             <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
                     :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
+                    aria-labelledby="crv-report-start" aria-describedby="crv-report-type crv-report-hint"
                     :disabled="!enabled('start') || !!m.routing" @click="c.start(type.id)"
                     style="min-height: 4.5rem; width: 100%; display: grid; gap: var(--ui-space-2); text-align: left">
-              <strong>{{ type.label }}</strong>
-              <span>{{ type.hint }}</span>
+              <span style="display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--ui-space-2)">
+                <strong id="crv-report-type">{{ type.label }}</strong>
+                <span id="crv-report-start">Aufnahme starten</span>
+              </span>
+              <span id="crv-report-hint">{{ type.hint }}</span>
             </button>
             <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
                     :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
