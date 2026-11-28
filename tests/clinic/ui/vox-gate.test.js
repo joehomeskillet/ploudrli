@@ -111,11 +111,9 @@ describe('clinic recorder take snapshot', () => {
         expect(preview.size).toBeLessThan(source.size);
         const uploadOptions = { useSpeechRecognition: false, clientUploadId: 'vox-draft' };
         await recorder.uploadRecordedAudio({ title: 'Zweite Aufnahme', ...uploadOptions });
-        const [file, title, { id, retry, ...options }] = upload.mock.calls[0];
+        const [file, title, options] = upload.mock.calls[0];
         expect(title).toBe('Zweite Aufnahme');
-        expect(options).toEqual(uploadOptions);
-        expect(id).toEqual(expect.any(String));
-        expect(retry).toBe(false);
+        expect(options).toEqual({ ...uploadOptions, id: expect.any(String), retry: false });
         expect(file.name).toBe('aufnahme.wav');
         expect(file.type).toBe('audio/wav');
         expect(await file.arrayBuffer()).toEqual(await preview.arrayBuffer());

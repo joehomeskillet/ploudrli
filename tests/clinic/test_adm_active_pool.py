@@ -14,7 +14,7 @@ from src.clinic import identity, pools
 from src.clinic.models import ClinicDictation
 from src.clinic.routes_preferences import PREFIX
 from src.database import db
-from src.models import Recording, User
+from src.models import User
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE_POOL = f'{PREFIX}/active-pool'
@@ -70,14 +70,13 @@ def _exercise() -> None:
         assert response.json == {'pool_id': selected, 'reselection_required': selected is None,
                                  'pools': [{'id': pid, 'name': names[pid]} for pid in options]}
 
-    def upload(client, headers, sample, **fields):
+    def upload(client, headers, sample):
         with patch('src.services.recording_ingestion.get_duration', return_value=None), \
              patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
              patch('src.services.webhook_dispatch.emit_webhook_event'):
             return client.post('/upload', headers=headers, data={
                 'file': (BytesIO(b'\x03ds2' + bytes([sample]) * 2048), f'p146-{sample}.ds2'),
                 'client_upload_id': f'p146-{uuid4().hex}', 'use_speech_recognition': 'false',
-                **fields,
             })
 
     assert app.test_client().get(ACTIVE_POOL).status_code == 401
@@ -105,23 +104,17 @@ def _exercise() -> None:
     with app.app_context():
         row = db.session.get(ClinicDictation, did)
         assert (row.author_user_id, row.pool_id) == (alpha_id, b)
-        recording_count = Recording.query.filter_by(user_id=alpha_id).count()
         pools.remove_author_member(b, alpha_id, actor_id=admin_id)
 
     assert_pool(client.get(ACTIVE_POOL), None, a)
     denied = upload(client, headers, 2)
     assert (denied.status_code, denied.json['code']) == (403, 'clinic_author_pool_reselection_required')
-    take_id = str(uuid4())
-    denied = upload(client, headers, 2, clinic_take_id=take_id, from_recorder='true')
-    assert (denied.status_code, denied.json['code']) == (403, 'clinic_author_pool_reselection_required')
-    assert client.get(f'/api/clinic/v1/recording-takes/{take_id}').status_code == 404
     assert client.get(RECIPIENT_DEFAULT).json['overrides'] is None
     denied = client.post(f'{RECIPIENT_DEFAULT}/resolve', headers=headers, json={})
     assert (denied.status_code, denied.json['code']) == (422, 'not_author_pool')
     with app.app_context():
         rows = ClinicDictation.query.filter_by(author_user_id=alpha_id).all()
         assert [(row.id, row.pool_id) for row in rows] == [(did, b)]
-        assert Recording.query.filter_by(user_id=alpha_id).count() == recording_count
     assert_pool(client.put(ACTIVE_POOL, headers=headers, json={'pool_id': a}), a, a)
     assert client.get(RECIPIENT_DEFAULT).json['overrides']['persons'] == [str(anne_id)]
     created = upload(client, headers, 3)

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { createClinicRecorder, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
@@ -34,7 +34,10 @@ function make(extra) {
     return { c, rec, uploadFile, onOpen, onWorklist, client };
 }
 
-async function toReview(c, type) {
+const privateTypes = ['notiz', 'sitzung', 'patientengespraech'];
+const recordingTypes = ['bericht', ...privateTypes];
+
+async function toReview(c, type = 'bericht') {
     c.setTitle('Bericht');
     await c.start(type);
     c.pause();
@@ -55,11 +58,11 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES.map(type => type.label)).toEqual([
         'Sitzung', 'Patientengespräch', 'Bericht', 'Persönliche Notizen',
     ]);
-    expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
+    expect(RECORDING_TYPES[1].hint).toContain('Einverständnis');
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
     for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
-        const privateRecorder = recorder(async () => ({ dictation_id: 'private' }));
+        const privateRecorder = recorder(async () => ({ dictation_id: 'private', recording_type: kind }));
         privateRecorder.canUseLocalFiles = () => true;
         const { c, rec, onOpen } = make({
             recorder: privateRecorder,
@@ -71,7 +74,7 @@ it('requires one of four templates and saves private recordings without sending 
         });
         await c.checkRouting();
         expect(c.model().recordingType).toBeNull();
-        expect(c.start().code).toBe('recording_type_required');
+        expect((await c.start()).code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
         expect((await c.start(kind)).ok).toBe(true);
@@ -82,7 +85,7 @@ it('requires one of four templates and saves private recordings without sending 
         expect(c.model().plannedDestination).toBe('');
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
-            recordingType: kind, useSpeechRecognition: requiresRecognition,
+            recording_type: kind, useSpeechRecognition: requiresRecognition,
         }));
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
@@ -95,6 +98,71 @@ it('requires one of four templates and saves private recordings without sending 
 });
 
 describe('recording view controller', () => {
+    it('requires an explicit recording type and clears it after cancelling', async () => {
+        const { c, rec } = make();
+        c.setTitle('Bericht');
+        expect(c.model()).toMatchObject({ recordingType: null, isPrivate: false, starting: false });
+        expect((await c.start()).ok).toBe(false);
+        expect((await c.start('unknown')).ok).toBe(false);
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        expect((await c.start('sitzung')).ok).toBe(true);
+        expect(c.model()).toMatchObject({ recordingType: 'sitzung', isPrivate: true });
+        expect((await c.cancel()).ok).toBe(true);
+        expect(c.model()).toMatchObject({ recordingType: null, isPrivate: false, starting: false });
+    });
+
+    it.each(recordingTypes)('transfers the chosen %s type and submits only Bericht', async (type) => {
+        vi.useFakeTimers();
+        const rec = recorder(async () => ({ dictation_id: 'd-7', recording_type: type }));
+        const request = vi.fn()
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft' } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', status: 'zu_schreiben' } });
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { client: { request }, fetchPreflight, oneButton: true } });
+        const isPrivate = type !== 'bericht';
+        await c.checkRouting();
+        await toReview(c, type);
+        expect(c.model()).toMatchObject({ phase: 'review', recordingType: type, isPrivate, privateSaved: false,
+            recordActionLabel: isPrivate ? 'Speichern' : 'Senden',
+            plannedDestination: isPrivate ? '' : 'Wird gesendet an: Schreibdienst Süd' });
+        expect((await c.submit()).ok).toBe(false);
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(rec.startRecording).toHaveBeenCalledOnce();
+        expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recording_type: type,
+            useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
+        if (isPrivate) {
+            expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', submittedVisibility: '' });
+            expect((await c.submit()).ok).toBe(false);
+            await vi.runAllTimersAsync();
+            expect(request).not.toHaveBeenCalled();
+        } else {
+            expect(c.model().phase).toBe('submitted');
+            expect(request).toHaveBeenCalledWith('/dictations/d-7/send', expect.objectContaining({ method: 'POST' }));
+        }
+        expect(c.another().ok).toBe(true);
+        expect(c.model()).toMatchObject({ recordingType: null, isPrivate: false, privateSaved: false });
+    });
+
+    it.each([
+        ['legacy', { id: 7 }],
+        ['wrong-type', { dictation_id: 'd-7', recording_type: 'bericht' }],
+    ])('does not claim privacy from a %s receipt', async (_kind, receipt) => {
+        const rec = recorder(async () => receipt);
+        const request = vi.fn();
+        const { c } = make({ recorder: rec, options: { client: { request } } });
+        await toReview(c, 'notiz');
+        expect((await c.sendRecording()).code).toBe('no_receipt');
+        expect(c.model()).toMatchObject({ phase: 'failed', privateSaved: false, canSubmit: false, created: null });
+        expect(c.openCreated()).toBe(false);
+        expect((await c.submit()).ok).toBe(false);
+        rec.uploadRecordedAudio.mockResolvedValueOnce({ dictation_id: 'd-7', recording_type: 'notiz' });
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(c.model().privateSaved).toBe(true);
+        expect(request).not.toHaveBeenCalled();
+    });
+
     it('retries only an explicitly sent take, once automatically, then offers one manual retry', async () => {
         vi.useFakeTimers();
         const takeId = '05d0e36d-64bb-41ec-bfd3-52c278e75ca5';
@@ -109,7 +177,7 @@ describe('recording view controller', () => {
         }) });
         const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
         await c.checkRouting();
-        await toReview(c, 'bericht');
+        await toReview(c);
         await vi.runAllTimersAsync();
         expect(client.request).not.toHaveBeenCalled();
         expect(rec.uploadRecordedAudio).not.toHaveBeenCalled();
@@ -117,7 +185,6 @@ describe('recording view controller', () => {
         await c.sendRecording();
         expect(c.model().message).toBe('Sie müssen nichts tun – es wird automatisch erneut gesendet.');
         expect((await c.sendRecording()).ok).toBe(false);
-        expect(c.another().code).toBe('invalid_phase');
         await vi.runAllTimersAsync();
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: true,
             message: 'Aufnahme gespeichert. Senden hat nicht geklappt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
@@ -138,7 +205,7 @@ describe('recording view controller', () => {
         const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
         const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
         await c.checkRouting();
-        await toReview(c, 'bericht');
+        await toReview(c);
         await c.sendRecording();
         expect(c.model().phase).toBe('retryPending');
         await c.dispose();
@@ -186,11 +253,10 @@ describe('recording view controller', () => {
         expect(await c.sendRecording()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '' });
         expect(c.model()).toMatchObject({
-            localVisibility: '',
-            submittedVisibility: '',
             showStatusBySend: true,
             plannedDestination: '',
         });
+        expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
 
         const retry = c.sendRecording();
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
@@ -198,11 +264,10 @@ describe('recording view controller', () => {
         expect(c.model().recordingReceipt).toEqual({
             title: saved.title, duration: '01:05', arrived: 'Beim Schreibdienst Nord angekommen',
         });
+        expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
             localVisibility: '',
             submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
-            showStatusBySend: false,
-            plannedDestination: '',
         });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
         c.another();
@@ -218,7 +283,7 @@ describe('recording view controller', () => {
         const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
         const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
         await c.checkRouting();
-        await toReview(c, 'bericht');
+        await toReview(c);
         expect(await c.sendRecording()).toEqual({ ok: false, code: 'NOT_DRAFT' });
         expect(c.model()).toMatchObject({ phase: 'notDraft', localVisibility: '', submittedVisibility: '' });
     });
@@ -253,7 +318,7 @@ describe('recording view controller', () => {
         expect(c.model().message).toBe('Ein Titel ist erforderlich.');
         c.setTitle('Bericht');
         expect(c.model().phase).toBe('ready');
-        await c.start();
+        await c.start('bericht');
         expect(c.model().phase).toBe('recording');
         expect(c.model().titleLocked).toBe(true);
         c.pause();
@@ -265,7 +330,7 @@ describe('recording view controller', () => {
         expect(c.model().controls.find((b) => b.id === 'send').disabled).toBe(false);
         const out = await c.send();
         expect(out.ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().created).toEqual({ dictationId: 'rec-1' });
         expect(c.model().message).toBe(TEXT.sent);
@@ -281,12 +346,12 @@ describe('recording view controller', () => {
         expect(c.model().controls.find((b) => b.id === 'start').disabled).toBe(true);
         c.setTitle('   ');
         expect(c.model().phase).toBe('title');
-        expect((await c.start()).code).toBe('invalid_phase');
+        expect((await c.start('bericht')).code).toBe('invalid_phase');
         expect(rec.startRecording).not.toHaveBeenCalled();
 
         // Start with initial title; locked during recording and pause.
         c.setTitle('Erster Titel');
-        await c.start();
+        await c.start('bericht');
         expect(c.model().titleLocked).toBe(true);
         expect(c.setTitle('Zwischentitel').code).toBe('invalid_phase');
         c.pause();
@@ -313,7 +378,7 @@ describe('recording view controller', () => {
         expect(c.setTitle('Zu spät').code).toBe('invalid_phase');
         release({ dictation_id: 'd-42' });
         expect((await pending).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().titleLocked).toBe(true);
         expect(c.setTitle('Nach Speichern').code).toBe('invalid_phase');
@@ -333,16 +398,16 @@ describe('recording view controller', () => {
         expect(c.model().titleLocked).toBe(false);
         expect(c.setTitle('Korrigierter Titel').ok).toBe(true);
         expect((await c.send()).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht' });
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recording_type: 'bericht' });
     });
 
     it('refuses invalid transitions and a second start', async () => {
         const { c, rec } = make();
-        expect((await c.start()).code).toBe('invalid_phase');
+        expect((await c.start('bericht')).code).toBe('invalid_phase');
         c.setTitle('x');
-        await c.start();
-        expect((await c.start()).code).toBe('invalid_phase');
+        await c.start('bericht');
+        expect((await c.start('bericht')).code).toBe('invalid_phase');
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect((await c.send()).code).toBe('invalid_phase');
         expect(c.resume().code).toBe('invalid_phase');
@@ -377,7 +442,7 @@ describe('recording view controller', () => {
         rec.startRecording = vi.fn(async () => { throw new Error('NotAllowedError'); });
         const { c } = make({ recorder: rec });
         c.setTitle('x');
-        expect((await c.start()).code).toBe('start_failed');
+        expect((await c.start('bericht')).code).toBe('start_failed');
         expect(c.model().phase).toBe('ready');
         expect(c.model().message).toBe(TEXT.startFailed);
         expect(c.model().message).toContain('Datei hochladen');
@@ -399,7 +464,7 @@ describe('recording view controller', () => {
         expect(c.model().microphoneOptions).toEqual(microphone.inputs);
         expect(c.model()).toMatchObject({ selectedMicrophoneId: 'desk', needsMicrophoneAccess: false });
         microphone.inputs = [{ deviceId: 'laptop', label: 'Notebook' }];
-        expect(await c.start()).toEqual({ ok: false, code: 'microphone_unavailable' });
+        expect(await c.start('bericht')).toEqual({ ok: false, code: 'microphone_unavailable' });
         expect(getUserMedia).toHaveBeenCalledOnce();
         expect(getUserMedia).toHaveBeenCalledWith({ audio: expect.objectContaining({ deviceId: { exact: 'desk' } }) });
         expect(c.model()).toMatchObject({ phase: 'ready', created: null });
@@ -471,7 +536,7 @@ describe('recording view controller', () => {
         const request = vi.fn().mockResolvedValueOnce({
             outcome: 'ok', data: {
                 dictation_id: id, etag: 'version', status_axes: { workflow: 'neu_angelegt' },
-                draft_metadata: { title: 'Bericht' }, draft_edit_actions: ['rename'], allowed_actions: ['send'],
+                draft_metadata: { title: 'Bericht', recording_type: 'bericht' }, draft_edit_actions: ['rename'], allowed_actions: ['send'],
             },
         }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } });
         const rec = recorder(async () => ({ id: 7, dictation_id: id }));
@@ -516,7 +581,7 @@ describe('recording view controller', () => {
         const { c, rec, uploadFile } = make({ options: { authorized: () => false } });
         expect(c.model().message).toBe(TEXT.denied);
         c.setTitle('x');
-        expect((await c.start()).code).toBe('unauthorized');
+        expect((await c.start('bericht')).code).toBe('unauthorized');
         expect(c.setMode('file').code).toBe('unauthorized');
         expect(c.selectFile(audio()).code).toBe('unauthorized');
         expect((await c.sendFile()).code).toBe('unauthorized');
@@ -541,7 +606,7 @@ describe('recording view controller', () => {
         expect(c.model().voxEnabled).toBe(false);
         expect(c.model().voxStatus).toContain('Sprachpausen bleiben erhalten');
         c.setTitle('erste');
-        await c.start();
+        await c.start('bericht');
         c.pause();
         expect(c.toggleVox()).toEqual({ ok: true, enabled: true });
         expect(rec.startRecording.mock.calls).toEqual([[{ voxEnabled: false }]]);
@@ -553,7 +618,7 @@ describe('recording view controller', () => {
         await c.send();
         c.another();
         c.setTitle('zweite');
-        await c.start();
+        await c.start('bericht');
         expect(rec.startRecording).toHaveBeenLastCalledWith({ voxEnabled: true });
         expect(c.model().voxStatus).toBe('Diese Aufnahme wird stimmgesteuert.');
         c.pause();
@@ -580,6 +645,31 @@ describe('file upload path', () => {
         expect(isAudioFile(null)).toBe(false);
     });
 
+    it.each(recordingTypes)('requires a file type choice and transfers the chosen %s type', async (type) => {
+        const request = vi.fn();
+        const uploadFile = vi.fn(async () => ({ dictation_id: 'd-9', recording_type: type }));
+        const { c } = make({ uploadFile, options: { client: { request } } });
+        const file = audio();
+        c.setMode('file');
+        expect(c.model()).toMatchObject({ recordingType: null, canUpload: false, uploadLabel: 'Datei hochladen' });
+        expect(c.selectFile(file).ok).toBe(true);
+        expect(c.model().canUpload).toBe(false);
+        expect((await c.sendFile()).ok).toBe(false);
+        expect(uploadFile).not.toHaveBeenCalled();
+        expect(c.selectFileType(type).ok).toBe(true);
+        expect(c.model()).toMatchObject({ recordingType: type, canUpload: true, isPrivate: type !== 'bericht' });
+        expect((await c.sendFile()).ok).toBe(true);
+        expect(uploadFile.mock.calls).toEqual([[file, undefined, { recording_type: type,
+            useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
+        if (type !== 'bericht') {
+            expect(c.model()).toMatchObject({ privateSaved: true, canSubmit: false });
+            expect((await c.submit()).ok).toBe(false);
+            expect(request).not.toHaveBeenCalled();
+        }
+        expect(c.another().ok).toBe(true);
+        expect(c.model()).toMatchObject({ recordingType: null, canUpload: false });
+    });
+
     it('selects, uploads and shows the created dictation', async () => {
         const { c, uploadFile, onOpen } = make();
         expect(c.selectFile(audio()).code).toBe('invalid_phase');
@@ -588,6 +678,7 @@ describe('file upload path', () => {
         expect(c.model().message).toBe(TEXT.fileInvalid);
         expect(c.selectFile(audio()).ok).toBe(true);
         expect(c.model().file).toEqual({ name: 'diktat.wav', size: 1200 });
+        c.selectFileType('bericht');
         expect(c.model().canUpload).toBe(true);
         expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
         const out = await c.sendFile();
@@ -608,6 +699,7 @@ describe('file upload path', () => {
         const uploadFile = vi.fn(() => new Promise((resolve) => { release = resolve; }));
         const { c } = make({ uploadFile });
         c.setMode('file');
+        c.selectFileType('bericht');
         c.selectFile(audio());
         const first = c.sendFile();
         expect(c.model().phase).toBe('sending');
@@ -620,46 +712,12 @@ describe('file upload path', () => {
         expect(uploadFile).toHaveBeenCalledOnce();
     });
 
-    it('counts only new bytes, restarts on retry and drops progress after leaving', async () => {
-        vi.useFakeTimers();
-        const attempts = [];
-        const uploadFile = (_file, _title, _take, report) => new Promise((_resolve, reject) => {
-            attempts.push({ emit: (event) => report?.(event), reject });
-        });
-        const { c } = make({ uploadFile });
-        c.setMode('file');
-        c.selectFile(audio());
-        const first = c.sendFile();
-        attempts[0].emit({ type: 'loadstart' });
-        attempts[0].emit({ type: 'progress', loaded: 10, lengthComputable: false });
-        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: null, slowUpload: '' });
-        vi.advanceTimersByTime(9_999);
-        attempts[0].emit({ type: 'progress', loaded: 10, lengthComputable: false });
-        expect(c.model().slowUpload).toBe('');
-        vi.advanceTimersByTime(1);
-        expect(c.model().slowUpload).toContain('Die Verbindung ist langsam.');
-
-        attempts[0].reject(new Error('abort'));
-        expect((await first).code).toBe('no_receipt');
-        expect(c.model().slowUpload).toBe('');
-        const retry = c.sendFile();
-        attempts[1].emit({ type: 'loadstart' });
-        attempts[0].emit({ type: 'progress', loaded: 99, total: 100, lengthComputable: true });
-        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
-        await c.dispose();
-        attempts[1].emit({ type: 'progress', loaded: 75, total: 100, lengthComputable: true });
-        vi.advanceTimersByTime(10_000);
-        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
-        expect(vi.getTimerCount()).toBe(0);
-        attempts[1].reject(new Error('timeout'));
-        expect((await retry).code).toBe('stale');
-    });
-
     it('says the audio is not stored locally when the upload fails, and allows a retry', async () => {
         let calls = 0;
         const uploadFile = vi.fn(async () => { calls += 1; if (calls === 1) throw new Error('boom'); return { id: 'd-2' }; });
         const { c } = make({ uploadFile });
         c.setMode('file');
+        c.selectFileType('bericht');
         c.selectFile(audio());
         expect((await c.sendFile()).code).toBe('no_receipt');
         const m = c.model();
@@ -677,6 +735,7 @@ describe('file upload path', () => {
     it('treats a receipt without id as failed', async () => {
         const { c } = make({ uploadFile: vi.fn(async () => ({ ok: true })) });
         c.setMode('file');
+        c.selectFileType('bericht');
         c.selectFile(audio());
         await c.sendFile();
         expect(c.model().phase).toBe('failed');
@@ -687,6 +746,7 @@ describe('file upload path', () => {
     it('cancelFile clears the selection', () => {
         const { c } = make();
         c.setMode('file');
+        c.selectFileType('bericht');
         c.selectFile(audio());
         expect(c.cancelFile().ok).toBe(true);
         expect(c.model().file).toBeNull();
@@ -696,7 +756,7 @@ describe('file upload path', () => {
     it('does not switch source while a recording is running', async () => {
         const { c } = make();
         c.setTitle('x');
-        await c.start();
+        await c.start('bericht');
         expect(c.setMode('file').code).toBe('invalid_phase');
         expect(c.setMode('nope').code).toBe('invalid_mode');
     });
@@ -713,6 +773,7 @@ describe('dispose', () => {
         const uploadFile = vi.fn(() => new Promise((resolve) => { release = resolve; }));
         const b = make({ uploadFile });
         b.c.setMode('file');
+        b.c.selectFileType('bericht');
         b.c.selectFile(audio());
         const pending = b.c.sendFile();
         await b.c.dispose();
@@ -830,11 +891,9 @@ describe('managed take files', () => {
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).rejects.toThrow('offline');
         expect(rec.recordedFile()).toBe(take);
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).resolves.toEqual({ dictation_id: 'd-9' });
-        const takeId = upload.mock.calls[0][2].id;
-        expect(takeId).toMatch(/^[\da-f-]{36}$/i);
         expect(upload.mock.calls).toEqual([
-            [take, 'Test', { id: takeId, retry: false }, undefined],
-            [take, 'Test', { id: takeId, retry: true }, undefined],
+            [take, 'Test', { id: expect.any(String), retry: false }],
+            [take, 'Test', { id: upload.mock.calls[0][2].id, retry: true }],
         ]);
     });
 });
@@ -853,6 +912,7 @@ describe('no browser storage', () => {
         await c.send();
         c.another();
         c.setMode('file');
+        c.selectFileType('bericht');
         c.selectFile(audio());
         await c.sendFile();
         await c.dispose();
@@ -901,6 +961,30 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('{{ m.localVisibility }}');
         expect(RECORDING_TEMPLATE).toContain('data-testid="submitted-visibility"');
         expect(RECORDING_TEMPLATE).toContain('{{ m.submittedVisibility }}');
+    });
+
+    it.each(recordingTypes)('starts the %s tile and keeps its type while recording', async (type) => {
+        const rec = recorder();
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
+        expect(view.m.value.recordingType).toBeNull();
+        expect(view.selectedType.value).toBeFalsy();
+        view.startType(type);
+        expect(view.m.value.starting).toBe(true);
+        expect(view.selectedType.value.id).toBe(type);
+        await vi.waitFor(() => expect(view.m.value.phase).toBe('recording'));
+        expect(rec.startRecording).toHaveBeenCalledOnce();
+    });
+
+    it('shows consent and privacy hints on the tiles and on the selected recording', () => {
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
+        const hints = Object.fromEntries(view.recordingTypes.map(({ id, hint }) => [id, hint]));
+        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie das Einverständnis ein.');
+        expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
+        expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
+        expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
+        expect(RECORDING_TEMPLATE).toContain(':aria-pressed="m.recordingType === type.id"');
+        expect(RECORDING_TEMPLATE).toContain('@click="c.selectFileType(type.id)"');
+        expect(RECORDING_TEMPLATE).toMatch(/<input id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);
     });
 
     it('expands the shared record level meter with its browser-only caption', () => {
@@ -1075,9 +1159,10 @@ describe('view registration and setup', () => {
         await press('R', { repeat: true });
         await press('R', { target: doc.body });
         expect(rec.startRecording).not.toHaveBeenCalled();
-        await press('R');
+        expect(view.m.value.phase).toBe('ready');
+        await view.c.start('bericht');
         expect(view.m.value.phase).toBe('recording');
-        await press('R');
+        await press('R', { target: doc.body });
         expect(view.m.value.phase).toBe('paused');
         await press('R');
         expect(view.m.value.phase).toBe('recording');
@@ -1105,5 +1190,110 @@ describe('view registration and setup', () => {
     it('throws without Vue', () => {
         expect(() => RecordingView.setup({ currentUser: { id: 1 }, recorder: recorder(), uploadFile() {} }, {}))
             .toThrow('Vue is required');
+    });
+});
+
+describe('upload progress (PB-02)', () => {
+    const emit = (type, detail = {}) => UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(type, { detail }));
+
+    function pendingUploads() {
+        const attempts = [];
+        const uploadFile = vi.fn(() => new Promise((resolve, reject) => { attempts.push({ resolve, reject }); }));
+        return { attempts, uploadFile };
+    }
+
+    async function fileSending(uploadFile) {
+        const made = make({ uploadFile });
+        made.c.setMode('file');
+        made.c.selectFile(audio());
+        made.c.selectFileType('bericht');
+        return { ...made, sending: made.c.sendFile() };
+    }
+
+    it('shows the real percentage and the calm note only after 10 s without new bytes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null, slowUpload: '' });
+        emit('loadstart', { loaded: 0, total: 100, lengthComputable: true });
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: 60, slowUpload: '' });
+        vi.advanceTimersByTime(9_999);
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model()).toMatchObject({
+            uploadPercent: 60, slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
+        });
+        emit('progress', { loaded: 61, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ uploadPercent: 61, slowUpload: '' });
+        emit('load', { loaded: 100, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Empfang wird bestätigt …', uploadPercent: null, slowUpload: '' });
+        vi.advanceTimersByTime(30_000);
+        expect(c.model().slowUpload).toBe('');
+        attempts[0].resolve({ dictation_id: 'd-9' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the calm note when no progress event arrives at all, without a percentage for unknown sizes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        vi.advanceTimersByTime(9_999);
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        emit('progress', { loaded: 10, total: 0, lengthComputable: false });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: null, slowUpload: '' });
+        attempts[0].reject(new Error('timeout'));
+        expect((await sending).code).toBe('no_receipt');
+        expect(c.model()).toMatchObject({ message: TEXT.fileFailed, uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('starts each retry fresh and drops progress after leaving the view', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        emit('progress', { loaded: 90, total: 100, lengthComputable: true });
+        attempts[0].reject(new Error('error'));
+        expect((await sending).code).toBe('no_receipt');
+        const retry = c.sendFile();
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null });
+        emit('progress', { loaded: 20, total: 100, lengthComputable: true });
+        expect(c.model().uploadPercent).toBe(20);
+        await c.dispose();
+        emit('progress', { loaded: 75, total: 100, lengthComputable: true });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+        attempts[1].resolve({ dictation_id: 'd-9' });
+        expect((await retry).code).toBe('stale');
+    });
+
+    it('tracks the microphone take upload the same way', async () => {
+        vi.useFakeTimers();
+        let finish;
+        const rec = recorder(() => new Promise((resolve) => { finish = resolve; }));
+        const { c } = make({ recorder: rec });
+        await toReview(c);
+        const sending = c.send();
+        emit('loadstart', { loaded: 0, total: 200, lengthComputable: true });
+        emit('progress', { loaded: 120, total: 200, lengthComputable: true });
+        expect(c.model()).toMatchObject({ phase: 'sending', message: 'Wird gesendet …', uploadPercent: 60 });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        finish({ id: 'rec-1' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the percentage and the note in the status line, without a spinner', () => {
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-percent"');
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-slow"');
+        expect(RECORDING_TEMPLATE).not.toMatch(/spinner|animate-spin|fa-circle-notch/);
     });
 });

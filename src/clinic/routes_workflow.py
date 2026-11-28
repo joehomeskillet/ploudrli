@@ -541,10 +541,7 @@ def create_blueprint(
         original = web_ingest.find_take(current_user.id, str(take_id))
         if original is None:
             abort(404)
-        try:
-            return jsonify(web_ingest.take_receipt(original, str(take_id)))
-        except web_ingest.TakeUploadError:
-            abort(404)
+        return jsonify(web_ingest.take_receipt(original, str(take_id)))
 
     @bp.post(f'{PATH}/send')
     def send(dictation_id: UUID):

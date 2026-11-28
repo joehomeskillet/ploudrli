@@ -981,18 +981,21 @@ def ingest(
     from src.api.recordings import (
         USE_ASR_ENDPOINT, _ingest_join_part, chunking_service, get_storage_service,
     )
-    from src.clinic import recording_type, web_ingest
+    from src.clinic import web_ingest
     from src.clinic.config import clinic_mode_enabled
 
     filepath = None
     try:
         clinic_mode = clinic_mode_enabled()
         requested_type = None
-        if clinic_mode and processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
-            requested_type = form.get('recording_type')
-            if (not isinstance(requested_type, str) or requested_type not in recording_type.SPEAKER_RANGES
-                    or (hasattr(form, 'getlist') and len(form.getlist('recording_type')) != 1)):
-                return jsonify(error='Ungültige Aufnahmeart.', code='invalid_recording_type'), 400
+        if clinic_mode:
+            from src.clinic import recording_type
+
+            if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
+                requested_type = form.get('recording_type')
+                if (not isinstance(requested_type, str) or requested_type not in recording_type.SPEAKER_RANGES
+                        or (hasattr(form, 'getlist') and len(form.getlist('recording_type')) != 1)):
+                    return jsonify(error='Ungültige Aufnahmeart.', code='invalid_recording_type'), 400
 
         from src.services.recording_source import coerce_source
         file = coerce_source(uploaded_file=uploaded_file, source=source)
@@ -1095,7 +1098,7 @@ def ingest(
         file_hash = duplicate.file_hash
         duplicate_warning = duplicate.duplicate_warning
 
-        if duplicate.existing and reuse_duplicate and not take_id:
+        if duplicate.existing and reuse_duplicate:
             return handle_duplicate_replay(
                 duplicate.existing,
                 owner=owner,
@@ -1430,22 +1433,25 @@ def ingest(
             if not file_hash:
                 raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
             web_ingest.lock_take(owner.id, take_id)
-            existing = web_ingest.find_take(owner.id, take_id)
+            existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
             if existing is not None:
                 _discard_staging(filepath)
-                return jsonify(web_ingest.take_receipt(existing, take_id, file_hash=file_hash,
-                                                       requested_type=requested_type)), 200
+                return jsonify(web_ingest.take_receipt(
+                    existing, take_id, file_hash=file_hash, requested_type=requested_type)), 200
 
-        take_type = requested_type or recording_type.REPORT
-        recognize_take = take_id is not None and web_ingest.speech_recognition_requested(form, take_type)
+        recognize_take = False
 
         def finalize_take(recording):
-            web_ingest.register_upload(owner=owner, recording=recording, storage=storage, form=form,
-                                       now=now, meeting_date=meeting_date, processing_source=processing_source,
-                                       requested_type=requested_type, take_id=take_id)
+            nonlocal recognize_take
+            registered = web_ingest.register_upload(
+                owner=owner, recording=recording, storage=storage, form=form, now=now,
+                meeting_date=meeting_date, processing_source=processing_source,
+                requested_type=requested_type, take_id=take_id)
+            stored_type = registered.recording_type
+            recognize_take = web_ingest.speech_recognition_requested(form, stored_type)
             if recognize_take:
-                params = {**resolved_params, **recording_type.transcription_params(take_type)}
-                web_ingest.queue_take(recording, params, conversion_deferred=conversion_deferred,
+                resolved_params.update(recording_type.transcription_params(stored_type))
+                web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
                                       extracted_audio_limit_mb=extracted_audio_limit_mb)
 
         private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
