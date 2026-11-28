@@ -204,7 +204,7 @@
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
-                                        <button v-if="!clinicServerRecovery" class="button !min-h-12" type="button"
+                                        <button v-if="!clinicServerRecovery && (!clinicRecorderTake || clinicRecorderCanSend)" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly(true) : finalizeRecoveredSession(true)">Senden</button>
                                     </div>

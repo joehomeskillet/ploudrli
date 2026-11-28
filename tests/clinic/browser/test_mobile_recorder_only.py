@@ -108,6 +108,31 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
 
 
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_private_recording_can_resume_without_forwarding(browser, app_base, role_states, size):
+    with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
+                                    args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
+        with capture_browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+            page = context.new_page()
+            page.goto(app_base + "/#/neu")
+            page.get_by_test_id("rec-start-notiz").click()
+            pause = page.get_by_test_id("rec-pause")
+            expect(pause).to_be_visible()
+            page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
+            pause.click()
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            row = page.get_by_role("listitem").filter(has_text="Aufnahme auf diesem Gerät")
+            expect(row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
+            row.get_by_role("button", name="Weiter aufnehmen").click()
+            expect(pause).to_be_visible()
+            page.get_by_test_id("rec-stop").click()
+            page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
+            expect(page.get_by_text("Aufnahme gespeichert.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("submit-draft")).to_have_count(0)
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+
+
 @pytest.mark.parametrize("size", ("1440x900", "1280x720", "820x1180"))
 def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
     width, height = support.RECORDER_VIEWPORTS[size]
