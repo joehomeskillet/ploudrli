@@ -106,6 +106,14 @@ describe('statistics query', () => {
         expect(params.get('time_basis')).toBe('completed');
     });
 
+    it('sends the selected report, processing basis and both role filters', () => {
+        const built = buildStatisticsQuery({ report: 'turnaround', timeBasis: 'processing', authorId: '4', typistId: '9' });
+        expect(Object.fromEntries(new URLSearchParams(built.query))).toEqual({
+            report: 'turnaround', time_basis: 'processing', author_user_id: '4', typist_user_id: '9',
+        });
+        expect(buildStatisticsQuery({ typistId: '2147483648' }).error).toMatch(/Benutzer-ID/);
+    });
+
     it('refuses invalid input before any request', () => {
         expect(buildStatisticsQuery({ from: '2026-02-30' }).error).toMatch(/JJJJ-MM-TT/);
         expect(buildStatisticsQuery({ from: '2026-05-02', to: '2026-05-01' }).error).toMatch(/Enddatum/);
@@ -130,6 +138,36 @@ describe('statistics rendering from the real aggregate shape', () => {
         expect(row.total).toBe('Nicht erhoben');
         expect(row.average).toBe('Nicht erhoben');
         expect(row.known).toBe(0);
+    });
+
+    it('loads the deletion report and displays unavailable rather than counts of other records', async () => {
+        const client = fakeClient(() => ok({
+            ...AGGREGATE, report: 'deletions', buckets: [], deleted_count: null, deletion_coverage: 'unavailable',
+        }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        ctrl.state.form.report = 'deletions';
+        await ctrl.load();
+        expect(client.request).toHaveBeenCalledWith(STATISTICS_PATH + '?time_basis=created&report=deletions');
+        expect(ctrl.state.status).toBe('ready');
+        expect(ctrl.state.view.deletionStatus).toBe('nicht verfügbar');
+        expect(ACTIVITY_TEMPLATE).toContain('Löschungen: {{ state.view.deletionStatus }}');
+    });
+
+    it('distinguishes zero missed deadlines, missing turnaround samples and partial usage coverage', () => {
+        const deadlines = buildStatisticsView({
+            ...AGGREGATE, report: 'deadlines', buckets: [{ ...AGGREGATE.buckets[0], missed_deadlines: 0, known_deadline_count: 2 }],
+        });
+        expect(deadlines.rows[0].metrics).toEqual(['0', '2']);
+        const turnaround = buildStatisticsView({
+            ...AGGREGATE, report: 'turnaround', buckets: [{ ...AGGREGATE.buckets[0], turnaround: {
+                processing: { sample_count: 2, median_seconds: 5.5, average_seconds: 5.5 },
+                acceptance: { sample_count: 0, median_seconds: null, average_seconds: null },
+                completion: { sample_count: 0, median_seconds: null, average_seconds: null },
+            } }],
+        });
+        expect(turnaround.rows[0].metrics.slice(0, 6)).toEqual(['2', '5.5', '5.5', '0', 'Nicht erhoben', 'Nicht erhoben']);
+        const usage = buildStatisticsView({ ...AGGREGATE, report: 'app_usage', app_usage: { coverage: 'partial', count: 0 } });
+        expect(usage.usage).toMatchObject({ label: 'Teilweise erhoben', count: null });
     });
 
     it('rejects a malformed body', () => {
