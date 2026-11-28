@@ -374,6 +374,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         audio = editor.locator('audio')
         # Opening the Schreibplatz as an authorized user acquires the editing lease.
         expect(editor.locator('[data-action=release]')).to_be_visible()
+        expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()

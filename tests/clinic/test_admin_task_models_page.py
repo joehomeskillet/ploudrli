@@ -15,12 +15,24 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": width, "height": height})
     page.goto(base + "/admin")
+    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
+    toggle.wait_for(state="attached")
+
+    def open_navigation():
+        if toggle.is_visible() and toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
+
+    open_navigation()
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
     link = nav.get_by_role("link", name="Modellwahl", exact=True)
     expect(link).to_have_count(1)
     link.focus()
     link.press("Enter")
+    # Selecting a section closes the phone navigation.
+    open_navigation()
     expect(link).to_have_attribute("aria-current", "page")
+    if toggle.is_visible():
+        toggle.click()
     expect(page).to_have_url(base + "/admin#/system/modelle")
     panel = page.get_by_role("region", name="Modellwahl", exact=True)
     expect(panel.get_by_role("heading", name="Transkription")).to_be_visible()
