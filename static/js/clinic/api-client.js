@@ -192,9 +192,10 @@ export function createClinicApiClient() {
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
         const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
-        const recordingChange = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
+        const trashChange = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
         const finish = (response) => {
-            if ((unsafe && response.outcome === 'ok' && (dictationRequest || url === PARITY_COMMANDS || recordingChange))
+            if ((unsafe && response.outcome === 'ok'
+                    && (dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/') || trashChange))
                 || (sending && ['network', 'UNKNOWN'].includes(response.outcome))) markDictationChanged();
             return response;
         };
@@ -262,9 +263,6 @@ export function createClinicApiClient() {
             if (url === ROOT + '/offline-web/capability' && response.outcome === 'ok') {
                 const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
                 if (expiresAt) response.grantExpiresAt = Number(expiresAt);
-            }
-            if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {
-                markDictationChanged();
             }
             return finish(response);
         } finally {

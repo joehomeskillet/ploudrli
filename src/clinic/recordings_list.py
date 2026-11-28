@@ -186,8 +186,7 @@ def list_recordings(
         moment, source = sort_time(dictation, entry.recording)
         row_status = entry.row["status"]
         attention = None
-        if (pending_first and dictation.recording_type == recording_type.REPORT
-                and dictation.author_user_id == subject.user_id):
+        if pending_first and dictation.is_report and dictation.author_user_id == subject.user_id:
             if row_status == workflow.DRAFT:
                 attention = "unsent"
                 unsent_count += 1
@@ -254,6 +253,8 @@ def list_recordings(
         })
         if attention:
             items[-1]["send_attention"] = attention
+        if not dictation.is_report:
+            items[-1]["recording_type"] = dictation.recording_type
         if assignees[dictation_id] is not None:
             items[-1]["assignee"] = assignees[dictation_id]
         if outcomes[dictation_id] == "completed":

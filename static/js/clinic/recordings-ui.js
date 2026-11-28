@@ -37,7 +37,7 @@ export const TEXT = Object.freeze({
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     searchLabel: 'Aufnahmen durchsuchen',
     searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
-    periodAny: 'Alle Zeiten',
+    periodAny: 'Gesamter Zeitraum',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
@@ -212,6 +212,7 @@ function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
     const act = (step) => ({ label: 'Sie sind dran: ' + step, needsAction: true });
+    if (item.recording_type && item.recording_type !== 'bericht') return wait('Privat gespeichert');
     const writer = (step) => {
         if (item.lease_holder) {
             return mine(item.lease_holder) ? act(step) : wait('In Bearbeitung durch ' + (nameOf(item.lease_holder) || 'eine andere Person'));
@@ -276,6 +277,12 @@ export function toViewRow(item, userId) {
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
     else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
+    const processingDetail = !preparing && item.text_created !== true ? ({
+        QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
+        PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
+        FAILED: 'Transkription fehlgeschlagen',
+    })[processingState] : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
@@ -308,6 +315,7 @@ export function toViewRow(item, userId) {
         needsAction: next.needsAction,
         sendAttention,
         processing,
+        processingDetail,
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),
         caseDisplay: item.case_display || '',
