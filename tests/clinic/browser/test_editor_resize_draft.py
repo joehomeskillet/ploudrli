@@ -169,17 +169,22 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.unroute(path)
         page.evaluate("history.back()")
         review = page.get_by_test_id("session-vocabulary-review")
+        expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+        expect(text).to_have_count(0)
+        expect(review).to_have_count(0)
+        assert [body["text"] for body in writes] == [DRAFT, DRAFT]
+
+        _open_editor(page, expected_text=DRAFT, worklist=True)
+        page.get_by_role("button", name="Bearbeitung beenden", exact=True).click()
         expect(review).to_be_visible()
         page.set_viewport_size(viewport)
         _expect_suspended(page)
         page.set_viewport_size({**viewport, "width": 768})
         expect(review).to_be_visible()
         page.get_by_test_id("session-review-close").click()
-        expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
-        expect(text).to_have_count(0)
-        assert [body["text"] for body in writes] == [DRAFT, DRAFT]
-
-        _open_editor(page, expected_text=DRAFT, worklist=True)
+        expect(review).to_have_count(0)
+        page.get_by_role("button", name="Bearbeiten", exact=True).click()
+        expect(text).to_be_editable()
         text.fill("Dieser Entwurf bleibt in dieser Sitzung.")
         page.set_viewport_size(viewport)
         page.get_by_role("link", name="Zur Aufnahme").click()

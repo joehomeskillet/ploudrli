@@ -143,7 +143,7 @@ def resolve_request_token():
     same row. Returns (APIToken or None, via_query).
     """
     env = request.environ
-    if '_speakr_api_token' not in env and _is_public_route():
+    if '_speakr_api_token' not in env and _ignores_request_token():
         env['_speakr_api_token'] = (None, False)
     if '_speakr_api_token' not in env:
         header_value = extract_token_from_request(headers_only=True)
@@ -345,10 +345,16 @@ def public_route(f):
     return f
 
 
-def _is_public_route():
+def session_only_route(f):
+    """Skip token resolution for a view that requires its own session check."""
+    f._session_only_route = True
+    return f
+
+
+def _ignores_request_token():
     from flask import current_app
     view = current_app.view_functions.get(request.endpoint) if request.endpoint else None
-    return bool(getattr(view, '_public_route', False))
+    return getattr(view, '_public_route', False) or getattr(view, '_session_only_route', False)
 
 
 def require_scope(*scopes):
