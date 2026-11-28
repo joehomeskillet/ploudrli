@@ -47,7 +47,6 @@ export const RecordingsView = {
         if (!V) throw new Error('Vue is required to mount the recordings view');
         const scroller = V.ref(null);
         const root = V.ref(null);
-        const filtersOpen = V.ref(true);
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -121,7 +120,7 @@ export const RecordingsView = {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
             return row && { dictator: row.author, pool: row.poolText };
         }
-        return { c, rowContext, recordingLabel, scroller, root, onScroll, filtersOpen, t: TEXT, periods: PERIODS };
+        return { c, rowContext, recordingLabel, scroller, root, onScroll, t: TEXT, periods: PERIODS };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
@@ -134,11 +133,6 @@ export const RecordingsView = {
     <div class="page-actions">
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"
-              :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i>{{ t.roleFilters }}
-        <span v-if="c.activeFilterCount()" class="count-pill"><span class="cl-sr-only">{{ t.activeFilters }}: </span>{{ c.activeFilterCount() }}</span>
-      </button>
     </div>
   </div>
   <!-- Filter card (prototype record-toolbar). The server filters by author, pool, status and period; the search runs over the loaded rows. -->
@@ -162,7 +156,7 @@ export const RecordingsView = {
         <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
       </select>
     </div>
-    <div id="crv-role-filters" class="record-role-filters" :data-collapsed="!filtersOpen">
+    <div id="crv-role-filters" class="record-role-filters">
       <label style="position: relative"><span>{{ t.poolId }}</span>
         <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
@@ -213,8 +207,6 @@ export const RecordingsView = {
       <p>{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
       <button v-if="c.hasFilters() || c.hasQuery()" type="button" class="primary !min-h-12" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
-    <!-- One responsive list for desktop and phone: the grid of .recording-row changes at the prototype breakpoints.
-         The former copies (table "hidden md:table" and cards) are gone; the role cells keep their data-cell markers. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
       <section v-for="g in c.groups()" :key="'d:' + g.day" class="date-group" :aria-label="g.caption ? g.title + ', ' + g.caption : g.title">
         <div class="date-heading">

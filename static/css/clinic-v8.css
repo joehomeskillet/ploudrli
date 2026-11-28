@@ -768,10 +768,6 @@
 }
 .v8-ui .clinic-correction-view .head-actions:has(.dictation-chrome) { order: -1; display: block; margin: 0; }
 .v8-ui [data-testid="clinic-dictation-mount"] .clinic-review-view .head-actions > [data-testid="close"] { display: none; }
-@media (max-width: 700px) {
-  .v8-ui .dictation-chrome { flex-direction: column; align-items: flex-start; gap: .25rem; }
-  .v8-ui .dictation-chrome .record-tabs { width: 100%; }
-}
 .v8-ui .record-tabs button{border:0;background:none;color:var(--v8-muted);border-bottom:3px solid transparent;padding:16px 10px 13px;font-weight:650;font-size:12px;min-height:48px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-tabs button.active{color:var(--v8-text);border-color:#3f7168}
 .v8-ui .recording-content{padding:27px 30px;min-height:290px}
@@ -814,32 +810,7 @@
 .v8-ui .record-detail-grid{grid-template-columns:minmax(0,1fr) 260px}
 .v8-ui .recording-content{padding:22px}
 .v8-ui .record-player{gap:15px}}
-@media(max-width:700px){.v8-ui .recordings-head{align-items:flex-start;flex-wrap:wrap;gap:13px;margin-bottom:19px}
-.v8-ui .recordings-head .page-actions{gap:8px}
-.v8-ui .recording-row{grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px;padding:14px;min-height:97px}
-.v8-ui .record-icon{grid-column:1;grid-row:1 / span 2}
-.v8-ui .record-text{grid-column:2 / 4;grid-row:1}
-.v8-ui .record-time{grid-column:2;grid-row:2;align-self:end;font-size:11px}
-.v8-ui .recording-row .status{grid-column:2;grid-row:2;margin-left:44px;font-size:9px;padding:3px 6px;align-self:end}
-.v8-ui .record-duration{grid-column:3;grid-row:2;font-size:11px;align-self:end}
-.v8-ui .record-chevron{display:none}
-.v8-ui .record-source{display:none}
-.v8-ui .record-title{font-size:12px}
-.v8-ui .record-subtitle{font-size:10px}
-.v8-ui .record-detail-grid{grid-template-columns:minmax(0,1fr)}
-.v8-ui .record-metadata{width:100%}
-.v8-ui .record-detail-heading h1{font-size:24px}
-.v8-ui .record-detail-heading{display:block}
-.v8-ui .record-detail-heading>.status{margin-top:12px}
-.v8-ui .player-demo{display:none}
-.v8-ui .record-backbar{margin-bottom:18px}
-.v8-ui .record-stepper span{display:none}
-.v8-ui .record-tabs{padding:0 9px;gap:0}
-.v8-ui .record-tabs button{font-size:11px;padding-left:10px;padding-right:10px}
-.v8-ui .recording-content{padding:20px}
-.v8-ui .transcript-paragraph{gap:12px}
-.v8-ui .transcript-paragraph p{font-size:13px}
-.v8-ui .record-footer{font-size:9px}
+@media(max-width:700px){
 .v8-ui .topbar{padding:10px 14px;gap:8px;flex-wrap:wrap;align-content:center}
 .v8-ui .topnav{order:5;width:100%;margin:5px 0 0;height:39px;gap:7px}
 .v8-ui .topnav a{flex:1;justify-content:center;min-height:37px;font-size:12px}
@@ -850,25 +821,8 @@
 .v8-ui .content{padding:20px 14px}
 .v8-ui .hline h1{font-size:27px}
 .v8-ui .subtitle{font-size:12px}
-.v8-ui .record-list-meta{align-items:center;gap:5px;margin-top:14px}
-.v8-ui .record-order{gap:0}
-.v8-ui .sort-label{display:none}
-.v8-ui .sort-select{font-size:10px;min-height:34px;padding-left:8px;padding-right:25px}
-.v8-ui .record-list-meta p{font-size:10px}
-.v8-ui .record-toolbar{padding:10px;gap:8px}
-.v8-ui .record-toolbar .record-select{font-size:11px;flex-basis:calc(50% - 8px);min-width:0}
-.v8-ui .record-toolbar .record-select:last-child{flex-basis:100%}
-.v8-ui .record-search{min-width:100%}
-.v8-ui .date-heading{gap:8px}
-.v8-ui .date-heading .date-caption{font-size:10px}
-.v8-ui .group-count{margin-left:auto;font-size:9px}
-.v8-ui .date-heading h2{font-size:12px}
-.v8-ui .date-group{margin-bottom:18px}
-.v8-ui .record-footer{flex-wrap:wrap;gap:5px}
 .v8-ui .step-btn{min-width:40px;min-height:40px}
-.v8-ui .record-empty{padding:45px 20px}
-.v8-ui .record-empty h2{font-size:18px}
-.v8-ui .record-empty p{font-size:12px}}
+}
 @media(prefers-reduced-motion:reduce){:where(.v8-ui) :where(.v8-page *,.v8-chrome *){transition:none!important;scroll-behavior:auto!important}}
 .v8-ui .record-role-filters{display:flex;align-items:flex-end;gap:12px;margin:12px 1px 0;flex-wrap:wrap}
 .v8-ui .record-role-filters>label{display:flex;flex-direction:column;gap:5px;min-width:220px;max-width:345px;flex:1}
@@ -908,17 +862,6 @@
 .v8-ui .pool-dialog-hint{font-size:10px;color:var(--v8-muted);margin-top:9px}
 .v8-ui .pool-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:25px}
 .v8-ui .pool-dialog-actions button{min-height:40px}
-@media(max-width:700px){.v8-ui .recording-row{min-height:128px}
-.v8-ui .record-role-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.v8-ui .record-role-filters>label{min-width:0;max-width:none}
-.v8-ui .record-role-filters input{width:100%;min-width:0}
-.v8-ui .record-role-filters .page-actions{grid-column:1 / -1}
-.v8-ui .record-roles{font-size:10px;gap:2px;margin-top:6px;flex-direction:column}
-.v8-ui .record-role{column-gap:4px}
-.v8-ui .record-subtitle{font-size:9px}
-.v8-ui .record-role-label{white-space:normal}
-.v8-ui .pool-dialog{padding:21px}
-.v8-ui .pool-dialog h2{font-size:19px}}
 .v8-ui .v6-admin{position:relative;flex:none}
 .v8-ui .v6-admin summary{cursor:pointer;list-style:none;padding:8px 11px;border:1px solid #b2c7c55b;border-radius:8px;background:#31575a;font-size:12px;font-weight:650;white-space:nowrap}
 .v8-ui .v6-admin summary::-webkit-details-marker{display:none}
@@ -1083,7 +1026,6 @@
 .v8-ui :is(.clinic-jobs-panel,.clinic-dictation-protection) [role=status]:empty{padding:0;border:0;margin:0}
 .v8-ui .clinic-jobs-panel .table-wrap:focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
 
-.v8-ui .clinic-admin-pools-view .cap-phone-label{display:none}
 .v8-ui .clinic-admin-pools-view .cap-list :is(td, .tag){white-space:normal;overflow-wrap:anywhere}
 .v8-ui .clinic-admin-pools-view .cap-list .tag.wait{background:var(--bg-warn-light);color:var(--text-warn-strong)}
 .v8-ui .clinic-admin-pools-view .cap-list .tag.dot::before{flex:none}
@@ -1092,22 +1034,3 @@
 .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v8-ui .clinic-admin-pools-view button.danger{color:var(--text-danger-strong)}
 .v8-ui .clinic-admin-pools-view :is(button, a, input, #cap-detail-title):focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
-
-@media(max-width:767px){
-  .v8-ui .clinic-admin-pools-view .cap-list{overflow:visible}
-  .v8-ui .clinic-admin-pools-view .cap-list :is(table, tbody, td){display:block;min-width:0;max-width:none}
-  .v8-ui .clinic-admin-pools-view .cap-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .v8-ui .clinic-admin-pools-view .cap-list tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-2);padding:var(--sp-3);font-size:14px}
-  .v8-ui .clinic-admin-pools-view .cap-list tbody tr + tr{border-top:1px solid var(--v8-line-2)}
-  .v8-ui .clinic-admin-pools-view .cap-list td{padding:0;border:0}
-  .v8-ui .clinic-admin-pools-view .cap-list :is(.cap-identity,.cap-members){grid-column:1/-1}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-action{justify-self:end}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-desktop-label{display:none}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-phone-label{display:inline}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-members .cap-phone-label{color:var(--v8-text-2)}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-open{width:auto;height:auto;padding-inline:var(--sp-2);gap:var(--sp-1);background:var(--v8-s1);border-color:var(--line);color:var(--v8-text)}
-  .v8-ui .clinic-admin-pools-view.v8-admin-page :is(button, .button, .field input, .inline-label){min-width:48px;min-height:48px}
-  .v8-ui .clinic-admin-pools-view .filterbar input{min-height:48px!important}
-  .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:minmax(0,1fr)}
-  .v8-ui .clinic-admin-pools-view #cap-detail-title{overflow-wrap:anywhere}
-}
