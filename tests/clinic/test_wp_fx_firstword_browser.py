@@ -49,7 +49,7 @@ def test_playback_highlights_both_lines(firstword_scene):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
-            page.set_viewport_size({"width": 390, "height": 844})
+            page.set_viewport_size({"width": 1280, "height": 720})
             view = open_editor(page, did)
             field = view.get_by_test_id("text")
             expect(field).to_have_value("Anamnese beginnt\nTherapie folgt")

@@ -38,9 +38,9 @@ def _contrast(text, background):
 
 
 @pytest.mark.parametrize("path,role", [
-    ("/", "admin"), ("/account", "admin"), ("/admin", "admin"),
+    ("/", "admin"), ("/account", "admin"), ("/admin", "admin"), ("/", "author"),
 ])
-@pytest.mark.parametrize("size", ["1440x900", "390x844"])
+@pytest.mark.parametrize("size", ["1440x900", "1280x720"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
     width, height = support.VIEWPORTS[size]
@@ -62,47 +62,57 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), animations="disabled")
 
-        details = page.get_by_test_id("clinic-pages-menu")
-        trigger = details.locator("summary")
-        menu = details.locator(".v6-menu")
-        link = menu.get_by_role("link", name="Neue Aufnahme")
-        trigger.focus()
-        trigger.press("Enter")
-        page.keyboard.press("Tab")
-        expect(link).to_be_focused()
-        _contrast(link, menu)
-        _contrast(menu.get_by_role("heading").first, menu)
-        link.hover()
-        _contrast(link, link)
-        page.screenshot(path=str(support.OUT_DIR / f"{stem}_pages.png"), animations="disabled")
-        page.keyboard.press("Escape")
-        expect(menu).to_be_hidden()
-        expect(trigger).to_be_focused()
-
-        trigger.click()
-        expect(menu).to_be_visible()
-        page.mouse.click(5, height // 2)
-        expect(menu).to_be_hidden()
+        # LY-01: no management trigger and no Wi-Fi indicator in the header; flat light header.
+        expect(root.get_by_test_id("clinic-pages-menu").locator("summary")).to_have_count(0)
+        assert page.locator("details.v6-admin").count() == 0
+        assert page.locator("[data-clinic-connection], .fa-wifi").count() == 0
+        if path == "/":
+            header = page.locator("header.topbar").first
+            _contrast(header.locator(".topnav button").first, header)
 
         avatar = root.locator("[data-user-menu-toggle]")
-        avatar.click()
         account = root.locator("[data-user-menu-dropdown]")
+        pages = account.get_by_test_id("clinic-pages-menu")
+        status = account.get_by_role("menuitem", name="Verbindungsstatus / Entwürfe")
+        # Keyboard: Enter opens the profile, Tab reaches the first entry, Escape closes and returns focus.
+        avatar.focus()
+        avatar.press("Enter")
         expect(account).to_be_visible()
-        if size == "1440x900":
-            bounds = avatar.bounding_box()
-            menu_bounds = account.bounding_box()
-            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        page.keyboard.press("Tab")
+        expect(account.locator("[data-notifications-toggle]")).to_be_focused()
+        expect(status).to_be_visible()
+        expect(status).to_have_attribute("href", "/#/offline")
+        link = pages.get_by_role("menuitem", name="Neue Aufnahme")
+        _contrast(status.locator("span"), account)
+        _contrast(account.locator(".v8-group").first, account)
+        link.hover()
+        _contrast(link, link)
+        if role == "admin":
+            assert pages.locator("a[data-clinic-admin-link]").count() == 8
+        page.screenshot(path=str(support.OUT_DIR / f"{stem}_profile.png"), animations="disabled")
+        page.keyboard.press("Escape")
+        expect(account).to_be_hidden()
+        expect(avatar).to_be_focused()
 
+        avatar.click()
+        expect(account).to_be_visible()
+        page.mouse.click(5, height // 2)
+        expect(account).to_be_hidden()
+
+        avatar.click()
+        expect(account).to_be_visible()
+        bounds = avatar.bounding_box()
+        menu_bounds = account.bounding_box()
+        assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
         for item in (account.locator("[data-notifications-toggle]"), account.locator('a[href="/account"]')):
             item.hover()
             _contrast(item.locator("span").first, item)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}_account.png"), animations="disabled")
 
         if path == "/":
-            trigger.click()
             link.click()
             expect(page).to_have_url(f"{app_base}/#/neu")
-            expect(menu).to_be_hidden()
+            expect(account).to_be_hidden()
         assert not errors, errors
     finally:
         context.close()

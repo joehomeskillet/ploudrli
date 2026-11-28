@@ -436,6 +436,7 @@ export const SessionVocabularyReview = {
         userId: { type: [Number, String], required: true },
         vue: { type: Object, default: null },
         skipEmpty: Boolean,
+        active: { type: Boolean, default: true },
     },
     emits: ['close'],
     setup(props, { emit }) {
@@ -455,6 +456,20 @@ export const SessionVocabularyReview = {
         const retryingWrite = vue.computed(() => Boolean(view.value.error?.retryable && view.value.error.itemId));
         const firstOpen = vue.computed(() => view.value.items.find((item) => !results.value.has(item.id))?.id);
 
+        let readyToShow = false;
+        let suspendedCloses = 0;
+        function syncDialog(active) {
+            const modal = dialog.value;
+            if (!modal) return;
+            if (active === false && modal.open) {
+                suspendedCloses += 1;
+                modal.close();
+            } else if (active !== false && readyToShow && !modal.open) {
+                modal.showModal();
+                title.value?.focus();
+            }
+        }
+        vue.watch?.(() => props.active, syncDialog, { flush: 'post' });
         vue.onMounted(async () => {
             const loading = controller.load();
             if (props.skipEmpty) {
@@ -465,14 +480,19 @@ export const SessionVocabularyReview = {
                     return true;
                 }
             }
-            dialog.value.showModal();
-            title.value?.focus();
+            readyToShow = true;
+            syncDialog(props.active);
             return loading;
         });
         vue.onBeforeUnmount(() => { mounted = false; unsubscribe(); });
 
         function dismiss() {
             if (!controller.state.busy && dialog.value?.open) dialog.value.close();
+        }
+
+        function onClose() {
+            if (suspendedCloses > 0) suspendedCloses -= 1;
+            else emit('close');
         }
 
         async function run(action, id) {
@@ -497,9 +517,8 @@ export const SessionVocabularyReview = {
         }
 
         return {
-            dialog, title, view, results, retryingWrite, firstOpen, dismiss, run, errorText,
+            dialog, title, view, results, retryingWrite, firstOpen, dismiss, onClose, run, errorText,
             changeLabel: (operation) => CHANGE_LABELS[operation?.toUpperCase()],
-            onClose: () => emit('close'),
         };
     },
     template: `

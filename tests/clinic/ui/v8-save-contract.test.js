@@ -158,6 +158,52 @@ describe('V8 save contract', () => {
         editor.dispose();
     });
 
+    it.each([false, true])('retains a newer draft across suspension (lost reply: %s)', async (dropAck) => {
+        const server = makeServer({ dropAck });
+        const timers = new Map();
+        const { editor, saver } = await tab(server, {
+            autosaveMs: 5000,
+            reconcileFirst: true,
+            setTimer(fn) { const id = Symbol(); timers.set(id, fn); return id; },
+            clearTimer(id) { timers.delete(id); },
+        });
+        try {
+            editor.setText('Erster Stand');
+            saver.touch();
+            expect(timers.size).toBe(1);
+            saver.setActive(false);
+            expect(timers.size).toBe(0);
+            saver.setActive(true);
+            expect(timers.size).toBe(0);
+
+            server.gate = deferred();
+            const olderSave = saver.save();
+            editor.setText('Neuer Stand\nZweite Zeile');
+            saver.setActive(false);
+            expect(await saver.save()).toMatchObject({ ok: false });
+            expect(server.saves).toHaveLength(1);
+            if (!dropAck) saver.setActive(true); // the answer can also arrive after enlargement
+            server.gate.resolve();
+            await olderSave;
+            saver.setActive(true);
+            expect(timers.size).toBe(0);
+            expect(editor.text.value).toBe('Neuer Stand\nZweite Zeile');
+            expect(editor.dirty.value).toBe(true);
+            if (dropAck) {
+                expect(await saver.save()).toMatchObject({ ok: true, state: 'unsaved' });
+                expect(server.saves[1]).toEqual(server.saves[0]);
+            }
+            expect(editor.textRevisionId.value).toBe('rev-1');
+            expect(editor.etag.value).toBe('"rev-1.g1"');
+            expect(await saver.save()).toMatchObject({ ok: true, state: 'saved' });
+            expect(server.saves.at(-1).ifMatch).toBe('"rev-1.g1"');
+            expect(server.text).toBe('Neuer Stand\nZweite Zeile');
+        } finally {
+            saver.dispose();
+            editor.dispose();
+        }
+    });
+
     it('reconciles a lost answer with the same key and body, without a second revision', async () => {
         const server = makeServer({ dropAck: true });
         const { editor, saver } = await tab(server);

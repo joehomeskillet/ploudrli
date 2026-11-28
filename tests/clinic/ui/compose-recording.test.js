@@ -741,8 +741,11 @@ describe('view registration and setup', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
-        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone']);
-        expect(RecordingView.emits).toEqual(['open', 'worklist']);
+        expect(Object.keys(RecordingView.props)).toEqual([
+            'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
+            'recorderOnly', 'active', 'target',
+        ]);
+        expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
     });
 
     it('has german labels, status live region and touch targets', () => {

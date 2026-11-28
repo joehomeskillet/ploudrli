@@ -7,6 +7,7 @@ import { savedColorScheme } from '../utils/theme-defaults.js';
 import { filenameFromContentDisposition } from '../utils/content-disposition.js';
 import { confirmDialog } from '../utils/dialogs.js';
 import { hasSpeakerLabels, realSpeakers } from '../utils/speaker-labels.js';
+import { watchRecorderOnly } from '../../clinic/recorder-only.js';
 
 /**
  * Decide whether the sidebar should start collapsed.
@@ -40,11 +41,20 @@ const syncEditorFullscreen = () => {
     document.body.classList.toggle('md-editor-fullscreen', !!document.querySelector('.editor-fullscreen, .CodeMirror-fullscreen'));
 };
 
+// Shared with the route guard, which needs the flag before useUI is created.
+export function useRecorderOnly(enabled) {
+    const recorderOnly = Vue.ref(false);
+    if (enabled && window.matchMedia) {
+        Vue.onUnmounted(watchRecorderOnly(window.matchMedia.bind(window), matches => { recorderOnly.value = matches; }));
+    }
+    return recorderOnly;
+}
+
 export function useUI(state, utils, processedTranscription) {
     const {
         isDarkMode, currentColorScheme, colorSchemes, isSidebarCollapsed,
         showColorSchemeModal, isUserMenuOpen, showHeaderFolderMenu, showHeaderReprocessMenu, showHeaderMoreMenu, currentView, showUploadModal, selectedRecording,
-        windowWidth, isMobileScreen, showAdvancedFilters, showSortOptions,
+        windowWidth, isMobileScreen, recorderOnly, showAdvancedFilters, showSortOptions,
         searchTipsExpanded, isMetadataExpanded, editingParticipants, editingMeetingDate,
         editingSummary, tempSummaryContent, summaryMarkdownEditorInstance,
         leftColumnWidth, rightColumnWidth, isResizing, playerVolume,
@@ -2249,6 +2259,6 @@ export function useUI(state, utils, processedTranscription) {
         getParticipantDropdownPosition,
         saveParticipants,
         // Computed
-        isMobile
+        isMobile, recorderOnly
     };
 }

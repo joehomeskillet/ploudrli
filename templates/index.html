@@ -128,8 +128,8 @@
         {#- CLINIC_MODE (v8-110): the topbar of the V8 prototype: brand, the two primary tabs, then the controls
             (menu "Verwaltung & Seiten", Neue Aufnahme, connection indicator, avatar with the account menu). -#}
         {#- The wrapper keeps the header out of the UI themes' "#app > header" rules: the V8 topbar does not follow a theme. -#}
-        <div style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header">
+        <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
+        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
             <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli – Aufnahmen">
                 {{ brand_lockup() }}
             </a>
@@ -145,6 +145,26 @@
             <span class="topspacer"></span>
             {% include 'components/header-controls.html' %}
         </header>
+        </div>
+        <div v-else-if="currentView !== 'clinic-desktop-only'" style="display: contents">
+            <header class="topbar v8-chrome" data-testid="clinic-recorder-header">
+                <span class="brand-link">
+                    <img src="{{ url_for('static', filename='img/brand/lockup-compact-dark.svg') }}"
+                         alt="Ploudrli" class="block h-auto w-28">
+                </span>
+                <span class="topspacer"></span>
+                <details class="v6-admin" data-close-outside>
+                    <summary class="!min-h-12 !min-w-12" aria-label="Benutzermenü">
+                        <i class="fas fa-user" aria-hidden="true"></i>
+                    </summary>
+                    <div class="v6-menu">
+                        <form method="POST" action="/logout">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="button !min-h-12 w-full">Abmelden</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
         </div>
         {% else %}
         {% include 'components/header.html' %}
@@ -165,12 +185,65 @@
             <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
             {% endif %}
                 <!-- Custom Banner -->
+                {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
+                {% if clinic_mode %}</div>{% endif %}
 
                 {% if clinic_mode %}
+                {% with desktop_only_inline = true %}{% include 'components/phone/desktop-only.html' %}{% endwith %}
+                <div v-if="recorderOnly && currentView === 'clinic-recorder-home'"
+                     data-clinic-shell-view data-testid="clinic-recorder-home" class="flex-1 overflow-y-auto content">
+                    <div class="v8-page mx-auto max-w-lg">
+                        <button type="button" class="button primary !min-h-12 w-full" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
+                                @click="openRecorderOnly()">Neue Aufnahme</button>
+                        <section class="panel mt-4" aria-labelledby="clinic-open-recordings">
+                            <h1 id="clinic-open-recordings" class="text-xl font-semibold">Meine offenen Aufnahmen</h1>
+                            <ul class="mt-2 space-y-4">
+                                <li v-if="clinicRecorderTake || clinicInterrupted">
+                                    <p v-text="clinicRecorderTake ? 'Aufnahme auf diesem Gerät' : 'Unterbrochene Aufnahme'"></p>
+                                    <div class="actions">
+                                        <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
+                                                @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
+                                        <button v-if="!clinicServerRecovery && (!clinicRecorderTake || clinicRecorderCanSend)" class="button !min-h-12" type="button"
+                                                :disabled="clinicRecorderBusy || clinicRecoveryBusy"
+                                                @click="clinicRecorderTake ? resumeRecorderOnly(true) : finalizeRecoveredSession(true)">Senden</button>
+                                    </div>
+                                </li>
+                                <li v-for="draft in clinicOffline?.controller.state.drafts" :key="draft.key">
+                                    <p>Aufnahme auf diesem Gerät gesichert</p>
+                                    <button class="button !min-h-12" type="button"
+                                            :disabled="clinicRecorderTake || clinicRecorderBusy || clinicRecoveryBusy || clinicOffline.controller.state.phase !== 'unlocked'"
+                                            @click="openRecoveryRecorder(draft)">Weiter aufnehmen</button>
+                                </li>
+                                <li v-for="row in clinicOpenRecordings" :key="row.id" :data-draft-id="row.id">
+                                    <p v-text="row.label || 'Gespeicherte Aufnahme'"></p>
+                                    <div class="actions">
+                                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
+                                                @click="openRecorderOnly({ id: row.id, append: true })">Weiter aufnehmen</button>
+                                        <button v-if="row.canSend" class="button !min-h-12" type="button"
+                                                :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
+                                                @click="openRecorderOnly({ id: row.id })">Senden</button>
+                                    </div>
+                                </li>
+                            </ul>
+                            <div v-if="clinicOffline?.controller.state.drafts.length && clinicOffline.controller.state.phase === 'locked'"
+                                 class="mt-4 space-y-2">
+                                <label class="block" for="clinic-recovery-password">Passwort für gesicherte Aufnahmen</label>
+                                <input id="clinic-recovery-password" class="input !min-h-12" v-model="clinicOffline.controller.state.passphrase"
+                                       type="password" autocomplete="off" @keydown.enter.prevent="unlockClinicRecovery()">
+                                <button class="button !min-h-12" type="button" @click="unlockClinicRecovery()">Aufnahmen öffnen</button>
+                            </div>
+                            <p v-if="clinicOffline?.controller.state.drafts.length"
+                               role="status" class="mt-2" data-testid="clinic-recovery-notice" v-text="clinicOffline.controller.state.notice"></p>
+                            <p v-if="clinicRecoveryMessage" role="status" v-text="clinicRecoveryMessage"></p>
+                            <p v-if="clinicOpenRecordingMessage && ((!clinicRecorderTake && !clinicInterrupted && !clinicOffline?.controller.state.drafts.length) || clinicOpenRecordingMessage !== 'Keine offenen Aufnahmen.')"
+                               role="status" class="mt-2" v-text="clinicOpenRecordingMessage"></p>
+                        </section>
+                    </div>
+                </div>
                 <!-- Clinic shell (CLINIC_MODE only): the primary tabs are in the topbar above. -->
                 <!-- The three views stay alive while another one is shown (keep-alive), so a restored view keeps its state. -->
-                <div v-if="clinicWorklistEnabled" v-show="['clinic-recordings', 'clinic-worklist', 'clinic-resources'].includes(currentView)"
+                <div v-if="clinicWorklistEnabled && !recorderOnly" v-show="['clinic-recordings', 'clinic-worklist', 'clinic-resources'].includes(currentView)"
                      data-clinic-shell-view ref="clinicViewMount"
                      class="flex-1 overflow-y-auto content">
                     <!-- V8 menu views (v8-71): actions of the Aufnahmen toolbar. Not primary tabs; Einstellungen and
@@ -201,11 +274,11 @@
                     </nav>
                 </div>
                 {%- endmacro %}
-                <div v-if="clinicWorklistEnabled && currentView === 'clinic-correction' && clinicCorrectionId"
+                <div v-if="clinicWorklistEnabled && clinicCorrectionId" v-show="clinicCorrectionVisible" :inert="!clinicCorrectionVisible"
                      data-testid="clinic-correction-mount" data-clinic-shell-view ref="clinicCorrectionMount"
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
-                                            :open-mode="clinicOpenMode"
+                                            :open-mode="clinicOpenMode" :active="clinicCorrectionVisible"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             @close="closeClinicCorrection">
@@ -231,22 +304,40 @@
                 <!-- end V8 dictation views (v8-70) -->
                 <!-- V8 menu views (v8-71): Neue Aufnahme, Live-Diktat, Archiv, Dateien und Geräteimport, Einstellungen,
                      Verbindungsstatus / Entwürfe. One view at a time; hash routes #/neu #/live #/archiv #/import #/einstellungen #/offline. -->
-                <div v-if="clinicWorklistEnabled && clinicMenuViews.includes(currentView)"
+                <div v-if="clinicWorklistEnabled && (clinicMenuViews.includes(currentView) || clinicRecorderTake || clinicRecorderBusy)"
+                     v-show="clinicMenuViews.includes(currentView)"
                      data-testid="clinic-menu-view" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
                     <!-- V8 menu views (v8-71): actions of the Aufnahmen toolbar. Not primary tabs; Einstellungen and
                          Verbindungsstatus / Entwürfe are entries of the header (components/header-controls.html). -->
-                    <div v-if="clinicMenuToolbarVisible" role="group" aria-label="Aufnahme-Aktionen" aria-hidden="true"
+                    <div v-if="!recorderOnly && clinicMenuToolbarVisible" role="group" aria-label="Aufnahme-Aktionen" aria-hidden="true"
                          data-testid="clinic-menu-actions" class="v8-quick">
                         <button v-for="entry in clinicMenuActions" :key="entry.view" type="button" :data-testid="entry.testid" tabindex="-1"
                                 :aria-current="currentView === entry.view ? 'page' : null"
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
-                    <clinic-recording-view v-if="currentView === 'clinic-recording'" :client="clinicClient" :current-user="clinicUser"
+                    <div v-if="recorderOnly && currentView === 'clinic-recording'" class="v8-page pb-0">
+                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderBusy" @click="recorderOnlyHome()">Zu meinen offenen Aufnahmen</button>
+                    </div>
+                    <section v-if="clinicServerRecovery && currentView === 'clinic-recording'" class="v8-page">
+                        <h1 class="mb-4 text-xl font-semibold">Unterbrochene Aufnahme</h1>
+                        <p role="status" v-text="isRecording ? (isPaused ? 'Aufnahme pausiert.' : 'Aufnahme läuft.') : clinicRecoveryMessage"></p>
+                        <button v-if="isRecording" class="button !min-h-12" type="button" :disabled="clinicRecoveryBusy"
+                                @click="isPaused ? resumeRecording() : pauseRecording()" v-text="isPaused ? 'Weiter aufnehmen' : 'Pause'"></button>
+                        <button class="button primary !min-h-12" type="button" :disabled="clinicRecoveryBusy" @click="sendServerRecovery()">Senden</button>
+                    </section>
+                    <div v-else-if="!clinicServerRecovery && (currentView === 'clinic-recording' || clinicRecorderTake || clinicRecorderBusy)"
+                         v-show="currentView === 'clinic-recording'" style="display: contents">
+                    <clinic-recording-view
+                                           :key="clinicRecorderKey" ref="clinicRecorderMount"
+                                           :recorder-only="clinicRecorderSurfaceOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
+                                           :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
+                                           @take="updateClinicTake"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
-                    <clinic-live-view v-else-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
+                    </div>
+                    <clinic-live-view v-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
                                       :dictation-id="clinicLiveId" :current-user="clinicUser"></clinic-live-view>
                     <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
                         <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
@@ -307,11 +398,13 @@
              or detail) stays visible behind the backdrop. Lives outside
              <main> alongside the other modals so it overlays the whole
              chrome. -->
+        {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
         {% include 'components/upload-view.html' %}
 
         <!-- The processing queue over the page (the indicator and the docked
              panel are in the sidebar, the header and the phone layout) -->
         {% with ui_slot = 'status-area' %}{% include 'themes/slot.html' %}{% endwith %}
+        {% if clinic_mode %}</div>{% endif %}
 
         <!-- Modals -->
         {% include 'modals/edit-modal.html' %}
@@ -332,7 +425,9 @@
         {% include 'modals/system-audio-help-modal.html' %}
         {% include 'modals/recording-disclaimer-modal.html' %}
         {% include 'modals/upload-disclaimer-modal.html' %}
+        {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
         {% include 'modals/recording-recovery-modal.html' %}
+        {% if clinic_mode %}</div>{% endif %}
         {% include 'modals/duplicates-modal.html' %}
         {% include 'modals/toast-container.html' %}
 
@@ -479,24 +574,6 @@
         @media(min-width:761px) and (max-width:960px){
             .v8-ui:has(.cadm[data-admin-view]) .topbar{flex-wrap:wrap;align-content:center}
             .v8-ui .cadm .clinic-asr-profiles-view .asr-panels{grid-template-columns:minmax(0,1fr)}
-        }
-        @media(max-width:760px){h1:where(.v8-admin-page *){font-size:26px}
-        .grid:where(.v8-admin-page *),.grid.equal:where(.v8-admin-page *),.grid.three:where(.v8-admin-page *){grid-template-columns:1fr}
-        .filterbar .field:where(.v8-admin-page *){flex:1 1 150px}}
-        @media(max-width:760px){
-            .v8-ui .cadm .clinic-authors-view .table-wrap{overflow-x:auto}
-            .v8-ui .cadm .clinic-admin-pools-view table{white-space:normal;overflow-wrap:anywhere;hyphens:auto}
-            .v8-ui .cadm .clinic-admin-pools-view td.wrap{min-width:0}
-            .v8-ui .cadm .clinic-admin-pools-view :is(th,td){padding:6px}
-        }
-        @media(max-width:640px){
-            .v8-ui .cadm .cadm-account-table .cadm-account-name{display:none}
-        }
-        @media(max-width:760px),(pointer:coarse){
-            .v8-ui .cadm :is(.v8-admin-page,.clinic-asr-profiles-view) :is(button,summary,input:not(:where([type=checkbox],[type=radio],[type=range])),select){min-height:48px}
-            .v8-ui .cadm .v8-admin-page :is(.icon-button,.btn--icon){min-width:48px}
-            .v8-ui .cadm .v8-admin-page .filterbar :is(input,select){min-height:48px!important}
-            .v8-ui .cadm :is(.v8-admin-page,.clinic-asr-profiles-view) label:has(input:is([type=checkbox],[type=radio])){min-height:48px}
         }
 
     </style>
