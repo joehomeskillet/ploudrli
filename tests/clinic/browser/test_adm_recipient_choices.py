@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.sync_api import expect
 import pytest
 
-from v8_browser_support import ROLES, SERVER, login, serve_app, theme_context_options, theme_init_script
+from v8_browser_support import ROLES, SERVER, _expand_admin_nav, login, serve_app, theme_context_options, theme_init_script
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / ".wp" / "artifacts"
 DEFAULT_URL = "/api/clinic/v1/preferences/recipient-default"
@@ -41,6 +41,7 @@ def visual_app(tmp_path_factory, browser):
 
 def open_grants(page, base, user="Alpha"):
     page.goto(base + "/admin")
+    _expand_admin_nav(page)
     page.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
@@ -91,6 +92,13 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         target = preferences.get_by_test_id("clinic-preferences-target")
         expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreibdienst Bern"])
         expect(target.locator("option:checked")).to_have_text("Schreibdienst Bern")
+        expect(preferences.get_by_test_id("clinic-preferences-mode-self_correction")).to_have_count(0)
+        expect(preferences.get_by_test_id("clinic-preferences-mode-all_eligible")).to_have_count(0)
+        assert author.request.get(grants).json()["recipient_choice"] == "staff_pools_only"
+
+        set_rule(admin_page, view, grants, "open")
+        author_page.reload()
+        expect(limit).to_contain_text("Personen und Schreibteams")
         preferences.get_by_test_id("clinic-preferences-mode-self_correction").check()
         with author_page.expect_response(lambda res: res.url.endswith(DEFAULT_URL) and res.request.method == "PUT") as saved:
             preferences.get_by_test_id("clinic-preferences-save").click()
@@ -98,13 +106,9 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         assert "choice" not in saved.value.request.post_data_json
         expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
-        expect(limit).to_contain_text("Nur Schreibteams")
-        expect(preferences.get_by_test_id("clinic-preferences-mode-self_correction")).to_be_checked()
-        assert author.request.get(grants).json()["recipient_choice"] == "staff_pools_only"
-
-        set_rule(admin_page, view, grants, "open")
-        author_page.reload()
         expect(limit).to_contain_text("Personen und Schreibteams")
+        expect(preferences.get_by_test_id("clinic-preferences-mode-self_correction")).to_be_checked()
+        assert author.request.get(grants).json()["recipient_choice"] == "open"
         preferences.get_by_test_id("clinic-preferences-mode-person").check()
         expect(target.locator("option")).to_contain_text(["Bitte wählen", "Schreib1", "lead-v860"])
     finally:
