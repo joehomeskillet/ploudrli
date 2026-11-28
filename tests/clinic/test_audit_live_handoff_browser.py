@@ -36,7 +36,9 @@ VIEWPORTS = ((1440, 900), (1280, 720), (390, 844))
 PHRASES = ('Erster bestätigter Satz.', 'Zweiter bestätigter Satz.')
 CORRECTION = 'Erster Satz, von der Autorin korrigiert.'
 LATE = 'Verspätetes synthetisches ASR-Ergebnis.'
-MOUNT = HTML.split('window.calls = [];', 1)[0] + '''
+MOUNT = HTML.split('window.calls = [];', 1)[0].replace(
+    '</head>', '<style>html, body { height: auto; overflow-y: visible; }</style></head>',
+) + '''
 import { createClinicApiClient } from '/static/js/clinic/api-client.js';
 import { CorrectionEditor } from '/static/js/clinic/correction-editor-ui.js';
 const query = new URLSearchParams(location.search);
@@ -164,7 +166,8 @@ def _capture(page: Page, label: str, clips: tuple[bytes, ...] = ()) -> None:
             page.evaluate('scrollTo(0, 0)')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (label, width, theme)
             stem = ART / f'p231-{label}-{width}x{height}-{theme}'
-            page.screenshot(path=stem.with_suffix('.png'), full_page=True, animations='disabled')
+            page.screenshot(path=stem.with_suffix('.png'), full_page=not label.startswith('review-'),
+                            animations='disabled')
             html = page.evaluate(r'''sources => {
                 const snapshot = document.documentElement.cloneNode(true);
                 snapshot.querySelectorAll('script, meta[name="csrf-token"]').forEach(el => el.remove());
