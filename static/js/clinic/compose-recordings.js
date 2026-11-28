@@ -48,7 +48,6 @@ export const RecordingsView = {
         if (!V) throw new Error('Vue is required to mount the recordings view');
         const scroller = V.ref(null);
         const root = V.ref(null);
-        const filtersOpen = V.ref(true);
         const trashOpen = V.ref(false);
         const trashItems = V.ref([]);
         const trashBusy = V.ref(false);
@@ -157,7 +156,7 @@ export const RecordingsView = {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
             return row && { dictator: row.author, pool: row.poolText };
         }
-        return { c, rowContext, recordingLabel, scroller, root, onScroll, filtersOpen, t: TEXT, periods: PERIODS,
+        return { c, rowContext, recordingLabel, scroller, root, onScroll, t: TEXT, periods: PERIODS,
             trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
     },
     template: `
@@ -174,11 +173,6 @@ export const RecordingsView = {
               @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"
-              :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i>{{ t.roleFilters }}
-        <span v-if="c.activeFilterCount()" class="count-pill"><span class="cl-sr-only">{{ t.activeFilters }}: </span>{{ c.activeFilterCount() }}</span>
-      </button>
     </div>
   </div>
   <section v-if="trashOpen" id="crv-trash" class="panel" aria-labelledby="crv-trash-title" :aria-busy="trashBusy">
@@ -201,7 +195,7 @@ export const RecordingsView = {
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
         <input type="search" style="border: 0; padding: 0; min-height: 0; height: auto; background: transparent; box-shadow: none; font-size: 13px" data-testid="filter-search" :aria-label="t.searchLabel" :placeholder="t.searchPlaceholder" autocomplete="off" v-model="c.state.query">
       </label>
-      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px; cursor: default"
+      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px"
               data-testid="filter-scope" disabled :aria-label="t.scopeLabel" :title="t.scopeHint">
         <option value="">{{ t.scopeAll }}</option>
       </select>
@@ -214,7 +208,7 @@ export const RecordingsView = {
         <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
       </select>
     </div>
-    <div id="crv-role-filters" class="record-role-filters" :data-collapsed="!filtersOpen">
+    <div id="crv-role-filters" class="record-role-filters">
       <label style="position: relative"><span>{{ t.poolId }}</span>
         <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
@@ -252,7 +246,7 @@ export const RecordingsView = {
     <div v-if="c.state.loaded && !c.state.error" class="record-list-meta">
       <p role="status" aria-live="polite" data-testid="result-count">{{ c.countLabel() }}</p>
       <div class="record-order"><span class="sort-label">{{ t.sortLabel }}</span>
-        <select class="record-select sort-select" style="appearance: auto; width: auto; cursor: default" data-testid="sort-select" disabled :aria-label="t.sortSelect" :title="t.sortHint"><option value="newest">{{ t.sortNewest }}</option></select></div>
+        <select class="record-select sort-select" style="appearance: auto; width: auto" data-testid="sort-select" disabled :aria-label="t.sortSelect" :title="t.sortHint"><option value="newest">{{ t.sortNewest }}</option></select></div>
     </div>
     <p v-if="c.searchPartial()" class="sort-label" role="status" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
     <div v-if="c.state.loading" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
@@ -265,8 +259,6 @@ export const RecordingsView = {
       <p>{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
       <button v-if="c.hasFilters() || c.hasQuery()" type="button" class="primary !min-h-12" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
-    <!-- One responsive list for desktop and phone: the grid of .recording-row changes at the prototype breakpoints.
-         The former copies (table "hidden md:table" and cards) are gone; the role cells keep their data-cell markers. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
       <section v-for="g in c.groups()" :key="'d:' + g.day" class="date-group" :aria-label="g.caption ? g.title + ', ' + g.caption : g.title">
         <div class="date-heading">
@@ -277,7 +269,7 @@ export const RecordingsView = {
         <div class="record-group-list" data-testid="cards">
           <div v-for="r in g.rows" :key="r.key" class="cl-reference-row">
           <button type="button" class="recording-row" data-row data-card :data-id="r.dictationId" data-testid="open-link"
-             :disabled="!r.dictationId" :aria-label="r.ariaLabel" :aria-describedby="'crv-next-' + r.key + (r.processing ? ' crv-processing-' + r.key : '')" @click.prevent="c.open(r)">
+             :disabled="!r.dictationId" :aria-label="r.ariaLabel" :aria-describedby="'crv-workflow-label-' + r.key + ' crv-next-' + r.key + ((r.processing || r.processingDetail) ? ' crv-processing-' + r.key : '')" @click.prevent="c.open(r)">
             <time class="record-time" :datetime="r.datetime || null">{{ r.time }}</time>
             <span class="record-icon" aria-hidden="true">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM15 3v6h5M9 12h6M9 16h6"/></svg>
@@ -293,8 +285,12 @@ export const RecordingsView = {
                 </span>
               </span>
               <span class="record-subtitle" :class="r.isFallback ? 'date-fallback' : ''"><span>Diktat {{ r.reference }}</span><span v-if="r.fallbackText" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackText }}</span><span v-else-if="r.isFallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackLabel }}</span></span>
-              <span v-if="r.processing" :id="'crv-processing-' + r.key" class="cl-processing" data-testid="recording-text-state">{{ r.processing }}</span>
+              <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
+                <span class="cl-sr-only">Spracherkennung: </span>
+                <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span><span v-if="r.processing && r.processingDetail" aria-hidden="true"> · </span><span v-if="r.processingDetail">{{ r.processingDetail }}</span>
+              </span>
             </span>
+            <span :id="'crv-workflow-label-' + r.key" class="cl-sr-only">Arbeitsstand:</span>
             <span class="status" :id="'crv-next-' + r.key" :class="r.needsAction ? 'wartet' : r.statusClass"
                    data-testid="recording-next-step" :data-action-needed="r.needsAction ? 'true' : 'false'"><span>{{ r.nextStep }}</span></span>
             <span class="record-source" hidden></span>

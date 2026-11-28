@@ -386,7 +386,6 @@ export const AUTHORS_TEMPLATE = `
               <tr v-for="r in controller.visible()" :key="r.id" :data-user-id="r.id" role="row">
                 <th scope="row" role="rowheader"><strong>{{ r.name }}</strong><small>{{ labels.columns.id }}: {{ r.id }}</small></th>
                 <td class="wrap authors-memberships" role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.authorPools }}</span>
                   <div>
                     <button v-for="p in r.authorPools" :key="p.id" type="button" class="authors-pool-action"
                             :aria-label="labels.openPool + ' ' + p.name" :aria-controls="'authors-pool-card-' + p.id"
@@ -395,15 +394,13 @@ export const AUTHORS_TEMPLATE = `
                   </div>
                 </td>
                 <td class="wrap" role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.staffPools }}</span>
                   <div>
                     <div v-for="p in r.staffPools" :key="p.id">{{ p.name }}</div>
                     <span v-if="r.noStaffPool" class="muted">{{ labels.noStaffPool }}</span>
                   </div>
                 </td>
-                <td role="cell"><span class="authors-cell-label" aria-hidden="true">{{ labels.columns.role }}</span><span>{{ r.roleLabel }}</span></td>
+                <td role="cell"><span>{{ r.roleLabel }}</span></td>
                 <td role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.status }}</span>
                   <span class="tag" :class="r.surface === 'success' ? 'neutral' : (r.surface === 'error' ? 'error' : 'wait')">{{ r.statusLabel }}</span>
                 </td>
               </tr>

@@ -1,10 +1,10 @@
-"""Open real recordings from the body of the desktop row and the phone card."""
+"""Open real recordings from the body of the desktop row."""
 
 import pytest
 from playwright.sync_api import expect
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_recording_surface_opens_its_dictation(browser, app_base, role_states, width, height):
     mobile = width < 768
     context = browser.new_context(

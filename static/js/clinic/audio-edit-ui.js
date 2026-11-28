@@ -213,7 +213,7 @@ export function createAudioEditController(options) {
             if (operation === 'undo') { undoDepth = Math.max(0, undoDepth - 1); redoDepth += 1; }
             else if (operation === 'redo') { redoDepth = Math.max(0, redoDepth - 1); undoDepth += 1; }
             else { undoDepth += 1; redoDepth = 0; }
-            return load();
+            return { ...await load(), applied: true };
         }
         if (res.outcome === 'conflict') {
             pending = null;
@@ -231,10 +231,10 @@ export function createAudioEditController(options) {
         return setNote(res.message);
     }
 
-    async function applyFile(operation, file) {
-        if (!file || !selection || !['insert', 'overwrite'].includes(operation)) return setNote(MESSAGES.invalid);
+    async function applyFile(operation, file, at = selection?.startMs) {
+        if (!file || !Number.isInteger(at) || at < 0 || at > totalMs(segments)
+            || !['insert', 'overwrite'].includes(operation)) return setNote(MESSAGES.invalid);
         if (busy || !canWrite()) return setNote(busy ? MESSAGES.busy : MESSAGES.readOnly);
-        const at = selection.startMs;
         const generation = lease.getState().generation;
         const head = revisionId;
         // A lost upload response can be replayed with its original key, even before the edit was sent.
@@ -263,7 +263,7 @@ export function createAudioEditController(options) {
             return setNote(MESSAGES.stale);
         }
         const updated = await send(operation, { positionMs: at, sourceSegmentId: upload.segmentId });
-        if (updated.revisionId !== head) upload = null;
+        if (updated.applied || updated.revisionId !== head) upload = null;
         return updated;
     }
 
