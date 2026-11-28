@@ -120,10 +120,11 @@ def test_flag_on_clinic_on_requests_word(monkeypatch):
     assert create.call_args.kwargs["timestamp_granularities"] == ["segment", "word"]
 
 
-def test_flag_on_clinic_off_requests_segment_only(monkeypatch):
+def test_flag_on_requests_word_whatever_clinic_mode_says(monkeypatch):
+    """SA-24: the word opt-in no longer depends on the retired CLINIC_MODE switch."""
     connector, create = _connector(monkeypatch, False, True)
     connector.transcribe(_request())
-    assert create.call_args.kwargs["timestamp_granularities"] == ["segment"]
+    assert create.call_args.kwargs["timestamp_granularities"] == ["segment", "word"]
 
 
 def test_flag_off_keeps_request(monkeypatch):

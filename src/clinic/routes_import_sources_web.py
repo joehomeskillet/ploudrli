@@ -292,7 +292,7 @@ def update_source(config_id):
     if target_fields and target_fields != _TARGET_FIELDS:
         return _problem("INVALID_PAYLOAD")
     routing = bool(target_fields or folder_changes)
-    flags = [name for name in ("autosend_enabled", "eol_filter_enabled", "allow_source_delete") if name in body]
+    flags = (_FLAGS | {"allow_source_delete"}) & body.keys()
     backup = {key: body[field] for field, key in _BACKUP_FIELDS.items() if field in body}
     if not routing and not flags and not backup:
         return _problem("INVALID_PAYLOAD")
@@ -333,7 +333,9 @@ def update_source(config_id):
             actor_user_id=actor, config_id=config_id, expected_version=version, commit=False,
             may_assign_author=lambda *_: current_user.is_admin,
             may_manage_deletion=lambda uid: source_cleanup_enabled()
-            and may_manage_source_deletion(uid, scope_config), **changes)
+            and may_manage_source_deletion(uid, scope_config),
+            **changes,
+        )
         _audit_change(actor, config_id, updated["target_author_user_id"])
         return _visible(updated)
 
