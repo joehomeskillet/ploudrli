@@ -268,6 +268,25 @@ describe('restore', () => {
         expect(client.command.mock.calls[0][0]).toMatchObject({ expected_revision: 3, payload: { last_sequence: 2 } });
     });
 
+    it('waits for recovery and switches away from a confirmed read-only draft without saving', async () => {
+        let complete;
+        const recovery = new Promise((resolve) => { complete = resolve; });
+        const client = fakeClient(baseRoutes({ 'POST /dictations/d1/resume': () => recovery }));
+        const controller = make(client);
+        const restoring = controller.restore();
+        expect(await controller.prepare('leave')).toBe(false);
+        expect(client.switchContext).not.toHaveBeenCalled();
+
+        complete(ok(position({ read_only: true, sequence: 1, events: [event(1, 'first')] })));
+        expect((await restoring).phase).toBe('read_only');
+        expect(controller.getState().session.phrases).toHaveLength(1);
+        expect(controller.hasDraft()).toBe(false);
+        expect(await controller.prepare('leave')).toBe(true);
+        expect(controller.getState().session.phrases).toEqual([]);
+        expect(client.command).not.toHaveBeenCalled();
+        expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'signed-out' });
+    });
+
     it('does not allow start or concurrent recovery, and ignores a response after dispose', async () => {
         let finish;
         const pending = new Promise((resolve) => { finish = resolve; });

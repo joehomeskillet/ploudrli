@@ -3,6 +3,13 @@
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
+## P-234 – Sicherer Benutzerwechsel (PAR-ADM-011)
+
+Der Klinik-Webclient schützt ungespeicherten Text und Ton beim Benutzerwechsel. Lokale synthetische Browserprüfungen decken Abbruch, bestätigtes Verwerfen, Speicherquittung vor der Abmeldung und getrennte Konten ab. Staging und der Referenzvergleich BT-ADM-011 stehen aus.
+
+## Implementierung P-086
+
+Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
 ## FX-e862a3 – Verarbeitung eines geöffneten Diktats
 
