@@ -10,7 +10,6 @@ import pytest
 from playwright.sync_api import expect, sync_playwright
 
 import v8_browser_support as support
-from v8_browser_support import ROLES, login
 
 
 _STAGING_GRANT = '''
@@ -63,6 +62,16 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         view = page.get_by_test_id("clinic-recording-view")
         expect(view.get_by_test_id("rec-start")).to_be_enabled()
         expect(view.locator("input")).to_have_count(0)
+        tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
+        expect(tiles.get_by_role("button")).to_have_count(4)
+        for kind in ("sitzung", "patientengespraech", "notiz"):
+            expect(tiles.get_by_test_id(f"rec-start-{kind}")).to_be_enabled()
+        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text(
+            re.compile("Einwilligung|Einverständnis"))
+        expect(tiles.get_by_role("button", name=re.compile("Persönliche Notizen"))).to_contain_text(
+            "Nur für Sie sichtbar. Bitte keine Patientendaten.")
+        expect(view.get_by_test_id("recording-type")).to_have_count(0)
+        expect(view.get_by_test_id("rec-stop")).to_have_count(0)
         posts = []
         page.on("request", lambda req: posts.append(req.url)
                 if req.method == "POST" and req.url.startswith(app_base + "/upload") else None)
@@ -104,11 +113,45 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         context.close()
 
 
+def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
+    try:
+        page = context.new_page()
+        page.goto(app_base + "/#/neu")
+        view = page.get_by_test_id("clinic-recording-view")
+        view.get_by_test_id("rec-start-notiz").click()
+        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
+        view.get_by_test_id("rec-stop").click()
+        save = view.get_by_test_id("rec-send")
+        expect(save).to_have_text("Speichern")
+        with page.expect_response(app_base + "/upload") as upload:
+            save.click()
+        assert upload.value.status == 202, upload.value.text()
+        private = upload.value.json()
+        assert private["recording_type"] == "notiz"
+        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
+        expect(view.get_by_test_id("created-id")).to_have_text(private["dictation_id"])
+        expect(view.get_by_test_id("submit-draft")).to_have_count(0)
+        view.get_by_test_id("open-created").click()
+        with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
+            page.get_by_role("button", name="In den Papierkorb").click()
+        assert trash.value.ok, trash.value.text()
+        page.get_by_test_id("nav-recordings").click()
+        row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
+        expect(row).to_have_count(0)
+        page.get_by_role("button", name="Papierkorb", exact=True).click()
+        expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
+        page.get_by_role("button", name="Wiederherstellen").click()
+        expect(row).to_be_visible()
+    finally:
+        context.close()
+
+
 def test_only_attested_managed_browser_retains_take_when_network_drops(browser, tmp_path):
     # Reuse the module's sync Playwright instance; a second sync_playwright() in the same process fails.
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
     with support.serve_app(tmp_path, source) as base:
-        session = login(browser, base, ROLES['author'])
+        session = support.login(browser, base, support.ROLES['author'])
         for managed in (False, True):
             context = browser.new_context(storage_state=session, service_workers='block')
             try:
@@ -351,10 +394,13 @@ def _prepare_draft(page, base, view, wav, mobile):
         page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
         return receipt
     view.get_by_test_id('mode-file').click()
+    tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
+    expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
     expect(view.locator('#crv-file')).to_be_disabled()
-    view.get_by_test_id('file-type-bericht').click()
-    view.locator('input[type=file]').set_input_files(wav)
-    with page.expect_response(base + '/upload') as upload:
+    tiles.get_by_test_id('file-type-bericht').click()
+    expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
+    view.locator('#crv-file').set_input_files(wav)
+    with page.expect_response(lambda res: res.url == base + '/upload' and res.request.method == 'POST') as upload:
         view.get_by_test_id('file-upload').click()
     assert upload.value.status == 202, upload.value.text()
     return upload.value.json()
