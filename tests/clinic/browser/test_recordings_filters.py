@@ -206,18 +206,26 @@ def _expect_rt04_mobile_layout(page, type_filter):
 
 
 @pytest.mark.parametrize("scenario", ["rows", "empty"])
-@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, theme):
-    width, height = support.VIEWPORTS[size]
     with browser.new_context(
-        storage_state=rt04_states[scenario], viewport={"width": width, "height": height},
+        storage_state=rt04_states[scenario], **support.recorder_context_options(size),
         **support.theme_context_options(theme),
     ) as context:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         support._open_shell_view(page, rt04_base, "#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")
+        if size == "390x844":
+            expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            expect(listing).to_have_count(0)
+            if os.environ.get("V8_BROWSER_OUT"):
+                OUT_DIR.mkdir(parents=True, exist_ok=True)
+                stem = OUT_DIR / f"ly13-p01-phone-{scenario}-{theme}"
+                page.screenshot(path=str(stem.with_suffix(".png")), animations="disabled")
+                support.save_rendered_dom(page, stem.with_suffix(".html"))
+            return
         control = listing.locator('select[data-testid="filter-type"]')
         expect(control).to_be_visible()
         expect(control).to_have_value("")
