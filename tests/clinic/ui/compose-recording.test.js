@@ -58,7 +58,7 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES.map(type => type.label)).toEqual([
         'Sitzung', 'Patientengespräch', 'Bericht', 'Persönliche Notizen',
     ]);
-    expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
+    expect(RECORDING_TYPES[1].hint).toContain('Einverständnis');
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
     const fetchPreflight = async () => ({ ok: true, json: async () => ({
@@ -89,7 +89,7 @@ it('requires one of four templates and saves private recordings without sending 
         expect(c.model().plannedDestination).toBe('');
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
-            recordingType: kind, useSpeechRecognition: requiresRecognition,
+            recording_type: kind, useSpeechRecognition: requiresRecognition,
         }));
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
@@ -148,9 +148,8 @@ describe('recording view controller', () => {
         expect((await c.submit()).ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.startRecording).toHaveBeenCalledOnce();
-        expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{
-            title: 'Bericht', recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
-        }]]);
+        expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recording_type: type,
+            useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
         if (isPrivate) {
             expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', submittedVisibility: '' });
             expect((await c.submit()).ok).toBe(false);
@@ -356,7 +355,7 @@ describe('recording view controller', () => {
         expect(c.model().controls.find((b) => b.id === 'send').disabled).toBe(false);
         const out = await c.send();
         expect(out.ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().created).toEqual({ dictationId: 'rec-1' });
         expect(c.model().message).toBe(TEXT.sent);
@@ -404,7 +403,7 @@ describe('recording view controller', () => {
         expect(c.setTitle('Zu spät').code).toBe('invalid_phase');
         release({ dictation_id: 'd-42' });
         expect((await pending).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().titleLocked).toBe(true);
         expect(c.setTitle('Nach Speichern').code).toBe('invalid_phase');
@@ -424,8 +423,8 @@ describe('recording view controller', () => {
         expect(c.model().titleLocked).toBe(false);
         expect(c.setTitle('Korrigierter Titel').ok).toBe(true);
         expect((await c.send()).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recordingType: 'bericht' });
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recording_type: 'bericht' });
     });
 
     it('refuses invalid transitions and a second start', async () => {
@@ -686,9 +685,8 @@ describe('file upload path', () => {
         expect(c.selectFileType(type).ok).toBe(true);
         expect(c.model()).toMatchObject({ recordingType: type, canUpload: true, isPrivate: type !== 'bericht' });
         expect((await c.sendFile()).ok).toBe(true);
-        expect(uploadFile.mock.calls).toEqual([[file, undefined, {
-            recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
-        }]]);
+        expect(uploadFile.mock.calls).toEqual([[file, undefined, { recording_type: type,
+            useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
         if (type !== 'bericht') {
             expect(c.model()).toMatchObject({ privateSaved: true, canSubmit: false });
             expect((await c.submit()).ok).toBe(false);
@@ -919,7 +917,10 @@ describe('managed take files', () => {
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).rejects.toThrow('offline');
         expect(rec.recordedFile()).toBe(take);
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).resolves.toEqual({ dictation_id: 'd-9' });
-        expect(upload.mock.calls).toEqual([[take, 'Test'], [take, 'Test']]);
+        expect(upload.mock.calls).toEqual([
+            [take, 'Test', { id: expect.any(String), retry: false }],
+            [take, 'Test', { id: upload.mock.calls[0][2].id, retry: true }],
+        ]);
     });
 });
 
@@ -1064,7 +1065,7 @@ describe('view registration and setup', () => {
     it('shows consent and privacy hints on the tiles and on the selected recording', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
         const hints = Object.fromEntries(view.recordingTypes.map(({ id, hint }) => [id, hint]));
-        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.');
+        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie das Einverständnis ein.');
         expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
         expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
         expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');

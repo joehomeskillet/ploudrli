@@ -466,21 +466,25 @@ const DetailBody = {
         const assignmentVersion = V.ref(0);
         const leaseActionError = V.ref('');
         const leaseActionBusy = V.ref(false);
-        const leaseRun = Object.fromEntries(Object.entries(c.leaseRun).map(([action, run]) => [action, async () => {
+        async function runAfterEditorDeparture(run) {
             if (!props.returnToEditor) return run();
-            if (leaseActionBusy.value) return;
+            if (leaseActionBusy.value) return false;
             const trigger = document.activeElement;
             leaseActionBusy.value = true;
             leaseActionError.value = '';
             try {
                 if (await props.beforeLeaseAction?.()) return await run();
                 leaseActionError.value = 'Die Bearbeitung konnte nicht beendet werden. Kehren Sie zum Editor zurück und prüfen Sie Ihre Änderungen.';
+                return false;
             } finally {
                 leaseActionBusy.value = false;
                 await V.nextTick();
                 if (leaseActionError.value && trigger?.isConnected) trigger.focus();
             }
-        }]));
+        }
+        const leaseRun = Object.fromEntries(Object.entries(c.leaseRun).map(([action, run]) =>
+            [action, () => runAfterEditorDeparture(run)]));
+        const beforeMetadataOpen = () => runAfterEditorDeparture(() => true);
         function metadataDone() {
             assignmentVersion.value += 1;
             return c.load();
@@ -518,7 +522,7 @@ const DetailBody = {
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
         return { c, parts, TEXT, box, tone, axisText, root, shellBack, historySummary, assignmentVersion, metadataDone,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
-            leaseRun, leaseActionError, leaseActionBusy };
+            leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
@@ -620,7 +624,8 @@ const DetailBody = {
           </div>
         </dl>
         <component :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
-          :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease" @saved="metadataDone" />
+          :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease"
+          :before-open="beforeMetadataOpen" @saved="metadataDone" />
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>

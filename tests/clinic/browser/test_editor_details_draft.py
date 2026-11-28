@@ -119,6 +119,49 @@ def test_details_explicit_edit_waits_for_save(browser, app_base, role_states):
         expect(page.get_by_test_id("open-link")).to_have_count(1)
 
 
+def test_details_metadata_waits_for_editor_departure(browser, tmp_path):
+    server = support.SERVER.replace(
+        "server = make_server(",
+        '    pools.allow(author.id, "own", actor_id=admin.id, actions=("rename",))\n'
+        "server = make_server(",
+        1,
+    )
+    with support.serve_app(tmp_path, server) as base, browser.new_context(
+        storage_state=support.login(browser, base, support.ROLES["author"]),
+        viewport={"width": 1280, "height": 720},
+    ) as context:
+        page = context.new_page()
+        support._show_recordings(page, base)
+        dictation = _open_editor(page)
+        text = page.get_by_test_id("text")
+        trigger = page.get_by_test_id("clinic-dictation-link-detail")
+        details = page.get_by_test_id("clinic-dictation-mount")
+        edit = details.get_by_role("button", name="Angaben bearbeiten")
+        dialog = details.get_by_role("dialog", name="Diktatangaben bearbeiten")
+        api = f"/dictations/{dictation}"
+        draft = text.input_value() + "\n" + DRAFT
+        text.fill(draft)
+        trigger.click()
+        page.route(f"**{api}/correction/save", lambda route: route.fulfill(status=422, json={}), times=1)
+        edit.click()
+        expect(details.get_by_role("alert")).to_contain_text("Kehren Sie zum Editor zurück")
+        expect(dialog).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(text).to_have_value(draft)
+
+        trigger.click()
+        edit.click()
+        expect(dialog).to_be_visible()
+        expect(text).to_have_count(0)
+        dialog.get_by_label("Titel").fill("Synthetischer neuer Titel")
+        with page.expect_response(lambda res: res.request.method == "POST" and res.url.endswith(api + "/metadata")) as saved:
+            dialog.get_by_role("button", name="Speichern", exact=True).click()
+        assert saved.value.ok, saved.value.text()
+        expect(details.get_by_text("Diktatangaben gespeichert.", exact=True)).to_be_visible()
+        assert page.request.get(base + "/api/clinic/v1" + api + "/correction").json()["text"] == draft
+
+
 def capture(page, stem):
     folder = os.environ.get("LY17_ARTIFACTS")
     if not folder:
