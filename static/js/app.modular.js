@@ -3130,7 +3130,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicMenuToolbarVisible = computed(() => clinicMenuActions.some((entry) => entry.view === currentView.value));
             const clinicFormats = clinicMenu ? clinicRecordingFormats() : [];
             // Recorded takes and selected files share the same upload and server receipt.
-            const clinicUploadFile = async (file, recordingTitle, { recordingType, useSpeechRecognition = true, clientUploadId } = {}) => {
+            const clinicUploadFile = async (file, recordingTitle, { id: takeId, retry, recordingType, useSpeechRecognition = true, clientUploadId } = {}) => {
+                const signal = takeId ? AbortSignal.timeout(120_000) : undefined;
+                if (takeId && retry) {
+                    const saved = await fetch('/api/clinic/v1/recording-takes/' + encodeURIComponent(takeId), {
+                        cache: 'no-store', signal,
+                    });
+                    if (saved.ok) return saved.json();
+                    if (saved.status !== 404) throw new Error('take_lookup_failed');
+                }
                 const body = new FormData();
                 body.append('use_speech_recognition', String(useSpeechRecognition));
                 if (clientUploadId) body.append('client_upload_id', clientUploadId);
@@ -3145,10 +3153,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     body.append('audio_mime', format.mimeType);
                     body.append('title', recordingTitle);
                     body.append('from_recorder', 'true');
+                    body.append('clinic_take_id', takeId);
                 }
                 if (recordingType) body.append('recording_type', recordingType);
                 const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
-                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body });
+                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
                 if (!response.ok) throw new Error('upload_failed');
                 return response.json();
             };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRecordingViewController } from '../../../static/js/clinic/compose-recording.js';
+import { createRecordingViewController, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
@@ -70,6 +70,7 @@ describe('Neue Aufnahme', () => {
         expect((await controller.start('bericht')).ok).toBe(false);
         deny(new DOMException('Permission denied', 'NotAllowedError'));
         expect((await start).code).toBe('microphone_denied');
+        expect(controller.model()).toMatchObject({ starting: false, recordingType: null, isPrivate: false });
         expect(controller.model().message).toContain('Website-Einstellungen Ihres Browsers');
         expect(recorder.startRecording).toHaveBeenCalledOnce();
     });
