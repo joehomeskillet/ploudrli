@@ -96,8 +96,17 @@ def test_no_optimisation_option_exists(ctx):
 
 # ---------------------------------------------------------------- hotword sets
 
+def _member_pool(ctx, *members):
+    """A real author pool with real memberships (pool sets need membership)."""
+    from src.clinic import pools
+    pool = pools.create_author_pool(f"Pool {secrets.token_hex(3)}", actor_id=ctx["admin"])
+    for member in members:
+        pools.add_author_member(pool.id, ctx[member], actor_id=ctx["admin"])
+    return pool.id
+
+
 def test_author_set_beats_pool_set_and_merge_is_documented(ctx):
-    pool = "pool-1"
+    pool = _member_pool(ctx, "a")
     ps = create_hotword_set("Stationen", ["Pneumonie", "Ileus", "COPD"],
                             actor_id=ctx["admin"], pool_id=pool)
     ps2 = create_hotword_set("Medikamente", ["Metformin"], actor_id=ctx["admin"], pool_id=pool)
@@ -111,13 +120,14 @@ def test_author_set_beats_pool_set_and_merge_is_documented(ctx):
 
 
 def test_pool_sets_only_apply_for_the_named_pool(ctx):
-    ps = create_hotword_set("S", ["Alpha"], actor_id=ctx["admin"], pool_id="p1")
+    p1 = _member_pool(ctx, "a")
+    ps = create_hotword_set("S", ["Alpha"], actor_id=ctx["admin"], pool_id=p1)
     au = create_hotword_set("E", ["Beta"], actor_id=ctx["a"], owner_user_id=ctx["a"])
     set_profile(ctx["a"], actor_id=ctx["a"], hotword_set_ids=[ps.id, au.id])
-    assert effective_hotwords(ctx["a"], pool_id="p1") == ["Alpha", "Beta"]
+    assert effective_hotwords(ctx["a"], pool_id=p1) == ["Alpha", "Beta"]
     assert effective_hotwords(ctx["a"], pool_id="other") == ["Beta"]
     assert effective_hotwords(ctx["a"]) == ["Beta"]
-    assert effective_hotwords(ctx["b"], pool_id="p1") == []
+    assert effective_hotwords(ctx["b"], pool_id=p1) == []
 
 
 def test_later_reference_wins_within_same_scope(ctx):
