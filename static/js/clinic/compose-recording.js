@@ -1059,15 +1059,22 @@ export const RECORDING_TEMPLATE = `
           <small id="vox-status" class="hint" data-testid="vox-status" style="text-align: center">{{ m.voxStatus }}</small>
         </div>
         <div v-if="m.phase === 'title' || m.phase === 'ready'" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
-          <button v-for="type in recordingTypes" :key="type.id" type="button" class="button"
-                  :data-testid="type.id === 'bericht' ? 'rec-start' : 'rec-start-' + type.id"
-                  :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
-                  :disabled="!enabled('start') || (type.id === 'bericht' && !!m.routing)"
-                  @click="c.start(type.id)"
-                  style="min-height: 4.5rem; width: 100%; display: grid; gap: var(--ui-space-2); text-align: left">
-            <strong>{{ type.label }}</strong>
-            <span>{{ type.hint }}</span>
-          </button>
+          <template v-for="type in recordingTypes" :key="type.id">
+            <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
+                    :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
+                    :disabled="!enabled('start') || !!m.routing" @click="c.start(type.id)"
+                    style="min-height: 4.5rem; width: 100%; display: grid; gap: var(--ui-space-2); text-align: left">
+              <strong>{{ type.label }}</strong>
+              <span>{{ type.hint }}</span>
+            </button>
+            <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
+                    :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
+                    :disabled="!enabled('start')" @click="c.start(type.id)"
+                    style="min-height: 4.5rem; width: 100%; display: grid; gap: var(--ui-space-2); text-align: left">
+              <strong>{{ type.label }}</strong>
+              <span>{{ type.hint }}</span>
+            </button>
+          </template>
           <div v-if="microphone" role="group" aria-labelledby="crv-microphone-label"
                style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-2); width: 100%; max-width: 20rem; text-align: left">
             <span id="crv-microphone-label">Mikrofon</span>
