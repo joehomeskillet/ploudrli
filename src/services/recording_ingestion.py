@@ -1055,7 +1055,7 @@ def ingest(
         recorded_in_app = (str(form.get('from_recorder', '')).lower() == 'true'
                            and current_api_token() is None)
         take_id = None
-        if not join and recorded_in_app and processing_source == 'upload' and clinic_mode_enabled():
+        if not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE and clinic_mode:
             take_id = web_ingest.take_id_from(form)
         if not recorded_in_app:
             try:

@@ -3179,7 +3179,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicOffline.value?.dispose();
                 });
             }
-            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
+            const clinicRecorder = clinicMenu?.createClinicRecorder(
+                audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicMicrophone = clinicRecorder ? {
                 get inputs() { return inputAudioDevices.value; },
                 get deviceId() { return selectedMicDeviceId.value; },

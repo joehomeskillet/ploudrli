@@ -703,7 +703,7 @@ describe('managed take files', () => {
         expect(c.openLocal(new File([], 'empty.webm')).code).toBe('invalid_file');
         expect(c.openLocal(take).ok).toBe(true);
         expect(rec.openRecordedFile.mock.calls).toEqual([[take]]);
-        expect(c.model()).toMatchObject({ phase: 'review', message: TEXT.localOpened, created: null });
+        expect(c.model()).toMatchObject({ phase: 'review', message: TEXT.localOpened, created: null, localVisibility: '' });
         expect((await c.play()).ok).toBe(true);
         expect(player.play).toHaveBeenCalledOnce();
         expect((await c.sendRecording()).ok).toBe(false);
