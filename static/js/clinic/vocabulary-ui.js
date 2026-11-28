@@ -435,7 +435,7 @@ export const VOCABULARY_TEMPLATE = `
       <tbody><tr v-for="e in state.entries" :key="e.id">
         <td class="wrap"><strong>{{ e.written }}</strong></td><td class="wrap">{{ e.spoken || '–' }}</td>
         <td><span class="tag" :class="{ error: e.status === 'suppressed' }">{{ enumLabel(e.status) }}</span></td>
-        <td v-if="state.canWrite">
+        <td v-if="state.canWrite" aria-label="Aktion">
           <div class="actions">
             <button type="button" class="small" :aria-label="'Bearbeiten: ' + e.written" @click="openEntry(e)">Bearbeiten</button>
             <button type="button" class="small" v-if="e.status === 'active'" aria-describedby="voc-asr-suppression" @click="store.suppress(e.id)">{{ label('clinic.vocabulary.suppress') }}</button>
