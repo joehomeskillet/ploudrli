@@ -885,7 +885,7 @@ export function createRecordingViewController(options) {
     function model() {
         const s = machine.getState();
         const fileBusy = state.filePhase === 'sending' || state.filePhase === 'sent';
-        const saved = opts.oneButton && state.mode === 'record' && allowed() && created() ? s.receipt : null;
+        const saved = opts.oneButton && state.mode === 'record' && !privateTake() && allowed() && created() ? s.receipt : null;
         const separateSubmit = categorySets.length > 0 || ['loading', 'failed'].includes(categoryLoad);
         const showPlannedDestination = opts.oneButton && state.mode === 'record' && allowed()
             && !privateTake() && !routing && !submission && !submitError

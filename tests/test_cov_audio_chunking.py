@@ -866,6 +866,21 @@ def test_cleanup_chunks_remove_error_swallowed(tmp_path):
 # extract_speaker_samples
 # ---------------------------------------------------------------------------
 
+def test_extract_speaker_samples_never_cuts_samples(tmp_path):
+    """SA-24: Ploudrli never cuts per-speaker voice samples out of a dictation."""
+    audio = tmp_path / "a.mp3"
+    audio.write_bytes(b"audio")
+    segments = [
+        {"speaker": "A", "start_time": 0.0, "end_time": 6.0},
+        {"speaker": "B", "start_time": 7.0, "end_time": 13.0},
+    ]
+    with mock.patch("subprocess.run") as run:
+        out = extract_speaker_samples(str(audio), segments, str(tmp_path))
+    assert out == {}
+    run.assert_not_called()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.mp3"]
+
+
 def test_extract_speaker_samples_no_valid_segments(tmp_path):
     # All segments Unknown / missing times -> empty result.
     segments = [
@@ -874,47 +889,6 @@ def test_extract_speaker_samples_no_valid_segments(tmp_path):
     ]
     out = extract_speaker_samples(str(tmp_path / "a.mp3"), segments, str(tmp_path))
     assert out == {}
-
-
-def test_extract_speaker_samples_success(tmp_path):
-    audio = tmp_path / "a.mp3"
-    audio.write_bytes(b"audio")
-    # Use non-zero start times: the code reads `start_time or start`, so 0.0 is
-    # treated as missing.
-    segments = [
-        {"speaker": "A", "start_time": 1.0, "end_time": 6.0},
-        {"speaker": "B", "start_time": 7.0, "end_time": 12.0},
-    ]
-
-    def fake_run(cmd, **kwargs):
-        out = cmd[-1]
-        with open(out, "wb") as f:
-            f.write(b"sample")
-        return completed(returncode=0)
-
-    with mock.patch("subprocess.run", side_effect=fake_run), \
-         mock.patch.object(ac, "get_audio_duration_ffprobe", return_value=5.0):
-        out = extract_speaker_samples(str(audio), segments, str(tmp_path))
-
-    assert set(out.keys()) == {"A", "B"}
-    for p in out.values():
-        assert os.path.exists(p)
-
-
-def test_extract_speaker_samples_object_segments(tmp_path):
-    audio = tmp_path / "a.mp3"
-    audio.write_bytes(b"audio")
-    seg = SimpleNamespace(speaker="A", start_time=1.0, end_time=5.0, start=None, end=None)
-
-    def fake_run(cmd, **kwargs):
-        with open(cmd[-1], "wb") as f:
-            f.write(b"sample")
-        return completed(returncode=0)
-
-    with mock.patch("subprocess.run", side_effect=fake_run), \
-         mock.patch.object(ac, "get_audio_duration_ffprobe", return_value=4.0):
-        out = extract_speaker_samples(str(audio), [seg], str(tmp_path))
-    assert "A" in out
 
 
 def test_extract_speaker_samples_too_short_skipped(tmp_path):
@@ -941,46 +915,6 @@ def test_extract_speaker_samples_ffmpeg_failure(tmp_path):
     with mock.patch("subprocess.run", return_value=completed(returncode=1, stderr="fail")):
         out = extract_speaker_samples(str(audio), segments, str(tmp_path))
     assert out == {}
-
-
-def test_extract_speaker_samples_combines_short_segments(tmp_path):
-    audio = tmp_path / "a.mp3"
-    audio.write_bytes(b"audio")
-    # Two short adjacent segments that combine to >= min_duration (1.5).
-    segments = [
-        {"speaker": "A", "start_time": 0.5, "end_time": 1.1},
-        {"speaker": "A", "start_time": 1.3, "end_time": 2.3},
-    ]
-
-    def fake_run(cmd, **kwargs):
-        with open(cmd[-1], "wb") as f:
-            f.write(b"sample")
-        return completed(returncode=0)
-
-    with mock.patch("subprocess.run", side_effect=fake_run), \
-         mock.patch.object(ac, "get_audio_duration_ffprobe", return_value=2.0):
-        out = extract_speaker_samples(str(audio), segments, str(tmp_path))
-    assert "A" in out
-
-
-def test_extract_speaker_samples_max_speakers(tmp_path):
-    audio = tmp_path / "a.mp3"
-    audio.write_bytes(b"audio")
-    segments = [
-        {"speaker": s, "start_time": 1.0, "end_time": 6.0}
-        for s in ["A", "B", "C", "D", "E", "F"]
-    ]
-
-    def fake_run(cmd, **kwargs):
-        with open(cmd[-1], "wb") as f:
-            f.write(b"sample")
-        return completed(returncode=0)
-
-    with mock.patch("subprocess.run", side_effect=fake_run), \
-         mock.patch.object(ac, "get_audio_duration_ffprobe", return_value=5.0):
-        out = extract_speaker_samples(str(audio), segments, str(tmp_path), max_speakers=2)
-    assert len(out) == 2
-    assert set(out.keys()) == {"A", "B"}
 
 
 # ---------------------------------------------------------------------------
@@ -1011,26 +945,3 @@ def test_exception_classes():
         raise ChunkProcessingError("x")
     with pytest.raises(ChunkingNotSupportedError):
         raise ChunkingNotSupportedError("y")
-
-
-def test_extract_speaker_samples_zero_start_not_dropped(tmp_path):
-    """Regression: a segment starting at exactly 0.0 must be kept. The code
-    previously read ``start_time or start``, so a literal 0.0 start was treated
-    as missing and the speaker whose only segment began at 0s was dropped."""
-    audio = tmp_path / "a.mp3"
-    audio.write_bytes(b"audio")
-    segments = [
-        {"speaker": "A", "start_time": 0.0, "end_time": 6.0},
-        {"speaker": "B", "start_time": 7.0, "end_time": 13.0},
-    ]
-
-    def fake_run(cmd, **kwargs):
-        with open(cmd[-1], "wb") as f:
-            f.write(b"sample")
-        return completed(returncode=0)
-
-    with mock.patch("subprocess.run", side_effect=fake_run), \
-         mock.patch.object(ac, "get_audio_duration_ffprobe", return_value=4.0):
-        out = extract_speaker_samples(str(audio), segments, str(tmp_path))
-    assert "A" in out  # 0.0-start speaker no longer dropped
-    assert "B" in out
