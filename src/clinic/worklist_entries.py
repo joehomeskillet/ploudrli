@@ -44,6 +44,7 @@ from src.clinic.models import (
 )
 from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool
 from src.clinic.presets import ClinicMetadataField
+from src.clinic.recording_type import PRIVATE_TYPES
 from src.clinic.worklist_layout import WorklistLayoutError
 from src.database import db
 from src.models import GroupMembership, Recording, User
@@ -213,14 +214,22 @@ def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[in
     return names
 
 
-def load_entries(actor: int) -> list[routes_worklist.WorklistEntry]:
+def load_entries(actor: int, *, include_own_private: bool = False) -> list[routes_worklist.WorklistEntry]:
     """Entries the actor may see (W12/W13); the live view policy still decides every row."""
     item = workflow.ClinicWorkflowDictation
     query = (
         db.session.query(ClinicDictation, item, Recording)
-        .join(item, item.id == ClinicDictation.id)
         .join(Recording, Recording.id == ClinicDictation.recording_id)
     )
+    types = ClinicDictation.is_report
+    if include_own_private:
+        # A private capture without an author pool has no workflow row.
+        query = query.outerjoin(item, item.id == ClinicDictation.id)
+        types = or_(and_(types, item.id.is_not(None)),
+                    and_(ClinicDictation.author_user_id == actor, ClinicDictation.recording_type.in_(PRIVATE_TYPES)))
+    else:
+        query = query.join(item, item.id == ClinicDictation.id)
+    query = query.filter(types, ClinicDictation.private_purge_at.is_(None))
     admin = _is_active_site_admin(db.session, db.session.get(User, actor))
     review: set[str] = set()
     if not admin:
@@ -247,21 +256,22 @@ def load_entries(actor: int) -> list[routes_worklist.WorklistEntry]:
     roles = project_roles(dictation for dictation, _row, _rec in found)
     sources = _sources([dictation.id for dictation, _row, _rec in found])
     outcomes = recognition_state.asr_outcomes(d for d, _, _ in found)
-    names = _assignee_names(row for _dictation, row, _rec in found)
+    names = _assignee_names(row for _dictation, row, _rec in found if row is not None)
     entries = []
     for dictation, row, rec in found:
-        queue_status = row.resume_status if row.status == workflow.IN_PROGRESS else row.status
+        status = row.status if row is not None else workflow.DRAFT
+        queue_status = row.resume_status if status == workflow.IN_PROGRESS else status
         source_kind, source_label, metadata_xml = sources.get(dictation.id, _DEFAULT_SOURCE)
-        has_recipient = row.assignee_user_id is not None
+        assignee = row.assignee_user_id if row is not None else None
         entries.append(routes_worklist.WorklistEntry(rec, dict(
-            dictation_id=dictation.id, title=rec.title or "", status=row.status,
-            author_user_id=dictation.author_user_id, priority=row.priority,
-            deadline_at=stamp(row.deadline_at), assignee_user_id=row.assignee_user_id,
-            assigned_at=stamp(row.assigned_at) if has_recipient else None,
+            dictation_id=dictation.id, title=rec.title or "", status=status,
+            author_user_id=dictation.author_user_id, priority=row.priority if row is not None else workflow.PRIORITY_NORMAL,
+            deadline_at=stamp(row.deadline_at) if row is not None else None, assignee_user_id=assignee,
+            assigned_at=stamp(row.assigned_at) if assignee is not None else None,
             notes=(rec.notes or "") if content_unlocked(actor, dictation.id) else "",
-            created_at=stamp(row.created_at),
-            duration_seconds=row.audio_seconds,
-            recipient=names.get(row.assignee_user_id) if has_recipient else None,
+            created_at=stamp(row.created_at if row is not None else dictation.created_at),
+            duration_seconds=row.audio_seconds if row is not None else int(rec.audio_duration_seconds or 0),
+            recipient=names.get(assignee),
             source_kind=source_kind,
             open_mode=_open_mode(actor, dictation, queue_status), revision=dictation.version_counter,
             source_label=source_label, asr_state=_asr_state(dictation, queue_status, outcomes),

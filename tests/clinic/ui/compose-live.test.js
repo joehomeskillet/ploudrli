@@ -240,6 +240,46 @@ describe('phrases', () => {
     });
 });
 
+describe('switching accounts during browser capture', () => {
+    async function capturing(drain) {
+        const capture = { prepare: vi.fn(async () => true), start: vi.fn(async () => true), drain, close: vi.fn() };
+        const captureModule = { createLiveCapture: vi.fn(() => capture), releaseLiveHolder: vi.fn() };
+        const client = fakeClient(baseRoutes());
+        const onStopConfirmed = vi.fn();
+        const controller = await live(client, { captureModule, onStopConfirmed });
+        expect(controller.getState().phase).toBe('live');
+        expect(controller.hasDraft()).toBe(true);
+        return { controller, client, capture, captureModule, onStopConfirmed };
+    }
+
+    it('waits for the last capture segment and the stop receipt before clearing the account', async () => {
+        let finish;
+        const drain = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+        const { controller, client, onStopConfirmed } = await capturing(drain);
+        const switching = controller.prepare('save');
+        expect(drain).toHaveBeenCalledOnce();
+        expect(client.command.mock.calls.map(([body]) => body.command)).toEqual(['start_live_session']);
+        expect(client.switchContext).not.toHaveBeenCalled();
+
+        finish(true);
+        expect(await switching).toBe(true);
+        expect(client.command.mock.calls[1][0]).toMatchObject({ command: 'stop_live_session' });
+        expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'signed-out' });
+        expect(controller.getState().session.sessionId).toBeNull();
+        expect(onStopConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('closes an explicitly discarded capture and releases its holder without saving the last segment', async () => {
+        const { controller, client, capture, captureModule } = await capturing(vi.fn());
+        expect(await controller.prepare('discard')).toBe(true);
+        expect(capture.close).toHaveBeenCalledOnce();
+        expect(capture.drain).not.toHaveBeenCalled();
+        expect(captureModule.releaseLiveHolder).toHaveBeenCalledOnce();
+        expect(client.command.mock.calls.map(([body]) => body.command)).toEqual(['start_live_session']);
+        expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'signed-out' });
+    });
+});
+
 describe('restore', () => {
     const cursor = { session_id: 's1', after_sequence: 1 };
     const event = (sequence, event_id) => ({ sequence, event_id, generation: 1, text: 'Text ' + sequence,
@@ -354,7 +394,8 @@ describe('reconnect', () => {
 describe('stop', () => {
     it('sends stop_live_session with generation and the durable checkpoint', async () => {
         const client = fakeClient(baseRoutes());
-        const c = await live(client);
+        const onStopConfirmed = vi.fn();
+        const c = await live(client, { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         const cmd = client.calls.filter((x) => x.kind === 'command').at(-1);
@@ -365,6 +406,8 @@ describe('stop', () => {
         expect(cmd.body.expected_revision).toBeGreaterThan(0);
         expect(state.phase).toBe('stopped');
         expect(state.actions.map((a) => a.id)).toEqual(['start']);
+        await c.stop();
+        expect(onStopConfirmed.mock.calls).toEqual([[{ dictationId: 'd1', sessionId: 's1' }]]);
     });
 
     it('stops from the paused state with the current positive revision', async () => {
@@ -380,22 +423,41 @@ describe('stop', () => {
 
     it('refuses to stop while a phrase cannot be saved', async () => {
         const client = fakeClient(baseRoutes({ 'POST /sessions/s1/phrases': fail('validation', 400) }));
-        const c = await live(client);
+        const onStopConfirmed = vi.fn();
+        const c = await live(client, { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         expect(client.calls.some((x) => x.kind === 'command' && x.body.command === 'stop_live_session')).toBe(false);
         expect(state.phase).toBe('live');
         expect(state.note).toBe('Beenden nicht möglich: Es gibt nicht gespeicherte Sätze.');
+        expect(onStopConfirmed).not.toHaveBeenCalled();
     });
 
     it('returns to the previous phase when the stop conflicts and keeps the text', async () => {
-        const c = await live(fakeClient(baseRoutes({ 'CMD stop_live_session': fail('conflict', 409) })));
+        const onStopConfirmed = vi.fn();
+        const c = await live(fakeClient(baseRoutes({ 'CMD stop_live_session': fail('conflict', 409) })), { onStopConfirmed });
         await c.finalizePhrase('Guten Tag', wire);
         const state = await c.stop();
         expect(state.phase).toBe('live');
         expect(state.note).toBe('Beenden fehlgeschlagen. Bitte erneut versuchen.');
         expect(state.session.phrases.map((p) => p.text)).toEqual(['Guten Tag']);
         expect(state.session.phrases[0].state).toBe('server_saved');
+        expect(onStopConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('sends one stop while confirmation is pending and ignores its response after disposal', async () => {
+        let confirm;
+        const stop = new Promise((resolve) => { confirm = resolve; });
+        const onStopConfirmed = vi.fn();
+        const client = fakeClient(baseRoutes({ 'CMD stop_live_session': () => stop }));
+        const c = await live(client, { onStopConfirmed });
+        const finishing = c.stop();
+        await c.stop();
+        expect(client.calls.filter((x) => x.body?.command === 'stop_live_session')).toHaveLength(1);
+        c.dispose();
+        confirm(committed());
+        await finishing;
+        expect(onStopConfirmed).not.toHaveBeenCalled();
     });
 
     it('keeps unsaved text when a conflict blocks the stop', async () => {

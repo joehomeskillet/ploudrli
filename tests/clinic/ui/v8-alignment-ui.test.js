@@ -117,6 +117,31 @@ describe('word alignment from a valid contract 2.0 binding', () => {
         expect(count(POST)).toBe(0);
     });
 
+    it('maps the first word after a line break to its own UTF-16 span', async () => {
+        const text = 'Die Unterlagen📄\nsind bereit.';
+        const doc = documentBody();
+        const [firstLine] = doc.canonical_document.nodes;
+        firstLine.tokens[2].text = 'Unterlagen📄';
+        const secondLine = { ...firstLine, text_node_id: 'node-2', tokens: firstLine.tokens.splice(3).slice(1) };
+        doc.canonical_document.nodes.push(secondLine);
+        const track = alignment('succeeded');
+        track.items[1].displayed_text = 'Unterlagen📄';
+        Object.assign(track.items[2], { text_node_id: 'node-2', token_index: 0 });
+        Object.assign(track.items[3], { text_node_id: 'node-2', token_index: 2 });
+        const { align } = make(routes({
+            ['GET ' + base + '/correction']: ok({ dictation_id: D, text_revision_id: TR, text, links: [], audio_revision_id: AR, markers: [] }),
+            [DOC]: ok(doc),
+            [ALIGN]: ok(track),
+        }), mockEditor(text));
+
+        await align.refresh();
+        expect(align.highlightAt(1.2)).toEqual({ id: 'token-5', start: 17, end: 21 });
+        expect(align.segments.value).toEqual(expect.arrayContaining([
+            expect.objectContaining({ start: 16, end: 17, text: '\n', aligned: false, flagged: false }),
+            expect.objectContaining({ text: 'sind', linkId: 'token-5', aligned: true }),
+        ]));
+    });
+
     it('partial never activates the unaligned word', async () => {
         const table = routes({ [ALIGN]: ok(alignment('partial', ['token-5'])) });
         const { align } = make(table);
