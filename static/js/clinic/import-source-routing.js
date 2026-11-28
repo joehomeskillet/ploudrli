@@ -230,9 +230,9 @@ export const ImportSourceRouting = {
                     sources.value = isCreate ? [...sources.value, saved.data]
                         : sources.value.map((source) => source.id === item.id ? saved.data : source);
                     await load();
-                    notice.value = isCreate ? 'Ordner angelegt.'
-                        : cleanupChanged ? 'Einstellung zum Löschen gespeichert.'
-                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.';
+                    notice.value = (isCreate ? 'Ordner angelegt.'
+                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
+                        + (cleanupChanged ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
                     if (isCreate) {
                         showError('Ein Ordner mit diesem Namen existiert bereits.');
@@ -409,7 +409,7 @@ export const ImportSourceRouting = {
 
         <template v-if="choice?.id !== source.id">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
-          <p v-if="source.can_set_source_delete" class="note">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
+          <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>
