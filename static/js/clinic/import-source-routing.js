@@ -162,36 +162,40 @@ export const ImportSourceRouting = {
             const name = draft.source_ref.trim();
             const root = draft.approved_root.trim();
             const profileId = draft.asr_profile_id.trim();
-            const folderFields = isFolder ? {
-                approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
-                priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
-            } : {};
-            const routingChanged = isCreate || draft.target_author_user_id !== item.target_author_user_id ||
-                draft.target_pool_id !== item.target_pool_id ||
-                Object.entries(folderFields).some(([key, value]) => value !== (item[key] ?? null));
 
             if (isCreate && !REF_PATTERN.test(name)) {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
                 return;
             }
-            if (routingChanged && isFolder && !root) {
-                showError('Bitte geben Sie einen Ordnerpfad an.');
-                return;
-            }
-            if (routingChanged && draft.target_author_user_id == null) {
-                showError('Bitte wählen Sie eine Person aus.');
-                return;
-            }
-            if (routingChanged && isFolder && profileId && !PROFILE_PATTERN.test(profileId)) {
-                showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
-                return;
-            }
-
-            const body = routingChanged ? {
+            const body = {};
+            const routing = {
                 target_author_user_id: draft.target_author_user_id,
                 target_pool_id: draft.target_pool_id,
-                ...folderFields,
-            } : {};
+            };
+            if (isCreate || Object.entries(routing).some(([field, value]) => value !== item[field])) {
+                if (draft.target_author_user_id == null) {
+                    showError('Bitte wählen Sie eine Person aus.');
+                    return;
+                }
+                Object.assign(body, routing);
+            }
+            if (isFolder) {
+                const folder = {
+                    approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
+                    priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
+                };
+                if (isCreate || Object.entries(folder).some(([field, value]) => value !== (item[field] ?? null))) {
+                    if (!root) {
+                        showError('Bitte geben Sie einen Ordnerpfad an.');
+                        return;
+                    }
+                    if (profileId && !PROFILE_PATTERN.test(profileId)) {
+                        showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
+                        return;
+                    }
+                    Object.assign(body, folder);
+                }
+            }
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {

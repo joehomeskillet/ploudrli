@@ -313,6 +313,97 @@ describe('statistics rendering from the real aggregate shape', () => {
     });
 });
 
+describe('statistics CSV export', () => {
+    const csv = new Blob(['status,count\nopen,1\n'], { type: 'text/csv; charset=utf-8' });
+
+    it('downloads the CSV blob using current filters instead of the last loaded query', async () => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient((path) => ok(path.startsWith(STATISTICS_PATH) ? AGGREGATE : csv));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        await ctrl.load();
+        Object.assign(ctrl.state.form, {
+            timeBasis: 'completed', from: '2026-11-01', to: '2026-12-01', grain: 'week', groupBy: ['period', 'status'],
+        });
+        ctrl.filtersChanged();
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledTimes(2);
+        const [request, options] = client.request.mock.lastCall;
+        const [path, query] = request.split('?');
+        expect(path).toBe('/statistics/export.csv');
+        expect(options).toEqual({ responseType: 'blob' });
+        expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+            time_basis: 'completed', from: '2026-11-01', to: '2026-12-01', grain: 'week', group_by: 'status,period',
+        });
+        expect(downloadCsv).toHaveBeenCalledTimes(1);
+        expect(downloadCsv).toHaveBeenCalledWith(csv);
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: '', exportStatus: 'Download gestartet: statistics.csv' });
+        expect(ACTIVITY_TEMPLATE).toContain('aria-label="CSV exportieren" @click="exportCsv()"');
+    });
+
+    it.each([
+        [{ from: '2026-02-30' }, 'Datum bitte als JJJJ-MM-TT eingeben.'],
+        [{ from: '2026-12-01', to: '2026-11-01' }, 'Das Enddatum muss nach dem Startdatum liegen.'],
+        [{ from: '2026-11-01', to: '2026-12-01', groupBy: ['period'] }, 'Bitte ein Zeitraster wählen.'],
+        [{ typistId: '0' }, 'Bitte eine gültige Benutzer-ID eingeben.'],
+    ])('blocks invalid CSV filters %j before requesting', async (filters, message) => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient();
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        Object.assign(ctrl.state.form, filters);
+        await ctrl.exportCsv();
+        expect(client.request).not.toHaveBeenCalled();
+        expect(downloadCsv).not.toHaveBeenCalled();
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: message, exportStatus: '' });
+    });
+
+    it.each([
+        ['400', { outcome: 'validation', status: 400 }, 'Bitte prüfen Sie die Statistikfilter.'],
+        ['400 with report', { outcome: 'validation', status: 400 }, 'CSV ist nur für «Diktate: Anzahl und Dauer» ohne Benutzer-ID-Filter verfügbar. Wählen Sie diesen Bericht und lassen Sie beide Benutzer-ID-Felder leer.', 'turnaround'],
+        ['403', { outcome: 'permission', status: 403 }, 'Keine Berechtigung für diese Statistik.'],
+        ['409', { outcome: 'conflict', status: 409 }, 'Die Berechtigungen haben sich geändert. Bitte neu laden.'],
+        ['HTML', ok(new Blob(['<html></html>'], { type: 'text/html' })), 'Der Server hat keine gültige CSV-Datei geliefert.'],
+        ['network failure', { outcome: 'network' }, 'Die CSV-Datei konnte nicht heruntergeladen werden. Bitte erneut versuchen.'],
+    ])('shows a German alert and does not download on %s', async (_label, response, message, report = '') => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient(() => response);
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        ctrl.state.form.report = report;
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledWith(
+            '/statistics/export.csv?time_basis=created' + (report ? '&report=' + report : ''), { responseType: 'blob' },
+        );
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: message, exportStatus: '' });
+        expect(ACTIVITY_TEMPLATE).toMatch(/v-if="state\.exportError"[^>]*role="alert">{{ state\.exportError }}/);
+        expect(downloadCsv).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['account switch', (ctrl) => ctrl.setUser({ id: 8 })],
+        ['disposal', (ctrl) => ctrl.dispose()],
+    ])('ignores duplicate requests and a late download after %s', async (_label, invalidate) => {
+        let resolve;
+        const downloadCsv = vi.fn();
+        const client = fakeClient(() => new Promise((r) => { resolve = r; }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        const pending = ctrl.exportCsv();
+        expect(ctrl.state.exportBusy).toBe(true);
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledTimes(1);
+        invalidate(ctrl);
+        resolve(ok(csv));
+        await pending;
+        expect(downloadCsv).not.toHaveBeenCalled();
+        expect(ctrl.state).toMatchObject({ exportError: '', exportStatus: '' });
+    });
+
+    it('does not export in history-only mode', async () => {
+        const client = fakeClient();
+        const view = ActivityView.setup({ client, currentUser: { id: 7 }, dictationId: D, vue: fakeVue() });
+        await view.exportCsv();
+        expect(client.request).not.toHaveBeenCalled();
+    });
+});
+
 describe('statistics collection', () => {
     it('mounts the saved switches and persists each switch and retention across a reload', async () => {
         const saved = policy();
