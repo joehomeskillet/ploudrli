@@ -28,3 +28,6 @@ Der Dateirundlauf prüft die Sichtbarkeit des wiederhergestellten wortbezogenen 
 
 ## FX-p05live – Browserregression P05
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
+
+## FX-60267d – Theme-Standardwerte auf Fehlerseiten
+Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.

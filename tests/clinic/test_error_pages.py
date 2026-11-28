@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -224,6 +225,22 @@ def test_unhandled_exception_uses_minimal_page_and_logs_generated_reference(clie
     assert re.fullmatch(r"[0-9a-f]{32}", reference)
     assert reference not in {SPOOFED_ID, html.headers["X-Request-ID"]}
     assert reference in caplog.text
+
+
+def test_theme_defaults_use_page_context_but_not_on_minimal_errors(client):
+    @client.application.context_processor
+    def configured_theme():
+        return {'theme_defaults': {'colorScheme': 'amber', 'uiTheme': 'default'},
+                'account_theme': {'dark': True, 'scheme': 'teal', 'ui_theme': 'cards'}}
+
+    page = _assert_page(client.get('/missing-error-probe', headers=HTML), 404)
+    minimal = _assert_page(client.post('/unexpected', headers=HTML), 500, view='minimal')
+
+    for body, expected in ((page, {'colorScheme': 'amber', 'uiTheme': 'default'}),
+                           (minimal, {'colorScheme': 'emerald', 'uiTheme': 'cards'})):
+        match = re.search(r"<meta name=\"speakr-theme-defaults\" content='([^']+)'>", body)
+        assert match is not None
+        assert json.loads(match[1]) == expected
 
 
 def test_failed_primary_template_uses_minimal_template(client, monkeypatch, caplog):

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  {% set theme_defaults_metadata_only = true %}
+  {% include 'includes/theme_account.html' %}
   <title>{{ title }} · Ploudrli</title>
   <link rel="icon" type="image/svg+xml" href="{{ assets }}img/brand/app.svg">
   <link rel="stylesheet" href="{{ assets }}css/tokens.css">
