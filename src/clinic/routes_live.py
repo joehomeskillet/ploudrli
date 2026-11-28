@@ -38,6 +38,7 @@ from src.clinic.ingest import IngestError, IngestService, storage_key_for
 from src.clinic.live_drafts import HolderFence, LiveDrafts, select_draft
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import MAX_BODY_BYTES, CommandProblem, ParityDispatch, _problem
+from src.clinic.routes_dictation_properties import content_unlocked
 from src.database import db
 from src.services import audit
 from src.utils.mime import sandbox_media_response
@@ -285,6 +286,16 @@ def register_live_commands(
                       revision=lambda _target: None, execute=execute_start)
     dispatch.register("stop_live_session", authorize=authorize_stop,
                       revision=stop_revision, execute=execute_stop)
+
+
+def recovery_authorizer(
+    may: Callable[[int, str, ClinicDictation | None], bool], action: str,
+) -> Authorize:
+    def authorize(actor: int, dictation_id: str) -> bool:
+        return (may(actor, action, db.session.get(ClinicDictation, dictation_id))
+                and content_unlocked(actor, dictation_id))
+
+    return authorize
 
 
 def create_blueprint(
