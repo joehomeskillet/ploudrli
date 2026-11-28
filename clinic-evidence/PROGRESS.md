@@ -1,5 +1,9 @@
 # Speakr V8: geprüfte Änderungen im Klinik-Webclient
 
+## BR-02 – Ploudrli
+
+Anmeldung, Kopfzeilen, Seitentitel und Installationsmetadaten verwenden die Ploudrli-Markenidentität. Die Anmeldung und die Markenvarianten wurden lokal in Chromium geprüft. Der Staging-Nachweis ist nach der Integration vorgesehen.
+
 ## Implementierung P-086
 
 Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
@@ -19,6 +23,10 @@ Die Klinik-API erlaubt berechtigten Bearbeitern nach Ablauf der Profilfrist den 
 ## Implementierung P-084
 
 Versionierte Importabsichten werden pro Datei in den bestehenden Klinik-Import übernommen. Synthetische HTTP-/DB-Tests prüfen Metadaten, Poolwahl, Empfänger, die drei ASR-Modi und den unveränderten nicht ausgewählten Inventareintrag. Staging- und Philips-Referenztests für BT-IMP-003 stehen noch aus.
+
+## P-216 – Lokale Inline-Grafiken
+
+Im Klinikbetrieb nimmt die Flask-API validierte PNGs pro Diktat auf und liefert sie nur nach erneuter Zugriffskontrolle über eine unveränderliche Inhalts-ID aus. Kein Abruf externer Quellen, keine aktive Grafik und keine Bildanhänge. Editoranschluss, Staging-Prüfung und BT-LIVE-005 bleiben offen.
 
 ## P-193 – DSS/DS2-Autorzuordnung beim Import (PAR-IMP-002)
 
@@ -91,3 +99,7 @@ Für neue Diktate kann die erste erfolgreiche lokale Transkription eine Zusammen
 ## P-133 – Playerposition im Schreibplatz (PAR-COR-001)
 
 Teilfunktion umgesetzt und lokal mit synthetischem Audio im Browser geprüft: Die Playerleiste lässt sich per Zeiger und Pfeiltasten im sichtbaren Editorbereich verschieben und zurücksetzen. Audioelement, laufende Wiedergabe, Textauswahl und Bearbeitungslease blieben auch beim Wechsel auf 390 px erhalten. Die Prüfung auf Staging und der unveränderte Originaltest BT-COR-001 mit Referenzvergleich stehen aus; keine Aussage zur vollständigen Parität.
+
+## P-235 – Arbeitsplatzvorgaben (PAR-CFG-001)
+
+Gezielte API-/Datenbanktests mit SQLite und PostgreSQL bestätigen, dass zentrale Locks, Workflow-Presets und lokale Arbeitsplatzwerte nach einem App-Neustart erhalten bleiben. Die effektiven Werte berücksichtigen Systempflicht und Ceilings. Zentrale Schreibzugriffe erfordern einen aktiven Site-Admin und einen gültigen CSRF-Token. Der Staging-Neustarttest bleibt beim Orchestrator.
