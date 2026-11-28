@@ -262,7 +262,7 @@ export function createAccountsAdmin(options) {
 
     function startEdit(id) {
         const row = account(id);
-        if (!row) return false;
+        if (!row || state.busy) return false;
         clearMessage();
         state.recoveryCode = null;
         state.base = { ...row };
@@ -558,7 +558,7 @@ export const AccountsAdminPanel = {
           <td :id="'acc-' + a.id + '-policy'" :data-label="labels.loginPolicy">{{ policyLabel(a.login_policy) }}</td>
           <td :id="'acc-' + a.id + '-actions'" class="cadm-col-actions">
             <span class="cadm-actions">
-              <button type="button" class="btn btn--sm btn--ghost btn--icon" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)"><i class="fas fa-edit" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn--sm btn--ghost btn--icon" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)"><i class="fas fa-edit" aria-hidden="true"></i></button>
               <button type="button" class="btn btn--sm btn--ghost btn--icon" v-if="a.status === 'active'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')"><i class="fas fa-user-slash" aria-hidden="true"></i></button>
               <button type="button" class="btn btn--sm btn--ghost btn--icon" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')"><i class="fas fa-user-check" aria-hidden="true"></i></button>
               <button type="button" class="btn btn--sm btn--ghost btn--icon" :disabled="s.busy" :title="labels.recovery" :aria-label="labels.recovery + ': ' + a.username" @click="controller.issueRecovery(a.id)"><i class="fas fa-key" aria-hidden="true"></i></button>
