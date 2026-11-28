@@ -113,6 +113,6 @@ describe('recordings filter options by name', () => {
         await c.resetFilters();
         expect(c.picker).toMatchObject({ author: '', pool: '' });
         expect(tpl).toContain('btn btn--primary');
-        expect(tpl).toContain('data-testid="filters-toggle"');
+        expect(tpl).not.toContain('data-testid="filters-toggle"');
     });
 });
