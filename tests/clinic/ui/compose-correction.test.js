@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as correctionSave from '../../../static/js/clinic/correction-save-ui.js';
 import {
     CorrectionBody,
     CorrectionView,
@@ -207,6 +208,43 @@ describe('dictation files', () => {
             c.dispose();
         }
     });
+
+    it('keeps file import locked during recognition and serializes exports with the manual switch', async () => {
+        const exportPath = '/bundles/d1/export?format=txt&version=3';
+        const skipPath = '/dictations/d1/asr/skip';
+        const confirm = vi.fn(() => true);
+        let finishExport;
+        const pendingExport = new Promise((resolve) => { finishExport = resolve; });
+        const exportResult = ok(new Blob(['test'], { type: 'text/plain' }));
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': snapshot(),
+            'GET /dictations/d1/detail': ok({ asr_wait_message: 'Spracherkennung läuft …', can_start_manual: true, etag: '"1"' }),
+            ['GET ' + exportPath]: () => pendingExport,
+            ['POST ' + skipPath]: fail('network', 0, ''),
+        }));
+        const c = await openForEdit(client, { contract: 'v8', confirm, downloadSession: vi.fn() });
+        try {
+            expect(c.editor.canEdit.value).toBe(true);
+            expect(c.setText('Zu früh')).toBe(false);
+            expect(await c.openSession({ name: 'test.txt' })).toBe(false);
+            expect(confirm).not.toHaveBeenCalled();
+
+            const exporting = c.saveSession('txt');
+            expect(await c.skipAsr()).toBe(false);
+            expect(count(client, 'POST', skipPath)).toBe(0);
+            finishExport(exportResult);
+            expect(await exporting).toBe(true);
+
+            const skipping = c.skipAsr();
+            expect(await c.saveSession('txt')).toBe(false);
+            expect(await skipping).toBe(false);
+            expect(count(client, 'GET', exportPath)).toBe(1);
+            expect(count(client, 'POST', skipPath)).toBe(1);
+        } finally {
+            finishExport(exportResult);
+            c.dispose();
+        }
+    });
 });
 
 describe('compose-correction contract', () => {
@@ -222,7 +260,18 @@ describe('compose-correction contract', () => {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
         };
-        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        const useCorrectionSave = correctionSave.useCorrectionSave;
+        const loadSaver = vi.spyOn(correctionSave, 'useCorrectionSave').mockImplementationOnce((opts) => {
+            expect(opts.document).toBeUndefined();
+            // Exercise the dormant document path without enabling it in the mounted editor.
+            return useCorrectionSave(rich ? { ...opts, document: true } : opts);
+        });
+        let ui;
+        try {
+            ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        } finally {
+            loadSaver.mockRestore();
+        }
         await ui.c.start();
         await ui.c.editor.acquire();
         expect(ui.documentMode.value).toBe(rich);

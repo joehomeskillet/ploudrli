@@ -605,10 +605,11 @@ def serve_clinic_manifest() -> Response | None:
     with app.open_resource('../static/manifest.json', 'r', encoding='utf-8') as source:
         manifest = json.load(source)
     manifest['lang'] = 'de'
-    manifest['description'] = 'Speakr für Klinikdiktate'
+    manifest['description'] = 'Aufnahmen und Diktate erfassen, verschriftlichen und wiederfinden.'
     manifest.pop('screenshots', None)
+    shortcut_icons = manifest['shortcuts'][0]['icons']
     manifest['shortcuts'] = [
-        {'name': label, 'url': url}
+        {'name': label, 'url': url, 'icons': shortcut_icons}
         for label, url in (
             ('Neue Aufnahme', '/#/neu'),
             ('Aufnahmen', '/#/aufnahmen'),
@@ -1302,7 +1303,7 @@ def register_clinic_worklist(flask_app):
             raise CommandProblem('REVISION_CONFLICT') from error
         except ChangeError as error:
             db.session.rollback()
-            code = str(error)
+            code = error.code
             raise CommandProblem('POLICY_DENIED' if code == 'forbidden'
                                  else 'REVISION_CONFLICT' if code == 'stale_version' or code.startswith('lease_')
                                  else 'INVALID_PAYLOAD') from error
@@ -1484,7 +1485,7 @@ def register_clinic_audio(flask_app):
     run_once = flask_app.extensions['clinic_run_once']
     # Handler action name -> central policy actions that must all be allowed.
     needs = {
-        'play': ('play',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
+        'play': ('play',), 'view': ('view',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
         'correction_read': ('view',), 'correction_edit': ('edit',), 'clipboard': ('export',),
         'audio_export': ('audio_export',),
     }
@@ -1548,7 +1549,9 @@ def register_clinic_audio(flask_app):
         managed_client))
     flask_app.register_blueprint(routes_live.create_blueprint(
         may_edit_live, IngestService(originals_root), drafts=drafts,
-        stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config())))
+        stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
+        authorize_view=routes_live.recovery_authorizer(may, 'view'),
+        authorize_play=routes_live.recovery_authorizer(may, 'play')))
     flask_app.register_blueprint(routes_live_drafts.create_blueprint(drafts, may_edit_live))
     flask_app.register_blueprint(routes_correction.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
