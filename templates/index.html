@@ -192,7 +192,7 @@
                 <div class="dictation-chrome v8-chrome">
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
+                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
                     </button>
                     <nav aria-label="Diktat" data-testid="clinic-dictation-nav" class="record-tabs">
                         <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="'clinic-dictation-link-' + link.view.replace('clinic-', '')"
@@ -206,6 +206,7 @@
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode"
+                                            :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             @close="closeClinicCorrection">
@@ -232,7 +233,7 @@
                 <!-- V8 menu views (v8-71): Neue Aufnahme, Live-Diktat, Archiv, Dateien und Geräteimport, Einstellungen,
                      Verbindungsstatus / Entwürfe. One view at a time; hash routes #/neu #/live #/archiv #/import #/einstellungen #/offline. -->
                 <div v-if="clinicWorklistEnabled && clinicMenuViews.includes(currentView)"
-                     data-testid="clinic-menu-view" data-clinic-shell-view
+                     data-testid="clinic-menu-view" data-clinic-shell-view :tabindex="currentView === 'clinic-live' ? 0 : null"
                      class="flex-1 overflow-y-auto content">
                     <!-- V8 menu views (v8-71): actions of the Aufnahmen toolbar. Not primary tabs; Einstellungen and
                          Verbindungsstatus / Entwürfe are entries of the header (components/header-controls.html). -->
@@ -247,7 +248,7 @@
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     <clinic-live-view v-else-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId" :current-user="clinicUser"></clinic-live-view>
+                                      :dictation-id="clinicLiveId" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-view>
                     <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
                         <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
                         <p class="mt-2">Eigenes offenes Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.</p>

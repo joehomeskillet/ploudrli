@@ -45,8 +45,8 @@ from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import acceptance_rules, archive_policy, lease, live_session, policy
-from src.clinic import pools, recognition_state, revisions, workflow, workflow_actions, workflow_finalize
-from src.clinic import workflow_metadata
+from src.clinic import pools, recipient_defaults, recognition_state, revisions, workflow, workflow_actions, workflow_finalize
+from src.clinic import web_ingest, workflow_metadata
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, AcceptancePolicyVersion, PolicyError
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.routes_categories import CategoryError, check_submission, selection_notes
@@ -58,8 +58,9 @@ from src.clinic.models import (
 from src.clinic.parity_dispatch import JSON, CommandProblem, ParityDispatch, RunOnce
 from src.clinic.pool_policy import author_pool_ids
 from src.clinic.release import _heads as release_heads, current_audio_id
+from src.clinic.richtext import ClinicRichTextSnapshot
 from src.database import db
-from src.models import Recording
+from src.models import Recording, User
 from src.services import audit
 
 PATH = '/api/clinic/v1/dictations/<uuid:dictation_id>'
@@ -72,6 +73,7 @@ Authorize = Callable[[int, str, ClinicDictation], bool]
 _CONFLICT = frozenset({'stale_version', 'stale_revision'})
 _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
+    'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
 }
@@ -512,12 +514,44 @@ def create_blueprint(
 
         return command(dictation_id, 'release', workflow_finalize.PERMISSION, body, apply, created=201)
 
+    def take_destination(target, staff_pools):
+        if target.mode == 'self_correction':
+            return {'direct_destination': 'Eigene Korrektur'}
+        if target.mode == 'person':
+            recipient = db.session.get(User, target.recipient_user_ids[0])
+            return {'direct_destination': f'Schreibdienst ({recipient.username})' if recipient else 'Schreibdienst'}
+        if target.mode == 'staff_pool':
+            staff_pools = [pool for pool in staff_pools if pool.id in target.target_ids]
+        return {'staff_service_names': pools.staff_service_names(staff_pools)}
+
+    @bp.get('/api/clinic/v1/recording-takes/preflight')
+    def recording_take_preflight():
+        author_id = current_user.id
+        pool_id = web_ingest.author_pool_for(author_id)
+        staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
+        if not staff_pools:
+            return jsonify(routable=False)
+        try:
+            target = recipient_defaults.submit(author_id, pool_id, actor_id=author_id)
+        except recipient_defaults.RecipientDefaultError:
+            return jsonify(routable=True)
+        return jsonify(routable=True, **take_destination(target, staff_pools))
+
+    @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
+    def recording_take(take_id: UUID):
+        original = web_ingest.find_take(current_user.id, str(take_id))
+        if original is None:
+            abort(404)
+        return jsonify(web_ingest.take_receipt(original, str(take_id)))
+
     @bp.post(f'{PATH}/send')
     def send(dictation_id: UUID):
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {'categories', 'override', 'expected_version'}:
+        if not isinstance(body, dict) or body.keys() - {
+            'categories', 'override', 'expected_version', 'take_id', 'live_revision',
+        }:
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')
@@ -536,13 +570,43 @@ def create_blueprint(
                 if (not isinstance(person, str) or len(person) > 19 or not person.isascii()
                         or not person.isdecimal() or not 0 < int(person) <= 2**63 - 1):
                     abort(400)
+        binding = body.get('live_revision')
+        if 'live_revision' in body and (
+            not isinstance(binding, dict)
+            or binding.keys() != {'text_revision_id', 'document_version', 'audio_revision_id', 'lease_generation'}
+            or not isinstance(binding['text_revision_id'], str)
+            or not isinstance(binding['audio_revision_id'], str)
+            or type(binding['document_version']) is not int or binding['document_version'] < 0
+            or (binding['lease_generation'] is not None
+                and (type(binding['lease_generation']) is not int or binding['lease_generation'] < 1))
+        ):
+            abort(400)
 
-        def apply(row, expected, _key, now):
+        def apply(row, expected, key, now):
+            if 'take_id' in body:
+                if body['take_id'] != key:
+                    abort(400)
+                original = web_ingest.find_take(current_user.id, key)
+                if original is None or original.dictation_id != row.id:
+                    abort(403)
             if row.version_counter != expected:
                 raise workflow.WorkflowError('stale_version')
             item = db.session.get(workflow.ClinicWorkflowDictation, row.id, with_for_update=True)
             if item is None or item.status != workflow.DRAFT:
                 raise workflow.WorkflowError('not_draft')
+            if live_session._open(row.id) is not None:
+                raise workflow.WorkflowError('live_session_active')
+            if binding is not None:
+                if binding['lease_generation'] is not None:
+                    lease.assert_current(row.id, current_user.id, binding['lease_generation'], now)
+                head = revisions.current_revision(row)
+                if (head is None or binding['text_revision_id'] != head.id
+                        or binding['audio_revision_id'] != current_audio_id(row.id)):
+                    raise workflow.WorkflowError('stale_revision')
+                version = (db.session.query(ClinicRichTextSnapshot.version).filter_by(revision_id=head.id)
+                           .order_by(ClinicRichTextSnapshot.version.desc()).limit(1).scalar())
+                if binding['document_version'] != (version or 0):
+                    raise workflow.WorkflowError('stale_revision')
             if db.session.query(ClinicAudioRevision.id).filter_by(dictation_id=row.id).first() is None:
                 raise workflow.WorkflowError('audio_required')
             if item.pool_id != row.pool_id or row.pool_id not in author_pool_ids(current_user.id):
@@ -568,6 +632,7 @@ def create_blueprint(
                 fields.append('notes')
 
             workflow.transition(db.session(), row.id, 'send_online')
+            destination = target
             settled = recognition_state.settle(db.session(), row.id)
             row.version_counter += 1
             if audit.record_in_tx('recording.edited', recording_id=row.recording_id,
@@ -575,9 +640,10 @@ def create_blueprint(
                                   actor_user_id=current_user.id, force=True,
                                   details={'fields': fields}) is None:
                 raise workflow.WorkflowError('audit_unavailable')
+            names = (take_destination(destination, staff_pools) if 'take_id' in body
+                     else {'staff_service_names': pools.staff_service_names(staff_pools)})
             return {'dictation_id': row.id, 'status': settled.status,
-                    'version': row.version_counter, 'etag': _etag(row),
-                    'staff_service_names': pools.staff_service_names(staff_pools)}
+                    'version': row.version_counter, 'etag': _etag(row), **names}
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)
 

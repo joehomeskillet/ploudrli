@@ -666,7 +666,7 @@ export const IMPORT_TEMPLATE = `
                     <p v-if="c.state.notice === c.text.assignFailed" class="note warning" role="alert">{{ c.state.notice }}</p>
                     <p v-if="c.state.candidatesError" class="note warning" role="alert">{{ c.text.candidatesFailed }}</p>
                     <label v-else class="block max-w-md font-semibold">{{ c.text.assignmentTarget }}
-                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-[color:var(--ui-text-muted)] font-normal">
+                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-ui-text-muted font-normal">
                         <option :value="null" disabled>{{ c.state.candidates === null ? c.text.loading : c.state.candidates.length ? c.text.chooseTarget : c.text.noTargets }}</option>
                         <option v-for="target in c.state.candidates" :key="target.target_author_user_id + ':' + target.target_pool_id" :value="target">{{ target.author_name }} ({{ target.pool_name }})</option>
                       </select>

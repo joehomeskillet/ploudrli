@@ -17,8 +17,8 @@
  *   ActivityView                 Vue options object, props client, currentUser, dictationId, vue
  *   registerActivityView(app)    app.component('clinic-activity-view', ActivityView)
  *
- * Not available yet (no route exists): a cross-dictation audit list with actor,
- * action and object filters, and a CSV download. The export is a server command.
+ * Statistics can be downloaded as CSV. A cross-dictation audit list with actor,
+ * action and object filters is not available.
  */
 
 import { surfaceFor } from './tokens.js';
@@ -28,6 +28,7 @@ import { createHistoryComponent } from './history-ui.js';
 import { formatAudioDuration } from './worklist-ui.js';
 
 export const STATISTICS_PATH = '/statistics/aggregates';
+const EXPORT_PATH = '/statistics/export.csv';
 const COLLECTION_PATH = '/statistics/collection';
 const COLLECTION_KINDS = Object.freeze([
     { kind: 'usage', label: 'Anwendungsnutzung' },
@@ -75,7 +76,13 @@ export const LABELS = Object.freeze({
     state: 'Vollständigkeit',
     unassigned: 'nicht zugewiesen',
     historyEmpty: 'Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.',
-    noExport: 'CSV-Export: nur über den autorisierten Serverbefehl, nicht in dieser Ansicht.',
+    exportCsv: 'CSV exportieren',
+    exportLoading: 'CSV wird vorbereitet …',
+    exportStarted: 'Download gestartet: statistics.csv',
+    exportInvalid: 'Bitte prüfen Sie die Statistikfilter.',
+    exportUnsupported: 'CSV ist nur für «Diktate: Anzahl und Dauer» ohne Benutzer-ID-Filter verfügbar. Wählen Sie diesen Bericht und lassen Sie beide Benutzer-ID-Felder leer.',
+    exportFailed: 'Die CSV-Datei konnte nicht heruntergeladen werden. Bitte erneut versuchen.',
+    exportInvalidFile: 'Der Server hat keine gültige CSV-Datei geliefert.',
 });
 
 export const TIME_BASES = Object.freeze([
@@ -254,9 +261,21 @@ function recentStart() {
     return new Date(Date.parse(day) - 7 * 86400000).toISOString().slice(0, 10);
 }
 
+function downloadCsv(blob) {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    try {
+        link.href = url;
+        link.download = 'statistics.csv';
+        link.click();
+    } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+}
+
 /**
  * Framework-free controller: account scope, statistics request and dictation id.
- * @param {{client: object, currentUser: object, makeState?: (o: object) => object}} deps
+ * @param {{client: object, currentUser: object, makeState?: (o: object) => object, downloadCsv?: (blob: Blob) => void}} deps
  */
 export function createActivityController(deps) {
     const client = deps.client;
@@ -265,6 +284,7 @@ export function createActivityController(deps) {
         userId: null, denied: true, epoch: 0,
         form: { timeBasis: 'created', report: '', from: '', to: '', grain: '', groupBy: [], authorId: '', typistId: '' },
         status: 'idle', message: '', view: null,
+        exportBusy: false, exportError: '', exportStatus: '',
         dictationInput: '', dictationId: null, historyMessage: '',
         policy: null, policyMessage: '', periods: [], periodMessage: '',
     });
@@ -278,6 +298,9 @@ export function createActivityController(deps) {
         state.status = 'idle';
         state.message = '';
         state.view = null;
+        state.exportBusy = false;
+        state.exportError = '';
+        state.exportStatus = '';
         state.dictationInput = '';
         state.dictationId = null;
         state.historyMessage = '';
@@ -362,6 +385,8 @@ export function createActivityController(deps) {
     }
 
     function filtersChanged() {
+        state.exportError = '';
+        state.exportStatus = '';
         if (!state.form.report && state.form.timeBasis === PROCESSING_BASIS.value) state.form.timeBasis = 'created';
         seq += 1;
         state.view = null;
@@ -371,6 +396,7 @@ export function createActivityController(deps) {
 
     async function load() {
         if (disposed || state.denied) return null;
+        state.exportError = '';
         const built = buildStatisticsQuery(state.form);
         if (built.error) {
             seq += 1;
@@ -417,6 +443,44 @@ export function createActivityController(deps) {
         return res;
     }
 
+    async function exportCsv() {
+        if (disposed || state.denied || state.exportBusy) return;
+        state.exportError = '';
+        state.exportStatus = '';
+        const built = buildStatisticsQuery(state.form);
+        if (built.error) {
+            state.exportError = built.error;
+            return;
+        }
+        const epoch = state.epoch;
+        const isCurrent = () => !disposed && epoch === state.epoch;
+        state.exportBusy = true;
+        try {
+            const res = await client.request(EXPORT_PATH + '?' + built.query, { responseType: 'blob' });
+            if (!isCurrent() || res.outcome === 'cancelled') return;
+            if (res.status === 400 || res.outcome === 'validation') {
+                const params = new URLSearchParams(built.query);
+                const unsupported = ['report', ...Object.values(REPORT_FILTERS)].some((key) => params.has(key));
+                state.exportError = unsupported ? LABELS.exportUnsupported : LABELS.exportInvalid;
+            } else if (res.status === 403 || res.outcome === 'permission') {
+                state.exportError = LABELS.denied;
+            } else if (res.status === 409 || res.outcome === 'conflict') {
+                state.exportError = LABELS.stale;
+            } else if (res.outcome !== 'ok') {
+                state.exportError = LABELS.exportFailed;
+            } else if (!(res.data instanceof Blob) || !res.data.size || res.data.type.split(';')[0].trim() !== 'text/csv') {
+                state.exportError = LABELS.exportInvalidFile;
+            } else {
+                (deps.downloadCsv || downloadCsv)(res.data);
+                if (isCurrent()) state.exportStatus = LABELS.exportStarted;
+            }
+        } catch {
+            if (isCurrent()) state.exportError = LABELS.exportFailed;
+        } finally {
+            if (isCurrent()) state.exportBusy = false;
+        }
+    }
+
     function toggleGroup(value) {
         const at = state.form.groupBy.indexOf(value);
         state.form.groupBy = at === -1 ? state.form.groupBy.concat(value) : state.form.groupBy.filter((v) => v !== value);
@@ -446,7 +510,7 @@ export function createActivityController(deps) {
     }
 
     setUser(deps.currentUser);
-    return { state, setUser, load, loadPolicy, savePolicy, filtersChanged, toggleGroup, openHistory, dispose };
+    return { state, setUser, load, exportCsv, loadPolicy, savePolicy, filtersChanged, toggleGroup, openHistory, dispose };
 }
 
 const loadError = surfaceFor('error');
@@ -562,8 +626,11 @@ export const ACTIVITY_TEMPLATE = `
         </fieldset>
         <div class="actions">
           <button type="submit" class="primary !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" style="min-height: 48px" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
+          <button type="button" class="button" style="min-height: 48px" :disabled="state.exportBusy" aria-label="${LABELS.exportCsv}" @click="exportCsv()">${LABELS.exportCsv}</button>
         </div>
       </form>
+      <p v-if="state.exportError" class="note warning" role="alert">{{ state.exportError }}</p>
+      <p role="status" style="margin: 0">{{ state.exportBusy ? '${LABELS.exportLoading}' : state.exportStatus }}</p>
       <p v-if="state.status === 'loading'" class="result-count" role="status" style="margin-top: 14px">${LABELS.loading}</p>
       <p v-else-if="state.status === 'invalid'" class="note warning" role="alert">{{ state.message }}</p>
       <div v-else-if="state.status === 'denied' || state.status === 'stale' || state.status === 'error'" class="note" role="alert"
@@ -633,7 +700,6 @@ export const ACTIVITY_TEMPLATE = `
           </div>
         </dl>
       </div>
-      <p class="hint" style="margin: 14px 0 0">${LABELS.noExport}</p>
     </section>
     </div>
   </template>
@@ -680,6 +746,7 @@ export const ActivityView = {
             historyOnly,
             formatWhen,
             load: () => (historyOnly.value ? null : ctrl.load()),
+            exportCsv: () => (historyOnly.value ? null : ctrl.exportCsv()),
             loadPolicy,
             savePolicy: (kind) => (historyOnly.value || props.currentUser?.is_admin !== true ? null : ctrl.savePolicy(kind)),
             collectionKinds: COLLECTION_KINDS,

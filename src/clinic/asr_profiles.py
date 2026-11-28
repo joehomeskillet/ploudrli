@@ -33,7 +33,6 @@ import uuid
 
 from sqlalchemy import CheckConstraint, UniqueConstraint, event
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.pools import AwareDateTime, ClinicAuthorPoolMember, _utcnow
 from src.database import db
 from src.models import User
@@ -211,8 +210,6 @@ def _known_user(user_id):
 
 
 def _can_use_pool(user_id: int, pool_id: str) -> bool:
-    if not clinic_mode_enabled():
-        return True
     return ClinicAuthorPoolMember.query.filter_by(pool_id=pool_id, user_id=user_id).first() is not None
 
 
