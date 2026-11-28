@@ -76,6 +76,16 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  #
                         expect(page.locator('[data-row]')).to_have_count(2)
                         expect(page.locator('[data-search-field]')).to_have_count(0)
                         search = page.get_by_role('searchbox', name='Suchen nach Name, Team oder Fallnummer', exact=True)
+                        stem = f'search-{width}x{height}-{theme}'
+                        if width == 390:
+                            assert search.evaluate("""field => {
+                                const style = getComputedStyle(field, '::placeholder');
+                                const ctx = document.createElement('canvas').getContext('2d');
+                                ctx.font = `${style.fontSize} ${style.fontFamily}`;
+                                return ctx.measureText(field.placeholder).width <= field.clientWidth
+                                    && field.labels[0].getBoundingClientRect().height >= 48;
+                            }""")
+                            page.screenshot(path=ARTIFACTS / f'{stem}-controls-top.png', animations='disabled')
                         search.fill('Suchwort')
                         search.press('Enter')
                         rows = page.locator('[data-row]')
@@ -89,7 +99,6 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  #
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         mark = rows.locator('mark').first
                         assert mark.evaluate('(e) => getComputedStyle(e).backgroundColor') != 'rgba(0, 0, 0, 0)'
-                        stem = f'search-{width}x{height}-{theme}'
                         if width == 390:
                             rows.evaluate("element => element.scrollIntoView({block: 'center'})")
                             expect(rows).to_be_in_viewport()
