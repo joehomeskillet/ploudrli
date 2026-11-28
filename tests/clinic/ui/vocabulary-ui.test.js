@@ -103,12 +103,12 @@ describe('vocabulary ui', () => {
         expect(writes()).toHaveLength(0);
     });
 
-    it('blocks bulk deletion if a writable pool becomes read-only', async () => {
+    it.each([false, undefined])('blocks bulk deletion unless the pool recheck confirms write access (can_write: %s)', async (canWrite) => {
         const entries = [ENTRY('v1')];
-        const { store, writes } = setup([], [ok({ entries, can_write: true }), ok({ entries, can_write: false })]);
+        const { store, writes } = setup([], [ok({ entries, can_write: true }), ok({ entries, can_write: canWrite })]);
         await store.setScope('pool', 'p1');
         expect(await store.deleteEntries(store.state.entries)).toBeNull();
-        expect(store.state.canWrite).toBe(false);
+        expect(store.state.canWrite).toBe(canWrite ?? null);
         expect(store.state.entries).toEqual(entries);
         expect(writes()).toHaveLength(0);
     });

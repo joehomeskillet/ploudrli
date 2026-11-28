@@ -471,7 +471,7 @@ export const VOCABULARY_ENTRY_DIALOG = `
       <p v-if="entryError" role="alert" class="note" :style="entryErrorStyle">{{ entryError }}</p>
       <div class="actions">
         <button type="button" :disabled="entryBusy" @click="closeEntry()">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="entryBusy || entryBlocked">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
+        <button type="submit" class="primary" :disabled="entryBusy || entryBlocked || !entryAllowed">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
       </div>
     </form>
   </dialog>`;
@@ -835,8 +835,8 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                 proposalDraft, canPropose, submitProposal,
                 importDraft, importFile, fileInput, encoding, duplicateRule, importBusy, importError, importErrorStyle, exportBusy, canImport, importReport,
                 pickFile, runImport, doImport, downloadList,
-                ...entryModal, entryListName, addWordButton, selectedIds, deleteDialog, deleteDraft, deleteBusy, deleteNotice,
-                entryBlocked: Vue.computed(() => entryModal.entryBlocked.value || state.canWrite !== true),
+                ...entryModal, entryAllowed: Vue.computed(() => state.canWrite === true), entryListName, addWordButton,
+                selectedIds, deleteDialog, deleteDraft, deleteBusy, deleteNotice,
                 openDelete, closeDelete, confirmDelete, maxBulk: MAX_BULK, searchFields: SEARCH_FIELDS,
                 encodings: ENCODINGS, duplicateRules: DUPLICATE_RULES, modes: SEARCH_MODES, filters: STATUS_FILTERS, onKey: (e) => handleKey(store, e),
             };

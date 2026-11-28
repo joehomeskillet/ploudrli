@@ -368,9 +368,9 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # Opening the Schreibplatz as an authorized user acquires the editing lease.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(text).to_be_visible()
