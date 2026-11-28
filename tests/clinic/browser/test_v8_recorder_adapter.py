@@ -458,6 +458,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
         expect(view.get_by_test_id('send-destination')).to_contain_text('Schreibdienst V860')
+        send = view.get_by_test_id('rec-send')
+        send.scroll_into_view_if_needed()
+        expect(send).to_be_in_viewport(ratio=1)
         capture('review')
         uploads = []
         sends = []
@@ -477,7 +480,6 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             else:
                 route.fulfill(status=503)
 
-        send = view.get_by_test_id('rec-send')
         page.route('**/upload', lose_upload)
         page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2)
         send.click()
@@ -494,6 +496,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(status).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
         expect(status).to_have_attribute('role', 'alert')
         expect(send).to_have_text('Erneut senden')
+        expect(send).to_be_enabled()
         expect(view.get_by_role('button', name='Erneut senden', exact=True)).to_have_count(1)
         expect(view.get_by_test_id('send-destination')).to_have_text('Vorgesehen: Schreibdienst V860')
         assert send.bounding_box()['height'] >= 48
