@@ -247,7 +247,8 @@ export function createClinicApiClient() {
                 const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
                 if (expiresAt) response.grantExpiresAt = Number(expiresAt);
             }
-            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS)) {
+            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS
+                || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url)))) {
                 dictationChanges += 1;
             }
             if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {

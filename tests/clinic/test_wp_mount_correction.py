@@ -229,9 +229,13 @@ def _open_from_worklist(page, base):
     return view
 
 
-def _dismiss_session_review(page):
-    review = page.get_by_test_id("session-vocabulary-review")
-    review.get_by_role("button", name="Schliessen", exact=True).click()
+def _dismiss_session_review(page, ready):
+    from playwright.sync_api import expect
+
+    close = page.get_by_test_id("session-review-close")
+    expect(close.or_(ready).filter(visible=True).first).to_be_visible()
+    if close.is_visible():
+        close.click()
 
 
 def test_typist_opens_corrects_saves_and_returns(live_server):

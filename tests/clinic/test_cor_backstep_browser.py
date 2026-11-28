@@ -179,7 +179,7 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
 
     editor.fill(original)
     view.get_by_test_id("lease-bar").locator("[data-action=release]").click()
-    _dismiss_session_review(page)
+    _dismiss_session_review(page, view.locator("[data-action=acquire]:enabled"))
     expect(view.locator("[data-action=acquire]")).to_be_enabled()
     assert not page.js_errors, page.js_errors
 
