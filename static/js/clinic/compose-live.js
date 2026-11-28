@@ -34,11 +34,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
-import { scopedClient } from './compose-correction.js';
-import { createLeaseController } from './lease-ui.js';
-import { LiveHandoff } from './live-handoff-ui.js';
 import { LiveTransfer } from './live-transfer-ui.js';
-import { RichTextEditor } from './richtext-editor-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
 
@@ -251,13 +247,12 @@ export function createLiveViewController(options) {
         const snap = await session.resume(clientId, clientId ? (holder?.generation ?? session.getState().generation) : undefined, onHolder);
         recovering = false;
         if (disposed) return state();
-        const restored = snap.phrases.some((p) => p.state === 'server_saved') ? NOTES.restored : '';
         if (snap.recovery === 'failed') setPhase('reconnecting', captureModule ? NOTES.checkSaved : NOTES.recoveryFailed);
         else if (snap.status === 'stale') setPhase('stale', snap.message);
-        else if (snap.status === 'paused') {
-            if (!autoContinue) setPhase('paused', restored);
-        } else if (captureModule && snap.status === 'live') setPhase('error');
-        else setPhase(snap.status, restored);
+        else if (!(autoContinue && snap.status === 'paused')) {
+            const next = captureModule && snap.status === 'live' ? 'error' : snap.status;
+            setPhase(next, snap.phrases.some((p) => p.state === 'server_saved') ? NOTES.restored : '');
+        }
         return state();
     }
 
@@ -545,133 +540,16 @@ const BODY_PROPS = {
     captureModule: { type: Object, default: null },
 };
 
-function useLiveDocument(V, props, state) {
-    const client = scopedClient(props.client || createClinicApiClient());
-    const scope = '/dictations/' + encodeURIComponent(props.dictationId);
-    const path = scope + '/correction';
-    const graphicsPath = scope + '/graphics';
-    const editor = V.shallowRef(null);
-    const document = V.shallowRef(null);
-    const loading = V.ref(false);
-    const loadFailed = V.ref(false);
-    let base;
-    let pending;
-    let acquiring;
-    let disposed = false;
-
-    client.switchContext({ accountId: props.currentUser.id, dictationId: props.dictationId });
-    const lease = createLeaseController({ client, dictationId: props.dictationId });
-    const held = V.shallowRef(lease.getState());
-    const unsubscribe = lease.subscribe((next) => { held.value = next; });
-    const writable = V.computed(() => held.value.writable && document.value !== null && !loading.value
-        && (!props.canWrite || props.canWrite()));
-
-    async function load(discard = false) {
-        if (disposed || loading.value || (!discard && editor.value?.dirty)) return false;
-        loading.value = true;
-        const res = await client.request(path);
-        if (disposed) return false;
-        loading.value = false;
-        const data = res.outcome === 'ok' ? res.data : null;
-        if (!data || typeof data.text !== 'string' || typeof data.etag !== 'string') {
-            loadFailed.value = true;
-            return false;
-        }
-        loadFailed.value = false;
-        base = data;
-        pending = null;
-        // Old revisions have no snapshot. An empty document still needs a place to type.
-        const lines = data.text.split('\n', 2049);
-        document.value = data.document?.nodes.length ? data.document : {
-            schema_version: 1,
-            nodes: (lines.length > 2048 ? [data.text] : lines).map((text) => ({
-                id: defaultKey(), kind: 'paragraph', level: 0,
-                runs: [{ id: defaultKey(), text, audio_anchor_id: null }],
-            })),
-        };
-        return true;
-    }
-
-    async function save(sent) {
-        if (disposed || !writable.value || !lease.canWrite()) return { outcome: 'permission' };
-        const { generation } = held.value;
-        if (!pending || pending.body.lease_generation !== generation) {
-            // Keep the exact key, validator and payload until an uncertain save is settled.
-            const text = sent.nodes.map((node) => node.kind === 'graphic'
-                ? '[graphic: ' + node.alt_text + ']' : node.runs.map((run) => run.text).join('')).join('\n');
-            pending = { sent, method: 'POST', idempotencyKey: defaultKey(),
-                ifMatch: base.etag.replace(/\.g\d+"$/, '.g' + generation + '"'),
-                body: { text, document: sent, lease_generation: generation,
-                    expected_text_revision_id: base.text_revision_id,
-                    expected_document_version: base.document_version ?? 0,
-                    expected_state_version: base.state?.version,
-                    audio_position_ms: base.state?.audio_position_ms ?? 0 } };
-        }
-        const request = pending;
-        const res = await client.request(path + '/save', request);
-        if (disposed) return { outcome: 'cancelled' };
-        if (res.status === 423 || res.code === 'LEASE_STALE' || res.outcome === 'permission') {
-            if (held.value.generation === generation) lease.notifyGeneration(-1);
-            pending = null;
-            return { outcome: 'permission' };
-        }
-        if (res.outcome === 'network' || res.outcome === 'UNKNOWN') return res;
-        if (res.outcome !== 'ok') { pending = null; return res; }
-        const data = res.data;
-        if (!data?.document || !Number.isInteger(data.document_version) || typeof data.etag !== 'string'
-            || typeof data.text_revision_id !== 'string') return { outcome: 'UNKNOWN' };
-        pending = null;
-        base = { ...data, audio_revision_id: base.audio_revision_id,
-            state: { version: data.state_version, audio_position_ms: data.audio_position_ms } };
-        return { ...res, sent: request.sent };
-    }
-
-    async function addGraphic(file) {
-        if (!writable.value || !lease.canWrite() || file.type !== 'image/png' || file.size > 2 * 1024 * 1024) return null;
-        const generation = held.value.generation;
-        const res = await client.request(graphicsPath, { method: 'POST', png: file });
-        if (disposed || !writable.value || !lease.canWrite() || generation !== held.value.generation) return null;
-        return res.status === 201 && res.data?.dictation_id === props.dictationId ? res.data.object_id : null;
-    }
-
-    V.watch(() => state.value.session.checkpoint, () => { void load(); });
-    V.watch(() => state.value.phase, (phase) => { if (phase === 'stopped') void load(); });
-    function warnOnLeave(event) {
-        if (editor.value?.dirty) { event.preventDefault(); event.returnValue = ''; }
-    }
-    V.onMounted(() => { void load(); globalThis.addEventListener('beforeunload', warnOnLeave); });
-    V.onBeforeUnmount(() => {
-        disposed = true;
-        globalThis.removeEventListener('beforeunload', warnOnLeave);
-        unsubscribe();
-        const release = () => Promise.resolve(lease.release()).finally(lease.dispose);
-        if (acquiring) void acquiring.finally(release);
-        else void release();
-    });
-    return { client, editor, document, loading, loadFailed, held, writable, load, save, addGraphic,
-        confirmedCorrection: () => base && (held.value.status === 'idle' || lease.canWrite())
-            ? { ...base, lease_generation: held.value.generation } : null,
-        refreshAfterHandoffConflict: (code) => {
-            if (code === 'LEASE_CONFLICT') lease.notifyGeneration(-1);
-            void load();
-        },
-        graphicsPath: '/api/clinic/v1' + graphicsPath,
-        acquire: () => {
-            acquiring = lease.acquire().then((lock) => {
-                if (lock.writable) return load();
-            }).finally(() => { acquiring = null; });
-        },
-        release: () => lease.release() };
-}
-
 /** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
     props: BODY_PROPS,
-    components: { LiveHandoff, LiveTransfer, RichTextEditor },
-    setup(props) {
+    components: { LiveTransfer },
+    emits: ['correct'],
+    setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
+        const LiveHandoff = V.defineAsyncComponent?.(() => import('./live-handoff-ui.js').then((mod) => mod.LiveHandoff));
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const client = props.client || createClinicApiClient();
@@ -731,36 +609,32 @@ const LiveBody = {
         });
         const confirmed = V.computed(() => state.value.session.phrases.filter((p) => p.state === 'server_saved'));
         const local = V.computed(() => state.value.session.phrases.filter((p) => p.state !== 'server_saved'));
-        const writing = props.currentUser?.id != null ? useLiveDocument(V, props, state) : null;
-        const richEditor = writing?.editor;
         const handoffLocked = V.ref(false);
         const submitted = V.ref(false);
-        const showHandoff = V.computed(() => writing && state.value.phase === 'stopped' && confirmed.value.length > 0
+        const showHandoff = V.computed(() => userId != null && state.value.phase === 'stopped' && confirmed.value.length > 0
             && (!props.canWrite || props.canWrite()));
-        const handoffReady = V.computed(() => showHandoff.value && !state.value.session.hasUnsaved
-            && state.value.actions.every((action) => !action.disabled) && writing.document.value
-            && !writing.loading.value && !writing.loadFailed.value && ['idle', 'held'].includes(writing.held.value.status)
-            && !richEditor.value?.dirty && !richEditor.value?.uploading && richEditor.value?.status !== 'saving');
-        const markSubmitted = () => { submitted.value = true; void writing.release(); };
-        const canLeave = () => !richEditor?.value?.dirty
-            || globalThis.confirm('Ungespeicherte Änderungen gehen verloren. Live-Diktat verlassen?');
-        return { c, state, pending, confirmed, local, writing, richEditor, canLeave, handoffLocked, submitted,
-            showHandoff, handoffReady, markSubmitted, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
-            client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview };
+        const handoffReady = V.computed(() => showHandoff.value && !pending.value && !reviewOpen.value
+            && !state.value.session.hasUnsaved && state.value.actions.every((action) => !action.disabled));
+        function openCorrection() {
+            if (handoffReady.value && !submitted.value && !handoffLocked.value) emit('correct', props.dictationId);
+        }
+        return { c, state, pending, confirmed, local, handoffLocked, submitted, openCorrection,
+            showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
+            client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff };
     },
     template: `
 <section class="clinic-live-view v8-page" data-testid="clinic-live-view" aria-labelledby="clv-title" :data-phase="state.phase" style="width: 100%; max-width: 1440px; margin-inline: auto">
   <nav class="breadcrumb" aria-label="Pfad"><span>Speakr</span><span aria-hidden="true">›</span><span>{{ TEXT.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ TEXT.title }}</span></nav>
   <div class="pagehead">
     <div>
-      <div class="eyebrow">{{ TEXT.eyebrow }}</div>
       <h1 id="clv-title" style="${H1}">{{ TEXT.title }}</h1>
       <p class="subline">{{ TEXT.subline }}</p>
     </div>
     <div class="head-actions">
-      <LiveHandoff v-if="showHandoff || submitted" :client="writing.client" :dictation-id="state.dictationId"
-        :ready="Boolean(handoffReady)" :current-correction="writing.confirmedCorrection"
-        @lock="handoffLocked = $event" @refresh="writing.refreshAfterHandoffConflict" @submitted="markSubmitted" />
+      <button v-if="showHandoff && !submitted && !handoffLocked" type="button" class="button"
+              style="min-height:48px" :disabled="!handoffReady" @click="openCorrection">Text korrigieren</button>
+      <component :is="LiveHandoff" v-if="showHandoff || submitted" :client="client" :dictation-id="state.dictationId"
+        :ready="handoffReady" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
   <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue" />
@@ -774,6 +648,7 @@ const LiveBody = {
     </div>
     <div class="recorder compact-recorder" :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }">
       <div ref="controls" class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
+        <span v-if="!submitted && state.phase === 'read_only'">Nur ansehen</span>
         <template v-for="a in submitted ? [] : state.actions" :key="a.id">
           <button type="button" class="button" style="min-width: 48px; min-height: 48px"
                   :class="{ primary: (a.id === 'start' && !showHandoff) || a.id === 'continueRecording' || a.id === 'reconnect' }"
@@ -790,12 +665,11 @@ const LiveBody = {
         <small v-if="state.note" role="note" data-testid="live-note" style="font-size: 13px">{{ state.note }}</small>
       </div>
     </div>
-    <div class="writing-surface" style="min-height: clamp(360px, calc(100dvh - 370px), 760px)"
-      :style="writing ? { minHeight: 'clamp(360px, calc(100dvh - 430px), 760px)' } : null">
+    <div class="writing-surface" style="min-height: clamp(360px, calc(100dvh - 370px), 760px)">
       <div style="width: 100%; min-width: 0">
         <ol class="live-phrases" :aria-label="TEXT.phrases" aria-live="off" data-testid="live-phrases"
             style="list-style: none; margin: 0; display: grid; gap: 4px; font-size: 16px; line-height: 1.75; align-content: start"
-            :style="confirmed.length ? { padding: '22px 28px', minHeight: '240px' } : null">
+            :style="confirmed.length ? { padding: '22px 28px' } : null">
           <li v-for="(p, index) in confirmed" :key="JSON.stringify([p.sessionId, p.eventId])" :data-state="p.state"
               style="display: grid; gap: 4px; padding: 8px 0; min-width: 0; border-bottom: 1px solid var(--v8-line-2)">
             <small class="tag neutral" style="justify-self: start; font-size: 12px">Satz {{ index + 1 }} · {{ p.view.label }}</small>
@@ -804,7 +678,7 @@ const LiveBody = {
                    style="width: 100%; max-width: 300px; height: 54px; color-scheme: light dark"></audio>
           </li>
         </ol>
-        <p v-if="!writing && !confirmed.length && !local.length && !state.session.partial && (state.phase === 'idle' || state.phase === 'read_only' || state.phase === 'stopped')"
+        <p v-if="!confirmed.length && !local.length && !state.session.partial && (state.phase === 'idle' || state.phase === 'read_only' || state.phase === 'stopped')"
            role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
         <section v-if="local.length || state.session.partial" aria-labelledby="clv-local" style="padding: 12px 28px">
           <h3 id="clv-local" style="${H2}">{{ TEXT.unsaved }}</h3>
@@ -815,35 +689,15 @@ const LiveBody = {
             <li v-if="state.session.partial" data-state="partial"><em>{{ state.session.partial }}</em> <small class="tag neutral">{{ TEXT.partial }}</small></li>
           </ul>
         </section>
-        <div v-if="writing && !submitted" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--v8-line-2)">
-          <p role="status" style="margin:0">{{ writing.held.value.message }}</p>
-          <p v-if="writing.loading.value && !writing.document.value" role="status">Text wird geladen …</p>
-          <button v-if="writing.document.value && ['idle', 'lost', 'error'].includes(writing.held.value.status) && writing.held.value.mayAcquire !== false"
-            type="button" class="button" style="min-height:48px" :disabled="handoffLocked" @click="writing.acquire">Bearbeiten</button>
-          <button v-if="writing.held.value.status === 'held'"
-            type="button" class="button" style="min-height:48px" :disabled="handoffLocked" @click="writing.release">Bearbeitung beenden</button>
-          <p v-if="writing.loadFailed.value" role="alert">Der Text konnte nicht geladen werden.</p>
-          <button v-if="writing.loadFailed.value && !writing.document.value" type="button" class="button"
-            style="min-height:48px" @click="writing.load()">Erneut laden</button>
-        </div>
-        <RichTextEditor v-if="writing?.document.value" ref="richEditor"
-          :client="writing.client" :document="writing.document.value" :can-edit="writing.writable.value && !handoffLocked"
-          :save-document="writing.save" :reload-document="() => writing.load(true)"
-          :add-graphic="writing.addGraphic" :graphics-path="writing.graphicsPath" />
       </div>
     </div>
-    <div class="editor-status">
-      <span style="white-space: nowrap">{{ TEXT.saved }}: {{ confirmed.length }}</span>
-      <span class="editor-status-right" style="min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: end">
-        <span>{{ state.announcement }}</span>
-      </span>
-    </div>
+    <div class="editor-status"><span>{{ TEXT.saved }}: {{ confirmed.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>
   </section>
   <component :is="SessionVocabularyReview" v-if="reviewOpen" :client="client" :user-id="userId" :vue="vue" @close="dismissReview" />
 </section>`,
 };
 
-/** A new account, dictation or restored visit gets a fresh body. */
+/** Registered view. Re-keying the body on dictationId disposes the previous dictation's state. */
 export const LiveView = {
     name: 'ClinicLiveView',
     components: { LiveBody },
@@ -856,9 +710,9 @@ export const LiveView = {
         V.onBeforeUnmount(() => globalThis.removeEventListener('pageshow', restore));
         return { visit };
     },
-    methods: { canLeave() { return this.$refs.body?.canLeave() !== false; } },
-    template: `<LiveBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
-      :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" />`,
+    emits: ['correct'],
+    template: `<LiveBody :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+      :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" @correct="$emit('correct', $event)" />`,
 };
 
 export function registerLiveView(app) {

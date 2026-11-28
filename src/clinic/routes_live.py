@@ -83,7 +83,7 @@ def _guard():
     elif request.method not in ("GET", "HEAD"):
         token = request.headers.get("X-CSRF-Token")
     else:
-        return
+        return None
     try:
         validate_csrf(token)
     except ValidationError:
@@ -243,9 +243,9 @@ def register_live_commands(
             # start holds the dictation lock shared with send until dispatch commits.
             if not _may_start_workflow(row.dictation_id):
                 raise CommandProblem("POLICY_DENIED")
-            _require_undiscarded(row.dictation_id)
             if client_id is not None:
                 row.holder_generation = 1
+            _require_undiscarded(row.dictation_id)
         except (live_session.LiveSessionError, DraftError) as error:
             raise CommandProblem(_code(error)) from error
         return result(envelope, row.ack_seq + 1)
