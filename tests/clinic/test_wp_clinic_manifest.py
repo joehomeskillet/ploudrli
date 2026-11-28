@@ -28,6 +28,7 @@ def test_manifest_response_by_mode(monkeypatch, clinic_mode):
     manifest = response.json
     assert manifest['name'] == manifest['short_name'] == 'Ploudrli'
     assert all(icon['src'].startswith('/static/img/brand/') for icon in manifest['icons'])
+    assert 'share_target' not in manifest
     upstream = json.loads((Path(app.static_folder) / 'manifest.json').read_text(encoding='utf-8'))
     if clinic_mode == '0':
         assert manifest == upstream

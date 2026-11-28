@@ -707,7 +707,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1672,13 +1672,6 @@ if _clinic_mode_enabled():
     app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
-
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
 
 # File monitor and scheduler initialization functions below
 
