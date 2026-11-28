@@ -55,8 +55,19 @@
     "/statistics/aggregates": {
       "get": {
         "operationId": "getStatisticsAggregates", "summary": "Statistik im freigegebenen Umfang", "x-handler": "src.clinic.statistics_access.read_aggregates", "x-consumer": "w109-statistics-api",
-        "description": "Time window is half-open and bounded to 366 days. Check explicit author/author-pool aggregate grants on every read. Requested scope_version must equal the current grant-set version; no unrestricted statistics scope. Maximum 4000 buckets.",
-        "x-required-role-policy": "statistics aggregate capability and explicit current scope grants", "parameters": [{"name": "start", "in": "query", "required": true, "schema": {"type": "string", "format": "date-time"}}, {"name": "end", "in": "query", "required": true, "schema": {"type": "string", "format": "date-time"}}, {"name": "time_basis", "in": "query", "schema": {"enum": ["created", "completed"], "default": "created"}}, {"name": "grain", "in": "query", "schema": {"enum": ["day", "week", "month"]}}, {"name": "group_by", "in": "query", "style": "form", "explode": false, "schema": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["status", "author", "typist", "period"]}}}, {"name": "scope_version", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 0}}],
+        "description": "Time window is half-open and bounded to 366 days. Check explicit author/author-pool aggregate grants on every read. Requested scope_version must equal the current grant-set version; no unrestricted statistics scope. Maximum 4000 buckets. Reports use the selected dictation cohort. A missed deadline is a final clinical release after the current deadline, or a deadline already passed at as_of without an active final release. Turnaround samples measure successful transcription runtime, creation to acceptance of a current text revision, and creation to active final release. App usage measures retained authorized review-lease reads in the event window for that cohort.",
+        "x-required-role-policy": "statistics aggregate capability and explicit current scope grants",
+        "parameters": [
+          {"name": "start", "in": "query", "required": true, "schema": {"type": "string", "format": "date-time"}},
+          {"name": "end", "in": "query", "required": true, "schema": {"type": "string", "format": "date-time"}},
+          {"name": "time_basis", "in": "query", "description": "The processing basis requires an explicit report.", "schema": {"enum": ["created", "completed", "processing"], "default": "created"}},
+          {"name": "grain", "in": "query", "schema": {"enum": ["day", "week", "month"]}},
+          {"name": "group_by", "in": "query", "style": "form", "explode": false, "schema": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["status", "author", "typist", "period"]}}},
+          {"name": "scope_version", "in": "query", "required": true, "schema": {"type": "integer", "minimum": 0}},
+          {"name": "report", "in": "query", "schema": {"enum": ["deadlines", "turnaround", "deletions", "app_usage"]}},
+          {"name": "author_user_id", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647}},
+          {"name": "typist_user_id", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647}}
+        ],
         "responses": {"200": {"description": "Scoped aggregates", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StatisticsResult"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "412": {"$ref": "#/components/responses/Problem"}, "413": {"$ref": "#/components/responses/Problem"}}
       }
     },
@@ -96,8 +107,50 @@
       "OutputTargets": {"type": "array", "maxItems": 8, "uniqueItems": true, "x-unique-key": ["channel", "target_alias"], "description": "Reject repeated channel/target_alias pairs and formats incompatible with the selected channel.", "items": {"$ref": "#/components/schemas/OutputTarget"}},
       "OutputPreferences": {"type": "object", "additionalProperties": false, "required": ["version", "targets"], "properties": {"version": {"type": "integer", "minimum": 0}, "targets": {"$ref": "#/components/schemas/OutputTargets"}}},
       "SavePreferences": {"type": "object", "additionalProperties": false, "required": ["request_id", "expected_version", "targets"], "properties": {"request_id": {"type": "string", "format": "uuid"}, "expected_version": {"type": "integer", "minimum": 0}, "targets": {"$ref": "#/components/schemas/OutputTargets"}}},
-      "StatisticsResult": {"type": "object", "additionalProperties": false, "required": ["time_basis", "zone", "window", "start", "end", "grain", "group_by", "as_of", "excluded_missing_timestamp", "buckets"], "properties": {"time_basis": {"enum": ["created", "completed"]}, "zone": {"const": "Europe/Zurich"}, "window": {"type": "string"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}, "grain": {"type": ["string", "null"], "enum": ["day", "week", "month", null]}, "group_by": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["status", "author", "typist", "period"]}}, "as_of": {"type": "string", "format": "date-time"}, "excluded_missing_timestamp": {"type": "integer", "minimum": 0}, "buckets": {"type": "array", "maxItems": 4000, "items": {"$ref": "#/components/schemas/StatisticsBucket"}}}},
-      "StatisticsBucket": {"type": "object", "required": ["count", "total_seconds", "average_seconds", "known_duration_count", "incomplete"], "properties": {"count": {"type": "integer", "minimum": 0}, "total_seconds": {"type": ["number", "null"], "minimum": 0}, "average_seconds": {"type": ["number", "null"], "minimum": 0}, "known_duration_count": {"type": "integer", "minimum": 0}, "incomplete": {"type": "boolean"}, "status": {"type": ["string", "null"]}, "author_user_id": {"type": ["integer", "null"]}, "typist_user_id": {"type": ["integer", "null"]}, "period_start": {"type": ["string", "null"]}}},
+      "StatisticsResult": {
+        "type": "object", "additionalProperties": false,
+        "required": ["time_basis", "zone", "window", "start", "end", "grain", "group_by", "as_of", "excluded_missing_timestamp", "buckets"],
+        "properties": {
+          "time_basis": {"enum": ["created", "completed", "processing"]}, "zone": {"const": "Europe/Zurich"},
+          "window": {"type": "string"}, "start": {"type": ["string", "null"], "format": "date-time"}, "end": {"type": ["string", "null"], "format": "date-time"},
+          "grain": {"type": ["string", "null"], "enum": ["day", "week", "month", null]},
+          "group_by": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["status", "author", "typist", "period"]}},
+          "as_of": {"type": "string", "format": "date-time"}, "excluded_missing_timestamp": {"type": "integer", "minimum": 0},
+          "buckets": {"type": "array", "maxItems": 4000, "items": {"$ref": "#/components/schemas/StatisticsBucket"}},
+          "report": {"enum": ["deadlines", "turnaround", "deletions", "app_usage"]},
+          "deleted_count": {"type": ["integer", "null"], "minimum": 0, "description": "Null when no verifiable clinic deletion source can be scoped to the grants."},
+          "deletion_coverage": {"const": "unavailable"},
+          "app_usage": {"$ref": "#/components/schemas/StatisticsUsage"}
+        }
+      },
+      "StatisticsBucket": {
+        "type": "object", "required": ["count", "total_seconds", "average_seconds", "known_duration_count", "incomplete"],
+        "properties": {
+          "count": {"type": "integer", "minimum": 0}, "total_seconds": {"type": ["number", "null"], "minimum": 0},
+          "average_seconds": {"type": ["number", "null"], "minimum": 0}, "known_duration_count": {"type": "integer", "minimum": 0},
+          "incomplete": {"type": "boolean"}, "status": {"type": ["string", "null"]}, "author_user_id": {"type": ["integer", "null"]},
+          "typist_user_id": {"type": ["integer", "null"]}, "period_start": {"type": ["string", "null"]},
+          "missed_deadlines": {"type": "integer", "minimum": 0}, "known_deadline_count": {"type": "integer", "minimum": 0},
+          "turnaround": {
+            "type": "object", "required": ["processing", "acceptance", "completion"],
+            "properties": {
+              "processing": {"$ref": "#/components/schemas/StatisticsDuration"},
+              "acceptance": {"$ref": "#/components/schemas/StatisticsDuration"},
+              "completion": {"$ref": "#/components/schemas/StatisticsDuration"}
+            }
+          }
+        }
+      },
+      "StatisticsDuration": {"type": "object", "required": ["sample_count", "median_seconds", "average_seconds"], "properties": {"sample_count": {"type": "integer", "minimum": 0}, "median_seconds": {"type": ["number", "null"], "minimum": 0}, "average_seconds": {"type": ["number", "null"], "minimum": 0}}},
+      "StatisticsUsage": {
+        "type": "object", "required": ["kind", "measurement", "start", "end", "coverage", "retention_limited", "zero_activity", "count", "expired"],
+        "properties": {
+          "kind": {"const": "usage"}, "measurement": {"const": "review_lease_reads"},
+          "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"},
+          "coverage": {"enum": ["uncollected", "partial"]}, "retention_limited": {"type": "boolean"}, "zero_activity": {"const": false},
+          "count": {"type": ["integer", "null"], "minimum": 0}, "expired": {"type": "integer", "minimum": 0}
+        }
+      },
       "JobHealth": {"type": "object", "additionalProperties": false, "required": ["counts", "stuck_ids", "oldest_queued_age_s", "recent_failures"], "properties": {"counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}, "stuck_ids": {"type": "array", "maxItems": 100, "items": {"type": "integer", "minimum": 1}}, "oldest_queued_age_s": {"type": ["integer", "null"], "minimum": 0}, "recent_failures": {"type": "array", "maxItems": 10, "items": {"$ref": "#/components/schemas/JobFailure"}}}},
       "JobFailure": {"type": "object", "additionalProperties": false, "required": ["id", "job_type", "error_class", "message"], "properties": {"id": {"type": "integer", "minimum": 1}, "job_type": {"type": "string", "maxLength": 80}, "error_class": {"type": "string", "maxLength": 80}, "message": {"type": "string", "maxLength": 200}, "finished_at": {"type": ["string", "null"], "format": "date-time"}}},
       "RetryJob": {"type": "object", "additionalProperties": false, "required": ["request_id", "expected_version"], "properties": {"request_id": {"type": "string", "format": "uuid"}, "expected_version": {"type": "integer", "minimum": 0}}},

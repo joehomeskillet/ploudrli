@@ -13,6 +13,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from src.app import app
+from src.clinic import statistics_retention
+from src.clinic.acceptance_policy import ClinicAcceptanceDecision
 from src.clinic.models import (
     ClinicAudioRevision,
     ClinicContextRevision,
@@ -24,8 +26,10 @@ from src.clinic.models import (
 )
 from src.clinic.release import ClinicReleaseSupersession, ClinicWorkStateTransfer
 from src.clinic.statistics import StatisticsError, StatisticsQuery, summarize
+from src.clinic.workflow import TO_WRITE, ClinicWorkflowDictation
+from src.clinic.workflow_finalize import RELEASE_TYPE
 from src.database import db
-from src.models import Recording, User
+from src.models import ProcessingJob, Recording, User
 
 ZONE = ZoneInfo("Europe/Zurich")
 
@@ -148,6 +152,81 @@ def _one(result, **keys):
     ]
     assert len(found) == 1
     return found[0]
+
+
+def test_deadlines_and_turnaround_use_distinct_clocks(stats_db):
+    author = _user(stats_db, "timed-author")
+    start = _at(2026, 3, 2, 8)
+    now = start + timedelta(hours=8)
+    due = start + timedelta(hours=3)
+    cases = [_dictation(stats_db, author, start, 10) for _ in range(3)]
+    for row in cases:
+        stats_db.add(ClinicWorkflowDictation(
+            id=row.id, author_user_id=author.id, pool_id="stats-pool", status=TO_WRITE,
+            deadline_date=due.date(), deadline_at=due,
+        ))
+
+    for index, row in enumerate(cases[:2]):
+        accepted = start + timedelta(hours=1 + index)
+        finished = due + timedelta(hours=index)
+        release, _ = _release(stats_db, row, author, finished)
+        release.release_type = RELEASE_TYPE
+        stats_db.add(ClinicAcceptanceDecision(
+            scope="dictation", subject_id=row.id, seq=1, policy_version=1,
+            actor_pool_ids="[]", kind="accept", actor_id=author.id,
+            revision_id=release.transcript_revision_id, decided_at=accepted,
+        ))
+        processed = start + timedelta(minutes=10 + index * 10)
+        for job_type, seconds, end in (
+            ("transcribe", 5, start + timedelta(minutes=5)),
+            ("reprocess_transcription", 60 + index * 120, processed),
+            ("reprocess_transcription", -5, processed + timedelta(minutes=1)),
+            ("summarize", 10, finished),
+        ):
+            stats_db.add(ProcessingJob(
+                user_id=author.id, recording_id=row.recording_id, job_type=job_type, status="completed",
+                started_at=end - timedelta(seconds=seconds), completed_at=end,
+            ))
+    stats_db.flush()
+
+    deadlines = summarize(stats_db, StatisticsQuery(report="deadlines", now=now)).as_dict()
+    assert deadlines["buckets"][0]["known_deadline_count"] == 3
+    assert deadlines["buckets"][0]["missed_deadlines"] == 2
+    turnaround = summarize(stats_db, StatisticsQuery(report="turnaround", now=now)).as_dict()
+    assert turnaround["buckets"][0]["turnaround"] == {
+        "processing": {"sample_count": 2, "median_seconds": 120, "average_seconds": 120},
+        "acceptance": {"sample_count": 2, "median_seconds": 5400, "average_seconds": 5400},
+        "completion": {"sample_count": 2, "median_seconds": 12600, "average_seconds": 12600},
+    }
+    by_processing_date = summarize(stats_db, StatisticsQuery(
+        report="turnaround", time_basis="processing", now=now,
+        start=start + timedelta(minutes=10), end=start + timedelta(minutes=20),
+    )).as_dict()
+    assert by_processing_date["excluded_missing_timestamp"] == 1
+    assert by_processing_date["buckets"][0]["count"] == 1
+    assert by_processing_date["buckets"][0]["turnaround"]["processing"]["median_seconds"] == 60
+
+
+def test_usage_attribution_upgrade_preserves_legacy_samples(tmp_path):
+    engine = create_engine("sqlite:///" + (tmp_path / "legacy-stats.db").as_posix())
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE TABLE clinic_statistics_sample "
+                "(id INTEGER PRIMARY KEY, kind VARCHAR(7), at DATETIME, expires_at DATETIME)"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO clinic_statistics_sample VALUES "
+                "(1, 'usage', '2026-03-01 08:00:00', '2026-03-02 08:00:00')"
+            )
+        statistics_retention.create_tables(bind=engine)
+        statistics_retention.create_tables(bind=engine)
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql(
+                "SELECT id, kind, dictation_id FROM clinic_statistics_sample"
+            ).one() == (1, "usage", None)
+    finally:
+        engine.dispose()
 
 
 def test_groups_count_and_length_by_author_status_period_and_typist(stats_db):

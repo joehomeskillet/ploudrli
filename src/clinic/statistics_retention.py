@@ -6,14 +6,15 @@ here and is never written. A period whose switch was off is uncollected.
 Its count is None, which is not zero activity.
 
 Samples carry the retention limit that was in force when they were accepted.
-The staging database stores only the sample kind and timestamps. Cleanup
-deletes disposable samples from their own table.
+The staging database stores the sample kind and timestamps, plus a dictation
+reference for attributable usage. Cleanup deletes disposable samples from their own table.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 
 from sqlalchemy import delete, func, select
 
@@ -84,8 +85,16 @@ class ClinicStatisticsSample(db.Model):
     kind = db.Column(db.String(7), nullable=False)
     at = db.Column(db.DateTime, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    dictation_id = db.Column(db.String(36), nullable=True)
 
     __table_args__ = (db.Index('ix_clinic_statistics_sample_kind_at', 'kind', 'at'),)
+
+
+def create_tables(bind=None):
+    from src.utils.database import add_column_if_not_exists
+
+    add_column_if_not_exists(bind or db.engine, ClinicStatisticsSample.__tablename__,
+                             'dictation_id', 'dictation_id VARCHAR(36)')
 
 
 @dataclass(frozen=True)
@@ -253,14 +262,15 @@ def change_switch(session, kind, enabled, retention_days, now):
                                           at=now.replace(tzinfo=None)))
 
 
-def collect_sample(session, kind, now):
+def collect_sample(session, kind, now, *, dictation_id=None):
     switch = current_switch(session, kind)
     if switch is not None and switch.enabled:
         at = now.replace(tzinfo=None)
-        session.add(ClinicStatisticsSample(kind=kind, at=at, expires_at=at + timedelta(days=switch.retention_days)))
+        session.add(ClinicStatisticsSample(kind=kind, at=at, expires_at=at + timedelta(days=switch.retention_days),
+                                           dictation_id=dictation_id))
 
 
-def collected_period(session, kind, start, end, now):
+def collected_period(session, kind, start, end, now, *, dictation_ids=None):
     start, end = _aware_utc(start), _aware_utc(end)
     if start >= end or end > now:
         raise CollectionError('bad_period')
@@ -277,9 +287,18 @@ def collected_period(session, kind, start, end, now):
     if coverage != UNCOLLECTED:
         sample = ClinicStatisticsSample
         valid = sample.expires_at > now.replace(tzinfo=None)
-        count, expired = session.execute(select(func.count().filter(valid), func.count().filter(~valid)).where(
+        counts = select(func.count().filter(valid), func.count().filter(~valid)).where(
             sample.kind == kind, sample.at >= start.replace(tzinfo=None), sample.at < end.replace(tzinfo=None),
-        )).one()
+        )
+        if dictation_ids is None:
+            count, expired = session.execute(counts).one()
+        else:
+            count = 0
+            ids = iter(dictation_ids)
+            while batch := tuple(islice(ids, 500)):
+                retained, expired_batch = session.execute(counts.where(sample.dictation_id.in_(batch))).one()
+                count += retained
+                expired += expired_batch
     result = _period_dict(Period(kind, start, end, coverage, count, expired))
     return dict(result, retention_limited=limited, zero_activity=result['zero_activity'] and not limited)
 
