@@ -3,7 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as correctionSave from '../../../static/js/clinic/correction-save-ui.js';
 import {
+    CorrectionBody,
     CorrectionView,
     STEP_SECONDS,
     TEXT,
@@ -253,6 +255,67 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
+    it.each(['plain text fallback', 'rich text'])('opens a local editable draft for the selection hotkey and writes only on dialog submit (%s)', async (surface) => {
+        const rich = surface === 'rich text';
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({
+                links: [],
+                ...(rich ? {} : { document: { schema_version: 1, nodes: [{ id: 'g1', kind: 'graphic' }] } }),
+            })),
+        }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
+            defineAsyncComponent: (loader) => loader,
+        };
+        const useCorrectionSave = correctionSave.useCorrectionSave;
+        const loadSaver = vi.spyOn(correctionSave, 'useCorrectionSave').mockImplementationOnce((opts) => {
+            expect(opts.document).toBeUndefined();
+            // Exercise the dormant document path without enabling it in the mounted editor.
+            return useCorrectionSave(rich ? { ...opts, document: true } : opts);
+        });
+        let ui;
+        try {
+            ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        } finally {
+            loadSaver.mockRestore();
+        }
+        await ui.c.start();
+        await ui.c.editor.acquire();
+        expect(ui.documentMode.value).toBe(rich);
+        const text = 'Hallo   Welt heute';
+        const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn(), value: text };
+        if (rich) {
+            const [node] = ui.doc.doc.value.nodes;
+            const [run] = node.runs;
+            ui.setRunRoot({ querySelector: () => area });
+            ui.onRunSelection({ type: 'focus' }, node.id, run.id);
+            ui.onRunInput({ target: area }, node.id, run);
+        } else {
+            ui.c.editor.setText(text);
+            ui.setTextEl(area);
+        }
+        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
+        press();
+        expect(ui.entryDraft.value).toBeNull();
+        area.selectionEnd = 12;
+        press({ repeat: true });
+        press({ isComposing: true });
+        expect(ui.entryDraft.value).toBeNull();
+        press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
+        expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
+        expect(client.calls.some(({ path }) => path === '/vocabulary/additions')).toBe(false);
+        ui.entryDraft.value.written = 'Hallo Erde';
+        ui.entryDraft.value.spoken = 'hallo er de';
+        await ui.saveEntry();
+        expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
+            scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
+        });
+        expect(ui.c.editor.text.value).toBe('Hallo   Welt heute');
+        expect(area.focus).toHaveBeenCalledOnce();
+        await ui.c.dispose();
+    });
+
     it('exports the view and registers it as clinic-correction-view', () => {
         const app = { component: vi.fn() };
         expect(registerCorrectionView(app)).toBe(app);
@@ -266,7 +329,8 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client',
+            'compose-settings', 'handmic-webhid', 'vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);

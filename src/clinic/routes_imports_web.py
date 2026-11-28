@@ -14,12 +14,12 @@ from wtforms.validators import ValidationError
 
 from src.clinic import (
     agent_channel, agent_channel_ingest, author_suggestion, decoder, device_inventory_view, firmware_catalog,
-    import_centre,
-    import_source_config, import_visibility, pools, recipient_defaults, speaker_client, speaker_pipeline, worklist_entries,
+    import_centre, import_source_config, import_visibility, pools, recipient_defaults, speaker_client,
+    speaker_pipeline, worklist_entries,
 )
 from src.clinic import routes_import_sources_web as source_routing
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled, dev_defaults, feature_locked
+from src.clinic.config import clinic_mode_enabled
 from src.clinic.dictation_roles import display_name
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.ingest import IngestError
@@ -288,17 +288,8 @@ def create_intents() -> Response | tuple[Response, int]:
 def _cleanup_refusal(item, receipt_id, config, expected_revision):
     if expected_revision is not None and expected_revision != config["policy_version"]:
         return "POLICY_CHANGED"
-    if feature_locked("device_delete_runtime_enabled") or not config["allow_source_delete"]:
-        return "SOURCE_DELETE_DISABLED"
-    try:
-        root = import_source_config._clean_backup_root(config["backup_root"], config["approved_root"])
-        days = import_source_config._clean_retention(config["backup_retention_days"])
-    except agent_channel.AgentChannelError:
-        return "BACKUP_RETENTION_NOT_READY"
-    if not (config["backup_enabled"] and root and days
-            and dev_defaults().get("privacy", {}).get("retention_policy_approved") is True):
-        return "BACKUP_RETENTION_NOT_READY"
-    return agent_channel_ingest.source_cleanup_refusal(item, receipt_id)
+    return (source_routing.source_cleanup_policy_refusal(config)
+            or agent_channel_ingest.source_cleanup_refusal(item, receipt_id))
 
 
 def _source_cleanup(*, preview):
@@ -439,11 +430,24 @@ def _visible_inventory(*, include_recipients: bool = False) -> tuple[list[dict],
             (row.source_id, row.snapshot_version): row
             for row in agent_channel.ClinicAgentInventory.query.filter_by(agent_id=agent_id)
         }
+        receipts = {}
+        if source_routing.source_cleanup_enabled():
+            for receipt in agent_channel.ClinicAgentIngest.query.filter_by(agent_id=agent_id, state="STORED"):
+                receipts.setdefault((receipt.source_id, receipt.snapshot_version), []).append(receipt.id)
         for row in body["items"]:
-            snapshot = snapshots.get((row["source_id"], row["snapshot_version"]))
+            key = (row["source_id"], row["snapshot_version"])
+            snapshot = snapshots.get(key)
             if snapshot is None:
                 continue
             item = row | {"agent_id": agent_id, "snapshot_id": snapshot.id}
+            if key in receipts:
+                scope = import_visibility.ImportScope(agent_id, snapshot.root_id, *key)
+                config = _source_config(scope, snapshot.relative_path, owners)
+                if config and source_routing.may_manage_source_deletion(actor, config):
+                    for receipt_id in receipts[key]:
+                        if _cleanup_refusal(snapshot, receipt_id, config, None) is None:
+                            item["cleanup"] = {"receipt_id": receipt_id, "policy_version": config["policy_version"]}
+                            break
             items.append(item)
             if not include_recipients or not can_import or snapshot.size <= 0:
                 continue
