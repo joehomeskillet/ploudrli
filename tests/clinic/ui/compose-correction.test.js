@@ -189,18 +189,25 @@ describe('dictation files', () => {
             ['POST ' + importPath]: () => pendingImport,
             ['POST ' + confirmPath]: ok({ id: 'm1', text_revision_id: 'r1', confirmed: true }),
         }));
-        const c = await openForEdit(client, { confirm: () => true });
+        const onSessionEnd = vi.fn();
+        const c = await openForEdit(client, { confirm: () => true, onSessionEnd });
         const opening = c.openSession({ name: 'test.txt' });
         try {
             await vi.waitFor(() => expect(count(client, 'POST', importPath)).toBe(1));
             expect(c.setText('Änderung während des Ladens')).toBe(false);
             expect(await c.close()).toBe(false);
+            expect(await c.leaseRun.release()).toBe(false);
+            expect(count(client, 'POST', '/leases/release')).toBe(0);
+            expect(onSessionEnd).not.toHaveBeenCalled();
             expect(await c.confirmReview('m1')).toMatchObject({ ok: false, code: 'readOnly' });
             expect(count(client, 'POST', confirmPath)).toBe(0);
 
             finishImport(fail('validation', 400, ''));
             expect(await opening).toBe(false);
             expect(await c.confirmReview('m1')).toEqual({ ok: true });
+            expect(await c.leaseRun.release()).toBe(true);
+            expect(count(client, 'POST', '/leases/release')).toBe(1);
+            expect(onSessionEnd.mock.calls).toEqual([[false]]);
         } finally {
             finishImport(fail('validation', 400, ''));
             c.dispose();
@@ -259,7 +266,7 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
@@ -299,6 +306,29 @@ describe('compose-correction contract', () => {
 });
 
 describe('session-end review', () => {
+    it('waits for an opening edit lease before releasing it and reviewing', async () => {
+        let allowOpen;
+        const opening = new Promise((resolve) => { allowOpen = resolve; });
+        const onSessionEnd = vi.fn();
+        const onClose = vi.fn();
+        const client = fakeClient(base({ 'GET /dictations/d1/leases': () => opening }));
+        const c = controllerFor(client, { openMode: 'correction', contract: 'v8', onSessionEnd, onClose, pedal: false });
+        try {
+            const started = c.start();
+            const closed = c.close();
+            expect(onClose).not.toHaveBeenCalled();
+            allowOpen(ok({ may_acquire: true }));
+            await started;
+            expect(await closed).toBe(true);
+            const writes = client.calls.filter((call) => call.method === 'POST');
+            expect(writes.map((call) => call.path)).toEqual(['/dictations/d1/leases', '/dictations/d1/leases/release']);
+            expect(onSessionEnd.mock.calls).toEqual([[true]]);
+            expect(onSessionEnd.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0]);
+        } finally {
+            c.dispose();
+        }
+    });
+
     it('waits for save and verified release, replays an unknown release, then waits for dismissal', async () => {
         let dismiss;
         const dialog = new Promise((resolve) => { dismiss = resolve; });

@@ -4,7 +4,7 @@ Test script for the transcription connector architecture.
 
 This script tests:
 1. Connector auto-detection from environment variables
-2. Backwards compatibility with legacy config
+2. Local-only configuration and retired connector selection flags
 3. Connector specifications and capabilities
 4. Chunking logic (connector-aware)
 5. Codec handling per connector
@@ -152,6 +152,7 @@ def test_auto_detection():
         reset_registry()
         os.environ['TRANSCRIPTION_CONNECTOR'] = 'openai_whisper'
         os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://speaches:8000/v1'
         os.environ['ASR_BASE_URL'] = 'http://should-be-ignored:9000'
         registry = get_registry()
         registry.initialize_from_env()
@@ -171,11 +172,12 @@ def test_auto_detection():
         clear_env()
         reset_registry()
         os.environ['USE_ASR_ENDPOINT'] = 'true'
-        os.environ['ASR_BASE_URL'] = 'http://whisperx:9000'
+        os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://speaches:8000/v1'
         registry = get_registry()
         registry.initialize_from_env()
-        assert registry.get_active_connector_name() == 'asr_endpoint'
-    run_test("Legacy USE_ASR_ENDPOINT=true still works", t3)
+        assert registry.get_active_connector_name() == 'openai_whisper'
+    run_test("Retired USE_ASR_ENDPOINT flag does not select a connector", t3)
 
     def t4():
         clear_env()
@@ -190,6 +192,7 @@ def test_auto_detection():
         clear_env()
         reset_registry()
         os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://speaches:8000/v1'
         os.environ['TRANSCRIPTION_MODEL'] = 'whisper-1'
         registry = get_registry()
         registry.initialize_from_env()
@@ -200,6 +203,7 @@ def test_auto_detection():
         clear_env()
         reset_registry()
         os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://speaches:8000/v1'
         os.environ['WHISPER_MODEL'] = 'whisper-1'
         registry = get_registry()
         registry.initialize_from_env()
@@ -210,10 +214,40 @@ def test_auto_detection():
         clear_env()
         reset_registry()
         os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://127.0.0.1:8000/v1'
         registry = get_registry()
         registry.initialize_from_env()
         assert registry.get_active_connector_name() == 'openai_whisper'
     run_test("Default falls back to openai_whisper", t7)
+
+    def t8():
+        from src.services.transcription.exceptions import ConfigurationError
+        for base_url in (None, 'https://api.openai.com/v1'):
+            clear_env()
+            reset_registry()
+            os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+            if base_url:
+                os.environ['TRANSCRIPTION_BASE_URL'] = base_url
+            registry = get_registry()
+            try:
+                registry.initialize_from_env()
+                assert False, f"missing or public base URL {base_url!r} must fail"
+            except ConfigurationError as e:
+                assert 'local or private service' in str(e)
+    run_test("Missing or public transcription base URL fails clearly", t8)
+
+    def t9():
+        from src.services.transcription.exceptions import ConfigurationError
+        clear_env()
+        reset_registry()
+        os.environ['ASR_BASE_URL'] = 'https://asr.example.com'
+        registry = get_registry()
+        try:
+            registry.initialize_from_env()
+            assert False, "public ASR_BASE_URL must fail"
+        except ConfigurationError as e:
+            assert 'local or private service' in str(e)
+    run_test("Public ASR_BASE_URL fails clearly", t9)
 
 
 # =============================================================================
@@ -433,7 +467,7 @@ def test_connector_capabilities():
     run_test("ASR connector supports_speaker_count_control property", t2)
 
     def t3():
-        connector = OpenAIWhisperConnector({'api_key': 'test-key'})
+        connector = OpenAIWhisperConnector({'api_key': 'test-key', 'base_url': 'http://speaches:8000/v1'})
         assert connector.supports_diarization is False
         assert connector.supports_speaker_count_control is False
     run_test("OpenAI Whisper supports neither diarization nor speaker_count_control", t3)
@@ -481,6 +515,7 @@ def test_registry_operations():
         clear_env()
         reset_registry()
         os.environ['TRANSCRIPTION_API_KEY'] = 'test-key'
+        os.environ['TRANSCRIPTION_BASE_URL'] = 'http://speaches:8000/v1'
         os.environ['TRANSCRIPTION_MODEL'] = 'whisper-1'
         registry = get_registry()
         registry.initialize_from_env()
