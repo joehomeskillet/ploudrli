@@ -156,6 +156,9 @@ def _finish_error(response):
     if not response.cache_control.no_store:
         response.headers['Cache-Control'] = 'no-store'
     response.vary.add('Accept')
+    if g.get('clinic_page_refusal'):
+        response.headers['X-Request-ID'] = _request_id()
+        return response
     as_json = wants_json()
     if as_json and response.mimetype != 'text/html':
         return response

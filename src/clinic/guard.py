@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, render_template, request, session
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -46,6 +46,8 @@ def _page_refusal(refused):
         refused.set_data(render_template('components/phone/desktop-only.html',
                                          disabled_page_problem=refused.get_json()))
         refused.mimetype = 'text/html'
+        # The desktop-only refusal is its own page; the generic error page must not replace it.
+        g.clinic_page_refusal = True
     refused.vary.add('Accept')
     return refused
 
