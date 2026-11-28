@@ -67,8 +67,7 @@ export const ACTION_TABLE = 'max-md:[&_th]:px-1.5 max-md:[&_td]:px-1.5 max-md:[&
 
 export const TEXT = Object.freeze({
     title: 'Dateien und Geräteimport',
-    eyebrow: 'Aufnahmen',
-    subline: 'Hier sehen Sie den Stand Ihrer Importaufträge und die gemeldeten Gerätedateien.',
+    subline: 'Importaufträge, Geräteinventar und Klärliste. Dateien ohne eindeutige Zuordnung bleiben sichtbar, bis Autor und Pool ausgewählt wurden.',
     colSource: 'Quelle',
     colFiles: 'Dateien',
     colStatus: 'Status',
@@ -160,11 +159,17 @@ function firmwareStatusView(status) {
     return badgeView(FIRMWARE_COMPARISON.get(status) ?? FIRMWARE_UNKNOWN);
 }
 
-function badgeView(entry) {
-    const s = surfaceFor(entry.surface);
+export function completionView(source) {
+    if (source === 'philips_eol') return badgeView({ label: 'EOL', surface: 'success' });
+    const label = source === 'file_stability' ? 'EOL nicht belegt' : 'EOL unbekannt';
+    return badgeView({ label, surface: 'normal' });
+}
+
+function badgeView({ label, surface }) {
+    const s = surfaceFor(surface);
     return {
-        label: entry.label,
-        tag: TAG_CLASS[entry.surface] ?? 'neutral',
+        label,
+        tag: TAG_CLASS[surface] ?? 'neutral',
         style: { background: s.background, color: s.color, border: '1px solid ' + s.border },
     };
 }
@@ -531,7 +536,7 @@ export function createImportController(deps) {
         canClean, askCleanup, cancelCleanup, confirmCleanup,
         isBusy: (action, id) => Boolean(state.busy[action + ':' + id]),
         retryable: (row) => RETRYABLE.has(String(row && row.status).toUpperCase()),
-        statusView, firmwareStatusView, text: TEXT, size: formatSize, when: formatWhen,
+        statusView, completionView, firmwareStatusView, text: TEXT, size: formatSize, when: formatWhen,
     };
 }
 
@@ -541,7 +546,6 @@ export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">{{ c.text.eyebrow }}</div>
       <h1 id="civ-title">{{ c.text.title }}&nbsp;<span class="count-pill align-middle" data-testid="intent-count">{{ c.state.intents.length }}</span></h1>
       <p class="subline">{{ c.text.subline }}</p>
     </div>
@@ -584,9 +588,9 @@ export const IMPORT_TEMPLATE = `
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
       <p v-if="c.state.inventory.some(c.canSendDevice)" class="hint">{{ c.text.inventoryNote }}</p>
-      <div class="table-wrap">
-        <table class="max-md:table-fixed" aria-label="Geräteinventar" data-testid="inventory-list">
-          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
+      <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
+        <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Geräteinventar" data-testid="inventory-list">
+          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:w-1/3">EOL</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
           <tbody>
             <tr v-for="(item, i) in c.state.inventory" :key="item.snapshot_id || (item.source_id + '|' + item.snapshot_version + '|' + i)">
               <td class="whitespace-normal break-words">
@@ -605,6 +609,7 @@ export const IMPORT_TEMPLATE = `
                 <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-brand-accent" aria-haspopup="dialog" aria-controls="civ-cleanup"
                         @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
+              <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
               <td class="max-md:hidden">{{ item.source_id }}</td><td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
               <td class="max-md:hidden">{{ c.when(item.mtime_utc) }}</td><td class="max-md:hidden">{{ item.snapshot_version }}</td>
             </tr>
@@ -732,7 +737,7 @@ export const IMPORT_TEMPLATE = `
                     <p v-if="c.state.notice === c.text.assignFailed" class="note warning" role="alert">{{ c.state.notice }}</p>
                     <p v-if="c.state.candidatesError" class="note warning" role="alert">{{ c.text.candidatesFailed }}</p>
                     <label v-else class="block max-w-md font-semibold">{{ c.text.assignmentTarget }}
-                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-[color:var(--ui-text-muted)] font-normal">
+                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-ui-text-muted font-normal">
                         <option :value="null" disabled>{{ c.state.candidates === null ? c.text.loading : c.state.candidates.length ? c.text.chooseTarget : c.text.noTargets }}</option>
                         <option v-for="target in c.state.candidates" :key="target.target_author_user_id + ':' + target.target_pool_id" :value="target">{{ target.author_name }} ({{ target.pool_name }})</option>
                       </select>

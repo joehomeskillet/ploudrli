@@ -58,6 +58,8 @@ export const ImportSourceRouting = {
                 priority: 1,
                 language_id: 1031,
                 asr_profile_id: '',
+                autosend_enabled: false,
+                eol_filter_enabled: true,
                 ...overrides,
             };
         }
@@ -82,7 +84,12 @@ export const ImportSourceRouting = {
             error.value = '';
             retry = null;
             trigger = button;
-            resetForm(item && { ...item, asr_profile_id: item.asr_profile_id ?? '' });
+            resetForm(item && {
+                ...item,
+                asr_profile_id: item.asr_profile_id ?? '',
+                autosend_enabled: item.autosend_enabled === true,
+                eol_filter_enabled: item.eol_filter_enabled !== false,
+            });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
 
@@ -161,39 +168,55 @@ export const ImportSourceRouting = {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
                 return;
             }
-            if (isFolder && !root) {
-                showError('Bitte geben Sie einen Ordnerpfad an.');
-                return;
-            }
-            if (draft.target_author_user_id == null) {
-                showError('Bitte wählen Sie eine Person aus.');
-                return;
-            }
-            if (isFolder && profileId && !PROFILE_PATTERN.test(profileId)) {
-                showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
-                return;
-            }
-
-            const body = {
+            const body = {};
+            const routing = {
                 target_author_user_id: draft.target_author_user_id,
                 target_pool_id: draft.target_pool_id,
             };
+            if (isCreate || Object.entries(routing).some(([field, value]) => value !== item[field])) {
+                if (draft.target_author_user_id == null) {
+                    showError('Bitte wählen Sie eine Person aus.');
+                    return;
+                }
+                Object.assign(body, routing);
+            }
             if (isFolder) {
-                Object.assign(body, {
+                const folder = {
                     approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
                     priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
-                });
+                };
+                if (isCreate || Object.entries(folder).some(([field, value]) => value !== (item[field] ?? null))) {
+                    if (!root) {
+                        showError('Bitte geben Sie einen Ordnerpfad an.');
+                        return;
+                    }
+                    if (profileId && !PROFILE_PATTERN.test(profileId)) {
+                        showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
+                        return;
+                    }
+                    Object.assign(body, folder);
+                }
             }
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
-                url += '/' + encodeURIComponent(item.id);
-                body.expected_version = item.policy_version;
+                if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
+                    body.autosend_enabled = draft.autosend_enabled;
+                }
+                if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
+                    body.eol_filter_enabled = draft.eol_filter_enabled;
+                }
                 if (item.can_set_source_delete && allowDelete.value !== (item.allow_source_delete === true)) {
                     body.allow_source_delete = allowDelete.value;
                 }
+                if (!Object.keys(body).length) {
+                    notice.value = 'Keine Änderungen zum Speichern.';
+                    return;
+                }
+                url += '/' + encodeURIComponent(item.id);
+                body.expected_version = item.policy_version;
                 const signature = JSON.stringify(body);
                 if (retry?.signature !== signature) retry = { signature, key: globalThis.crypto.randomUUID() };
                 options.idempotencyKey = retry.key;
@@ -257,7 +280,7 @@ export const ImportSourceRouting = {
     <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
       <div class="panel-header flex-wrap">
         <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary"
+        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
                 :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
           Ordner hinzufügen
         </button>
@@ -337,8 +360,19 @@ export const ImportSourceRouting = {
             <small id="source-delete-hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</small>
           </div>
         </div>
+        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
+          <label class="inline-label min-h-12">
+            <input id="isr-autosend" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.autosend_enabled" :disabled="busy"> Automatisch versenden
+          </label>
+          <label class="inline-label min-h-12">
+            <input id="isr-eol-filter" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
+          </label>
+        </div>
         <div class="actions">
-          <button type="submit" class="primary" :class="controlStyle" :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
+          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
+                  :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
           <button type="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"

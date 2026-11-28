@@ -88,7 +88,21 @@ public sealed class InventoryReport
 
     [JsonPropertyName("items")]
     public List<InventoryItemWire> Items { get; set; } = [];
+
+    // Included roots replace their observations. An empty Devices list reports observed zero.
+    [JsonPropertyName("device_reports")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<DeviceReportWire>? DeviceReports { get; set; }
 }
+
+public sealed record DeviceReportWire(
+    [property: JsonPropertyName("root_id")] string RootId,
+    [property: JsonPropertyName("devices")] IReadOnlyList<DeviceObservationWire> Devices);
+
+public sealed record DeviceObservationWire(
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("device_type")] string DeviceType,
+    [property: JsonPropertyName("driver_status")] string DriverStatus);
 
 public sealed class WireBeginIngest
 {

@@ -607,6 +607,8 @@ class TestProcessFile(unittest.TestCase):
         # The locked file is removed from the watch dir.
         self.assertFalse(p.exists())
 
+    # SA-24: the clinic ASR profile always applies; hotwords pass only with the prompt opt-in.
+    @patch.dict(os.environ, {'CLINIC_ASR_PROMPTS_ENABLED': '1'})
     def test_process_file_applies_tag_and_job_params(self):
         p = self._make_processing_file('tagged.mp3')
         tag = Tag(
@@ -773,6 +775,8 @@ class TestProcessFile(unittest.TestCase):
         self.assertEqual(len(captured), 1)
         self.assertEqual(captured[0][2], tag.id)
 
+    # SA-24: the clinic ASR profile always applies; hotwords pass only with the prompt opt-in.
+    @patch.dict(os.environ, {'CLINIC_ASR_PROMPTS_ENABLED': '1'})
     def test_process_file_falls_back_to_user_transcription_settings(self):
         # Give the user transcription defaults; no tag, so these should flow
         # into job params.

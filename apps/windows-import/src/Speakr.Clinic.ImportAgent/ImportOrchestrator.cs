@@ -8,12 +8,16 @@ public sealed record RunResult(
     IReadOnlyList<BoundReceipt> Receipts,
     IReadOnlyList<PostImportOutcome> Post);
 
+public sealed record DeviceReading(bool Present, string DriverStatus, bool VolumeReady);
+
 public sealed class ImportOrchestrator
 {
     private readonly AgentOptions _options;
     private readonly IImportServer _server;
     private readonly EncryptedSpool _spool;
     private readonly StabilityTracker _stability;
+    private readonly Dictionary<string, StabilityTracker> _deviceStability = new(StringComparer.Ordinal);
+    private readonly Func<AllowedRoot, DeviceReading?>? _deviceProbe;
     private readonly ResumableUploader _uploader;
     private readonly PostImport _post;
     private readonly IImportLog _log;
@@ -24,13 +28,15 @@ public sealed class ImportOrchestrator
         EncryptedSpool spool,
         StabilityTracker stability,
         IImportLog log,
-        byte[]? intentKey = null)
+        byte[]? intentKey = null,
+        Func<AllowedRoot, DeviceReading?>? deviceProbe = null)
     {
         options.Validate();
         _options = options;
         _server = server;
         _spool = spool;
         _stability = stability;
+        _deviceProbe = deviceProbe;
         _uploader = new ResumableUploader(server, spool, options);
         _intentKey = intentKey;
         _post = new PostImport(options, intentKey);
@@ -46,20 +52,23 @@ public sealed class ImportOrchestrator
         IImportServer server,
         byte[] spoolKey,
         IImportLog? log = null,
-        byte[]? intentKey = null)
+        byte[]? intentKey = null,
+        Func<AllowedRoot, DeviceReading?>? deviceProbe = null)
     {
         options.Validate();
         var spool = new EncryptedSpool(options.SpoolDirectory, spoolKey, options.SpoolMaxBytes);
         var stability = new StabilityTracker(TimeSpan.FromSeconds(options.StabilityIntervalSeconds), options.StabilitySamples);
-        return new ImportOrchestrator(options, server, spool, stability, log ?? NullImportLog.Instance, intentKey);
+        return new ImportOrchestrator(options, server, spool, stability, log ?? NullImportLog.Instance, intentKey, deviceProbe);
     }
 
     public async Task<RunResult> RunOnceAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        var inventory = Collect(now);
+        var devices = new List<DeviceReportWire>();
+        var inventory = Collect(now, devices);
         var report = new InventoryReport
         {
-            Items = inventory.Select(ToWire).ToList()
+            Items = inventory.Select(ToWire).ToList(),
+            DeviceReports = devices.Count == 0 ? null : devices
         };
         await _server.ReportInventoryAsync(report, cancellationToken);
         var intents = await _server.PollIntentsAsync(_options.AgentId, cancellationToken);
@@ -144,7 +153,9 @@ public sealed class ImportOrchestrator
         return true;
     }
 
-    public IReadOnlyList<InventoryItem> Collect(DateTimeOffset now)
+    public IReadOnlyList<InventoryItem> Collect(DateTimeOffset now) => Collect(now, []);
+
+    private IReadOnlyList<InventoryItem> Collect(DateTimeOffset now, List<DeviceReportWire> devices)
     {
         var items = new List<InventoryItem>();
         foreach (var version in _stored)
@@ -154,21 +165,61 @@ public sealed class ImportOrchestrator
         }
         foreach (var root in _options.AllowedRoots)
         {
+            var stability = _stability;
+            if (root.Device is { } device)
+            {
+                // A disabled type clears the latest report without probing or scanning its source.
+                var reading = _options.DisabledDeviceTypes.Contains(device.Type, StringComparer.OrdinalIgnoreCase)
+                    ? new DeviceReading(false, "unknown", false)
+                    : _deviceProbe?.Invoke(root);
+                if (reading is not null)
+                    devices.Add(new DeviceReportWire(root.Id,
+                        reading.Present ? [new(root.Id, device.Type.ToUpperInvariant(), reading.DriverStatus)] : []));
+                else
+                    _log.Info("device probe unavailable " + root.Id);
+                if (reading is not { Present: true, DriverStatus: "available", VolumeReady: true })
+                {
+                    _deviceStability.Remove(root.Id);
+                    continue;
+                }
+                if (!_deviceStability.TryGetValue(root.Id, out stability))
+                    _deviceStability[root.Id] = stability = new StabilityTracker(
+                        TimeSpan.FromSeconds(_options.StabilityIntervalSeconds), _options.StabilitySamples);
+            }
             if (!Directory.Exists(root.Path))
             {
+                _deviceStability.Remove(root.Id);
                 _log.Info("root missing " + root.Id);
                 continue;
             }
+            var firstItem = items.Count;
+            try
+            {
+                CollectRoot(root, stability);
+            }
+            catch (Exception ex) when (root.Device is not null && ex is (IOException or UnauthorizedAccessException))
+            {
+                items.RemoveRange(firstItem, items.Count - firstItem);
+                _deviceStability.Remove(root.Id);
+                _log.Info("device scan interrupted " + root.Id);
+            }
+        }
+        // Spool entries of vanished or changed versions never accumulate.
+        _spool.Retain(items.Select(i => i.SnapshotVersion));
+        return items;
+
+        void CollectRoot(AllowedRoot root, StabilityTracker stability)
+        {
             foreach (var file in SourceWalker.List(root))
             {
                 var info = new FileInfo(file);
                 var mtime = new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero);
                 if (info.Length < 1 || info.Length > AgentOptions.MaxFileBytes)
                 {
-                    _stability.Reset(file);
+                    stability.Reset(file);
                     continue;
                 }
-                if (!_stability.Observe(file, info.Length, mtime, now))
+                if (!stability.Observe(file, info.Length, mtime, now))
                     continue;
                 byte[] bytes;
                 try
@@ -177,14 +228,14 @@ public sealed class ImportOrchestrator
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    _stability.Reset(file);
+                    stability.Reset(file);
                     _log.Info("read failed " + ex.GetType().Name);
                     continue;
                 }
                 // Re-check after the read: a directory swapped for a link between listing and read is dropped.
                 if (!PathGuard.TryAdmit(root.Path, file, out _))
                 {
-                    _stability.Reset(file);
+                    stability.Reset(file);
                     _log.Info("path changed during read");
                     continue;
                 }
@@ -192,7 +243,7 @@ public sealed class ImportOrchestrator
                 var mtimeAfter = new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero);
                 if (bytes.LongLength != info.Length || mtimeAfter != mtime)
                 {
-                    _stability.Observe(file, info.Length, mtimeAfter, now);
+                    stability.Observe(file, info.Length, mtimeAfter, now);
                     continue;
                 }
                 var sha = Hashing.Sha256Hex(bytes);
@@ -222,9 +273,6 @@ public sealed class ImportOrchestrator
                 items.Add(new InventoryItem(sourceId, root.Id, Path.GetFullPath(root.Path), relative, file, bytes.LongLength, mtime, sha, version, completion));
             }
         }
-        // Spool entries of vanished or changed versions never accumulate.
-        _spool.Retain(items.Select(i => i.SnapshotVersion));
-        return items;
     }
 
     public Task<BoundReceipt> UploadAsync(InventoryItem item, CancellationToken cancellationToken = default) =>
