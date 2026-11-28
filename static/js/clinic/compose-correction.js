@@ -1353,7 +1353,9 @@ export const CorrectionBody = {
             currentUser: props.currentUser,
             vue: props.vue || undefined,
             contract: 'v8',
-            document: props.openMode !== 'player',
+            // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
+            // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
+            document: false,
             recordingId: props.recordingId || undefined,
             get openMode() { return props.openMode; },
             hid: props.openMode === 'player' ? undefined : globalThis.navigator?.hid,
