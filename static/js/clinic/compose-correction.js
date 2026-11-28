@@ -1380,13 +1380,13 @@ export const CorrectionBody = {
         const leaseBar = V.ref(null);
         const sessionReviewOpen = V.ref(false);
         let finishSessionReview;
-        let stayInEditor = false;
         function dismissSessionReview() {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            finish?.();
-            if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
+            if (!finish) return;
+            finish();
+            V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const c = createCorrectionViewController({
             client: props.client || undefined,
@@ -1397,11 +1397,14 @@ export const CorrectionBody = {
             // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
-            onSessionEnd: (navigate) => new Promise((resolve) => {
-                stayInEditor = !navigate;
-                finishSessionReview = resolve;
-                sessionReviewOpen.value = true;
-            }),
+            onSessionEnd: (navigate) => {
+                // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
+                if (navigate) return;
+                return new Promise((resolve) => {
+                    finishSessionReview = resolve;
+                    sessionReviewOpen.value = true;
+                });
+            },
             recordingId: props.recordingId || undefined,
             get openMode() { return props.openMode; },
             hid: props.openMode === 'player' ? undefined : globalThis.navigator?.hid,
