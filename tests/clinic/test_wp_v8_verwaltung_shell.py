@@ -115,7 +115,8 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
         page.goto(base + "/" + PAGES[view][0])
         _mounted(page)
         shell = _wait_page(page, view)
-        assert shell.locator(".pagehead .eyebrow").text_content().strip() == "Verwaltung"
+        assert shell.locator(".pagehead .eyebrow").count() == 0
+        assert shell.get_by_test_id("clinic-admin-breadcrumb").get_by_text("Verwaltung", exact=True).is_visible()
         assert shell.locator(".pagehead h1").count() == 1
         assert shell.locator(".pagehead .subline").count() == 1
         shell.locator(".stats .stat").first.wait_for(state="visible", timeout=30000)
@@ -263,6 +264,11 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     def capture(view, state):
         panel = open_view(view)
         expect(panel.get_by_label("Speicherregel")).to_be_enabled()
+        if view == "admin":
+            status = admin.get_by_test_id("voice-status")
+            expect(status).to_be_visible()
+            expect(status).to_have_attribute("role", "status")
+            expect(admin.locator(".pagehead .eyebrow")).to_have_count(0)
         for theme in ("light", "dark"):
             admin.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
             for width, height in ((1440, 900), (1280, 720), (390, 844)):
