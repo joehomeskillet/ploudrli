@@ -29,9 +29,9 @@ Time basis, because reports need a choice of clock and both instants exist:
   This is the default: the work list is built around when the dictation
   arrived.
 * ``completed`` — ``created_at`` of the active release. Dictations without
-  one are counted in ``excluded_missing_timestamp`` and appear in no
-  bucket. Processing time and review time are not bases: the lease stores
-  only its expiry, and a transfer is a handover instant, not a duration.
+  one are counted in ``excluded_missing_timestamp`` and appear in no bucket.
+* ``processing`` — completion of the latest valid successful transcription
+  attempt. Review leases and transfers do not identify processing durations.
 
 The window is half-open ``[start, end)`` on the absolute instant. Period
 buckets (day, ISO week, month) use Europe/Zurich, the wall clock the UI
@@ -54,12 +54,13 @@ longer daily range.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from src.clinic import statistics_reports as reports
 from src.clinic.models import (
     ClinicAudioRevision,
     ClinicContextRevision,
@@ -69,11 +70,15 @@ from src.clinic.models import (
     ClinicTranscriptRevision,
 )
 from src.clinic.release import ClinicReleaseSupersession, ClinicWorkStateTransfer
+from src.clinic.statistics_reports import as_utc as _as_utc
+from src.clinic.workflow import ClinicWorkflowDictation
+from src.clinic.workflow_finalize import RELEASE_TYPE
 from src.models import Recording
 
 ZONE_NAME = "Europe/Zurich"
 ZONE = ZoneInfo(ZONE_NAME)
 TIME_BASES = ("created", "completed")
+MAX_USER_ID = 2**31 - 1
 GRAINS = ("day", "week", "month")
 GROUP_KEYS = ("status", "author", "typist", "period")
 STATUSES = ("open", "in_review", "released")
@@ -108,6 +113,9 @@ class StatisticsQuery:
     grain: str | None = None
     group_by: tuple[str, ...] = ()
     now: datetime | None = None
+    report: str | None = None
+    author_user_id: int | None = None
+    typist_user_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,7 @@ class StatisticsBucket:
     author_user_id: int | None = None
     typist_user_id: int | None = None
     period_start: str | None = None
+    metrics: dict | None = None
 
     def as_dict(self, group_by: tuple[str, ...]) -> dict:
         body = {}
@@ -139,6 +148,8 @@ class StatisticsBucket:
         body["average_seconds"] = self.average_seconds
         body["known_duration_count"] = self.known_duration_count
         body["incomplete"] = self.incomplete
+        if self.metrics:
+            body.update(self.metrics)
         return body
 
 
@@ -156,9 +167,11 @@ class StatisticsResult:
     as_of: datetime
     excluded_missing_timestamp: int
     buckets: tuple[StatisticsBucket, ...]
+    report: str | None = None
+    app_usage: dict | None = None
 
     def as_dict(self) -> dict:
-        return {
+        body = {
             "time_basis": self.time_basis,
             "zone": self.zone,
             "window": self.window,
@@ -170,6 +183,14 @@ class StatisticsResult:
             "excluded_missing_timestamp": self.excluded_missing_timestamp,
             "buckets": [bucket.as_dict(self.group_by) for bucket in self.buckets],
         }
+        if self.report is not None:
+            body["report"] = self.report
+        if self.app_usage is not None:
+            body["app_usage"] = self.app_usage
+        if self.report == "deletions":
+            # Clinic hard deletion is disabled. Legacy tombstones have no clinic scope.
+            body.update(deleted_count=None, deletion_coverage="unavailable")
+        return body
 
 
 @dataclass(frozen=True)
@@ -179,6 +200,8 @@ class _Fact:
     typist_user_id: int | None
     timestamp: datetime | None
     duration: float | None
+    dictation_id: str
+    milestones: reports.Milestones | None = None
 
 
 def summarize(session: Session, query: StatisticsQuery) -> StatisticsResult:
@@ -197,12 +220,21 @@ def summarize(session: Session, query: StatisticsQuery) -> StatisticsResult:
         as_of=query.now,
         excluded_missing_timestamp=excluded,
         buckets=_aggregate(kept, query),
+        report=query.report,
+        app_usage=reports.app_usage(session, (fact.dictation_id for fact in kept), query.start, query.end, query.now)
+        if query.report == "app_usage" else None,
     )
 
 
 def _validate(query: StatisticsQuery) -> StatisticsQuery:
-    if query.time_basis not in TIME_BASES:
+    if query.time_basis not in TIME_BASES and not (query.time_basis == "processing" and query.report is not None):
         raise StatisticsError("time_basis")
+    if query.report is not None and query.report not in reports.REPORTS:
+        raise StatisticsError("report")
+    for field in ("author_user_id", "typist_user_id"):
+        value = getattr(query, field)
+        if value is not None and (type(value) is not int or not 1 <= value <= MAX_USER_ID):
+            raise StatisticsError(field)
     start = _input_time(query.start)
     end = _input_time(query.end)
     now = _input_time(query.now) or datetime.now(timezone.utc)
@@ -216,14 +248,7 @@ def _validate(query: StatisticsQuery) -> StatisticsQuery:
         raise StatisticsError("grain")
     if "period" in names and (start is None or end is None):
         raise StatisticsError("period_bounds")
-    return StatisticsQuery(
-        time_basis=query.time_basis,
-        start=start,
-        end=end,
-        grain=grain,
-        group_by=names,
-        now=now,
-    )
+    return replace(query, start=start, end=end, group_by=names, now=now)
 
 
 def _group_by(value) -> tuple[str, ...]:
@@ -240,14 +265,6 @@ def _input_time(value) -> datetime | None:
         return None
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise StatisticsError("naive_datetime")
-    return value.astimezone(timezone.utc)
-
-
-def _as_utc(value) -> datetime | None:
-    if not isinstance(value, datetime):
-        return None
-    if value.tzinfo is None or value.utcoffset() is None:
-        return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
 
 
@@ -323,10 +340,22 @@ def _period_of(stamp: datetime, grain: str) -> str:
 def _load(session: Session, query: StatisticsQuery) -> tuple[list[_Fact], int]:
     dictations = session.query(
         ClinicDictation.id,
+        ClinicDictation.recording_id,
         ClinicDictation.author_user_id,
         ClinicDictation.created_at,
         Recording.audio_duration_seconds,
-    ).join(Recording, Recording.id == ClinicDictation.recording_id).all()
+    ).join(Recording, Recording.id == ClinicDictation.recording_id)
+    if query.author_user_id is not None:
+        dictations = dictations.filter(ClinicDictation.author_user_id == query.author_user_id)
+    processing = reports.processing_times(
+        session, dictations.with_entities(ClinicDictation.recording_id).statement, query.now,
+    ) if query.time_basis == "processing" or query.report == "turnaround" else {}
+    decisions = reports.acceptance_decisions(
+        session, dictations.with_entities(ClinicDictation.id).statement, query.now,
+    ) if query.report == "turnaround" else {}
+    if query.report == "deadlines":
+        dictations = dictations.outerjoin(ClinicWorkflowDictation, ClinicWorkflowDictation.id == ClinicDictation.id)
+        dictations = dictations.add_columns(ClinicWorkflowDictation.deadline_at)
     leases = {
         row.dictation_id: row
         for row in session.query(
@@ -345,6 +374,7 @@ def _load(session: Session, query: StatisticsQuery) -> tuple[list[_Fact], int]:
         ClinicRelease.id,
         ClinicRelease.dictation_id,
         ClinicRelease.created_at,
+        ClinicRelease.release_type,
         ClinicRelease.audio_revision_id,
         ClinicRelease.transcript_revision_id,
         ClinicRelease.context_revision_id,
@@ -372,25 +402,38 @@ def _load(session: Session, query: StatisticsQuery) -> tuple[list[_Fact], int]:
     facts = []
     excluded = 0
     for row in dictations:
+        typist = _typist(transfers.get(row.id, ()), leases.get(row.id), query.now)
+        if query.typist_user_id is not None and typist != query.typist_user_id:
+            continue
+        row_releases = releases.get(row.id, ())
+        revisions = (audio.get(row.id, ()), transcripts.get(row.id, ()), contexts.get(row.id, ()))
         active = _active_release(
-            releases.get(row.id, ()),
-            superseded,
-            audio.get(row.id, ()),
-            transcripts.get(row.id, ()),
-            contexts.get(row.id, ()),
+            row_releases, superseded, *revisions,
         )
         status = "released" if active is not None else _open_or_review(leases.get(row.id), query.now)
-        stamp = _as_utc(row.created_at) if query.time_basis == "created" else (
-            _as_utc(active.created_at) if active is not None else None
-        )
+        created = _as_utc(row.created_at)
+        processed_at, processing_seconds = processing.get(row.recording_id, (None, None))
+        stamp = {"created": created, "completed": _as_utc(active.created_at) if active else None,
+                 "processing": processed_at}[query.time_basis]
         if stamp is None:
             excluded += 1
+        milestones = None
+        if query.report in ("deadlines", "turnaround"):
+            finals = (item for item in row_releases if item.release_type == RELEASE_TYPE
+                      and (at := _as_utc(item.created_at)) is not None and at <= query.now)
+            final = _active_release(finals, superseded, *revisions)
+            milestones = reports.milestones(
+                created, _as_utc(getattr(row, "deadline_at", None)), final, decisions.get(row.id),
+                _heads(revisions[1]), processing_seconds, query.now,
+            )
         facts.append(_Fact(
             status=status,
             author_user_id=row.author_user_id,
-            typist_user_id=_typist(transfers.get(row.id, ()), leases.get(row.id), query.now),
+            typist_user_id=typist,
             timestamp=stamp,
             duration=_duration(row.audio_duration_seconds),
+            dictation_id=row.id,
+            milestones=milestones,
         ))
     return facts, excluded
 
@@ -462,20 +505,13 @@ def _aggregate(facts: list[_Fact], query: StatisticsQuery) -> tuple[StatisticsBu
     groups = {}
     for fact in facts:
         key = tuple(_group_value(fact, name, query.grain) for name in query.group_by)
-        count, total, known, incomplete = groups.get(key, (0, 0.0, 0, False))
-        count += 1
-        if fact.duration is None:
-            incomplete = True
-        else:
-            total += fact.duration
-            known += 1
-        groups[key] = (count, total, known, incomplete)
+        groups.setdefault(key, []).append(fact)
     if query.group_by == ("period",):
         for period in _period_starts(query.start, query.end, query.grain):
-            groups.setdefault((period,), (0, 0.0, 0, False))
-    if not query.group_by and not groups:
-        groups[()] = (0, 0.0, 0, False)
-    buckets = [_bucket(query.group_by, key, *values) for key, values in groups.items()]
+            groups.setdefault((period,), [])
+    if not query.group_by:
+        groups.setdefault((), [])
+    buckets = [_bucket(query, key, rows) for key, rows in groups.items()]
     buckets.sort(key=lambda bucket: _sort_key(bucket, query.group_by))
     return tuple(buckets)
 
@@ -490,28 +526,21 @@ def _group_value(fact: _Fact, name: str, grain: str | None):
     return _period_of(fact.timestamp, grain)
 
 
-def _bucket(group_by, key, count, total, known, incomplete) -> StatisticsBucket:
-    if known:
-        total_out = total
-        average = total / known
-    elif count:
-        total_out = None
-        average = None
-        incomplete = True
-    else:
-        total_out = 0.0
-        average = None
-    fields = {_FIELD[name]: value for name, value in zip(group_by, key)}
+def _bucket(query, key, rows) -> StatisticsBucket:
+    durations = [row.duration for row in rows if row.duration is not None]
+    total = sum(durations, 0.0)
+    fields = {_FIELD[name]: value for name, value in zip(query.group_by, key)}
     return StatisticsBucket(
-        count=count,
-        total_seconds=total_out,
-        average_seconds=average,
-        known_duration_count=known,
-        incomplete=incomplete,
+        count=len(rows),
+        total_seconds=total if durations or not rows else None,
+        average_seconds=total / len(durations) if durations else None,
+        known_duration_count=len(durations),
+        incomplete=len(durations) != len(rows),
         status=fields.get("status"),
         author_user_id=fields.get("author_user_id"),
         typist_user_id=fields.get("typist_user_id"),
         period_start=fields.get("period_start"),
+        metrics=reports.bucket_metrics(query.report, [row.milestones for row in rows]) if query.report else None,
     )
 
 

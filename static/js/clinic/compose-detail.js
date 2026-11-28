@@ -322,6 +322,23 @@ export function createDetailViewController(options) {
     const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen()
         && leaseState.value?.mayAcquire !== false && leaseState.value?.status !== 'acquiring'
         && leaseState.value?.status !== 'releasing';
+    const trashBusy = ref(false);
+    const trashError = ref('');
+    const canTrash = () => status.value === 'ready' && ['sitzung', 'patientengespraech', 'notiz'].includes(data.value?.recording_type)
+        && String(data.value?.author?.user_id) === String(user.id);
+
+    async function moveToTrash() {
+        if (!canTrash() || trashBusy.value || disposed) return;
+        trashBusy.value = true;
+        trashError.value = '';
+        try {
+            const response = await client.request('/recordings/' + encodeURIComponent(dictationId) + '/trash', { method: 'POST' });
+            if (!disposed && response.outcome === 'ok') back();
+            else if (!disposed) trashError.value = 'Die Aufnahme konnte nicht in den Papierkorb verschoben werden.';
+        } finally {
+            trashBusy.value = false;
+        }
+    }
 
     // --- actions ------------------------------------------------------------
     /** Requests the lease (idempotent for the holder) and tells the page to open the editor; the editor holds the lease from there. */
@@ -387,7 +404,9 @@ export function createDetailViewController(options) {
     return {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
-        start, load, openEditor, back, dispose, historyOpen, openHistory, onHistoryKey, historyVersion,
+        start, load, openEditor, back, dispose,
+        canTrash, moveToTrash, trashBusy, trashError,
+        historyOpen, openHistory, onHistoryKey, historyVersion,
         text: TEXT,
     };
 }
@@ -494,13 +513,16 @@ const DetailBody = {
   <template v-if="c.header()">
     <header class="record-detail-heading" data-testid="detail-header">
       <div>
-        <div class="eyebrow">{{ c.header().recordingTime }}</div>
         <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
+        <p>{{ c.header().recordingTime }}</p>
         <p>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
         <div class="head-actions">
           <button type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
+          <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
+                  data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
         </div>
+        <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>
