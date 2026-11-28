@@ -136,23 +136,23 @@ def _open_live(page: Page, url: str) -> tuple[Locator, dict]:
 
 def _capture_matrix(page: Page, support, base: str) -> None:
     ART.mkdir(parents=True, exist_ok=True)
-    editor = page.get_by_role("region", name="Textformatierung")
-    for state, dictation, text in (("blank", BLANK, ""), ("rows", ROWS, PARAGRAPHS[0])):
+    for state, dictation in (("blank", BLANK), ("rows", ROWS)):
         for size, (width, height) in support.VIEWPORTS.items():
             page.set_viewport_size(dict(width=width, height=height))
             for theme in support.THEMES:
                 page.evaluate(support.theme_init_script(theme))
                 group, capability = _open_live(page, f"{base}/?dictation={dictation}#/live")
                 assert capability["available"] is True
-                expect(editor.get_by_role("textbox").first).to_have_value(text)
+                expect(page.get_by_test_id("clinic-live-view").locator("textarea")).to_have_count(0)
                 if state == "rows":
                     phrases = page.get_by_test_id("live-phrases")
                     expect(phrases.get_by_text(ORIGINAL_PHRASE, exact=True)).to_be_visible()
                     expect(phrases.locator("audio[controls]")).to_have_count(1)
                     group.get_by_text("Text zum Vorlesen markieren", exact=True).click()
-                    expect(group.get_by_role("textbox", name="Gespeicherter Text")).to_be_visible()
+                    expect(group.get_by_role("textbox", name="Gespeicherter Text")).to_have_value(TEXT)
                 else:
                     expect(page.get_by_test_id("clinic-live-view")).to_have_attribute("data-phase", "idle")
+                    expect(group.get_by_role("status")).to_have_text("Noch kein Text zum Vorlesen.")
                 expect(group.get_by_role("button", name="Vorlesen", exact=True)).to_be_visible()
                 expect(group.get_by_label("Stimme", exact=True)).to_be_visible()
                 expect(group.get_by_label("Geschwindigkeit", exact=True)).to_be_visible()
@@ -167,7 +167,7 @@ def _capture_matrix(page: Page, support, base: str) -> None:
                 stem = ART / f"p259-live-{state}-{size}-{theme}"
                 group.scroll_into_view_if_needed()
                 if state == "rows" and height in (720, 844):
-                    # Leave the preceding edit button visible below the sticky navigation.
+                    # Leave the start of the selection visible below the sticky navigation.
                     group.evaluate("""(node, offset) => {
                         while (node && !node.scrollTop) node = node.parentElement;
                         if (node) node.scrollBy({top: offset, behavior: 'instant'});
@@ -175,7 +175,7 @@ def _capture_matrix(page: Page, support, base: str) -> None:
                 page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
                 dom = page.evaluate(r"""() => {
                     const root = document.documentElement.cloneNode(true);
-                    const selector = '.clinic-richtext textarea, [data-testid="live-read-aloud"] :is(select, textarea)';
+                    const selector = '[data-testid="live-read-aloud"] :is(select, textarea)';
                     const controls = document.querySelectorAll(selector);
                     root.querySelectorAll(selector).forEach((el, i) => {
                         if (el.tagName === 'TEXTAREA') el.textContent = controls[i].value;
@@ -238,6 +238,7 @@ def test_live_read_aloud_uses_confirmed_unicode_offsets(tmp_path: Path, monkeypa
             revision = initial["text_revision_id"]
             assert str(UUID(revision)) == revision
             assert initial["text"] == TEXT
+            assert [run["text"] for run in initial["document"]["nodes"][1]["runs"]] == list(SECOND_RUNS)
             db_path = tmp_path / "v860.db"
             revisions = _revisions(db_path)
             assert (revision, "HUMAN", TEXT) in revisions
@@ -249,38 +250,36 @@ def test_live_read_aloud_uses_confirmed_unicode_offsets(tmp_path: Path, monkeypa
             audio = group.locator("audio")
             voice.select_option(label="Deutsch")
             speed.select_option(label="1,3×")
-            editor = page.get_by_role("region", name="Textformatierung")
-            second = editor.locator('[data-run-id="text-1"]')
-            third = editor.locator('[data-run-id="text-2"]')
-            expect(second).not_to_be_editable()
-            expect(second).to_have_value(SECOND_RUNS[0])
-            expect(editor.locator('[data-run-id="text-1-bold"]')).to_have_value(SECOND_RUNS[1])
-            expect(third).to_have_value(PARAGRAPHS[2])
+            expect(page.get_by_test_id("clinic-live-view").locator("textarea")).to_have_count(0)
             group.get_by_text("Text zum Vorlesen markieren", exact=True).click(timeout=3000)
             read_area = group.get_by_role("textbox", name="Gespeicherter Text")
             expect(read_area).to_have_value(TEXT)
             expect(read_area).to_have_attribute("aria-readonly", "true")
             read_area.press("x")
             expect(read_area).to_have_value(TEXT)
+            read_area.press("Control+End")
+            read_area.press("Backspace")
+            expect(read_area).to_have_value(TEXT)
             end_of_second = len("\n".join(PARAGRAPHS[:2]).encode("utf-16-le")) // 2
-            read_area.focus()
-            read_area.evaluate("(el, end) => el.setSelectionRange(end, end)", end_of_second)
             second_start = len(PARAGRAPHS[0]) + 1
+            read_area.focus()
+            read_area.evaluate("(el, offset) => el.setSelectionRange(offset, offset)", end_of_second + 3)
+            speak.press("Enter")
+            expect(group.get_by_role("status")).to_have_text("Bitte Text markieren oder den Cursor in den Text setzen.")
+            assert not tts_posts
             cases = (
-                (read_area, ("Shift+Home",), {"start": second_start, "end": second_start + len(PARAGRAPHS[1])},
+                (end_of_second, ("Shift+Home",), {"start": second_start, "end": second_start + len(PARAGRAPHS[1])},
                  PARAGRAPHS[1]),
-                (third, ("Home", "ArrowRight", "ArrowRight"),
+                (end_of_second + 1, ("ArrowRight", "ArrowRight"),
                  {"cursor": second_start + len(PARAGRAPHS[1]) + 3}, PARAGRAPHS[2][2:]),
             )
-            for run, keys, offsets, material in cases:
-                if "cursor" in offsets:
-                    page.get_by_role("button", name="Bearbeiten", exact=True).press("Enter")
-                    expect(second).to_be_editable()
-                run.focus()
+            for start, keys, offsets, material in cases:
+                read_area.focus()
+                read_area.evaluate("(el, offset) => el.setSelectionRange(offset, offset)", start)
                 for key in keys:
-                    run.press(key)
+                    read_area.press(key)
                 if "start" in offsets:
-                    expect(run).to_have_js_property("selectionDirection", "backward")
+                    expect(read_area).to_have_js_property("selectionDirection", "backward")
                 with page.expect_response(speak_url) as result:
                     speak.press("Enter")
                 response = result.value
@@ -303,18 +302,22 @@ def test_live_read_aloud_uses_confirmed_unicode_offsets(tmp_path: Path, monkeypa
                 expect(audio).to_have_js_property("paused", True)
                 speed.select_option(label="1,3×")
 
-            second.fill('Noch nicht gespeicherter Text')
-            speak.click()
-            expect(group.get_by_role('status')).to_have_text('Bitte Änderungen speichern oder den aktuellen Text neu laden.')
-            second.fill(SECOND_RUNS[0])
-            page.once('dialog', lambda dialog: dialog.accept())
             voice.select_option(label="Aus")
             expect(speak).to_be_disabled()
             expect(audio).to_have_js_property("paused", True)
+            expect(read_area).to_have_count(0)
             assert tts_posts == [speak_url, speak_url]
             assert len(speech) == 2
-            page.get_by_role("button", name="Bearbeitung beenden", exact=True).press("Enter")
-            expect(second).not_to_be_editable()
+
+            page.route(correction, lambda route: route.fulfill(status=503, json={}))
+            group, capability = _open_live(page, target)
+            assert capability["available"] is True
+            expect(group.get_by_role("status")).to_have_text(
+                "Der gespeicherte Text konnte nicht geladen werden. Bitte laden Sie die Seite neu."
+            )
+            expect(speak).to_be_disabled()
+            expect(read_area).to_have_count(0)
+            page.unroute(correction)
 
             # Refresh the inventory on the same page without substituting any browser API response.
             missing_voice.set()
