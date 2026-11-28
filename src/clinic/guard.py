@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, request, session
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -38,16 +38,6 @@ def _refuse(status: int, code: str, **extra: Any):
     response = jsonify({'error': code.replace('_', ' '), 'code': code, **extra})
     response.status_code = status
     return response
-
-
-def _page_refusal(refused):
-    if (request.method == 'GET' and current_user.is_authenticated
-            and request.accept_mimetypes.best_match(('application/json', 'text/html')) == 'text/html'):
-        refused.set_data(render_template('components/phone/desktop-only.html',
-                                         disabled_page_problem=refused.get_json()))
-        refused.mimetype = 'text/html'
-    refused.vary.add('Accept')
-    return refused
 
 
 def _protected_not_found():
@@ -276,10 +266,11 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
-        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
-            return _page_refusal(refused)
-        return refused
+        if request.method in {'GET', 'HEAD'} and current_user.is_authenticated and request.endpoint in {
+            'admin.group_management', 'inquire.inquire',
+        }:
+            g.clinic_desktop_only_hint = True
+        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
 
     if not current_user.is_authenticated:
         return _unauthenticated()

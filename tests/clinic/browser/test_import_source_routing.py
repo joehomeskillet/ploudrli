@@ -28,6 +28,10 @@ def _save_dom(page, path):
         for (const input of root.querySelectorAll('[data-testid="import-source-routing"] input')) {
             input.setAttribute('value', document.getElementById(input.id).value);
         }
+        const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+        root.querySelectorAll('input[type="checkbox"]').forEach((input, index) => {
+            input.toggleAttribute('checked', checkboxes[index].checked);
+        });
         for (const option of root.querySelectorAll('[data-testid="import-source-routing"] option')) {
             const live = document.getElementById(option.closest('select').id);
             if (live) option.toggleAttribute('selected', live.options[option.index].selected);
@@ -58,7 +62,8 @@ def _capture(browser, state, base, label, open_state=None):
                 section.evaluate("node => node.scrollIntoView({block: 'start'})")
                 bad_targets = section.locator("button:visible, input:visible, select:visible").evaluate_all("""controls =>
                     controls.filter(control => {
-                        const rect = control.getBoundingClientRect();
+                        const target = control.type === 'checkbox' ? control.labels[0] : control;
+                        const rect = target.getBoundingClientRect();
                         return rect.width < 48 || rect.height < 48 || rect.left < 0 || rect.right > innerWidth;
                     }).map(control => control.id || control.textContent.trim())""")
                 assert bad_targets == [], (label, size, theme, bad_targets)
@@ -220,7 +225,9 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
             with page.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as stale:
                 save.click()
             assert stale.value.status == 409
-            expect(page.get_by_role("alert").filter(has_text="inzwischen geändert")).to_be_visible()
+            alert = page.get_by_role("alert").filter(has_text="inzwischen geändert")
+            expect(alert).to_be_visible()
+            expect(alert).to_be_focused()
             edit.click()
             expect(auto).not_to_be_checked()
             expect(eol).not_to_be_checked()
@@ -275,7 +282,10 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                     page.reload()
                     support._wait_loading_overlay_gone(page)
                     expect(page.get_by_test_id("inventory-empty")).to_be_visible()
-                    expect(page.get_by_test_id("source-routing-empty")).to_have_text("Keine Geräte oder Ordner eingerichtet.")
+                    empty = page.get_by_test_id("source-routing-empty")
+                    expect(empty).to_be_visible()
+                    expect(empty).to_have_text("Keine Geräte oder Ordner eingerichtet.")
+                    expect(page.get_by_test_id("add-dropfolder")).to_be_visible()
                     _capture_import(page, output, f"import-{size}-{theme}-empty")
 
 
@@ -398,10 +408,13 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         edit_form.get_by_label("Priorität").select_option("0")
         edit_form.get_by_label("Sprache", exact=True).select_option("1031")
         edit_form.get_by_label("Spracherkennungsprofil (optional)").fill("")
+        edit_form.get_by_role("checkbox", name="Nur beendete Diktate (EOL)").uncheck()
         with page.expect_response(lambda r: r.url == api + "/" + created["id"] and r.request.method == "PUT") as put:
             edit_form.get_by_role("button", name="Speichern", exact=True).click()
         assert put.value.status == 200
         assert put.value.json()["policy_version"] == 2
+        assert put.value.json()["eol_filter_enabled"] is False
+        assert put.value.json()["autosend_enabled"] is False
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
 
         page.reload()
@@ -417,11 +430,12 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
 
         # Stale PUT refreshes the row and shows a conflict notice.
         routing.get_by_role("button", name="Ordner labor-eingang bearbeiten").click()
+        expect(routing.get_by_role("checkbox", name="Nur beendete Diktate (EOL)")).not_to_be_checked()
         csrf = admin.request.get(base + "/api/csrf-token").json()["csrf_token"]
         assert admin.request.put(
             api + "/" + created["id"],
             headers={"X-CSRF-Token": csrf, "Idempotency-Key": str(uuid4())},
-            data={"expected_version": 2, "file_pattern": "*.ogg"},
+            data={"expected_version": 2, "file_pattern": "*.ogg", "eol_filter_enabled": True},
         ).status == 200
         edit_form = routing.get_by_test_id("source-edit-form")
         edit_form.get_by_label("Dateimuster").fill("*.mp3")
