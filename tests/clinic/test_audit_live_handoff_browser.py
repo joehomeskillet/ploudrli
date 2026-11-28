@@ -221,6 +221,10 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         assert refused.status == 409 and refused.json()['code'] == 'LIVE_SESSION_ACTIVE'
         page.get_by_role('button', name='Beenden', exact=True).click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
+        review = page.get_by_test_id('session-vocabulary-review')
+        expect(review.get_by_text('Zweiter', exact=True)).to_be_visible()
+        review.get_by_test_id('session-review-close').click()
+        expect(review).not_to_be_visible()
 
         page.get_by_role('button', name='Bearbeiten', exact=True).click()
         field = page.locator('.clinic-richtext textarea').first

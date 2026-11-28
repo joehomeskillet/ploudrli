@@ -30,6 +30,15 @@ def app_base(tmp_path_factory):
         yield base
 
 
+@pytest.fixture(scope="module")
+def live_draft(tmp_path_factory, browser):
+    # P05 checks recording controls, which only exist before the dictation is submitted.
+    source = support.SERVER.replace("assignee_user_id=typist.id,\n        status=workflow.TO_WRITE",
+                                    "assignee_user_id=None,\n        status=workflow.DRAFT")
+    with support.serve_app(tmp_path_factory.mktemp("v8-live-draft"), source) as base:
+        yield base, support.login(browser, base, support.ROLES["author"])
+
+
 FIRMWARE_SEED = '''
 with app.app_context():
     from datetime import datetime, timezone
@@ -121,11 +130,13 @@ def _case_id(case) -> str:
 
 
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
-def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
+def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict, request):
     page_entry, role, size, theme = case
     width, height = support.VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
+    if page_entry.page_id == "P05":
+        app_base, state = request.getfixturevalue("live_draft")
     context = browser.new_context(viewport={"width": width, "height": height}, storage_state=state,
                                   **support.theme_context_options(theme))
     try:

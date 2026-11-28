@@ -445,7 +445,7 @@ def create_blueprint(
             try:
                 row, _point = live_session.recover(
                     dictation_id, actor, now(), client_id=data.get("client_id"),
-                    generation=data.get("generation"), allow_ended=False)
+                    generation=data.get("generation"), allow_ended=False, reclaim_capture=True)
             except live_session.LiveSessionError as error:
                 if error.reason not in (live_session.NOT_HOLDER, live_session.ACTIVE_SESSION,
                                         live_session.NO_SESSION):
