@@ -109,7 +109,8 @@ def scene():
         policy.install_pool_policy(flask)  # as at startup: live pool decisions
         login = LoginManager(flask)
         login.user_loader(lambda uid: db.session.get(User, int(uid)))
-        flask.register_blueprint(create_blueprint(worklist_entries.load_entries))
+        flask.register_blueprint(create_blueprint(
+            lambda actor: worklist_entries.load_entries(actor, include_own_private=True)))
 
         @flask.get("/synthetic-login/<int:uid>")
         def browser(uid):
@@ -213,8 +214,10 @@ def test_recording_type_filters_before_pending_and_paging(scene):
         unknown = _dictation(author, pool_id=scene.pool_a, kind="future-type", status=workflow.DRAFT,
                              meeting=datetime(2026, 1, 2)).id
     client = client_for(scene, scene.a)
-    assert {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]} == {
-        report_id: recording_type.REPORT, sent_report: recording_type.REPORT, unknown: "future-type",
+    by_id = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
+    assert unknown not in by_id
+    assert by_id == {
+        report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
         **{did: kind for kind, did in private_ids.items()},
     }
     query = "?pending_first=1&limit=1&from=2026-11-01"
