@@ -4,6 +4,10 @@
 
 Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
+## FX-e862a3 – Verarbeitung eines geöffneten Diktats
+
+Beim Öffnen des Schreibplatzes werden vorhandene Wortzuordnungen gelesen. Nach dem Speichern einer neuen Textfassung kann der Schreibplatz eine fehlende Zuordnung anfordern. Alle sechs P17-Varianten zeigen im lokalen Chromium-Lauf mit synthetischen Daten genau den erwarteten abgeschlossenen Auftrag.
+
 ## BR-02 – Ploudrli
 
 Anmeldung, Kopfzeilen, Seitentitel und Installationsmetadaten verwenden die Ploudrli-Markenidentität. Die Anmeldung und die Markenvarianten wurden lokal in Chromium geprüft. Der Staging-Nachweis ist nach der Integration vorgesehen.
