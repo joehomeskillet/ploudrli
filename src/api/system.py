@@ -28,7 +28,6 @@ system_bp = Blueprint('system', __name__)
 ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
-ENABLE_AUTO_EXPORT = os.environ.get('ENABLE_AUTO_EXPORT', 'false').lower() == 'true'
 
 # Import chunking service (will be set from app)
 chunking_service = None
@@ -383,7 +382,6 @@ def get_config():
             'can_delete_recordings': can_delete,
             'users_can_delete_enabled': _self.USERS_CAN_DELETE,
             'enable_folders': SystemSetting.get_setting('enable_folders', False) == True,
-            'enable_auto_export': ENABLE_AUTO_EXPORT,
             'video_retention': _self.VIDEO_RETENTION,
             'max_audio_only_video_size_mb': max_audio_only_video_size_mb,
             'max_concurrent_uploads': _self.MAX_CONCURRENT_UPLOADS,

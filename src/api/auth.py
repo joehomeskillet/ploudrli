@@ -818,20 +818,6 @@ def account():
                 current_user.summary_include_notes = 'summary_include_notes' in request.form
             current_user.summary_timestamp_template_id = _ts_template_id('summary_timestamp_template_id')
 
-        # Check if this is the export filename template form (#348)
-        elif 'export_filename_template' in request.form:
-            template_value = (request.form.get('export_filename_template') or '').strip()
-            # Path separators would let a template escape the per-user export
-            # directory; reject them outright.
-            if '/' in template_value or '\\' in template_value:
-                error_msg = translate('server.flash.exportTemplateSeparators')
-                if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-                    return jsonify({'success': False, 'error': error_msg}), 400
-                flash(error_msg, 'danger')
-                return redirect(url_for('auth.account'))
-            # Empty string = use the default template (recording_{{id}})
-            current_user.export_filename_template = template_value if template_value else None
-
         db.session.commit()
 
         # Return JSON response for AJAX requests
@@ -865,7 +851,6 @@ def account():
     USE_NEW_TRANSCRIPTION_ARCHITECTURE = os.environ.get('USE_NEW_TRANSCRIPTION_ARCHITECTURE', 'true').lower() == 'true'
     ENABLE_AUTO_DELETION = bool(SystemSetting.get_setting('enable_auto_deletion', os.environ.get('ENABLE_AUTO_DELETION', 'false').lower() == 'true'))
     ASR_RETURN_SPEAKER_EMBEDDINGS = os.environ.get('ASR_RETURN_SPEAKER_EMBEDDINGS', 'false').lower() == 'true'
-    ENABLE_AUTO_EXPORT = os.environ.get('ENABLE_AUTO_EXPORT', 'false').lower() == 'true'
 
     # Get connector capabilities (new architecture)
     connector_supports_diarization = USE_ASR_ENDPOINT  # Default to USE_ASR_ENDPOINT for backwards compat
@@ -969,7 +954,6 @@ def account():
                            inquire_allow_summaries=_inquire_availability['summaries'],
                            inquire_allow_notes=_inquire_availability['notes'],
                            user_language=user_language,
-                           enable_auto_export=ENABLE_AUTO_EXPORT,
                            enable_auto_processing=os.environ.get('ENABLE_AUTO_PROCESSING', 'false').lower() == 'true')
 
 

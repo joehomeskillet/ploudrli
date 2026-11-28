@@ -163,6 +163,16 @@ def _open_output(page, dictation_id):
     return page.get_by_test_id('output-view')
 
 
+def _download_report(page, output, fmt, job, dest):
+    target = output.locator(f'[data-target={fmt}]')
+    with page.expect_download() as downloaded:
+        target.get_by_role('link', name='Herunterladen', exact=True).click()
+    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
+    path = dest / f'released-report.{fmt}'
+    downloaded.value.save_as(path)
+    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
+
+
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
     from src.models import AuditEvent, ProcessingJob
@@ -349,6 +359,15 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
+            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
+            for fmt in ('docx', 'odt'):
+                with output_page.expect_response(
+                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
+                ) as file_export:
+                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
+                job = file_export.value.json()
+                assert (file_export.value.status, job['status']) == (201, 'ready')
+                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
@@ -370,6 +389,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
             _capture(output_page, output, tmp_path, 'p091-rows')
             (tmp_path / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
+            _download_report(output_page, output, 'rtf', rendered.value.json(), tmp_path)
 
             targets_pattern = '**/output-targets?file_formats=all'
 

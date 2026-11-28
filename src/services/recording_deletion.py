@@ -116,12 +116,6 @@ def delete_recording_completely(recording, storage=None, strict_media=False, rea
     except Exception as e:
         current_app.logger.warning(f"Webhook emit (recording.deleted) failed: {e}")
 
-    try:
-        from src.file_exporter import mark_export_as_deleted
-        mark_export_as_deleted(recording_id)
-    except Exception as e:
-        current_app.logger.warning(f"Marking export as deleted failed for recording {recording_id}: {e}")
-
 
 def forget_recording_sessions(recording_id):
     """Remove what the recording sessions of a deleted recording hold.
