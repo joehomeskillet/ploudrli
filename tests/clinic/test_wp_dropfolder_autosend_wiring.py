@@ -27,6 +27,10 @@ from test_wp_v8_agent_routes import FINGERPRINT, SECRET, _begin, _finalize, _ite
 def dropfolders(machine, monkeypatch, tmp_path):
     monkeypatch.setenv('CLINIC_IMPORT_ROOT_ALLOWLIST', str(tmp_path))
     monkeypatch.setenv('ASR_BASE_URL', 'http://127.0.0.1:9000')
+    # clinic_isolation keeps recordings that existed before the test, and with them the
+    # jobs an earlier module in the same worker left behind. The tests count jobs globally.
+    ProcessingJob.query.delete(synchronize_session=False)
+    db.session.commit()
     admin = _user()
     admin.is_admin = True
     db.session.commit()

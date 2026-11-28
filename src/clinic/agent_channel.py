@@ -453,7 +453,7 @@ def _clean_device_reports(raw_reports, allowed):
             raise AgentChannelError("invalid", "device report devices")
         by_id = {}
         for device in devices:
-            if not isinstance(device, dict) or device.keys() - {"device_id", "capabilities", "driver_status"}:
+            if not isinstance(device, dict) or device.keys() - {"device_id", "capabilities", "driver_status", "device_type"}:
                 raise AgentChannelError("invalid", "device observation")
             device_id = clean_id(device.get("device_id"), "device_id")
             capabilities = device.get("capabilities")
@@ -465,7 +465,13 @@ def _clean_device_reports(raw_reports, allowed):
                 or any(type(value) is not bool for value in capabilities.values())
             ):
                 raise AgentChannelError("invalid", "device capabilities")
-            by_id[device_id] = dict(device_id=device_id, capabilities=capabilities or None, driver_status=driver_status)
+            observation = dict(device_id=device_id, capabilities=capabilities or None, driver_status=driver_status)
+            if "device_type" in device:
+                device_type = normalize_device_type(device["device_type"])
+                if device_type is None:
+                    raise AgentChannelError("invalid", "device type")
+                observation["device_type"] = device_type
+            by_id[device_id] = observation
         reports[root_id] = [by_id[device_id] for device_id in sorted(by_id)]
     return reports
 

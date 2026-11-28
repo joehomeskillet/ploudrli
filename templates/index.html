@@ -78,12 +78,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/phone.css', v=app_version) }}">
     <!-- The processing queue: the indicator and the panel -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/queue.css', v=app_version) }}">
-    {% include 'includes/brand-head.html' %}
     <!-- Tailwind utilities, compiled at build time (scripts/build_css.sh). Last in
          <head> so that, as with the former runtime build, they follow the page's
          own stylesheets in the cascade. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
+    {% include 'includes/brand-head.html' %}
     <!-- Scripts after every stylesheet, so that no page is painted while a
          script blocks the parser before the stylesheets are known. -->
     {% include 'includes/loading_overlay.html' %}
@@ -204,7 +204,7 @@
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
-                                        <button v-if="!clinicServerRecovery" class="button !min-h-12" type="button"
+                                        <button v-if="!clinicServerRecovery && (!clinicRecorderTake || clinicRecorderCanSend)" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly(true) : finalizeRecoveredSession(true)">Senden</button>
                                     </div>
@@ -338,7 +338,7 @@
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     </div>
                     <clinic-live-view v-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId"></clinic-live-view>
+                                      :dictation-id="clinicLiveId" :current-user="clinicUser"></clinic-live-view>
                     <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
                         <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
                         <p class="mt-2">Eigenes offenes Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.</p>
