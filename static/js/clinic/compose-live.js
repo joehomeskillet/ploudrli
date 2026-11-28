@@ -657,7 +657,7 @@ const LiveBody = {
             unregisterSwitch = registerSwitch?.({
                 hasDraft: c.hasDraft,
                 prepare: async (action) => {
-                    if (handoffLocked.value) return false;
+                    if (handoffLocked.value && !submitted.value) return false;
                     const prepared = await c.prepare(action);
                     if (prepared) reviewOpen.value = false;
                     return prepared;
