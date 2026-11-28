@@ -374,7 +374,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         audio = editor.locator('audio')
         # An authorized Schreibplatz open acquires the lease before loading the document.
         expect(editor.locator('[data-action=release]')).to_be_visible()
-        expect(editor.get_by_test_id('correction-document')).to_be_visible()
+        expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(text).to_be_editable()
         expect(text).to_have_value('')
         status = editor.get_by_test_id('session-file-status')
