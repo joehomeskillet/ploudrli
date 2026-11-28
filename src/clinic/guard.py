@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, jsonify, request, session
+from flask import Flask, jsonify, render_template, request, session
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -38,6 +38,16 @@ def _refuse(status: int, code: str, **extra: Any):
     response = jsonify({'error': code.replace('_', ' '), 'code': code, **extra})
     response.status_code = status
     return response
+
+
+def _page_refusal(refused):
+    if (request.method == 'GET' and current_user.is_authenticated
+            and request.accept_mimetypes.best_match(('application/json', 'text/html')) == 'text/html'):
+        refused.set_data(render_template('components/phone/desktop-only.html',
+                                         disabled_page_problem=refused.get_json()))
+        refused.mimetype = 'text/html'
+    refused.vary.add('Accept')
+    return refused
 
 
 def _protected_not_found():
@@ -255,7 +265,10 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
+            return _page_refusal(refused)
+        return refused
 
     if not current_user.is_authenticated:
         return _unauthenticated()
@@ -268,6 +281,8 @@ def clinic_guard():
             return _protected_not_found()
     if rule.kind == ADMIN:
         if not current_user.is_admin:
+            if request.endpoint == 'admin.admin':
+                return _page_refusal(_refuse(403, 'forbidden'))
             return _refuse(403, 'forbidden')
         if request.endpoint in _ADMIN_CONTENT_ENDPOINTS:
             from src.clinic.routes_dictation_properties import recording_content_unlocked
