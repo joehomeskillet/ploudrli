@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { toViewRow } from '../../../static/js/clinic/recordings-ui.js';
 import { RecordingsView, registerRecordingsView } from '../../../static/js/clinic/compose-recordings.js';
 
 describe('recordings view component', () => {
@@ -14,12 +15,44 @@ describe('recordings view component', () => {
         expect(tpl).toContain('@click.prevent="c.open(r)"');
     });
 
-    it('renders the three role cells separately and the fallback marker in table and cards', () => {
+    it('renders three separate role cells and the fallback marker in a single responsive list', () => {
         for (const cell of ['data-cell="author"', 'data-cell="pool"', 'data-cell="lease"']) expect(tpl).toContain(cell);
         expect(tpl.match(/data-testid="fallback"/g)).toHaveLength(2);
         expect(tpl).toContain('r.fallbackTip');
-        expect(tpl).toContain('md:hidden');
-        expect(tpl).toContain('hidden md:table');
+        expect(tpl.match(/data-testid="open-link"/g)).toHaveLength(1);
+        expect(tpl).toContain('class="record-filter-grid"');
+        expect(tpl).toContain('class="record-column-head record-row-frame"');
+        expect(tpl).toContain('{{ t.recordingNumber }} {{ r.reference }}');
+        expect(tpl).toContain('{{ t.caseId }} {{ r.caseDisplay }}');
+        expect(tpl).not.toContain('<details v-if="r.dictationId"');
+        expect(tpl.indexOf('class="record-actions"')).toBeGreaterThan(tpl.indexOf('</button>', tpl.indexOf('data-testid="open-link"')));
+    });
+
+    it('keeps the visible title, workflow, processing and verified facts independent', () => {
+        const item = {
+            dictation_id: 'abcd1234-0000-4000-8000-00000000abcd',
+            own_title: 'Testaufnahme',
+            case_display: 'F-42',
+            capture_label: 'Diktat 10:00',
+            workflow_status: 'unknown',
+            processing_status: 'FAILED',
+            dictated_by: { id: 1, display_name: 'Angela' },
+            staff_pools: [{ name: 'Nord' }],
+        };
+        const row = toViewRow(item, 1);
+        expect(row).toMatchObject({
+            heading: 'Testaufnahme', reference: '#abcd1234…abcd', caseDisplay: 'F-42',
+            poolText: 'Nord', audience: '', originalStored: false, status: 'Status unbekannt',
+            statusClass: 'neu', nextStep: 'Der nächste Schritt ist nicht bekannt',
+            processing: 'Text konnte nicht erstellt werden',
+        });
+        expect(row.ariaLabel).toMatch(/^Testaufnahme, Aufnahmenummer #abcd1234…abcd,/);
+        const shared = { ...item, original_stored: true, shared_with_staff_pools: [{ name: 'Nord' }] };
+        expect(toViewRow(shared, 1)).toMatchObject({ originalStored: true, audience: 'Sie und Schreibteam Nord' });
+        expect(toViewRow(shared, 2).audience).toBe('Diktierende Person und Schreibteam Nord');
+        expect(toViewRow({ ...shared, recording_type: 'notiz' }, 1)).toMatchObject({
+            isReport: false, audience: '', originalStored: true, nextStep: 'Nur für Sie',
+        });
     });
 
     it('uses no hard colours, patient fields, storage or URL state', () => {
