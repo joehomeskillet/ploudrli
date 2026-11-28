@@ -939,6 +939,7 @@
   .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
   .v8-ui .topbar .topspacer{min-width:0}
   .v8-ui .record-toolbar .record-select{flex-basis:100%}
+  .v8-ui .editor-page .find-row>input{grid-column:1/-1}
   .v8-ui .clinic-live-view .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto}
   .v8-ui .clinic-live-view .document-title{display:block}
   .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}

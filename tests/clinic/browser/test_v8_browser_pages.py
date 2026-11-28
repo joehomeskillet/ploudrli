@@ -211,6 +211,9 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         search = page.locator('[data-tool="search"]')
         touch_target(search)
         search.click()
+        if width == 320:
+            query = page.get_by_test_id("search-query")
+            assert query.evaluate("el => el.offsetWidth === el.parentElement.clientWidth")
         touch_target(page.get_by_test_id("search-panel").locator(".case-option"))
         capture("_find")
         search.click()
