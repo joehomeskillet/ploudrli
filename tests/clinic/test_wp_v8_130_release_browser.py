@@ -236,7 +236,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             )
             expect(edit).to_be_visible()
             expect(edit).to_be_enabled()
-            expect(page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")).not_to_be_visible()
+            expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
                 with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as acquired:
@@ -341,9 +341,10 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert all(session.get(AuditEvent, key).to_dict() == value for key, value in prior_audit.items())
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
+            expect(review).to_be_visible()
             heading = review.get_by_role('heading', name='Prüfentscheidung')
             expect(heading).to_be_visible()
-            expect(page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")).not_to_be_visible()
+            expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             _capture(page, heading, tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)

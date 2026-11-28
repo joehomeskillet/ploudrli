@@ -67,8 +67,7 @@ export const ACTION_TABLE = 'max-md:[&_th]:px-1.5 max-md:[&_td]:px-1.5 max-md:[&
 
 export const TEXT = Object.freeze({
     title: 'Dateien und Geräteimport',
-    eyebrow: 'Aufnahmen',
-    subline: 'Hier sehen Sie den Stand Ihrer Importaufträge und die gemeldeten Gerätedateien.',
+    subline: 'Importaufträge, Geräteinventar und Klärliste. Dateien ohne eindeutige Zuordnung bleiben sichtbar, bis Autor und Pool ausgewählt wurden.',
     colSource: 'Quelle',
     colFiles: 'Dateien',
     colStatus: 'Status',
@@ -549,7 +548,6 @@ export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">{{ c.text.eyebrow }}</div>
       <h1 id="civ-title">{{ c.text.title }}&nbsp;<span class="count-pill align-middle" data-testid="intent-count">{{ c.state.intents.length }}</span></h1>
       <p class="subline">{{ c.text.subline }}</p>
     </div>
@@ -741,7 +739,7 @@ export const IMPORT_TEMPLATE = `
                     <p v-if="c.state.notice === c.text.assignFailed" class="note warning" role="alert">{{ c.state.notice }}</p>
                     <p v-if="c.state.candidatesError" class="note warning" role="alert">{{ c.text.candidatesFailed }}</p>
                     <label v-else class="block max-w-md font-semibold">{{ c.text.assignmentTarget }}
-                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-[color:var(--ui-text-muted)] font-normal">
+                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-ui-text-muted font-normal">
                         <option :value="null" disabled>{{ c.state.candidates === null ? c.text.loading : c.state.candidates.length ? c.text.chooseTarget : c.text.noTargets }}</option>
                         <option v-for="target in c.state.candidates" :key="target.target_author_user_id + ':' + target.target_pool_id" :value="target">{{ target.author_name }} ({{ target.pool_name }})</option>
                       </select>

@@ -118,7 +118,6 @@ export const TEXT = Object.freeze({
     playerPage: 'Wiedergabe',
     playerSubline: 'Aufnahme anhören. Der Text bleibt sichtbar und wird hier nicht umgeschrieben.',
     subline: 'Diktat prüfen, Text korrigieren und mit der Aufnahme abgleichen.',
-    eyebrow: 'Arbeitsliste',
     toWorklist: 'Zur Arbeitsliste',
     workspace: 'Editorarbeitsbereich',
     dictatedBy: 'Diktiert von',
@@ -509,7 +508,7 @@ export function createCorrectionViewController(options) {
             case 'stop': return modeAudio.pause();
             case 'rewind': return tempo?.rewind(stepSeconds);
             case 'forward': return tempo?.skip(stepSeconds);
-            case 'eol': return editor.dirty.value ? save() : undefined;
+            case 'eol': return !fileAction.value && editor.dirty.value ? save() : undefined;
             }
         },
         onChange() { handmicVersion.value += 1; },
@@ -1188,7 +1187,7 @@ export function createCorrectionViewController(options) {
         reviewList, reviewOutstanding, reviewActive, reviewMessage, reviewLoaded, loadReview, moveReview, confirmReview,
         recordingId: () => opts.recordingId || editor.audio.value.recordingId || null,
         peaksKey, peaksFetch, playRange,
-        stepSeconds: v8 ? STEP_SECONDS_V8 : STEP_SECONDS, togglePlayback,
+        stepSeconds, togglePlayback,
         leaseRun, leaseButtons,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
@@ -1890,7 +1889,6 @@ export const CorrectionBody = {
          @keydown.f5.exact.capture="onFinishKeydown" @keydown="c.onShortcut($event)">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">{{ TEXT.eyebrow }}</div>
       <div class="hline">
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)"
@@ -2189,7 +2187,7 @@ export const CorrectionBody = {
           </ul>
           <p v-if="reviewMessage" role="alert" class="hint" data-testid="review-message">{{ reviewMessage }}</p>
         </section>
-        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
+        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
         <section class="panel alignment-panel" :aria-label="TEXT.alignment" :data-status="alignStatus" data-testid="alignment">
           <div class="panel-header">
             <h2>{{ TEXT.alignment }}</h2>
