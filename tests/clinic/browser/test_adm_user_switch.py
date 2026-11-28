@@ -1,6 +1,7 @@
 """P-234: exercise the switch dialog in the real clinic shell and session."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import v8_browser_support as support
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / '.wp' / 'artifacts'
 DRAFT = 'Synthetischer Text für den Benutzerwechsel.'
+SEED_TITLE = 'Synthetisch'  # Recording created by support.SERVER.
 
 
 @pytest.fixture(scope='module')
@@ -26,6 +28,18 @@ def browser():
             instance.close()
 
 
+@pytest.fixture
+def app_base(tmp_path: Path) -> Iterator[str]:
+    # Each case starts without uploads or leases left by another browser case.
+    with support.serve_app(tmp_path, support.SERVER) as base:
+        yield base
+
+
+@pytest.fixture
+def author_state(browser, app_base: str) -> dict:
+    return support.login(browser, app_base, support.ROLES['author'])
+
+
 def open_switch(page):
     page.locator('[data-user-menu-toggle]').click()
     page.get_by_role('menuitem', name='Benutzer wechseln').click()
@@ -38,7 +52,9 @@ def open_switch(page):
 def open_editor(page, base):
     page.goto(base + '/#/aufnahmen')
     support._wait_loading_overlay_gone(page)
-    row = page.locator('[data-row]:visible, [data-card]:visible').first
+    row = page.locator('[data-row]:visible, [data-card]:visible').filter(
+        has=page.get_by_text(SEED_TITLE, exact=True),
+    )
     expect(row).to_be_visible()
     dictation = row.get_attribute('data-id')
     row.locator('.record-title').click()
@@ -51,16 +67,16 @@ def sign_in(page, user):
     page.locator('input[name=email]').fill(support.ROLES[user])
     page.locator('input[name=password]').fill(support.PASSWORD)
     page.locator('input[name=submit]').click()
-    expect(page.locator('#app')).to_have_attribute('data-v-app', '')
+    expect(page.locator('#app')).to_have_attribute('data-v-app', '', timeout=support.SHOW_TIMEOUT_MS)
 
 
 @pytest.mark.parametrize('size', support.VIEWPORTS)
 @pytest.mark.parametrize('theme', support.THEMES)
 @pytest.mark.parametrize('dirty', (False, True))
-def test_switch_dialog_matrix(browser, app_base, role_states, size, theme, dirty):
+def test_switch_dialog_matrix(browser, app_base, author_state, size, theme, dirty):
     width, height = support.VIEWPORTS[size]
     context = browser.new_context(
-        storage_state=role_states['author'], viewport={'width': width, 'height': height},
+        storage_state=author_state, viewport={'width': width, 'height': height},
         has_touch=width == 390, **support.theme_context_options(theme),
     )
     try:
@@ -100,8 +116,8 @@ def test_switch_dialog_matrix(browser, app_base, role_states, size, theme, dirty
         context.close()
 
 
-def test_cancel_and_discard_text_then_switch_account(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'])
+def test_cancel_and_discard_text_then_switch_account(browser, app_base, author_state):
+    context = browser.new_context(storage_state=author_state)
     try:
         page = context.new_page()
         dictation, editor = open_editor(page, app_base)
@@ -135,7 +151,7 @@ def test_cancel_and_discard_text_then_switch_account(browser, app_base, role_sta
         expect(page.locator('#app')).to_have_attribute('data-current-user-name', 'typist-v860')
         expect(page.get_by_test_id('text')).to_have_count(0)
         assert DRAFT not in page.content()
-        author = browser.new_context(storage_state=role_states['author'])
+        author = browser.new_context(storage_state=author_state)
         try:
             _, saved = open_editor(author.new_page(), app_base)
             expect(saved).to_have_value(original)
@@ -173,8 +189,8 @@ def exercise_text_save(browser, app_base):
         context.close()
 
 
-def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
+def test_recording_save_requires_receipt_before_logout(browser, app_base, author_state):
+    context = browser.new_context(storage_state=author_state, permissions=['microphone'])
     page = context.new_page()
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')

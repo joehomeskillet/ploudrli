@@ -39,6 +39,13 @@ def measure(page, listing, name):
     return result
 
 
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    # The count assertions need the single seeded recording, not drafts saved by other modules.
+    with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
+        yield base
+
+
 def open_recordings(page, app_base):
     page.goto(app_base + "/#/aufnahmen")
     _wait_loading_overlay_gone(page)

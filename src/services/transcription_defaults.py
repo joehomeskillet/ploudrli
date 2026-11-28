@@ -238,16 +238,14 @@ def resolve_transcription_params(recording=None, overrides=None, *, tags=None, f
         'initial_prompt': initial_prompt,
         'transcription_model': transcription_model,
     }
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        _apply_clinic_profile(
-            result, overrides, owner, force_auto_language=force_auto_language,
-            profile_id=clinic_asr_profile_id,
-        )
+    _apply_clinic_profile(
+        result, overrides, owner, force_auto_language=force_auto_language,
+        profile_id=clinic_asr_profile_id,
+    )
     return result
 
 
-# --- Clinic mode (CLINIC_MODE on only; upstream behaviour is unchanged off) ---
+# --- Clinic ASR profile (always applied) ---
 
 CLINIC_PROMPTS_ENV = 'CLINIC_ASR_PROMPTS_ENABLED'
 # Shared by prompt and hotwords; same ceiling as the GPU ASR service.

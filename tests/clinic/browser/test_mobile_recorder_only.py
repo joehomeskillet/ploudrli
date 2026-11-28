@@ -22,8 +22,9 @@ DESKTOP_ROUTES = (
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
     "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
-    "/account", "/group-management", "/inquire",
+    "/account",
 )
+LOCKED_ROUTES = {"/group-management": "internal_sharing", "/inquire": "inquire"}
 
 
 def context_options(size, theme="light"):
@@ -35,12 +36,7 @@ def context_options(size, theme="light"):
 def test_desktop_only_path(browser, app_base, role_states, path, size):
     with browser.new_context(storage_state=role_states["admin"], **context_options(size)) as context:
         page = context.new_page()
-        response = page.goto(app_base + path)
-        if path in ("/group-management", "/inquire"):
-            assert response.status == 403
-            refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
-            assert refusal.status == 403
-            assert refusal.json()["code"] == "clinic_feature_disabled"
+        assert page.goto(app_base + path).status == 200
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
         expect(back).to_be_visible()
@@ -48,6 +44,37 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
         support._wait_loading_overlay_gone(page)
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+
+
+def expect_access_denied(page):
+    expect(page.get_by_role("heading", name="Kein Zugriff", exact=True)).to_be_visible()
+    expect(page.get_by_text("Fehler 403", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
+    expect(page.locator("pre")).to_have_count(0)
+    expect(page.get_by_test_id("clinic-primary-nav")).to_have_count(0)
+
+
+@pytest.mark.parametrize("path", LOCKED_ROUTES)
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_locked_path_on_mobile(browser, app_base, role_states, path, size):
+    # Touch emulation alone does not send a mobile UA to the error handler.
+    with browser.new_context(storage_state=role_states["admin"], user_agent="Mobile",
+                             **context_options(size)) as context:
+        page = context.new_page()
+        assert page.goto(app_base + path).status == 403
+        expect_access_denied(page)
+        refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
+        assert refusal.status == 403
+        assert refusal.json()["code"] == "clinic_feature_disabled"
+        assert refusal.json()["feature"] == LOCKED_ROUTES[path]
+        back = page.get_by_role("navigation", name="Weiter").get_by_role("link", name="Zur Aufnahme", exact=True)
+        expect(back).to_have_attribute("href", "/#/neu")
+        expect(back).to_be_visible()
+        assert back.bounding_box()["height"] >= 48
+        back.click()
+        expect(page.get_by_test_id("clinic-recording-view")).to_be_visible()
+        page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
 
 
@@ -195,10 +222,8 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/#/arbeitsliste", "arbeitsliste", '[data-testid="clinic-worklist-view"]'),
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
-            ("/group-management", "group-management", "pre"),
-            ("/inquire", "inquire", "pre"),
         ):
-            page.goto(app_base + path)
+            assert page.goto(app_base + path).status == 200
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
@@ -207,6 +232,15 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
+
+        for path in LOCKED_ROUTES:
+            assert page.goto(app_base + path).status == 403
+            expect_access_denied(page)
+            # Script-free error pages theme the canvas from the browser preference.
+            expect(page.locator("body")).to_have_css(
+                "background-color", "rgb(16, 28, 31)" if theme == "dark" else "rgb(247, 246, 242)"
+            )
+            support.capture_recorder_only(page, f"denied-{path[1:]}-{size}-{theme}")
 
     if not mobile:
         with browser.new_context(storage_state=role_states["author"], **context_options(size, theme)) as context:

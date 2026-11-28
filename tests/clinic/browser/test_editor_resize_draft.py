@@ -202,6 +202,8 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         discard.click()
         expect(page).to_have_url(f"{app_base}/login")
         page.set_viewport_size({**viewport, "width": 1280})
+        # Let the asynchronous last-login hint prefill the field before replacing it.
+        page.locator("#clinic-login-hint").wait_for(state="visible")
         page.locator("input[name=email]").fill(support.ROLES["author"])
         page.locator("input[name=password]").fill(support.PASSWORD)
         page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()

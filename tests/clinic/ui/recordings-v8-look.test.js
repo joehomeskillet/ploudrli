@@ -21,12 +21,22 @@ describe('recordings prototype look (V8 P01)', () => {
         }
         expect(tpl.match(/<h1\b/g)).toHaveLength(1);
         expect(tpl.match(/data-testid="total-count"/g)).toHaveLength(1);
+        expect(tpl).toContain('data-testid="total-count">{{ c.countLabel() }}');
         expect(tpl).not.toContain('data-testid="result-count"');
         expect(tpl).not.toContain('class="eyebrow"');
         expect(tpl).toMatch(/href="\/#\/neu"[^>]*data-testid="start-recording"/);
         expect(tpl).toContain('data-testid="open-link"');
+        expect(tpl).toContain('data-testid="filter-search"');
         expect(tpl).toContain('data-testid="filter-status"');
         expect(tpl).toContain('data-testid="filter-period"');
+    });
+
+    it('keeps the start-link notice and window-preserving refresh without duplicate controls', () => {
+        const tpl = RecordingsView.template;
+        expect(tpl.match(/data-testid="trash-toggle"/g)).toHaveLength(1);
+        expect(tpl.match(/\bdata-recordings-refresh\b/g)).toHaveLength(1);
+        expect(tpl).toMatch(/data-recordings-refresh[^>]+@click="c\.refresh\(\)"/);
+        expect(tpl).toContain('data-testid="start-selection-status">{{ c.state.startNotice }}');
     });
 
     it('formats day headings relative to the Zurich day', () => {

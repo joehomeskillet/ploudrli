@@ -71,11 +71,11 @@ it('requires one of four templates and saves private recordings without sending 
             recorder: privateRecorder,
             options: { oneButton: true, preflightOnMount: true, fetchPreflight, client: { request } },
         });
+        await c.checkRouting();
         expect(c.model().recordingType).toBeNull();
         expect((await c.start()).code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
-        await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
@@ -86,7 +86,7 @@ it('requires one of four templates and saves private recordings without sending 
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recordingType: kind, useSpeechRecognition: requiresRecognition,
         }));
-        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false });
+        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
         expect(c.openCreated()).toBe(true);
         expect(onOpen).toHaveBeenCalledWith({ dictationId: 'private', mode: 'author_case', authorUserId: 4 });

@@ -20,7 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, Response, make_response, session
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -470,6 +470,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
+from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
 # Initialize Flask-Login and other extensions
@@ -802,7 +803,6 @@ def handle_csrf_error(error):
     logs nothing. Browser form posts still get the HTML page.
     """
     reason = error.description or ''
-    retryable, message = _csrf_rejection_message(reason.lower())
     app.logger.warning(
         'CSRF validation failed for %s %s: %s (Referer host: %s, request host: %s, scheme: %s)',
         request.method, request.path, reason,
@@ -812,7 +812,9 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    if is_form_navigation:
+    clinic_mode = _clinic_mode_enabled()
+    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if html_error and is_form_navigation:
         same_origin = _same_origin_request()
         # Sign out from a page whose token has expired. Only a request from
         # Speakr's own pages is accepted, so a cross-site form still cannot
@@ -822,6 +824,11 @@ def handle_csrf_error(error):
             from src.api.auth import signed_out_redirect
             logout_user()
             return signed_out_redirect()
+    if clinic_mode and html_error:
+        g.clinic_csrf_error = True
+        return error
+    retryable, message = _csrf_rejection_message(reason.lower())
+    if not clinic_mode and is_form_navigation:
         # Any other form with an expired or missing token: back to the page
         # it was sent from, with a message, in place of a bare 400 page.
         if retryable and same_origin and request.referrer:
@@ -1528,13 +1535,16 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
             document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
     drafts = DraftStore()
     routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)
@@ -1752,6 +1762,10 @@ def service_worker():
     response = send_file(os.path.join(app.static_folder, 'sw.js'), mimetype='text/javascript', max_age=0)
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+if _clinic_mode_enabled():
+    _clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):

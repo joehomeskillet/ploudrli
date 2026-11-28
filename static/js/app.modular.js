@@ -513,7 +513,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const editorHash = '#/diktat';
             const dictationUuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
             const defaultClinicView = appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings';
-            const clinicOriginFor = (view) => view === 'clinic-worklist' ? view : 'clinic-recordings';
+            const clinicOriginFor = (view) => view === 'clinic-worklist' || view === 'clinic-live' ? view : 'clinic-recordings';
             const isClinicDictationView = (view) => Object.hasOwn(CLINIC_DICTATION_HASH, view);
             const clinicRouteFor = (hash, state = {}) => {
                 const origin = clinicOriginFor(state.origin);
@@ -660,7 +660,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     && (route.mode ?? null) === (history.state?.openMode ?? null);
                 if (!same) {
                     const marker = markerFor(clinicEntry.index + 1, hash);
-                    const url = route.view === 'clinic-correction' ? window.location.pathname + hash : hash;
+                    let url = route.view === 'clinic-correction' ? window.location.pathname + hash : hash;
+                    if (route.view === 'clinic-live' && clinicLiveId.value) {
+                        url = new URL(hash, window.location.href);
+                        url.searchParams.set('dictation', clinicLiveId.value);
+                    }
                     history.pushState({ ...state, clinicEntry: marker }, '', url);
                     clinicEntry = observeClinicEntry();
                 }
@@ -3540,12 +3544,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             } : null;
             // Live-Diktat runs on an existing dictation: ?dictation=<id> or the id typed into the picker.
             const clinicLiveChoices = clinicWorklist ? clinicWorklist.createDictationChoices({ client: clinicWorklist.client, makeState: reactive, authorId: clinicWorklist.user.id }) : null;
-            const clinicInitialLiveId = new URLSearchParams(window.location.search).get('dictation');
-            const clinicLiveId = ref(clinicLiveChoices?.resolve(clinicInitialLiveId) || null);
+            const clinicLiveIdFromUrl = () => clinicLiveChoices?.resolve(new URLSearchParams(window.location.search).get('dictation'));
+            const clinicLiveId = ref(clinicLiveIdFromUrl() || (initialClinicRoute.origin === 'clinic-live' ? initialClinicRoute.id : null));
             const clinicLiveDraft = ref('');
             watch(currentView, (view) => {
                 clinicLiveChoices?.clear();
-                if (view === 'clinic-live' && !clinicLiveId.value) clinicLiveChoices?.load();
+                if (view === 'clinic-live') {
+                    clinicLiveId.value = clinicLiveIdFromUrl() || clinicLiveId.value;
+                    if (!clinicLiveId.value) clinicLiveChoices?.load();
+                }
             }, { immediate: true });
             onUnmounted(() => clinicLiveChoices?.clear());
             const openClinicLive = () => {
@@ -3555,6 +3562,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 url.searchParams.set('dictation', id);
                 window.history.replaceState(window.history.state, '', url);
                 clinicLiveId.value = id;
+            };
+            const openClinicLiveCorrection = (id) => {
+                if (recorderOnly.value || currentView.value !== 'clinic-live' || id !== clinicLiveId.value) return;
+                navigateClinic({ view: 'clinic-correction', id: id.toLowerCase(), origin: 'clinic-live', mode: 'correction', context: null });
             };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
@@ -5984,7 +5995,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
-                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,
+                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps
