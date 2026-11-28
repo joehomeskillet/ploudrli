@@ -266,6 +266,26 @@ public class GuardTests
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
+    [Fact]
+    public void Wmi_is_limited_to_the_approved_read_only_device_query()
+    {
+        var sourceRoot = Path.Combine(SolutionRoot(), "src");
+        var allowed = (
+            File: Path.Combine(sourceRoot, "Speakr.Clinic.ImportAgent.Worker", "WindowsDeviceProbe.cs"),
+            Query: "SELECT Present, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE DeviceID =");
+        var sources = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+            .Select(path => (path, text: File.ReadAllText(path)));
+        var (file, source) = Assert.Single(sources, entry => entry.text.Contains("System.Management", StringComparison.Ordinal)
+            || entry.text.Contains("Win32_PnPEntity", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(allowed.File, file);
+        Assert.Contains(allowed.Query, source, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"\bSELECT\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        foreach (var fragment in new[] { "InvokeMethod", "ManagementClass", "ManagementEventWatcher",
+                     "PutOptions", "DeleteOptions", ".Put(", ".Delete(", ".SetPropertyValue(" })
+            Assert.DoesNotContain(fragment, source, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void RejectReference(string? name, List<string> failures)
     {
         if (string.IsNullOrEmpty(name))

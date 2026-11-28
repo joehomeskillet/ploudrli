@@ -931,6 +931,15 @@
     .cadm .clinic-vocabulary-view .voc-filters .field { gap: var(--sp-1); }
     .cadm .clinic-vocabulary-view .voc-filters select { padding-inline: var(--sp-2) !important; }
     .v8-ui .vocabulary-ui .voc-filters-can-add select { padding-inline: var(--sp-1) !important; }
+    .cadm .clinic-vocabulary-view .voc-list { grid-column: 1 / -1; }
+    .cadm .clinic-vocabulary-view .voc-filters-can-add {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+        row-gap: var(--sp-2);
+    }
+    .cadm .clinic-vocabulary-view .voc-filters-can-add .voc-list { grid-column: 1 / 3; }
+    .cadm .clinic-vocabulary-view .voc-filters .search { grid-column: 1 / -1; }
+    .cadm .clinic-vocabulary-view .voc-filters-can-add .voc-status-filter { grid-column: auto; }
+    .cadm .clinic-vocabulary-view .voc-filters-can-add .search { grid-column: span 2; }
 }
 
 .dark .cadm .note.burgundy, [data-theme="dark"] .cadm .note.burgundy {
