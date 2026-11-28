@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, request, session
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -41,12 +41,8 @@ def _refuse(status: int, code: str, **extra: Any):
 
 
 def _page_refusal(refused):
-    if (request.method == 'GET' and current_user.is_authenticated
-            and request.accept_mimetypes.best_match(('application/json', 'text/html')) == 'text/html'):
-        refused.set_data(render_template('components/phone/desktop-only.html',
-                                         disabled_page_problem=refused.get_json()))
-        refused.mimetype = 'text/html'
-    refused.vary.add('Accept')
+    if request.method == 'GET' and current_user.is_authenticated:
+        g.clinic_desktop_only_refusal = True
     return refused
 
 

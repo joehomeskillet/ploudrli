@@ -171,7 +171,7 @@ def _run_workers(count, timeout=120):
     # runs, and only a developer's .env would then rescue the child. Give the
     # child the same harmless defaults directly so it does not depend on either.
     for key, value in (('TRANSCRIPTION_API_KEY', 'test-key'),
-                       ('TRANSCRIPTION_BASE_URL', 'https://api.openai.com/v1'),
+                       ('TRANSCRIPTION_BASE_URL', 'http://127.0.0.1:9/v1'),
                        ('TEXT_MODEL_API_KEY', 'test-key'),
                        ('SECRET_KEY', 'pytest-secret-key')):
         if not env.get(key):

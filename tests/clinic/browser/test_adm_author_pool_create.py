@@ -75,6 +75,44 @@ def _shoot(browser, state, base, label):
                 context.close()
 
 
+def _check_phone_rows(browser, base, state, width):
+    context = browser.new_context(storage_state=state, viewport={"width": width, "height": 844}, has_touch=True)
+    try:
+        page = context.new_page()
+        page.goto(base + "/admin#/diktierende")
+        table = page.get_by_role("table", name="Diktierende")
+        alpha = table.get_by_role("row").filter(has=page.get_by_role("rowheader", name=ALPHA))
+        expect(alpha.get_by_text("Diktierrolle", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Diktierend", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Aktiv", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Kein Pool zugewiesen", exact=True)).to_be_visible()
+        assert table.evaluate("el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth")
+        assert alpha.get_by_role("cell").evaluate_all("cells => cells.every(cell => getComputedStyle(cell, '::before').content === 'none')")
+        action_a = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_A}")
+        action_b = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_B}")
+        for button in (action_a, action_b):
+            bounds = button.bounding_box()
+            assert bounds["width"] >= 48 and bounds["height"] >= 48
+        search = page.get_by_role("searchbox", name="Suche")
+        search.focus()
+        for next_control in (
+            page.get_by_role("combobox", name="Autorenpools"),
+            page.get_by_role("button", name="Filter zurücksetzen"),
+            table.locator(".."),
+            alpha.get_by_role("button", name="Zum Autorenpool: Autoren V860"),
+            action_a,
+        ):
+            page.keyboard.press("Tab")
+            expect(next_control).to_be_focused()
+        expect(action_a).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name=POOL_A, exact=True)).to_be_focused()
+        action_b.tap()
+        expect(page.get_by_role("heading", name=POOL_B, exact=True)).to_be_focused()
+    finally:
+        context.close()
+
+
 def test_admin_creates_pools_and_assigns_members(browser, tmp_path):
     # Own server: this test puts the shared author into two unlinked pools, which would
     # leave that author without a routable pool for every later test on the shared app_base.
@@ -130,6 +168,8 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
         expect(message).to_have_attribute("role", "alert")
         expect(cards.get_by_role("region", name=POOL_A, exact=True)).to_have_count(1)
 
+        for width in (375, 390):
+            _check_phone_rows(browser, app_base, role_states["admin"], width)
         _shoot(browser, role_states["admin"], app_base, "rows")
     finally:
         context.close()
