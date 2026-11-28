@@ -92,6 +92,18 @@ it('requires one of four templates and saves private recordings without sending 
 });
 
 describe('recording view controller', () => {
+    it('saves a recovered report as a report without starting capture again', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'recovered' }));
+        rec.restoreRecoveredFile = vi.fn();
+        const { c } = make({ recorder: rec, options: { oneButton: true } });
+        const take = { title: 'Synthetischer Entwurf', file: audio() };
+        expect(c.restoreTake(take)).toEqual({ ok: true });
+        expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);
+        expect(c.model()).toMatchObject({ phase: 'review', recordingType: 'bericht' });
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(rec.startRecording).not.toHaveBeenCalled();
+    });
+
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make();
         c.setTitle('Bericht');

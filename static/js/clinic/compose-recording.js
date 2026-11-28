@@ -687,6 +687,7 @@ export function createRecordingViewController(options) {
     async function start(type) {
         if (!allowed()) return denied('unauthorized');
         if (!validType(type)) return denied(type == null ? 'recording_type_required' : 'invalid_recording_type');
+        if (append && type !== REPORT) return denied('invalid_recording_type');
         if (type === REPORT && routing) return denied(routing);
         const recovering = !starting && !created() && state.mode === 'record' && phase() === 'review'
             && opts.recorder.hasRecoveredAudio?.();
@@ -699,7 +700,7 @@ export function createRecordingViewController(options) {
             attemptedMicrophone = microphoneLabel(selectedMicrophone());
         }
         const forTake = voxEnabled;
-        recordingType = type ?? (recovering ? REPORT : null);
+        recordingType = type;
         starting = true;
         try {
             const result = await machine.start(recordingType, { voxEnabled: forTake });
@@ -751,6 +752,15 @@ export function createRecordingViewController(options) {
             localMessage = '';
             usedLocalFile = false;
             resetUploadChoice();
+            notify();
+        }
+        return result;
+    }
+
+    function restoreTake(take) {
+        const result = machine.restoreTake(take);
+        if (result.ok) {
+            recordingType = REPORT;
             notify();
         }
         return result;
@@ -1102,7 +1112,7 @@ export function createRecordingViewController(options) {
         pause: () => machine.pause(), resume: () => machine.resume(),
         stop, rewind: () => machine.rewind(), play: () => machine.play(),
         beginning: machine.beginning, end: machine.end,
-        send, cancel: cancelRecording, toggleSpeechRecognition,
+        send, cancel: cancelRecording, restoreTake, toggleSpeechRecognition,
         canOpenLocal, saveLocal, openLocal,
         selectFileType, selectFile, sendFile, cancelFile, submit, sendRecording, checkRouting, loadCategories, selectCategory,
         loadDraft, setDraftField, saveDraft, openCreated, toWorklist, another, dispose,
@@ -1462,7 +1472,7 @@ export const RecordingView = {
             resumeTake: (send) => {
                 if (c.machine.getState().phase === 'paused') return send ? c.stop() : c.resume();
             },
-            restoreTake: c.machine.restoreTake,
+            restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
         const root = V.ref(null);
@@ -1664,7 +1674,8 @@ export const RecordingView = {
             root,
             microphonePicker, finishMicrophoneChoice,
             Protection, protection, protecting,
-            recordingTypes: RECORDING_TYPES, selectedType, choosingRecording, captureReady, startType, openFileMode, routingHint, status,
+            recordingTypes: props.target?.append ? RECORDING_TYPES.filter(({ id }) => id === REPORT) : RECORDING_TYPES,
+            selectedType, choosingRecording, captureReady, startType, openFileMode, routingHint, status,
             editingDraft, audioEditButton, openAudioEdits, closeAudioEdits,
             reviewSource,
             bindReview,
