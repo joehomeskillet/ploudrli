@@ -463,7 +463,7 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             page.get_by_test_id("nav-clinic-worklist").click()
             view = page.get_by_test_id("clinic-worklist-view")
             named_filter = view.locator("#wf-select")
-            search = view.get_by_role("searchbox", name="Metadatensuche")
+            search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer")
             open_chip = view.locator('[data-chip="open"]')
             rows = view.locator("[data-row]")
             dictation_id = target["dictation_id"]

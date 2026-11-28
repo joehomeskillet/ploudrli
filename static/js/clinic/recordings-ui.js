@@ -31,7 +31,7 @@ const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
 export const TEXT = Object.freeze({
     title: 'Aufnahmen',
     searchLabel: 'Aufnahmen durchsuchen',
-    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
+    searchPlaceholder: 'Titel, Name, Fall-ID',
     startRecording: 'Aufnahme starten',
     pending: 'Noch nicht beim Schreibdienst',
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
@@ -47,6 +47,11 @@ export const TEXT = Object.freeze({
     privateRecording: 'Nur für Sie',
     checkText: 'Text prüfen',
     openDetails: 'Details öffnen',
+    showInWorklist: 'In Arbeitsliste anzeigen',
+    privateWorklistReason: 'Private Aufnahme. Sie erscheint nicht in der Arbeitsliste.',
+    archiveWorklistReason: 'Zur Archivierung. Das Diktat erscheint nicht in der Arbeitsliste.',
+    unknownWorklistReason: 'Nicht in der Arbeitsliste. Grund unbekannt.',
+    unconfirmedWorklistReason: 'Ob das Diktat in der Arbeitsliste steht, ist unbekannt.',
     recording: 'Aufnahme',
     recordingNumber: 'Aufnahmenummer',
     recordingSaved: 'Aufnahme gespeichert',
@@ -295,10 +300,16 @@ export function toViewRow(item, userId) {
     const reference = formatDictationReference(item.dictation_id);
     const authorName = nameOf(item.dictated_by) || TEXT.noAuthor;
     const poolText = pools.length ? pools.join(', ') : TEXT.noPool;
+    const inWorklist = typeof item.in_worklist === 'boolean' ? item.in_worklist : null;
+    const worklistReason = inWorklist === true ? null : inWorklist === null ? TEXT.unconfirmedWorklistReason
+        : !isReport && typeLabel ? TEXT.privateWorklistReason
+            : item.workflow_status === ARCHIVE_STATUS ? TEXT.archiveWorklistReason : TEXT.unknownWorklistReason;
     return {
         key: String(item.dictation_id),
         dictationId: item.dictation_id == null ? '' : String(item.dictation_id),
         canCorrect: item.viewer_can_correct === true,
+        inWorklist,
+        worklistReason,
         reference,
         day: item.day || null,
         time,

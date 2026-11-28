@@ -23,7 +23,7 @@ export function recordingLabel(row) {
 
 export const RecordingsView = {
     name: 'ClinicRecordingsView',
-    emits: ['open'],
+    emits: ['open', 'locate-worklist'],
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -111,12 +111,19 @@ export const RecordingsView = {
         };
         const rowsIn = (list) => Array.from(list.querySelectorAll('[data-recording-id]'));
         const findRow = (list, id) => id && rowsIn(list).find(row => row.dataset.recordingId === id);
-        const rowButton = (row, action) => Array.from(row?.querySelectorAll('[data-row-action]:enabled') || [])
+        const rowButton = (row, action) => Array.from(row?.querySelectorAll('[data-row-action]:not(:disabled)') || [])
             .find(button => button.dataset.rowAction === action);
         const hostTop = () => isWindow(host) ? 0 : host.getBoundingClientRect().top;
         let clickedAction = null;
         function rememberClickedAction(event) {
             clickedAction = event.target.closest('[data-row-action]');
+        }
+
+        function locateWorklist(event, row) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            try { ctx.emit('locate-worklist', { dictationId: row.dictationId }); }
+            finally { clickedAction = null; }
         }
 
         function captureReturn(payload) {
@@ -243,7 +250,7 @@ export const RecordingsView = {
         }
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
-        return { c, rowContext, captureReturn, rememberClickedAction, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
+        return { c, rowContext, captureReturn, rememberClickedAction, locateWorklist, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
             types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
     },
     template: `
@@ -419,13 +426,18 @@ export const RecordingsView = {
               </span>
               <span class="record-duration">{{ r.duration }}</span>
             </button>
-            <div v-if="r.dictationId" class="record-actions">
+            <div v-if="r.dictationId" class="record-actions" style="flex-wrap: wrap">
               <button v-if="r.canCorrect" type="button" class="btn btn--primary" data-row-action="correction" :aria-describedby="'crv-title-' + r.key"
                       @click="c.open(r, 'correction')">{{ t.checkText }}</button>
               <button type="button" class="btn btn--quiet btn--icon record-chevron" data-row-action="details" :aria-label="t.openDetails" :title="t.openDetails"
                       :aria-describedby="'crv-title-' + r.key" @click="c.open(r, 'details')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
+              <a v-if="r.inWorklist === true" href="#/arbeitsliste" class="btn btn--quiet cl-load-action"
+                 style="max-width: 100%; white-space: normal" data-row-action="worklist"
+                 :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
+                 @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
+              <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
             </div>
           </div>
         </div>

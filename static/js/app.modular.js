@@ -540,6 +540,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicListReturn = shallowRef(null);
             const clinicRecordingsMemory = clinicWorklist?.createRecordingsMemory();
             const clinicOpenerByEntry = new Map();
+            const clinicExactByEntry = new Map();
+            const clinicExactTarget = shallowRef(null);
+            let clinicWorklistReturn = null;
             let clinicInputVersion = 0;
             const noteClinicInput = () => { clinicInputVersion += 1; };
             // Names come from the row opened on this page and stay in memory.
@@ -647,18 +650,32 @@ document.addEventListener('DOMContentLoaded', async () => {
                     return window.location.replace(admin);
                 }
                 const previousView = currentView.value;
-                const opener = isDictationSurface(previousView) && clinicOpenerByEntry.get(previousEntry?.id);
+                const previousExact = clinicExactTarget.value;
+                if (route.exactWorklist) clinicExactByEntry.set(clinicEntry.id, route.exactWorklist);
+                const exact = route.view === 'clinic-worklist' ? clinicExactByEntry.get(clinicEntry.id) : null;
+                if (previousView === 'clinic-worklist' && !previousExact && (exact || route.view !== previousView)) {
+                    clinicWorklistReturn = clinicListMount.value?.captureList?.() ?? null;
+                }
+                const opener = previousExact?.opener
+                    || (isDictationSurface(previousView) && clinicOpenerByEntry.get(previousEntry?.id));
+                const inputVersion = clinicInputVersion;
+                clinicExactTarget.value = exact ? { id: exact.id, opener: exact.opener,
+                    canFocus: () => clinicInputVersion === inputVersion } : null;
                 clinicListReturn.value = null;
                 if (isDictationSurface(route.view) && !traversing) {
                     const carried = (clinicCorrectionId.value || clinicDictationId.value) === route.id ? opener : null;
                     const target = route.listOpener || carried;
                     if (target) clinicOpenerByEntry.set(clinicEntry.id, target);
-                } else if (opener?.view === route.view && (!traversing || sameEntry(opener.entry, clinicEntry))) {
-                    const inputVersion = clinicInputVersion;
-                    const restored = { ...opener, canRestore: () => !recorderOnly.value
-                        && clinicListReturn.value === restored && clinicInputVersion === inputVersion };
-                    if (restored.snapshot) clinicRecordingsMemory.snapshot = { ...restored.snapshot };
-                    clinicListReturn.value = restored;
+                } else {
+                    const returnTarget = opener?.view === route.view && (!traversing || sameEntry(opener.entry, clinicEntry))
+                        ? opener : route.view === 'clinic-worklist' && !exact && (previousExact || previousView !== route.view)
+                            ? clinicWorklistReturn : null;
+                    if (returnTarget) {
+                        const restored = { ...returnTarget, canRestore: () => !recorderOnly.value
+                            && clinicListReturn.value === restored && clinicInputVersion === inputVersion };
+                        if (restored.snapshot) clinicRecordingsMemory.snapshot = { ...restored.snapshot };
+                        clinicListReturn.value = restored;
+                    }
                 }
                 if (Object.hasOwn(route, 'context')) {
                     if (route.context) clinicOpenedRows.set(route.id, route.context);
@@ -681,7 +698,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!hash) return;
                 const state = { clinicView: route.view, dictationId: route.id ?? null, origin: route.origin ?? null, openMode: route.mode ?? null };
                 const same = hash === window.location.hash && route.id === (history.state?.dictationId ?? undefined)
-                    && (route.mode ?? null) === (history.state?.openMode ?? null);
+                    && (route.mode ?? null) === (history.state?.openMode ?? null)
+                    && route.exactWorklist === clinicExactByEntry.get(clinicEntry.id);
                 const previousEntry = clinicEntry;
                 if (!same) {
                     const marker = markerFor(clinicEntry.index + 1, hash);
@@ -754,9 +772,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                     void checkClinicDeparture(beginClinicDeparture(route));
                 } else pushClinicRoute(route);
             };
-            const requestClinicCorrectionClose = () => navigateClinic({ view: clinicOrigin.value });
-            const closeClinicCorrection = () => navigateClinic({ view: clinicOrigin.value }, true);
+            const clinicOriginRoute = () => {
+                const source = clinicOpenerByEntry.get(clinicEntry.id)?.entry;
+                return { view: clinicOrigin.value, exactWorklist: clinicExactByEntry.get(source?.id) };
+            };
+            const requestClinicCorrectionClose = () => navigateClinic(clinicOriginRoute());
+            const closeClinicCorrection = () => navigateClinic(clinicOriginRoute(), true);
             const goClinicView = (view) => navigateClinic({ view });
+            const locateClinicWorklist = (payload) => {
+                const id = payload?.dictationId;
+                if (recorderOnly.value || currentView.value !== 'clinic-recordings' || !dictationUuid.test(id)) return;
+                const snapshot = clinicListMount.value?.captureReturn?.(payload);
+                const opener = snapshot && { ...snapshot, id, view: 'clinic-recordings', entry: clinicEntry };
+                navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener } });
+            };
             const guardClinicHeaderLink = (event) => {
                 if (!clinicCorrectionVisible.value || event.defaultPrevented || event.button !== 0
                     || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -828,7 +857,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     window.removeEventListener('hashchange', restoreClinicView);
                 });
                 // Focus the destination as Vue finishes rendering it, before the next user interaction.
-                watch([currentView, clinicCorrectionId], async () => {
+                watch([currentView, clinicCorrectionId, clinicExactTarget], async () => {
                     const inputVersion = clinicInputVersion;
                     await nextTick();
                     if (clinicListReturn.value || clinicInputVersion !== inputVersion
@@ -3344,6 +3373,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicOffline.value?.dispose();
                     clinicOffline.value = null;
                     clinicWorklist?.client.switchContext({ accountId: 'signed-out' });
+                    clinicExactByEntry.clear();
+                    clinicOpenerByEntry.clear();
+                    clinicExactTarget.value = null;
+                    clinicListReturn.value = null;
+                    clinicWorklistReturn = null;
                     clinicAdminClient?.switchContext();
                     chatThreads.clearAll();
                     for (const media of appRootElement.querySelectorAll('audio, video')) media.pause();
@@ -6004,6 +6038,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Clinic worklist (null client and user with CLINIC_MODE off)
                 clinicWorklistEnabled: !!clinicWorklist,
                 clinicClient: clinicWorklist ? clinicWorklist.client : null,
+                clinicExactTarget, locateClinicWorklist,
                 clinicUser: clinicWorklist ? clinicWorklist.user : null,
                 clinicStartSelection: clinicWorklist?.startSelection || null,
                 clinicCorrectionId, clinicCorrectionVisible, clinicRecorderSurfaceOnly, clinicOpenMode, clinicCorrectionRow,
