@@ -209,6 +209,39 @@ describe('list behaviour', () => {
         c.dispose();
     });
 
+    it('resets paging independently when clearing search or resetting a saved filter', async () => {
+        const filter = { id: 'f1', name: 'Nur offene', spec: { all: [], any: [] } };
+        const client = fakeClient({
+            'GET /worklist/filters/f1': ok(filter),
+            ...base([]),
+            'GET /worklist/rows': ok({ items: [row('1')], total: 41 }),
+            'GET /worklist/filters': ok({ items: [filter] }),
+        });
+        const c = controllerFor(client);
+        await c.start();
+        const params = () => {
+            const { path } = client.calls.filter((call) => call.path.startsWith('/worklist/rows')).at(-1);
+            return new URLSearchParams(path.split('?')[1]);
+        };
+        await c.filters.load();
+        expect(await c.filters.select('f1')).toBe(true);
+        await c.goto(2);
+        expect(params().get('page')).toBe('2');
+        await c.filters.setQuery('SYN-2071');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1', search: 'SYN-2071' });
+        expect(c.pages()).toBe(3);
+        await c.goto(2);
+        await c.filters.setQuery('');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1' });
+        expect(params().has('search')).toBe(false);
+        await c.filters.setQuery('SYN-2071');
+        await c.goto(2);
+        await c.filters.select(null);
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', search: 'SYN-2071' });
+        expect(params().has('filter_id')).toBe(false);
+        c.dispose();
+    });
+
     it('layout order and sort apply to the page of rows', async () => {
         const client = fakeClient(base([row('1', { priority: 0 }), row('2', { priority: 128 })]));
         const c = controllerFor(client);
@@ -508,15 +541,13 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(nextActorText(row('1', { status: 'abgenommen' }), 7)).toBe('Nichts mehr offen');
     });
 
-    it('uses scoped names and shows empty states for unavailable assignee and site', () => {
+    it('uses scoped names and shows empty states for unavailable assignees', () => {
         const c = controllerFor(fakeClient(base([])));
         const responsible = c.scopedMetadataColumns.find((col) => col.label === 'Zuständig');
-        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
         expect(responsible.text(row('1', { recipient: null, lease_holder: { display_name: 'B. Muster' } }))).toBe('Nicht zugewiesen');
         expect(responsible.text(row('1', { assignee_user_id: 9, recipient: null }))).toBe('Nicht angegeben');
         expect(responsible.text(row('1', { assignee: { id: '9', display_name: 'A. Muster' } }))).toBe('A. Muster');
         expect(responsible.text(row('1'))).toBe('Empfaenger');
-        expect(site.text(row('1', { staff_pools: [{ name: 'Bern' }] }))).toBe('Nicht angegeben');
         c.dispose();
     });
 
@@ -524,7 +555,8 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
         const c = controllerFor(fakeClient(base([row('1')])));
         await c.start();
-        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Zuständig');
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
         expect(WorklistView.template.match(/data-testid="sort-note"/g)).toHaveLength(1);
         const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
         expect(due).toHaveLength(1);
@@ -534,6 +566,18 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(c.sortNote()).toBe('Sortiert nach Fälligkeit');
         c.setSort('priority:asc');
         expect(c.sortNote()).toBe('Sortiert nach: Priorität');
+        c.dispose();
+    });
+
+    it('shows the site column only when the server returns a site for a row', async () => {
+        const withoutSite = row('1', { staff_pools: [{ name: 'Bern' }] });
+        const withSite = row('2', { site_label: 'Bern' });
+        const c = controllerFor(fakeClient(base([withoutSite, withSite])));
+        await c.start();
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(site.text(withSite)).toBe('Bern');
+        expect(site.text(withoutSite)).toBe('Nicht angegeben');
         c.dispose();
     });
 });

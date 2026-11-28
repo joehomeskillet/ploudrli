@@ -190,10 +190,12 @@ const SCOPED_METADATA_COLUMNS = [
 const assigneeId = (row) => row.assignee_user_id ?? row.assignee?.id;
 const assigneeName = (row) => row.assignee?.display_name || row.recipient;
 
-// No site is projected by the worklist API. A staff team name does not identify the site.
+// A staff team name does not identify the site.
+const siteName = (row) => row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
+
 const RESPONSIBILITY_COLUMNS = Object.freeze([
     { key: 'assignee_name', label: 'Zuständig', text: (row) => assigneeName(row) || (assigneeId(row) == null ? 'Nicht zugewiesen' : 'Nicht angegeben') },
-    { key: 'site', label: 'Standort', text: () => 'Nicht angegeben' },
+    { key: 'site', label: 'Standort', text: (row) => String(siteName(row) || 'Nicht angegeben') },
     { key: 'deadline_at', label: 'Fällig bis' },
 ]);
 
@@ -908,9 +910,12 @@ export function createWorklistViewController(options) {
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
+        // Standort appears only when the server returned a site for at least one row (Q-41).
         get scopedMetadataColumns() {
-            const shown = columns().some((col) => col.key === 'deadline_at');
-            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter((col) => !(shown && col.key === 'deadline_at'))];
+            const hasDeadlineColumn = columns().some((col) => col.key === 'deadline_at');
+            const hasSite = shownRows().some(siteName);
+            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter(({ key }) =>
+                !(hasDeadlineColumn && key === 'deadline_at') && (hasSite || key !== 'site'))];
         },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,

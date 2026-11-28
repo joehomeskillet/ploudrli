@@ -19,7 +19,7 @@ from src.clinic.config import clinic_mode_enabled
 from src.clinic.list_layout import Group
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch
 from src.clinic.presets import ClinicMetadataField
-from src.clinic.saved_filters import FilterError, validate_filter
+from src.clinic.saved_filters import FilterError, search_metadata, validate_filter
 from src.clinic.worklist_etag import list_etag
 from src.clinic.worklist_filters import SavedFilter, WorklistFilterStore, WorklistPage, query_worklist
 from src.clinic.worklist_layout import LayoutStore, StoredLayout
@@ -37,6 +37,8 @@ _DEFAULT_LAYOUT = {'version': 1, 'sort': [], 'group_by': [],
                    'columns': [{'key': key, 'width': 140, 'visible': True} for key in COLUMNS]}
 # Additive row fields (v8-119): the role fields the Aufnahmen API returns, set by the loader.
 ROLE_COLUMNS = ('dictated_by', 'staff_pools', 'lease_holder', 'source_label', 'asr_state')
+_SEARCH_KEYS = ('title', 'meta.notes', 'meta.recipient', 'meta.dictated_by',
+                'meta.lease_holder', 'meta.staff_pools', 'meta.case_display')
 LAYOUT_COLUMNS = COLUMNS + ('dictated_by', 'staff_pools', 'lease_holder')
 # WorklistRow.source_kind describes the medium.
 # ClinicOriginal receipt origin -> German source label; unknown origins get no label.
@@ -122,17 +124,28 @@ def get_worklist(
     # The filter service must return all matches so layout ordering precedes paging.
     candidates = (_query_row(entry) for entry in entries
                   if case_ref is not None or entry.row['status'] != workflow.TO_ARCHIVE)
-    scoped = query_worklist(candidates, subject, spec=spec,
-                            query=search, keys=('title', 'meta.notes', 'meta.recipient'),
-                            page_size=maxsize)
-    # The layout sort is stable, so a unique base key makes ties independent of load order.
-    matches = scoped.items
+    matches = query_worklist(candidates, subject, spec=spec, page_size=maxsize).items
+    # Validate even with no candidates or a whitespace-only query, before case lookups.
+    search_metadata((), search, _SEARCH_KEYS)
+    searching = bool(search.strip())
     displays = {}
     if case_ref is not None:
         displays = (load_case_displays([row['dictation_id'] for row in matches], trusted_case=case_ref)
                     if case_ref and load_case_displays else {})
         matches = tuple(row for row in matches if row['dictation_id'] in displays)
+    elif searching and load_case_displays and matches:
+        displays = load_case_displays([row['dictation_id'] for row in matches])
+    if searching:
+        searchable = (dict(row, **{
+            'meta.dictated_by': (row.get('dictated_by') or {}).get('display_name'),
+            'meta.lease_holder': (row.get('lease_holder') or {}).get('display_name'),
+            'meta.staff_pools': ' '.join(pool['name'] for pool in row.get('staff_pools', ())
+                                        if pool.get('name')),
+            'meta.case_display': displays.get(row['dictation_id']),
+        }) for row in matches)
+        matches = tuple(search_metadata(searchable, search, _SEARCH_KEYS))
     stamps = {row['dictation_id']: row['recording_version'] for row in matches}
+    # The layout sort is stable, so a unique base key makes ties independent of load order.
     base = []
     for source in sorted(matches, key=lambda row: row['dictation_id']):
         row = {key: source[key] for key in COLUMNS + ROLE_COLUMNS if key in source}
@@ -154,7 +167,7 @@ def get_worklist(
     )
     start = (page - 1) * page_size
     page_rows = ordered[start:start + page_size]
-    if case_ref is None and load_case_displays and page_rows:
+    if case_ref is None and not searching and load_case_displays and page_rows:
         displays = load_case_displays([row['dictation_id'] for row in page_rows])
     for row in page_rows:
         display = displays.get(row['dictation_id'])
