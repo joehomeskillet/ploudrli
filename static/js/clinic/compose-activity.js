@@ -57,7 +57,7 @@ export const LABELS = Object.freeze({
     load: 'Statistik laden',
     retry: 'Erneut versuchen',
     loading: 'Statistik wird geladen …',
-    empty: 'Keine Diktate im gewählten Zeitraum und Berechtigungsbereich.',
+    empty: 'Keine Ergebnisse für den gewählten Zeitraum und die gewählten Personen.',
     denied: 'Keine Berechtigung für diese Statistik.',
     failed: 'Die Statistik konnte nicht geladen werden.',
     stale: 'Die Berechtigungen haben sich geändert. Bitte neu laden.',
@@ -86,11 +86,11 @@ export const TIME_BASES = Object.freeze([
 ]);
 const PROCESSING_BASIS = { value: 'processing', label: 'Ende der Transkription' };
 const REPORT_OPTIONS = Object.freeze([
-    { value: '', label: 'Menge und Dauer' },
+    { value: '', label: 'Diktate: Anzahl und Dauer' },
     { value: 'deadlines', label: 'Fristen' },
-    { value: 'turnaround', label: 'Durchlaufzeiten' },
-    { value: 'app_usage', label: 'Anwendungsnutzung' },
     { value: 'deletions', label: 'Löschungen' },
+    { value: 'turnaround', label: 'Bearbeitungszeiten' },
+    { value: 'app_usage', label: 'App-Nutzung' },
 ]);
 const TURNAROUND_STAGES = Object.freeze({ processing: 'Bearbeitung', acceptance: 'Abnahme', completion: 'Abschluss' });
 const REPORT_FILTERS = Object.freeze({ authorId: 'author_user_id', typistId: 'typist_user_id' });
@@ -176,7 +176,7 @@ function seconds(value) {
 
 function reportColumns(report) {
     if (report === 'deadlines') return [
-        { label: 'Verpasste Fristen', value: (row) => row.missed_deadlines },
+        { label: 'Verpasste Fristen', value: (row) => row.known_deadline_count > 0 ? row.missed_deadlines : null },
         { label: 'Mit bekannter Frist', value: (row) => row.known_deadline_count },
     ];
     if (report === 'turnaround') return Object.entries(TURNAROUND_STAGES).flatMap(([key, label]) => [
@@ -189,13 +189,14 @@ function reportColumns(report) {
 
 /** Pure: the route's aggregate body to a display model, or null when the shape is wrong. */
 export function buildStatisticsView(data) {
-    if (!data || !Array.isArray(data.buckets) || !Array.isArray(data.group_by) || typeof data.zone !== 'string') return null;
+    if (!data || !Array.isArray(data.buckets) || !Array.isArray(data.group_by) || typeof data.zone !== 'string'
+        || data.buckets.some((bucket) => !bucket || typeof bucket !== 'object' || Array.isArray(bucket))) return null;
     const columns = data.group_by.filter((g) => GROUP_COLUMNS[g]).map((g) => ({ key: GROUP_COLUMNS[g][0], label: GROUP_COLUMNS[g][1] }));
     const basis = [...TIME_BASES, PROCESSING_BASIS].find((b) => b.value === data.time_basis);
     const metrics = reportColumns(data.report);
-    const usage = data.report === 'app_usage' && data.app_usage;
+    const usage = data.report === 'app_usage' ? data.app_usage || { coverage: 'uncollected', count: null } : null;
     return {
-        deletionStatus: data.report === 'deletions' && data.deletion_coverage === 'unavailable' ? LABELS.unavailable : null,
+        deletionStatus: data.report === 'deletions' ? LABELS.unavailable : null,
         usage: usage ? { ...collectionStatus({ outcome: 'ok', data: usage }), start: usage.start, end: usage.end } : null,
         metricLabels: metrics.map(({ label }) => label),
         provenance: {
@@ -211,10 +212,10 @@ export function buildStatisticsView(data) {
         rows: data.buckets.map((b, i) => ({
             key: i,
             cells: columns.map((c) => groupValue(c.key, b[c.key])),
-            count: b.count,
+            count: b.count ?? LABELS.notCollected,
             total: seconds(b.total_seconds),
             average: seconds(b.average_seconds),
-            known: b.known_duration_count,
+            known: b.known_duration_count ?? LABELS.notCollected,
             metrics: metrics.map(({ value }) => {
                 const measurement = value(b);
                 return Number.isFinite(measurement) ? STATISTICS_NUMBER.format(measurement) : LABELS.notCollected;
@@ -362,6 +363,14 @@ export function createActivityController(deps) {
         if (!draft.error) await loadPeriods();
     }
 
+    function filtersChanged() {
+        if (!state.form.report && state.form.timeBasis === PROCESSING_BASIS.value) state.form.timeBasis = 'created';
+        seq += 1;
+        state.view = null;
+        state.status = 'idle';
+        state.message = 'Auswahl geändert. Statistik laden, um die Ergebnisse zu sehen.';
+    }
+
     async function load() {
         if (disposed || state.denied) return null;
         const built = buildStatisticsQuery(state.form);
@@ -377,6 +386,7 @@ export function createActivityController(deps) {
         }
         const mine = (seq += 1);
         state.status = 'loading';
+        state.view = null;
         state.message = '';
         const params = new URLSearchParams(built.query);
         const bounds = new URLSearchParams(['from', 'to'].filter((key) => params.has(key)).map((key) => [key, params.get(key)]));
@@ -387,13 +397,13 @@ export function createActivityController(deps) {
         // Never keep figures after a refusal or a malformed response.
         state.view = null;
         if (res.outcome === 'ok') {
-            const view = buildStatisticsView(res.data);
+            const view = (res.data?.report || '') === (params.get('report') || '') ? buildStatisticsView(res.data) : null;
             if (!view) {
                 state.status = 'error';
                 state.message = LABELS.failed;
             } else {
                 state.view = view;
-                state.status = view.rows.length || view.deletionStatus || view.usage ? 'ready' : 'empty';
+                state.status = view.rows.some((row) => row.count !== 0) || view.deletionStatus || view.usage ? 'ready' : 'empty';
             }
         } else if (res.outcome === 'permission') {
             state.status = 'denied';
@@ -412,6 +422,7 @@ export function createActivityController(deps) {
     function toggleGroup(value) {
         const at = state.form.groupBy.indexOf(value);
         state.form.groupBy = at === -1 ? state.form.groupBy.concat(value) : state.form.groupBy.filter((v) => v !== value);
+        if (value === 'period' && at === -1 && !state.form.grain) state.form.grain = 'month';
     }
 
     // Accepts a canonical UUID only; the history route refuses anything else.
@@ -437,7 +448,7 @@ export function createActivityController(deps) {
     }
 
     setUser(deps.currentUser);
-    return { state, setUser, load, loadPolicy, savePolicy, toggleGroup, openHistory, dispose };
+    return { state, setUser, load, loadPolicy, savePolicy, filtersChanged, toggleGroup, openHistory, dispose };
 }
 
 const loadError = surfaceFor('error');
@@ -504,56 +515,56 @@ export const ACTIVITY_TEMPLATE = `
     </section>
     <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" class="panel" :aria-busy="state.status === 'loading'">
       <h2>${LABELS.statsTitle}</h2>
-      <form @submit.prevent="load()">
+      <form @submit.prevent="load()" @change="filtersChanged()">
         <div class="filterbar">
-          <div class="field">
+          <div class="field" style="flex: 1 1 220px; min-width: 0">
             <label for="act-report">Bericht</label>
-            <select id="act-report" v-model="state.form.report" @change="!state.form.report && state.form.timeBasis === processingBasis.value && (state.form.timeBasis = 'created')">
+            <select id="act-report" style="min-height: 48px !important" v-model="state.form.report">
               <option v-for="report in reports" :key="report.value" :value="report.value">{{ report.label }}</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field" style="flex: 1 1 220px; min-width: 0">
             <label for="act-basis">${LABELS.timeBasis}</label>
-            <select id="act-basis" v-model="state.form.timeBasis">
+            <select id="act-basis" style="min-height: 48px !important" v-model="state.form.timeBasis">
               <option v-for="b in timeBases" :key="b.value" :value="b.value">{{ b.label }}</option>
               <option v-if="state.form.report" :value="processingBasis.value">{{ processingBasis.label }}</option>
             </select>
           </div>
           <div class="field">
             <label for="act-from">${LABELS.from}</label>
-            <input id="act-from" type="date" v-model="state.form.from" />
+            <input id="act-from" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.from" />
           </div>
           <div class="field">
             <label for="act-to">${LABELS.to}</label>
-            <input id="act-to" type="date" v-model="state.form.to" />
+            <input id="act-to" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.to" />
           </div>
-          <div class="field">
+          <div v-if="state.form.groupBy.includes('period')" class="field">
             <label for="act-grain">${LABELS.grain}</label>
-            <select id="act-grain" v-model="state.form.grain">
+            <select id="act-grain" style="min-height: 48px !important" v-model="state.form.grain">
               <option value="">-</option>
               <option v-for="g in grains" :key="g.value" :value="g.value">{{ g.label }}</option>
             </select>
           </div>
           <div class="field">
             <label for="act-author">Diktiert von (Benutzer-ID)</label>
-            <input id="act-author" type="text" inputmode="numeric" v-model="state.form.authorId" />
+            <input id="act-author" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.authorId" />
           </div>
           <div class="field">
             <label for="act-typist">Schreibkraft (Benutzer-ID)</label>
-            <input id="act-typist" type="text" inputmode="numeric" v-model="state.form.typistId" />
+            <input id="act-typist" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.typistId" />
           </div>
         </div>
+        <p id="act-people-hint" class="hint">Leer lassen für alle freigegebenen Personen. Über «Gruppieren nach» finden Sie ihre Benutzer-IDs.</p>
         <fieldset class="field" style="border: 0; padding: 0; min-width: 0">
-          <legend class="visually-hidden">${LABELS.groupBy}</legend>
-          <span>${LABELS.groupBy}</span>
+          <legend>${LABELS.groupBy}</legend>
           <div class="chiprow">
-            <label v-for="g in groups" :key="g.value" class="inline-label">
+            <label v-for="g in groups" :key="g.value" class="inline-label" style="min-height: 48px; min-width: 48px">
               <input type="checkbox" :checked="state.form.groupBy.includes(g.value)" @change="toggleGroup(g.value)" /> {{ g.label }}
             </label>
           </div>
         </fieldset>
         <div class="actions">
-          <button type="submit" class="primary" aria-label="${LABELS.load}">${LABELS.load}</button>
+          <button type="submit" class="primary !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" style="min-height: 48px" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
         </div>
       </form>
       <p v-if="state.status === 'loading'" class="result-count" role="status" style="margin-top: 14px">${LABELS.loading}</p>
@@ -561,41 +572,55 @@ export const ACTIVITY_TEMPLATE = `
       <div v-else-if="state.status === 'denied' || state.status === 'stale' || state.status === 'error'" class="note" role="alert"
            style="background: ${loadError.background}; color: ${loadError.color}; border-color: ${loadError.border}">
         <p>{{ state.message }}</p>
-        <button v-if="state.status !== 'denied'" type="button" class="small" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
+        <button v-if="state.status !== 'denied'" type="button" class="small" style="min-height: 48px" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
       </div>
       <p v-else-if="state.status === 'empty'" class="empty" role="status" style="margin-top: 14px">${LABELS.empty}</p>
+      <p v-else class="result-count" role="status" style="margin-top: 14px">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
       <template v-if="state.view && (state.status === 'ready' || state.status === 'empty')">
         <dl class="metadata" aria-label="${LABELS.provenance}" style="margin-top: 18px">
           <div><dt>${LABELS.timeBasis}</dt><dd>{{ state.view.provenance.timeBasis }}</dd></div>
           <div><dt>${LABELS.zone}</dt><dd>{{ state.view.provenance.zone }}</dd></div>
-          <div><dt>${LABELS.window}</dt><dd>{{ state.view.provenance.window }} {{ state.view.provenance.start }} - {{ state.view.provenance.end }}</dd></div>
+          <div><dt>${LABELS.window}</dt><dd>{{ state.view.provenance.start ? 'Ab ' + formatWhen(state.view.provenance.start) : 'Ohne Startdatum' }} · {{ state.view.provenance.end ? 'bis vor ' + formatWhen(state.view.provenance.end) : 'bis zum Stand des Berichts' }}</dd></div>
           <div><dt>${LABELS.asOf}</dt><dd>{{ formatWhen(state.view.provenance.asOf) }}</dd></div>
           <div><dt>${LABELS.excluded}</dt><dd>{{ state.view.provenance.excluded }}</dd></div>
         </dl>
-        <p v-if="state.view.deletionStatus" class="hint" role="status">Löschungen: {{ state.view.deletionStatus }}</p>
-        <div v-if="state.view.usage" role="status">
-          <p>Erfasste Abrufe des Prüfstatus: {{ state.view.usage.label }}
-            <span v-if="state.view.usage.count != null"> · {{ state.view.usage.count }} Abrufe</span>
-          </p>
-          <p v-if="state.view.usage.start && state.view.usage.end" class="hint">Erfassungszeitraum: {{ formatWhen(state.view.usage.start) }} bis vor {{ formatWhen(state.view.usage.end) }}</p>
+        <p v-if="state.view.deletionStatus" class="hint">Löschungen: {{ state.view.deletionStatus }}. Anzahl: ${LABELS.notCollected}.</p>
+        <div v-else-if="state.view.usage">
+          <p class="hint">Gezählt wird, wie oft der Prüfstatus für die ausgewählten Diktate abgerufen wurde.</p>
+          <div class="table-wrap" style="overflow: auto">
+            <table aria-label="App-Nutzung">
+              <thead><tr><th scope="col">Abrufe</th><th scope="col">Erfassung</th></tr></thead>
+              <tbody><tr><td>{{ state.view.usage.count ?? '${LABELS.notCollected}' }}</td><td>{{ state.view.usage.label }}</td></tr></tbody>
+            </table>
+          </div>
+          <p v-if="state.view.provenance.start && state.view.usage.start && state.view.usage.end" class="hint">Erfassungszeitraum: {{ formatWhen(state.view.usage.start) }} bis vor {{ formatWhen(state.view.usage.end) }}</p>
           <p v-if="state.view.usage.limited" class="hint">Die Aufbewahrungsfrist ist für einen Teil der Daten abgelaufen.</p>
         </div>
-        <div v-if="state.view.rows.length && !state.view.deletionStatus" class="table-wrap">
+        <template v-else-if="state.status === 'ready'">
+        <p class="hint">Auf kleinen Bildschirmen seitlich scrollen, um weitere Spalten zu sehen.</p>
+        <div class="table-wrap focus-visible:outline-2" role="region" aria-label="Ergebnistabelle" tabindex="0" style="overflow: auto">
           <table aria-label="${LABELS.statsTitle}">
             <thead><tr>
               <th v-for="c in state.view.columns" :key="c.key" scope="col">{{ c.label }}</th>
-              <th scope="col">${LABELS.count}</th><th scope="col">${LABELS.total}</th><th scope="col">${LABELS.average}</th>
-              <th scope="col">${LABELS.known}</th><th scope="col">${LABELS.state}</th>
+              <th scope="col">${LABELS.count}</th>
+              <template v-if="!state.view.metricLabels.length">
+                <th scope="col">${LABELS.total}</th><th scope="col">${LABELS.average}</th>
+                <th scope="col">${LABELS.known}</th><th scope="col">${LABELS.state}</th>
+              </template>
               <th v-for="label in state.view.metricLabels" :key="label" scope="col">{{ label }}</th>
             </tr></thead>
             <tbody><tr v-for="r in state.view.rows" :key="r.key">
               <td v-for="(cell, n) in r.cells" :key="n">{{ cell }}</td>
-              <td>{{ r.count }}</td><td>{{ r.total }}</td><td>{{ r.average }}</td><td>{{ r.known }}</td>
-              <td><span class="tag dot" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
+              <td>{{ r.count }}</td>
+              <template v-if="!state.view.metricLabels.length">
+                <td>{{ r.total }}</td><td>{{ r.average }}</td><td>{{ r.known }}</td>
+                <td><span class="tag dot" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
+              </template>
               <td v-for="(metric, index) in r.metrics" :key="index">{{ metric }}</td>
             </tr></tbody>
           </table>
         </div>
+        </template>
       </template>
       <div v-if="state.policy" style="margin-top: 18px" aria-labelledby="act-coverage-title" role="region">
         <h3 id="act-coverage-title">Erfassung im Zeitraum</h3>
@@ -661,6 +686,7 @@ export const ActivityView = {
             loadPolicy,
             savePolicy: (kind) => (historyOnly.value || props.currentUser?.is_admin !== true ? null : ctrl.savePolicy(kind)),
             collectionKinds: COLLECTION_KINDS,
+            filtersChanged: ctrl.filtersChanged,
             toggleGroup: ctrl.toggleGroup,
             choices,
             openHistory: (text) => ctrl.openHistory(choices.resolve(text === undefined ? ctrl.state.dictationInput : text) || ''),
