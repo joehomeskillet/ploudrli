@@ -160,7 +160,12 @@ def _open_output(page, dictation_id):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
-    return page.get_by_test_id('output-view')
+    output = page.get_by_test_id('output-view')
+    close = page.get_by_test_id('session-review-close')
+    expect(output.or_(close)).to_be_visible()
+    if close.is_visible():
+        close.click()
+    return output
 
 
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
@@ -226,6 +231,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
+            page.get_by_test_id('session-review-close').click()
             edit = page.locator(".clinic-lease").get_by_role("button", name="Bearbeiten", exact=True)
             expect(edit).to_be_enabled()
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
@@ -332,6 +338,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert all(session.get(AuditEvent, key).to_dict() == value for key, value in prior_audit.items())
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
+            mount._dismiss_session_review(page)
             _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)

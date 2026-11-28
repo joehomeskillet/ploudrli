@@ -170,6 +170,7 @@ export const TEXT = Object.freeze({
     dictation: 'Diktat',
     close: 'Schliessen',
     closeFailed: 'Schliessen nicht möglich: Die Änderungen konnten nicht gespeichert werden.',
+    closeReleaseFailed: 'Das Ende der Bearbeitung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.',
     toolbar: 'Werkzeugleiste',
     template: 'Vorlage',
     noTemplate: 'Keine Vorlage gewählt',
@@ -337,6 +338,7 @@ export function createCorrectionViewController(options) {
     let disposed = false;
     let opening = null;
     let closing = false;
+    let closed = false;
     const stops = [];
     const audioListeners = [];
     let activeRange = null;
@@ -988,9 +990,12 @@ export function createCorrectionViewController(options) {
 
 
     // --- lifecycle ------------------------------------------------------------
-    const leaseRun = { acquire: editor.acquire, release: editor.release, takeOver: editor.takeOver };
-    const leaseButtons = () => editor.availableLeaseActions().filter((a) =>
-        typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'));
+    const leaseRun = { acquire: editor.acquire, release: () => endSession(false), takeOver: editor.takeOver };
+    const leaseButtons = () => editor.availableLeaseActions()
+        .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
+        .map((a) => a.id === 'release' ? {
+            ...a, label: editor.lease.value.releaseUnconfirmed ? 'Erneut versuchen' : 'Bearbeitung beenden',
+        } : a);
 
     // --- foot pedal, keyboard mode (PAR-OPS-001) -----------------------------
     // Pedal commands bypass correction backstep: hold release already applies its own rewind.
@@ -1028,14 +1033,17 @@ export function createCorrectionViewController(options) {
     }
 
     async function open() {
-        if (v8) await refreshAsrWait();
-        if (disposed) return null;
-        if (opts.openMode === 'correction' && !asrWait.value) {
-            const res = await client.request('/dictations/' + encodeURIComponent(dictationId) + '/leases');
-            if (!disposed && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
+        const waiting = v8 && refreshAsrWait();
+        if (opts.openMode === 'correction') {
+            await waiting;
+            if (disposed) return null;
+            if (!asrWait.value) {
+                const res = await client.request(dictationPath + '/leases');
+                if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
+            }
         }
         // Opening can acquire the write lease while only reading alignment.
-        const res = await load({ readOnlyAlignment: true });
+        const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
         if (!disposed && !res?.ok && opts.openMode === 'correction'
             && editor.lease.value.status === 'held') await editor.release();
         return res;
@@ -1051,15 +1059,53 @@ export function createCorrectionViewController(options) {
         return opening;
     }
 
-    /** Unsaved edits are saved before the page is told to close; a failed save keeps the view open. */
-    async function close() {
-        if (disposed || closing || fileAction.value) return false;
+    /** Save before releasing the lease, then let the optional session review finish before navigating. */
+    async function endSession(navigate) {
+        if (disposed || closing || closed || fileAction.value) return false;
         closing = true;
         try {
             if (opening) await opening;
-            if (disposed || !(await saveBeforeClose())) return false;
-            if (editor.lease.value.status === 'held') await editor.release();
             if (disposed) return false;
+            const reviewOnClose = typeof opts.onSessionEnd === 'function';
+            // A manual save can still be in flight even when the text is clean.
+            if (reviewOnClose && !editor.dirty.value && saver.state.value === 'saving') {
+                await saver.whenSettled();
+                if (disposed) return false;
+                if (!editor.dirty.value && saver.state.value !== 'saved') {
+                    closeMessage.value = TEXT.closeFailed;
+                    return false;
+                }
+            }
+            // A save can settle an older pending operation and leave newer text dirty (reconcile first),
+            // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
+            // A save already in flight (autosave follow-up) is awaited, not counted as a failure or a pass.
+            for (let pass = 0; editor.dirty.value;) {
+                const res = pass > CLOSE_EXTRA_SAVES ? null : await save().catch(() => null);
+                if (disposed) return false;
+                if (res && res.state === 'saving') {
+                    await saver.whenSettled();
+                    if (disposed) return false;
+                    continue;
+                }
+                pass += 1;
+                if (!res || !res.ok) {
+                    closeMessage.value = TEXT.closeFailed;
+                    return false;
+                }
+            }
+            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
+                const result = await editor.release({ confirm: reviewOnClose }).catch(() => null);
+                if (disposed) return false;
+                if ((!navigate || reviewOnClose) && !result?.released) {
+                    closeMessage.value = TEXT.closeReleaseFailed;
+                    return false;
+                }
+                closeMessage.value = '';
+                if (reviewOnClose) await opts.onSessionEnd(navigate);
+                if (disposed) return false;
+            }
+            if (!navigate) return true;
+            closed = true;
             if (typeof opts.onClose === 'function') opts.onClose({ dictationId });
             return true;
         } finally {
@@ -1067,26 +1113,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    async function saveBeforeClose() {
-        // A save can settle an older pending operation and leave newer text dirty (reconcile first),
-        // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
-        // A save already in flight (autosave follow-up) is awaited, not counted as a failure or a pass.
-        for (let pass = 0; editor.dirty.value;) {
-            const res = pass > CLOSE_EXTRA_SAVES ? null : await save();
-            if (disposed) return false;
-            if (res && res.state === 'saving') {
-                await saver.whenSettled();
-                if (disposed) return false;
-                continue;
-            }
-            pass += 1;
-            if (!res || !res.ok) {
-                closeMessage.value = TEXT.closeFailed;
-                return false;
-            }
-        }
-        return true;
-    }
+    const close = () => endSession(true);
 
     /** Stops every timer, listener and request, releases a held lease and clears clinical data held in memory. */
     function dispose() {
@@ -1308,22 +1335,43 @@ export const CorrectionBody = {
     setup(props, ctx) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the correction view');
+        const SessionVocabularyReview = V.defineAsyncComponent(() =>
+            import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
+        const leaseBar = V.ref(null);
+        const sessionReviewOpen = V.ref(false);
+        let finishSessionReview;
+        let stayInEditor = false;
+        function dismissSessionReview() {
+            sessionReviewOpen.value = false;
+            const finish = finishSessionReview;
+            finishSessionReview = null;
+            finish?.();
+            if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
+        }
         const c = createCorrectionViewController({
             client: props.client || undefined,
             dictationId: props.dictationId,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
-            contract: 'v8',
+            contract: 'v8', // the mounted view runs the V8 save contract: lease controller, reconcile first, +-5 s step
             // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             openMode: props.openMode,
+            onSessionEnd: (navigate) => new Promise((resolve) => {
+                stayInEditor = !navigate;
+                finishSessionReview = resolve;
+                sessionReviewOpen.value = true;
+            }),
             recordingId: props.recordingId || undefined,
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
         if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
+        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
+            c.dispose();
+            dismissSessionReview();
+        });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');
             styleEl.id = LOCAL_CSS_ID;
@@ -1337,6 +1385,12 @@ export const CorrectionBody = {
         const doc = s.document;
         const documentMode = V.computed(() => Boolean(doc?.available.value));
         const canEdit = V.computed(() => e.canEdit.value && !c.asrWait.value && !c.documentLoading.value && !c.fileAction.value);
+        const loading = V.computed(() => e.loading.value || c.documentLoading.value);
+        const editorDescription = V.computed(() => {
+            if (canEdit.value) return 'ccv-keys';
+            if (c.asrWait.value) return 'ccv-keys ccv-asr-status';
+            return loading.value ? 'ccv-keys' : 'ccv-keys ccv-readonly';
+        });
         const m = c.modes;
         const finishOptions = V.shallowRef(null);
         const finishWorkflow = createWorkflowActions({ client: c.client, reactive: V.reactive });
@@ -1695,7 +1749,7 @@ export const CorrectionBody = {
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
             await V.nextTick();
-            const field = documentMode.value ? runRoot.value?.querySelector('textarea') : textEl.value;
+            const field = documentMode.value ? runRoot.value?.querySelector('textarea.document-run') : textEl.value;
             field?.focus();
         }
         const fileInput = V.shallowRef(null);
@@ -1741,6 +1795,7 @@ export const CorrectionBody = {
             reviewLoaded: c.reviewLoaded, reviewFocused, reviewSpan, reviewMark, setReviewRef, activateReview, onReviewKeydown,
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
+            leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
@@ -1749,7 +1804,7 @@ export const CorrectionBody = {
             documentMode, doc, setRunRoot, currentRun, selectedNodeIndex, canSeekRun, currentLink, historyState, historyAction,
             FORMATS, formatName, runLabel, insertParagraph, insertManualRun, moveParagraph, documentFeedback, replaceMatches, onRunSelection, onRunInput, onRunPaste, activatePassage,
             text: e.text, canEdit, editAllowed: e.canEdit, dirty: e.dirty, textRevisionId: e.textRevisionId,
-            loading: V.computed(() => e.loading.value || c.documentLoading.value), error: e.error, manual: e.manual,
+            loading, editorDescription, error: e.error, manual: e.manual,
             lease: e.lease, audio: e.audio, audioSynced: e.audioSynced,
             template: e.template, templates: e.templates, templatesError: e.templatesError,
             editorAnnouncement: e.announcement,
@@ -1838,14 +1893,15 @@ export const CorrectionBody = {
     <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
       <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"
-              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || Boolean(fileAction)"
+              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
               @click="startManualWriting">Manuell schreiben</button>
     </div>
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
-    <div class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
+    <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
-      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']" :style="FOCUS" :disabled="b.disabled || Boolean(fileAction)"
+      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
+              :style="[FOCUS, b.id === 'release' && { minHeight: '48px' }]" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
     </div>
 
@@ -2018,7 +2074,7 @@ export const CorrectionBody = {
             <div v-for="(node, nodeIndex) in doc.doc.value.nodes" :key="node.id" :data-node-id="node.id" class="document-paragraph" role="group" :aria-label="'Absatz ' + (nodeIndex + 1)">
               <textarea v-for="(run, runIndex) in node.runs" :key="run.id" class="document-run" :data-run-id="run.id" :rows="Math.min(6, run.text.split('\\n').length)"
                         :data-testid="nodeIndex === 0 && runIndex === 0 ? 'text' : null" :value="run.text" :readonly="!canEdit" :aria-readonly="String(!canEdit)"
-                        :placeholder="!text && canEdit ? TEXT.startTyping : null" :aria-label="runLabel(run, nodeIndex, runIndex)" :aria-describedby="canEdit ? 'ccv-keys' : asrWait ? 'ccv-keys ccv-asr-status' : 'ccv-keys ccv-readonly'"
+                        :placeholder="!text && canEdit ? TEXT.startTyping : null" :aria-label="runLabel(run, nodeIndex, runIndex)" :aria-describedby="editorDescription"
                         :data-playing="highlightOn && run.id === currentLink ? 'true' : null"
                         :style="{ ...FOCUS, fontSize: fontPx + 'px', fontWeight: run.bold ? 'bold' : null, fontStyle: run.italic ? 'italic' : null, textDecoration: run.underline ? 'underline' : null }"
                         @focus="onRunSelection($event, node.id, run.id)" @pointerdown="onRunSelection($event, node.id, run.id)" @select="onRunSelection($event, node.id, run.id)"
@@ -2030,7 +2086,7 @@ export const CorrectionBody = {
             <div class="word-backdrop-content" :style="{ fontSize: fontPx + 'px', transform: 'translateY(' + (-editorScroll) + 'px)' }">{{ text.slice(0, inlineWord.start) }}<mark ref="reviewMark" data-active-word :data-review-span="reviewSpan ? '' : null" :style="reviewSpan ? { background: 'var(--ui-hover)', boxShadow: 'inset 0 -2px 0 var(--brand-accent)' } : null">{{ text.slice(inlineWord.start, inlineWord.end) }}</mark>{{ text.slice(inlineWord.end) }}</div>
           </div>
           <textarea v-if="!documentMode" class="editor" :ref="setTextEl" :style="{ ...FOCUS, fontSize: fontPx + 'px' }" :value="text" :readonly="!canEdit" :aria-readonly="String(!canEdit)"
-                    :aria-label="TEXT.text" :aria-describedby="canEdit ? 'ccv-keys' : asrWait ? 'ccv-keys ccv-asr-status' : 'ccv-keys ccv-readonly'" data-testid="text"
+                    :aria-label="TEXT.text" :aria-describedby="editorDescription" data-testid="text"
                     @scroll.passive="editorScroll = $event.target.scrollTop" @input="onTextInput($event)" @keydown="onTextKeydown($event)" @select="followOn = false; c.onSelect($event)"
                     @keyup="c.onSelect($event)" @mouseup="c.onSelect($event)"></textarea>
         </div>
@@ -2190,16 +2246,18 @@ export const CorrectionBody = {
     </div>
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
+  <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
+      @close="dismissSessionReview" />
 </section>`,
 };
 
-/** Registered view. Re-keying the body on `dictationId` disposes all children of the previous dictation. */
+/** Re-key the editor when the account, dictation or open mode changes. */
 export const CorrectionView = {
     name: 'ClinicCorrectionView',
     components: { CorrectionBody },
     props: BODY_PROPS,
     emits: ['close'],
-    template: `<CorrectionBody :key="dictationId" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+    template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
