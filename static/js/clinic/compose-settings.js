@@ -378,13 +378,13 @@ export function createConsentComponent(Vue, client, props = {}) {
 
 // Class bundles for the V8 look. The app's utility reset (preflight) wins over the element rules of clinic-v8.css, so headings
 // get their sizes here; the buttons of the unowned preferences child are skinned from outside.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
+const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
     + '[&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]';
-const DANGER = 'danger max-[760px]:min-h-11 [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
+const DANGER = 'danger [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
 const NOTE_BURGUNDY = 'note burgundy [.dark_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
 const NOTE_WARNING = 'note warning [.dark_&]:!bg-[var(--v8-s2)] [.dark_&]:!border-[color:var(--line)] [.dark_&]:!text-[color:var(--v8-text)] '
     + '[[data-theme=dark]_&]:!bg-[var(--v8-s2)] [[data-theme=dark]_&]:!border-[color:var(--line)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
-const PRIMARY = 'primary max-[760px]:min-h-11 !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold !px-[13px] hover:!bg-[var(--brand2)]';
+const PRIMARY = 'primary !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold !px-[13px] hover:!bg-[var(--brand2)]';
 const CHILD_BUTTONS = '[&_.btn]:!min-h-12 [&_.btn]:rounded-lg [&_.btn]:border [&_.btn]:border-[color:var(--line)] [&_.btn]:bg-[var(--surface)] [&_.btn]:px-[13px] [&_.btn]:text-[13px] [&_.btn]:font-semibold [&_.btn]:text-[color:var(--v8-text)] [&_.btn:disabled]:opacity-50 '
     + '[&_button[type=submit]]:!bg-[var(--ink)] [&_button[type=submit]]:!border-[color:var(--ink)] [&_button[type=submit]]:!text-[color:var(--v8-on-ink,var(--ui-surface))]';
 const CHOICES = '[&_legend]:mb-2 [&_legend]:text-[12px] [&_legend]:font-bold [&_fieldset]:m-0 [&_fieldset]:mb-4 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0 '
@@ -419,14 +419,12 @@ const PEDAL_TEMPLATE = `
   </div>
   <p v-if="!rows().length" class="hint mt-3" role="status" data-testid="clinic-settings-pedal-empty">{{ labels.empty }}</p>
   <div v-else class="table-wrap mt-4">
-    <table class="max-[760px]:block" :aria-label="labels.title">
-      <thead class="max-[760px]:sr-only"><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th><th scope="col"><span class="sr-only">{{ labels.remove }}</span></th></tr></thead>
-      <tbody class="max-[760px]:block">
-        <tr v-for="r in rows()" :key="r.code" :data-code="r.code"
-            class="max-[760px]:grid max-[760px]:gap-2 max-[760px]:p-3 max-[760px]:border-b max-[760px]:border-[color:var(--line)] max-[760px]:last:border-0 max-[760px]:[&_td]:p-0 max-[760px]:[&_td]:border-0">
-          <td><span class="hidden max-[760px]:inline">{{ labels.key }} </span><kbd class="tag neutral">{{ r.code }}</kbd></td>
+    <table :aria-label="labels.title">
+      <thead><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th><th scope="col"><span class="sr-only">{{ labels.remove }}</span></th></tr></thead>
+      <tbody>
+        <tr v-for="r in rows()" :key="r.code" :data-code="r.code">
+          <td><kbd class="tag neutral">{{ r.code }}</kbd></td>
           <td>
-            <span class="hidden max-[760px]:block">{{ labels.action }}</span>
             <select class="w-full min-w-0 !pl-3 !pr-8 !text-[13px]" style="border-color: var(--v8-input-line)"
                     :value="r.action" :aria-label="labels.action + ' ' + r.code" @change="setAction(r.code, $event.target.value)">
               <option v-for="a in actions" :key="a" :value="a">{{ labels.actions[a] }}</option>
@@ -471,7 +469,7 @@ function createHandmicSettingsComponent(Vue, hid) {
   <h2 id="clinic-settings-handmic-title">Handmikrofon (WebHID)</h2>
   <p class="hint mb-3">Für unterstützte Geräte im HID-Modus. Alternativ den Tastaturmodus des Geräts verwenden.</p>
   <div class="actions">
-    <button v-if="available" type="button" class="max-[760px]:min-h-11"
+    <button v-if="available" type="button"
             :disabled="state.status === 'pairing' || state.status === 'connected'" @click="pair">Handmikrofon koppeln</button>
   </div>
   <div class="mt-3" role="status">
@@ -499,7 +497,7 @@ const CONSENT_TEMPLATE = `
   </div>
   <p class="hint mb-2">{{ labels.optIn }}</p>
   <dl class="keyvalues">
-    <div class="max-[760px]:!grid-cols-1 max-[760px]:!gap-1"><dt>{{ view.statement.label }}</dt><dd data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd></div>
+    <div><dt>{{ view.statement.label }}</dt><dd data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd></div>
     <div><dt>{{ labels.embeddings }}</dt><dd data-testid="clinic-settings-consent-count">{{ view.embeddingCount }}</dd></div>
   </dl>
   <ul v-if="view.history.length" role="list" class="hint mt-3" :aria-label="labels.history">

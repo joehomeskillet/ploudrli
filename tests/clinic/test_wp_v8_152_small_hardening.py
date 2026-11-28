@@ -204,6 +204,7 @@ def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, 
             status = page.get_by_test_id("filter-status")
             expect(status.locator('option[value="neu_angelegt"]')).to_have_count(1)
             expect(status.locator('option[value="zu_archivieren"]')).to_have_count(0)
+            page.locator("[data-user-menu-toggle]").first.click()
             page.get_by_test_id("nav-clinic-offline").click()
             offline = page.locator(".clinic-offline")
             expect(offline.get_by_test_id("notice")).to_contain_text("nicht freigegeben")

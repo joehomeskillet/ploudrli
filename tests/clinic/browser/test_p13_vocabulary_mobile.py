@@ -23,7 +23,7 @@ def vocabulary_base(tmp_path_factory):
         yield base
 
 
-@pytest.mark.parametrize('width,height', [(390, 844), (1440, 900)])
+@pytest.mark.parametrize('width,height', [(1440, 900)])
 def test_p13_compact_filters_and_accessible_scope_feedback(browser, vocabulary_base, width, height):
     state = support.login(browser, vocabulary_base, support.ROLES['admin'])
     context = browser.new_context(storage_state=state, viewport={'width': width, 'height': height})
