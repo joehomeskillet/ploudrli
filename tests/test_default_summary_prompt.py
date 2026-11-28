@@ -31,11 +31,16 @@ def test_fresh_install_seeds_the_constant():
     from src.app import app
     from src.models import SystemSetting
 
+    # SA-24: the shipped default is the German clinic prompt unconditionally;
+    # the Speakr constant stays only as the stock value it replaces.
+    from src.clinic.prompts import CLINIC_DEFAULT_SUMMARY_PROMPT, shipped_summary_prompt
+
+    assert shipped_summary_prompt() == CLINIC_DEFAULT_SUMMARY_PROMPT
     with app.app_context():
         seeded = SystemSetting.get_setting('admin_default_summary_prompt', None)
-        assert seeded == DEFAULT_SUMMARY_PROMPT, (
+        assert seeded == CLINIC_DEFAULT_SUMMARY_PROMPT, (
             "the seeded admin_default_summary_prompt drifted from "
-            "src.config.prompts.DEFAULT_SUMMARY_PROMPT"
+            "src.clinic.prompts.CLINIC_DEFAULT_SUMMARY_PROMPT"
         )
 
 
