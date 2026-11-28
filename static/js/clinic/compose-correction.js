@@ -603,9 +603,10 @@ export function createCorrectionViewController(options) {
         closeMessage.value = '';
         if (documentLoading.value) return { ok: false, code: 'loading' };
         documentLoading.value = Boolean(doc);
+        const { discard, readOnlyAlignment } = loadOptions ?? {};
         let res;
         try {
-            res = await editor.load(loadOptions);
+            res = await editor.load({ discard });
             if (disposed || !res?.ok) return res;
             knownRevision = editor.textRevisionId.value;
             if (doc) {
@@ -622,7 +623,8 @@ export function createCorrectionViewController(options) {
         }
         ready.value = true;
         loadGeneration.value += 1;
-        await Promise.all([alignment.refresh(), doc ? null : saver.loadResume(), modes.load(), loadReview()]);
+        await Promise.all([alignment.refresh({ readOnly: readOnlyAlignment }),
+            doc ? null : saver.loadResume(), modes.load(), loadReview()]);
         return res;
     }
 
@@ -642,7 +644,7 @@ export function createCorrectionViewController(options) {
 
     async function skipAsr() {
         const wait = asrWait.value;
-        if (disposed || asrSkipBusy.value || wait?.can_start_manual !== true || !wait.etag) return false;
+        if (disposed || asrSkipBusy.value || fileAction.value || wait?.can_start_manual !== true || !wait.etag) return false;
         clearTimeout(waitTimer);
         waitGeneration += 1;
         pendingSkip ||= { ifMatch: wait.etag, idempotencyKey: globalThis.crypto.randomUUID() };
@@ -711,7 +713,7 @@ export function createCorrectionViewController(options) {
     }
 
     async function withFileAction(action, work) {
-        if (disposed || closing || !ready.value || fileAction.value || editor.loading.value || documentLoading.value
+        if (disposed || closing || !ready.value || fileAction.value || asrSkipBusy.value || editor.loading.value || documentLoading.value
             || saver.state.value === 'saving') return false;
         fileAction.value = action;
         fileError.value = false;
@@ -756,7 +758,7 @@ export function createCorrectionViewController(options) {
     }
 
     function openSession(file) {
-        if (!file || !editor.canEdit.value) return false;
+        if (!file || asrWait.value || !editor.canEdit.value) return false;
         const format = /\.(sdict|rtf|txt)$/i.exec(file.name)?.[1].toLowerCase();
         return withFileAction('open', async () => {
             if (!format) throw new Error('Wählen Sie eine Datei mit der Endung .sdict, .rtf oder .txt.');
@@ -767,7 +769,7 @@ export function createCorrectionViewController(options) {
             }
             const version = await sessionVersion();
             if (disposed) return '';
-            if (!editor.canEdit.value) throw new Error('Das Diktat kann gerade nicht bearbeitet werden.');
+            if (asrWait.value || !editor.canEdit.value) throw new Error('Das Diktat kann gerade nicht bearbeitet werden.');
             const res = await client.request(bundlePath + '/import?format=' + format, {
                 method: 'POST', rawBody: file, ifMatch: '"' + version + '"', idempotencyKey: globalThis.crypto.randomUUID(),
             });
@@ -1040,7 +1042,8 @@ export function createCorrectionViewController(options) {
                 if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
             }
         }
-        const [res] = await Promise.all([load(), waiting]);
+        // Opening can acquire the write lease while only reading alignment.
+        const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
         if (!disposed && !res?.ok && opts.openMode === 'correction'
             && editor.lease.value.status === 'held') await editor.release();
         return res;
@@ -1351,7 +1354,9 @@ export const CorrectionBody = {
             currentUser: props.currentUser,
             vue: props.vue || undefined,
             contract: 'v8', // the mounted view runs the V8 save contract: lease controller, reconcile first, +-5 s step
-            document: props.openMode !== 'player',
+            // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
+            // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
+            document: false,
             openMode: props.openMode,
             onSessionEnd: (navigate) => new Promise((resolve) => {
                 stayInEditor = !navigate;
@@ -1888,7 +1893,7 @@ export const CorrectionBody = {
     <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
       <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"
-              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen"
+              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
               @click="startManualWriting">Manuell schreiben</button>
     </div>
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
@@ -1905,7 +1910,7 @@ export const CorrectionBody = {
         <summary :style="FOCUS">Diktatdateien</summary>
         <div class="session-file-actions" role="group" aria-label="Diktatdateien speichern oder öffnen">
           <button v-for="format in SESSION_FORMATS" :key="format.id" type="button" class="button" :style="FOCUS"
-                  :disabled="loading || Boolean(fileAction) || saveState === 'saving'" :data-session-format="format.id"
+                  :disabled="loading || Boolean(fileAction) || asrSkipBusy || saveState === 'saving'" :data-session-format="format.id"
                   :aria-describedby="format.id === 'txt' ? 'ccv-session-hint' : null"
                   @click="c.saveSession(format.id)">{{ format.label }} speichern</button>
           <button type="button" class="button" :style="FOCUS" :disabled="!canEdit || saveState === 'saving'"
@@ -1913,7 +1918,7 @@ export const CorrectionBody = {
           <input ref="fileInput" type="file" accept=".sdict,.rtf,.txt" hidden data-testid="session-file-input" @change="onSessionFile">
         </div>
         <p id="ccv-session-hint" class="template-meta">Diktatdatei: Text und Ton, hier wieder zu öffnen. TXT: nur Text, ohne Ton und Wortmarkierung beim Abspielen.</p>
-        <p v-if="!canEdit && !fileAction" class="template-meta">Wählen Sie zuerst «Bearbeiten», um eine Datei zu laden.</p>
+        <p v-if="!canEdit && !fileAction && !asrWait" class="template-meta">Wählen Sie zuerst «Bearbeiten», um eine Datei zu laden.</p>
       </details>
       <p role="status" :class="{ note: fileMessage }" :style="fileError ? box('error') : {}" data-testid="session-file-status">{{ fileMessage }}</p>
       <div class="player-dock" ref="playerDock">
@@ -2189,7 +2194,7 @@ export const CorrectionBody = {
     </section>
     <section class="panel">
       <CorrectionWaveform :key="'w' + loadGeneration + '-' + revisionGeneration + audio.revisionId" :editor="c.editor" :alignment="revisionAlignment" :client="c.client"
-                          :dictation-id="dictationId" :recording-id="c.peaksKey()" :fetch-fn="c.peaksFetch" :play-range="c.playRange" :vue="c.vue" />
+                          :dictation-id="dictationId" :recording-id="c.peaksKey()" :audio="audioEl" :seek="c.seek" :fetch-fn="c.peaksFetch" :play-range="c.playRange" :vue="c.vue" />
     </section>
 
   </div>
