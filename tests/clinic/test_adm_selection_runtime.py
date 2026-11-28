@@ -23,6 +23,7 @@ import json, sys
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import User
+from tests.clinic.clinic_support import browser_session
 from src.clinic import identity, pools
 
 PHASE = sys.argv[1]
@@ -32,8 +33,8 @@ out = {}
 def login(uid):
     c = app.test_client()
     with c.session_transaction() as s:
-        s["_user_id"] = str(uid); s["_fresh"] = True
-        s["clinic_provider"] = "local"; s["clinic_security_version"] = 0
+        s.update(browser_session(uid))
+        s["_fresh"] = True
     return c, {"X-CSRF-Token": c.get("/api/csrf-token").json["csrf_token"]}
 
 def get(c):

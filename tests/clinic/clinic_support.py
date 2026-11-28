@@ -13,7 +13,7 @@ SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
 def browser_session(user_id):
     """Seed the authenticated session for a synthetic user in a route test."""
     with app.app_context():
-        state = {'_user_id': db.session.get(User, user_id).get_id()}
+        state = {'_user_id': db.session.get(User, user_id).get_id(), '_fresh': True}
         if clinic_mode_enabled():
             policy = db.session.get(ClinicAccountPolicy, user_id)
             if policy is None:

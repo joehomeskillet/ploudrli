@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
+from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import dictation_upload
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
@@ -84,7 +85,7 @@ def _post(uid, content, filename, **fields):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as session:
-        session['_user_id'] = str(uid)
+        session.update(browser_session(uid))
         session['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=0.25), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None), \

@@ -527,6 +527,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicViewMount = ref(null);
             // The tab view a correction was opened from; closing returns there.
             const clinicOrigin = ref('clinic-recordings');
+            const restoreCorrectionOrigin = (state) => ['clinic-worklist', 'clinic-live'].includes(state.origin)
+                ? state.origin : 'clinic-recordings';
             // Set when the correction is left towards another view (tab, menu link, browser back).
             let clinicPendingView = null;
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || currentView.value in CLINIC_DICTATION_HASH ? clinicOrigin.value : currentView.value));
@@ -618,7 +620,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const view = Object.keys(CLINIC_DICTATION_HASH).find((v) => CLINIC_DICTATION_HASH[v] === window.location.hash);
                 if (!view || state.dictationId === undefined || state.dictationId === null) return null;
                 clinicDictationId.value = String(state.dictationId);
-                clinicOrigin.value = state.origin === 'clinic-worklist' ? 'clinic-worklist' : 'clinic-recordings';
+                clinicOrigin.value = restoreCorrectionOrigin(state);
                 return view;
             };
             if (clinicWorklist) {
@@ -657,7 +659,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     }
                     if (reopen) {
                         clinicCorrectionId.value = String(state.dictationId);
-                        clinicOrigin.value = state.origin === 'clinic-worklist' ? 'clinic-worklist' : 'clinic-recordings';
+                        clinicOrigin.value = restoreCorrectionOrigin(state);
                         clinicOpenMode.value = state.openMode === 'player' ? 'player' : 'correction';
                     }
                     currentView.value = target;
@@ -3199,6 +3201,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.history.replaceState(window.history.state, '', url);
                 clinicLiveId.value = id;
             };
+            const openClinicLiveCorrection = (id) => {
+                if (currentView.value !== 'clinic-live' || id !== clinicLiveId.value) return;
+                clinicOrigin.value = 'clinic-live';
+                clinicOpenedRows.delete(id);
+                clinicOpenMode.value = 'correction';
+                clinicCorrectionId.value = id;
+                currentView.value = 'clinic-correction';
+            };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
                 dictationId: payload && payload.dictationId,
@@ -5516,7 +5526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
-                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,
+                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps

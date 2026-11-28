@@ -92,6 +92,38 @@ def test_disabling_an_account_ends_its_browser_session():
         assert '_user_id' not in state
 
 
+@pytest.mark.parametrize('method,path,headers,status', [
+    ('GET', '/account', {'Accept': 'text/html'}, 302),
+    ('GET', '/api/recordings', {}, 403),
+    ('GET', '/recordings', {'Accept': 'text/html'}, 403),
+    ('GET', '/account', {'Accept': 'application/json'}, 403),
+    ('GET', '/account', {'X-Requested-With': 'XMLHttpRequest'}, 403),
+    ('GET', '/account', {'Accept': '*/*'}, 403),
+    ('POST', '/change_password', {'Accept': 'text/html'}, 403),
+])
+def test_only_explicit_password_change_flag_blocks_valid_session(method, path, headers, status):
+    uid = user(password_hash=identity.hash_password(PASSWORD))
+    client = app.test_client()
+    assert login(client).status_code == 302
+    assert client.get(path if method == 'GET' else '/account', headers=headers).status_code == 200
+    with app.app_context():
+        db.session.get(identity.ClinicAccountPolicy, uid).must_change_password = True
+        db.session.commit()
+
+    response = client.open(path, method=method, headers=headers)
+    assert response.status_code == status
+    if status == 302:
+        assert response.location == '/login'
+        assert 'Bitte melde dich erneut an.' in client.get(response.location).get_data(as_text=True)
+    elif path in ('/api/recordings', '/recordings') or headers.get('Accept') == 'application/json' or 'X-Requested-With' in headers:
+        assert response.json['code'] == 'password_change_required'
+    else:
+        assert not response.is_json
+        assert response.location is None
+    with client.session_transaction() as state:
+        assert '_user_id' not in state
+
+
 @pytest.mark.parametrize('field,value', [
     ('clinic_provider', None), ('clinic_security_version', None),
     ('clinic_provider', 'unknown'), ('clinic_security_version', -1),

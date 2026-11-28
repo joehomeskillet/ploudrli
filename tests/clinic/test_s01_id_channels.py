@@ -7,8 +7,10 @@ that reads a recording id from a new key fails here until the guard covers it.
 """
 
 import pytest
+from flask import session
 from flask_login import login_user
 
+from clinic_support import browser_session
 from handler_keys import request_keys
 from test_s01_routes import _url
 from src.app import app, db
@@ -42,6 +44,7 @@ def _run(user_id, method, url, **request_args):
     """Run the guard as the user, without running the handler."""
     with app.test_request_context(url, method=method, **request_args):
         login_user(db.session.get(User, user_id))
+        session.update(browser_session(user_id))
         return clinic_guard()
 
 

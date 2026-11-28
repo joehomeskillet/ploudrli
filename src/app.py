@@ -1059,16 +1059,11 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
-    if request.path.startswith('/api/') or presented_token or clinic_json:
+    if request.path.startswith('/api/') or presented_token or (_clinic_mode_enabled() and _clinic_errors.wants_json()):
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
-
-    if getattr(g, 'clinic_session_expired', False):
-        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
-        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).

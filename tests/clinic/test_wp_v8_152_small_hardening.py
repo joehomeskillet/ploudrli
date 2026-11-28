@@ -44,6 +44,7 @@ def _run(tmp_path, check, *, clinic=True):
 def _scene(tmp):
     from src.app import app, db
     from src.clinic import audio_revisions, workflow
+    from tests.clinic.clinic_support import browser_session
     from src.clinic.models import ClinicDictation, ClinicOriginal
     from src.clinic.pools import ClinicAuthorPool
     from src.init_db import initialize_database
@@ -90,7 +91,8 @@ def _scene(tmp):
         for user in (owner, stranger):
             client = app.test_client()
             with client.session_transaction() as session:
-                session.update(_user_id=user.get_id(), _fresh=True)
+                session.update(browser_session(user.id))
+                session['_fresh'] = True
             clients.append(client)
     return (*clients, *ids)
 

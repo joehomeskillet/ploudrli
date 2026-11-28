@@ -138,13 +138,15 @@ import sys
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import User
+from tests.clinic.clinic_support import browser_session
 with app.app_context():
     initialize_database(app)
     u = User(username="r213", email="r213@local.test", password="x", is_admin=False)
     db.session.add(u); db.session.commit(); uid = u.id
 c = app.test_client()
 with c.session_transaction() as s:
-    s["_user_id"] = str(uid); s["_fresh"] = True
+    s.update(browser_session(uid))
+    s["_fresh"] = True
 sys.stdout.write("BODY:" + c.get("/").get_data(as_text=True))
 '''
 
@@ -375,6 +377,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         # An authorized Schreibplatz open acquires the lease before loading the document.
         expect(editor.locator('[data-action=release]')).to_be_visible()
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()
         expect(text).to_have_value('')
         status = editor.get_by_test_id('session-file-status')
