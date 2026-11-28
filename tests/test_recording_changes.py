@@ -26,7 +26,7 @@ from src.app import app, db
 from src.models import (APIToken, Recording, RecordingTag, RecordingTombstone,
                         Speaker, SystemSetting, Tag, User)
 from src.services import recording_changes as rc
-from src.utils.token_auth import hash_token
+from src.utils.token_auth import find_api_token, hash_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 PAST = datetime(2020, 1, 1, 12, 0, 0)
@@ -54,8 +54,7 @@ def world():
         tag = Tag(name=f"t-{s}", user_id=me.id)
         db.session.add_all([rec, tag])
         db.session.commit()
-        plain = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add(APIToken(user_id=me.id, token_hash=hash_token(plain), name="chg"))
+        plain = _add_token(me.id)
         db.session.commit()
         ids = dict(me=me.id, other=other.id, rec=rec.id, tag=tag.id, token=plain)
     yield ids
@@ -94,6 +93,13 @@ def _session(uid):
 
 def _api(world):
     return {"Authorization": f"Bearer {world['token']}"}
+
+
+def _add_token(uid, scopes=None):
+    plain = f"tok-{secrets.token_urlsafe(16)}"
+    db.session.add(APIToken(user_id=uid, token_hash=hash_token(plain), name="chg",
+                            scopes=json.dumps(scopes) if scopes else None))
+    return plain
 
 
 # ------------------------------------------------------------ updated_at
@@ -187,15 +193,48 @@ def test_no_bulk_update_bypasses_the_listener():
 
 # ------------------------------------------------------------ feed
 
-def _feed(c, world, **params):
-    q = "&".join(f"{k}={v}" for k, v in params.items())
-    return c.get(f"/api/v1/recordings/changes?{q}", headers=_api(world))
+def _feed(c, *, headers=None, **params):
+    return c.get("/api/v1/recordings/changes", query_string=params, headers=headers)
 
 
 @pytest.fixture
 def no_settle():
     with patch.object(rc, "SETTLE_SECONDS", 0):
         yield
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["anonymous", "stale-session"])
+def test_feed_requires_a_valid_browser_session(world, stale):
+    c = _session(f"{world['me']}:1") if stale else _Client(app)
+    response = _feed(c, cursor="garbage!")
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "authentication_required"
+    assert "changes" not in response.get_json()
+
+
+@pytest.mark.parametrize("transport,scopes", [
+    ("Authorization", None), ("Authorization", ["read"]),
+    ("X-API-Token", None), ("API-Token", None), ("query", None),
+])
+@pytest.mark.parametrize("clinic_mode", ["0", "1"], ids=["guard-off", "guard-on"])
+def test_feed_ignores_personal_token_credentials(world, transport, scopes, clinic_mode, monkeypatch):
+    monkeypatch.setenv("CLINIC_MODE", clinic_mode)
+    plain = world["token"]
+    if scopes:
+        with app.app_context():
+            plain = _add_token(world["me"], scopes)
+            db.session.commit()
+    with patch("src.utils.token_auth.find_api_token", wraps=find_api_token) as lookup:
+        if transport == "query":
+            response = _feed(_Client(app), token=plain)
+        else:
+            value = f"Bearer {plain}" if transport == "Authorization" else plain
+            response = _feed(_Client(app), headers={transport: value})
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "authentication_required"
+    assert "changes" not in response.get_json()
+    assert "Deprecation" not in response.headers
+    lookup.assert_not_called()
 
 
 def test_the_feed_returns_each_change_once(world, no_settle):
@@ -205,33 +244,33 @@ def test_the_feed_returns_each_change_once(world, no_settle):
         db.session.add(second)
         db.session.commit()
         second_id = second.id
-    c = app.test_client()
-    first = _feed(c, world).get_json()
+    c = _session(world["me"])
+    first = _feed(c).get_json()
     assert [ch["recording"]["id"] for ch in first["changes"]] == [world["rec"], second_id]
     assert first["has_more"] is False and first["changes"][0]["recording"]["updated_at"].endswith("Z")
 
-    idle = _feed(c, world, cursor=first["next_cursor"]).get_json()
+    idle = _feed(c, cursor=first["next_cursor"]).get_json()
     assert idle["changes"] == [] and idle["next_cursor"]
 
     c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Edited"}, headers=_api(world))
-    edited = _feed(c, world, cursor=idle["next_cursor"]).get_json()
+    edited = _feed(c, cursor=idle["next_cursor"]).get_json()
     assert [(ch["type"], ch["recording"]["title"]) for ch in edited["changes"]] == [("upsert", "Edited")]
 
     with patch("src.services.storage.get_storage_service"):
         assert c.delete(f"/api/v1/recordings/{second_id}", headers=_api(world)).status_code == 200
-    gone = _feed(c, world, cursor=edited["next_cursor"]).get_json()
+    gone = _feed(c, cursor=edited["next_cursor"]).get_json()
     assert gone["changes"] == [{"type": "delete", "id": second_id, "deleted_at": gone["changes"][0]["deleted_at"],
                                 "reason": "deleted"}]
 
 
 def test_retention_deletes_are_marked(world, no_settle):
-    c = app.test_client()
-    start = _feed(c, world).get_json()["next_cursor"]
+    c = _session(world["me"])
+    start = _feed(c).get_json()["next_cursor"]
     from src.services.recording_deletion import delete_recording_completely
     with app.app_context(), patch("src.services.storage.get_storage_service"):
         delete_recording_completely(db.session.get(Recording, world["rec"]), storage=type("S", (), {"delete": lambda *a, **k: None})(),
                                     reason="retention")
-    changes = _feed(c, world, cursor=start).get_json()["changes"]
+    changes = _feed(c, cursor=start).get_json()["changes"]
     assert [(ch["type"], ch["reason"]) for ch in changes] == [("delete", "retention")]
 
 
@@ -243,10 +282,10 @@ def test_paging_visits_every_change_once(world, no_settle):
             db.session.add(r)
             db.session.commit()
             made.append(r.id)
-    c = app.test_client()
+    c = _session(world["me"])
     cursor, seen = None, []
     for step in range(10):
-        page = _feed(c, world, limit=1, **({"cursor": cursor} if cursor else {})).get_json()
+        page = _feed(c, limit=1, **({"cursor": cursor} if cursor else {})).get_json()
         if step == 0:   # a delete during the full pass is reported
             with app.app_context():
                 db.session.delete(db.session.get(Recording, made[1]))
@@ -261,28 +300,28 @@ def test_paging_visits_every_change_once(world, no_settle):
 
 
 def test_a_change_inside_the_settle_window_waits(world):
-    c = app.test_client()
-    first = _feed(c, world)
+    c = _session(world["me"])
+    first = _feed(c)
     assert first.status_code == 200, first.get_json()
     cursor = first.get_json()["next_cursor"]
     c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Fresh"}, headers=_api(world))
-    waiting = _feed(c, world, cursor=cursor)
+    waiting = _feed(c, cursor=cursor)
     assert waiting.status_code == 200, waiting.get_json()
     assert waiting.get_json()["changes"] == []
     with patch.object(rc, "SETTLE_SECONDS", 0):
-        later = _feed(c, world, cursor=cursor).get_json()["changes"]
+        later = _feed(c, cursor=cursor).get_json()["changes"]
     assert [ch["recording"]["title"] for ch in later] == ["Fresh"]
 
 
 def test_bad_and_expired_cursors(world, no_settle):
-    c = app.test_client()
-    assert _feed(c, world, cursor="garbage!").status_code == 400
+    c = _session(world["me"])
+    assert _feed(c, cursor="garbage!").status_code == 400
     old = rc.encode_cursor(datetime.utcnow() - timedelta(days=400), 1, 1)
     with app.app_context():
         before = SystemSetting.get_setting(rc.PRUNED_BEFORE_KEY)
         SystemSetting.set_setting(rc.PRUNED_BEFORE_KEY, rc.iso_z(datetime.utcnow() - timedelta(days=90)))
     try:
-        resp = _feed(c, world, cursor=old)
+        resp = _feed(c, cursor=old)
         assert resp.status_code == 410 and resp.get_json()["code"] == "cursor_expired"
     finally:
         with app.app_context():
@@ -293,18 +332,32 @@ def test_bad_and_expired_cursors(world, no_settle):
                 SystemSetting.set_setting(rc.PRUNED_BEFORE_KEY, before)
 
 
-def test_another_users_changes_never_appear(world, no_settle):
-    c = app.test_client()
-    cursor = _feed(c, world).get_json()["next_cursor"]
+def test_another_users_changes_never_appear(world, no_settle, monkeypatch):
+    monkeypatch.setenv("CLINIC_MODE", "1")
+    c = _session(world["me"])
+    other = _session(world["other"])
+    cursor = _feed(other).get_json()["next_cursor"]
     with app.app_context():
+        foreign_token = _add_token(world["other"])
+        mine = db.session.get(Recording, world["rec"])
+        mine.title = "Mine"
         r = Recording(user_id=world["other"], title="Theirs", status="COMPLETED", original_filename="t.wav")
         db.session.add(r)
         db.session.commit()
         theirs = r.id
-        db.session.delete(r)
+    headers = {"Authorization": f"Bearer {foreign_token}"}
+    with patch("src.utils.token_auth.find_api_token", wraps=find_api_token) as lookup:
+        changes = _feed(c, cursor=cursor, headers=headers).get_json()["changes"]
+    lookup.assert_not_called()
+    assert [(ch["type"], ch["recording"]["id"]) for ch in changes] == [("upsert", world["rec"])]
+    assert [ch["recording"]["id"] for ch in _feed(other, cursor=cursor).get_json()["changes"]] == [theirs]
+
+    with app.app_context():
+        db.session.delete(db.session.get(Recording, theirs))
         db.session.commit()
-    ids = [ch.get("id") or ch["recording"]["id"] for ch in _feed(c, world, cursor=cursor).get_json()["changes"]]
+    ids = [ch.get("id") or ch["recording"]["id"] for ch in _feed(c, cursor=cursor, headers=headers).get_json()["changes"]]
     assert theirs not in ids
+    assert [(ch["type"], ch["id"]) for ch in _feed(other, cursor=cursor).get_json()["changes"]] == [("delete", theirs)]
 
 
 def test_a_deleted_recording_writes_a_tombstone_for_its_owner_only(world):

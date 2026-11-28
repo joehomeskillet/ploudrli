@@ -88,6 +88,8 @@ def test_recorder_can_retry_and_opens_no_upload_modal(app_base):
             expect(view.get_by_test_id("submit-draft")).to_be_enabled()
             view.get_by_test_id("submit-draft").click()
             expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
+            expect(view.get_by_role("button", name="Diktat öffnen")).to_be_visible()
+            support.capture_recorder_only(page, "desktop-recorder-sent-1280x720-light")
             assert page.url.endswith("/#/neu")
             assert page.evaluate("window.stockUploadUsed") is False
             assert posts == [app_base + "/upload"] * 2
@@ -107,7 +109,10 @@ def test_recorder_can_retry_and_opens_no_upload_modal(app_base):
             assert private["recording_type"] == "notiz"
             expect(view.get_by_test_id("status")).to_have_text("Aufnahme gespeichert.")
             view.get_by_test_id("open-created").click()
-            page.get_by_role("button", name="In den Papierkorb").click()
+            trash_url = app_base + f"/api/clinic/v1/recordings/{private['dictation_id']}/trash"
+            with page.expect_response(trash_url) as trashed:
+                page.get_by_role("button", name="In den Papierkorb").click()
+            assert trashed.value.ok, trashed.value.text()
             page.get_by_test_id("nav-recordings").click()
             row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
             expect(row).to_have_count(0)
