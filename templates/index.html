@@ -273,12 +273,12 @@
                 </div>
                 {% macro dictation_chrome(back_id, close) -%}
                 <div class="dictation-chrome v8-chrome">
-                    <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
+                    <button type="button" class="button" {% if back_id == 'clinic-dictation-back' %}style="min-height:48px"{% endif %} data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
+                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicDetailsOverEditor ? 'Zurück zum Editor' : clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
                     </button>
                     <nav aria-label="Diktat" data-testid="clinic-dictation-nav" class="record-tabs">
-                        <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="'clinic-dictation-link-' + link.view.replace('clinic-', '')"
+                        <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="{{ 'clinicCorrectionVisible && ' if back_id == 'clinic-correction-back' else '' }}('clinic-dictation-link-' + link.view.replace('clinic-', ''))"
                                 :class="{ active: currentView === link.view }" :aria-current="currentView === link.view ? 'page' : null"
                                 @click="openClinicDictationView(link.view)" v-text="link.label"></button>
                     </nav>
@@ -323,7 +323,8 @@
                      class="flex-1 overflow-y-auto content">
                     {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView') }}
                     <clinic-detail-view v-if="currentView === 'clinic-detail'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
-                                        :origin="clinicOrigin" @back="closeClinicDictationView" @open-editor="openClinicEditorFromView"></clinic-detail-view>
+                                        :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
+                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView"></clinic-detail-view>
                     <clinic-review-view v-else-if="currentView === 'clinic-review'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         @close="closeClinicDictationView" @correct="openClinicEditorFromView"></clinic-review-view>
                     <clinic-output-view v-else-if="currentView === 'clinic-output'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-output-view>
