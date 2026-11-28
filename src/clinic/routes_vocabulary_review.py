@@ -107,8 +107,9 @@ def _pool_visible() -> ColumnElement[bool]:
 
 
 def _can_review_item(actor_id: int, item: vocabulary.ClinicVocabularyReviewItem, *, undo: bool = False) -> bool:
+    user = db.session.get(User, actor_id)
     account = db.session.get(ClinicAccountPolicy, actor_id)
-    if db.session.get(User, actor_id) is None or (account is not None and account.status != "active"):
+    if user is None or (account is not None and account.status != "active"):
         return False
     if actor_id == item.user_id:
         return True
@@ -117,7 +118,7 @@ def _can_review_item(actor_id: int, item: vocabulary.ClinicVocabularyReviewItem,
     if (
         item.origin != vocabulary.ORIGIN_SESSION
         and (not undo or not item.pool_id)
-        and can_review_user(actor_id, item.user_id)
+        and user.is_admin
     ):
         return True
     return bool(

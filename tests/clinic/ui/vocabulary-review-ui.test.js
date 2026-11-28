@@ -123,7 +123,7 @@ const WORD = { id: ID, written_form: 'Metformin', operation: 'ADD', status: 'PEN
 const COMMAND = { id: '22222222-2222-4222-8222-222222222222', written_form: 'Neuer Absatz',
     operation: 'MODIFY', status: 'DEFERRED', revision: 6, resource_type: 'voice_command', can_accept_pool: true };
 
-function session(client) {
+function session(client, props = {}) {
     const hooks = {};
     const emit = vi.fn();
     const vue = {
@@ -133,7 +133,7 @@ function session(client) {
         onMounted: (fn) => { hooks.mount = fn; },
         onBeforeUnmount: (fn) => { hooks.unmount = fn; },
     };
-    const ui = SessionVocabularyReview.setup({ client, userId: 7, vue }, { emit });
+    const ui = SessionVocabularyReview.setup({ client, userId: 7, vue, ...props }, { emit });
     const dialog = {
         open: false,
         ownerDocument: { activeElement: null },
@@ -153,6 +153,25 @@ function pending() {
 }
 
 describe('session-end vocabulary review', () => {
+    it.each([
+        ['implicit empty', true, ok({ items: [] }), false],
+        ['explicit empty', false, ok({ items: [] }), true],
+        ['pending proposal', true, ok({ items: [WORD] }), true],
+        ['failed load', true, bad('network', 'NETWORK'), true],
+    ])('shows the dialog only when needed for %s', async (_label, skipEmpty, response, opens) => {
+        const load = pending();
+        const { client } = setup({ request: vi.fn().mockReturnValue(load.promise) });
+        const { dialog, hooks, emit } = session(client, { skipEmpty });
+        const loading = hooks.mount();
+        expect(dialog.open).toBe(!skipEmpty);
+        load.resolve(response);
+        await loading;
+        expect(dialog.open).toBe(opens);
+        expect(emit.mock.calls).toEqual(opens ? [] : [['close']]);
+        expect(client.request).toHaveBeenCalledOnce();
+        expect(client.command).not.toHaveBeenCalled();
+    });
+
     it('opens a native dialog and dismisses (including Escape) without a write', async () => {
         const { client } = setup();
         const { ui, dialog, hooks, emit } = session(client);

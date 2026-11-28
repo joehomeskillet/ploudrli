@@ -120,10 +120,11 @@ def test_flag_on_clinic_on_requests_word(monkeypatch):
     assert create.call_args.kwargs["timestamp_granularities"] == ["segment", "word"]
 
 
-def test_flag_on_clinic_off_requests_segment_only(monkeypatch):
+def test_flag_on_requests_word_whatever_clinic_mode_says(monkeypatch):
+    """SA-24: the word opt-in no longer depends on the retired CLINIC_MODE switch."""
     connector, create = _connector(monkeypatch, False, True)
     connector.transcribe(_request())
-    assert create.call_args.kwargs["timestamp_granularities"] == ["segment"]
+    assert create.call_args.kwargs["timestamp_granularities"] == ["segment", "word"]
 
 
 def test_flag_off_keeps_request(monkeypatch):
@@ -162,6 +163,28 @@ def test_per_segment_and_top_level_words_are_stored(monkeypatch):
     stored = json.loads(result.to_storage_format())
     assert [w["word"] for w in stored[0]["words"]] == ["Eins", "zwei"]
     assert all(w["word"] != "draussen" for seg in stored for w in seg["words"])
+
+
+def test_top_level_line_start_word_may_begin_before_its_segment(monkeypatch):
+    response = {
+        "text": "Anamnese beginnt Therapie folgt",
+        "segments": [
+            {"text": "Anamnese beginnt", "start": 0.2, "end": 2.0},
+            {"text": "  Therapie folgt", "start": 2.3, "end": 4.0},
+        ],
+        "words": [
+            {"word": "Anamnese", "start": 0.1, "end": 0.9},
+            {"word": "beginnt", "start": 1.1, "end": 1.9},
+            {"word": "Therapie", "start": 2.1, "end": 2.9},
+            {"word": "fremd", "start": 2.2, "end": 2.4},
+            {"word": "folgt", "start": 3.1, "end": 3.9},
+        ],
+    }
+    connector, _ = _connector(monkeypatch, True, True, response)
+
+    stored = json.loads(connector.transcribe(_request()).to_storage_format())
+    assert stored[0]["words"] == response["words"][:2]
+    assert stored[1]["words"] == [response["words"][2], response["words"][4]]
 
 
 def test_top_level_words_ignored_with_flag_off(monkeypatch):
