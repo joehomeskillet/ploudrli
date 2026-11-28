@@ -1489,6 +1489,7 @@ def register_clinic_audio(flask_app):
                             routes_correction_documents, routes_dictation_properties, routes_live,
                             routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
     from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
     from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
@@ -1543,13 +1544,16 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
             document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
     drafts = DraftStore()
     routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)
@@ -1584,7 +1588,7 @@ def register_clinic_audio(flask_app):
         tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         adapter_for=lambda: routes_output.configured_adapter(flask_app)))

@@ -38,7 +38,6 @@ from sqlalchemy import CheckConstraint, ForeignKeyConstraint, inspect, text, upd
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import set_committed_value
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.lease import _as_utc, _lock_dictation, _positive, _require_now
 from src.clinic.models import _created_at, _in_check, _uuid
 from src.database import db
@@ -165,8 +164,6 @@ def author_holders(user_id: int, now: datetime | None = None) -> list[ClinicLive
 
 
 def assert_no_other_holder(dictation_id: str, user_id: int, now: datetime) -> None:
-    if not clinic_mode_enabled():
-        return
     for row in author_holders(user_id, now):
         if row.dictation_id != dictation_id:
             raise LiveSessionError(ACTIVE_SESSION, row)
