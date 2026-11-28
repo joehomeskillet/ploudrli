@@ -6,12 +6,24 @@ from test_wp_mount_admin import browser
 from test_wp_mount_correction import TYPIST, _login, live_server
 
 
+def _keep_desktop_component_mounted(page, width):
+    if width >= 768:
+        return
+    # Test component CSS at the narrow viewport. The separate mobile shell tests
+    # assert that the real device guard replaces these components with a hint.
+    page.add_init_script("""(() => {
+        const match = window.matchMedia.bind(window);
+        window.matchMedia = query => match(query === '(max-width: 767px)' ? '(max-width: 0px)' : query);
+    })()""")
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width,height,h1_size", [(1440, 900, "30px"), (390, 844, "26px")])
 def test_prototype_element_defaults(browser, live_server, width, height, h1_size, theme):
     base, _ = live_server
     page = _login(browser, base, TYPIST)
     page.set_viewport_size({"width": width, "height": height})
+    _keep_desktop_component_mounted(page, width)
     page.evaluate("dark => localStorage.setItem('darkMode', dark)", str(theme == "dark").lower())
     page.goto(base + "/#/einstellungen")
     page.reload()
@@ -49,6 +61,7 @@ def test_dark_text_inputs(browser, live_server, width, height, filter_size):
     page = _login(browser, base, TYPIST)
     try:
         page.set_viewport_size({"width": width, "height": height})
+        _keep_desktop_component_mounted(page, width)
         page.add_init_script("localStorage.setItem('darkMode', 'true')")
         page.goto(base + "/#/arbeitsliste")
         page.reload()
