@@ -67,8 +67,8 @@ function downloadSession(blob, format) {
 
 /**
  * Where a list open event lands.
- * An own author case opened from the worklist goes to the case details.
- * The Aufnahmen row body keeps its existing behavior and the arrow opens details.
+ * Own author cases open in the existing editor from either list.
+ * The explicit details action still opens case details.
  * A permitted typist reaches the player for audio still to write, and the correction editor
  * for a recognised case or a document. A denied row stays closed (null).
  */
@@ -87,7 +87,7 @@ export function resolveClinicOpenTarget(payload, context) {
     const hasAuthor = authorId != null && user.id != null && String(user.id) !== '';
     const isAuthor = hasAuthor && String(authorId) === String(user.id);
     if (mode === 'author_case' && !isAuthor && (hasAuthor || role === 'typist' || role === 'staff')) return null;
-    if (mode === 'author_case' && ctx.view !== 'clinic-recordings') {
+    if (mode === 'author_case' && ctx.view !== 'clinic-recordings' && ctx.view !== 'clinic-worklist') {
         return { surface: 'details', dictationId: id, openMode: null };
     }
     return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
@@ -337,6 +337,7 @@ export function createCorrectionViewController(options) {
     let alignmentRoot = null;
     let knownRevision;
     let disposed = false;
+    let active = opts.active !== false;
     let opening = null;
     let closing = false;
     let closed = false;
@@ -394,7 +395,7 @@ export function createCorrectionViewController(options) {
     async function playRange(start, end) {
         const el = audioEl.value;
         const audio = editor.audio.value;
-        if (!el || audio.status !== 'ready' || !audio.src || !el.currentSrc
+        if (!active || !el || audio.status !== 'ready' || !audio.src || !el.currentSrc
             || el.currentSrc !== new URL(audio.src, el.ownerDocument.baseURI).href
             || !Number.isFinite(el.duration) || !Number.isFinite(start) || !Number.isFinite(end)
             || start < 0 || start >= end || start >= el.duration || end > el.duration + 0.001) return false;
@@ -425,7 +426,7 @@ export function createCorrectionViewController(options) {
 
     // Adapter for the correction modes (w153); inert until the element is bound.
     const modeAudio = {
-        play() { const el = audioEl.value; if (el && typeof el.play === 'function') Promise.resolve(el.play()).catch(() => {}); },
+        play() { const el = audioEl.value; if (active && typeof el?.play === 'function') Promise.resolve(el.play()).catch(() => {}); },
         pause() { const el = audioEl.value; if (el && typeof el.pause === 'function') el.pause(); },
         seek,
         position,
@@ -438,6 +439,7 @@ export function createCorrectionViewController(options) {
 
     let manuallyPaused = false;
     function togglePlayback() {
+        if (!active) return;
         const wasWaiting = modes.waiting.value;
         modes.cancelResume();
         if (modeAudio.isPlaying()) {
@@ -452,13 +454,14 @@ export function createCorrectionViewController(options) {
     }
 
     function pedalPlayback(command) {
+        if (!active) return;
         manuallyPaused = false;
         modes.cancelResume();
         command();
     }
 
     const saver = useCorrectionSave({
-        editor, client, dictationId, getPositionMs, vue: V || undefined,
+        editor, client, dictationId, getPositionMs, active, vue: V || undefined,
         lease: createLeaseAdapter(editor, V),
         canSave: () => fileAction.value !== 'open',
         ...(opts.autosaveMs !== undefined ? { autosaveMs: opts.autosaveMs } : {}),
@@ -844,7 +847,7 @@ export function createCorrectionViewController(options) {
 
     /** Ctrl/Cmd + S anywhere in the view saves. */
     function onShortcut(event) {
-        if (!event || !(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== 's') return false;
+        if (!active || !event || !(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== 's') return false;
         if (typeof event.preventDefault === 'function') event.preventDefault();
         if (!fileAction.value) save();
         return true;
@@ -852,7 +855,7 @@ export function createCorrectionViewController(options) {
 
     /** A typing key in the text area. Shortcuts and bare modifiers do not count as typing. */
     function onKeydown(event) {
-        if (!event || event.ctrlKey || event.metaKey || MODIFIER_KEYS.includes(event.key)) return;
+        if (!active || !event || event.ctrlKey || event.metaKey || MODIFIER_KEYS.includes(event.key)) return;
         modes.onKey();
     }
 
@@ -1019,7 +1022,7 @@ export function createCorrectionViewController(options) {
                 canMutate: () => Boolean(editor.canEdit.value),
                 ...(opts.pedalOptions || {}),
             });
-            pedal.attach();
+            if (active) pedal.attach();
             pedalStatus.value = pedal.status.value;
             return pedal;
         }).catch(() => null);
@@ -1050,16 +1053,32 @@ export function createCorrectionViewController(options) {
     function start() {
         if (disposed) return Promise.resolve(null);
         if (!opening) {
-            modes.start();
+            if (active) modes.start();
             pedalReady = startPedal();
             opening = open();
         }
         return opening;
     }
 
+    function setActive(next) {
+        if (disposed || active === next) return;
+        active = next;
+        saver.setActive(active);
+        if (active) {
+            modes.start();
+            pedal?.attach();
+        } else {
+            pedal?.detach();
+            modes.cancelResume();
+            modes.stop();
+            clearRange();
+            modeAudio.pause();
+        }
+    }
+
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
     async function endSession(navigate) {
-        if (disposed || closing || closed || fileAction.value) return false;
+        if (disposed || !active || closing || closed || fileAction.value) return false;
         closing = true;
         try {
             if (opening) await opening;
@@ -1155,7 +1174,7 @@ export function createCorrectionViewController(options) {
         leaseRun, leaseButtons,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
-        start, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
+        start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
         fileAction, fileMessage, fileError, saveSession, openSession,
         client: scoped, adoptAudioRevision, bindAudio, bindAlignmentRoot, alignmentRootEl: () => alignmentRoot, alignmentNotice, onSync, onShortcut, onKeydown, onInput, onSelect, onTemplate, seekToResume, getPositionMs, seek,
         text: TEXT,
@@ -1232,6 +1251,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .document-passage{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;color:var(--v8-text);border-color:var(--line)}
 .v8-ui .editor-page .alignment-panel .panel-header{flex-wrap:wrap}
 .v8-ui .editor-page .alignment-panel .panel-header>button{white-space:nowrap}
+.v8-ui #ccv-title:focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
 .v8-ui .editor-page .review-hits button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 .v8-ui .editor-page .review-hits button[aria-disabled=true]{cursor:default}
 .v8-ui .editor-page .editor-status{flex-wrap:wrap}
@@ -1305,6 +1325,7 @@ const BODY_PROPS = {
     pool: { type: String, default: null },
     openMode: { type: String, default: '' },
     openAudioEdits: { type: Boolean, default: false },
+    active: { type: Boolean, default: true },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1339,6 +1360,7 @@ export const CorrectionBody = {
             // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
+            active: props.active,
             openMode: props.openMode,
             onSessionEnd: (navigate) => {
                 // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
@@ -1352,6 +1374,7 @@ export const CorrectionBody = {
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
+        V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
         if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
             c.dispose();
@@ -1389,6 +1412,7 @@ export const CorrectionBody = {
             });
         }
         function onFinishKeydown(event) {
+            if (!props.active) return;
             // Handle F5 before the nested dialog's own shortcut listener.
             event.stopPropagation();
             if (!c.fileAction.value) finishOptions.value?.onKeydown(event);
@@ -1807,7 +1831,7 @@ export const CorrectionBody = {
       <div class="eyebrow">{{ TEXT.eyebrow }}</div>
       <div class="hline">
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
-        <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)"
+        <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)" :active="active"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
                        :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close()" />
       </div>
@@ -2226,7 +2250,7 @@ export const CorrectionBody = {
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
-      skip-empty @close="dismissSessionReview" />
+      :active="active" skip-empty @close="dismissSessionReview" />
 </section>`,
 };
 
@@ -2238,7 +2262,7 @@ export const CorrectionView = {
     emits: ['close'],
     template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
-        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
+        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
 };

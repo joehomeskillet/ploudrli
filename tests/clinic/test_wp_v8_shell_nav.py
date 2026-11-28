@@ -176,8 +176,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-label="Diktiert von"]').inner_text()
             pool = row.locator('[data-label="Schreibdienst"]').inner_text()
-            row.click()
-            worklist.get_by_role("button", name="Öffnen", exact=True).click()
+            row.get_by_test_id("open-row-title").click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
