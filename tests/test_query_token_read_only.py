@@ -180,8 +180,11 @@ def test_openapi_marks_the_query_token_deprecated_and_get_only():
                 continue
             if method in ('get', 'head'):
                 gets += 1
-                assert 'security' not in op or op['security'] == [] or any(
-                    'apiKeyQuery' in s for s in op['security']), (path, method)
+                if (path, method) == ('/recordings/changes', 'get'):
+                    assert op['security'] == [{'sessionCookie': []}], (path, method)
+                else:
+                    assert 'security' not in op or op['security'] == [] or any(
+                        'apiKeyQuery' in s for s in op['security']), (path, method)
             else:
                 writes += 1
                 assert not any('apiKeyQuery' in s for s in op.get('security', [])), (path, method)
