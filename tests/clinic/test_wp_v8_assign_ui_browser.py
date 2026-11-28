@@ -97,7 +97,7 @@ def test_assignment_browser(tmp_path):
                     search = dialog.get_by_label('Schreibkraft suchen')
                     expect(search).to_be_focused()
                     search.fill('Qa-visual')
-                    for width, height in [(1440, 900), (1280, 720), (390, 844)]:
+                    for width, height in [(1440, 900), (1280, 720)]:
                         page.set_viewport_size({'width': width, 'height': height})
                         for theme in ('light', 'dark'):
                             page.evaluate('(theme) => document.documentElement.classList.toggle("dark", theme === "dark")', theme)
@@ -129,13 +129,13 @@ def test_assignment_browser(tmp_path):
                     expect(page.get_by_role('button', name='Für mich übernehmen')).to_have_count(0)
                     assert not errors, errors
                     assert page.goto(base + '/prototype/index.html#arbeitsliste').status == 200
-                    for width, height in [(1440, 900), (1280, 720), (390, 844)]:
+                    for width, height in [(1440, 900), (1280, 720)]:
                         page.set_viewport_size({'width': width, 'height': height})
                         page.screenshot(path=str(output / f'prototype-{width}.png'))
                     page.evaluate('openPoolDialog(4524)')
                     page.screenshot(path=str(output / 'prototype-pool-dialog.png'))
-                    print(f'Browser: {browser.version}; real lead assignment, typist visibility, focus, Escape, six screenshots passed; proofs: {output}')
-                    (output / 'result.txt').write_text(f'Chromium {browser.version}\nReal Flask candidates/assignment routes; lead assignment and self-assignment; typist row visibility; keyboard focus and Escape; six Light/Dark screenshots. No page errors.\n')
+                    print(f'Browser: {browser.version}; real lead assignment, typist visibility, focus, Escape, four screenshots passed; proofs: {output}')
+                    (output / 'result.txt').write_text(f'Chromium {browser.version}\nReal Flask candidates/assignment routes; lead assignment and self-assignment; typist row visibility; keyboard focus and Escape; four Light/Dark screenshots. No page errors.\n')
                 finally:
                     browser.close()
         finally:

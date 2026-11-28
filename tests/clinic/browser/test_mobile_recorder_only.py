@@ -20,6 +20,7 @@ DESKTOP_ROUTES = (
     "/admin", "/admin#/schreibkraefte-pools", "/admin#/diktierende", "/admin#/benutzer",
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
+    "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
     "/account", "/group-management", "/inquire",
 )
 
@@ -63,6 +64,31 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
         expect(page.get_by_role("link")).to_have_count(0)
         page.get_by_role("button", name="Abmelden", exact=True).click()
         expect(page).to_have_url(app_base + "/login")
+
+
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states, size):
+    with browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+        page = context.new_page()
+        page.goto(app_base)
+        new = page.get_by_role("button", name="Neue Aufnahme", exact=True)
+        new.click()
+        expect(page).to_have_url(app_base + "/#/neu")
+        recorder = page.get_by_test_id("clinic-recording-view")
+        for reload in (False, True):
+            if reload:
+                page.reload()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_test_id("author")).to_have_count(0)
+            shell = page.locator("[data-clinic-shell-view]:visible")
+            expect(shell).to_have_count(1)
+            expect(shell.get_by_test_id("clinic-recording-view")).to_be_visible()
+            expect(new).to_have_count(0)
+            expect(page.get_by_role("navigation")).to_have_count(0)
+            expect(page.get_by_test_id("clinic-recorder-header")).to_be_visible()
+        page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(new).to_be_visible()
 
 
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))

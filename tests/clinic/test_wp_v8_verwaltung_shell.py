@@ -265,7 +265,7 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
         expect(panel.get_by_label("Speicherregel")).to_be_enabled()
         for theme in ("light", "dark"):
             admin.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
-            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+            for width, height in ((1440, 900), (1280, 720)):
                 admin.set_viewport_size({"width": width, "height": height})
                 assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 for control in panel.locator("select, button").all():
@@ -405,7 +405,7 @@ def test_canonical_pool_stylesheet_precedes_tailwind(live_server, browser):
     assert not errors, errors
 
 
-def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
+def test_accounts_status_search_and_editor(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(_canonical(base, PAGES["clinic-admin-users"][0]))
@@ -441,23 +441,17 @@ def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
     rights.get_by_label('Benutzer', exact=True).select_option(label='w226typist')
     expect(rights.locator('#grants-title')).to_be_visible()
     shell.get_by_role('button',name='Konten',exact=True).click()
-    page.set_viewport_size({'width':390,'height':844})
-    hint = card.locator('p.hint[role=status]')
-    expect(hint).to_be_visible()
-    box, area = hint.bounding_box(), card.bounding_box()
-    assert box['x'] + box['width'] <= area['x'] + area['width'] + 1
-    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     assert not errors, errors
 
 
-def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, browser):
+def test_jobs_filter_matches_the_refresh_button(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(base + "/#/verwaltung/verarbeitung")
     shell = _wait_page(page, "clinic-admin-jobs")
     field = shell.get_by_test_id("state-filter")
     refresh = shell.get_by_test_id("reload")
-    for width, height in ((1440, 900), (390, 844)):
+    for width, height in ((1440, 900),):
         page.set_viewport_size({"width": width, "height": height})
         style = field.evaluate("""el => {
             const s = getComputedStyle(el);
