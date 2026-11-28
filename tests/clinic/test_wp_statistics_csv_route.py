@@ -125,6 +125,14 @@ def test_download_and_cli_reject_bad_queries_and_write_failures(world, client, t
     assert not out.exists()
 
 
+def test_csv_does_not_silently_omit_json_report_metrics(world, client):
+    session, actor, author, _ = world
+    grant_aggregate(actor.id, "author", author_ids=[author.id], session=session)
+    _login(client, actor)
+    for report in ("deadlines", "turnaround", "app_usage", "deletions"):
+        assert client.get(PATH, query_string={"report": report}).status_code == 400
+
+
 def test_both_exports_escape_formula_cells(world, client, tmp_path, monkeypatch):
     session, actor, author, _ = world
     grant_aggregate(actor.id, "author", author_ids=[author.id], session=session)
