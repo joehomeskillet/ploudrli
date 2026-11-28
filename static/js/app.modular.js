@@ -502,8 +502,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // Unified administration: for a site admin the Verwaltung hashes are served by /admin
             // (deep link /admin#/<page>); the shell keeps its denied view for everyone else.
-            const recorderOnly = useRecorderOnly(Boolean(clinicWorklist));
-            const mobileView = () => clinicWorklist.recorderOnlyModule.recorderOnlyView(
+            const recorderOnly = useRecorderOnly(clinicWorklist?.recorderOnlyModule.watchRecorderOnly);
+            const mobileView = () => clinicWorklist?.recorderOnlyModule.recorderOnlyView(
                 recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
             const clinicAdminHashRedirect = () => {
                 if (!clinicWorklist || !clinicMenu || recorderOnly.value) return false;
@@ -514,10 +514,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             clinicAdminHashRedirect();
             // end V8 Verwaltung views (v8-114)
-            const clinicViewFromHash = () => Object.keys(CLINIC_VIEW_HASH)
+            const clinicViewFromHash = () => mobileView() || Object.keys(CLINIC_VIEW_HASH)
                 .find((view) => view !== 'clinic-correction' && CLINIC_VIEW_HASH[view] === window.location.hash)
                 || (appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings');
-            const currentView = ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null);
+            const currentView = ref(clinicWorklist ? clinicViewFromHash() : null);
             // Clinic correction view ('clinic-correction'): the dictation it shows.
             const clinicCorrectionId = ref(null);
             const clinicCorrectionVisible = computed(() => !recorderOnly.value && currentView.value === 'clinic-correction');
@@ -3294,7 +3294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } catch {
                     if (isCurrent()) clinicOpenRecordingMessage.value = 'Offene Aufnahmen konnten nicht geladen werden.';
                 }
-            }, { immediate: true });
+            }, { immediate: true, flush: 'post' });
             const openRecorderOnly = (target = null) => {
                 if (clinicRecorderTake.value || clinicRecorderBusy.value) return;
                 clinicRecorderTarget.value = target;

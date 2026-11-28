@@ -400,12 +400,15 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                         page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
                         files.evaluate("(element, width) => element.scrollIntoView({"
                                        " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
-                        assert files.locator('summary, button').evaluate_all(
+                        controls_fit = (
                             "controls => controls.every(control => {"
                             " const r = control.getBoundingClientRect();"
                             " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
                             " && r.top >= 0 && r.bottom <= innerHeight; })"
                         )
+                        controls = files.locator('summary, button')
+                        page.wait_for_function(controls_fit, arg=controls.element_handles())
+                        assert controls.evaluate_all(controls_fit)
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
                     if width == 390:

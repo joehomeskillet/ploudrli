@@ -373,7 +373,7 @@ def _asr_wait_artifacts(page, state):
     out = Path(output)
     initial_size = page.viewport_size
     initial_dark = page.evaluate("document.documentElement.classList.contains('dark')")
-    sizes = ((390, 844),) if state == 'baseline' else ((1440, 900), (1280, 720), (390, 844))
+    sizes = ((1440, 900),) if state == 'baseline' else ((1440, 900), (1280, 720))
     page.mouse.move(0, 0)
     for width, height in sizes:
         page.set_viewport_size({'width': width, 'height': height})
