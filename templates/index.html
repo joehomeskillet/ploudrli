@@ -253,7 +253,6 @@
                     </div>
                 </div>
                 <!-- Clinic shell (CLINIC_MODE only): the primary tabs are in the topbar above. -->
-                <!-- The three views stay alive while another one is shown (keep-alive), so a restored view keeps its state. -->
                 <div v-if="clinicWorklistEnabled && !recorderOnly" v-show="['clinic-recordings', 'clinic-worklist', 'clinic-resources'].includes(currentView)"
                      data-clinic-shell-view ref="clinicViewMount"
                      class="flex-1 overflow-y-auto content">
@@ -266,10 +265,10 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
+                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
+                    <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :client="clinicClient" :current-user="clinicUser" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
                     <keep-alive>
-                        <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
-                        <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :client="clinicClient" :current-user="clinicUser" ref="clinicListMount" @open="openClinicDictation" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
-                        <clinic-resources-view v-else-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
+                        <clinic-resources-view v-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
                     </keep-alive>
                 </div>
                 {% macro dictation_chrome(back_id, close) -%}

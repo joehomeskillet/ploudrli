@@ -23,6 +23,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import pytest
 
@@ -360,6 +362,135 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         assert_items(pending.value, expected)
                         expect(rows.locator(".titletext strong")).to_have_text([f"Fallnummer {item}" for item in expected])
                     assert not errors, errors
+        finally:
+            browser.close()
+
+
+def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
+    from playwright.sync_api import Response, Route, expect, sync_playwright
+
+    rows_url = f"{live_server}/api/clinic/v1/worklist/rows"
+    filters_url = f"{live_server}/api/clinic/v1/worklist/filters"
+    filter_id = "37cd67ec-73fc-4f06-af27-07301de134be"
+    term = "Stimmprobe"
+    saved_filter = {"id": filter_id, "name": "Synthetische Stimmproben", "version": 1,
+                    "spec": {"all": [{"field": "title", "op": "contains", "value": term}], "any": []}}
+
+    def scoped_page(response: Response, number: int) -> bool:
+        url = urlsplit(response.url)
+        return response.url.startswith(rows_url + "?") and parse_qs(url.query) == {
+            "page": [str(number)], "page_size": ["20"], "filter_id": [filter_id], "search": [term],
+        }
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(live_server + "/login")
+            page.fill("input[name=email]", EMAIL)
+            page.fill("input[name=password]", PASSWORD)
+            page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
+            expect(page.get_by_test_id("nav-clinic-worklist")).to_be_visible(timeout=20000)
+
+            # Only list data is augmented; the editor, auth and lease endpoints are real.
+            actual = page.request.get(rows_url)
+            assert actual.ok, actual.status
+            target = next(row for row in actual.json()["items"] if row["title"] == term)
+            page_one, page_two = [
+                [{**target, "dictation_id": str(UUID(int=i)), "case_display": f"SYN-LY15-{i}",
+                  "title": f"{term} {i}"} for i in indexes]
+                for indexes in (range(1, 21), range(21, 36))
+            ]
+            page_two += [target, {**page_two[0], "dictation_id": str(UUID(int=36)),
+                                 "case_display": "SYN-LY15-36", "status": "fertiggestellt"}]
+            opener_missing = False
+
+            def serve_rows(route: Route) -> None:
+                params = parse_qs(urlsplit(route.request.url).query)
+                if params.get("filter_id") != [filter_id]:
+                    route.fallback()
+                    return
+                number = int(params["page"][0])
+                later_rows = [row for row in page_two if not opener_missing or row is not target]
+                items = page_one if number == 1 else later_rows
+                route.fulfill(json={"items": items, "total": len(page_one) + len(later_rows),
+                                    "page": number, "page_size": 20})
+
+            page.route(filters_url, lambda route: route.fulfill(json={"items": [saved_filter]}))
+            page.route(f"{filters_url}/{filter_id}", lambda route: route.fulfill(json=saved_filter))
+            page.route(re.compile(re.escape(rows_url) + r"(?:\?.*)?$"), serve_rows)
+            page.get_by_test_id("nav-clinic-worklist").click()
+            view = page.get_by_test_id("clinic-worklist-view")
+            named_filter = view.locator("#wf-select")
+            search = view.get_by_role("searchbox", name="Metadatensuche")
+            open_chip = view.locator('[data-chip="open"]')
+            rows = view.locator("[data-row]")
+            dictation_id = target["dictation_id"]
+            row = view.locator(f'[data-row][data-id="{dictation_id}"]')
+            pager = view.get_by_role("navigation", name="Seiten")
+            scroller = page.locator("[data-clinic-shell-view]", has=view)
+            editor = page.get_by_test_id("clinic-correction-view")
+            expect(rows).to_have_count(2)
+            named_filter.select_option(filter_id)
+            expect(rows).to_have_count(20)
+            search.fill(term)
+            with page.expect_response(lambda response: scoped_page(response, 1)) as applied:
+                search.press("Enter")
+            assert applied.value.ok
+            open_chip.click()
+            with page.expect_response(lambda response: scoped_page(response, 2)) as advanced:
+                pager.get_by_role("button", name="Nächste Seite").click()
+            assert advanced.value.ok
+            expect(rows).to_have_count(16)  # The done row is hidden by the open chip.
+
+            for back, from_preview, vanish in (("app", False, False), ("browser", True, False), ("app", False, True)):
+                if from_preview:
+                    row.get_by_test_id("preview-row").click()
+                    opener = view.get_by_test_id("open-dictation")
+                else:
+                    opener = row.get_by_test_id("open-row-title")
+                expect(opener).to_be_enabled()
+                opener.focus()
+                opener.evaluate("el => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
+                expect(opener).to_be_in_viewport()
+                saved_scroll = scroller.evaluate("el => el.scrollTop")
+                assert saved_scroll > 0
+                opener.press("Enter")
+                field = editor.get_by_test_id("text")
+                expect(field).to_have_value(f"Synthetischer Text: {term}")
+                if back == "browser":
+                    editor_url = page.url
+                    field.fill("Synthetischer Entwurf LY-15")
+                    page.go_back()
+                    guard = page.get_by_role("dialog", name="Schreibplatz verlassen?")
+                    guard.get_by_role("button", name="Weiter bearbeiten").click()
+                    expect(page).to_have_url(editor_url)
+                    expect(field).to_have_value("Synthetischer Entwurf LY-15")
+                opener_missing = vanish
+
+                with page.expect_response(lambda response: scoped_page(response, 2)) as restored:
+                    if back == "browser":
+                        page.go_back()
+                        guard.get_by_role("button", name="Änderungen verwerfen").click()
+                    else:
+                        page.get_by_test_id("clinic-correction-back").click()
+                assert restored.value.ok
+                expect(editor).to_be_hidden()
+                expect(pager).to_contain_text("Seite 2 von 2")
+                expect(named_filter).to_have_value(filter_id)
+                expect(search).to_have_value(term)
+                expect(open_chip).to_have_attribute("aria-pressed", "true")
+                expect(rows).to_have_count(15 if opener_missing else 16)
+                if opener_missing:
+                    expect(row).to_have_count(0)
+                    expect(view.locator("#cwv-title")).to_be_focused()
+                else:
+                    expect(opener).to_be_focused()
+                    expect(opener).to_be_in_viewport()
+                    assert scroller.evaluate("el => el.scrollTop") == pytest.approx(saved_scroll, abs=2)
+            assert not errors, errors
         finally:
             browser.close()
 

@@ -536,7 +536,7 @@ export function createWorklistViewController(options) {
     let detailId = null;
     let pendingDetail;
     let detailKey = null; // `${id}|${revision}|${etag}` of the loaded detail
-    let lease = null; // { ctrl, unsubscribe }
+    let lease = null; // { ctrl, unsubscribe, inspected }
     let loadedRevision = client.dictationChanges;
 
     // --- list modules -------------------------------------------------------
@@ -733,18 +733,22 @@ export function createWorklistViewController(options) {
 
     const rowById = (id) => id ? worklist.rows.value.find((row) => rowKey(row) === id) : null;
 
+    function canActivateRow(row) {
+        return Boolean(rowKey(row)) && row.denied !== true && row.permitted !== false && getOpenMode(row, user.role) !== 'denied';
+    }
+
     /** Direct activation leaves the preview selection alone. The shell checks current access. */
     function open(row) {
         if (disposed) return false;
         const target = row ? rowById(rowKey(row)) : worklist.selectedRow.value;
         if (!rowKey(target) || (!row && leaseBlocksOpen())) return false;
         view.openNotice = '';
-        let mode = getOpenMode(target, user.role);
-        if (target.denied === true || target.permitted === false || mode === 'denied') {
+        if (!canActivateRow(target)) {
             view.openNotice = TEXT.denied;
             return false;
         }
         if (typeof options.onOpen === 'function') {
+            let mode = getOpenMode(target, user.role);
             if (mode === 'player' && target.source_kind === 'document') mode = 'correction';
             const payload = { dictationId: rowKey(target), mode };
             if (mode === 'author_case' && target.author_user_id != null) {
@@ -775,7 +779,7 @@ export function createWorklistViewController(options) {
         return true;
     }
 
-    function onRowKey(event, row) {
+    function onRowKey(event, row, activate = open) {
         if (!event) return;
         if (onHistoryKey(event)) return;
         const list = displayed.value.filter((i) => i.kind === 'row').map((i) => i.row);
@@ -784,7 +788,7 @@ export function createWorklistViewController(options) {
         if (event.key === 'ArrowDown') target = neighborRow(list, row, 1) || row;
         else if (event.key === 'ArrowUp') target = neighborRow(list, row, -1) || row;
         else if (event.key === ' ') { stop(); select(row); return; }
-        else if (event.key === 'Enter') { stop(); if (!event.repeat) open(row); return; }
+        else if (event.key === 'Enter') { stop(); if (!event.repeat) activate(row); return; }
         else if (event.key === 'Escape') { stop(); select(null); return; }
         else return;
         stop();
@@ -827,14 +831,23 @@ export function createWorklistViewController(options) {
     }
 
     function openLease(id) {
+        let inspected;
         const ctrl = createLeaseController({
-            client: detailClient,
+            client: {
+                ...detailClient,
+                request(path, options) {
+                    const response = detailClient.request(path, options);
+                    if (!options?.method || options.method === 'GET') inspected = response;
+                    return response;
+                },
+            },
             dictationId: id,
             mayTakeOver: user.mayTakeOver === true,
             heartbeatMs: options.heartbeatMs,
         });
         leaseState.value = ctrl.getState();
-        lease = { ctrl, unsubscribe: ctrl.subscribe((snap) => { leaseState.value = snap; }) };
+        const unsubscribe = ctrl.subscribe((snap) => { leaseState.value = snap; });
+        lease = { ctrl, unsubscribe, inspected };
     }
 
     function closeLease() {
@@ -883,8 +896,53 @@ export function createWorklistViewController(options) {
         started = true;
         loadedRevision = client.dictationChanges;
         ensureHostedStyles();
-        await Promise.all([layout.load(), refresh.start()]);
+        const [, response] = await Promise.all([layout.load(), refresh.start()]);
         syncDetail();
+        return response;
+    }
+
+    async function restoreRows(snapshot, canRestore) {
+        if (!canRestore()) return null;
+        const { query, filterId, page, chip } = snapshot;
+        const search = String(query ?? '');
+        // Refresh the saved filters without reading or overwriting the user's preference.
+        const loaded = (!filterId && filters.state.loaded) || await filters.load({ restorePreference: false });
+        if (!canRestore()) return null;
+        const id = filterId && (!loaded || filters.state.filters.some((filter) => filter.id === filterId))
+            ? filterId : null;
+        filters.state.query = search;
+        void filters.select(id, true, { persist: false, apply: false });
+        setChip(chip);
+        Object.assign(view, { filterId: id, search, page: Number.isSafeInteger(page) && page > 0 ? page : 1 });
+        layout.setFilters({ filter_id: id, search });
+        layout.setPage(view.page);
+
+        let response = await (started ? reload() : start());
+        if (!canRestore()) return null;
+        if (id && response?.status === 404) {
+            // The filter can disappear between loading the filter list and fetching rows.
+            filters.state.filters = filters.state.filters.filter((filter) => filter.id !== id);
+            await filters.select(null, true, { persist: false, apply: false });
+            if (!canRestore()) return null;
+            view.filterId = null;
+            layout.setFilters({ filter_id: null, search });
+            layout.setPage(view.page);
+            response = await reload();
+        }
+        if (!canRestore()) return null;
+        const lastPage = pages();
+        if (response?.outcome === 'ok' && lastPage !== null && view.page > lastPage) {
+            response = await goto(lastPage);
+        }
+        if (!canRestore() || response?.outcome === 'discarded') return null;
+        const preview = response?.outcome === 'ok' && shownRows().find((row) => rowKey(row) === snapshot.previewId);
+        if (!canActivateRow(preview)) {
+            if (selectedId.value) select(null);
+        } else {
+            select(preview);
+            if (snapshot.source === 'preview') await lease?.inspected;
+        }
+        return response;
     }
 
     /** Releases timers, lease heartbeat, requests and all clinical data held in memory. */
@@ -922,7 +980,7 @@ export function createWorklistViewController(options) {
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
         start, dispose, reload, onRefreshKey, assignmentDone, select, open, canOpen, listenOnly, onRowKey,
         openHistory, onHistoryKey, historyVersion, showOpenDenied, rowById,
-        goto, pages, hasNext, applyFilter,
+        goto, pages, hasNext, applyFilter, restoreRows, canActivateRow,
         key: rowKey, cell, badge: statusBadge, dictationLabel, entryCount, text: TEXT,
         searchMetadata: (row) => searchMetadata(row, view.search),
         searchMarkStyle: surfaceStyle('warning', () => ({})),
@@ -989,6 +1047,7 @@ export const WorklistView = {
         fetchChanges: { type: Function, default: null },
         intervalMs: { type: Number, default: undefined },
         autoStart: { type: Boolean, default: true },
+        returnContext: { type: Object, default: null },
     },
     setup(props, ctx) {
         const client = props.caseView ? {
@@ -997,8 +1056,13 @@ export const WorklistView = {
             request: (path, options) => props.client.request(path, /^\/worklist\/rows(?:\?|$)/.test(path)
                 ? { ...options, caseView: props.caseView } : options),
         } : props.client;
+        const snapshots = new WeakMap();
+        let opener = null;
         const c = createWorklistViewController({
-            onOpen: (payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit('open', payload); },
+            onOpen(payload) {
+                if (opener) snapshots.set(payload, snapshotFor(payload, opener));
+                ctx?.emit?.('open', payload);
+            },
             client,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
@@ -1024,6 +1088,28 @@ export const WorklistView = {
                     .map((pool) => pool.name).filter(Boolean).join(', ');
             });
         const root = V.ref(null);
+        const tableScroll = V.ref(null);
+        const shellScroll = () => root.value?.closest('[data-clinic-shell-view]');
+
+        function snapshotFor(payload, source) {
+            return {
+                dictationId: payload.dictationId, source, previewId: c.selectedId.value,
+                page: c.view.page, filterId: c.view.filterId, query: c.view.search, chip: c.view.chip,
+                scrollTop: shellScroll()?.scrollTop ?? 0,
+                scrollLeft: tableScroll.value?.scrollLeft ?? 0,
+            };
+        }
+
+        const captureReturn = (payload) => snapshots.get(payload) ?? null;
+        function openFrom(source, row) {
+            opener = source;
+            try { return c.open(row); } finally { opener = null; }
+        }
+        const openRow = (row) => openFrom('row', row);
+        const openTitle = (row) => openFrom('title', row);
+        const openPreview = () => openFrom('preview');
+        const onRowKey = (event, row) => c.onRowKey(event, row, openRow);
+
         const historySummary = V.ref(null);
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
@@ -1036,13 +1122,74 @@ export const WorklistView = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
-        if (typeof V.onMounted === 'function' && props.autoStart) V.onMounted(() => c.start());
-        if (doc && typeof doc.addEventListener === 'function') {
-            doc.addEventListener('keydown', onDocKey);
-            if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => doc.removeEventListener('keydown', onDocKey));
+        let active = false;
+        let restoring = null;
+        const currentReturn = (snapshot) => active && props.returnContext === snapshot && snapshot?.canRestore?.();
+        const enabled = (node) => node?.isConnected && !node.matches(':disabled, [aria-disabled="true"]')
+            && node.getClientRects().length > 0;
+
+        function restorePosition(snapshot, restoredRows) {
+            const section = root.value;
+            if (!section?.isConnected) return;
+            const scroll = shellScroll();
+            if (scroll) scroll.scrollTop = snapshot.scrollTop ?? 0;
+            if (tableScroll.value) tableScroll.value.scrollLeft = snapshot.scrollLeft ?? 0;
+
+            const heading = section.querySelector('#cwv-title');
+            const focused = doc?.activeElement;
+            if (focused && ![doc.body, doc.documentElement, scroll, heading].includes(focused)) return;
+            const row = restoredRows && c.canActivateRow(c.rowById(snapshot.dictationId))
+                ? Array.from(section.querySelectorAll('[data-row]')).find((node) => node.dataset.id === snapshot.dictationId)
+                : null;
+            const exact = snapshot.source === 'preview' && row && c.selectedId.value === snapshot.dictationId
+                ? section.querySelector('[data-testid="open-dictation"]')
+                : snapshot.source === 'title' ? row?.querySelector('[data-testid="open-row-title"]')
+                    : snapshot.source === 'row' ? row : null;
+            const fallback = snapshot.source === 'preview' ? row?.querySelector('[data-testid="preview-row"]') : row;
+            const target = [exact, fallback, heading].find(enabled);
+            target?.focus({ preventScroll: true });
+            if (target === heading) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
-        if (typeof V.onActivated === 'function' && props.autoStart) V.onActivated(() => c.refreshIfChanged());
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
+
+        function restoreReturn() {
+            const snapshot = props.returnContext;
+            if (!currentReturn(snapshot)) return null;
+            if (restoring?.snapshot === snapshot) return restoring.done;
+            const attempt = { snapshot, done: null };
+            restoring = attempt;
+            const canRestore = () => restoring === attempt && currentReturn(snapshot);
+            attempt.done = (async () => {
+                const response = await c.restoreRows(snapshot, canRestore);
+                await V.nextTick?.();
+                if (canRestore() && response) restorePosition(snapshot, response.outcome === 'ok');
+                // Input can invalidate a return before initial list loading has started.
+                if (active && restoring === attempt) await c.start();
+            })();
+            return attempt.done;
+        }
+
+        function activate() {
+            if (!active) doc?.addEventListener('keydown', onDocKey);
+            active = true;
+        }
+        function deactivate() {
+            active = false;
+            restoring = null;
+            doc?.removeEventListener('keydown', onDocKey);
+        }
+        V.onMounted?.(() => {
+            activate();
+            if (props.autoStart) return restoreReturn() ?? c.start();
+        });
+        V.onActivated?.(() => {
+            activate();
+            if (props.autoStart) return restoreReturn() ?? c.refreshIfChanged();
+        });
+        V.onDeactivated?.(deactivate);
+        V.onBeforeUnmount?.(() => {
+            deactivate();
+            c.dispose();
+        });
         function rowContext(id) {
             const row = c.rowById(id);
             if (!row) return null;
@@ -1060,7 +1207,8 @@ export const WorklistView = {
             });
             return context;
         }
-        return { c, parts, rowContext, showOpenDenied: c.showOpenDenied, root, historySummary, showEmptyNotice, teamNames };
+        return { c, parts, rowContext, showOpenDenied: c.showOpenDenied, root, historySummary, showEmptyNotice, teamNames,
+            tableScroll, captureReturn, openRow, openTitle, openPreview, onRowKey };
     },
     template: `
 <section ref="root" class="v8-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
@@ -1116,7 +1264,7 @@ export const WorklistView = {
         <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div></div>
     </section>
     <section v-if="!c.loadFailed.value || c.refresh.hasLoaded.value" class="workspace" :aria-label="c.text.title" style="overflow: visible">
-      <WorklistFiltersPanel :controller="c.filters">
+      <WorklistFiltersPanel :controller="c.filters" :auto-load="!returnContext">
         <template #start>
           <span class="viewtitle">{{ c.text.listTitle }}</span>
           <span class="viewhelp" data-testid="sort-note">{{ c.sortNote() }}</span>
@@ -1146,7 +1294,7 @@ export const WorklistView = {
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
       <div class="cl-body" :class="c.selectedId.value ? 'lg:grid-cols-2' : ''" style="display: block">
         <div class="listbody" :class="c.selectedId.value ? 'has-detail' : ''">
-          <div v-if="!showEmptyNotice" class="table-container">
+          <div v-if="!showEmptyNotice" ref="tableScroll" class="table-container">
             <div v-if="!c.refresh.hasLoaded.value" class="empty v8-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
               <h2>{{ c.text.loading }}</h2>
@@ -1174,7 +1322,7 @@ export const WorklistView = {
                   </tr>
                   <tr v-else tabindex="0" :class="c.selectedId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
                       :aria-selected="c.selectedId.value === c.key(item.row) ? 'true' : 'false'"
-                      @click="c.open(item.row)" @keydown.self="c.onRowKey($event, item.row)">
+                      @click="openRow(item.row)" @keydown.self="onRowKey($event, item.row)">
                     <td class="check" @click.stop><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></td>
                     <td>
                       <div class="titlecell">
@@ -1184,7 +1332,7 @@ export const WorklistView = {
                         </span>
                         <div class="titletext">
                           <button type="button" class="cl-open-title" data-testid="open-row-title" :aria-label="c.dictationLabel(item.row) + ' öffnen'"
-                                  @click.stop="c.open(item.row)"><strong>{{ c.dictationLabel(item.row) }}</strong></button>
+                                  @click.stop="openTitle(item.row)"><strong>{{ c.dictationLabel(item.row) }}</strong></button>
                           <small class="cl-row-reference">{{ c.referenceLabel(item.row) }}</small>
                           <small v-for="field in c.searchMetadata(item.row)" :key="field.key" class="cl-search-metadata" :data-search-field="field.key">
                             {{ field.label }}: <template v-for="(part, index) in field.segments" :key="index"><mark v-if="part.match" :style="c.searchMarkStyle">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
@@ -1248,7 +1396,7 @@ export const WorklistView = {
                 <div class="v8-hosted" style="margin-top: 17px">
                   <div class="detail-bottom" style="margin-top: 0">
                     <button type="button" class="primary" data-testid="open-dictation"
-                            :disabled="!c.canOpen.value" @click="c.open()">{{ c.listenOnly.value ? 'Anhören' : c.text.open }}</button>
+                            :disabled="!c.canOpen.value" @click="openPreview()">{{ c.listenOnly.value ? 'Anhören' : c.text.open }}</button>
                   </div>
                   <component :is="parts.Lease" v-if="c.leaseState.value" :state="c.leaseState.value" :run="c.leaseRun" />
                   <component :is="parts.Workflow" :wf="c.workflow" />
