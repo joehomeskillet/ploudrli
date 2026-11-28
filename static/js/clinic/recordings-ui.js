@@ -27,7 +27,7 @@ export const TEXT = Object.freeze({
     eyebrow: 'Deine Aufnahmen',
     subtitle: 'Alle Aufnahmen an einem Ort, nach Aufnahmezeit geordnet.',
     searchLabel: 'Aufnahmen durchsuchen',
-    searchPlaceholder: 'Person, Schreibdienst oder Fallnummer suchen …',
+    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
     periodAny: 'Gesamter Zeitraum',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
