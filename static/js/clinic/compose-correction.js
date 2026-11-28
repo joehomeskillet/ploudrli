@@ -2242,7 +2242,7 @@ export const CorrectionBody = {
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
-      @close="dismissSessionReview" />
+      skip-empty @close="dismissSessionReview" />
 </section>`,
 };
 
