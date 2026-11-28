@@ -1,7 +1,6 @@
 /* Clinic list views: Arbeitsliste (P02) and Aufnahmen (P01), one consistent look.
  * Tokens and primitives only (static/css/tokens.css, primitives.css, styles.css):
- * no raw colours. Loaded after primitives.css; the compiled Tailwind utilities
- * (md:hidden, hidden md:table, sr-only) still follow it. */
+ * no raw colours. Loaded after primitives.css; the compiled Tailwind utilities follow it. */
 
 .cl-view {
     display: flex;
@@ -586,7 +585,6 @@
     background-repeat: no-repeat;
 }
 .cl-filterbar input[list]::-webkit-calendar-picker-indicator { opacity: 0; }
-.cl-filters-toggle { display: none; }
 @media (min-width: 1100px) {
     .cl-filterbar { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }
 }
