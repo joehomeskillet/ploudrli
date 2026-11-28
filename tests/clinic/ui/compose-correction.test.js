@@ -207,10 +207,47 @@ describe('dictation files', () => {
             c.dispose();
         }
     });
+
+    it('keeps file import locked during recognition and serializes exports with the manual switch', async () => {
+        const exportPath = '/bundles/d1/export?format=txt&version=3';
+        const skipPath = '/dictations/d1/asr/skip';
+        const confirm = vi.fn(() => true);
+        let finishExport;
+        const pendingExport = new Promise((resolve) => { finishExport = resolve; });
+        const exportResult = ok(new Blob(['test'], { type: 'text/plain' }));
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': snapshot(),
+            'GET /dictations/d1/detail': ok({ asr_wait_message: 'Spracherkennung läuft …', can_start_manual: true, etag: '"1"' }),
+            ['GET ' + exportPath]: () => pendingExport,
+            ['POST ' + skipPath]: fail('network', 0, ''),
+        }));
+        const c = await openForEdit(client, { contract: 'v8', confirm, downloadSession: vi.fn() });
+        try {
+            expect(c.editor.canEdit.value).toBe(true);
+            expect(c.setText('Zu früh')).toBe(false);
+            expect(await c.openSession({ name: 'test.txt' })).toBe(false);
+            expect(confirm).not.toHaveBeenCalled();
+
+            const exporting = c.saveSession('txt');
+            expect(await c.skipAsr()).toBe(false);
+            expect(count(client, 'POST', skipPath)).toBe(0);
+            finishExport(exportResult);
+            expect(await exporting).toBe(true);
+
+            const skipping = c.skipAsr();
+            expect(await c.saveSession('txt')).toBe(false);
+            expect(await skipping).toBe(false);
+            expect(count(client, 'GET', exportPath)).toBe(1);
+            expect(count(client, 'POST', skipPath)).toBe(1);
+        } finally {
+            finishExport(exportResult);
+            c.dispose();
+        }
+    });
 });
 
 describe('compose-correction contract', () => {
-    it.each([false, true])('opens an editable draft and writes only on submit (document mode: %s)', async (documentMode) => {
+    it.each([false, true])('opens an editable draft and writes only on submit (document payload: %s)', async (documentMode) => {
         const text = 'Hallo   Welt heute';
         const nodes = documentMode ? [{ id: 'p1', kind: 'paragraph', level: 0, runs: [
             { id: 'r1', text, bold: false, italic: false, underline: false, audio_anchor_id: null },
@@ -225,14 +262,11 @@ describe('compose-correction contract', () => {
         const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
         await ui.c.start();
         await ui.c.editor.acquire();
-        expect(ui.documentMode.value).toBe(documentMode);
+        // Owner 2026-11-28 (emergency): the mounted editor stays on the word-aligned text view even when the
+        // correction carries a document (P-085 rich-text mode dropped), so both payloads use the plain text field.
+        expect(ui.documentMode.value).toBe(false);
         const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn() };
-        if (documentMode) {
-            ui.setRunRoot({ querySelector: (selector) => selector === '[data-run-id="r1"]' ? area : null });
-            ui.onRunSelection({ type: 'focus' }, 'p1', 'r1');
-        } else {
-            ui.setTextEl(area);
-        }
+        ui.setTextEl(area);
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
         press();
         expect(ui.entryDraft.value).toBeNull();

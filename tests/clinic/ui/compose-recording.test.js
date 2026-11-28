@@ -566,6 +566,27 @@ describe('managed take files', () => {
         expect(c.model().phase).toBe('submitted');
     });
 
+    it('reuses the upload ID on retry but not when a different local take replaces it', async () => {
+        const rec = {
+            ...recorder(async () => { throw new TypeError('offline'); }),
+            canUseLocalFiles: () => true,
+            openRecordedFile: vi.fn(),
+        };
+        const uuid = vi.fn().mockReturnValueOnce('first-take').mockReturnValueOnce('replacement-take');
+        vi.stubGlobal('crypto', { randomUUID: uuid });
+        const { c } = make({ recorder: rec });
+        expect(c.toggleSpeechRecognition().ok).toBe(true);
+        expect(c.openLocal(audio()).ok).toBe(true);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect(c.openLocal(audio('replacement.wav')).ok).toBe(true);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect(rec.uploadRecordedAudio.mock.calls.map(([{ useSpeechRecognition, clientUploadId }]) =>
+            [useSpeechRecognition, clientUploadId])).toEqual([
+            [false, 'first-take'], [false, 'first-take'], [false, 'replacement-take'],
+        ]);
+    });
+
     it('does not access a take or start a download without explicit approval', async () => {
         const rec = { ...recorder(), canUseLocalFiles: () => 'managed', recordedFile: vi.fn(), openRecordedFile: vi.fn() };
         const createElement = vi.fn();

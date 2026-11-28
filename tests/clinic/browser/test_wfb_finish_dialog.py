@@ -74,10 +74,15 @@ def _open(page: Page, base: str, mount: str) -> str:
     expect(row).to_have_count(1)
     did = row.get_attribute("data-id")
     assert did
-    row.click()
-    if mount != "correction":
+    path = base + f"/api/clinic/v1/dictations/{did}"
+    if mount == "correction":
+        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as lease:
+            row.click()
+        assert lease.value.ok, lease.value.text()
+    else:
+        row.click()
         page.get_by_test_id(f"clinic-dictation-link-{mount}").click()
-    return base + f"/api/clinic/v1/dictations/{did}"
+    return path
 
 
 def _open_dialog(page: Page, mount: str, path: str) -> Locator:
