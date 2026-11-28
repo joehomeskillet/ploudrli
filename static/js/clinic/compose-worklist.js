@@ -121,9 +121,8 @@ export const TEXT = Object.freeze({
     acceptance: 'Pflichtfreigabe',
     history: 'Verlauf',
     close: 'Details schliessen',
-    noPool: 'Kein Schreibdienst zugeordnet',
-    eyebrow: 'Aufnahmenverwaltung',
-    subline: 'Diktate nach Schreibdienst und diktierender Person bearbeiten.',
+    noPool: 'Kein Pool zugewiesen',
+    subline: 'Diktate nach Schreibkräfte-Pool und diktierender Person bearbeiten.',
     kpiAll: 'Alle Diktate',
     kpiOpen: 'Offen',
     kpiWorking: 'In Bearbeitung',
@@ -988,7 +987,6 @@ export const WorklistView = {
          @keydown.f5.exact.capture="c.onRefreshKey" @keydown="c.onHistoryKey($event)">
   <div class="page-head">
     <div>
-      <div class="eyebrow">{{ c.text.eyebrow }}</div>
       <div class="hline">
         <h1 id="cwv-title" tabindex="-1">{{ caseView ? 'Diktate zum Fall' : c.text.title }}</h1>
         <span v-if="c.refresh.hasLoaded.value" class="count-pill" data-testid="result-count">{{ c.entryCount(c.view.total ?? c.counts.value.all) }}</span>

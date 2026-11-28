@@ -12,6 +12,7 @@ import subprocess
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,6 +26,7 @@ from src.clinic import dictation_roles, policy, recordings_list, routes_worklist
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger
 from src.clinic.archive_policy import ClinicArchiveEntry
 from src.clinic.identity import ClinicAccountPolicy, create_tables as _create_identity_tables
+from src.clinic.ingest import storage_key_for
 from src.clinic.models import (
     ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicReviewLease, ClinicTranscriptRevision,
 )
@@ -108,7 +110,8 @@ def scene():
         policy.install_pool_policy(flask)  # as at startup: live pool decisions
         login = LoginManager(flask)
         login.user_loader(lambda uid: db.session.get(User, int(uid)))
-        flask.register_blueprint(create_blueprint(worklist_entries.load_entries))
+        flask.register_blueprint(create_blueprint(
+            lambda actor: worklist_entries.load_entries(actor, include_own_private=True)))
 
         @flask.get("/synthetic-login/<int:uid>")
         def browser(uid):
@@ -217,6 +220,96 @@ def test_assignee_and_asr_confirmed_text_are_optional_list_fields(scene):
     assert rows[confirmed_id]["text_created"] is True
     assert "assignee" not in rows[legacy_id]
     assert "text_created" not in rows[legacy_id]
+
+
+def test_original_storage_requires_a_committed_receipt_and_available_audio(scene, tmp_path, monkeypatch):
+    monkeypatch.setenv("CLINIC_ORIGINALS_ROOT", str(tmp_path))
+    content = b"synthetic original audio"
+    with app.app_context():
+        author = db.session.get(User, scene.a)
+        stored = _dictation(author, pool_id=scene.pool_a, status=workflow.DRAFT, rec_status="PENDING")
+        pending = _dictation(author, pool_id=scene.pool_a, rec_status="PENDING")
+        missing = _dictation(author, pool_id=scene.pool_a, rec_status="COMPLETED")
+        for item in (stored, pending, missing):
+            key = storage_key_for(item.id)
+            path = tmp_path / key
+            if item is not missing:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            if item is not pending:
+                db.session.add(ClinicOriginal(dictation_id=item.id, content_hash=sha256(content).hexdigest(),
+                                              size_bytes=len(content), storage_key=key, receipt="{}",
+                                              origin_ref="synthetic"))
+        stored_id, pending_id, missing_id = stored.id, pending.id, missing.id
+        db.session.commit()
+
+    client = client_for(scene, scene.a)
+    rows = {row["dictation_id"]: row for row in get(client).json["items"]}
+    assert rows[stored_id]["original_stored"] is True
+    assert rows[stored_id]["processing_status"] == "PENDING" and "text_created" not in rows[stored_id]
+    assert "original_stored" not in rows[pending_id]
+    assert "original_stored" not in rows[missing_id]
+    assert "clinic/originals" not in json.dumps(rows)
+
+    (tmp_path / storage_key_for(stored_id)).write_bytes(content[:-1])
+    [truncated] = [row for row in get(client).json["items"] if row["dictation_id"] == stored_id]
+    assert "original_stored" not in truncated
+
+
+def test_team_access_requires_recorded_routing_and_live_view(scene):
+    from src.clinic.pools import deny, revoke
+
+    with app.app_context():
+        author = db.session.get(User, scene.a)
+        typist = db.session.get(User, scene.typist)
+        report = _dictation(author, pool_id=scene.pool_a, assignee=typist, title="Bericht",
+                            notes="SYNTHETIC-PATIENT-NAME")
+        db.session.add(ClinicContextRevision(dictation_id=report.id, case_ref="FALL-32", patient_ref="PAT-32"))
+        private = Recording(user_id=author.id, title="Private Aufnahme", status="COMPLETED")
+        db.session.add(private)
+        db.session.flush()
+        note = ClinicDictation(recording_id=private.id, author_user_id=author.id, configured_recording_type="notiz")
+        db.session.add(note)
+        db.session.commit()
+        report_id, note_id = report.id, note.id
+
+    author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
+    team = [{"id": scene.staff, "name": scene.staff_name}]
+    [assigned] = get(typist_client).json["items"]
+    assert assigned["staff_pools"] == team and assigned["assignee"]["id"] == str(scene.typist)
+    assert "shared_with_staff_pools" not in assigned
+
+    with app.app_context():
+        workflow.store_routing_target(db.session(), report_id, actor_id=scene.a)
+        db.session.commit()
+
+    author_rows = {row["dictation_id"]: row for row in get(author_client).json["items"]}
+    [routed] = get(typist_client).json["items"]
+    assert routed["dictation_id"] == report_id
+    for row in (author_rows[report_id], routed):
+        assert row["shared_with_staff_pools"] == team
+        assert row["case_display"] == "FALL-32"
+        assert "recipient_receipt" not in row and "PAT-32" not in json.dumps(row)
+    assert "SYNTHETIC-PATIENT-NAME" not in json.dumps([author_rows, routed])
+    assert author_rows[note_id]["staff_pools"] == []
+    assert "shared_with_staff_pools" not in author_rows[note_id]
+    assert "recipient_receipt" not in author_rows[note_id]
+    assert get(client_for(scene, scene.b)).json["items"] == []
+
+    with app.app_context():
+        denied = deny(scene.typist, "pool", actor_id=scene.admin, pool_id=scene.pool_a, actions=("view",)).id
+    rows = {row["dictation_id"]: row for row in get(author_client).json["items"]}
+    assert rows[report_id]["staff_pools"] == team
+    assert "shared_with_staff_pools" not in rows[report_id]
+    assert get(typist_client).json["items"] == []
+
+    with app.app_context():
+        revoke(denied, actor_id=scene.admin)
+        group_id = db.session.get(ClinicStaffPool, scene.staff).group_id
+        db.session.add(GroupMembership(group_id=group_id, user_id=scene.b, role="member"))
+        db.session.commit()
+    [assigned] = get(typist_client).json["items"]
+    assert assigned["staff_pools"] == team and "shared_with_staff_pools" not in assigned
 
 
 def test_review_turn_requires_current_acceptance_rule_and_release_grant(scene):
