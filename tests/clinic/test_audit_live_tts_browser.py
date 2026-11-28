@@ -22,20 +22,40 @@ BLANK = "25900000-0000-4000-8000-000000000002"
 PARAGRAPHS = ("Anamnese 📝 ohne Patientendaten.", "Befund 🧪: q\u0301 und Café.", "S🩺eit Montag.")
 SECOND_RUNS = ("Befund 🧪: q\u0301 und ", "Cafe\u0301.")
 TEXT = "\n".join(PARAGRAPHS)
+ORIGINAL_PHRASE = "Vor der Korrektur erfasster Satz."
 TTS = "/api/clinic/v1/tts"
 MODEL = "speaches-ai/Kokoro-82M-v1.0-ONNX"
 VOICE = "de_DE"
 SEED = f'''
 from datetime import datetime, timezone
-from src.clinic import lease
+from io import BytesIO
+import wave
+from src.clinic import lease, live_session, startup
+from src.clinic.audio_revisions import current_audio_revision
+from src.clinic.ingest import IngestService
+from src.clinic.live_commit import commit_asr_phrase
 from src.clinic.revisions import add_human_revision, current_revision
 from src.clinic.richtext import CanonicalDocument, Node, Segment, save_document
 
 with app.app_context():
     dic = ClinicDictation.query.one()
     author = db.session.get(User, dic.author_user_id)
-    head = add_human_revision(dic, current_revision(dic), {TEXT!r}, author.id)
     now = datetime.now(timezone.utc)
+    session = live_session.start(dic.id, author.id, now)
+    db.session.commit()
+    clip = BytesIO()
+    with wave.open(clip, "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+        audio.writeframes(bytes(160))
+    commit_asr_phrase(IngestService(startup.originals_root(app)), dictation_id=dic.id,
+        session_id=session.id, user_id=author.id, client_id=None, now=now, generation=1,
+        sequence=1, event_id="tts-original", audio_start_ms=0, audio_end_ms=10,
+        audio=clip.getvalue(), expected_audio_revision_id=current_audio_revision(dic).id,
+        expected_text_revision_id=current_revision(dic).id,
+        text={ORIGINAL_PHRASE!r}, model_ref="local-test")
+    live_session.end(session.id, author.id, now)
+    db.session.commit()
+    head = add_human_revision(dic, current_revision(dic), {TEXT!r}, author.id)
     held = lease.acquire(dic.id, author.id, now)
     document = CanonicalDocument((
         Node("absatz-0", "paragraph", (Segment(id="text-0", text={PARAGRAPHS[0]!r}),)),
@@ -126,8 +146,13 @@ def _capture_matrix(page: Page, support, base: str) -> None:
                 assert capability["available"] is True
                 expect(editor.get_by_role("textbox").first).to_have_value(text)
                 if state == "rows":
+                    phrases = page.get_by_test_id("live-phrases")
+                    expect(phrases.get_by_text(ORIGINAL_PHRASE, exact=True)).to_be_visible()
+                    expect(phrases.locator("audio[controls]")).to_have_count(1)
                     group.get_by_text("Text zum Vorlesen markieren", exact=True).click()
                     expect(group.get_by_role("textbox", name="Gespeicherter Text")).to_be_visible()
+                else:
+                    expect(page.get_by_test_id("clinic-live-view")).to_have_attribute("data-phase", "idle")
                 expect(group.get_by_role("button", name="Vorlesen", exact=True)).to_be_visible()
                 expect(group.get_by_label("Stimme", exact=True)).to_be_visible()
                 expect(group.get_by_label("Geschwindigkeit", exact=True)).to_be_visible()
