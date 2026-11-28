@@ -1429,12 +1429,11 @@ def ingest(
                 duplicate_warning=duplicate_warning, success_status=success_status,
             )
 
-        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
         if take_id:
             if not file_hash:
                 raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
             web_ingest.lock_take(owner.id, take_id)
-            existing = web_ingest.find_take(owner.id, take_id)
+            existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
             if existing is not None:
                 _discard_staging(filepath)
                 return jsonify(web_ingest.take_receipt(
@@ -1455,6 +1454,7 @@ def ingest(
                 web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
                                       extracted_audio_limit_mb=extracted_audio_limit_mb)
 
+        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
         stored = store_recording(
             owner=owner,
             storage=storage,

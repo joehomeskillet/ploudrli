@@ -71,8 +71,8 @@ export function formatRecordingDuration(seconds) {
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
     let samples;
-    const retained = new WeakMap();
     const takes = new WeakMap();
+    const retained = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
 
@@ -146,28 +146,30 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             gatedTake = null;
             await audio.clearRecording();
         },
-        async uploadRecordedAudio({ title, ...uploadOptions }) {
+        async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
             const file = recordedFile();
-            // The managed draft format only supports the report flow.
             const previous = takes.get(chunks);
-            const take = previous || { title, uploadOptions };
-            const { recordingType, clientUploadId: takeId } = take.uploadOptions;
-            if (takeId) takes.set(chunks, take);
-            const drafts = !recordingType || recordingType === 'bericht' ? offlineDrafts() : null;
+            const take = previous || {
+                id: clientUploadId ?? globalThis.crypto.randomUUID(), title, recordingType, useSpeechRecognition, clientUploadId,
+            };
+            takes.set(chunks, take);
+            const metadata = { id: take.id, retry: Boolean(previous) };
+            if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
+            if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
+            if (take.clientUploadId !== undefined) metadata.clientUploadId = take.clientUploadId;
+            // The managed draft format only supports the report flow.
+            const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
-                receipt = takeId ? await uploadFile(file, take.title, { ...take.uploadOptions, id: takeId, retry: Boolean(previous) })
-                    : Object.keys(uploadOptions).length
-                    ? await uploadFile(file, title, uploadOptions)
-                    : await uploadFile(file, title);
-                if (!hasUploadReceipt(receipt, recordingType)) throw new Error('no_receipt');
+                receipt = await uploadFile(file, take.title, metadata);
+                if (!hasUploadReceipt(receipt, take.recordingType)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
                         binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, title)) retained.set(chunks, binding);
+                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -236,7 +238,7 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(type = null, recordingOptions) {
+    async function start(type, recordingOptions) {
         const blocked = guard(automaticTitle ? ['title', 'ready'] : ['ready']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
@@ -246,7 +248,7 @@ export function createRecorderPhases(options) {
         capturePending = true;
         set({ error: null });
         try {
-            if (await recorder.startRecording(typed ? recordingOptions : recordingOptions ?? type) === false) return denied('start_cancelled');
+            if (await recorder.startRecording(typed ? recordingOptions : type ?? recordingOptions) === false) return denied('start_cancelled');
             if (mine !== generation) {
                 await recorder.discardRecording();
                 return denied('stale');
@@ -264,13 +266,13 @@ export function createRecorderPhases(options) {
         }
     }
 
-    function openFile(file) {
+    function openFile(file, recordingType = null) {
         const blocked = guard(['title', 'ready', 'review', 'failed']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
         media?.pause?.();
         recorder.openRecordedFile(file);
-        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null });
+        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType });
         return { ok: true };
     }
 
@@ -374,15 +376,16 @@ export function createRecorderPhases(options) {
         set({ phase: 'sending', error: null });
         let receipt = null;
         let error = 'no_receipt';
+        const recordingType = state.recordingType ?? uploadOptions?.recording_type ?? uploadOptions?.recordingType;
         try {
             const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
-            if (state.recordingType) metadata.recordingType = state.recordingType;
+            if (recordingType != null) metadata.recordingType = recordingType;
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (!hasUploadReceipt(receipt, state.recordingType)) {
+        if (!hasUploadReceipt(receipt, recordingType)) {
             set({ phase: 'failed', error });
             return denied(error);
         }

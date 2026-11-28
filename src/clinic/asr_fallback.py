@@ -31,8 +31,6 @@ from src.services.transcription.base import (
 )
 from src.services.transcription.exceptions import TranscriptionError
 
-from .config import clinic_mode_enabled
-
 logger = logging.getLogger(__name__)
 
 GPU_URL_ENV = 'CLINIC_GPU_ASR_BASE_URL'
@@ -58,7 +56,7 @@ def gpu_timeout() -> float:
 
 
 def fallback_enabled() -> bool:
-    return clinic_mode_enabled() and bool(gpu_base_url())
+    return bool(gpu_base_url())
 
 
 def health_url(base_url: str) -> str:
@@ -117,7 +115,8 @@ class FallbackTranscriptionConnector(BaseTranscriptionConnector):
     def _gpu_healthy(self) -> Optional[str]:
         """None when /healthz answers 2xx, else the reason it does not."""
         try:
-            response = httpx.get(health_url(self._gpu_url), timeout=HEALTH_TIMEOUT)
+            response = httpx.get(health_url(self._gpu_url), timeout=HEALTH_TIMEOUT,
+                                 trust_env=False, follow_redirects=False)
         except httpx.TimeoutException:
             return 'unhealthy: /healthz timeout'
         except httpx.HTTPError as exc:
@@ -209,7 +208,8 @@ def wrap_with_gpu_fallback(cpu: BaseTranscriptionConnector) -> BaseTranscription
 
     Every connector type is wrapped (openai_whisper and asr_endpoint), except
     the clinic_stub test double and an already wrapped connector. Without
-    clinic mode or without CLINIC_GPU_ASR_BASE_URL it is returned unchanged.
+    CLINIC_GPU_ASR_BASE_URL it is returned unchanged. The GPU connector
+    validates its URL as local before any health or audio traffic.
     """
     from src.services.transcription.connectors.clinic_stub import ClinicStubTranscriptionConnector
     from src.services.transcription.connectors.openai_whisper import OpenAIWhisperConnector
