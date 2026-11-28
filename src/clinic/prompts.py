@@ -1,14 +1,11 @@
 """German clinic defaults for the summary and title prompts.
 
-The upstream defaults in src/config/prompts.py stay untouched. With CLINIC_MODE
-on, the shipped default and an admin value that is still the upstream default
-resolve to the German clinic prompts below. Any other admin, user, tag or
-folder prompt wins as before.
+The upstream defaults in src/config/prompts.py stay untouched. The shipped
+default and an admin value that is still the upstream default resolve to the
+German clinic prompts below. Any other admin, user, tag or folder prompt wins.
 """
 
 from __future__ import annotations
-
-from src.clinic.config import clinic_mode_enabled
 
 CLINIC_DEFAULT_SUMMARY_PROMPT = """Fasse das ärztliche Diktat aus einer Suchtklinik (Entzugs- und Suchtbehandlung) als strukturierte Klinik-Zusammenfassung auf Deutsch zusammen.
 
@@ -47,21 +44,19 @@ CLINIC_DEFAULT_TITLE_PROMPT = """- Titel auf Deutsch
 
 
 def shipped_summary_prompt() -> str:
-    """The shipped summary default: German clinic prompt in clinic mode."""
-    from src.config.prompts import DEFAULT_SUMMARY_PROMPT
-    return CLINIC_DEFAULT_SUMMARY_PROMPT if clinic_mode_enabled() else DEFAULT_SUMMARY_PROMPT
+    """The shipped summary default: the German clinic prompt."""
+    return CLINIC_DEFAULT_SUMMARY_PROMPT
 
 
 def shipped_title_prompt() -> str:
-    """The shipped title default: German clinic prompt in clinic mode."""
-    from src.config.prompts import DEFAULT_TITLE_PROMPT
-    return CLINIC_DEFAULT_TITLE_PROMPT if clinic_mode_enabled() else DEFAULT_TITLE_PROMPT
+    """The shipped title default: the German clinic prompt."""
+    return CLINIC_DEFAULT_TITLE_PROMPT
 
 
 def admin_summary_prompt(value):
-    """Admin summary prompt; in clinic mode an unset or upstream-default value becomes the clinic default."""
+    """Admin summary prompt; an unset or upstream-default value becomes the clinic default."""
     from src.config.prompts import DEFAULT_SUMMARY_PROMPT
-    if clinic_mode_enabled() and (not value or str(value).strip() == DEFAULT_SUMMARY_PROMPT.strip()):
+    if not value or str(value).strip() == DEFAULT_SUMMARY_PROMPT.strip():
         return CLINIC_DEFAULT_SUMMARY_PROMPT
     return value
 
@@ -69,6 +64,6 @@ def admin_summary_prompt(value):
 def admin_title_prompt(value):
     """Admin title prompt; same rule as admin_summary_prompt."""
     from src.config.prompts import DEFAULT_TITLE_PROMPT
-    if clinic_mode_enabled() and (not value or str(value).strip() == DEFAULT_TITLE_PROMPT.strip()):
+    if not value or str(value).strip() == DEFAULT_TITLE_PROMPT.strip():
         return CLINIC_DEFAULT_TITLE_PROMPT
     return value

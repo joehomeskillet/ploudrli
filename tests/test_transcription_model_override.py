@@ -280,7 +280,7 @@ def test_transcription_request_has_model_field():
 
 
 def test_effective_model_uses_override():
-    connector = OpenAIWhisperConnector({"api_key": "x"})
+    connector = OpenAIWhisperConnector({"api_key": "x", "base_url": "http://speaches:8000/v1"})
     req = TranscriptionRequest(
         audio_file=None, filename="x.wav", model="whisper-1",
     )
@@ -288,13 +288,13 @@ def test_effective_model_uses_override():
 
 
 def test_effective_model_falls_back_to_default():
-    connector = OpenAIWhisperConnector({"api_key": "x", "model": "default-model"})
+    connector = OpenAIWhisperConnector({"api_key": "x", "base_url": "http://speaches:8000/v1", "model": "default-model"})
     req = TranscriptionRequest(audio_file=None, filename="x.wav")
     assert connector._effective_model(req) == "default-model"
 
 
 def test_effective_model_blank_override_falls_back():
-    connector = OpenAIWhisperConnector({"api_key": "x", "model": "default-model"})
+    connector = OpenAIWhisperConnector({"api_key": "x", "base_url": "http://speaches:8000/v1", "model": "default-model"})
     req = TranscriptionRequest(audio_file=None, filename="x.wav", model="   ")
     assert connector._effective_model(req) == "default-model"
 
