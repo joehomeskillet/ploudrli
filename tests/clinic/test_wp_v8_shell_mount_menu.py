@@ -34,7 +34,7 @@ VIEWS = [
     ("#/archiv", "[data-testid=clinic-archive-view]", "menu-archive"),
     ("#/import", "[data-testid=clinic-import-view]", "menu-file"),
     ("#/einstellungen", ".clinic-settings-view", "user-menu:nav-clinic-settings"),
-    ("#/offline", ".clinic-offline", "nav-clinic-offline"),
+    ("#/offline", ".clinic-offline", "user-menu:nav-clinic-offline"),
 ]
 NEW_MARKUP = ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
               "clinic-recording-view", "clinic-archive-view", "clinic-import-view", "clinic-settings-view",
@@ -205,12 +205,16 @@ def test_phone_entries_reachable_with_accessible_names(live_server):
             page = _start(browser, base, dictation, 390, 844)
             # Icon-only at 390 px: the visible label is hidden, the accessible name stays.
             new = page.locator("[data-testid=nav-clinic-new]")
-            offline = page.locator("[data-testid=nav-clinic-offline]")
-            assert new.is_visible() and offline.is_visible()
+            assert new.is_visible()
             assert new.get_attribute("aria-label") == "Neue Aufnahme"
-            assert offline.get_attribute("aria-label") == "Verbindungsstatus / Entwürfe"
+            # The connection entry is a text link of the profile menu (LY-01).
+            page.locator("[data-user-menu-toggle]").first.click()
+            offline = page.locator("[data-testid=nav-clinic-offline]")
+            assert offline.is_visible()
+            assert offline.inner_text().strip() == "Verbindungsstatus / Entwürfe"
+            page.keyboard.press("Escape")
             for view_root, entry in (("[data-testid=clinic-recording-view]", "nav-clinic-new"),
-                                     (".clinic-offline", "nav-clinic-offline"),
+                                     (".clinic-offline", "user-menu:nav-clinic-offline"),
                                      ("[data-testid=clinic-live-picker]", "menu-live"),  # no ?dictation after a header-link reload
                                      ("[data-testid=clinic-archive-view]", "menu-archive"),
                                      ("[data-testid=clinic-import-view]", "menu-file"),
@@ -232,13 +236,13 @@ def test_icon_only_entries_have_a_tooltip(live_server):
         browser = _launch(p)
         try:
             page = _start(browser, base, dictation, 1280, 720)
-            offline = page.locator("[data-testid=nav-clinic-offline]")
-            assert offline.get_attribute("aria-label") == "Verbindungsstatus / Entwürfe"
-            offline.focus()
+            new = page.locator("[data-testid=nav-clinic-new]")
+            assert new.get_attribute("aria-label") == "Neue Aufnahme"
+            new.focus()
             tip = page.locator("[role=tooltip]")
             tip.wait_for(state="visible", timeout=10000)
-            assert tip.inner_text() == "Verbindungsstatus / Entwürfe"
-            assert offline.get_attribute("aria-describedby") == tip.get_attribute("id")
+            assert tip.inner_text() == "Neue Aufnahme"
+            assert new.get_attribute("aria-describedby") == tip.get_attribute("id")
             page.keyboard.press("Escape")
             tip.wait_for(state="detached", timeout=10000)
         finally:
@@ -251,7 +255,7 @@ def test_clinic_page_renders_the_menu_entries(tmp_path):
                    "<clinic-recording-view", "<clinic-live-view", "<clinic-archive-view", "<clinic-import-view",
                    "<clinic-settings-view", "<clinic-offline-view"):
         assert needle in out, needle
-    assert 'aria-label="Neue Aufnahme"' in out and 'aria-label="Verbindungsstatus / Entwürfe"' in out
+    assert 'aria-label="Neue Aufnahme"' in out and "Verbindungsstatus / Entwürfe" in out and "fa-wifi" not in out
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 

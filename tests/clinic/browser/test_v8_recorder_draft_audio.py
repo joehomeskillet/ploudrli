@@ -11,10 +11,12 @@ from playwright.sync_api import expect, sync_playwright
 from v8_browser_support import (
     ROOT,
     ROLES,
+    MOBILE_VIEWPORTS,
+    RECORDER_VIEWPORTS,
     SERVER,
     THEMES,
-    VIEWPORTS,
     login,
+    recorder_context_options,
     serve_app,
     theme_context_options,
     theme_init_script,
@@ -22,7 +24,8 @@ from v8_browser_support import (
 
 
 _CAPTURE = os.environ.get("P087_SCREENSHOTS") == "1"
-_MATRIX = [(size, theme) for size in VIEWPORTS for theme in THEMES] if _CAPTURE else [("1440x900", "light")]
+_MATRIX = ([(size, theme) for size in RECORDER_VIEWPORTS for theme in THEMES] if _CAPTURE
+           else [(size, "light") for size in ("1440x900", *MOBILE_VIEWPORTS)])
 
 
 @pytest.fixture
@@ -34,7 +37,6 @@ def recorder_app(tmp_path):
 @pytest.mark.parametrize(("size", "theme"), _MATRIX)
 def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
     app_base = recorder_app
-    width, height = VIEWPORTS[size]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
@@ -43,7 +45,7 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
         try:
             context = browser.new_context(
                 storage_state=login(browser, app_base, ROLES["author"]),
-                viewport={"width": width, "height": height},
+                **recorder_context_options(size),
                 **theme_context_options(theme),
             )
             context.add_init_script(theme_init_script(theme))
@@ -95,13 +97,36 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
             dictation_url = f"{app_base}/api/clinic/v1/dictations/{dictation_id}"
             created_id = view.get_by_test_id("created-id")
             expect(created_id).to_have_text(dictation_id)
-            expect(edit).to_be_enabled()
             expect(page).to_have_url(recorder_url)
             detail = page.request.get(dictation_url + "/detail")
             assert detail.ok, detail.text()
             assert detail.json()["status_axes"]["workflow"] == "neu_angelegt"
             capture("saved-draft")
 
+            if size in MOBILE_VIEWPORTS:
+                expect(edit).to_be_hidden()
+                current = dictation_url + "/audio-revisions/current"
+                before = page.request.get(current).json()
+                page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+                row = page.locator(f'[data-draft-id="{dictation_id}"]')
+                row.get_by_role("button", name="Weiter aufnehmen").click()
+                expect(start).to_be_enabled()
+                start.click()
+                page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
+                view.get_by_test_id("rec-stop").click()
+                with page.expect_response(lambda res: res.url.endswith("/audio-edits")) as added:
+                    save.click()
+                assert added.value.ok, added.value.text()
+                expect(created_id).to_have_text(dictation_id)
+                after = page.request.get(current).json()
+                assert before["revision_id"] != after["revision_id"]
+                assert len(after["segments"]) > len(before["segments"])
+                assert posts.count(app_base + "/upload") == 1
+                assert not any(url.endswith("/send") for url in posts)
+                capture("continued-draft")
+                return
+
+            expect(edit).to_be_enabled()
             for attempt in range(2):
                 edit.click()
                 editor = page.get_by_test_id("clinic-correction-view")
