@@ -48,6 +48,73 @@ def test_snapshot_scopes_totals_and_applies_layout_before_paging():
     assert get_worklist(entries, policy.Subject(8), layouts).layout.version == 0
 
 
+def test_metadata_search_uses_scoped_case_batch_before_paging():
+    ambiguous = entry(1)
+    matches = [entry(2, title='Erstgespräch'), entry(3)]
+    filtered, denied, foreign = entry(4, status=workflow.DONE), entry(5), entry(6, owner=8)
+    entries = [foreign, denied, filtered, *reversed(matches), ambiguous]
+    for candidate in entries:
+        candidate.row.update(
+            dictated_by={'id': str(candidate.recording.user_id), 'display_name': 'Änne Autorin'},
+            staff_pools=[{'id': 'pool-internal-n', 'name': 'Team Nord'},
+                         {'id': 'pool-internal-s', 'name': 'Team Süd'}],
+            lease_holder={'id': '24791', 'display_name': 'Mira', 'until': '2026-01-01T01:00:00Z'},
+            recipient='Empfang', patient_ref='private-patient-canary',
+        )
+    subject = policy.Subject(7, denies=(policy.Deny(recording_ids=frozenset({5})),))
+    saved = WorklistFilterStore().create(
+        7, 'Offen', {'all': [{'field': 'status', 'op': 'eq', 'value': workflow.TO_WRITE}]},
+    )
+    layouts = LayoutStore()
+    candidate_ids = {item.row['dictation_id'] for item in [ambiguous, *matches]}
+    first_id, second_id = [item.row['dictation_id'] for item in matches]
+    ambiguous_id = ambiguous.row['dictation_id']
+    numbers = {item.row['dictation_id']: 'KS-7100' for item in entries if item is not ambiguous}
+    numbers[ambiguous_id] = None  # The case loader omits a display value for ambiguous heads.
+    lookups = []
+
+    def load_cases(ids, *, trusted_case=None):
+        lookups.append((tuple(ids), trusted_case))
+        if trusted_case is not None:
+            return {did: numbers[did] for did in ids if did == first_id and numbers[did] == trusted_case}
+        return {did: numbers[did] for did in ids}
+
+    def snapshot(search='', page=1, case_ref=None):
+        return get_worklist(entries, subject, layouts, spec=saved.spec, search=search, page=page,
+                            page_size=1, load_case_displays=load_cases, case_ref=case_ref)
+
+    unsearched = snapshot().page
+    assert unsearched.total == 3
+    assert [row['dictation_id'] for row in unsearched.items] == [ambiguous_id]
+    assert 'case_display' not in unsearched.items[0]
+    assert lookups == [((ambiguous_id,), None)]
+
+    search = 'A\u0308NNE NORD SÜD MIRA EMPFANG ks-7100'
+    for page, expected_id in enumerate((first_id, second_id), start=1):
+        lookups.clear()
+        found = snapshot(search, page)
+        assert found.page.total == 2
+        row, = found.page.items
+        assert (row['dictation_id'], row['case_display']) == (expected_id, 'KS-7100')
+        assert 'patient_ref' not in row
+        assert sum(group.count for group in found.statuses) == 2
+        ids, trusted_case = lookups.pop()
+        assert (set(ids), len(ids), trusted_case) == (candidate_ids, 3, None)
+        assert not lookups
+
+    lookups.clear()
+    scoped = snapshot(search + ' Erstgespräch', case_ref='KS-7100').page
+    assert scoped.total == 1
+    assert [row['dictation_id'] for row in scoped.items] == [first_id]
+    ids, trusted_case = lookups.pop()
+    assert (set(ids), len(ids), trusted_case) == (candidate_ids, 3, 'KS-7100')
+    assert not lookups
+
+    for term in ('private-patient-canary', 'pool-internal-s', '24791', second_id):
+        omitted = snapshot(term).page
+        assert (omitted.items, omitted.total) == ((), 0), term
+
+
 @pytest.fixture
 def endpoint(monkeypatch):
     monkeypatch.setenv('CLINIC_MODE', '1')

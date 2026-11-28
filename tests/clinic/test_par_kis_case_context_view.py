@@ -130,6 +130,16 @@ def test_case_handoff_access_login_privacy_and_audit(case_scene):
             assert did in {row['dictation_id'] for row in case['items']}
             assert _scoped_rows(owner, base, query='?page_size=1')['total'] == 2
             assert _scoped_rows(owner, base, query='?search=Zweites')['total'] == 1
+            # Use case-number fragments so the access-log canary below stays meaningful.
+            by_number = _scoped_rows(owner, base, query='?search=0001&page_size=1')
+            assert (len(by_number['items']), by_number['total']) == (1, 2)
+            by_number_and_title = _scoped_rows(owner, base, query='?search=0001+Zweites')
+            assert (by_number_and_title['total'], [row['title'] for row in by_number_and_title['items']]) == (
+                1, ['Zweites Falldiktat'],
+            )
+            for query in ('0002', '0001+Ungepr%C3%BCfter', '0001+Fremdes', 'opaque'):
+                excluded = _scoped_rows(owner, base, query='?search=' + query)
+                assert (excluded['items'], excluded['total']) == ([], 0), query
             owner_old_marker = owner.locator('#app').get_attribute(MARKER)
             regular = owner.request.get(base + ROWS).json()
             assert {row['title'] for row in regular['items']} >= {'Anderer Fall', 'Ungeprüfter Verweis'}
@@ -140,11 +150,19 @@ def test_case_handoff_access_login_privacy_and_audit(case_scene):
             _handoff(outsider, base)
             assert _scoped_rows(outsider, base)['items'] == []
             assert _scoped_rows(outsider, base, owner_old_marker)['items'] == []
+            foreign_search = _scoped_rows(outsider, base, owner_old_marker, query='?search=0002')
+            assert (foreign_search['items'], foreign_search['total']) == ([], 0)
             assert outsider.request.get(base + ROWS).json()['total'] == 1
+            regular_search = outsider.request.get(base + ROWS + '?search=0002').json()
+            assert (regular_search['total'], [row['title'] for row in regular_search['items']]) == (
+                1, ['Eigener anderer Fall'],
+            )
 
             _handoff(owner, base, '/?fall_id=SYN-9876')
             assert _scoped_rows(owner, base)['items'] == []
             assert _scoped_rows(owner, base, owner_old_marker)['items'] == []
+            stale_search = _scoped_rows(owner, base, owner_old_marker, query='?search=0001')
+            assert (stale_search['items'], stale_search['total']) == ([], 0)
             _handoff(owner, base, '/?%66all_id=' + malformed)
             assert _scoped_rows(owner, base)['items'] == []
             _handoff(owner, base, HANDOFF + '&fall_id=' + FALL)
