@@ -23,6 +23,14 @@ from src.services.transcription_defaults import resolve_transcription_params
 KEYS = ("admin_default_hotwords", "admin_default_initial_prompt")
 
 
+@pytest.fixture(autouse=True)
+def _clinic_prompts_opt_in(monkeypatch):
+    """SA-24: the clinic ASR profile always applies and drops hotwords and the
+    initial prompt unless the prompt opt-in is on. These tests pin the
+    resolver's precedence chain, so they run with the opt-in."""
+    monkeypatch.setenv("CLINIC_ASR_PROMPTS_ENABLED", "1")
+
+
 @pytest.fixture
 def owner():
     with app.app_context():
