@@ -336,6 +336,7 @@ export function createCorrectionViewController(options) {
     let alignmentRoot = null;
     let knownRevision;
     let disposed = false;
+    let active = opts.active !== false;
     let opening = null;
     let closing = false;
     let closed = false;
@@ -395,7 +396,7 @@ export function createCorrectionViewController(options) {
     async function playRange(start, end) {
         const el = audioEl.value;
         const audio = editor.audio.value;
-        if (!el || audio.status !== 'ready' || !audio.src || !el.currentSrc
+        if (!active || !el || audio.status !== 'ready' || !audio.src || !el.currentSrc
             || el.currentSrc !== new URL(audio.src, el.ownerDocument.baseURI).href
             || !Number.isFinite(el.duration) || !Number.isFinite(start) || !Number.isFinite(end)
             || start < 0 || start >= end || start >= el.duration || end > el.duration + 0.001) return false;
@@ -426,7 +427,7 @@ export function createCorrectionViewController(options) {
 
     // Adapter for the correction modes (w153); inert until the element is bound.
     const modeAudio = {
-        play() { const el = audioEl.value; if (el && typeof el.play === 'function') Promise.resolve(el.play()).catch(() => {}); },
+        play() { const el = audioEl.value; if (active && typeof el?.play === 'function') Promise.resolve(el.play()).catch(() => {}); },
         pause() { const el = audioEl.value; if (el && typeof el.pause === 'function') el.pause(); },
         seek,
         position,
@@ -439,6 +440,7 @@ export function createCorrectionViewController(options) {
 
     let manuallyPaused = false;
     function togglePlayback() {
+        if (!active) return;
         const wasWaiting = modes.waiting.value;
         modes.cancelResume();
         if (modeAudio.isPlaying()) {
@@ -453,13 +455,14 @@ export function createCorrectionViewController(options) {
     }
 
     function pedalPlayback(command) {
+        if (!active) return;
         manuallyPaused = false;
         modes.cancelResume();
         command();
     }
 
     const saver = useCorrectionSave({
-        editor, client, dictationId, getPositionMs, vue: V || undefined,
+        editor, client, dictationId, getPositionMs, active, vue: V || undefined,
         lease,
         canSave: () => fileAction.value !== 'open',
         ...(opts.autosaveMs !== undefined ? { autosaveMs: opts.autosaveMs } : {}),
@@ -488,7 +491,7 @@ export function createCorrectionViewController(options) {
     } : alignment;
     if (doc && api.watch) stops.push(api.watch([doc.doc, doc.version, editor.audio], () => highlighter?.refresh()));
 
-    const handmicWritable = () => !disposed && opts.openMode !== 'player'
+    const handmicWritable = () => active && !disposed && opts.openMode !== 'player'
         && editor.canEdit.value && lease.getState().writable;
     const handmicVersion = ref(0);
     const handmic = opts.openMode === 'player' ? null : createHandmicView(opts.hid, {
@@ -878,7 +881,7 @@ export function createCorrectionViewController(options) {
 
     /** Ctrl/Cmd + S anywhere in the view saves. */
     function onShortcut(event) {
-        if (!event || !(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== 's') return false;
+        if (!active || !event || !(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== 's') return false;
         if (typeof event.preventDefault === 'function') event.preventDefault();
         if (!fileAction.value) save();
         return true;
@@ -886,7 +889,7 @@ export function createCorrectionViewController(options) {
 
     /** A typing key in the text area. Shortcuts and bare modifiers do not count as typing. */
     function onKeydown(event) {
-        if (!event || event.ctrlKey || event.metaKey || MODIFIER_KEYS.includes(event.key)) return;
+        if (!active || !event || event.ctrlKey || event.metaKey || MODIFIER_KEYS.includes(event.key)) return;
         modes.onKey();
     }
 
@@ -1053,7 +1056,7 @@ export function createCorrectionViewController(options) {
                 canMutate: () => Boolean(editor.canEdit.value),
                 ...(opts.pedalOptions || {}),
             });
-            pedal.attach();
+            if (active) pedal.attach();
             pedalStatus.value = pedal.status.value;
             return pedal;
         }).catch(() => null);
@@ -1084,16 +1087,33 @@ export function createCorrectionViewController(options) {
     function start() {
         if (disposed) return Promise.resolve(null);
         if (!opening) {
-            modes.start();
+            if (active) modes.start();
             pedalReady = startPedal();
             opening = open();
         }
         return opening;
     }
 
+    function setActive(next) {
+        if (disposed || active === next) return;
+        active = next;
+        saver.setActive(active);
+        handmic?.sync();
+        if (active) {
+            modes.start();
+            pedal?.attach();
+        } else {
+            pedal?.detach();
+            modes.cancelResume();
+            modes.stop();
+            clearRange();
+            modeAudio.pause();
+        }
+    }
+
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
     async function endSession(navigate) {
-        if (disposed || closing || closed || fileAction.value) return false;
+        if (disposed || !active || closing || closed || fileAction.value) return false;
         closing = true;
         try {
             if (opening) await opening;
@@ -1191,7 +1211,7 @@ export function createCorrectionViewController(options) {
         leaseRun, leaseButtons,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
-        start, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
+        start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
         fileAction, fileMessage, fileError, saveSession, openSession,
         client: scoped, adoptAudioRevision, bindAudio, bindAlignmentRoot, alignmentRootEl: () => alignmentRoot, alignmentNotice, onSync, onShortcut, onKeydown, onInput, onSelect, onTemplate, seekToResume, getPositionMs, seek,
         handmic, handmicModel,
@@ -1314,22 +1334,6 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .correction-backstep input{width:7ch;min-height:44px;padding:6px 8px;border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface)}
 .v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:14px;font-weight:700;letter-spacing:-.1px;color:var(--v8-text)}
 .v8-ui .editor-page .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-@media(max-width:767px){.v8-ui .editor-page .document-id{min-width:0;white-space:normal;overflow-wrap:anywhere}.v8-ui .editor-page .document-title h2{flex-shrink:0}}
-@media(max-width:700px){
-  .v8-ui .editor-page .context-tools .tooltip{max-width:160px}
-  .v8-ui .editor-page .context-tools>.tool-wrap:nth-child(-n+2) .tooltip{left:0;right:auto}
-  .v8-ui .editor-page .symbol-toolbar .tooltip:not([data-visible=true]){display:none}
-  .v8-ui .editor-page .symbol-toolbar :is(.document-tools,.font-group)>.tool-wrap:last-child .tooltip{left:auto;right:0;transform:none}
-  .v8-ui .editor-page .editor-popover{position:static;width:auto;max-height:none;margin:8px 12px}
-  .v8-ui .editor-page .find-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto)}
-  .v8-ui .editor-page .find-row>input{min-width:0;width:100%}
-  .v8-ui .editor-page .find-count{grid-column:2 / -1;min-width:0}
-  .v8-ui .editor-page .review-hits button{min-height:44px}
-}
-@media(max-width:700px),(pointer:coarse){
-  .v8-ui .editor-page .editor-heading{flex-wrap:wrap}
-  .v8-ui .editor-page :is(.context-tools .icon-button,.context-drawer .dialoghead .icon-button,.live-inline-status .button,.alignment-panel .panel-header>button){min-width:48px;min-height:48px}
-}
 .v8-ui .editor-page[data-open-mode="player"] .compact-player{border:1px solid var(--line);background:var(--v8-s2);border-radius:8px;padding:8px 10px}
 .v8-ui .editor-page .player-dock .compact-player{box-sizing:border-box;flex-wrap:wrap}
 .v8-ui .editor-page .player-dock[data-player-moved] .compact-player{position:relative;z-index:30;width:min(100%, 640px);transform:translate(var(--player-x, 0px),var(--player-y, 0px));border:1px solid var(--line);border-radius:var(--ui-radius-sm);box-shadow:var(--shadow)}
@@ -1338,10 +1342,6 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .player-placement{display:flex;gap:2px;align-items:center;flex:none}
 .v8-ui .editor-page .player-move{cursor:grab;touch-action:none;user-select:none}
 .v8-ui .editor-page .player-move:active{cursor:grabbing}
-@media(max-width:700px){
-  .v8-ui .editor-page .player-dock .tempo-controls>input[type=range]{flex-basis:100%;min-width:0}
-  .v8-ui .editor-page .player-placement .icon-button{width:44px;height:44px;min-height:44px}
-}
 `;
 const LOCAL_CSS_ID = 'clinic-v8-schreibplatz-local';
 
@@ -1362,6 +1362,7 @@ const BODY_PROPS = {
     pool: { type: String, default: null },
     openMode: { type: String, default: '' },
     openAudioEdits: { type: Boolean, default: false },
+    active: { type: Boolean, default: true },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1396,6 +1397,7 @@ export const CorrectionBody = {
             // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
+            active: props.active,
             onSessionEnd: (navigate) => {
                 // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
                 if (navigate) return;
@@ -1410,6 +1412,7 @@ export const CorrectionBody = {
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
+        V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
         if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
             c.dispose();
@@ -1447,6 +1450,7 @@ export const CorrectionBody = {
             });
         }
         function onFinishKeydown(event) {
+            if (!props.active) return;
             // Handle F5 before the nested dialog's own shortcut listener.
             event.stopPropagation();
             if (!c.fileAction.value) finishOptions.value?.onKeydown(event);
@@ -1864,7 +1868,7 @@ export const CorrectionBody = {
     <div>
       <div class="hline">
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
-        <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)"
+        <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)" :active="active"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
                        :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close()" />
       </div>
@@ -2288,7 +2292,7 @@ export const CorrectionBody = {
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
-      skip-empty @close="dismissSessionReview" />
+      :active="active" skip-empty @close="dismissSessionReview" />
 </section>`,
 };
 
@@ -2300,7 +2304,7 @@ export const CorrectionView = {
     emits: ['close'],
     template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
-        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
+        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
 };

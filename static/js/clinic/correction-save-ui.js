@@ -183,6 +183,8 @@ export function useCorrectionSave(options) {
     let resave = false; // a save was asked for while another one was in flight
     let terminal = null; // 'conflict' | 'lost' until the user resolves it
     let disposed = false;
+    let active = opts.active !== false;
+    let automatic = active;
 
     function set(next, text) {
         state.value = next;
@@ -192,6 +194,15 @@ export function useCorrectionSave(options) {
     function stop() {
         if (timer !== null) clearTimer(timer);
         timer = null;
+    }
+
+    function setActive(next) {
+        active = next;
+        if (!active) {
+            // Only a new edit or save can rearm writes, even if an old reply arrives after return.
+            automatic = false;
+            stop();
+        }
     }
 
     function generation() {
@@ -257,20 +268,22 @@ export function useCorrectionSave(options) {
 
     function schedule(ms) {
         stop();
-        if (disposed || autosaveMs === null || autosaveMs === 0) return;
+        if (disposed || !automatic || autosaveMs === null || autosaveMs === 0) return;
         timer = setTimer(() => { timer = null; save(); }, ms);
     }
 
     /** Run the next save right after the answer of the previous one (batched newer text). */
     function followUp() {
         stop();
-        if (disposed) return;
+        if (disposed || !automatic) return;
         timer = setTimer(() => { timer = null; save(); }, 0);
     }
 
     /** Call after every edit: debounced autosave. */
     function touch() {
         refresh();
+        if (!active) return;
+        automatic = true;
         if (state.value === 'unsaved') schedule(autosaveMs);
     }
 
@@ -402,7 +415,8 @@ export function useCorrectionSave(options) {
     }
 
     async function save() {
-        if (disposed || opts.canSave?.() === false) return { ok: false, state: state.value, message: '' };
+        if (disposed || !active || opts.canSave?.() === false) return { ok: false, state: state.value, message: '' };
+        automatic = true;
         if (inflight) {
             resave = true;
             return { ok: false, state: 'saving', message: LABELS.saving };
@@ -426,7 +440,7 @@ export function useCorrectionSave(options) {
                 }
                 const req = pending;
                 const result = await settle(await transmit(req), req);
-                if (!req.bootstrap || !result.ok || result.state !== 'unsaved' || disposed) return result;
+                if (!req.bootstrap || !result.ok || result.state !== 'unsaved' || disposed || !automatic) return result;
             }
         })();
         return running;
@@ -516,7 +530,7 @@ export function useCorrectionSave(options) {
 
     return {
         state, message, resumePosition, stateVersion, retries, conflict,
-        save, whenSettled, touch, loadResume, reloadLatest, refresh, setPosition, dispose,
+        save, whenSettled, touch, loadResume, reloadLatest, refresh, setPosition, setActive, dispose,
         keepMine, takeServer, compare, ...(document ? { document } : {}),
     };
 }

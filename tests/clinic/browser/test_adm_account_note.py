@@ -52,8 +52,6 @@ def _open_accounts(page, base):
 def _open_editor(view):
     expect(view.get_by_role("table")).to_contain_text("Alpha", timeout=support.SHOW_TIMEOUT_MS)
     edit = view.get_by_role("button", name="Bearbeiten: Alpha", exact=True)
-    if not edit.is_visible():
-        view.get_by_role("button", name="Kontodetails: Alpha", exact=True).click()
     expect(edit).to_be_visible()
     edit.click()
     note = view.get_by_label("Anmerkung", exact=True)
