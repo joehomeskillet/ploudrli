@@ -196,12 +196,7 @@ export function createLiveSessionController(options) {
             if (status !== 'live' || event.session_id !== sessionId || event.generation !== generation
                     || event.sequence !== durableSequence + 1 || !event.event_id || !event.phrase_id
                     || event.status !== 'server_saved' || typeof event.text !== 'string' || !event.text.trim()) return false;
-            phrases.push({
-                sessionId, generation, sequence: event.sequence, eventId: event.event_id,
-                phraseId: event.phrase_id, text: event.text, audioUrl: event.audio_url ?? null,
-                state: 'server_saved', wire: null,
-            });
-            durableSequence = event.sequence;
+            adopt(event, [{ ...event, events: [event] }]);
             partial = null;
             emit();
             return true;
@@ -268,11 +263,9 @@ export function createLiveSessionController(options) {
             return snapshot();
         },
 
-        /** Recover the holder position first, then load history without a holder fence. */
-        async resume(clientId, holderGeneration, onHolder) {
-            // A start that committed after disposal still needs its holder released.
-            if ((disposed && !onHolder) || recovery === 'loading') return snapshot();
-            if (!disposed) recovery = 'loading';
+        async resume(clientId, holderGeneration) {
+            if (disposed || recovery === 'loading') return snapshot();
+            recovery = 'loading';
             const body = { after_sequence: options.fullRecovery ? 0 : durableSequence };
             if (clientId) body.client_id = clientId;
             if (holderGeneration !== undefined) body.generation = holderGeneration;
@@ -282,11 +275,8 @@ export function createLiveSessionController(options) {
             const valid = (data) => data && typeof data.session_id === 'string'
                 && Number.isInteger(data.generation) && Number.isInteger(data.sequence);
             const res = await request(body);
-            const head = res.data;
-            if (res.outcome === 'ok' && valid(head) && !head.read_only) {
-                onHolder?.({ sessionId: head.session_id, generation: head.generation });
-            }
             if (disposed) return snapshot();
+            const head = res.data;
             if (res.outcome === 'ok' && valid(head)) {
                 const pages = [head];
                 const visited = new Set([head.session_id]);

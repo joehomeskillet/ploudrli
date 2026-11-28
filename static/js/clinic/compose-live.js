@@ -159,18 +159,21 @@ export function createLiveViewController(options) {
     let capture;
     let busy = false;
     let pendingNote = '';
-    let holder = null;
+    let holderInactive = false;
+    let stopPending = false;
 
     let phase = 'idle';
     let announcement = '';
     let note = '';
     let lost = false; // the last request ended without an answer
+    let lastOutcome;
     let disposed = false;
     let recovering = false;
 
     const client = {
         async request(path, o) {
             const res = await base.request(path, o);
+            lastOutcome = res.outcome;
             if (res.outcome === 'network') lost = true;
             else if (res.outcome === 'ok') lost = false;
             return res;
@@ -209,6 +212,12 @@ export function createLiveViewController(options) {
         emit();
     }
 
+    function confirmStop(s) {
+        holderInactive = true;
+        setPhase('stopped');
+        if (!disposed) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
+    }
+
     session.subscribe(() => { if (!disposed) emit(); });
 
     /** Map a failed answer to a phase. Conflict and permission end the holder role. */
@@ -231,25 +240,23 @@ export function createLiveViewController(options) {
         return state();
     }
 
-    function releaseHolder(position) {
-        captureModule.releaseLiveHolder(position, { client_id: clientId, generation: position.generation });
-    }
-
     async function adoptSession(autoContinue = false) {
         recovering = true;
-        const onHolder = captureModule ? (position) => {
-            if (disposed) releaseHolder(position);
-            else holder = position;
-        } : undefined;
-        const snap = await session.resume(clientId, clientId ? (holder?.generation ?? session.getState().generation) : undefined, onHolder);
+        const snap = await session.resume(clientId || undefined, clientId ? session.getState().generation : undefined);
         recovering = false;
-        if (disposed) return state();
-        if (snap.recovery === 'failed') setPhase('reconnecting', NOTES.recoveryFailed);
-        else if (snap.status === 'stale') setPhase('stale', snap.message);
-        else if (!(autoContinue && snap.status === 'paused')) {
-            const next = captureModule && snap.status === 'live' ? 'error' : snap.status;
-            setPhase(next, snap.phrases.some((p) => p.state === 'server_saved') ? NOTES.restored : '');
+        if (disposed) {
+            if (captureModule && snap.sessionId) captureModule.releaseLiveHolder(snap, fence());
+            session.dispose();
+            return state();
         }
+        const restored = snap.phrases.some((p) => p.state === 'server_saved') ? NOTES.restored : '';
+        if (snap.recovery === 'failed') setPhase('reconnecting', captureModule ? NOTES.checkSaved : NOTES.recoveryFailed);
+        else if (snap.status === 'stale') setPhase('stale', snap.message);
+        else if (snap.status === 'paused') {
+            holderInactive = false;
+            if (!autoContinue) setPhase('paused', restored);
+        } else if (captureModule && snap.status === 'live') setPhase('error');
+        else setPhase(snap.status, restored);
         return state();
     }
 
@@ -270,7 +277,7 @@ export function createLiveViewController(options) {
         closeCapture();
         if (disposed) return;
         if (code === 'POLICY_DENIED' || code === 'FORBIDDEN' || code === 'UNAUTHORIZED') {
-            holder = null;
+            holderInactive = true;
             session.holderLost();
             setPhase('stale', NOTES.denied);
         } else {
@@ -342,7 +349,7 @@ export function createLiveViewController(options) {
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return setPhase('error', NOTES.denied);
                 session.reset();
-                holder = null;
+                holderInactive = false;
                 setPhase('starting');
                 if (!await prepareCapture() || disposed || !capture) return;
                 const res = await client.command({
@@ -428,7 +435,7 @@ export function createLiveViewController(options) {
 
         /** Stop needs every final phrase saved; otherwise the stop would drop text. */
         async stop() {
-            if (phase !== 'live' && phase !== 'paused') return state();
+            if (disposed || stopPending || (phase !== 'live' && phase !== 'paused')) return state();
             if (captureModule) return exclusive(async () => {
                 if (!await drainCapture()) return;
                 const s = session.getState();
@@ -438,40 +445,40 @@ export function createLiveViewController(options) {
                     payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
                 }, commandOptions());
                 if (disposed) return;
-                if (res.outcome === 'ok') {
-                    holder = null;
-                    setPhase('stopped');
-                } else if (res.outcome === 'conflict') setPhase('reconnecting', NOTES.stopFailed);
+                if (res.outcome === 'ok' && res.data?.status === 'committed') confirmStop(s);
+                else if (res.outcome === 'conflict' || res.outcome === 'ok') setPhase('reconnecting', NOTES.stopFailed);
                 else failed(res, 'reconnecting');
             }, 'Aufnahme angehalten. Der letzte Satz wird gespeichert.');
-            const back = phase;
-            const wasLive = phase === 'live';
-            if (!wasLive) phase = 'live'; // saving needs the writable gate
-            await saveUnsaved();
-            phase = back;
-            if (disposed) return state();
-            const afterSave = session.getState();
-            if (afterSave.hasUnsaved || afterSave.status === 'stale') {
-                // A conflict or a failed save keeps the phrase text and does not end the session.
-                if (afterSave.status === 'stale') setPhase('stale', afterSave.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
-                else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
+            stopPending = true;
+            try {
+                const back = phase;
+                if (phase === 'paused') phase = 'live'; // saving needs the writable gate
+                await saveUnsaved();
+                if (disposed) return state();
+                phase = back;
+                const s = session.getState();
+                if (s.hasUnsaved || s.status === 'stale') {
+                    if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
+                    else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
+                    return state();
+                }
+                if (!Number.isInteger(s.revision) || s.revision < 1) {
+                    setPhase(back, NOTES.stopFailed);
+                    return state();
+                }
+                setPhase('stopping');
+                const res = await client.command({
+                    command: 'stop_live_session', request_id: newKey(), expected_revision: s.revision,
+                    payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
+                }, { idempotencyKey: newKey() });
+                if (disposed || res.outcome === 'cancelled') return state();
+                if (res.outcome === 'ok' && res.data?.status === 'committed') confirmStop(s);
+                else if (res.outcome === 'conflict' || res.outcome === 'ok') setPhase(back, NOTES.stopFailed);
+                else failed(res, back);
                 return state();
+            } finally {
+                stopPending = false;
             }
-            const s = session.getState();
-            if (!Number.isInteger(s.revision) || s.revision < 1) {
-                setPhase(back, NOTES.stopFailed);
-                return state();
-            }
-            setPhase('stopping');
-            const res = await client.command({
-                command: 'stop_live_session', request_id: newKey(), expected_revision: s.revision,
-                payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
-            }, { idempotencyKey: newKey() });
-            if (disposed || res.outcome === 'cancelled') return state();
-            if (res.outcome === 'ok') setPhase('stopped');
-            else if (res.outcome === 'conflict') setPhase(back, NOTES.stopFailed);
-            else failed(res, back);
-            return state();
         },
 
         /** Resume from the durable checkpoint, then retry the unsaved phrases of the adopted generation. */
@@ -519,8 +526,8 @@ export function createLiveViewController(options) {
             if (disposed) return;
             disposed = true;
             closeCapture();
-            if (holder) releaseHolder(holder);
-            holder = null;
+            const position = session.getState();
+            if (captureModule && position.sessionId && !holderInactive) captureModule.releaseLiveHolder(position, fence());
             listeners.clear();
             session.dispose(); // clears phrases, partial and session id from memory
         },
@@ -665,7 +672,15 @@ const LiveBody = {
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
-        const captureEnabled = !props.client || props.client.supportsLiveCapture === true;
+        const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
+            import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
+        const client = props.client || createClinicApiClient();
+        // The app passes its clinic client, which opts in to browser capture. A bare mount keeps the injected transport hooks.
+        const captureEnabled = props.client?.supportsLiveCapture === true;
+        const userId = props.currentUser?.id;
+        const reviewOpen = V.shallowRef(false);
+        const controls = V.shallowRef(null);
+        let active = true;
         let loaded = props.captureModule;
         const pending = V.shallowRef(captureEnabled && !loaded);
         const captureModule = loaded || (captureEnabled ? {
@@ -683,15 +698,25 @@ const LiveBody = {
             pending.value = false;
         }) : null;
         const c = createLiveViewController({
-            client: props.client || undefined,
+            client,
             dictationId: props.dictationId,
             canWrite: props.canWrite || undefined,
             captureModule,
+            onStopConfirmed: () => { if (userId != null && userId !== '') reviewOpen.value = true; },
         });
         const state = V.shallowRef(c.getState());
         const stop = c.subscribe((snap) => { state.value = snap; });
-        let active = true;
-        const leave = () => { active = false; stop(); c.dispose(); };
+        const leave = () => {
+            active = false;
+            reviewOpen.value = false;
+            stop();
+            c.dispose();
+        };
+        async function dismissReview() {
+            reviewOpen.value = false;
+            await V.nextTick();
+            if (active) controls.value?.querySelector('button[data-action="start"]:enabled')?.focus();
+        }
         if (typeof V.onMounted === 'function') V.onMounted(() => {
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
@@ -719,7 +744,7 @@ const LiveBody = {
         const markSubmitted = () => { submitted.value = true; void writing.release(); };
         const canLeave = () => !richEditor?.value?.dirty
             || globalThis.confirm('Ungespeicherte Änderungen gehen verloren. Live-Diktat verlassen?');
-        const transferClient = props.client || createClinicApiClient();
+        const transferClient = client;
         const cleared = V.ref(false);
         const restoreButton = V.ref(null);
         const workspaceTitle = V.ref(null);
@@ -751,7 +776,8 @@ const LiveBody = {
         }
         return { c, state, pending, confirmed, local, writing, richEditor, canLeave, handoffLocked, submitted, transferClient,
             cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
-            showHandoff, handoffReady, markSubmitted, FOCUS, DISABLED, box, TEXT, ICON_PATHS };
+            showHandoff, handoffReady, markSubmitted, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
+            client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview };
     },
     template: `
 <section class="clinic-live-view v8-page" data-testid="clinic-live-view" aria-labelledby="clv-title" :data-phase="state.phase" style="width: 100%; max-width: 1440px; margin-inline: auto">
@@ -784,19 +810,20 @@ const LiveBody = {
       <span class="tag neutral dot">{{ TEXT.count(confirmed.length) }} · {{ TEXT.saved }}</span>
     </div>
     <div class="recorder compact-recorder" :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }">
-      <div class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
+      <div ref="controls" class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
         <template v-for="a in submitted ? [] : state.actions" :key="a.id">
           <button type="button" class="button" style="min-width: 48px; min-height: 48px"
                   :class="{ primary: (a.id === 'start' && !showHandoff) || a.id === 'continueRecording' || a.id === 'reconnect' }"
                   :style="[FOCUS, (a.disabled || pending || handoffLocked) ? DISABLED : null]"
-                  :disabled="a.disabled || pending || handoffLocked" :data-action="a.id" @click="c[a.id]()">
+                  :disabled="a.disabled || pending || handoffLocked || reviewOpen" :data-action="a.id" @click="c[a.id]()">
+
             <svg v-if="ICON_PATHS[a.id]" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path :d="ICON_PATHS[a.id]"></path></svg>
             {{ a.label }}
           </button>
         </template>
       </div>
-      <div class="recorder-caption">
-        <strong v-if="!state.announcement" data-testid="live-caption">{{ TEXT.ready }}</strong>
+      <div class="recorder-caption" data-testid="live-caption">
+        <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
         <span role="status" aria-live="polite" data-testid="live-announcement">{{ state.announcement }}</span>
         <small v-if="state.note" role="note" data-testid="live-note" style="font-size: 13px">{{ state.note }}</small>
       </div>
@@ -806,7 +833,7 @@ const LiveBody = {
       <div style="width: 100%; min-width: 0">
         <ol class="live-phrases" :aria-label="TEXT.phrases" aria-live="off" data-testid="live-phrases"
             style="list-style: none; margin: 0; display: grid; gap: 4px; font-size: 16px; line-height: 1.75; align-content: start"
-            :style="confirmed.length ? { padding: '22px 28px', minHeight: '240px' } : null">
+            :style="confirmed.length ? { padding: '22px 28px' } : null">
           <li v-for="(p, index) in confirmed" :key="JSON.stringify([p.sessionId, p.eventId])" :data-state="p.state"
               style="display: grid; gap: 4px; padding: 8px 0; min-width: 0; border-bottom: 1px solid var(--v8-line-2)">
             <small class="tag neutral" style="justify-self: start; font-size: 12px">Satz {{ index + 1 }} · {{ p.view.label }}</small>
@@ -845,6 +872,7 @@ const LiveBody = {
     </div>
     <div class="editor-status"><span>{{ TEXT.saved }}: {{ confirmed.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>
   </section>
+  <component :is="SessionVocabularyReview" v-if="reviewOpen" :client="client" :user-id="userId" :vue="vue" @close="dismissReview" />
 </section>`,
 };
 
@@ -863,7 +891,7 @@ export const LiveView = {
         return { visit };
     },
     methods: { canLeave() { return this.$refs.body?.canLeave() !== false; } },
-    template: `<LiveBody ref="body" :key="dictationId + ':' + visit" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+    template: `<LiveBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
       :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" @close="$emit('close', $event)" />`,
 };
 
