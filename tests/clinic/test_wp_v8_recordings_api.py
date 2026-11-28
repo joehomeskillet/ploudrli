@@ -109,7 +109,8 @@ def scene():
         policy.install_pool_policy(flask)  # as at startup: live pool decisions
         login = LoginManager(flask)
         login.user_loader(lambda uid: db.session.get(User, int(uid)))
-        flask.register_blueprint(create_blueprint(worklist_entries.load_entries))
+        flask.register_blueprint(create_blueprint(
+            lambda actor: worklist_entries.load_entries(actor, include_own_private=True)))
 
         @flask.get("/synthetic-login/<int:uid>")
         def browser(uid):

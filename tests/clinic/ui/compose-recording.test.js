@@ -102,7 +102,7 @@ describe('recording view controller', () => {
         }) });
         const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
         await c.checkRouting();
-        await toReview(c);
+        await toReview(c, 'bericht');
         expect(c.model().plannedDestination).toBe('Wird gesendet an: Schreibdienst Süd');
         expect(c.model().recordingReceipt).toBeNull();
 

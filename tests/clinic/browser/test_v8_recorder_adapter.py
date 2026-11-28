@@ -100,14 +100,18 @@ def test_recorder_can_retry_and_opens_no_upload_modal(app_base):
             view.get_by_test_id("rec-start-notiz").click()
             page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
             view.get_by_test_id("rec-stop").click()
+            expect(view.get_by_test_id("send-destination")).to_have_count(0)
             with page.expect_response(app_base + "/upload") as upload:
                 view.get_by_role("button", name="Aufnahme speichern").click()
             assert upload.value.status == 202, upload.value.text()
             private = upload.value.json()
             assert private["recording_type"] == "notiz"
             expect(view.get_by_test_id("status")).to_have_text("Aufnahme gespeichert.")
+            expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
             view.get_by_test_id("open-created").click()
-            page.get_by_role("button", name="In den Papierkorb").click()
+            with page.expect_response(f'{app_base}/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
+                page.get_by_role("button", name="In den Papierkorb").click()
+            assert trash.value.status == 204, trash.value.text()
             page.get_by_test_id("nav-recordings").click()
             row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
             expect(row).to_have_count(0)

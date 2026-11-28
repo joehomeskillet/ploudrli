@@ -12,7 +12,6 @@
  */
 
 import { PERIODS, RECORDINGS_PAGE_SIZE, RECORDING_TYPES, TEXT, createRecordingsController, formatDay } from './recordings-ui.js';
-import { RECORDING_TYPES as CAPTURE_TYPES } from './compose-recording.js';
 
 export const COMPOSE_RECORDINGS_VERSION = 1;
 export { RECORDINGS_PAGE_SIZE, createRecordingsController };
@@ -84,7 +83,7 @@ export const RecordingsView = {
             await c.load();
         }
 
-        const typeLabel = kind => CAPTURE_TYPES.find(type => type.id === kind)?.label;
+        const typeLabel = kind => Object.hasOwn(RECORDING_TYPES, kind) ? RECORDING_TYPES[kind] : undefined;
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
