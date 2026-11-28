@@ -10,6 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="{{ assets }}img/brand/app.svg">
   <link rel="stylesheet" href="{{ assets }}css/tokens.css">
   <link rel="stylesheet" href="{{ assets }}css/clinic-errors.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
 </head>
 <body class="clinic-error" data-error-view="{% block error_view %}minimal{% endblock %}">
   <div class="clinic-error__panel" aria-hidden="true">

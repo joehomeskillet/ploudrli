@@ -117,6 +117,13 @@ def _render(status: int) -> str:
                 assets=url_for('static', filename=''),
                 error_theme_defaults={'colorScheme': ui_themes.NEW_USER_COLOR_SCHEME,
                                       'uiTheme': ui_themes.NEW_USER_THEME})
+    # The minimal fallback is rendered without context processors (they may be
+    # the failure), so it gets the versioned stylesheet URL's value directly.
+    from src.app import _app_version
+    from src.clinic.asset_version import clinic_asset_version
+    from src.clinic.config import clinic_mode_enabled
+    view['app_version'] = (clinic_asset_version(_app_version, current_app.static_folder)
+                           if clinic_mode_enabled() else _app_version)
     if not server_error:
         try:
             return render_template('errors/page.html', **view)
@@ -185,8 +192,11 @@ def _finish_error(response):
     response.direct_passthrough = False
     response.set_data(body)
     response.content_type = 'application/json' if as_json else 'text/html; charset=utf-8'
-    for header in ('Content-Encoding', 'Content-Range', 'Content-Disposition', 'ETag', 'Last-Modified'):
+    for header in ('Content-Encoding', 'Content-Disposition', 'ETag', 'Last-Modified'):
         response.headers.pop(header, None)
+    # On 416, Content-Range describes the requested resource even after body replacement.
+    if status != 416:
+        response.headers.pop('Content-Range', None)
     response.headers['X-Request-ID'] = reference
     return response
 
