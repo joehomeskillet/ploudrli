@@ -32,7 +32,7 @@ export const TEXT = Object.freeze({
     title: 'Aufnahmen',
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
-    searchPlaceholder: 'Titel, Name, Fallnummer',
+    searchPlaceholder: 'Titel, Name, Fall-ID',
     pending: 'Noch nicht beim Schreibdienst',
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     periodAny: 'Gesamter Zeitraum',
