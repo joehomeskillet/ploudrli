@@ -18,11 +18,16 @@ PUBLIC: tuple[str, ...] = (
 
 AUTH: tuple[str, ...] = (
     'clinic_recordings.list_recordings',
+    'clinic_recordings.list_trash',
+    'clinic_recordings.trash_recording',
+    'clinic_recordings.restore_recording',
     'clinic_offline.capability',
     'clinic_imports_web.intents',
     'clinic_imports_web.create_intents',
     'clinic_imports_web.device_send',
     'clinic_imports_web.retry_intent',
+    'clinic_imports_web.source_cleanup_preview',
+    'clinic_imports_web.request_source_cleanup',
     'clinic_imports_web.inventory',
     'clinic_imports_web.devices',
     'clinic_imports_web.firmware',

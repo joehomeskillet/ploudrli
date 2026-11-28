@@ -104,16 +104,19 @@ class TestLiveAsrAdapterInit:
         assert adapter._api_key == 'test-key'
         assert adapter._model == 'tts'
 
-    def test_init_requires_clinic_mode(self, monkeypatch):
+    def test_init_does_not_depend_on_clinic_mode(self, monkeypatch):
+        # SA-24: the mode gate is retired; locality and the allowlist still decide.
         for var in ('CLINIC_MODE', 'CLINIC_LIVE_ASR_BASE_URL'):
             monkeypatch.delenv(var, raising=False)
         monkeypatch.setenv('CLINIC_MODE', '0')
-        with pytest.raises(ConfigurationError, match="requires clinic mode"):
-            LiveAsrAdapter({
-                'base_url': VALID_LIVE_ASR_URL,
-                'api_key': 'test-key',
-                'model': 'tts',
-            })
+        adapter = LiveAsrAdapter({
+            'base_url': VALID_LIVE_ASR_URL,
+            'api_key': 'test-key',
+            'model': 'tts',
+        })
+        assert adapter._base_url == VALID_LIVE_ASR_URL
+        with pytest.raises(ConfigurationError, match="local/private"):
+            LiveAsrAdapter({'base_url': 'ws://speaches.example.com/v1/realtime', 'model': 'tts'})
 
 
 class TestLiveAsrAdapterCapabilities:
