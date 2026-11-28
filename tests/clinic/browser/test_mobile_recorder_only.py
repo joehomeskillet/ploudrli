@@ -74,6 +74,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base)
+            support._wait_loading_overlay_gone(page)
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
@@ -137,11 +138,14 @@ def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
     width, height = support.RECORDER_VIEWPORTS[size]
     with browser.new_context(storage_state=role_states["author"], viewport=dict(width=width, height=height)) as context:
         page = context.new_page()
-        page.goto(app_base + "/#/arbeitsliste")
+        support._open_shell_view(page, app_base, "#/arbeitsliste")
         expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
         page.set_viewport_size(dict(width=767, height=height))
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
+        page.set_viewport_size(dict(width=768, height=height))
+        expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
+        expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
         page.set_viewport_size(dict(width=width, height=height))
         expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
 
