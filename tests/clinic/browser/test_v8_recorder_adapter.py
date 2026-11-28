@@ -142,7 +142,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
-        expect(view.get_by_test_id("status")).to_have_text("Aufnahme gespeichert.")
+        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
         view.get_by_test_id("open-created").click()
         trash_url = f'{app_base}/api/clinic/v1/recordings/{private["dictation_id"]}/trash'
         with page.expect_response(trash_url) as trashed:
@@ -155,7 +155,8 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
-        expect(row.get_by_test_id("recording-next-step")).to_have_text("Privat gespeichert – Sie müssen nichts tun")
+        expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Nur für Sie")
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()

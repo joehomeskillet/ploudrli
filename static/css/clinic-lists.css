@@ -57,7 +57,7 @@
 .v8-ui .clinic-recordings-view .recording-row:not(:hover, :focus-visible) { background: transparent; }
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: var(--ui-space-8); }
-    .v8-ui .clinic-recordings-view .record-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .v8-ui .clinic-recordings-view .record-filter-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (min-width: 1800px) {
     .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: calc(var(--ui-space-8) + var(--ui-space-1)); }
