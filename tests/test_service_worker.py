@@ -16,7 +16,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import User
+from tests.clinic.clinic_support import browser_session
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -37,9 +39,12 @@ def signed_in():
         db.session.commit()
         client = app.test_client()
         with client.session_transaction() as sess:
-            sess["_user_id"] = str(user.id)
-            sess["_fresh"] = True
+            sess.update(browser_session(user.id), _fresh=True)
         yield client
+        policy = db.session.get(ClinicAccountPolicy, user.id)
+        if policy is not None:
+            db.session.delete(policy)
+            db.session.flush()
         db.session.delete(db.session.get(User, user.id))
         db.session.commit()
     app.config["WTF_CSRF_ENABLED"] = previous
@@ -67,6 +72,18 @@ def test_the_worker_is_revalidated_with_its_etag():
     client = app.test_client()
     etag = client.get("/sw.js").headers["ETag"]
     assert client.get("/sw.js", headers={"If-None-Match": etag}).status_code == 304
+
+
+@pytest.mark.parametrize(("method", "path"), [
+    ("GET", "/api/push/config"),
+    ("POST", "/api/push/subscribe"),
+    ("POST", "/api/push/unsubscribe"),
+])
+def test_retired_push_urls_have_no_routes(method, path, signed_in):
+    assert signed_in.get("/api/notifications/count").status_code == 200
+    for client in (app.test_client(), signed_in):
+        assert client.open(path, method=method).status_code == 404
+    assert all(rule.rule != path for rule in app.url_map.iter_rules())
 
 
 def _signed_out_cookie(response):

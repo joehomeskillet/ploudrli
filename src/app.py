@@ -20,7 +20,8 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, Response, make_response, session
+from flask import (Flask, Response, flash, g, jsonify, make_response, redirect, render_template,
+                   request, send_file, session, url_for)
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -470,6 +471,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
+from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
 # Initialize Flask-Login and other extensions
@@ -802,7 +804,6 @@ def handle_csrf_error(error):
     logs nothing. Browser form posts still get the HTML page.
     """
     reason = error.description or ''
-    retryable, message = _csrf_rejection_message(reason.lower())
     app.logger.warning(
         'CSRF validation failed for %s %s: %s (Referer host: %s, request host: %s, scheme: %s)',
         request.method, request.path, reason,
@@ -812,7 +813,9 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    if is_form_navigation:
+    clinic_mode = _clinic_mode_enabled()
+    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if html_error and is_form_navigation:
         same_origin = _same_origin_request()
         # Sign out from a page whose token has expired. Only a request from
         # Speakr's own pages is accepted, so a cross-site form still cannot
@@ -822,6 +825,11 @@ def handle_csrf_error(error):
             from src.api.auth import signed_out_redirect
             logout_user()
             return signed_out_redirect()
+    if clinic_mode and html_error:
+        g.clinic_csrf_error = True
+        return error
+    retryable, message = _csrf_rejection_message(reason.lower())
+    if not clinic_mode and is_form_navigation:
         # Any other form with an expired or missing token: back to the page
         # it was sent from, with a message, in place of a bare 400 page.
         if retryable and same_origin and request.referrer:
@@ -1023,6 +1031,8 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
+    if _clinic_mode_enabled() and '_user_id' in session:
+        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1040,7 +1050,8 @@ def handle_unauthorized():
 
     A request is API-shaped when it targets an /api/ path or presented an
     API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
+    also receive a 401 on form endpoints.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1048,11 +1059,16 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token:
+    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
+    if request.path.startswith('/api/') or presented_token or clinic_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
+
+    if getattr(g, 'clinic_session_expired', False):
+        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
+        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
@@ -1079,7 +1095,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1132,7 +1147,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1474,6 +1488,7 @@ def register_clinic_audio(flask_app):
                             routes_correction_documents, routes_dictation_properties, routes_live,
                             routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
     from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
     from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
@@ -1569,7 +1584,7 @@ def register_clinic_audio(flask_app):
         tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         adapter_for=lambda: routes_output.configured_adapter(flask_app)))
@@ -1588,7 +1603,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1607,7 +1623,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
@@ -1752,6 +1772,10 @@ def service_worker():
     response = send_file(os.path.join(app.static_folder, 'sw.js'), mimetype='text/javascript', max_age=0)
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+if _clinic_mode_enabled():
+    _clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):
