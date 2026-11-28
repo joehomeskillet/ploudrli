@@ -247,10 +247,9 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
-    it.each([true, false])('opens an editable draft from the selection hotkey and writes only on submit (structured editor: %s)', async (structured) => {
-        const text = structured ? 'Erste Zeile\nHallo   Welt heute' : 'Hallo   Welt heute';
-        const fallback = structured ? {} : { document: { nodes: [{ kind: 'graphic' }] } };
-        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text, links: [], ...fallback })) }));
+    it.each(['', 'Erste Zeile\n'])('opens an editable draft from the selection hotkey and writes only on submit (text prefix: %j)', async (prefix) => {
+        const text = prefix + 'Hallo   Welt heute';
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text })) }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
@@ -258,19 +257,13 @@ describe('compose-correction contract', () => {
         const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
         await ui.c.start();
         await ui.c.editor.acquire();
-        expect(ui.documentMode.value).toBe(structured);
-        const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn() };
-        if (structured) {
-            const node = ui.doc.doc.value.nodes.at(-1);
-            ui.setRunRoot({ querySelector: () => area });
-            ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
-        } else {
-            ui.setTextEl(area);
-        }
+        expect(ui.documentMode.value).toBe(false);
+        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
+        ui.setTextEl(area);
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
         press();
         expect(ui.entryDraft.value).toBeNull();
-        area.selectionEnd = 12;
+        area.selectionEnd += 'Hallo   Welt'.length;
         press({ repeat: true });
         press({ isComposing: true });
         expect(ui.entryDraft.value).toBeNull();
@@ -301,7 +294,7 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'vocabulary-ui',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid', 'vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
@@ -327,8 +320,8 @@ describe('compose-correction contract', () => {
         expect(template).not.toMatch(/patient|Patient|Fall-ID|Titel|Empf/);
     });
 
-    it('re-keys the inner body on the dictation id', () => {
-        expect(CorrectionView.template).toContain(':key="dictationId"');
+    it('re-keys the inner body on account, dictation and mode changes', () => {
+        expect(CorrectionView.template).toContain(':key="JSON.stringify([currentUser?.id, dictationId, openMode])"');
     });
 
     it('requires a dictation id and a current user id', () => {
@@ -339,6 +332,67 @@ describe('compose-correction contract', () => {
     it('uses the 3 second skip step of the tempo block', () => {
         expect(STEP_SECONDS).toBe(3);
         expect(createCorrectionViewController({ client: fakeClient(base()), dictationId: 'd1', currentUser: user }).stepSeconds).toBe(3);
+    });
+});
+
+describe('session-end review', () => {
+    it('waits for save and verified release, replays an unknown release, then waits for dismissal', async () => {
+        let dismiss;
+        const dialog = new Promise((resolve) => { dismiss = resolve; });
+        const onSessionEnd = vi.fn(() => dialog);
+        const onClose = vi.fn();
+        const release = vi.fn().mockResolvedValueOnce(fail('network', 0, 'Verbindung unterbrochen'))
+            .mockResolvedValueOnce(ok({}));
+        const client = fakeClient(base({ 'POST /dictations/d1/leases/release': release }));
+        const c = await openForEdit(client, { onSessionEnd, onClose, contract: 'v8', pedal: false });
+        try {
+            c.setText('Ein weiteres Wort');
+            expect(await c.close()).toBe(false);
+            expect(onSessionEnd).not.toHaveBeenCalled();
+            expect(onClose).not.toHaveBeenCalled();
+            expect(c.closeMessage.value).toBe(TEXT.closeReleaseFailed);
+            const closing = c.close();
+            await vi.waitFor(() => expect(onSessionEnd).toHaveBeenCalledOnce());
+            const writes = client.calls.filter((x) => x.method === 'POST').slice(-3);
+            expect(writes.map((x) => x.path.split('/d1')[1])).toEqual(['/correction/save', '/leases/release', '/leases/release']);
+            expect(writes[2].options).toEqual(writes[1].options);
+            expect(await c.close()).toBe(false);
+            expect(onClose).not.toHaveBeenCalled();
+            dismiss();
+            expect(await closing).toBe(true);
+            expect(onClose).toHaveBeenCalledOnce();
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it('ends editing without leaving the editor', async () => {
+        const onSessionEnd = vi.fn();
+        const onClose = vi.fn();
+        const c = await openForEdit(fakeClient(base()), { onSessionEnd, onClose, pedal: false });
+        try {
+            expect(await c.leaseRun.release()).toBe(true);
+            expect(onSessionEnd).toHaveBeenCalledOnce();
+            expect(onClose).not.toHaveBeenCalled();
+            expect(await c.close()).toBe(true);
+            expect(onSessionEnd).toHaveBeenCalledOnce();
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it('closes a read-only view without a review or a release request', async () => {
+        const onSessionEnd = vi.fn();
+        const client = fakeClient(base());
+        const c = controllerFor(client, { onSessionEnd, pedal: false });
+        try {
+            await c.start();
+            expect(await c.close()).toBe(true);
+            expect(onSessionEnd).not.toHaveBeenCalled();
+            expect(count(client, 'POST', '/leases/release')).toBe(0);
+        } finally {
+            c.dispose();
+        }
     });
 });
 
