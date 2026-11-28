@@ -457,6 +457,8 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         view.get_by_test_id('rec-start').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
+        expect(view.get_by_test_id('send-destination')).to_contain_text('Schreibdienst V860')
+        capture('review')
         uploads = []
         sends = []
 
@@ -488,7 +490,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('created-id')).to_have_text(uploads[0]['dictation_id'])
         expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
         expect(send).to_have_count(0)
-        expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
+        status = view.get_by_test_id('status')
+        expect(status).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
+        expect(status).to_have_attribute('role', 'alert')
         expect(send).to_have_text('Erneut senden')
         expect(view.get_by_role('button', name='Erneut senden', exact=True)).to_have_count(1)
         expect(view.get_by_test_id('send-destination')).to_have_text('Vorgesehen: Schreibdienst V860')
@@ -503,9 +507,12 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(send).to_be_focused()
         page.keyboard.press('Enter')
         expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
+        expect(view.get_by_test_id('receipt-arrived')).to_have_text('Beim Schreibdienst V860 angekommen')
+        capture('confirmed')
         assert len(uploads) == 1
         assert sends == [{'take_id': uploads[0]['take_id']}] * 2
         page.get_by_test_id('nav-recordings').click()
         expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+        capture('rows')
     finally:
         context.close()
