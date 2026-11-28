@@ -330,6 +330,8 @@
 .v8-ui .editor-workspace .editor:focus-visible{outline:3px solid var(--border-focus);outline-offset:-3px}
 .v8-ui .editor-workspace .writing-surface:focus-within{box-shadow:inset 3px 0 #9db7a7}
 .v8-ui .editor-workspace .editor-status{display:flex;align-items:center;justify-content:space-between;margin:0;padding:7px 18px;border-top:1px solid var(--v8-line-2);color:var(--v8-muted);font-size:var(--ui-label-min);min-height:29px;gap:12px}
+.v8-ui .clinic-live-read-aloud :is(button,select,summary,textarea):focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
+.v8-ui .clinic-live-read-aloud :is(button,select):disabled{opacity:1;color:var(--v8-muted);background:var(--v8-s2);cursor:not-allowed}
 .v8-ui .editor-status-right{display:flex;gap:16px;white-space:nowrap}
 .v8-ui .editor-workspace[data-dirty=true] .editor-status>[role=status]{color:var(--burgundy)}
 .v8-ui .editor-workflow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;border-top:1px solid var(--line);background:var(--v8-s1);border-radius:0 0 12px 12px}
@@ -937,7 +939,7 @@
   .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
   .v8-ui .topbar .topspacer{min-width:0}
   .v8-ui .record-toolbar .record-select{flex-basis:100%}
-  .v8-ui .clinic-live-view .document-title{display:block}
+  .v8-ui .clinic-live-view .document-title{display:block;flex:1}
   .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}
   .v8-ui .clinic-worklist-view .cl-popover{max-height:65dvh}
 }
@@ -1099,6 +1101,7 @@
 .v8-ui .clinic-dictation-protection .protection-code label{display:grid;gap:6px;font-weight:650}
 .v8-ui .clinic-dictation-protection .protection-code input{border-color:var(--ui-text-muted);min-width:0}
 .v8-ui .clinic-recording-view .draft-metadata :is(input,textarea,select){border-color:var(--ui-text-muted)}
+.v8-ui .clinic-recording-view :is([data-recording-type],[data-testid^="file-type-"]) small{font-size:max(.8em,var(--ui-label-min))}
 .v8-ui .clinic-recording-view .draft-protection > summary:focus-visible,
 .v8-ui .clinic-dictation-protection :is(input,button):focus-visible{outline:2px solid var(--ui-text);outline-offset:2px}
 .v8-ui .clinic-dictation-protection .inline-label{min-height:44px}

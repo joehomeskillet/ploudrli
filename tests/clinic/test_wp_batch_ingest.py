@@ -42,16 +42,11 @@ def _target(allowed_authors, allowed_pools=(None, 1)):
     return check
 
 
-def _doc_auth(dictation, actor):
-    return dictation.author_user_id == actor
-
-
 def _run(ctx, files, *, batch="b1", actor=None, authors=None, pools=(None, 1)):
     service, author, _other, _d = ctx
     return ingest_batch(
         service, batch_id=batch, actor_user_id=actor or author, files=files,
         authorize_target=_target(authors if authors is not None else {author}, pools),
-        authorize_document=_doc_auth,
     )
 
 
@@ -76,19 +71,21 @@ def test_mixed_batch_keeps_good_files(ctx):
         BatchFile("note.exe", b"MZ", author),
         BatchFile("fake.wav", b"not a wav at all", author),
         BatchFile("rest.wav", _wav(b"r"), other),  # author not allowed
-        BatchFile("text.txt", "Befund unauffällig.".encode(), author, dictation_id=dictation_id),
+        BatchFile("text.txt", "Befund unauffällig.".encode(), author),
         BatchFile("late.wav", _wav(b"l"), author),
     ]
     out = _run(ctx, files, batch="mixed")
     assert [o.status for o in out] == [
-        bi.STORED, bi.REJECTED, bi.REJECTED, bi.REJECTED, bi.STORED, bi.STORED]
+        bi.STORED, bi.REJECTED, bi.REJECTED, bi.REJECTED, bi.REJECTED, bi.STORED]
     assert out[1].code == "unsupported"
     assert out[2].code == "type_mismatch"
     assert out[3].code == "forbidden" and out[3].message
     assert ClinicOriginal.query.filter_by(id=out[0].original_id).one()
     assert ClinicOriginal.query.filter_by(id=out[5].original_id).one()
     assert out[3].original_id is None
-    assert len(history(db.session.get(ClinicDictation, dictation_id))) == 1
+    assert out[4].code == "unsupported" and out[4].original_id is None
+    assert history(db.session.get(ClinicDictation, dictation_id)) == []
+    assert ClinicOriginal.query.filter_by(dictation_id=dictation_id).count() == 0
 
 
 def test_duplicate_content_inside_batch_is_rejected(ctx):
@@ -143,31 +140,18 @@ def test_replay_with_other_author_conflicts(ctx):
     out = ingest_batch(
         ctx[0], batch_id="bound", actor_user_id=author,
         files=[BatchFile("a.wav", _wav(b"9"), other)],
-        authorize_target=_target({author, other}), authorize_document=_doc_auth,
+        authorize_target=_target({author, other}),
     )
     assert out[0].status == bi.REJECTED and out[0].code == "conflict"
 
 
-def test_document_needs_dictation_and_permission(ctx):
-    _s, author, other, dictation_id = ctx
-    doc = "Text".encode()
-    out = _run(ctx, [BatchFile("n.txt", doc, author)], batch="d1")
-    assert out[0].code == "dictation_required"
-    out = _run(ctx, [BatchFile("n.txt", doc, author, dictation_id=dictation_id)],
-               batch="d2", actor=other, authors={None, other})
-    assert out[0].status == bi.REJECTED and out[0].code == "forbidden"
-
-
-def test_document_stale_version_and_replay(ctx):
-    _s, author, _o, dictation_id = ctx
-    doc = BatchFile("n.txt", "Kontrolle.".encode(), author, dictation_id=dictation_id)
-    stale = BatchFile("m.txt", "Anderer Text.".encode(), author, dictation_id=dictation_id,
-                      expected_version=5)
-    out = _run(ctx, [stale], batch="d3")
-    assert out[0].status == bi.REJECTED and out[0].code == "stale_version"
-    first = _run(ctx, [doc], batch="d3")
-    assert first[0].status == bi.STORED
-    assert _run(ctx, [doc], batch="d3")[0].status == bi.REPLAYED
+def test_document_is_rejected_for_an_allowed_or_denied_actor(ctx):
+    _service, author, other, _dictation_id = ctx
+    files = [BatchFile("n.txt", b"Synthetic note", author)]
+    for batch, actor, authors in (("allowed", author, {author}), ("denied", other, {other})):
+        outcome, = _run(ctx, files, batch=batch, actor=actor, authors=authors)
+        assert (outcome.status, outcome.code) == (bi.REJECTED, "unsupported")
+        assert outcome.original_id is None
 
 
 def test_storage_failure_is_reported_without_rolling_back_others(ctx, monkeypatch):
@@ -195,7 +179,7 @@ def test_invalid_batch_arguments_write_nothing(ctx):
     service, author, _o, _d = ctx
     with pytest.raises(BatchIngestError):
         ingest_batch(service, batch_id="", actor_user_id=author, files=[],
-                     authorize_target=_target({author}), authorize_document=_doc_auth)
+                     authorize_target=_target({author}))
     with pytest.raises(BatchIngestError):
         ingest_batch(service, batch_id="x", actor_user_id=author, files=["a.wav"],
-                     authorize_target=_target({author}), authorize_document=_doc_auth)
+                     authorize_target=_target({author}))

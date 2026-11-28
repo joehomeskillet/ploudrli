@@ -137,9 +137,20 @@ def _preview_json(preview: dd.DirectoryPreview) -> dict[str, Any]:
         elif action.kind == "update_email":
             row.update(before=user.email, after=normalise_directory_email(entry.email))
         actions.append(row)
+    author = pools.ClinicAuthorPool
+    staff = pools.ClinicStaffPool
+    pool_options = [
+        {"kind": "author", "id": pool_id, "name": name}
+        for pool_id, name in db.session.query(author.id, author.name).order_by(author.name)
+    ]
+    pool_options += [
+        {"kind": "staff", "id": pool_id, "name": name}
+        for pool_id, name in db.session.query(staff.id, Group.name).join(Group).order_by(Group.name)
+    ]
     return {
         "source": preview.snapshot.source, "version": preview.source_version, "hash": preview_hash(preview),
         "link_new_available": preview.snapshot.source == identity.DIRECTORY_SOURCE,
+        "pool_options": pool_options,
         "changed_fields": [{"user_id": local.id, "object_id": entry.object_id, "fields": list(fields)}
                            for local, entry, fields in preview.differences.changed],
         "actions": actions,
@@ -268,16 +279,7 @@ def _body() -> dict:
 
 @blueprint.get(PREFIX + "/capability")
 def capability():
-    available = _read_snapshot() is not None
-    options = []
-    if available:
-        author = pools.ClinicAuthorPool
-        staff = pools.ClinicStaffPool
-        options = [{"kind": "author", "id": pool_id, "name": name}
-                   for pool_id, name in db.session.query(author.id, author.name).order_by(author.name)]
-        options += [{"kind": "staff", "id": pool_id, "name": name}
-                    for pool_id, name in db.session.query(staff.id, Group.name).join(Group).order_by(Group.name)]
-    return jsonify(directory_available=available, local_accounts=True, pool_options=options,
+    return jsonify(directory_available=_read_snapshot() is not None, local_accounts=True,
                    local_windows_accounts="unavailable", gap="WG-ADM-009")
 
 
