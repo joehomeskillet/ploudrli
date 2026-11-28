@@ -32,9 +32,11 @@ def show_detail(page, base):
     expect(row).to_have_count(1, timeout=support.SHOW_TIMEOUT_MS)
     page.v8_dictation_id = str(UUID(row.get_attribute("data-id")))
     support._click_noting(page, row, "synthetic recording")
+    editor = page.get_by_test_id("clinic-correction-view")
+    expect(editor).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     show_dictation_tab(page, "detail", "detail")
     view = page.get_by_test_id("clinic-detail-view")
-    expect(view.get_by_test_id("author")).to_have_text("author-v860")
+    expect(view.get_by_test_id("author")).to_have_text("author-v860", timeout=support.SHOW_TIMEOUT_MS)
     expect(view.get_by_test_id("pool")).to_have_text("Schreibdienst V860")
     expect(view.get_by_test_id("status-axes")).to_be_visible()
 

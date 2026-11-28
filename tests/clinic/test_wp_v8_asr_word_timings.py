@@ -164,6 +164,28 @@ def test_per_segment_and_top_level_words_are_stored(monkeypatch):
     assert all(w["word"] != "draussen" for seg in stored for w in seg["words"])
 
 
+def test_top_level_line_start_word_may_begin_before_its_segment(monkeypatch):
+    response = {
+        "text": "Anamnese beginnt Therapie folgt",
+        "segments": [
+            {"text": "Anamnese beginnt", "start": 0.2, "end": 2.0},
+            {"text": "  Therapie folgt", "start": 2.3, "end": 4.0},
+        ],
+        "words": [
+            {"word": "Anamnese", "start": 0.1, "end": 0.9},
+            {"word": "beginnt", "start": 1.1, "end": 1.9},
+            {"word": "Therapie", "start": 2.1, "end": 2.9},
+            {"word": "fremd", "start": 2.2, "end": 2.4},
+            {"word": "folgt", "start": 3.1, "end": 3.9},
+        ],
+    }
+    connector, _ = _connector(monkeypatch, True, True, response)
+
+    stored = json.loads(connector.transcribe(_request()).to_storage_format())
+    assert stored[0]["words"] == response["words"][:2]
+    assert stored[1]["words"] == [response["words"][2], response["words"][4]]
+
+
 def test_top_level_words_ignored_with_flag_off(monkeypatch):
     response = {"text": "a", "segments": [{"text": "a", "start": 0.0, "end": 1.0}],
                 "words": [{"word": "a", "start": 0.1, "end": 0.2}]}

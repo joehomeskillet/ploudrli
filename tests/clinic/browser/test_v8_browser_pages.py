@@ -390,7 +390,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         evidence = view.get_by_test_id("capabilities")
         for region in (config, current, evidence):
             expect(region).to_be_visible()
-        expect(view.get_by_role("status").filter(has=page.get_by_test_id("voice-status"))).to_be_visible()
+        expect(view.get_by_role("status").and_(view.get_by_test_id("voice-status"))).to_be_visible()
         left, right, table = [region.bounding_box() for region in (config, current, evidence)]
         if width <= 390:
             assert left["x"] == right["x"] == table["x"]
