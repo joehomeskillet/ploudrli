@@ -1,4 +1,4 @@
-"""Plan a manual batch import from file metadata and header bytes.
+"""Plan a manual audio batch import from file metadata and header bytes.
 
 This is a signature check only; it does not decode, verify full file contents,
 store files, or look for duplicates outside the current batch.
@@ -15,9 +15,8 @@ from dataclasses import dataclass
 
 from src.clinic.decoder import detect_container
 
-KIND_AUDIO, KIND_DOCUMENT = "audio", "document"
+KIND_AUDIO = "audio"
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".dss", ".ds2")
-DOCUMENT_EXTENSIONS = (".txt", ".rtf", ".docx", ".odt")
 
 _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 _DECODER_EXTENSIONS = (".wav", ".mp3", ".dss", ".ds2")
@@ -25,9 +24,6 @@ _PREFIXES = {
     ".ogg": (b"OggS",),
     ".opus": (b"OggS", b"\x1a\x45\xdf\xa3"),  # Opus in Ogg or an EBML container.
     ".flac": (b"fLaC",),
-    ".rtf": (b"{\\rtf",),
-    ".docx": (b"PK\x03\x04",),
-    ".odt": (b"PK\x03\x04",),
 }
 
 
@@ -105,30 +101,16 @@ def _matches(extension: str, head: bytes) -> bool:
         return detect_container(head) == extension[1:]
     if extension == ".m4a":
         return head[4:8] == b"ftyp"
-    if extension != ".txt":
-        return head.startswith(_PREFIXES[extension])
-    if not head or b"\x00" in head:
-        return False
-    for encoding in ("utf-8", "cp1252"):
-        try:
-            head.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-        return True
-    return False
+    return head.startswith(_PREFIXES[extension])
 
 
 def _classify(name: str, head: bytes) -> tuple[str | None, str, str]:
     extension = posixpath.splitext(name)[1].lower()
-    if extension in AUDIO_EXTENSIONS:
-        kind = KIND_AUDIO
-    elif extension in DOCUMENT_EXTENSIONS:
-        kind = KIND_DOCUMENT
-    else:
+    if extension not in AUDIO_EXTENSIONS:
         return None, "unsupported", f"unsupported_extension:{extension}"
     if not _matches(extension, head):
         return None, "type_mismatch", "type_mismatch"
-    return kind, "accepted", ""
+    return KIND_AUDIO, "accepted", ""
 
 
 def classify(name: str, head: bytes) -> tuple[str | None, str]:

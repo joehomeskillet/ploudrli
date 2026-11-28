@@ -6,14 +6,15 @@ mode, after the upload was stored as a recording. It hands the stored bytes to
 dictation to the logged-in author and the author's pool, and adds the work-list row.
 
 * Author: the logged-in uploader (``dictated_by``).
-* Pool: the author's current selection (same rule as the preference routes). An author with
-  no usable pool gets a German refusal instead of a dictation nobody could see.
+* Pool: the author's current selection (same rule as the preference routes). Reports
+  require a usable pool. Private recordings can be saved without one.
 * Idempotency key: ``web:<user>:<client_upload_id>``, or the content hash when the browser
   sent no id. The same key and bytes return the existing dictation.
 * Time: the recording time (form, file name, file date, embedded metadata) when the upload
   pipeline found one; otherwise the upload time. Which one was used is written into the
   receipt (``origin_ref``: ``time=recording``, ``time=file`` (file system date, marked) or ``time=upload``).
 * Speech recognition: on unless the form opts out (``use_speech_recognition`` false).
+  Meeting and patient conversation templates always schedule recognition.
   The opt-out is marked ``:asr=off`` in ``origin_ref``, before the time label. A missing
   or unknown value stays on, so an old upload request still queues a transcript job.
 * Handover (not reached by the single hook): multi-file join uploads, server-side recorder
@@ -38,7 +39,7 @@ from uuid import UUID
 from flask import current_app, jsonify
 from sqlalchemy import or_
 
-from src.clinic import app_wiring, startup
+from src.clinic import app_wiring, recording_type, startup
 from src.clinic.ingest import IngestError, IngestService, lock_original_key, storage_key_for
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.workflow import DRAFT, ClinicWorkflowDictation
@@ -82,9 +83,7 @@ def dictation_for_recording(recording_id: int, *, session=None) -> ClinicDictati
 
 def dictations_for_recordings(recording_ids, *, session=None):
     """Resolve job recordings in batches, preserving anchor priority and owner checks."""
-    from sqlalchemy import String, cast
     from sqlalchemy.orm import aliased
-    from src.clinic.legacy_backfill import ORIGIN_REF_PREFIXES
 
     session = db.session if session is None else session
     ids = list(set(recording_ids))
@@ -94,10 +93,8 @@ def dictations_for_recordings(recording_ids, *, session=None):
         part = ids[start:start + 500]
         anchors = {d.recording_id: d for d in session.query(ClinicDictation).filter(
             ClinicDictation.recording_id.in_(part))}
-        refs = [ClinicOriginal.origin_ref.startswith(prefix + cast(source.id, String) + ':')
-                for prefix in ORIGIN_REF_PREFIXES]
         matches = (session.query(source.id, ClinicDictation).select_from(source)
-                   .join(ClinicOriginal, or_(*refs))
+                   .join(ClinicOriginal, source_recording_link(source.id))
                    .join(ClinicDictation, ClinicDictation.id == ClinicOriginal.dictation_id)
                    .join(Recording, Recording.id == ClinicDictation.recording_id)
                    .filter(source.id.in_(part), Recording.user_id == source.user_id))
@@ -107,6 +104,15 @@ def dictations_for_recordings(recording_ids, *, session=None):
         result.update({rid: next(iter(rows.values())) for rid, rows in linked.items() if len(rows) == 1})
         result.update(anchors)
     return result
+
+
+def source_recording_link(recording_id):
+    """SQL match for the worker recording id in a server-generated original reference."""
+    from sqlalchemy import String, cast
+    from src.clinic.legacy_backfill import ORIGIN_REF_PREFIXES
+
+    return or_(*(ClinicOriginal.origin_ref.startswith(prefix + cast(recording_id, String) + ':')
+                 for prefix in ORIGIN_REF_PREFIXES))
 
 
 def author_pool_for(user_id: int) -> str | None:
@@ -130,8 +136,10 @@ _ASR_OFF = frozenset({'0', 'false', 'no', 'nein', 'off'})
 _ASR_MARK = ':asr=off:'
 
 
-def speech_recognition_requested(form) -> bool:
+def speech_recognition_requested(form, kind=recording_type.REPORT) -> bool:
     """Whether this upload wants a transcript job. Default is on."""
+    if recording_type.requires_diarization(kind):
+        return True
     raw = None if form is None else form.get('use_speech_recognition')
     if isinstance(raw, bool):
         return raw
@@ -215,15 +223,20 @@ def find_take(author_id: int, take_id: str) -> ClinicOriginal | None:
                     ClinicDictation.author_user_id == author_id).one_or_none())
 
 
-def take_receipt(original: ClinicOriginal, take_id: str, *, file_hash: str | None = None) -> dict:
+def take_receipt(original: ClinicOriginal, take_id: str, *, file_hash: str | None = None,
+                 requested_type: str | None = None) -> dict:
     source_id = int(original.origin_ref.split(':')[2])
     dictation = db.session.get(ClinicDictation, original.dictation_id)
+    if dictation.private_purge_at is not None or (requested_type is not None
+                                                 and requested_type != dictation.recording_type):
+        raise TakeUploadError('clinic_ingest_conflict', 409)
     source = Recording.query.filter_by(id=source_id, user_id=dictation.author_user_id).one_or_none()
     if file_hash is not None and (source is None or source.file_hash != file_hash):
         raise TakeUploadError('clinic_ingest_conflict', 409)
     recording = source or db.session.get(Recording, dictation.recording_id)
     return {'id': source_id, 'dictation_id': original.dictation_id, 'take_id': take_id, 'title': recording.title,
-            'audio_duration': recording.audio_duration_seconds}
+            'audio_duration': recording.audio_duration_seconds, 'recording_type': dictation.recording_type,
+            'use_speech_recognition': _ASR_MARK not in original.origin_ref}
 
 
 def lock_take(author_id: int, take_id: str) -> None:
@@ -242,59 +255,71 @@ def queue_take(recording: Recording, params: dict, *, conversion_deferred: bool,
 
 
 def register_upload(*, owner, recording, storage, form, now: datetime,
-                    meeting_date: datetime | None, processing_source: str, take_id: str | None = None):
+                    meeting_date: datetime | None, processing_source: str,
+                    requested_type: str | None = None, take_id: str | None = None):
     """Create the clinic dictation for a stored web upload.
 
-    Returns the dictation UUID on success, None for another upload source, or
+    Returns the dictation on success, None for another upload source, or
     a ``(response, status)`` pair when the upload is refused.
     ``meeting_date is now`` marks the upload-time fallback of the pipeline.
     """
     if processing_source != WEB_SOURCE:
         return None
     from src.services.upload_cancel import client_upload_id_from
+    owner_id = owner.id
+    kind = requested_type or recording_type.REPORT
     time_source = _time_source(form, now, meeting_date)
     moment = _utc(now if time_source == 'upload' else meeting_date)
     origin = 'web-recorder' if str(form.get('from_recorder', '')).lower() == 'true' else 'web-upload'
     # Keep the default ref unchanged. The mark sits before ``time=`` so existing
     # parsers that split off the recording id still match.
-    asr_mark = ':asr=off' if not speech_recognition_requested(form) else ''
+    asr_mark = '' if speech_recognition_requested(form, kind) else ':asr=off'
     try:
-        selection = app_wiring.active_author_pool(owner.id)
+        selection = app_wiring.active_author_pool(owner_id)
         pool_id = selection.pool_id
-        if selection.reselection_required:
-            if take_id:
-                raise TakeUploadError('clinic_author_pool_reselection_required', 403, MSG_RESELECT_POOL)
-            return _refuse(recording, storage, 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL, 403)
-        if pool_id is None:
-            if take_id:
-                raise TakeUploadError('clinic_no_author_pool', 403, MSG_NO_POOL)
-            return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
+        if kind == recording_type.REPORT:
+            if selection.reselection_required:
+                if take_id:
+                    raise TakeUploadError('clinic_author_pool_reselection_required', 403, MSG_RESELECT_POOL)
+                return _refuse(recording, storage, 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL, 403)
+            if pool_id is None:
+                if take_id:
+                    raise TakeUploadError('clinic_no_author_pool', 403, MSG_NO_POOL)
+                return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
         with storage.materialize(recording.audio_path) as stored:
             path = stored.local_path
             size = os.path.getsize(path)
             digest = _sha256(path)
-            key = _take_key(owner.id, take_id) if take_id else f'web:{owner.id}:{client_upload_id_from(form) or digest}'
+            key = (_take_key(owner_id, take_id) if take_id
+                   else f'web:{owner_id}:{client_upload_id_from(form) or digest}')
             service = IngestService(startup.originals_root(current_app))
             with open(path, 'rb') as stream:
                 receipt = service.store_original(
                     stream, declared_sha256=digest, declared_size=size, origin=origin,
                     origin_ref=f'upload:recording:{recording.id}{asr_mark}:time={time_source}',
-                    author_user_id=owner.id, idempotency_key=key, now=moment, commit=False)
+                    author_user_id=owner_id, idempotency_key=key, now=moment, commit=False)
         dictation = db.session.get(ClinicDictation, receipt.dictation_id)
-        if dictation.pool_id is None:
-            dictation.pool_id = pool_id
-        if db.session.get(ClinicWorkflowDictation, dictation.id) is None:
+        if dictation.private_purge_at is not None:
+            raise IngestError('conflict', 'recording is in the trash')
+        if (dictation.configured_recording_type is None
+                and db.session.get(ClinicWorkflowDictation, dictation.id) is None):
+            if dictation.pool_id is None:
+                dictation.pool_id = pool_id
+            dictation.configured_recording_type = kind
             if origin == 'web-recorder' and (title := generated_recorder_title(recording.title)):
                 anchor = db.session.get(Recording, dictation.recording_id)
                 anchor.title = title
                 anchor.title_source = recording.title_source
-            db.session.add(ClinicWorkflowDictation(
-                id=dictation.id, author_user_id=owner.id, pool_id=dictation.pool_id,
-                status=DRAFT, created_at=moment, audio_seconds=int(recording.audio_duration_seconds or 0)))
+            if dictation.pool_id is not None:
+                db.session.add(ClinicWorkflowDictation(
+                    id=dictation.id, author_user_id=owner_id, pool_id=dictation.pool_id,
+                    status=DRAFT, created_at=moment, audio_seconds=int(recording.audio_duration_seconds or 0)))
+        elif requested_type is not None and requested_type != dictation.recording_type:
+            raise IngestError('conflict', 'recording type differs from the original upload')
         if not take_id:
             db.session.commit()
     except IngestError as error:
-        logger.warning('web ingest refused for user %s: %s', owner.id, error.code)
+        logger.warning('web ingest refused for user %s: %s', owner_id, error.code)
         code, status = f'clinic_ingest_{error.code}', 409 if error.code == 'conflict' else 500
         if take_id:
             raise TakeUploadError(code, status) from error
@@ -302,6 +327,6 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     except Exception:
         if take_id:
             raise
-        logger.error('web ingest failed for user %s', owner.id, exc_info=True)
+        logger.error('web ingest failed for user %s', owner_id, exc_info=True)
         return _refuse(recording, storage, 'clinic_ingest_failed', MSG_FAILED, 500)
-    return receipt.dictation_id
+    return dictation
