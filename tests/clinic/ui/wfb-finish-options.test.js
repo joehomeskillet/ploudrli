@@ -6,7 +6,7 @@ const ok = (data) => ({ outcome: 'ok', data });
 const binding = (revision) => ({ original_version_id: 'audio', transcript_revision_id: revision,
     context_revision_id: 'context', text_sha256: 'hash' });
 const releasePaths = ['/api/clinic/v1/dictations/dictation/leases', '/api/clinic/v1/dictations/dictation/releases'];
-const outputPaths = [...releasePaths, '/dictations/dictation/output-targets', '/preferences/output'];
+const outputPaths = [...releasePaths, '/dictations/dictation/output-targets'];
 
 function setup({ active = 'reviewed', released = 'reviewed', refusal, empty = false } = {}) {
     const client = { request: vi.fn(async (path, options) => {
@@ -16,9 +16,6 @@ function setup({ active = 'reviewed', released = 'reviewed', refusal, empty = fa
             ...['txt', 'docx', 'pdf'].map((id) => ({ id, channel: 'file', available: true })),
             { id: 'kis', channel: 'kis', available: true },
         ] });
-        if (path === '/preferences/output' && !options?.method) {
-            return ok({ formats: ['txt', 'docx'], open_after_export: false, version: 1 });
-        }
         if (options?.body.format === 'txt') return ok({ id: 'txt-job', status: 'ready' });
         if (options?.body.format === 'docx') return { outcome: 'validation' };
         throw new Error(`Unexpected request: ${path}`);

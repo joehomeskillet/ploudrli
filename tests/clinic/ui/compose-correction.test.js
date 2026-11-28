@@ -248,18 +248,16 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
-    it.each(['word-aligned text', 'unmounted rich text'])('opens a local editable draft for the selection hotkey and writes only on dialog submit (%s)', async (surface) => {
-        const rich = surface === 'unmounted rich text';
-        const client = fakeClient(base({
-            'GET /dictations/d1/correction': ok(correction({ links: [] })),
-        }));
+    it.each([true, false])('opens an editable draft from the selection hotkey and writes only on submit (structured editor: %s)', async (structured) => {
+        const text = structured ? 'Erste Zeile\nHallo   Welt heute' : 'Hallo   Welt heute';
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text, links: [] })) }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
         };
         // Exercise the retained document handler without enabling it in the mounted editor.
         const useSave = correctionSave.useCorrectionSave;
-        const documentFixture = rich && vi.spyOn(correctionSave, 'useCorrectionSave')
+        const documentFixture = structured && vi.spyOn(correctionSave, 'useCorrectionSave')
             .mockImplementationOnce((options) => useSave({ ...options, document: true }));
         let ui;
         try {
@@ -269,17 +267,13 @@ describe('compose-correction contract', () => {
         }
         await ui.c.start();
         await ui.c.editor.acquire();
-        expect(ui.documentMode.value).toBe(rich);
-        const text = 'Hallo   Welt heute';
-        const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn(), value: text };
-        if (rich) {
-            const [node] = ui.doc.doc.value.nodes;
-            const [run] = node.runs;
+        expect(ui.documentMode.value).toBe(structured);
+        const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn() };
+        if (structured) {
+            const node = ui.doc.doc.value.nodes.at(-1);
             ui.setRunRoot({ querySelector: () => area });
-            ui.onRunSelection({ type: 'focus' }, node.id, run.id);
-            ui.onRunInput({ target: area }, node.id, run);
+            ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
         } else {
-            ui.c.editor.setText(text);
             ui.setTextEl(area);
         }
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
@@ -298,7 +292,7 @@ describe('compose-correction contract', () => {
         expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
             scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
         });
-        expect(ui.c.editor.text.value).toBe('Hallo   Welt heute');
+        expect(ui.c.editor.text.value).toBe(text);
         expect(area.focus).toHaveBeenCalledOnce();
         await ui.c.dispose();
     });
@@ -321,6 +315,8 @@ describe('compose-correction contract', () => {
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
+        expect(imports).toContain('./vocabulary-ui.js');
+        expect(imports).toHaveLength(expected.length);
         expect(imports.sort()).toEqual(expected);
     });
 
