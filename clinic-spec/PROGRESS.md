@@ -23,3 +23,6 @@ Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) l
 In der synthetischen Staging-Konfiguration können Standortadmins die Erfassung von Anwendungsnutzung und Diktatverlauf getrennt einstellen. Aktivität und Audit unterscheidet nicht erhobene Zeiträume von gemessener Nullaktivität. Kein Referenzvergleich und keine Produktivfreigabe.
 ## FX-ede3d7 – Browserregression P17
 Die V8-Browsermatrix verwendet für das synthetische Diktat eine abgeschlossene Transkription mit gespeicherter Wortzuordnung. Alle sechs P17-Varianten und 32 benachbarte Prüfungen bestanden lokal; keine Änderung am Produktverhalten oder am Paritätsstatus.
+
+## FX-p05live – Browserregression P05
+Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
