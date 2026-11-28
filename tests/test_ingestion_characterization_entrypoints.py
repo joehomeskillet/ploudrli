@@ -1,9 +1,9 @@
 """Characterization of the other ingestion entry points (D556 step 0).
 
 API v1 upload, the ASR Voice Recorder integration, sliced
-upload finalization, the file monitor, and direct calls that exercise the
+upload finalization, and direct calls that exercise the
 options only callers pass (prepare, on_conflict, reuse_duplicate,
-enforce_upload_limits, success_status, source). Each case is a
+enforce_upload_limits, success_status). Each case is a
 representative subset of the POST /upload matrix in
 test_ingestion_characterization_upload.py, chosen for what the entry point
 does on its own. Expected observations are pinned in
@@ -13,9 +13,6 @@ SHARED-DB: every case uses its own owner and removes what it created.
 """
 
 import io
-import shutil
-import tempfile
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -25,7 +22,7 @@ from werkzeug.datastructures import FileStorage, MultiDict
 from src.api import api_v1
 from src.app import app
 from src.database import db
-from src.models import Notification, Recording, RecordingSession
+from src.models import Recording, RecordingSession
 from tests.ingestion_char_support import check, knobs, media, needs_ffmpeg, world  # noqa: F401
 
 pytestmark = needs_ffmpeg
@@ -208,82 +205,6 @@ def test_sliced_upload_refused(world, media, key, filename, mime):
     check(f"sliced/refused/{key}", world.observe(resp, extra={"session": _session_state(world, sid)}))
 
 
-# --- file monitor ----------------------------------------------------------------
-
-@pytest.fixture
-def watch(world, monkeypatch):
-    monkeypatch.setenv("AUTO_PROCESS_STABILITY_TIME", "0")
-    from src.file_monitor import FileMonitor
-    base = Path(tempfile.mkdtemp(prefix="ing0-watch-"))
-    folder = base / "inbox"
-    folder.mkdir()
-    monitor = FileMonitor(str(base), 9999, "admin_only")
-
-    def scan(tag_id=None):
-        monitor._scan_directory_for_user(folder, world.uid, tag_id)
-        db.session.expire_all()
-
-    yield folder, scan
-    shutil.rmtree(base, ignore_errors=True)
-
-
-def _monitor_extra(world, folder):
-    notes = Notification.query.filter_by(user_id=world.uid).order_by(Notification.id).all()
-    return {"watch_folder": sorted(p.name for p in folder.iterdir()),
-            "notifications": [{"kind": n.kind, "message_key": n.message_key,
-                               "params": sorted((n.params or {}).keys())} for n in notes]}
-
-
-MONITOR_CASES = {
-    "monitor/mp3": ("mp3", "memo.mp3", {}),
-    "monitor/deferred/wav": ("wav", "memo.wav", DEFERRED),
-    "monitor/mp4-with-audio/retention": ("mp4_av", "clip.mp4", {"retention": True}),
-    "monitor/random-bytes": ("random", "junk.mp3", {}),
-    "monitor/empty": ("empty", "empty.wav", {}),
-    "monitor/oversized": ("big_wav", "big.wav", {**ONE, "max_content": 10_000}),
-    # enforce_upload_limits=False is documented to leave out the limit on the
-    # extracted audio of a video too.
-    "monitor/video-with-large-extracted-audio": ("long_audio_mkv", "long.mkv", ONE),
-    "monitor/deferred/video-with-large-extracted-audio": ("long_audio_mkv", "long.mkv", {**ONE, **DEFERRED}),
-    "monitor/video-over-max-small-audio": ("big_mp4_av", "big.mp4", ONE),
-    "monitor/deferred/video-over-max-small-audio": ("big_mp4_av", "big.mp4", {**ONE, **DEFERRED}),
-}
-
-
-@pytest.mark.parametrize("case_id", sorted(MONITOR_CASES))
-def test_file_monitor(world, watch, media, case_id):
-    folder, scan = watch
-    key, filename, k = MONITOR_CASES[case_id]
-    (folder / filename).write_bytes(world.sent(media[key]))
-    with knobs(**k):
-        scan()
-    check(case_id, world.observe(extra=_monitor_extra(world, folder)))
-
-
-def test_file_monitor_tag_filename_date_and_duplicate(world, watch, media):
-    folder, scan = watch
-    tag = world.tag("watched", default_language="nl")
-    world.user.parse_filename_dates = True
-    world.user.filename_date_pattern = "auto"
-    db.session.commit()
-    (folder / "recording-2024-03-15T09-30-00.wav").write_bytes(world.sent(media["wav"]))
-    with knobs():
-        scan(tag.id)
-        (folder / "again.wav").write_bytes(media["wav"])
-        scan(tag.id)
-    check("monitor/tag-filename-date-duplicate", world.observe(extra=_monitor_extra(world, folder)))
-
-
-def test_file_monitor_over_quota(world, watch, media):
-    folder, scan = watch
-    world.user.storage_quota_mb = 1
-    db.session.commit()
-    (folder / "big.wav").write_bytes(world.sent(media["big_wav"]))
-    with knobs():
-        scan()
-    check("monitor/over-quota", world.observe(extra=_monitor_extra(world, folder)))
-
-
 # --- direct calls: the options only callers pass ---------------------------------
 
 def _ingest(world, payload, filename, form=None, **kwargs):
@@ -351,18 +272,3 @@ def test_direct_reuse_duplicate_with_meeting_date(world, media):
                              reuse_duplicate=True, success_status=200)
         other_name = _ingest(world, media["wav"], "b.wav", form, reuse_duplicate=True, success_status=200)
     check("direct/reuse-duplicate-meeting-date", world.observe(first, same, other_date, other_name))
-
-
-def test_direct_path_source(world, media, tmp_path):
-    from src.services.recording_source import PathSource
-    path = tmp_path / "on-disk.mp3"
-    path.write_bytes(world.sent(media["mp3"]))
-    source = PathSource(path)
-    with knobs():
-        with app.test_request_context("/"):
-            from src.api.recordings import ingest_uploaded_recording
-            resp = ingest_uploaded_recording(owner=world.user, source=source, form={},
-                                             original_filename="on-disk.mp3", processing_source="auto_process",
-                                             enforce_upload_limits=False)
-    source.close()
-    check("direct/path-source", world.observe(resp, extra={"source_left_in_place": path.exists()}))

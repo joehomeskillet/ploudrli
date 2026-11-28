@@ -3,12 +3,12 @@
 Coverage tests for src/api/admin.py.
 
 Admin-only actions: user management, system settings, vector-store/re-embed,
-auto-deletion, auto-process control. Authorization correctness is the primary
-focus — every admin endpoint must reject a non-admin caller with 403.
+auto-deletion. Authorization correctness is the primary focus — every admin
+endpoint must reject a non-admin caller with 403.
 
 Pattern follows tests/test_admin_hotwords_and_bugfixes.py and the authz suites:
 isolated DB via repo-root conftest, login by session injection, external
-effects (LLM/embeddings/storage/file monitor) mocked at the admin.py import
+effects (LLM/embeddings/storage) mocked at the admin.py import
 site. Hermetic and offline.
 
 Run:
@@ -116,11 +116,6 @@ _ADMIN_ENDPOINTS = [
     ('POST', '/admin/auto-deletion/run', None),
     ('GET', '/admin/auto-deletion/stats', None),
     ('POST', '/api/admin/migrate_recordings', None),
-    ('GET', '/admin/auto-process/status', None),
-    ('POST', '/admin/auto-process/start', None),
-    ('POST', '/admin/auto-process/stop', None),
-    ('POST', '/admin/auto-process/config', {'foo': 'bar'}),
-    ('POST', '/admin/auto-process/trigger', None),
     ('GET', '/admin/transcription/discover-models', None),
     ('GET', '/admin/transcription/visible-models', None),
     ('POST', '/admin/transcription/visible-models', {'options': []}),
@@ -548,48 +543,14 @@ def test_visible_models_save_bad_options_400(admin_client):
 
 
 # ---------------------------------------------------------------------------
-# AUTO-PROCESS FILE MONITOR (functions mocked)
+# RETIRED AUTO-PROCESS ROUTES
 # ---------------------------------------------------------------------------
 
-def test_auto_process_status_ok(admin_client):
-    status_fn = MagicMock(return_value={'running': False})
-    with patch('src.api.admin.get_file_monitor_functions',
-               return_value=(MagicMock(), MagicMock(), status_fn)):
-        resp = admin_client.get('/admin/auto-process/status')
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert 'status' in body and 'config' in body
-
-
-def test_auto_process_start_dispatch(admin_client):
-    start_fn = MagicMock()
-    with patch('src.api.admin.get_file_monitor_functions',
-               return_value=(start_fn, MagicMock(), MagicMock())):
-        resp = admin_client.post('/admin/auto-process/start')
-    assert resp.status_code == 200
-    assert start_fn.called
-
-
-def test_auto_process_stop_dispatch(admin_client):
-    stop_fn = MagicMock()
-    with patch('src.api.admin.get_file_monitor_functions',
-               return_value=(MagicMock(), stop_fn, MagicMock())):
-        resp = admin_client.post('/admin/auto-process/stop')
-    assert resp.status_code == 200
-    assert stop_fn.called
-
-
-def test_auto_process_config_ok(admin_client):
-    resp = admin_client.post('/admin/auto-process/config', json={'mode': 'x'})
-    assert resp.status_code == 200
-    assert resp.get_json().get('success') is True
-
-
-def test_auto_process_trigger_not_running_400(admin_client):
-    """Trigger when the monitor isn't running returns 400."""
-    with patch('src.file_monitor.file_monitor', None):
-        resp = admin_client.post('/admin/auto-process/trigger')
-    assert resp.status_code == 400
+@pytest.mark.parametrize('command', ['status', 'start', 'stop', 'config', 'trigger'])
+def test_auto_process_route_is_not_registered(command: str) -> None:
+    path = f'/admin/auto-process/{command}'
+    # A denied request would not prove the legacy route was removed.
+    assert path not in {rule.rule for rule in app.url_map.iter_rules()}
 
 
 # ---------------------------------------------------------------------------
