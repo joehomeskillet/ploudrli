@@ -1,6 +1,7 @@
 """Disabled-by-default identity provider endpoints (PAR-ADM-009/010, R-056/057/058/061).
 
-Thin HTTP layer over ``entra``, ``entra_link_intent`` and ``iwa_identity``.
+Thin HTTP layer over ``entra``, ``entra_link_intent`` and ``iwa_identity``
+(retired under Q-15: the IWA entry always answers ``CAPABILITY_UNAVAILABLE``).
 Local accounts never depend on this module. Rules:
 
 * A disabled provider answers 422 ``CAPABILITY_UNAVAILABLE`` before any
