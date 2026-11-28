@@ -549,11 +549,19 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
         const c = controllerFor(fakeClient(base([row('1')])));
         await c.start();
-        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Wartet auf', 'Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Wartet auf', 'Zuständig']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
         const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
         expect(due).toHaveLength(1);
         c.setSort('deadline_at:asc');
         expect(c.sortNote()).toBe('Sortiert nach Fälligkeit');
+        c.dispose();
+    });
+
+    it('shows the site column only when the server returns a site for a row', async () => {
+        const c = controllerFor(fakeClient(base([row('1'), row('2', { site_label: 'Bern' })])));
+        await c.start();
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Wartet auf', 'Zuständig', 'Standort']));
         c.dispose();
     });
 });

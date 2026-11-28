@@ -192,6 +192,9 @@ export function siteText(row) {
     return site ? String(site) : 'Nicht angegeben';
 }
 
+/** True when the response carries a site value for this row. */
+export const hasSite = (row) => siteText(row) !== 'Nicht angegeben';
+
 /** Who has to act next, from status, assignment, lease and pools of the row; userId marks the signed-in user. */
 export function nextActorText(row, userId = null) {
     const bucket = statusBucket(row.status);
@@ -882,9 +885,12 @@ export function createWorklistViewController(options) {
         vue: V, view, panels, selectedId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
+        // Standort appears only when the server returned a site for at least one row (Q-41).
         get scopedMetadataColumns() {
             const shown = columns().some((col) => col.key === 'deadline_at');
-            return [...SCOPED_METADATA_COLUMNS, ...ACTOR_COLUMNS.filter((col) => !(shown && col.key === 'deadline_at'))];
+            const site = shownRows().some(hasSite);
+            return [...SCOPED_METADATA_COLUMNS, ...ACTOR_COLUMNS.filter((col) =>
+                !(shown && col.key === 'deadline_at') && (site || col.key !== 'site'))];
         },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
