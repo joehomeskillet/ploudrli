@@ -1,3 +1,5 @@
+import { createClinicApiClient } from './api-client.js';
+
 export function watchRecorderOnly(matchMedia, update) {
     // Match the lower side of Tailwind's md breakpoint, including fractional widths.
     const narrow = matchMedia('(width < 768px)');
@@ -15,6 +17,12 @@ export function recorderOnlyView(enabled, hash, isCaseView = false) {
     if (!isCaseView && (!hash || hash === '#/aufnahme')) return 'clinic-recorder-home';
     if (!isCaseView && hash === '#/neu') return 'clinic-recording';
     return 'clinic-desktop-only';
+}
+
+export function createOpenRecordingsLoader() {
+    // Switching dictation context in the recorder must not cancel the home list.
+    const client = createClinicApiClient();
+    return (userId, isCurrent) => loadOpenRecordings(client, userId, isCurrent);
 }
 
 export async function loadOpenRecordings(client, userId, isCurrent) {

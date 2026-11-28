@@ -106,6 +106,8 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
                 send.click()
             assert receipt.value.ok, receipt.value.text()
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("receipt-saved")).to_be_visible()
+            expect(page.get_by_test_id("open-created")).to_have_count(0)
 
 
 @pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)

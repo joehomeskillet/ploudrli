@@ -6,7 +6,6 @@ import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
 import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
-import { loadOpenRecordings, recorderOnlyView } from './clinic/recorder-only.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
@@ -279,7 +278,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const clinicMode = appRootElement?.dataset?.clinicMode === 'True';
     if (clinicMode) {
         try {
-            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { createDictationChoices }, { readStartSelection }] = await Promise.all([
+            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView },
+                { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { createDictationChoices },
+                { readStartSelection }, { createOpenRecordingsLoader, recorderOnlyView, watchRecorderOnly }] = await Promise.all([
                 import('./clinic/api-client.js'),
                 import('./clinic/compose-worklist.js'),
                 import('./clinic/compose-resources.js'),
@@ -287,6 +288,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/compose-recordings.js'),
                 import('./clinic/dictation-choices.js'),
                 import('./clinic/selection-ui.js'),
+                import('./clinic/recorder-only.js'),
             ]);
             const client = createClinicApiClient();
             clinicWorklist = {
@@ -297,7 +299,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 registerRecordingsView,
                 createDictationChoices,
                 client,
-                openRecordingsClient: createClinicApiClient(),
+                loadOpenRecordings: createOpenRecordingsLoader(),
+                recorderOnlyView,
+                watchRecorderOnly,
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
                     && ['', '#/aufnahmen'].includes(window.location.hash)),
                 user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author' },
@@ -501,8 +505,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // Unified administration: for a site admin the Verwaltung hashes are served by /admin
             // (deep link /admin#/<page>); the shell keeps its denied view for everyone else.
-            const recorderOnly = useRecorderOnly(Boolean(clinicWorklist));
-            const mobileView = () => recorderOnlyView(recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
+            const recorderOnly = useRecorderOnly(clinicWorklist?.watchRecorderOnly);
+            const mobileView = () => clinicWorklist?.recorderOnlyView(
+                recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView),
+            ) ?? null;
             const clinicAdminHashRedirect = () => {
                 if (!clinicWorklist || !clinicMenu || recorderOnly.value) return false;
                 if (appRootElement?.dataset?.clinicAdmin !== 'True') return false;
@@ -3212,7 +3218,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const isCurrent = () => request === openRecordingsRequest;
                 clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
                 try {
-                    const rows = await loadOpenRecordings(clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
+                    const rows = await clinicWorklist.loadOpenRecordings(clinicWorklist.user.id, isCurrent);
                     if (!rows) return;
                     clinicOpenRecordings.value = rows;
                     clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
