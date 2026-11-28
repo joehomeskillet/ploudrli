@@ -94,6 +94,8 @@
     font-size: var(--fs-meta);
     color: var(--text-muted);
 }
+.cadm-section-nav { display: contents; }
+.cadm-section-nav__toggle { display: none; }
 .cadm-main {
     min-width: 0;
     display: flex;
@@ -363,6 +365,21 @@
     gap: var(--sp-2) var(--sp-3);
 }
 .cadm-dialog p, .cadm-dialog h3 { margin: 0; flex: 1 1 14rem; }
+.clinic-directory-heading { min-width: 0; overflow-wrap: break-word; }
+.clinic-directory-review :is(.btn, .cadm-check) { min-height: 48px; max-width: 100%; white-space: normal; }
+.clinic-directory-review .cadm-check input { flex: 0 0 auto; }
+.clinic-directory-review dialog[open] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(36rem, calc(100% - 2 * var(--sp-3)));
+    max-height: calc(100% - 2 * var(--sp-3));
+    overflow: auto;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.clinic-directory-review dialog > * + * { margin-block-start: var(--sp-3); }
 .cadm-errors { list-style: none; margin: 0; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .cadm-subtitle .pill-status { margin-left: var(--sp-2); vertical-align: middle; }
 .cadm-empty {
@@ -376,23 +393,27 @@
 /* ---- Narrow screens ---------------------------------------------------- */
 @media (max-width: 860px) {
     .cadm-layout { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
-    .cadm-nav {
-        flex-direction: row;
+    .cadm-section-nav { display: block; min-width: 0; }
+    .cadm-section-nav:not(.is-expanded) .cadm-nav { display: none; }
+    .cadm-nav { margin-top: var(--sp-2); }
+    .cadm-nav__item {
+        display: flex;
         align-items: center;
-        gap: var(--sp-2);
-        overflow-x: auto;
-        padding-bottom: var(--sp-2);
-        border-bottom: var(--border-hairline) solid var(--border-primary);
-        scrollbar-width: thin;
+        min-height: var(--sp-7);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        transition: none;
     }
-    .cadm-nav__group { align-items: stretch; gap: 0; flex: 0 0 auto; }
-    .cadm-nav__items { display: flex; gap: var(--sp-1); }
-    .cadm-nav__group + .cadm-nav__group { padding-left: var(--sp-3); border-left: var(--border-hairline) solid var(--border-primary); }
-    .cadm-nav__label { position: sticky; left: 0; align-self: flex-start; margin: 0; padding: 0; white-space: nowrap; }
-    .cadm-nav__item { width: auto; white-space: nowrap; padding: var(--sp-2) var(--sp-3); }
     .cadm-nav__item:focus-visible { outline-offset: -2px; }
-    .cadm-nav__notice { white-space: nowrap; }
-    .cadm-nav__item.is-active { box-shadow: inset 0 -3px 0 var(--border-accent); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+    .cadm-section-nav__toggle {
+        justify-content: space-between;
+        gap: var(--sp-2);
+        border: var(--border-hairline) solid var(--border-primary);
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        font-weight: 600;
+    }
+    .cadm-section-nav__toggle[aria-expanded="true"] i { transform: rotate(180deg); }
 }
 @media (max-width: 640px) {
     .cadm-rows--grid { grid-template-columns: minmax(0, 1fr); }
@@ -787,6 +808,9 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
     align-items: end;
 }
+.cadm .clinic-vocabulary-view .voc-filters-can-add {
+    grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+}
 .cadm .clinic-vocabulary-view .voc-filters .field { min-width: 0; }
 .cadm .clinic-vocabulary-view .voc-filters :is(input, select) { width: 100%; max-width: none; }
 .cadm .clinic-vocabulary-view .voc-pool-feedback { grid-column: 1 / -1; font-size: var(--fs-label); }
@@ -802,6 +826,26 @@
     clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
+}
+.v8-ui .voc-entry-dialog {
+    width: min(560px, calc(100% - var(--sp-4) * 2));
+    background: var(--surface);
+}
+.v8-ui .voc-add-word, .v8-ui .voc-entry-dialog button, .v8-ui .voc-entry-table button { min-height: 48px; }
+.v8-ui .voc-entry-notice:empty { position: absolute; }
+.v8-ui .voc-entry-dialog input { height: 48px; --v8-input-line: var(--ui-text-muted); }
+.v8-ui .voc-entry-dialog button:disabled {
+    background: var(--v8-s2);
+    color: var(--v8-text-2);
+    border-color: var(--line);
+    cursor: default;
+}
+.v8-ui .voc-entry-table { white-space: normal; }
+.v8-ui .voc-entry-table .wrap { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+    .v8-ui .voc-entry-table :is(th, td) { padding: var(--sp-1); }
+    .v8-ui .voc-entry-table th { text-transform: none; letter-spacing: normal; }
+    .v8-ui .voc-entry-table .actions { flex-wrap: nowrap; gap: var(--sp-1); }
 }
 .v8-ui .voc-editor {
     border: 1px solid var(--line);
@@ -854,6 +898,7 @@
     .cadm .clinic-vocabulary-view .voc-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
     .cadm .clinic-vocabulary-view .voc-filters select { padding-inline: var(--sp-2) !important; }
     .cadm .clinic-vocabulary-view .voc-list { grid-column: 1 / -1; }
+    .cadm .clinic-vocabulary-view .voc-filters-can-add .voc-list { grid-column: 1 / 3; }
     .cadm .clinic-vocabulary-view .voc-filters .search { grid-column: 1 / -1; }
 }
 

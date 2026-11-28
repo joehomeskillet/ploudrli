@@ -2,7 +2,7 @@
   "id": "com.speakr.app",
   "name": "Ploudrli",
   "short_name": "Ploudrli",
-  "description": "Capture, transcribe, and find recordings and dictations.",
+  "description": "Record, transcribe, and find audio and dictations.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -7,11 +7,19 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Only the matrix needs a processing row. Keep other browser scenarios' seed unchanged.
+# Only the matrix needs a completed job and its ASR alignment. Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
+    from src.clinic.alignment_ingest import store_asr_alignment
+    from src.clinic.revisions import current_revision
     from src.models import ProcessingJob
     rec = Recording.query.filter_by(title="Synthetisch").one()
+    dictation = ClinicDictation.query.filter_by(recording_id=rec.id).one()
+    transcript = current_revision(dictation)
+    words = [{"word": word, "start": i * 0.5, "end": (i + 1) * 0.5}
+             for i, word in enumerate(transcript.body.split())]
+    result = store_asr_alignment(dictation, transcript, [{"words": words}], transcript.model_ref)
+    assert result.row is not None and result.row.state == "succeeded"
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
     db.session.commit()
@@ -71,15 +79,17 @@ def show_jobs(page, base):
     count = view.get_by_test_id("job-count")
     jobs = view.get_by_test_id("job-list")
     state_filter = view.get_by_test_id("state-filter")
-    expect(count).to_have_text("2")
-    expect(jobs.locator("tbody tr")).to_have_count(2)
-    expect(jobs).to_contain_text("Wartend")
+    # FX-460e21/FX-004c2b: opening the correction no longer queues an alignment job, and the matrix
+    # seed stores a completed alignment, so only the seeded completed transcription job is listed.
+    expect(count).to_have_text("1")
+    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(jobs).to_contain_text("Abgeschlossen")
     state_filter.select_option("completed")
     expect(count).to_have_text("1")
     expect(jobs.locator("tbody tr")).to_have_count(1)
     expect(jobs).to_contain_text("Abgeschlossen")
     state_filter.select_option(index=0)
-    expect(count).to_have_text("2")
+    expect(count).to_have_text("1")
 
 
 def show_activity(page, base):
