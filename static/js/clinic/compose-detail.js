@@ -30,6 +30,7 @@ import { createDetailClient, ensureHostedStyles, statusTone } from './compose-wo
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DetailPlayback } from './detail-playback-ui.js';
+import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
@@ -191,6 +192,7 @@ export function createDetailViewController(options) {
     const audio = shallowRef(null);
     let lease = null; // { ctrl, unsubscribe }
     let handedOff = false;
+    let openingEditor = false;
     let disposed = false;
     let seq = 0;
 
@@ -255,6 +257,12 @@ export function createDetailViewController(options) {
         const res = await detailClient.request('/dictations/' + encodeURIComponent(dictationId) + '/detail');
         if (disposed || mine !== seq || res.outcome === 'cancelled') return res;
         if (res.outcome === 'ok' && res.data && res.data.dictation_id === dictationId) {
+            if (res.data.protection_required === true) {
+                data.value = null;
+                applyWorkflow(null);
+                status.value = 'protected';
+                return res;
+            }
             data.value = res.data;
             confirmedAt.value = Date.now();
             status.value = 'ready';
@@ -311,17 +319,43 @@ export function createDetailViewController(options) {
         return s === 'foreign' || s === 'lost';
     };
     const offline = () => status.value === 'offline';
-    const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen();
+    const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen()
+        && leaseState.value?.mayAcquire !== false && leaseState.value?.status !== 'acquiring'
+        && leaseState.value?.status !== 'releasing';
+    const trashBusy = ref(false);
+    const trashError = ref('');
+    const canTrash = () => status.value === 'ready' && ['sitzung', 'patientengespraech', 'notiz'].includes(data.value?.recording_type)
+        && String(data.value?.author?.user_id) === String(user.id);
+
+    async function moveToTrash() {
+        if (!canTrash() || trashBusy.value || disposed) return;
+        trashBusy.value = true;
+        trashError.value = '';
+        try {
+            const response = await client.request('/recordings/' + encodeURIComponent(dictationId) + '/trash', { method: 'POST' });
+            if (!disposed && response.outcome === 'ok') back();
+            else if (!disposed) trashError.value = 'Die Aufnahme konnte nicht in den Papierkorb verschoben werden.';
+        } finally {
+            trashBusy.value = false;
+        }
+    }
 
     // --- actions ------------------------------------------------------------
     /** Requests the lease (idempotent for the holder) and tells the page to open the editor; the editor holds the lease from there. */
     async function openEditor() {
-        if (disposed || !canOpenEditor()) return false;
-        const snap = await ctrl.acquire();
-        if (disposed || !snap || snap.status !== 'held') return false;
-        handedOff = true; // the editor re-acquires as holder; releasing here would drop what it is about to use
-        if (typeof opts.onOpenEditor === 'function') opts.onOpenEditor({ dictationId });
-        return true;
+        if (disposed || handedOff || openingEditor || !canOpenEditor()) return false;
+        openingEditor = true;
+        try {
+            const snap = leaseState.value?.writable ? leaseState.value : await ctrl.acquire();
+            if (disposed || !snap?.writable) return false;
+            if (typeof opts.onOpenEditor === 'function') {
+                handedOff = true;
+                opts.onOpenEditor({ dictationId });
+            }
+            return true;
+        } finally {
+            openingEditor = false;
+        }
     }
 
     /** Returns the caller's own origin object unchanged so the list can restore filter, page, scroll and focus. */
@@ -370,7 +404,9 @@ export function createDetailViewController(options) {
     return {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
-        start, load, openEditor, back, dispose, historyOpen, openHistory, onHistoryKey, historyVersion,
+        start, load, openEditor, back, dispose,
+        canTrash, moveToTrash, trashBusy, trashError,
+        historyOpen, openHistory, onHistoryKey, historyVersion,
         text: TEXT,
     };
 }
@@ -378,6 +414,7 @@ export function createDetailViewController(options) {
 function buildParts(V) {
     return {
         Lease: createLeaseStatusComponent(V),
+        Protection: DictationProtectionComponent(V),
         Workflow: { name: 'ClinicWorkflowPanel', props: { wf: { type: Object, required: true } }, template: WORKFLOW_ACTIONS_TEMPLATE },
         History: createHistoryComponent(V),
         ContextBinding: { props: { binding: { type: Object, required: true } }, template: CONTEXT_BIND_TEMPLATE },
@@ -469,6 +506,10 @@ const DetailBody = {
     <button type="button" class="secondary" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
 
+  <div v-if="status === 'protected'" style="max-width: 28rem">
+    <component :is="parts.Protection" :client="client"
+               :dictation-id="dictationId" unlock-only @unlocked="c.load()" />
+  </div>
   <template v-if="c.header()">
     <header class="record-detail-heading" data-testid="detail-header">
       <div>
@@ -478,7 +519,10 @@ const DetailBody = {
         <div class="head-actions">
           <button type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
+          <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
+                  data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
         </div>
+        <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>

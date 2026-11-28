@@ -1,3 +1,4 @@
+{% from 'components/brand-lockup.html' import brand_lockup -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'en' }}" class="h-full">
 <head>
@@ -60,7 +61,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="app-version" content="{{ app_version }}">
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <title>Speakr</title>
+    <title>Ploudrli</title>
     <!-- All dependencies bundled locally for offline support -->
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/css/easymde.min.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/css/fontawesome.min.css', v=app_version) }}">
@@ -77,17 +78,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/phone.css', v=app_version) }}">
     <!-- The processing queue: the indicator and the panel -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/queue.css', v=app_version) }}">
-    <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/icon-32x32.png') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='img/icon-16x16.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/icon-180x180.png') }}">
-    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-    <meta name="theme-color" content="#2563eb">
     <!-- Tailwind utilities, compiled at build time (scripts/build_css.sh). Last in
          <head> so that, as with the former runtime build, they follow the page's
          own stylesheets in the cascade. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
+    {% include 'includes/brand-head.html' %}
     <!-- Scripts after every stylesheet, so that no page is painted while a
          script blocks the parser before the stylesheets are known. -->
     {% include 'includes/loading_overlay.html' %}
@@ -98,7 +94,7 @@
     <script src="{{ url_for('static', filename='vendor/js/easymde.min.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/timezone-sync.js', v=app_version) }}" defer></script>
 </head>
-<body class="h-full bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors duration-300">
+<body class="h-full bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors duration-300{% if clinic_mode %} v8-focus{% endif %}">
     <div id="app" v-cloak
          data-current-user-name="{{ current_user.name or current_user.username }}"
          data-use-asr-endpoint="{{ use_asr_endpoint }}"
@@ -134,7 +130,9 @@
         {#- The wrapper keeps the header out of the UI themes' "#app > header" rules: the V8 topbar does not follow a theme. -#}
         <div style="display: contents">
         <header class="topbar v8-chrome" data-testid="clinic-header">
-            <a class="brand-link" href="/#/aufnahmen" aria-label="Speakr – Aufnahmen"><span class="logo" aria-hidden="true"></span><span class="brand">Speakr</span></a>
+            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli – Aufnahmen">
+                {{ brand_lockup() }}
+            </a>
             <!-- Primary tabs (CLINIC_MODE only): Aufnahmen and Arbeitsliste; Ressourcen and the other pages are in the menus. The view is kept in the URL hash (#/aufnahmen, #/arbeitsliste, #/ressourcen, #/diktat). No patient data is shown. -->
             <nav v-if="clinicWorklistEnabled" class="topnav" aria-label="Klinik" data-testid="clinic-primary-nav">
                 <button type="button" data-testid="nav-recordings"
@@ -185,7 +183,7 @@
                     </div>
                     <!-- end V8 menu views (v8-71) -->
                     <keep-alive>
-                        <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
+                        <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
                         <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :client="clinicClient" :current-user="clinicUser" ref="clinicListMount" @open="openClinicDictation" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
                         <clinic-resources-view v-else-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
                     </keep-alive>
@@ -249,7 +247,7 @@
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     <clinic-live-view v-else-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId"></clinic-live-view>
+                                      :dictation-id="clinicLiveId" :current-user="clinicUser"></clinic-live-view>
                     <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
                         <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
                         <p class="mt-2">Eigenes offenes Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.</p>
@@ -271,7 +269,8 @@
                                          @open="openClinicMenuDictation" @back="goClinicView('clinic-recordings')"></clinic-archive-view>
                     <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicUser"></clinic-import-view>
                     <clinic-settings-view v-else-if="currentView === 'clinic-settings'" :client="clinicClient" :current-user="clinicUser"></clinic-settings-view>
-                    <clinic-offline-view v-else-if="currentView === 'clinic-offline'" :client="clinicClient" :who="clinicUser"></clinic-offline-view>
+                    <clinic-offline-view v-else-if="currentView === 'clinic-offline'" :key="Boolean(clinicOffline)"
+                                         :client="clinicClient" :who="clinicUser" :managed="clinicOffline"></clinic-offline-view>
                 </div>
                 <!-- end V8 menu views (v8-71) -->
                 <!-- V8 Verwaltung views (v8-114): the administration pages inside the clinic shell. Hash routes #/verwaltung/<page>;
@@ -282,7 +281,7 @@
                      :class="{cadm: ['clinic-admin-pools', 'clinic-admin-authors', 'clinic-admin-users', 'clinic-admin-asr'].includes(clinicAdminView.view)}"
                      class="flex-1 overflow-y-auto content v8-page">
                     <div class="breadcrumb" data-testid="clinic-admin-breadcrumb">
-                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Speakr</a><span>›</span><span>Verwaltung</span><span>›</span><span v-text="clinicAdminView.label"></span>
+                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Ploudrli</a><span>›</span><span>Verwaltung</span><span>›</span><span v-text="clinicAdminView.label"></span>
                     </div>
                     <p v-if="clinicAdminAccess === null" role="status" aria-live="polite" data-testid="clinic-admin-probing">Berechtigungen werden geprüft …</p>
                     <div v-else-if="!clinicAdminAllowed(clinicAdminView)" role="alert" class="note warning" data-testid="clinic-admin-denied">

@@ -28,6 +28,11 @@ import { createHistoryComponent } from './history-ui.js';
 import { formatAudioDuration } from './worklist-ui.js';
 
 export const STATISTICS_PATH = '/statistics/aggregates';
+const COLLECTION_PATH = '/statistics/collection';
+const COLLECTION_KINDS = Object.freeze([
+    { kind: 'usage', label: 'Anwendungsnutzung' },
+    { kind: 'history', label: 'Diktatverlauf' },
+]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -43,6 +48,7 @@ export const LABELS = Object.freeze({
     showHistory: 'Verlauf anzeigen',
     historyInvalid: 'Bitte eine gültige Diktat-ID eingeben.',
     statsTitle: 'Statistik',
+    unavailable: 'nicht verfügbar',
     timeBasis: 'Zeitbasis',
     from: 'Von (einschliesslich)',
     to: 'Bis (ausschliesslich)',
@@ -51,7 +57,7 @@ export const LABELS = Object.freeze({
     load: 'Statistik laden',
     retry: 'Erneut versuchen',
     loading: 'Statistik wird geladen …',
-    empty: 'Keine Diktate im gewählten Zeitraum und Berechtigungsbereich.',
+    empty: 'Keine Ergebnisse für den gewählten Zeitraum und die gewählten Personen.',
     denied: 'Keine Berechtigung für diese Statistik.',
     failed: 'Die Statistik konnte nicht geladen werden.',
     stale: 'Die Berechtigungen haben sich geändert. Bitte neu laden.',
@@ -78,6 +84,18 @@ export const TIME_BASES = Object.freeze([
     Object.freeze({ value: 'created', label: 'Eingang des Diktats' }),
     Object.freeze({ value: 'completed', label: 'Fertigstellung (Freigabe)' }),
 ]);
+const PROCESSING_BASIS = { value: 'processing', label: 'Ende der Transkription' };
+const REPORT_OPTIONS = Object.freeze([
+    { value: '', label: 'Diktate: Anzahl und Dauer' },
+    { value: 'deadlines', label: 'Fristen' },
+    { value: 'deletions', label: 'Löschungen' },
+    { value: 'turnaround', label: 'Bearbeitungszeiten' },
+    { value: 'app_usage', label: 'App-Nutzung' },
+]);
+const TURNAROUND_STAGES = Object.freeze({ processing: 'Bearbeitung', acceptance: 'Abnahme', completion: 'Abschluss' });
+const REPORT_FILTERS = Object.freeze({ authorId: 'author_user_id', typistId: 'typist_user_id' });
+const STATISTICS_NUMBER = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 3 });
+
 export const GRAINS = Object.freeze([
     Object.freeze({ value: 'day', label: 'Tag' }),
     Object.freeze({ value: 'week', label: 'Woche' }),
@@ -109,13 +127,27 @@ export function buildStatisticsQuery(form) {
     const to = String(f.to || '').trim();
     const groups = GROUPS.map((g) => g.value).filter((v) => (f.groupBy || []).includes(v));
     const period = groups.includes('period');
-    if (!TIME_BASES.some((b) => b.value === (f.timeBasis || 'created'))) return { error: 'Ungültige Zeitbasis.' };
+    const report = f.report || '';
+    if (!REPORT_OPTIONS.some((option) => option.value === report)) return { error: 'Ungültiger Bericht.' };
+    const basis = f.timeBasis || 'created';
+    if (!TIME_BASES.some((b) => b.value === basis) && !(report && basis === PROCESSING_BASIS.value)) {
+        return { error: 'Ungültige Zeitbasis.' };
+    }
     if ((from && !validDay(from)) || (to && !validDay(to))) return { error: 'Datum bitte als JJJJ-MM-TT eingeben.' };
     if (from && to && from >= to) return { error: 'Das Enddatum muss nach dem Startdatum liegen.' };
     if (period && (!from || !to)) return { error: 'Für die Gruppierung nach Zeitraum sind Start- und Enddatum nötig.' };
     if (period && !GRAINS.some((g) => g.value === f.grain)) return { error: 'Bitte ein Zeitraster wählen.' };
     const params = new URLSearchParams();
-    params.set('time_basis', f.timeBasis || 'created');
+    params.set('time_basis', basis);
+    if (report) params.set('report', report);
+    for (const [field, param] of Object.entries(REPORT_FILTERS)) {
+        const id = String(f[field] ?? '').trim();
+        if (!id) continue;
+        if (!/^[0-9]{1,10}$/.test(id) || Number(id) < 1 || Number(id) > 2147483647) {
+            return { error: 'Bitte eine gültige Benutzer-ID eingeben.' };
+        }
+        params.set(param, id);
+    }
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     if (period) params.set('grain', f.grain);
@@ -142,12 +174,31 @@ function seconds(value) {
     return value === null || value === undefined ? LABELS.notCollected : formatAudioDuration(value);
 }
 
+function reportColumns(report) {
+    if (report === 'deadlines') return [
+        { label: 'Verpasste Fristen', value: (row) => row.known_deadline_count > 0 ? row.missed_deadlines : null },
+        { label: 'Mit bekannter Frist', value: (row) => row.known_deadline_count },
+    ];
+    if (report === 'turnaround') return Object.entries(TURNAROUND_STAGES).flatMap(([key, label]) => [
+        { label: `${label}: Messwerte`, value: (row) => row.turnaround?.[key]?.sample_count },
+        { label: `${label}: Median (s)`, value: (row) => row.turnaround?.[key]?.median_seconds },
+        { label: `${label}: Mittelwert (s)`, value: (row) => row.turnaround?.[key]?.average_seconds },
+    ]);
+    return [];
+}
+
 /** Pure: the route's aggregate body to a display model, or null when the shape is wrong. */
 export function buildStatisticsView(data) {
-    if (!data || !Array.isArray(data.buckets) || !Array.isArray(data.group_by) || typeof data.zone !== 'string') return null;
+    if (!data || !Array.isArray(data.buckets) || !Array.isArray(data.group_by) || typeof data.zone !== 'string'
+        || data.buckets.some((bucket) => !bucket || typeof bucket !== 'object' || Array.isArray(bucket))) return null;
     const columns = data.group_by.filter((g) => GROUP_COLUMNS[g]).map((g) => ({ key: GROUP_COLUMNS[g][0], label: GROUP_COLUMNS[g][1] }));
-    const basis = TIME_BASES.find((b) => b.value === data.time_basis);
+    const basis = [...TIME_BASES, PROCESSING_BASIS].find((b) => b.value === data.time_basis);
+    const metrics = reportColumns(data.report);
+    const usage = data.report === 'app_usage' ? data.app_usage || { coverage: 'uncollected', count: null } : null;
     return {
+        deletionStatus: data.report === 'deletions' ? LABELS.unavailable : null,
+        usage: usage ? { ...collectionStatus({ outcome: 'ok', data: usage }), start: usage.start, end: usage.end } : null,
+        metricLabels: metrics.map(({ label }) => label),
         provenance: {
             timeBasis: basis ? basis.label : String(data.time_basis),
             zone: data.zone,
@@ -161,15 +212,48 @@ export function buildStatisticsView(data) {
         rows: data.buckets.map((b, i) => ({
             key: i,
             cells: columns.map((c) => groupValue(c.key, b[c.key])),
-            count: b.count,
+            count: b.count ?? LABELS.notCollected,
             total: seconds(b.total_seconds),
             average: seconds(b.average_seconds),
-            known: b.known_duration_count,
+            known: b.known_duration_count ?? LABELS.notCollected,
+            metrics: metrics.map(({ value }) => {
+                const measurement = value(b);
+                return Number.isFinite(measurement) ? STATISTICS_NUMBER.format(measurement) : LABELS.notCollected;
+            }),
             incomplete: b.incomplete === true,
             stateLabel: b.incomplete === true ? LABELS.incomplete : LABELS.complete,
             surface: b.incomplete === true ? 'warning' : 'normal',
         })),
     };
+}
+
+function validRetention(days) {
+    return Number.isInteger(days) && days >= 1 && days <= 3650;
+}
+
+function validPolicy(policy) {
+    return typeof policy?.enabled === 'boolean' && (validRetention(policy.retention_days)
+        || (!policy.enabled && policy.retention_days === null));
+}
+
+function collectionStatus(result) {
+    const period = result.data;
+    if (result.outcome !== 'ok' || !period) return { label: 'Nicht verfügbar' };
+    if (period.coverage === 'uncollected' && period.count === null) return { label: LABELS.notCollected, warning: true };
+    if (!['partial', 'collected'].includes(period.coverage) || !Number.isInteger(period.count) || period.count < 0) {
+        return { label: 'Nicht verfügbar' };
+    }
+    return {
+        label: period.coverage === 'partial' ? 'Teilweise erhoben' : 'Erhoben',
+        warning: period.coverage === 'partial',
+        count: period.count > 0 || period.zero_activity === true ? period.count : null,
+        limited: period.retention_limited === true || period.expired > 0,
+    };
+}
+
+function recentStart() {
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zurich' }).format(new Date());
+    return new Date(Date.parse(day) - 7 * 86400000).toISOString().slice(0, 10);
 }
 
 /**
@@ -181,11 +265,14 @@ export function createActivityController(deps) {
     const make = deps.makeState || ((o) => o);
     const state = make({
         userId: null, denied: true, epoch: 0,
-        form: { timeBasis: 'created', from: '', to: '', grain: '', groupBy: [] },
+        form: { timeBasis: 'created', report: '', from: '', to: '', grain: '', groupBy: [], authorId: '', typistId: '' },
         status: 'idle', message: '', view: null,
         dictationInput: '', dictationId: null, historyMessage: '',
+        policy: null, policyMessage: '', periods: [], periodMessage: '',
     });
     let seq = 0;
+    let periodSeq = 0;
+    let lastBounds = new URLSearchParams();
     let disposed = false;
 
     function reset() {
@@ -196,7 +283,13 @@ export function createActivityController(deps) {
         state.dictationInput = '';
         state.dictationId = null;
         state.historyMessage = '';
-        state.form = { timeBasis: 'created', from: '', to: '', grain: '', groupBy: [] };
+        state.policy = null;
+        state.policyMessage = '';
+        periodSeq += 1;
+        state.periods = [];
+        state.periodMessage = '';
+        lastBounds = new URLSearchParams();
+        state.form = { timeBasis: 'created', report: '', from: '', to: '', grain: '', groupBy: [], authorId: '', typistId: '' };
     }
 
     function setUser(user) {
@@ -210,10 +303,82 @@ export function createActivityController(deps) {
         client.switchContext({ accountId: id, dictationId: null });
     }
 
+    async function loadPeriods(bounds = lastBounds) {
+        lastBounds = bounds;
+        if (!state.policy) return;
+        const mine = ++periodSeq;
+        const from = bounds.get('from') || (bounds.has('to') ? '' : recentStart());
+        const to = bounds.get('to');
+        state.periods = [];
+        if (!from) {
+            state.periodMessage = 'Bitte auch ein Startdatum wählen, um die Erfassung zu prüfen.';
+            return;
+        }
+        const query = new URLSearchParams({ from });
+        if (to) query.set('to', to);
+        state.periodMessage = 'Erfassung wird geprüft …';
+        const periods = await Promise.all(COLLECTION_KINDS.map(async ({ kind, label }) => ({
+            kind, label, status: collectionStatus(await client.request('/statistics/' + kind + '?' + query)),
+        })));
+        if (mine !== periodSeq || disposed) return;
+        state.periods = periods;
+        state.periodMessage = to ? 'Ab ' + from + ' bis vor ' + to : 'Ab ' + from + ' bis jetzt';
+    }
+
+    async function loadPolicy() {
+        if (disposed || state.denied) return;
+        const epoch = state.epoch;
+        state.policyMessage = '';
+        const result = await client.request(COLLECTION_PATH);
+        if (disposed || epoch !== state.epoch) return;
+        if (result.outcome === 'permission' || result.status === 404) return;
+        if (result.outcome !== 'ok' || !COLLECTION_KINDS.every(({ kind }) => validPolicy(result.data?.[kind]))) {
+            state.policyMessage = 'Die Einstellungen konnten nicht geladen werden.';
+            return;
+        }
+        state.policyMessage = '';
+        state.policy = Object.fromEntries(COLLECTION_KINDS.map(({ kind }) => [kind, {
+            ...result.data[kind], busy: false, message: '', error: false,
+        }]));
+        await loadPeriods();
+    }
+
+    async function savePolicy(kind) {
+        const draft = state.policy?.[kind];
+        if (disposed || !draft || draft.busy) return;
+        if (!validRetention(draft.retention_days)) {
+            draft.error = true;
+            draft.message = 'Bitte eine ganze Zahl von 1 bis 3650 Tagen eingeben.';
+            return;
+        }
+        const body = { kind, enabled: draft.enabled, retention_days: draft.retention_days };
+        draft.busy = true;
+        draft.error = false;
+        draft.message = 'Wird gespeichert …';
+        const result = await client.request(COLLECTION_PATH, { method: 'PUT', body });
+        if (disposed || state.policy?.[kind] !== draft) return;
+        draft.busy = false;
+        draft.error = result.outcome !== 'ok' || !Object.keys(body).every((key) => body[key] === result.data?.[key]);
+        draft.message = draft.error ? 'Speichern nicht bestätigt. Bitte erneut versuchen.' : 'Gespeichert.';
+        if (!draft.error) await loadPeriods();
+    }
+
+    function filtersChanged() {
+        if (!state.form.report && state.form.timeBasis === PROCESSING_BASIS.value) state.form.timeBasis = 'created';
+        seq += 1;
+        state.view = null;
+        state.status = 'idle';
+        state.message = 'Auswahl geändert. Statistik laden, um die Ergebnisse zu sehen.';
+    }
+
     async function load() {
         if (disposed || state.denied) return null;
         const built = buildStatisticsQuery(state.form);
         if (built.error) {
+            seq += 1;
+            periodSeq += 1;
+            state.periods = [];
+            state.periodMessage = 'Bitte den Zeitraum prüfen.';
             state.status = 'invalid';
             state.message = built.error;
             state.view = null;
@@ -221,19 +386,24 @@ export function createActivityController(deps) {
         }
         const mine = (seq += 1);
         state.status = 'loading';
+        state.view = null;
         state.message = '';
-        const res = await client.request(STATISTICS_PATH + '?' + built.query);
+        const params = new URLSearchParams(built.query);
+        const bounds = new URLSearchParams(['from', 'to'].filter((key) => params.has(key)).map((key) => [key, params.get(key)]));
+        const resPromise = client.request(STATISTICS_PATH + '?' + built.query);
+        const periodPromise = loadPeriods(bounds);
+        const res = await resPromise;
         if (mine !== seq || res.outcome === 'cancelled') return res;
         // Never keep figures after a refusal or a malformed response.
         state.view = null;
         if (res.outcome === 'ok') {
-            const view = buildStatisticsView(res.data);
+            const view = (res.data?.report || '') === (params.get('report') || '') ? buildStatisticsView(res.data) : null;
             if (!view) {
                 state.status = 'error';
                 state.message = LABELS.failed;
             } else {
                 state.view = view;
-                state.status = view.rows.length ? 'ready' : 'empty';
+                state.status = view.rows.some((row) => row.count !== 0) || view.deletionStatus || view.usage ? 'ready' : 'empty';
             }
         } else if (res.outcome === 'permission') {
             state.status = 'denied';
@@ -245,12 +415,14 @@ export function createActivityController(deps) {
             state.status = 'error';
             state.message = LABELS.failed;
         }
+        await periodPromise;
         return res;
     }
 
     function toggleGroup(value) {
         const at = state.form.groupBy.indexOf(value);
         state.form.groupBy = at === -1 ? state.form.groupBy.concat(value) : state.form.groupBy.filter((v) => v !== value);
+        if (value === 'period' && at === -1 && !state.form.grain) state.form.grain = 'month';
     }
 
     // Accepts a canonical UUID only; the history route refuses anything else.
@@ -276,7 +448,7 @@ export function createActivityController(deps) {
     }
 
     setUser(deps.currentUser);
-    return { state, setUser, load, toggleGroup, openHistory, dispose };
+    return { state, setUser, load, loadPolicy, savePolicy, filtersChanged, toggleGroup, openHistory, dispose };
 }
 
 const loadError = surfaceFor('error');
@@ -313,43 +485,86 @@ export const ACTIVITY_TEMPLATE = `
         :key="state.epoch + ':' + state.dictationId"></component>
       <p v-else-if="!historyOnly && !state.historyMessage" class="empty">${LABELS.historyEmpty}</p>
     </section>
+    <section v-if="!historyOnly && (state.policy || state.policyMessage)" class="panel [&_:focus-visible]:!outline-[color:var(--v8-text)]" aria-labelledby="act-policy-title">
+      <h2 id="act-policy-title">Statistik erfassen</h2>
+      <template v-if="state.policy">
+        <p class="hint">Änderungen gelten für neue Einträge. Diktate und das Sicherheitsprotokoll bleiben unverändert.</p>
+        <form v-for="{ kind, label } in collectionKinds" :key="kind" class="field" @submit.prevent="savePolicy(kind)">
+          <fieldset :disabled="state.policy[kind].busy" style="min-width: 0; margin: 0; border: 0; padding: 0">
+            <legend>{{ label }}</legend>
+            <div class="actions" style="align-items: end">
+              <label class="inline-label" style="min-height: 48px; min-width: 48px">
+                <input type="checkbox" v-model="state.policy[kind].enabled" :aria-label="label + ' erfassen'" /> Erheben
+              </label>
+              <div class="field" style="margin: 0">
+                <label :for="'act-days-' + kind">Tage aufbewahren</label>
+                <input :id="'act-days-' + kind" type="number" min="1" max="3650" step="1" required
+                  style="min-height: 48px; max-width: 100%; width: 10ch; border-color: var(--v8-muted)" v-model.number="state.policy[kind].retention_days" />
+              </div>
+              <button type="submit" class="primary" style="min-height: 48px"
+                :aria-label="label + ' speichern'">Speichern</button>
+            </div>
+          </fieldset>
+          <p role="status" style="margin: 0" :class="{ 'note warning': state.policy[kind].error }">{{ state.policy[kind].message }}</p>
+        </form>
+      </template>
+      <template v-else>
+        <p role="status">{{ state.policyMessage }}</p>
+        <button type="button" style="min-height: 48px" aria-label="Einstellungen erneut laden" @click="loadPolicy()">Erneut versuchen</button>
+      </template>
+    </section>
     <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" class="panel" :aria-busy="state.status === 'loading'">
       <h2>${LABELS.statsTitle}</h2>
-      <form @submit.prevent="load()">
+      <form @submit.prevent="load()" @change="filtersChanged()">
         <div class="filterbar">
-          <div class="field">
+          <div class="field" style="flex: 1 1 220px; min-width: 0">
+            <label for="act-report">Bericht</label>
+            <select id="act-report" style="min-height: 48px !important" v-model="state.form.report">
+              <option v-for="report in reports" :key="report.value" :value="report.value">{{ report.label }}</option>
+            </select>
+          </div>
+          <div class="field" style="flex: 1 1 220px; min-width: 0">
             <label for="act-basis">${LABELS.timeBasis}</label>
-            <select id="act-basis" v-model="state.form.timeBasis">
+            <select id="act-basis" style="min-height: 48px !important" v-model="state.form.timeBasis">
               <option v-for="b in timeBases" :key="b.value" :value="b.value">{{ b.label }}</option>
+              <option v-if="state.form.report" :value="processingBasis.value">{{ processingBasis.label }}</option>
             </select>
           </div>
           <div class="field">
             <label for="act-from">${LABELS.from}</label>
-            <input id="act-from" type="date" v-model="state.form.from" />
+            <input id="act-from" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.from" />
           </div>
           <div class="field">
             <label for="act-to">${LABELS.to}</label>
-            <input id="act-to" type="date" v-model="state.form.to" />
+            <input id="act-to" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.to" />
           </div>
-          <div class="field">
+          <div v-if="state.form.groupBy.includes('period')" class="field">
             <label for="act-grain">${LABELS.grain}</label>
-            <select id="act-grain" v-model="state.form.grain">
+            <select id="act-grain" style="min-height: 48px !important" v-model="state.form.grain">
               <option value="">-</option>
               <option v-for="g in grains" :key="g.value" :value="g.value">{{ g.label }}</option>
             </select>
           </div>
+          <div class="field">
+            <label for="act-author">Diktiert von (Benutzer-ID)</label>
+            <input id="act-author" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.authorId" />
+          </div>
+          <div class="field">
+            <label for="act-typist">Schreibkraft (Benutzer-ID)</label>
+            <input id="act-typist" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.typistId" />
+          </div>
         </div>
+        <p id="act-people-hint" class="hint">Leer lassen für alle freigegebenen Personen. Über «Gruppieren nach» finden Sie ihre Benutzer-IDs.</p>
         <fieldset class="field" style="border: 0; padding: 0; min-width: 0">
-          <legend class="visually-hidden">${LABELS.groupBy}</legend>
-          <span>${LABELS.groupBy}</span>
+          <legend>${LABELS.groupBy}</legend>
           <div class="chiprow">
-            <label v-for="g in groups" :key="g.value" class="inline-label">
+            <label v-for="g in groups" :key="g.value" class="inline-label" style="min-height: 48px; min-width: 48px">
               <input type="checkbox" :checked="state.form.groupBy.includes(g.value)" @change="toggleGroup(g.value)" /> {{ g.label }}
             </label>
           </div>
         </fieldset>
         <div class="actions">
-          <button type="submit" class="primary" aria-label="${LABELS.load}">${LABELS.load}</button>
+          <button type="submit" class="primary !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" style="min-height: 48px" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
         </div>
       </form>
       <p v-if="state.status === 'loading'" class="result-count" role="status" style="margin-top: 14px">${LABELS.loading}</p>
@@ -357,32 +572,70 @@ export const ACTIVITY_TEMPLATE = `
       <div v-else-if="state.status === 'denied' || state.status === 'stale' || state.status === 'error'" class="note" role="alert"
            style="background: ${loadError.background}; color: ${loadError.color}; border-color: ${loadError.border}">
         <p>{{ state.message }}</p>
-        <button v-if="state.status !== 'denied'" type="button" class="small" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
+        <button v-if="state.status !== 'denied'" type="button" class="small" style="min-height: 48px" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
       </div>
       <p v-else-if="state.status === 'empty'" class="empty" role="status" style="margin-top: 14px">${LABELS.empty}</p>
+      <p v-else class="result-count" role="status" style="margin-top: 14px">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
       <template v-if="state.view && (state.status === 'ready' || state.status === 'empty')">
         <dl class="metadata" aria-label="${LABELS.provenance}" style="margin-top: 18px">
           <div><dt>${LABELS.timeBasis}</dt><dd>{{ state.view.provenance.timeBasis }}</dd></div>
           <div><dt>${LABELS.zone}</dt><dd>{{ state.view.provenance.zone }}</dd></div>
-          <div><dt>${LABELS.window}</dt><dd>{{ state.view.provenance.window }} {{ state.view.provenance.start }} - {{ state.view.provenance.end }}</dd></div>
+          <div><dt>${LABELS.window}</dt><dd>{{ state.view.provenance.start ? 'Ab ' + formatWhen(state.view.provenance.start) : 'Ohne Startdatum' }} · {{ state.view.provenance.end ? 'bis vor ' + formatWhen(state.view.provenance.end) : 'bis zum Stand des Berichts' }}</dd></div>
           <div><dt>${LABELS.asOf}</dt><dd>{{ formatWhen(state.view.provenance.asOf) }}</dd></div>
           <div><dt>${LABELS.excluded}</dt><dd>{{ state.view.provenance.excluded }}</dd></div>
         </dl>
-        <div v-if="state.status === 'ready'" class="table-wrap">
+        <p v-if="state.view.deletionStatus" class="hint">Löschungen: {{ state.view.deletionStatus }}. Anzahl: ${LABELS.notCollected}.</p>
+        <div v-else-if="state.view.usage">
+          <p class="hint">Gezählt wird, wie oft der Prüfstatus für die ausgewählten Diktate abgerufen wurde.</p>
+          <div class="table-wrap" style="overflow: auto">
+            <table aria-label="App-Nutzung">
+              <thead><tr><th scope="col">Abrufe</th><th scope="col">Erfassung</th></tr></thead>
+              <tbody><tr><td>{{ state.view.usage.count ?? '${LABELS.notCollected}' }}</td><td>{{ state.view.usage.label }}</td></tr></tbody>
+            </table>
+          </div>
+          <p v-if="state.view.provenance.start && state.view.usage.start && state.view.usage.end" class="hint">Erfassungszeitraum: {{ formatWhen(state.view.usage.start) }} bis vor {{ formatWhen(state.view.usage.end) }}</p>
+          <p v-if="state.view.usage.limited" class="hint">Die Aufbewahrungsfrist ist für einen Teil der Daten abgelaufen.</p>
+        </div>
+        <template v-else-if="state.status === 'ready'">
+        <p class="hint">Auf kleinen Bildschirmen seitlich scrollen, um weitere Spalten zu sehen.</p>
+        <div class="table-wrap focus-visible:outline-2" role="region" aria-label="Ergebnistabelle" tabindex="0" style="overflow: auto">
           <table aria-label="${LABELS.statsTitle}">
             <thead><tr>
               <th v-for="c in state.view.columns" :key="c.key" scope="col">{{ c.label }}</th>
-              <th scope="col">${LABELS.count}</th><th scope="col">${LABELS.total}</th><th scope="col">${LABELS.average}</th>
-              <th scope="col">${LABELS.known}</th><th scope="col">${LABELS.state}</th>
+              <th scope="col">${LABELS.count}</th>
+              <template v-if="!state.view.metricLabels.length">
+                <th scope="col">${LABELS.total}</th><th scope="col">${LABELS.average}</th>
+                <th scope="col">${LABELS.known}</th><th scope="col">${LABELS.state}</th>
+              </template>
+              <th v-for="label in state.view.metricLabels" :key="label" scope="col">{{ label }}</th>
             </tr></thead>
             <tbody><tr v-for="r in state.view.rows" :key="r.key">
               <td v-for="(cell, n) in r.cells" :key="n">{{ cell }}</td>
-              <td>{{ r.count }}</td><td>{{ r.total }}</td><td>{{ r.average }}</td><td>{{ r.known }}</td>
-              <td><span class="tag dot" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
+              <td>{{ r.count }}</td>
+              <template v-if="!state.view.metricLabels.length">
+                <td>{{ r.total }}</td><td>{{ r.average }}</td><td>{{ r.known }}</td>
+                <td><span class="tag dot" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
+              </template>
+              <td v-for="(metric, index) in r.metrics" :key="index">{{ metric }}</td>
             </tr></tbody>
           </table>
         </div>
+        </template>
       </template>
+      <div v-if="state.policy" style="margin-top: 18px" aria-labelledby="act-coverage-title" role="region">
+        <h3 id="act-coverage-title">Erfassung im Zeitraum</h3>
+        <p class="hint">Standortweite Erfassung, unabhängig von der Diktatauswahl oben.</p>
+        <p class="hint" role="status">{{ state.periodMessage }}</p>
+        <dl v-if="state.periods.length" class="metadata" style="grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr))">
+          <div v-for="period in state.periods" :key="period.kind">
+            <dt>{{ period.label }}</dt>
+            <dd><span class="tag" :class="{ wait: period.status.warning }">{{ period.status.label }}</span>
+              <span v-if="period.status.count != null"> · {{ period.status.count }} Einträge</span>
+              <span v-if="period.status.limited"> · Aufbewahrungsfrist für einen Teil der Daten abgelaufen</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
       <p class="hint" style="margin: 14px 0 0">${LABELS.noExport}</p>
     </section>
     </div>
@@ -407,15 +660,21 @@ export const ActivityView = {
         });
         const historyComponent = Vue.markRaw(createHistoryComponent(Vue));
         const choices = createDictationChoices({ client: props.client, makeState: (s) => Vue.reactive(s) });
+        // History-only mode: with a dictation id the view shows that dictation's history and no account statistics.
+        const historyOnly = Vue.computed(() => Boolean(props.dictationId));
+        const loadPolicy = () => (!historyOnly.value && props.currentUser?.is_admin === true ? ctrl.loadPolicy() : null);
+        function loadOverview() {
+            if (historyOnly.value || ctrl.state.denied) return;
+            choices.load();
+            loadPolicy();
+        }
         Vue.watch(() => userIdOf(props.currentUser), () => {
             choices.clear();
             ctrl.setUser(props.currentUser);
-            if (!props.dictationId && !ctrl.state.denied) choices.load();
+            loadOverview();
         });
-        if (Vue.onMounted) Vue.onMounted(() => { if (!props.dictationId && !ctrl.state.denied) choices.load(); });
-        // History-only mode: with a dictation id the view shows that dictation's history and no account statistics.
-        const historyOnly = Vue.computed(() => Boolean(props.dictationId));
-        Vue.watch(() => props.dictationId, (id) => { if (id) ctrl.openHistory(id); });
+        if (Vue.onMounted) Vue.onMounted(loadOverview);
+        Vue.watch(() => props.dictationId, (id) => { if (id) ctrl.openHistory(id); else loadOverview(); });
         if (props.dictationId) ctrl.openHistory(props.dictationId);
         Vue.onBeforeUnmount(() => { choices.clear(); ctrl.dispose(); });
         return {
@@ -424,11 +683,17 @@ export const ActivityView = {
             historyOnly,
             formatWhen,
             load: () => (historyOnly.value ? null : ctrl.load()),
+            loadPolicy,
+            savePolicy: (kind) => (historyOnly.value || props.currentUser?.is_admin !== true ? null : ctrl.savePolicy(kind)),
+            collectionKinds: COLLECTION_KINDS,
+            filtersChanged: ctrl.filtersChanged,
             toggleGroup: ctrl.toggleGroup,
             choices,
             openHistory: (text) => ctrl.openHistory(choices.resolve(text === undefined ? ctrl.state.dictationInput : text) || ''),
             historyComponent,
             timeBases: TIME_BASES,
+            processingBasis: PROCESSING_BASIS,
+            reports: REPORT_OPTIONS,
             grains: GRAINS,
             groups: GROUPS,
         };
