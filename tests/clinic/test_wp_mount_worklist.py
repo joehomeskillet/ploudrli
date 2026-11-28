@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -34,12 +35,14 @@ STRANGER = "stranger207@local.test"
 
 SERVER = r'''
 import sys
+import uuid
 from werkzeug.serving import make_server
 from src.app import app, db
 from src.clinic import identity, pools, workflow
-from src.clinic.models import ClinicContextRevision, ClinicDictation
+from src.clinic.models import ClinicContextRevision, ClinicDictation, ClinicOriginal
+from src.clinic.revisions import add_asr_revision
 from src.init_db import initialize_database
-from src.models import Recording, User
+from src.models import Group, GroupMembership, Recording, User
 
 port, author_email, password, typist_email, stranger_email = sys.argv[1:]
 
@@ -59,25 +62,40 @@ with app.app_context():
     author = add_user("w207", author_email, "Autor Beispiel")
     typist = add_user("typist207", typist_email, "Schreibkraft Nord")
     add_user("stranger207", stranger_email, "Unbeteiligte Person")
-    pool = pools.ClinicAuthorPool(name="Synthetischer Autorenpool", created_by=admin.id)
-    db.session.add(pool)
-    db.session.flush()
-    for case, title, notes, assignee in (
-        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist),
-        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author),
+    author_pool_ids = []
+    for case, title, notes, assignee, team in (
+        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist, "Schreibteam Limmat"),
+        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author, "Schreibteam Aare"),
     ):
+        pool = pools.ClinicAuthorPool(name=f"Synthetischer Autorenpool {assignee.username}", created_by=admin.id)
+        group = Group(name=team, created_by=admin.id)
+        db.session.add_all((pool, group))
+        db.session.flush()
+        staff = pools.ClinicStaffPool(group_id=group.id, created_by=admin.id)
+        db.session.add(staff)
+        db.session.flush()
+        db.session.add(pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=admin.id))
+        author_pool_ids.append(pool.id)
+        if assignee == typist:
+            db.session.add(GroupMembership(group_id=group.id, user_id=typist.id, role="user"))
         rec = Recording(user_id=author.id, title=title, notes=notes, status="COMPLETED", original_filename="s.wav")
         db.session.add(rec)
         db.session.flush()
         dic = ClinicDictation(recording_id=rec.id, author_user_id=author.id, pool_id=pool.id, version_counter=0)
         db.session.add(dic)
         db.session.flush()
+        original = ClinicOriginal(dictation_id=dic.id, content_hash="a" * 64, size_bytes=1000,
+                                  storage_key="orig/" + uuid.uuid4().hex, receipt="stored", origin_ref="device:synthetic")
+        db.session.add(original)
+        db.session.flush()
+        add_asr_revision(dic, original, "Synthetischer Text: " + title, "model:synthetic")
         db.session.add(ClinicContextRevision(dictation_id=dic.id, case_ref=case))
         db.session.add(workflow.ClinicWorkflowDictation(
             id=dic.id, author_user_id=author.id, pool_id=pool.id, status=workflow.TO_WRITE,
             assignee_user_id=assignee.id, audio_seconds=30))
     db.session.commit()
-    pools.allow(typist.id, "pool", actor_id=admin.id, pool_id=pool.id, actions=("view",))
+    for pool_id in author_pool_ids:
+        pools.allow(typist.id, "pool", actor_id=admin.id, pool_id=pool_id, actions=("view",))
 server = make_server("127.0.0.1", int(port), app, threaded=True)
 print("READY", flush=True)
 server.serve_forever()
@@ -139,7 +157,7 @@ def live_server(tmp_path_factory):
 
 
 def test_browser_login_worklist_row_and_open(live_server):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 
     with sync_playwright() as p:
         # PLAYWRIGHT_CHROMIUM_EXECUTABLE: a Chromium build other than the one Playwright expects.
@@ -178,15 +196,70 @@ def test_browser_login_worklist_row_and_open(live_server):
             nav.click()
             view.wait_for(state="visible", timeout=20000)
 
-            # Synthetic row, opened by click: the detail panel switches to the dictation.
-            row = page.locator("[data-row]").first
-            row.wait_for(state="visible", timeout=20000)
-            row.click()
-            page.locator("#cwv-detail-title").wait_for(state="visible", timeout=20000)
-            assert row.get_attribute("aria-selected") == "true"
-
             # W16: no patient name or ID in the worklist.
             assert "patient" not in view.inner_text().lower()
+            rows = view.locator("[data-row]")
+            expect(rows).to_have_count(2)
+            first = rows.first
+            first.get_by_role("checkbox").press("Space")
+            expect(first.get_by_role("checkbox")).to_be_checked()
+            view.get_by_role("columnheader").get_by_role("checkbox").press("Space")
+            expect(view.get_by_test_id("bulk-bar")).to_contain_text("2")
+            expect(first).to_have_attribute("aria-selected", "false")
+            first.get_by_text("Kennung", exact=True).press("Enter")
+            expect(first.get_by_label("Vollständige Diktatkennung")).to_be_visible()
+            first.get_by_label("Vollständige Diktatkennung").press("Escape")
+            expect(first.get_by_label("Vollständige Diktatkennung")).to_be_hidden()
+            first.get_by_test_id("preview-row").press("Space")
+            expect(page.locator("#cwv-detail-title")).to_be_visible()
+            expect(first).to_have_attribute("aria-selected", "true")
+            expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
+            view.get_by_test_id("close-detail").click()
+            expect(view.get_by_test_id("detail-panel")).to_have_count(0)
+
+            first_id = first.get_attribute("data-id")
+            lease_url = f"{live_server}/api/clinic/v1/dictations/{first_id}/leases"
+            pending = []
+            page.route(lease_url, lambda route: pending.append(route))
+            with page.expect_event("request", predicate=lambda request: request.url == lease_url):
+                first.get_by_test_id("open-row-title").click()
+            expect(view.get_by_test_id("detail-panel")).to_have_count(0)
+            expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
+            second = rows.nth(1)
+            second_id = second.get_attribute("data-id")
+            second.get_by_test_id("open-row-title").click()
+            expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
+            for route in pending:
+                route.continue_()
+            page.unroute(lease_url)
+            assert page.evaluate("history.state.dictationId") == second_id
+            page.get_by_test_id("clinic-correction-back").click()
+            expect(view).to_be_visible()
+
+            for index, method in enumerate(("surface", "click", "Enter", "Space", "row-enter")):
+                row = rows.nth(index % 2)
+                dictation_id = row.get_attribute("data-id")
+                title = row.locator('td[data-label="Titel"]').inner_text()
+                button = row.get_by_test_id("open-row-title")
+                editor = page.get_by_test_id("clinic-correction-view")
+                with page.expect_request(f"{live_server}/api/clinic/v1/dictations/{dictation_id}/protection"):
+                    if method == "surface":
+                        row.locator('td[data-label="Titel"]').click()
+                    elif method == "row-enter":
+                        row.press("Enter")
+                    elif method == "click":
+                        button.click()
+                    else:
+                        button.press(method)
+                expect(editor.get_by_test_id("text")).to_have_value("Synthetischer Text: " + title)
+                assert page.evaluate("history.state.dictationId") == dictation_id
+                expect(page.locator("#ccv-title")).to_be_focused()
+                if method in {"Enter", "Space", "row-enter"}:
+                    assert page.locator("#ccv-title").evaluate("el => getComputedStyle(el).outlineStyle") == "solid"
+                expect(view.get_by_test_id("detail-panel")).to_have_count(0)
+                expect(page.get_by_role("dialog")).to_have_count(0)
+                page.get_by_test_id("clinic-correction-back").click()
+                expect(view).to_be_visible()
             assert not js_errors, js_errors
         finally:
             browser.close()
@@ -229,12 +302,13 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     expect(view).to_be_visible()
                     expect(page.locator("html.dark")).to_have_count(int(theme == "dark"))
                     rows = view.locator("[data-row]")
+                    count = view.get_by_test_id("result-count")
                     expect(rows).to_have_count(len(visible))
 
                     def assert_columns():
                         for case in sorted(visible):
-                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fall-ID {case}"))
-                            expect(row.locator(".titletext strong")).to_have_text(f"Fall-ID {case}")
+                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fallnummer {case}"))
+                            expect(row.locator(".titletext strong")).to_have_text(f"Fallnummer {case}")
                             for label, value in zip(("Titel", "Anmerkung", "Empfänger"), cases[case], strict=True):
                                 cell = row.locator(f'td[data-label="{label}"]')
                                 expect(cell).to_be_visible(timeout=5000)
@@ -254,31 +328,100 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             expect(view.get_by_test_id("empty-state")).to_contain_text("Keine Diktate")
                         for width, height in ((1440, 900), (1280, 720), (390, 844)):
                             page.set_viewport_size({"width": width, "height": height})
-                            assert_columns()
-                            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             stem = f"p068-{width}x{height}-{theme}-{state}"
                             if width == 390:
-                                page.screenshot(path=Path(output) / f"{stem}-top.png", animations="disabled")
-                                target = rows.first if visible else view.get_by_test_id("empty-state")
-                                target.evaluate("element => element.scrollIntoView({block: 'center'})")
-                                expect(target).to_be_in_viewport()
-                            elif width == 1280 and visible:
-                                rows.last.scroll_into_view_if_needed()
-                            page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
+                                expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                                expect(view).to_have_count(0)
+                            else:
+                                assert_columns()
+                                if visible:
+                                    preview = rows.first.get_by_test_id("preview-row")
+                                    for control in (preview, rows.first.get_by_test_id("open-row-title")):
+                                        box = control.bounding_box()
+                                        assert box and box["width"] >= 48 and box["height"] >= 48
+                                    if width == 1280:
+                                        preview.scroll_into_view_if_needed()
+                                    expect(preview).to_be_in_viewport()
+                            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                            _capture_ly10(page, output, stem)
+                        page.set_viewport_size({"width": 1440, "height": 900})
+                        expect(view).to_be_visible()
+                        if visible:
+                            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                                page.set_viewport_size({"width": width, "height": height})
+                                if width == 1440:
+                                    rows.first.get_by_test_id("open-row-title").click()
+                                if width > 390:
+                                    expect(page.get_by_test_id("text")).to_have_value(re.compile("^Synthetischer Text: "))
+                                else:
+                                    expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                                    expect(page.get_by_test_id("clinic-correction-mount")).to_be_hidden()
+                                _capture_ly10(page, output, f"ly10-editor-{width}x{height}-{theme}")
+                            page.set_viewport_size({"width": 1440, "height": 900})
+                            page.get_by_test_id("clinic-correction-back").click()
+                            expect(view).to_be_visible()
 
-                    search = view.get_by_role("searchbox", name="Metadatensuche")
-                    for term, case in (("Stimmprobe", "SYN-2071"), ("Zweitlesung", "SYN-2072"),
-                                       ("Schreibkraft Nord", "SYN-2071")):
-                        with page.expect_response(lambda response: response.url.startswith(rows_url + "?")
-                                                  and "search=" in response.url) as pending:
+                    search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
+                    empty_state = view.get_by_test_id("empty-state")
+                    for term, matches in (
+                        ("Stimmprobe", {"SYN-2071"}),
+                        ("Zweitlesung", {"SYN-2072"}),
+                        ("Schreibkraft Nord", {"SYN-2071"}),
+                        ("Autor Beispiel", set(cases)),
+                        ("Schreibteam Limmat", {"SYN-2071"}),
+                        ("Schreibteam Aare", {"SYN-2072"}),
+                        ("SYN-2071", {"SYN-2071"}),
+                        ("SYN-2072", {"SYN-2072"}),
+                    ):
+                        with page.expect_response(
+                            lambda response: response.url.startswith(rows_url + "?")
+                            and parse_qs(urlsplit(response.url).query).get("search") == [term]
+                        ) as pending:
                             search.fill(term)
                             search.press("Enter")
-                        expected = [case] if case in visible else []
+                        expected = visible & matches
                         assert_items(pending.value, expected)
-                        expect(rows.locator(".titletext strong")).to_have_text([f"Fall-ID {item}" for item in expected])
+                        expect(rows).to_have_count(len(expected))
+                        for case in expected:
+                            label = f"Fallnummer {case}"
+                            expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
+                        expect(count).to_have_text("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
+                        if not expected:
+                            expect(empty_state).to_contain_text("Keine Treffer")
+
+                    with page.expect_response(rows_url) as cleared:
+                        search.fill("")
+                        search.press("Enter")
+                    assert_items(cleared.value, visible)
+                    expect(search).to_have_value("")
+                    expect(rows).to_have_count(len(visible))
+                    expect(count).to_have_text("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
+                    if not visible:
+                        expect(empty_state).to_contain_text("Keine Diktate")
+                    assert_columns()
                     assert not errors, errors
         finally:
             browser.close()
+
+
+def _capture_ly10(page, output, stem):
+    directory = Path(output)
+    page.screenshot(path=directory / f"{stem}.png", animations="disabled")
+    # Freeze the mounted DOM and let the render gate load the same local styles and assets.
+    snapshot = page.evaluate("""rootPath => {
+        const root = document.documentElement.cloneNode(true);
+        root.querySelectorAll('link[rel=stylesheet], img[src]').forEach(node => {
+            const attr = node.tagName === 'IMG' ? 'src' : 'href';
+            const path = node.getAttribute(attr);
+            if (path?.startsWith('/static/')) node.setAttribute(attr, rootPath + path);
+        });
+        const text = root.querySelector('[data-testid=text]');
+        if (text) text.textContent = document.querySelector('[data-testid=text]').value;
+        root.querySelectorAll('script, meta[name=csrf-token], input[name=csrf_token], link[rel=preload]')
+            .forEach(node => node.remove());
+        return '<!DOCTYPE html>\\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, directory.resolve()))
+    (directory / f"{stem}.html").write_text(snapshot, encoding="utf-8")
 
 
 def test_clinic_page_declares_entry_and_flag(tmp_path):
@@ -297,8 +440,15 @@ def test_clinic_mode_off_page_has_no_entry(tmp_path):
 
 def test_import_graph_is_clinic_gated_and_dynamic():
     src = (ROOT / "static/js/app.modular.js").read_text(encoding="utf-8")
+    ui = (ROOT / "static/js/modules/composables/ui.js").read_text(encoding="utf-8")
+    recorder = (ROOT / "static/js/clinic/recorder-only.js").read_text(encoding="utf-8")
     assert not re.search(r"^import .*clinic/", src, re.M), "clinic code must not be a static import"
+    assert not re.search(r"^import .*clinic/", ui, re.M), "the shared UI must not statically load the recorder"
     assert "import('./clinic/compose-worklist.js')" in src
+    assert "import('./clinic/recorder-only.js')" in src
     assert "dataset?.clinicMode === 'True'" in src
-    assert src.count("createClinicApiClient()") == 1, "one shared api-client"
+    assert src.count("const client = createClinicApiClient();") == 1, "one shared api-client for desktop views"
+    assert src.count("loadOpenRecordings: createOpenRecordingsLoader(),") == 1
+    assert recorder.count("const client = createClinicApiClient();") == 1, "phone recovery has its own request context"
+    assert src.count("createClinicApiClient()") + recorder.count("createClinicApiClient()") == 2
     assert "registerWorklistView(app)" in src

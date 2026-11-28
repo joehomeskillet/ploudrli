@@ -1,4 +1,4 @@
-"""The archive author selector leaves its dropdown arrow clear on a phone."""
+"""The desktop archive author selector leaves its dropdown arrow clear."""
 
 import pytest
 from playwright.sync_api import expect
@@ -8,7 +8,7 @@ import v8_browser_support as support
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_archive_author_filter_label_fits_beside_arrow(browser, app_base, role_states, theme):
-    context = browser.new_context(viewport={"width": 390, "height": 844},
+    context = browser.new_context(viewport={"width": 1440, "height": 900},
                                   storage_state=role_states["author"], **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))

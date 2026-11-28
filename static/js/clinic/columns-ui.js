@@ -388,7 +388,7 @@ export function columnsComponent(vue, options) {
     <h2 id="clinic-col-list-title">Spaltenübersicht</h2>
     <p v-if="editor.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">Spalten werden geladen.</p>
     <p v-else-if="editor.state.loaded && !editor.state.fields.length" role="status" class="empty">Keine Spalten vorhanden.</p>
-    <form class="mb-4 flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1 max-sm:[&>button]:w-full" aria-label="${LABELS.create}" @submit.prevent="submit">
+    <form class="mb-4 flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1" aria-label="${LABELS.create}" @submit.prevent="submit">
       <label>
         <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">${LABELS.name}</span>
         <input type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
@@ -417,7 +417,7 @@ export function columnsComponent(vue, options) {
     <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="grid gap-3">
       <li v-for="row in editor.state.fields" :key="row.name" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4" @keydown.enter.prevent="editor.save(row.name)" @keydown.esc="editor.revert(row.name)">
         <p class="mb-3 font-mono text-xs text-[var(--text-muted)]">{{ row.name }}</p>
-        <div class="flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1 max-sm:[&>button]:w-full">
+        <div class="flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1">
           <label>
             <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">${LABELS.label}</span>
             <input type="text" class="field" :value="row.label" :disabled="!row.available || !row.readable || !row.active" @change="editor.setLabel(row.name, $event.target.value)">
