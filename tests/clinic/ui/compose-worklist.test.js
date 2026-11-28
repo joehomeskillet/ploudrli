@@ -13,7 +13,6 @@ import {
     neighborRow,
     registerWorklistView,
     statusBadge,
-    cellText,
     nextActorText,
 } from '../../../static/js/clinic/compose-worklist.js';
 
@@ -496,31 +495,45 @@ describe('configured worklist columns', () => {
 });
 
 describe('LY-04 next actor, scoped columns and sort label', () => {
-    it('names the next actor from server facts', () => {
-        expect(nextActorText(row('1', { assignee: { id: 7, display_name: 'A. Muster' } }), 7)).toBe('Du bist dran');
-        expect(nextActorText(row('1', { assignee: { id: 9, display_name: 'A. Muster' } }), 7)).toBe('Schreibt: A. Muster');
-        expect(nextActorText(row('1', { staff_pools: [{ id: 'p', name: 'Bern' }] }), 7)).toBe('Schreibdienst Bern');
-        expect(nextActorText(row('1'), 7)).toBe('Noch nicht verteilt');
-        expect(nextActorText(row('1', { status: 'abzunehmen', dictated_by: { display_name: 'Dr. Autor' } }), 7)).toBe('Abnahme durch Dr. Autor');
+    it('names the next actor for the author, assigned typist and lead on scoped rows', () => {
+        const assigned = row('1', { status: 'zu_korrigieren', assignee_user_id: 9, assignee: { id: '9', display_name: 'A. Muster' } });
+        expect(nextActorText(assigned, 7)).toBe('Schreibdienst korrigiert – Sie müssen nichts tun');
+        expect(nextActorText(assigned, 9)).toBe('Ihnen zugeteilt – bitte korrigieren');
+        expect(nextActorText(assigned, 8)).toBe('Korrektur durch A. Muster');
+        expect(nextActorText(row('1', { status: 'zu_korrigieren', recipient: null, staff_pools: [{ id: 'p', name: 'Bern' }] }), 8)).toBe('Noch nicht zugeteilt');
+        expect(nextActorText(row('1', { recipient: null }), 8)).toBe('Noch nicht zugeteilt');
+        expect(nextActorText(row('1', { status: 'zu_schreiben', assignee_user_id: 9 }), 9)).toBe('Ihnen zugeteilt – bitte schreiben');
+        expect(nextActorText(row('1', { status: 'vorbereitung_online', assignee_user_id: 9 }), 9)).toBe('');
+        expect(nextActorText(row('1', { status: 'abzunehmen', dictated_by: { display_name: 'Dr. Autor' } }), 8)).toBe('Abnahme durch Dr. Autor');
         expect(nextActorText(row('1', { status: 'abgenommen' }), 7)).toBe('Nichts mehr offen');
     });
 
-    it('shows honest empty states for unavailable assignee and site', () => {
-        expect(cellText(row('1'), 'assignee_name')).toBe('Nicht zugewiesen');
-        expect(cellText(row('1'), 'site')).toBe('Nicht angegeben');
-        expect(cellText(row('1', { site_label: 'Bern', assignee: { display_name: 'A. Muster' } }), 'site')).toBe('Bern');
-        expect(cellText(row('1', { assignee: { display_name: 'A. Muster' } }), 'assignee_name')).toBe('A. Muster');
+    it('uses scoped names and shows empty states for unavailable assignee and site', () => {
+        const c = controllerFor(fakeClient(base([])));
+        const responsible = c.scopedMetadataColumns.find((col) => col.label === 'Zuständig');
+        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(responsible.text(row('1', { recipient: null, lease_holder: { display_name: 'B. Muster' } }))).toBe('Nicht zugewiesen');
+        expect(responsible.text(row('1', { assignee_user_id: 9, recipient: null }))).toBe('Nicht angegeben');
+        expect(responsible.text(row('1', { assignee: { id: '9', display_name: 'A. Muster' } }))).toBe('A. Muster');
+        expect(responsible.text(row('1'))).toBe('Empfaenger');
+        expect(site.text(row('1', { staff_pools: [{ name: 'Bern' }] }))).toBe('Nicht angegeben');
+        c.dispose();
     });
 
     it('labels the due date column and the effective sort', async () => {
         expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
         const c = controllerFor(fakeClient(base([row('1')])));
         await c.start();
-        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Wartet auf', 'Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        expect(WorklistView.template.match(/data-testid="sort-note"/g)).toHaveLength(1);
         const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
         expect(due).toHaveLength(1);
+        c.layout.toggleVisible('deadline_at');
+        expect([...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis')).toHaveLength(1);
         c.setSort('deadline_at:asc');
         expect(c.sortNote()).toBe('Sortiert nach Fälligkeit');
+        c.setSort('priority:asc');
+        expect(c.sortNote()).toBe('Sortiert nach: Priorität');
         c.dispose();
     });
 });
