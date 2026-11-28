@@ -34,3 +34,6 @@ Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederhe
 
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
 «Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
+
+## FX-rel64 – Gebundene Abnahmeregel im Diktatdetail
+Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Stand. Die Verlängerung derselben Sperre ersetzt die gebundenen Versionen nicht. Nach einem Revisionskonflikt kann die Schreibkraft den aktuellen Stand ausdrücklich laden und erneut einreichen.
