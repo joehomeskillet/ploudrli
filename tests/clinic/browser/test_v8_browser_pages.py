@@ -213,10 +213,11 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         search.click()
         panel = page.get_by_test_id("search-panel")
         if width == 320:
+            row = panel.locator(".find-row")
             query = page.get_by_test_id("search-query")
             assert query.evaluate("el => el.offsetWidth === el.parentElement.clientWidth")
-            assert panel.locator(".find-row").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-            for button in panel.get_by_role("button").all():
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            for button in row.get_by_role("button").all():
                 touch_target(button)
         touch_target(panel.locator(".case-option"))
         capture("_find")
