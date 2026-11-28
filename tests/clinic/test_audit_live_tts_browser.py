@@ -141,12 +141,12 @@ def _capture_matrix(page: Page, support, base: str) -> None:
                 assert sizes and all(w >= 47.5 and h >= 47.5 for w, h in sizes), (state, size, theme, sizes)
                 stem = ART / f"p259-live-{state}-{size}-{theme}"
                 group.scroll_into_view_if_needed()
-                if state == "rows" and height == 720:
+                if state == "rows" and height in (720, 844):
                     # Leave the preceding edit button visible below the sticky navigation.
-                    group.evaluate("""node => {
+                    group.evaluate("""(node, offset) => {
                         while (node && !node.scrollTop) node = node.parentElement;
-                        if (node) node.scrollBy({top: -13, behavior: 'instant'});
-                    }""")
+                        if (node) node.scrollBy({top: offset, behavior: 'instant'});
+                    }""", -13 if height == 720 else -10)
                 page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
                 dom = page.evaluate(r"""() => {
                     const root = document.documentElement.cloneNode(true);
