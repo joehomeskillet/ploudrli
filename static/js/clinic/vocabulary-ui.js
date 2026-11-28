@@ -517,7 +517,7 @@ export const VOCABULARY_TEMPLATE = `
   <p role="status" aria-live="polite" aria-atomic="true" class="note voc-feedback"
     :class="{ 'voc-quiet': !state.message && !['error', 'denied', 'stale'].includes(state.status) }" :style="surfaceStyle">
     <span class="voc-scope">{{ label('clinic.vocabulary.scope') }}:
-      <strong>{{ state.scope.kind === 'pool' ? selectedPoolName : label('clinic.vocabulary.scopeUser') }}</strong> ·
+      <strong>{{ state.scope.kind === 'pool' ? selectedPoolName : label('clinic.vocabulary.ownList') }}</strong> ·
     </span>
     <span v-if="state.status === 'loading'">{{ label('clinic.vocabulary.loading') }}</span>
     <span v-else-if="state.status === 'stale'">{{ label('clinic.vocabulary.stale') }}</span>

@@ -249,7 +249,8 @@ export function createClinicApiClient() {
                 if (expiresAt) response.grantExpiresAt = Number(expiresAt);
             }
             if (unsafe && response.outcome === 'ok' && !readOnlyPreview
-                && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS)) {
+                && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS
+                    || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url)))) {
                 dictationChanges += 1;
             }
             if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {
