@@ -94,6 +94,9 @@ def _exercise_mic_replay(app, author, other):
     etag = browser.get(url + '/detail').json['etag']
     headers = {**csrf, 'Idempotency-Key': take_id, 'If-Match': etag}
     assert browser.post(url + '/send', headers=headers, json={'take_id': str(uuid4())}).status_code == 400
+    binding = dict(text_revision_id='text', document_version=0, audio_revision_id='audio', lease_generation=None)
+    assert browser.post(url + '/send', headers=headers, json={'take_id': take_id, 'live_revision': binding}).status_code == 400
+
     def send(actor):
         session, token = actor
         return session.post(url + '/send', headers={**headers, **token}, json={'take_id': take_id})

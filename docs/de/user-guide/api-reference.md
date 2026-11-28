@@ -106,7 +106,7 @@ DELETE /api/v1/recordings/{id}/external-refs/{ref_id}
 GET /api/v1/recordings/changes
 ```
 
-**Scope:** `read`
+**Scope:** Browsersitzung erforderlich. Dieser Endpunkt ignoriert API-Tokens.
 
 ```http
 GET /api/v1/recordings/{id}
