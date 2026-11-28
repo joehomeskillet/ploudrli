@@ -165,6 +165,8 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
+                if name == "admin":
+                    expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
 
