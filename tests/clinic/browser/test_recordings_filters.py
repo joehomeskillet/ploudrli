@@ -15,7 +15,7 @@ FILTERS = {
     "search": "Suche",
     "status": "Status",
     "period": "Zeitraum",
-    "pool": "Gruppe",
+    "pool": "Schreibteam",
     "author": "Diktiert von",
     "type": "Art",
 }
@@ -89,7 +89,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         author = first["dictated_by"]
         expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
         expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
-        listing.get_by_label("Gruppe", exact=True).fill(pool["name"])
+        listing.get_by_label("Schreibteam", exact=True).fill(pool["name"])
         listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
         for label in ("Von", "Bis"):
             date = listing.get_by_label(label, exact=True)

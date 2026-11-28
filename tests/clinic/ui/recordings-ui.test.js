@@ -54,9 +54,9 @@ describe('recordings view model', () => {
         ['neu_angelegt', 'Entwurf bei Dr. Muster'],
         ['vorbereitung_offline', 'Das System bereitet das Diktat vor'],
         ['vorbereitung_online', 'Das System bereitet das Diktat vor'],
-        ['zu_schreiben', 'Beim Schreibdienst Pool A'],
-        ['zu_korrigieren', 'Beim Schreibdienst Pool A'],
-        ['in_bearbeitung', 'Beim Schreibdienst Pool A'],
+        ['zu_schreiben', 'Schreibdienst ist zuständig'],
+        ['zu_korrigieren', 'Schreibdienst ist zuständig'],
+        ['in_bearbeitung', 'Schreibdienst ist zuständig'],
         ['abzunehmen', 'Wartet auf die zuständige Person zur Abnahme'],
         ['abgenommen', 'Wartet auf die zuständige Person zur Freigabe'],
         ['fertiggestellt', 'Fertig'],
@@ -149,7 +149,7 @@ describe('recordings view model', () => {
         expect(row.poolText).toBe('Pool A, Pool B');
         expect(row.leaseHolder).toBe('Frau Typ');
         const none = toViewRow(item('2', { staff_pools: [], dictated_by: null }));
-        expect(none.poolText).toBe('Kein Schreibdienst zugeordnet');
+        expect(none.poolText).toBe('Kein Schreibteam zugeordnet');
         expect(none.leaseHolder).toBe('–');
         expect(none.author).toBe('Unbekannt');
     });
