@@ -184,8 +184,6 @@ _DISABLED = {
         admin.migrate_existing_recordings_api""",
     'external_ingest': """
         api_v1.upload_from_asr_voice_recorder""",
-    'push_notifications': """
-        push.get_push_config push.subscribe push.unsubscribe""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.
