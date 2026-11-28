@@ -5,7 +5,8 @@ import { useRecordings } from './modules/composables/recordings.js';
 import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
 import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
-import { useUI } from './modules/composables/ui.js';
+import { useRecorderOnly, useUI } from './modules/composables/ui.js';
+import { loadOpenRecordings, recorderOnlyView } from './clinic/recorder-only.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
@@ -296,6 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 registerRecordingsView,
                 createDictationChoices,
                 client,
+                openRecordingsClient: createClinicApiClient(),
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
                     && ['', '#/aufnahmen'].includes(window.location.hash)),
                 user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author' },
@@ -499,8 +501,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // Unified administration: for a site admin the Verwaltung hashes are served by /admin
             // (deep link /admin#/<page>); the shell keeps its denied view for everyone else.
+            const recorderOnly = useRecorderOnly(Boolean(clinicWorklist));
+            const mobileView = () => recorderOnlyView(recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
             const clinicAdminHashRedirect = () => {
-                if (!clinicWorklist || !clinicMenu) return false;
+                if (!clinicWorklist || !clinicMenu || recorderOnly.value) return false;
                 if (appRootElement?.dataset?.clinicAdmin !== 'True') return false;
                 if (!CLINIC_ADMIN_VIEWS.some((entry) => entry.hash === window.location.hash)) return false;
                 window.location.replace('/admin' + window.location.hash.replace('#/verwaltung/', '#/'));
@@ -511,7 +515,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicViewFromHash = () => Object.keys(CLINIC_VIEW_HASH)
                 .find((view) => view !== 'clinic-correction' && CLINIC_VIEW_HASH[view] === window.location.hash)
                 || (appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings');
-            const currentView = ref(clinicWorklist ? clinicViewFromHash() : null);
+            const currentView = ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null);
             // Clinic correction view ('clinic-correction'): the dictation it shows.
             const clinicCorrectionId = ref(null);
             const clinicOpenMode = ref('correction');
@@ -636,16 +640,21 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (clinicWorklist) {
                 // The view is in the URL: one history entry per view, so back/forward and direct links work.
                 const syncClinicHash = (view) => {
-                    const hash = CLINIC_VIEW_HASH[view];
+                    const hash = view === 'clinic-recorder-home' ? '#/aufnahme' : CLINIC_VIEW_HASH[view];
                     if (!hash || window.location.hash === hash) return;
                     window.history.pushState({ clinicView: view, dictationId: clinicCorrectionId.value, origin: clinicOrigin.value,
                         openMode: view === 'clinic-correction' ? clinicOpenMode.value : null }, '', hash);
                 };
-                if (CLINIC_VIEW_HASH[currentView.value] !== window.location.hash) {
+                if (!recorderOnly.value && CLINIC_VIEW_HASH[currentView.value] !== window.location.hash) {
                     window.history.replaceState(window.history.state, '', CLINIC_VIEW_HASH[currentView.value]);
                 }
                 watch(currentView, syncClinicHash, { flush: 'sync' });
-                window.addEventListener('popstate', () => {
+                const restoreClinicView = () => {
+                    const mobile = mobileView();
+                    if (mobile) {
+                        currentView.value = mobile;
+                        return;
+                    }
                     if (clinicAdminHashRedirect()) return;
                     const state = window.history.state || {};
                     const reopen = window.location.hash === CLINIC_VIEW_HASH['clinic-correction'] && state.dictationId !== undefined && state.dictationId !== null;
@@ -661,7 +670,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                         clinicOpenMode.value = state.openMode === 'player' ? 'player' : 'correction';
                     }
                     currentView.value = target;
+                };
+                window.addEventListener('popstate', restoreClinicView);
+                const restoreMobileView = () => { if (recorderOnly.value) restoreClinicView(); };
+                window.addEventListener('hashchange', restoreMobileView);
+                onUnmounted(() => {
+                    window.removeEventListener('popstate', restoreClinicView);
+                    window.removeEventListener('hashchange', restoreMobileView);
                 });
+                watch(recorderOnly, restoreClinicView);
                 // Focus the destination as Vue finishes rendering it, before the next user interaction.
                 watch(currentView, () => {
                     const root = document.querySelector('[data-clinic-shell-view]:not([style*="display: none"])');
@@ -2292,7 +2309,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 browser, isSidebarCollapsed, searchTipsExpanded, isUserMenuOpen, showHeaderFolderMenu, showHeaderReprocessMenu, showHeaderMoreMenu, tokenBudget, isDarkMode,
                 currentColorScheme, showColorSchemeModal, windowWidth, mobileTab, isMetadataExpanded, expandedSection,
                 showSortOptions, currentLanguage, currentLanguageName, availableLanguages, showLanguageMenu,
-                colorSchemes, isMobileScreen, isMobileDevice,
+                colorSchemes, isMobileScreen, isMobileDevice, recorderOnly,
                 summaryWordCount, notesWordCount, recordingStats, hasRecordingStats,
 
                 // Upload
@@ -3130,7 +3147,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicMenuToolbarVisible = computed(() => clinicMenuActions.some((entry) => entry.view === currentView.value));
             const clinicFormats = clinicMenu ? clinicRecordingFormats() : [];
             // Recorded takes and selected files share the same upload and server receipt.
-            const clinicUploadFile = async (file, recordingTitle, { recordingType, useSpeechRecognition = true, clientUploadId } = {}) => {
+            const clinicUploadFile = async (file, recordingTitle, { recordingType, useSpeechRecognition = true, clientUploadId, id: takeId, retry, recording_type } = {}) => {
+                const signal = takeId ? AbortSignal.timeout(120_000) : undefined;
+                if (takeId && retry) {
+                    const saved = await fetch('/api/clinic/v1/recording-takes/' + encodeURIComponent(takeId), {
+                        cache: 'no-store', signal,
+                    });
+                    if (saved.ok) return saved.json();
+                    if (saved.status !== 404) throw new Error('take_lookup_failed');
+                }
                 const body = new FormData();
                 body.append('use_speech_recognition', String(useSpeechRecognition));
                 if (clientUploadId) body.append('client_upload_id', clientUploadId);
@@ -3144,13 +3169,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     body.append('file', file, 'aufnahme.' + format.extension);
                     body.append('audio_mime', format.mimeType);
                     body.append('title', recordingTitle);
+                    if (takeId) body.append('clinic_take_id', takeId);
                     body.append('from_recorder', 'true');
                 }
-                if (recordingType) body.append('recording_type', recordingType);
+                if (recordingType || recording_type) body.append('recording_type', recordingType || recording_type);
                 const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
-                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body });
+                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
                 if (!response.ok) throw new Error('upload_failed');
-                return response.json();
+                const receipt = await response.json();
+                if (receipt?.dictation_id) clinicWorklist?.client.markDictationChanged();
+                return receipt;
             };
             const clinicOffline = shallowRef(null);
             if (clinicMenu) {
@@ -3171,6 +3199,65 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
             }
             const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
+            const clinicRecorderMount = ref(null);
+            const clinicRecorderTake = ref(false);
+            const clinicRecorderBusy = ref(false);
+            const clinicRecorderKey = ref(0);
+            const clinicRecorderTarget = ref(null);
+            const clinicOpenRecordings = ref([]);
+            const clinicOpenRecordingMessage = ref('');
+            const clinicRecoveryMessage = ref('');
+            const clinicRecoveryBusy = ref(false);
+            const clinicServerRecovery = ref(false);
+            // Older unbound browser sessions cannot be attributed to this account.
+            const clinicInterrupted = computed(() => recoverableRecording.value?.source === 'server');
+            const showServerRecovery = computed(() => clinicServerRecovery.value && currentView.value === 'clinic-recording');
+            watch(showServerRecovery, (visible) => {
+                if (!visible && isRecording.value && !isPaused.value) audioComposable.pauseRecording();
+            });
+            let openRecordingsRequest = 0;
+            watch([() => recorderOnly.value && currentView.value === 'clinic-recorder-home', clinicRecorderBusy], async ([visible, busy]) => {
+                const request = ++openRecordingsRequest;
+                if (!visible || busy) return;
+                const isCurrent = () => request === openRecordingsRequest;
+                clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
+                try {
+                    const rows = await loadOpenRecordings(clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
+                    if (!rows) return;
+                    clinicOpenRecordings.value = rows;
+                    clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
+                } catch {
+                    if (isCurrent()) clinicOpenRecordingMessage.value = 'Offene Aufnahmen konnten nicht geladen werden.';
+                }
+            }, { immediate: true });
+            const openRecorderOnly = (target = null) => {
+                if (clinicRecorderTake.value || clinicRecorderBusy.value) return;
+                clinicRecorderTarget.value = target;
+                clinicRecorderKey.value++;
+                currentView.value = 'clinic-recording';
+            };
+            const resumeRecorderOnly = async (send = false) => {
+                currentView.value = 'clinic-recording';
+                await nextTick();
+                if (clinicServerRecovery.value && isPaused.value) {
+                    if (!send) audioComposable.resumeRecording();
+                } else {
+                    clinicRecorderMount.value?.resumeTake(send);
+                }
+            };
+            const recorderOnlyHome = () => {
+                if (appRootElement?.dataset?.clinicCaseView) return;
+                currentView.value = 'clinic-recorder-home';
+            };
+            const unlockClinicRecovery = () => {
+                const offline = clinicOffline.value;
+                return offline?.controller.unlock(offline.getWrapped);
+            };
+            const updateClinicTake = ({ open, busy }) => {
+                if (open && recorderOnly.value) clinicRecorderTake.value = true;
+                if (!open) clinicRecorderTake.value = false;
+                clinicRecorderBusy.value = busy && recorderOnly.value;
+            };
             const clinicMicrophone = clinicRecorder ? {
                 get inputs() { return inputAudioDevices.value; },
                 get deviceId() { return selectedMicDeviceId.value; },
@@ -4868,7 +4955,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             mode: (localMeta && localMeta.mode) || null,
                             notes: (localMeta && localMeta.notes) || null,
                         };
-                        showRecoveryModal.value = true;
+                        showRecoveryModal.value = !recorderOnly.value;
                         console.log('[App] In-progress server recording detected, offering recovery');
                     } else if (remembered && remembered.session_id) {
                         // Remembered session is no longer recoverable → forget
@@ -4880,7 +4967,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         const recoverable = await audioComposable.checkForRecoverableRecording();
                         if (recoverable && recoverable.chunks && recoverable.chunks.length > 0) {
                             recoverableRecording.value = { source: 'local', ...recoverable };
-                            showRecoveryModal.value = true;
+                            showRecoveryModal.value = !recorderOnly.value;
                             console.log('[App] Found local recoverable recording, showing recovery dialog');
                         }
                     }
@@ -5218,21 +5305,30 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Routes through the same finalize → stitch → transcribe pipeline
             // as a normal Stop+Upload, and clears the redundant local copy so
             // it isn't offered again.
-            const finalizeRecoveredSession = async () => {
+            const finalizeRecoveredSession = async (source) => {
+                const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
                 showRecoveryModal.value = false;
-                recoverableRecording.value = null;
+                if (!fromRecorderOnly) recoverableRecording.value = null;
                 if (!rec || !rec.sessionId) return;
+                if (fromRecorderOnly) clinicRecoveryBusy.value = true;
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
                     await ServerSessions.finalizeSession(rec.sessionId, {});
+                    if (fromRecorderOnly) {
+                        recoverableRecording.value = null;
+                        clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
+                    }
                     try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
                     showToast(safeT('messages.recordingRecovered') || safeT('toasts.recordingFinalized') || 'Recording uploaded', 'success');
                     // Surface it live in the sidebar + processing-queue panel.
                     try { await utils.onServerRecordingQueued?.(); } catch (_) { /* non-fatal */ }
                 } catch (e) {
                     console.warn('[App] Could not finalize recovered server session:', e);
-                    setGlobalError(safeT('errors.recoverSessionFailed', { error: e.message }));
+                    if (fromRecorderOnly) clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
+                    else setGlobalError(safeT('errors.recoverSessionFailed', { error: e.message }));
+                } finally {
+                    if (fromRecorderOnly) clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5241,10 +5337,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             // after the audio already on the server (the segment-aware stitch
             // concatenates them at finalize). We re-read the live chunk count so
             // the new segment starts at the correct index.
-            const resumeRecoveredSession = async () => {
+            const resumeRecoveredSession = async (source) => {
+                const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
                 showRecoveryModal.value = false;
-                recoverableRecording.value = null;
+                if (!fromRecorderOnly) recoverableRecording.value = null;
                 if (!rec || !rec.sessionId) return;
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
@@ -5253,7 +5350,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     try {
                         const status = await ServerSessions.getSessionStatus(rec.sessionId);
                         if (!status || status.status !== 'recording') {
-                            setGlobalError(safeT('errors.recordingNotResumable') || 'That recording can no longer be resumed.');
+                            if (fromRecorderOnly) recoverableRecording.value = null;
+                            else setGlobalError(safeT('errors.recordingNotResumable') || 'That recording can no longer be resumed.');
                             ServerSessions.forgetActiveSession();
                             return;
                         }
@@ -5269,9 +5367,64 @@ document.addEventListener('DOMContentLoaded', async () => {
                         priorSeconds,
                         priorBytes,
                     });
+                    if (fromRecorderOnly && isRecording.value) recoverableRecording.value = null;
                 } catch (e) {
                     console.warn('[App] Could not resume server session:', e);
-                    setGlobalError(safeT('errors.resumeRecordingFailed', { error: e.message }));
+                    if (!fromRecorderOnly) setGlobalError(safeT('errors.resumeRecordingFailed', { error: e.message }));
+                }
+            };
+
+            const openRecoveryRecorder = async (draft = null) => {
+                if (clinicRecoveryBusy.value) return;
+                const recovery = recoverableRecording.value;
+                const managed = clinicOffline.value;
+                clinicRecoveryBusy.value = true;
+                clinicRecoveryMessage.value = '';
+                try {
+                    if (!draft && recovery?.source === 'server') {
+                        clinicServerRecovery.value = true;
+                        currentView.value = 'clinic-recording';
+                        await resumeRecoveredSession(true);
+                        if (!isRecording.value) throw new Error('recovery_failed');
+                        clinicRecorderTake.value = true;
+                        return;
+                    }
+                    let take;
+                    if (draft) {
+                        take = await managed?.recoverTake(draft);
+                        if (take) take.onSaved = async () => {
+                            await managed.removeTake(draft);
+                            await managed.controller.refresh();
+                        };
+                    }
+                    if (!take) throw new Error('recovery_failed');
+                    if (currentView.value !== 'clinic-recorder-home') return;
+                    openRecorderOnly();
+                    await nextTick();
+                    if (!clinicRecorderMount.value?.restoreTake(take).ok) throw new Error('recovery_failed');
+                } catch {
+                    clinicServerRecovery.value = false;
+                    clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht geöffnet werden. Bitte erneut versuchen.';
+                    if (currentView.value === 'clinic-recording') recorderOnlyHome();
+                } finally {
+                    clinicRecoveryBusy.value = false;
+                }
+            };
+
+            const sendServerRecovery = async () => {
+                clinicRecoveryBusy.value = true;
+                try {
+                    await audioComposable.stopRecording();
+                    const receipt = await audioComposable.uploadRecordedAudio();
+                    if (!receipt) throw new Error('send_unconfirmed');
+                    clinicServerRecovery.value = false;
+                    clinicRecorderTake.value = false;
+                    clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
+                    recorderOnlyHome();
+                } catch {
+                    clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
+                } finally {
+                    clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5548,6 +5701,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
+                clinicRecorderMount, clinicRecorderTake, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
+                clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
+                openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
@@ -5594,25 +5750,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     app.mount('#app');
 
-    // V8 menu views (v8-71): tooltips of the icon-only header entries and the connection indicator (tooltip.js).
+    // V8 menu views (v8-71): tooltips of the icon-only header entries (tooltip.js).
     if (clinicMenu) {
         document.querySelectorAll('[data-clinic-tooltip]').forEach((el) => {
             clinicMenu.createTooltip(el, el.getAttribute('aria-label') || '');
         });
-        const syncConnection = () => {
-            const online = navigator.onLine !== false;
-            document.querySelectorAll('[data-clinic-connection]').forEach((el) => {
-                el.setAttribute('data-online', online ? 'true' : 'false');
-                const icon = el.querySelector('i');
-                if (icon) {
-                    icon.classList.toggle('fa-wifi', online);
-                    icon.classList.toggle('fa-plug-circle-xmark', !online);
-                }
-            });
-        };
-        window.addEventListener('online', syncConnection);
-        window.addEventListener('offline', syncConnection);
-        syncConnection();
     }
     // end V8 menu views (v8-71)
 });

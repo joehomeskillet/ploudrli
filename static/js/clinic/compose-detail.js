@@ -49,10 +49,10 @@ export const TEXT = Object.freeze({
     reload: 'Aktuellen Stand laden',
     mismatch: 'Der Stand passt nicht zum angeforderten Diktat. Bitte neu laden.',
     author: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Schreibdienst',
     takeover: 'Übernahme',
     target: 'Versandziel',
-    noPool: 'Kein Pool zugeordnet',
+    noPool: 'Kein Schreibdienst zugeordnet',
     noTakeover: 'Nicht übernommen',
     noTarget: 'Kein Versandziel',
     unknownPerson: 'Unbekannt',
@@ -63,7 +63,7 @@ export const TEXT = Object.freeze({
     priority: 'Priorität',
     deadline: 'Frist',
     noDeadline: 'Keine Frist',
-    caseId: 'Fall-ID',
+    caseId: 'Fallnummer',
     noCaseId: 'Nicht zugeordnet',
     listen: 'Diktat anhören',
     audioLoading: 'Audio wird geladen …',
@@ -580,6 +580,9 @@ const DetailBody = {
           <div class="metadata-pair"><dt>{{ TEXT.priority }}</dt><dd>{{ c.header().priority }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.deadline }}</dt><dd>{{ c.header().deadline }}</dd></div>
           <div v-if="c.header().caseId" class="metadata-pair"><dt>{{ TEXT.caseId }}</dt><dd data-testid="case-id">{{ c.header().caseId }}</dd></div>
+          <div v-if="status === 'ready'" class="metadata-pair">
+            <dt>Vollständige Diktatkennung</dt><dd class="break-all" data-testid="full-dictation-id">{{ dictationId }}</dd>
+          </div>
         </dl>
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>

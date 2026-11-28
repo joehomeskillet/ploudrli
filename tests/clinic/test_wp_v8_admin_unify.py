@@ -95,7 +95,7 @@ def test_header_menu_points_at_admin_and_the_old_hashes_redirect_a_site_admin(li
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(base + "/#/aufnahmen")
     page.locator(".app-loading-overlay").first.wait_for(state="detached", timeout=30000)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     links = page.locator("[data-testid=clinic-pages-menu] a[data-clinic-admin-link]")
     hrefs = [links.nth(i).get_attribute("href") for i in range(links.count())]
     assert len(hrefs) == 8 and all(h.startswith("/admin#/") for h in hrefs), hrefs
