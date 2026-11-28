@@ -120,9 +120,8 @@ class ConnectorRegistry:
 
         Auto-detection priority:
         1. TRANSCRIPTION_CONNECTOR - explicit connector name (openai_whisper, asr_endpoint, clinic_stub)
-        2. ASR_BASE_URL is set - use ASR endpoint (smarter detection)
-           - USE_ASR_ENDPOINT=true also works (backwards compat, with deprecation warning)
-        3. Default to OpenAI Whisper (whisper-1 or TRANSCRIPTION_MODEL)
+        2. ASR_BASE_URL is set - use the local ASR endpoint
+        3. Use the local OpenAI-compatible endpoint in TRANSCRIPTION_BASE_URL
 
         Returns:
             The initialized connector
@@ -130,28 +129,11 @@ class ConnectorRegistry:
         connector_name = os.environ.get('TRANSCRIPTION_CONNECTOR', '').lower().strip()
 
         if not connector_name:
-            asr_base_url = os.environ.get('ASR_BASE_URL', '').strip()
-            use_asr_flag = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
-            transcription_model = os.environ.get('TRANSCRIPTION_MODEL', '').lower()
-            whisper_model = os.environ.get('WHISPER_MODEL', '').lower()
-
-            # Deprecation warning for legacy USE_ASR_ENDPOINT flag
-            if use_asr_flag:
-                logger.warning(
-                    "USE_ASR_ENDPOINT=true is deprecated. "
-                    "Set ASR_BASE_URL instead for auto-detection, or use TRANSCRIPTION_CONNECTOR=asr_endpoint"
-                )
-
-            # Priority 2: ASR endpoint - check ASR_BASE_URL or legacy flag
-            if asr_base_url or use_asr_flag:
+            if os.environ.get('ASR_BASE_URL', '').split('#')[0].strip():
                 connector_name = 'asr_endpoint'
-                if asr_base_url:
-                    logger.info("Auto-detected ASR endpoint from ASR_BASE_URL")
-            # Priority 3: OpenAI Whisper (with custom or default model)
+                logger.info("Auto-detected ASR endpoint from ASR_BASE_URL")
             else:
                 connector_name = 'openai_whisper'
-                model = transcription_model or whisper_model or 'whisper-1'
-                logger.info(f"Using OpenAI Whisper connector with model: {model}")
 
         config = self._build_config_from_env(connector_name)
 
@@ -206,10 +188,8 @@ class ConnectorRegistry:
         Returns:
             Configuration dict
         """
-        from src.clinic.config import clinic_mode_enabled
-
         word_options = {}
-        if clinic_mode_enabled() and os.environ.get(
+        if os.environ.get(
                 'TRANSCRIPTION_WORD_TIMESTAMPS', '').strip().lower() in ('1', 'true', 'yes'):
             word_options['word_timestamps'] = True
 
