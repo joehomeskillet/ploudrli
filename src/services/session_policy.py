@@ -50,14 +50,6 @@ def clinic_wants_json():
             or request.headers.get('X-Requested-With') == 'XMLHttpRequest')
 
 
-def clinic_session_policy_matches(policy):
-    from src.clinic.identity import LOCAL_POLICIES
-
-    return (session.get('clinic_security_version') == policy.security_version
-            and session.get('clinic_provider') == 'local'
-            and policy.login_policy in LOCAL_POLICIES)
-
-
 def enforce_clinic_session():
     """Validate browser sessions before the clinic guard authorizes an endpoint."""
     if not request.endpoint or request.endpoint == 'static':
@@ -70,16 +62,14 @@ def enforce_clinic_session():
     if '_user_id' not in session and not has_remember_cookie:
         return None
 
-    from src.api.auth import expire_clinic_session
+    from src.api.auth import clinic_session_matches, expire_clinic_session
     from src.clinic.case_handoff import is_handoff_request
     from src.clinic.identity import ClinicAccountPolicy
     from src.database import db
 
-    # Flask-Login has checked the browser's user ID and session version.
-    # Account changes that revoke sessions bump both stored versions.
-    if '_user_id' in session and not current_user.is_anonymous:
+    if '_user_id' in session and current_user.is_authenticated:
         policy = db.session.get(ClinicAccountPolicy, current_user.id)
-        if policy and clinic_session_policy_matches(policy):
+        if policy and policy.status == 'active' and not policy.must_change_password and clinic_session_matches(policy):
             return None
 
     expire_clinic_session()
