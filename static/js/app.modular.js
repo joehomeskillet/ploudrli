@@ -3130,7 +3130,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicMenuToolbarVisible = computed(() => clinicMenuActions.some((entry) => entry.view === currentView.value));
             const clinicFormats = clinicMenu ? clinicRecordingFormats() : [];
             // Recorded takes and selected files share the same upload and server receipt.
-            const clinicUploadFile = async (file, recordingTitle, { useSpeechRecognition = true, clientUploadId, retry = false } = {}) => {
+            const clinicUploadFile = async (file, recordingTitle, { recordingType, useSpeechRecognition = true, clientUploadId, retry = false } = {}) => {
                 const takeId = recordingTitle === undefined ? null : clientUploadId;
                 const signal = takeId ? AbortSignal.timeout(120_000) : undefined;
                 if (takeId && retry) {
@@ -3156,6 +3156,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     body.append('from_recorder', 'true');
                 }
                 if (takeId) body.append('clinic_take_id', takeId);
+                if (recordingType) body.append('recording_type', recordingType);
                 const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
                 const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
                 if (!response.ok) throw new Error('upload_failed');
@@ -3205,12 +3206,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             onUnmounted(() => clinicLiveChoices?.clear());
             const openClinicLive = () => {
                 const id = clinicLiveChoices?.resolve(clinicLiveDraft.value);
-                if (id) clinicLiveId.value = id;
+                if (!id) return;
+                const url = new URL(window.location.href);
+                url.searchParams.set('dictation', id);
+                window.history.replaceState(window.history.state, '', url);
+                clinicLiveId.value = id;
             };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
                 dictationId: payload && payload.dictationId,
-                mode: payload && payload.mode === 'view' ? 'player' : 'correction',
+                authorUserId: payload?.authorUserId,
+                mode: { view: 'player', author_case: 'author_case' }[payload?.mode] || 'correction',
             });
             if (clinicWorklist) {
                 // The stock recorder switches to the upstream 'recording' view (or null, 'detail' after an upload).

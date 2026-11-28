@@ -90,4 +90,15 @@ describe('clinic recorder upload', () => {
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);
         expect(stock.clearRecording).toHaveBeenCalledOnce();
     });
+
+    it.each(['sitzung', 'patientengespraech', 'notiz'])('keeps a failed %s upload out of the managed report drafts', async (recordingType) => {
+        const drafts = { saveTake: vi.fn(), removeTake: vi.fn() };
+        const { recorder, stock, upload } = stoppedTake(() => drafts);
+        vi.stubGlobal('navigator', { onLine: false });
+        upload.mockRejectedValue(new Error('offline'));
+
+        await expect(recorder.uploadRecordedAudio({ title: 'Test', recordingType })).rejects.toThrow('offline');
+        expect(drafts.saveTake).not.toHaveBeenCalled();
+        expect(stock.clearRecording).not.toHaveBeenCalled();
+    });
 });
