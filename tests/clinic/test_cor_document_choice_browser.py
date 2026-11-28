@@ -34,9 +34,9 @@ def capture(page: Page, state: str) -> None:
             page.set_viewport_size({"width": width, "height": height})
             view.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
             assert view.evaluate("el => el.scrollWidth === el.clientWidth")
-            if mode == "document" and state != "editor-closed":
+            if state != "editor-closed":
                 assert view.evaluate('''el => el.getBoundingClientRect().bottom <= el.parentElement
-                    .querySelector('[data-testid=correction-document]').getBoundingClientRect().top''')
+                    .querySelector('.writing-surface').getBoundingClientRect().top''')
             targets = view.locator(".button, .snippet-option") if state != "editor-closed" else view.locator("[data-tool=template]")
             for target in targets.all():
                 assert target.evaluate("el => el.offsetWidth >= 48 && el.offsetHeight >= 48")
