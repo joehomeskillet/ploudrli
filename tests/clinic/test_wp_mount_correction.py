@@ -356,7 +356,7 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert src.count("const client = createClinicApiClient();") == 1, "one shared api-client for desktop views"
     assert src.count("openRecordingsClient: createClinicApiClient(),") == 1, "phone recovery has its own request context"
     assert src.count("createClinicApiClient()") == 2
-    assert src.count("ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null)") == 1
+    assert src.count("ref(clinicWorklist ? initialMobileView || initialClinicRoute.view : null)") == 1
 
 
 def test_dictation_files_round_trip(file_server, tmp_path):
@@ -366,8 +366,11 @@ def test_dictation_files_round_trip(file_server, tmp_path):
     artifacts = ROOT / '.wp' / 'artifacts'
     with sync_playwright() as playwright, _launch(playwright) as browser:
         page = _login(browser, base, FILE_AUTHOR)
-        page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
-        expect(page).to_have_url(re.compile(r'#/diktat$'))
+        row = page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first
+        dictation = row.get_attribute("data-id")
+        assert dictation
+        row.click()
+        expect(page).to_have_url(f"{base}/#/diktat/{dictation}")
         editor = page.get_by_test_id('clinic-correction-view')
         files = editor.get_by_test_id('session-files')
         file_menu = files.get_by_text('Diktatdateien', exact=True)

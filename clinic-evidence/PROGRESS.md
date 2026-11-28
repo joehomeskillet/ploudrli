@@ -1,5 +1,9 @@
 # Speakr V8: geprüfte Änderungen im Klinik-Webclient
 
+## LY-14 – Direktlink und Navigationsschutz
+
+Auf dem Desktop öffnet `#/diktat/<ID>` den Schreibplatz für das bezeichnete Diktat. Beim Verlassen schützen die bestehende Speicherung, die bestätigte Freigabe der Bearbeitung und der Browser-Verlauf den lokalen Entwurf. Die Staging-Abnahme steht aus.
+
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
