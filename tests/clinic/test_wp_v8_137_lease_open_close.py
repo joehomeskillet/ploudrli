@@ -18,6 +18,7 @@ from uuid import uuid4
 from src.app import app, db
 from src.clinic import pools, workflow, worklist_entries
 from src.clinic.identity import ClinicAccountPolicy
+from tests.clinic.clinic_support import browser_session
 from src.clinic.models import ClinicDictation
 from src.init_db import initialize_database
 from src.models import GroupMembership, Recording, User
@@ -62,7 +63,7 @@ clients, tokens = {}, {}
 for name, uid in users.items():
     client = clients[name] = app.test_client()
     with client.session_transaction() as browser:
-        browser["_user_id"] = str(uid)
+        browser.update(browser_session(uid))
         browser["_fresh"] = True
     tokens[name] = client.get("/api/csrf-token").json["csrf_token"]
 

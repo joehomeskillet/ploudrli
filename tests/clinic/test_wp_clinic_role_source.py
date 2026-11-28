@@ -22,6 +22,7 @@ import json, sys
 from src.app import app, db
 from src.clinic import identity, pools
 from src.init_db import initialize_database
+from tests.clinic.clinic_support import browser_session
 from src.models import GroupMembership, User
 
 def mk(name, admin=False, status="active"):
@@ -52,7 +53,8 @@ out = {}
 for key, uid in ids.items():
     c = app.test_client()
     with c.session_transaction() as s:
-        s["_user_id"] = str(uid); s["_fresh"] = True
+        s.update(browser_session(uid))
+        s["_fresh"] = True
     out[key] = c.get("/").get_data(as_text=True)
 with app.app_context():
     out["ui_role"] = {k: pools.ui_role(v) for k, v in ids.items()}

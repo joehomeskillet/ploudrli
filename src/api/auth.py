@@ -9,7 +9,7 @@ import os
 import re
 import mimetypes
 from time import time
-from flask import (Blueprint, after_this_request, current_app, flash, g, jsonify, make_response,
+from flask import (Blueprint, after_this_request, current_app, flash, jsonify, make_response,
                    redirect, render_template, request, session, url_for)
 from markupsafe import escape
 from flask_login import login_user, logout_user, login_required, current_user
@@ -25,7 +25,7 @@ from src.clinic.config import clinic_mode_enabled
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import password_check, is_safe_url
 from src.services import audit, login_lock
-from src.services.session_policy import clinic_session_policy_matches, clinic_wants_json
+from src.services.session_policy import clinic_session_policy_matches, clinic_sign_in_required, clinic_wants_json
 from src.utils.localization import format_file_size, format_number, translate, api_error, request_language, default_language, LazyTranslation
 from src.auth.sso import (
     init_sso_client,
@@ -265,7 +265,6 @@ def _clear_clinic_session():
 
 def expire_clinic_session():
     _clear_clinic_session()
-    g.clinic_session_expired = True
     after_this_request(_mark_signed_out)
 
 
@@ -1038,7 +1037,7 @@ def change_password():
         policy = db.session.get(identity.ClinicAccountPolicy, user.id)
         if not policy or not clinic_session_matches(policy):
             expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            return clinic_sign_in_required()
         try:
             user_id = user.id
             version = identity.change_password(user_id, data.get('current_password'), password,
@@ -1047,7 +1046,7 @@ def change_password():
             db.session.rollback()
             if exc.password_change_reason == 'stale_session':
                 expire_clinic_session()
-                return current_app.login_manager.unauthorized()
+                return clinic_sign_in_required()
             message = {
                 'bad_current_password': 'Das aktuelle Passwort ist nicht richtig.',
                 'locked': 'Zu viele Versuche. Bitte später erneut versuchen.',
@@ -1062,7 +1061,7 @@ def change_password():
         policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
         if not user or not policy or policy.security_version != version:
             expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            return clinic_sign_in_required()
         _clinic_sign_in(user, version)
         flash('Das Passwort wurde geändert.', 'success')
         return redirect(url_for('auth.account'))
