@@ -95,6 +95,17 @@ def _set_position(audio: Locator, position: int) -> None:
     expect(audio).to_have_js_property("seeking", False, timeout=5000)
 
 
+def _seek_before_pause_input(control: Locator, audio: Locator, event: str, position: int) -> None:
+    media = audio.element_handle()
+    try:
+        control.evaluate("""(control, { media, event, position }) => {
+            const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+            control.addEventListener(event, () => native.set.call(media, position), { capture: true, once: true });
+        }""", {"media": media, "event": event, "position": position})
+    finally:
+        media.dispose()
+
+
 def _assert_backstep(audio: Locator, paused_at: float, seconds: int) -> None:
     seeks = audio.evaluate("audio => audio.backstepSeeks")
     assert all(time >= 0 for time in seeks), seeks
@@ -133,6 +144,8 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
     expect(audio).to_have_js_property("paused", False)
     assert audio.evaluate("audio => audio.backstepSeeks") == []  # Initial play does not rewind.
 
+    if mode == STOP:
+        _seek_before_pause_input(editor, audio, "keydown", position)
     editor.press("x")
     expect(editor).to_have_value(original + "x")
     if mode == STOP:
@@ -154,6 +167,7 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
 
     play.focus()
     _set_position(audio, position)
+    _seek_before_pause_input(play, audio, "click", position)
     play.press("Space")
     expect(audio).to_have_js_property("paused", True)
     paused_at = audio.evaluate("audio => audio.currentTime")
