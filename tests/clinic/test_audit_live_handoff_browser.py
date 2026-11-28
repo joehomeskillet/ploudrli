@@ -270,10 +270,14 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert recording.transcription == corrected_text
 
         expect(field).to_have_value(corrected_text)
-        page.get_by_test_id('close').click()
+        page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
         expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()
         review.get_by_test_id('session-review-close').click()
+        expect(field).to_be_visible()
+        expect(field).not_to_be_editable()
+        page.get_by_test_id('close').click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
+        expect(review).to_have_count(0)
         expect(submit).to_be_enabled()
         _capture(page, 'rows', clips)
         detail = page.request.get(f'{scope}/detail').json()
