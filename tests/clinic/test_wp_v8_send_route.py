@@ -270,6 +270,23 @@ def _exercise():
         idle: workflow.TO_WRITE, asr: workflow.TO_CORRECT, running: workflow.PREP_ONLINE, silent: workflow.DRAFT,
     }
     with app.app_context():
+        bound = _draft(author, pool, recognition='done')
+        db.session.commit()
+        binding = {
+            'text_revision_id': revisions.current_revision(db.session.get(ClinicDictation, bound)).id,
+            'audio_revision_id': ClinicAudioRevision.query.filter_by(dictation_id=bound).one().id,
+            'document_version': 1,
+            'lease_generation': None,
+        }
+    body = {'expected_version': preview(bound).json['default_version'], 'live_revision': binding}
+    stale = post(bound, body=body)
+    assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
+    binding['document_version'] = 0
+    confirmed = post(bound, body=body)
+    assert confirmed.status_code == 200 and confirmed.json['status'] == workflow.TO_CORRECT, confirmed.json
+    assert confirmed.json['routing_target']['mode'] == 'all_eligible'
+
+    with app.app_context():
         mic_author = _user('mic-author')
         pools.add_author_member(pool, mic_author, actor_id=other)
         recipient_defaults.set_default(mic_author, 'staff_pool', actor_id=mic_author,
