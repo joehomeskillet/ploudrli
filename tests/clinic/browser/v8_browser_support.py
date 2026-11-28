@@ -228,9 +228,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
+    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -360,6 +358,32 @@ def horizontal_overflow(page) -> dict:
         "() => ({document: document.documentElement.scrollWidth > innerWidth + 1,"
         " body: document.body.scrollWidth > innerWidth + 1,"
         " scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth})")
+
+
+def save_rendered_dom(page, path: Path) -> None:
+    # Preserve the rendered styles when Hallmark opens the snapshot without the app server.
+    html = page.evaluate(r"""repo => {
+        const root = document.documentElement.cloneNode(true);
+        for (const node of root.querySelectorAll('script, link[rel=stylesheet], style, meta[name=csrf-token], input[name=csrf_token]')) node.remove();
+        for (const link of root.querySelectorAll('link[href^="/static/"]')) {
+            link.setAttribute('href', repo + link.getAttribute('href'));
+        }
+        const style = document.createElement('style');
+        style.textContent = Array.from(document.styleSheets).map(sheet => {
+            try {
+                const css = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n');
+                return css.replaceAll(/url\("([^"]+)"\)/g, (match, src) => {
+                    const url = new URL(src, sheet.href || document.baseURI);
+                    return url.origin === location.origin && url.pathname.startsWith('/static/')
+                        ? 'url("' + repo + url.pathname + '")' : match;
+                });
+            }
+            catch { return ''; }
+        }).join('\n');
+        root.querySelector('head').append(style);
+        return '<!doctype html>\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, path.parent))
+    path.write_text(html, encoding="utf-8")
 
 
 def write_result(stem: str, payload: dict) -> Path:
