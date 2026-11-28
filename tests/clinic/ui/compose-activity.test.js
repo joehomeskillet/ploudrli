@@ -106,6 +106,30 @@ describe('statistics query', () => {
         expect(params.get('time_basis')).toBe('completed');
     });
 
+    it('sends the selected report, processing basis and both role filters', () => {
+        const built = buildStatisticsQuery({ report: 'turnaround', timeBasis: 'processing', authorId: '4', typistId: '9' });
+        expect(Object.fromEntries(new URLSearchParams(built.query))).toEqual({
+            report: 'turnaround', time_basis: 'processing', author_user_id: '4', typist_user_id: '9',
+        });
+        expect(buildStatisticsQuery({ typistId: '2147483648' }).error).toMatch(/Benutzer-ID/);
+    });
+
+    it.each(['', 'deadlines', 'deletions', 'turnaround', 'app_usage'])('builds the %s report request with optional filters', async (report) => {
+        const client = fakeClient(() => ok({ ...AGGREGATE, report }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        expect(ActivityView.setup({ client, currentUser: { id: 7 }, vue: fakeVue() }).reports.map((option) => option.value)).toContain(report);
+        Object.assign(ctrl.state.form, { report, from: '2026-11-01', to: '2026-12-01', authorId: ' 4 ', typistId: '' });
+        await ctrl.load();
+        const [request] = client.request.mock.lastCall;
+        const [path, query] = request.split('?');
+        expect(path).toBe(STATISTICS_PATH);
+        expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+            time_basis: 'created', from: '2026-11-01', to: '2026-12-01', author_user_id: '4',
+            ...(report ? { report } : {}),
+        });
+        expect(new URLSearchParams(buildStatisticsQuery({ report, authorId: '', typistId: '9' }).query).get('typist_user_id')).toBe('9');
+    });
+
     it('refuses invalid input before any request', () => {
         expect(buildStatisticsQuery({ from: '2026-02-30' }).error).toMatch(/JJJJ-MM-TT/);
         expect(buildStatisticsQuery({ from: '2026-05-02', to: '2026-05-01' }).error).toMatch(/Enddatum/);
@@ -132,8 +156,51 @@ describe('statistics rendering from the real aggregate shape', () => {
         expect(row.known).toBe(0);
     });
 
+    it('loads the deletion report and displays unavailable rather than counts of other records', async () => {
+        const client = fakeClient(() => ok({
+            ...AGGREGATE, report: 'deletions', buckets: [], deleted_count: null, deletion_coverage: 'unavailable',
+        }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        ctrl.state.form.report = 'deletions';
+        await ctrl.load();
+        expect(client.request).toHaveBeenCalledWith(STATISTICS_PATH + '?time_basis=created&report=deletions');
+        expect(ctrl.state.status).toBe('ready');
+        expect(ctrl.state.view.deletionStatus).toBe('nicht verfügbar');
+        expect(ACTIVITY_TEMPLATE).toContain('Löschungen: {{ state.view.deletionStatus }}');
+    });
+
+    it('distinguishes zero missed deadlines, missing turnaround samples and partial usage coverage', () => {
+        const deadlines = buildStatisticsView({
+            ...AGGREGATE, report: 'deadlines', buckets: [{ ...AGGREGATE.buckets[0], missed_deadlines: 0, known_deadline_count: 2 }],
+        });
+        expect(deadlines.rows[0].metrics).toEqual(['0', '2']);
+        const turnaround = buildStatisticsView({
+            ...AGGREGATE, report: 'turnaround', buckets: [{ ...AGGREGATE.buckets[0], turnaround: {
+                processing: { sample_count: 2, median_seconds: 5.5, average_seconds: 5.5 },
+                acceptance: { sample_count: 0, median_seconds: null, average_seconds: null },
+                completion: { sample_count: 0, median_seconds: null, average_seconds: null },
+            } }],
+        });
+        expect(turnaround.rows[0].metrics.slice(0, 6)).toEqual(['2', '5.5', '5.5', '0', 'Nicht erhoben', 'Nicht erhoben']);
+        const usage = buildStatisticsView({ ...AGGREGATE, report: 'app_usage', app_usage: { coverage: 'partial', count: 0 } });
+        expect(usage.usage).toMatchObject({ label: 'Teilweise erhoben', count: null });
+    });
+
+    it('shows missing report metrics without inventing zeroes', () => {
+        const deadlines = buildStatisticsView({ ...AGGREGATE, report: 'deadlines', buckets: [
+            { ...AGGREGATE.buckets[0], missed_deadlines: 0, known_deadline_count: 0 },
+        ] });
+        expect(deadlines.metricLabels).toEqual(['Verpasste Fristen', 'Mit bekannter Frist']);
+        expect(deadlines.rows[0].metrics).toEqual(['Nicht erhoben', '0']);
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'app_usage' }).usage.label).toBe('Nicht erhoben');
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'app_usage', app_usage: { coverage: 'partial', count: 3 } }).usage)
+            .toMatchObject({ count: 3, label: 'Teilweise erhoben' });
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'deletions' }).deletionStatus).toBe('nicht verfügbar');
+    });
+
     it('rejects a malformed body', () => {
         expect(buildStatisticsView(null)).toBeNull();
+        expect(buildStatisticsView({ ...AGGREGATE, buckets: [null] })).toBeNull();
         expect(buildStatisticsView({ buckets: 'x', group_by: [], zone: 'Europe/Zurich' })).toBeNull();
     });
 
@@ -157,6 +224,13 @@ describe('statistics rendering from the real aggregate shape', () => {
         await ctrl.load();
         expect(ctrl.state.status).toBe('empty');
         expect(ctrl.state.view.rows).toEqual([]);
+    });
+
+    it('shows the empty state for the API’s ungrouped zero-count bucket', async () => {
+        const client = fakeClient(() => ok({ ...AGGREGATE, group_by: [], buckets: [{ count: 0 }] }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.load();
+        expect(ctrl.state.status).toBe('empty');
     });
 
     it('shows the 403 state and keeps no figures', async () => {
@@ -194,6 +268,35 @@ describe('statistics rendering from the real aggregate shape', () => {
         await ctrl.load();
         expect(ctrl.state.status).toBe('invalid');
         expect(client.request).not.toHaveBeenCalled();
+    });
+
+    it('clears a displayed report on filter changes and ignores old replies before resubmission', async () => {
+        let resolve;
+        const client = fakeClient();
+        client.request.mockResolvedValueOnce(ok(AGGREGATE)).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.load();
+        expect(ctrl.state.view).not.toBeNull();
+        Object.assign(ctrl.state.form, { report: 'turnaround', timeBasis: 'processing' });
+        ctrl.filtersChanged();
+        expect(ctrl.state.view).toBeNull();
+        const pending = ctrl.load();
+        ctrl.state.form.report = '';
+        ctrl.filtersChanged();
+        resolve(ok({ ...AGGREGATE, report: 'turnaround' }));
+        await pending;
+        expect(ctrl.state.form.timeBasis).toBe('created');
+        expect(ctrl.state.status).toBe('idle');
+        expect(ctrl.state.view).toBeNull();
+    });
+
+    it('does not render figures if a response belongs to a different report', async () => {
+        const client = fakeClient(() => ok(AGGREGATE));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        ctrl.state.form.report = 'deadlines';
+        await ctrl.load();
+        expect(ctrl.state.status).toBe('error');
+        expect(ctrl.state.view).toBeNull();
     });
 
     it('ignores a late answer after a newer request', async () => {
