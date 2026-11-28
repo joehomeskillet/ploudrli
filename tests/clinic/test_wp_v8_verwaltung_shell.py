@@ -68,7 +68,7 @@ def _wait_page(page, view):
 
 
 def _open_from_menu(page, view):
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.locator(f"a[data-clinic-admin-link={view}]").click()
 
 
@@ -158,7 +158,7 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     page, js_errors = _login(browser, base, ADMIN_EMAIL)  # no statistics grant: the real API answers 403
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-activity]').hidden", timeout=30000)
     assert page.locator("a[data-clinic-admin-link=clinic-admin-pools]").is_visible()
     page.goto(_canonical(base, PAGES["clinic-admin-activity"][0]))
@@ -178,7 +178,7 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
     page.route("**/admin/users*", lambda route: route.fulfill(status=403, content_type="application/json", body="{}"))
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.locator("a[data-clinic-admin-link=clinic-admin-pools]").wait_for(state="visible", timeout=30000)
     page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-users]').hidden", timeout=30000)
     assert page.locator("a[data-clinic-admin-link=clinic-admin-authors]").is_hidden()
@@ -201,7 +201,7 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
     assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator("a[data-clinic-admin-link]").count() == 0
     assert not js_errors, js_errors
 
