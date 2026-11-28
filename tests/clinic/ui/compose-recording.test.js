@@ -55,28 +55,28 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
+    const fetchPreflight = async () => ({ ok: true, json: async () => ({
+        routable: true, staff_service_names: ['Süd'],
+    }) });
     for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
         const privateRecorder = recorder(async () => ({ dictation_id: 'private' }));
         privateRecorder.canUseLocalFiles = () => true;
         const { c, rec, onOpen } = make({
             recorder: privateRecorder,
-            options: { oneButton: true, preflightOnMount: true, client: { request },
-                fetchPreflight: async () => ({ ok: true, json: async () => ({
-                    routable: true, staff_service_names: ['Nord'],
-                }) }),
-            },
+            options: { oneButton: true, preflightOnMount: true, fetchPreflight, client: { request } },
         });
         await c.checkRouting();
         expect(c.model().recordingType).toBeNull();
         expect(c.start().code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
+        await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
-        expect(c.model().plannedDestination).toBe('');
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition,
+            plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recordingType: kind, useSpeechRecognition: requiresRecognition,
