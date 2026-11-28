@@ -531,6 +531,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ? state.origin : 'clinic-recordings';
             // Set when the correction is left towards another view (tab, menu link, browser back).
             let clinicPendingView = null;
+            const shouldReviewOnClose = () => clinicOrigin.value === 'clinic-live' && clinicPendingView === null;
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || currentView.value in CLINIC_DICTATION_HASH ? clinicOrigin.value : currentView.value));
             // The correction view gets the user's permissions from the server.
             // Worklist double-click: author → case details, typist → player or correction.
@@ -5561,7 +5562,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicUser: clinicWorklist ? clinicWorklist.user : null,
                 clinicStartSelection: clinicWorklist?.startSelection || null,
                 clinicCorrectionId, clinicOpenMode, clinicCorrectionRow, clinicListMount, clinicCorrectionMount, clinicViewMount, clinicOrigin, clinicActiveTab, goClinicView,
-                openClinicDictation, closeClinicCorrection,
+                openClinicDictation, closeClinicCorrection, shouldReviewOnClose,
                 requestClinicCorrectionClose, clinicAudioContextFactory,
                 // V8 dictation views (v8-70)
                 clinicDictationId, clinicDictationViewActive, clinicDictationLinks: CLINIC_DICTATION_LINKS,
