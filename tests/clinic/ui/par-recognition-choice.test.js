@@ -27,9 +27,13 @@ describe('P04 speech recognition choice', () => {
         const { c, uploadFile, client } = compose();
         uploadFile.mockRejectedValueOnce(new Error('offline'));
         client.request
-            .mockResolvedValueOnce({ outcome: 'ok', data: { ...receipt, etag: '"v1"' } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                ...receipt, etag: '"v1"', default_version: 3, default_label: 'Schreibdienst', options: [],
+            } })
             .mockRejectedValueOnce(new Error('response lost'))
-            .mockResolvedValueOnce({ outcome: 'ok', data: { ...receipt, status: 'zu_schreiben' } });
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                ...receipt, status: 'zu_schreiben', routing_target: { label: 'Schreibdienst' },
+            } });
 
         expect(c.model().useSpeechRecognition).toBe(true);
         await c.start('bericht');
@@ -38,16 +42,21 @@ describe('P04 speech recognition choice', () => {
         expect((await c.sendRecording()).code).toBe('no_receipt');
         expect(c.model().useSpeechRecognition).toBe(false);
         expect(c.toggleSpeechRecognition().ok).toBe(false);
-        expect((await c.sendRecording()).code).toBe('unconfirmed');
-        expect(c.model().useSpeechRecognition).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
+        expect(client.request).not.toHaveBeenCalled();
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect((await c.submit()).code).toBe('unconfirmed');
+        expect(c.model().useSpeechRecognition).toBe(false);
+        expect((await c.submit()).ok).toBe(true);
 
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
-        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String) });
-        expect(uploadFile.mock.calls[1][2]).toEqual(firstOptions);
+        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+            id: expect.any(String), retry: false });
+        expect(firstOptions.id).toBe(firstOptions.clientUploadId);
+        expect(uploadFile.mock.calls[1][2]).toEqual({ ...firstOptions, retry: true });
         expect(client.request).toHaveBeenNthCalledWith(2, '/dictations/synthetic-draft/send', {
-            method: 'POST', body: {}, ifMatch: '"v1"', idempotencyKey: expect.any(String),
+            method: 'POST', body: { expected_version: 3 }, ifMatch: '"v1"', idempotencyKey: expect.any(String),
         });
         expect(client.request.mock.calls[2]).toEqual(client.request.mock.calls[1]);
         expect(c.another().ok).toBe(true);
@@ -58,6 +67,7 @@ describe('P04 speech recognition choice', () => {
         const { c, uploadFile } = compose();
         uploadFile.mockRejectedValueOnce(new Error('offline'));
         expect(c.setMode('file').ok).toBe(true);
+        expect(c.selectFileType('bericht').ok).toBe(true);
         expect(c.toggleSpeechRecognition().ok).toBe(true);
         expect(c.selectFile(audio).ok).toBe(true);
         expect((await c.sendFile()).code).toBe('no_receipt');
@@ -67,14 +77,15 @@ describe('P04 speech recognition choice', () => {
         expect(c.toggleSpeechRecognition().ok).toBe(false);
 
         expect(c.another().ok).toBe(true);
+        expect(c.selectFileType('bericht').ok).toBe(true);
         expect(c.selectFile(audio).ok).toBe(true);
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile).toHaveBeenNthCalledWith(1, audio, undefined, {
-            useSpeechRecognition: false, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[1]).toEqual(uploadFile.mock.calls[0]);
         expect(uploadFile).toHaveBeenNthCalledWith(3, audio, undefined, {
-            useSpeechRecognition: true, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[2][2].clientUploadId).not.toBe(uploadFile.mock.calls[0][2].clientUploadId);
     });

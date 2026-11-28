@@ -94,12 +94,14 @@ def show_recording(page, base, *, recorder_only=False):
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
     expect(view.get_by_test_id("author")).to_have_count(0)
-    upload = view.get_by_role("link", name="oder Datei hochladen", exact=True)
-    if recorder_only:
-        expect(upload).to_be_hidden()
+    file_link = view.get_by_role("link", name="oder Datei hochladen", exact=True)
+    if recorder_only or page.evaluate("matchMedia('(width < 768px), (pointer: coarse)').matches"):
+        expect(file_link).to_have_count(0)
     else:
-        expect(upload).to_be_visible()
+        expect(file_link).to_be_visible()
     expect(view.get_by_test_id("rec-start")).to_be_visible()
+    for kind in ("sitzung", "patientengespraech", "notiz"):
+        expect(view.get_by_test_id(f"rec-start-{kind}")).to_be_visible()
 
 
 def show_live(page, base):
