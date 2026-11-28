@@ -15,6 +15,7 @@ from uuid import uuid4
 from src.app import app, db
 from src.clinic import identity, pools, release, revisions
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal
+from tests.clinic.clinic_support import browser_session
 from src.init_db import initialize_database
 from src.models import Recording, User
 
@@ -30,7 +31,8 @@ def account(name, admin=False):
 def client_for(user_id):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(_user_id=str(user_id), _fresh=True, clinic_provider='local', clinic_security_version=0)
+        session.update(browser_session(user_id))
+        session['_fresh'] = True
     return client
 
 

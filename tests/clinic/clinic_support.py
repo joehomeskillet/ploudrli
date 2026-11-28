@@ -2,17 +2,33 @@
 
 import json
 
-from src.app import app
-from src.models import SystemSetting
+from src.app import app, db
+from src.clinic.config import clinic_mode_enabled
+from src.clinic.identity import ClinicAccountPolicy
+from src.models import SystemSetting, User
 
 SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
+
+
+def browser_session(user_id):
+    """Seed the authenticated session for a synthetic user in a route test."""
+    with app.app_context():
+        state = {'_user_id': db.session.get(User, user_id).get_id(), '_fresh': True}
+        if clinic_mode_enabled():
+            policy = db.session.get(ClinicAccountPolicy, user_id)
+            if policy is None:
+                policy = ClinicAccountPolicy(user_id=user_id, status='active', login_policy='local_only')
+                db.session.add(policy)
+                db.session.commit()
+            state.update(clinic_provider='local', clinic_security_version=policy.security_version)
+    return state
 
 
 def login(user_id):
     """A test client with a browser session of the user."""
     client = app.test_client()
     with client.session_transaction() as sess:
-        sess['_user_id'] = str(user_id)
+        sess.update(browser_session(user_id))
     return client
 
 

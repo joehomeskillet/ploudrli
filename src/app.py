@@ -1030,6 +1030,8 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
+    if _clinic_mode_enabled() and '_user_id' in session:
+        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1047,7 +1049,8 @@ def handle_unauthorized():
 
     A request is API-shaped when it targets an /api/ path or presented an
     API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
+    also receive a 401 on form endpoints.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1055,7 +1058,7 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token:
+    if request.path.startswith('/api/') or presented_token or (_clinic_mode_enabled() and _clinic_errors.wants_json()):
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'

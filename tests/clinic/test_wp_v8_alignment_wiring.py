@@ -33,6 +33,7 @@ from flask_wtf.csrf import generate_csrf
 from src.app import app, db
 from src.clinic import identity, lease, pools, workflow
 from src.clinic import alignment as al
+from tests.clinic.clinic_support import browser_session
 from src.clinic import alignment_tokens as at
 from src.clinic.audio_revisions import init_audio_revision
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
@@ -100,7 +101,9 @@ with app.app_context():
         token = generate_csrf()
         raw = session["csrf_token"]
     with client.session_transaction() as s:
-        s["_user_id"] = str(ids["typist"]); s["_fresh"] = True; s["csrf_token"] = raw
+        s.update(browser_session(ids["typist"]))
+        s["_fresh"] = True
+        s["csrf_token"] = raw
     base = "/api/clinic/v1/dictations/" + ids["dictation"]
 
     def hdr():

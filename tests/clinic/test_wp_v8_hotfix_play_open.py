@@ -54,6 +54,7 @@ from pathlib import Path
 from src.app import app, db
 from src.clinic.audio_revisions import current_audio_revision
 from src.clinic.models import ClinicAudioRevision, ClinicDictation
+from tests.clinic.clinic_support import browser_session
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
 from src.init_db import initialize_database
 from src.models import User
@@ -72,7 +73,7 @@ with app.app_context():
 
 client = app.test_client()
 with client.session_transaction() as session:
-    session['_user_id'] = str(uid)
+    session.update(browser_session(uid))
     session['_fresh'] = True
 headers = {'X-CSRF-Token': client.get('/api/csrf-token').json['csrf_token']}
 for _ in range(2):
