@@ -189,18 +189,25 @@ describe('dictation files', () => {
             ['POST ' + importPath]: () => pendingImport,
             ['POST ' + confirmPath]: ok({ id: 'm1', text_revision_id: 'r1', confirmed: true }),
         }));
-        const c = await openForEdit(client, { confirm: () => true });
+        const onSessionEnd = vi.fn();
+        const c = await openForEdit(client, { confirm: () => true, onSessionEnd });
         const opening = c.openSession({ name: 'test.txt' });
         try {
             await vi.waitFor(() => expect(count(client, 'POST', importPath)).toBe(1));
             expect(c.setText('Änderung während des Ladens')).toBe(false);
             expect(await c.close()).toBe(false);
+            expect(await c.leaseRun.release()).toBe(false);
+            expect(count(client, 'POST', '/leases/release')).toBe(0);
+            expect(onSessionEnd).not.toHaveBeenCalled();
             expect(await c.confirmReview('m1')).toMatchObject({ ok: false, code: 'readOnly' });
             expect(count(client, 'POST', confirmPath)).toBe(0);
 
             finishImport(fail('validation', 400, ''));
             expect(await opening).toBe(false);
             expect(await c.confirmReview('m1')).toEqual({ ok: true });
+            expect(await c.leaseRun.release()).toBe(true);
+            expect(count(client, 'POST', '/leases/release')).toBe(1);
+            expect(onSessionEnd.mock.calls).toEqual([[false]]);
         } finally {
             finishImport(fail('validation', 400, ''));
             c.dispose();
