@@ -26,7 +26,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import policy, pool_policy, presets
-from src.clinic.app_wiring import choose_author_pool
+from src.clinic.app_wiring import active_author_pool, choose_author_pool
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.workflow import ClinicWorkflowDictation
@@ -186,12 +186,10 @@ def _can_read_template(actor_id: int, row: presets.ClinicTemplate) -> bool:
     user = db.session.get(User, actor_id)
     if user is None or not user.is_active:
         return False
-    if user.is_admin:
-        return True
-    if row.scope == "system":
-        return True
     if row.scope == "user":
         return row.scope_id == str(actor_id)
+    if user.is_admin or row.scope == "system":
+        return True
     if row.scope == "pool":
         allowed_pools = {str(p) for p in pool_policy.author_pool_ids(actor_id)}
         return str(row.scope_id) in allowed_pools
@@ -233,7 +231,11 @@ def _authorized_dictation_scope(actor_id: int, dictation_id: str) -> tuple[int, 
         ))
     if not pool_policy.decide(subject, "view", row).allowed:
         raise TemplateError("not_found", 404)
-    return row.author_user_id, row.pool_id
+    pool_id = row.pool_id
+    if row.author_user_id == actor_id and pool_id is not None:
+        if not any(pool.id == pool_id for pool in active_author_pool(actor_id).pools):
+            pool_id = None
+    return row.author_user_id, pool_id
 
 
 def _belongs_to_dictation_author(
@@ -262,11 +264,27 @@ def templates_for_dictation(actor_id: int, dictation_id: str) -> list[presets.Cl
     )
 
 
+def _can_read_resource_template(
+    actor_id: int, row: presets.ClinicTemplate, *, management: bool = False,
+) -> bool:
+    if row.scope == "pool":
+        if management:
+            if row.scope_id not in pool_policy.author_pool_ids(actor_id):
+                return False
+        elif row.scope_id != choose_author_pool(actor_id):
+            return False
+    return _can_read_template(actor_id, row)
+
+
+def _management_requested() -> bool:
+    return request.args.get("scope") == "management"
+
+
 def _can_read_requested(actor_id: int, row: presets.ClinicTemplate) -> bool:
-    """Own-scope read, or the author's template while the caller holds that case."""
+    """Effective or management read, or a template for the authorized case."""
     dictation_id = _requested_dictation_id()
     if dictation_id is None:
-        return _can_read_template(actor_id, row)
+        return _can_read_resource_template(actor_id, row, management=_management_requested())
     try:
         author_id, pool_id = _authorized_dictation_scope(actor_id, dictation_id)
     except TemplateError:
@@ -281,13 +299,14 @@ def assign_template(
     *,
     actor_id: int,
     session=None,
+    management: bool = False,
 ) -> presets.ClinicTemplate:
     """Assign an existing server template to another authorized scope (pool or user)."""
     s = session or db.session
     source = s.get(presets.ClinicTemplate, str(template_id))
     if source is None or not source.is_active:
         raise TemplateError("unknown_template", 404)
-    if not _can_read_template(actor_id, source):
+    if not _can_read_resource_template(actor_id, source, management=management):
         raise TemplateError("unknown_template", 404)
 
     target_sid = _check_scope_permission(actor_id, target_scope, str(target_scope_id) if target_scope_id else None)
@@ -382,7 +401,7 @@ def list_templates():
     try:
         dictation_id = _requested_dictation_id()
         if dictation_id is None:
-            rows = visible_templates(current_user.id, management=request.args.get("scope") == "management")
+            rows = visible_templates(current_user.id, management=_management_requested())
         else:
             rows = templates_for_dictation(current_user.id, dictation_id)
     except TemplateError as err:
@@ -569,6 +588,7 @@ def assign_template_route(template_id: uuid.UUID):
             target_scope_id=scope_obj.get("scope_id"),
             actor_id=current_user.id,
             session=db.session,
+            management=_management_requested(),
         )
         db.session.commit()
     except TemplateError as err:
@@ -589,10 +609,8 @@ def delete_template(template_id: uuid.UUID):
         return _problem("not_found", 404)
 
     # Permission check for deactivation
-    if not _can_read_template(current_user.id, row):
+    if not _can_read_resource_template(current_user.id, row, management=_management_requested()):
         return _problem("not_found", 404)
-    if row.scope == "user" and row.scope_id != str(current_user.id):
-        return _problem("unauthorized", 403)
     if row.scope == "system":
         user = db.session.get(User, current_user.id)
         if not (user and getattr(user, "is_admin", False)):

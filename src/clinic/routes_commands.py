@@ -89,6 +89,13 @@ def _resolve_actor_pools(actor_id: int, requested_pools: list[str] | None = None
         raise
 
 
+def _active_command_pools(actor_id: int, requested_pools: list[str] | None) -> list[str]:
+    active_pools = _resolve_actor_pools(actor_id)
+    if requested_pools:
+        return [pool_id for pool_id in active_pools if pool_id in requested_pools]
+    return active_pools
+
+
 @commands_blueprint.route("/resources/commands", methods=["GET"])
 @commands_blueprint.route("/api/clinic/v1/resources/commands", methods=["GET"])
 def list_commands():
@@ -96,10 +103,10 @@ def list_commands():
     if actor_id is None:
         return _problem("UNAUTHORIZED")
 
-    pool_ids = _resolve_actor_pools(actor_id, request.args.getlist("pool_id") or None)
+    pool_ids = _active_command_pools(actor_id, request.args.getlist("pool_id"))
     etag = catalog_version(actor_id, pool_ids)
     if request.headers.get("If-None-Match") == etag:
-        return "", 304
+        return "", 304, {"Cache-Control": "no-store"}
 
     commands = vocabulary.get_effective_voice_commands(actor_id, pool_ids)
     limit = min(max(int(request.args.get("limit", 50)), 1), 100)
@@ -109,6 +116,7 @@ def list_commands():
     ]
     resp = jsonify({"revision": 1, "next_cursor": None, "items": items})
     resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -208,10 +216,11 @@ def execute_command_endpoint():
         return _problem("INVALID_PAYLOAD")
 
     requested_pools = data.get("pool_ids")
-    if requested_pools is not None and (not isinstance(requested_pools, list)
-                                        or not all(isinstance(item, str) for item in requested_pools)):
+    if requested_pools is not None and (
+        not isinstance(requested_pools, list) or not all(isinstance(pid, str) for pid in requested_pools)
+    ):
         return _problem("INVALID_PAYLOAD")
-    pool_ids = _resolve_actor_pools(actor_id, requested_pools)
+    pool_ids = _active_command_pools(actor_id, requested_pools)
     subject = policy.build_subject(actor_id)
     recording = policy.build_facts(recording_id, data.get("owner_id", actor_id))
 
