@@ -3,10 +3,10 @@
  * grouping, row formatting and the in-memory return state.
  *
  * Data comes from GET /api/clinic/v1/recordings (contract of package v8-01).
- * The server sorts by recording time descending; this module keeps that order,
- * groups consecutive rows by the Zurich day the server supplies and never
- * re-sorts. Search reads only fields in the list contract, including the
- * visible title. Nothing is written to browser storage or to URLs; filter,
+ * The server puts the viewer's pending sends first, then sorts by recording
+ * time descending. This module keeps that order and groups the remaining rows
+ * by the Zurich day the server supplies. Search reads only fields in the list contract,
+ * including the visible title. Nothing is written to browser storage or to URLs; filter,
  * loaded pages and scroll offset live in a memory object handed in by the
  * page (or the module default) so they survive a re-mount.
  */
@@ -27,6 +27,9 @@ export const TEXT = Object.freeze({
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
     searchPlaceholder: 'Titel, Name, Gruppe, ID',
+    pending: 'Noch nicht beim Schreibdienst',
+    pendingSaved: 'Diese Aufnahmen sind gespeichert.',
+    checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     periodAny: 'Gesamter Zeitraum',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
@@ -46,34 +49,34 @@ export const TEXT = Object.freeze({
     loadMore: 'Mehr laden',
     loadingMore: 'Lädt weitere Aufnahmen …',
     refresh: 'Aktualisieren',
-    retry: 'Erneut versuchen',
+    retry: 'Erneut laden',
     empty: 'Noch keine Aufnahmen',
     noMatch: 'Keine passenden Aufnahmen',
     failed: 'Die Aufnahmen konnten nicht geladen werden.',
-    stale: 'Die angezeigten Daten sind möglicherweise veraltet.',
+    stale: 'Hier sehen Sie den zuletzt geladenen Stand.',
     denied: 'Keine Berechtigung für diese Ansicht.',
     open: 'Öffnen',
     time: 'Aufnahmezeit',
     author: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Schreibdienst',
     lease: 'Übernahme',
     status: 'Status',
     duration: 'Dauer',
-    caseId: 'Fall-ID',
-    noPool: 'Kein Pool zugewiesen',
+    caseId: 'Fallnummer',
+    noPool: 'Kein Schreibdienst zugeordnet',
     noAuthor: 'Unbekannt',
     none: '–',
     apply: 'Filter anwenden',
     reset: 'Zurücksetzen',
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
-    roleFilters: 'Gruppe und Diktierende',
+    roleFilters: 'Schreibdienst und Diktierende',
     filtersShow: 'Filter anzeigen',
     filtersHide: 'Filter ausblenden',
     authorId: 'Diktiert von',
-    poolId: 'Gruppe',
+    poolId: 'Schreibdienst',
     authorAny: 'Alle Diktierenden',
-    poolAny: 'Alle Gruppen',
+    poolAny: 'Alle Schreibdienste',
     statusAny: 'Alle Status',
     range: 'Zeitraum',
     activeFilters: 'Aktive Filter',
@@ -192,6 +195,7 @@ function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
     const act = (step) => ({ label: 'Sie sind dran: ' + step, needsAction: true });
+    if (item.recording_type && item.recording_type !== 'bericht') return wait('Privat gespeichert');
     const writer = (step) => {
         if (item.lease_holder) {
             return mine(item.lease_holder) ? act(step) : wait('In Bearbeitung durch ' + (nameOf(item.lease_holder) || 'eine andere Person'));
@@ -241,13 +245,23 @@ export function toViewRow(item, userId) {
     const fallback = source !== 'recorded';
     const pools = (Array.isArray(item.staff_pools) ? item.staff_pools : []).map((p) => p && p.name).filter(Boolean);
     const badge = statusBadge(item.workflow_status);
-    const next = nextStep(item, pools, userId);
+    const own = userId != null && String(item.dictated_by?.id) === String(userId);
+    const sendAttention = own && ['unsent', 'unconfirmed'].includes(item.send_attention) ? item.send_attention : null;
+    const next = sendAttention === 'unconfirmed'
+        ? { label: TEXT.checkReceipt, needsAction: true }
+        : nextStep(item, pools, userId);
     const processingState = String(item.processing_status || '').toUpperCase();
     const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
     else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
+    const processingDetail = !preparing && item.text_created !== true ? ({
+        QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
+        PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
+        FAILED: 'Transkription fehlgeschlagen',
+    })[processingState] : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
@@ -277,7 +291,9 @@ export function toViewRow(item, userId) {
         statusStyle: badge.style,
         nextStep: next.label,
         needsAction: next.needsAction,
+        sendAttention,
         processing,
+        processingDetail,
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),
         caseDisplay: item.case_display || '',
@@ -337,9 +353,10 @@ export function optionList(map, selected) {
 }
 
 /** Query path for one page; empty filters are left out. */
-export function buildPath(filters, cursor, limit) {
+export function buildPath(filters, cursor, limit, pendingFirst = false) {
     const params = new URLSearchParams();
     params.set('limit', String(limit || RECORDINGS_PAGE_SIZE));
+    if (pendingFirst) params.set('pending_first', '1');
     if (cursor) params.set('cursor', cursor);
     for (const key of FILTER_KEYS) {
         const value = filters && filters[key] != null ? String(filters[key]).trim() : '';
@@ -387,11 +404,14 @@ export function createRecordingsController(options) {
     const reactive = (V && V.reactive) || ((o) => o);
     const memory = options.memory || defaultMemory;
     const pageSize = options.pageSize || RECORDINGS_PAGE_SIZE;
+    const accountId = user.id == null ? null : String(user.id);
+    const pendingFirst = options.pendingFirst === true && Boolean(accountId);
 
     const state = reactive({
         rows: [], nextCursor: null, loaded: false, loading: false, loadingMore: false,
         error: null, denied: false, stale: false, startNotice: '',
         filters: { ...emptyFilters() }, draft: { ...emptyFilters() }, query: '',
+        pendingCount: 0, unsentCount: 0,
     });
     const registry = { authors: new Map(), pools: new Map() };
     const optionState = reactive({ authors: [], pools: [] });
@@ -421,7 +441,8 @@ export function createRecordingsController(options) {
         picker.period = PERIODS.some((p) => p.key === key) ? key : 'all';
         if (picker.period !== 'custom') Object.assign(state.draft, periodRange(picker.period));
     }
-    const visibleRows = () => (String(state.query || '').trim() ? state.rows.filter((r) => matchesQuery(r, state.query)) : state.rows);
+    const visibleRows = () => (String(state.query || '').trim()
+        ? state.rows.filter((r) => r.sendAttention || matchesQuery(r, state.query)) : state.rows);
     let scrollTop = 0;
     let sequence = 0;
     let loadedRevision = client.dictationChanges;
@@ -439,12 +460,14 @@ export function createRecordingsController(options) {
             rows: state.rows.slice(), nextCursor: state.nextCursor, loadedRevision, loadedPages,
             filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, period: picker.period, scrollTop,
             options: { authors: [...registry.authors], pools: [...registry.pools] },
+            accountId, pendingCount: state.pendingCount, unsentCount: state.unsentCount,
+            denied: state.denied, error: state.error,
         };
     }
 
     function fail(res) {
         if (res && res.outcome === 'permission') {
-            Object.assign(state, { denied: true, rows: [], nextCursor: null, error: null });
+            Object.assign(state, { denied: true, rows: [], nextCursor: null, error: null, pendingCount: 0, unsentCount: 0 });
         } else {
             state.error = (res && res.message) || TEXT.failed;
             state.stale = state.rows.length > 0;
@@ -453,9 +476,22 @@ export function createRecordingsController(options) {
 
     async function fetchPage(cursor) {
         const mine = ++sequence;
-        const res = await client.request(buildPath(state.filters, cursor, pageSize), { method: 'GET' });
+        const res = await client.request(buildPath(state.filters, cursor, pageSize, pendingFirst),
+            { method: 'GET', timeoutMs: 12000 });
         if (disposed || mine !== sequence) return null; // superseded by a newer request
         return res;
+    }
+
+    const sendCounts = (data) => ({ pendingCount: data.pending_count || 0, unsentCount: data.unsent_count || 0 });
+
+    function pendingLabel() {
+        const { pendingCount: count, unsentCount, loading, error, denied } = state;
+        if (!count || loading || error || denied) return '';
+        if (count === unsentCount) return count === 1 ? 'Sie haben 1 Diktat, das noch nicht gesendet ist.'
+            : 'Sie haben ' + count + ' Diktate, die noch nicht gesendet sind.';
+        if (!unsentCount) return 'Für ' + count + (count === 1 ? ' Diktat fehlt' : ' Diktate fehlt')
+            + ' noch die Bestätigung vom Schreibdienst.';
+        return count + ' Diktate warten auf Versand oder Bestätigung.';
     }
 
     /** Loads the first page for the applied filters; replaces rows and cursor. */
@@ -475,7 +511,7 @@ export function createRecordingsController(options) {
             loadedPages = 1;
             state.rows = mergePage([], Array.isArray(data.items) ? data.items : [], user.id);
             state.nextCursor = data.next_cursor || null;
-            state.stale = false;
+            Object.assign(state, sendCounts(data), { stale: false });
         } else fail(res);
         scrollTop = 0;
         persist();
@@ -528,6 +564,7 @@ export function createRecordingsController(options) {
         let rows = [];
         let cursor = null;
         let response;
+        let counts;
         let pages = 0;
         do {
             response = await fetchPage(cursor);
@@ -540,6 +577,7 @@ export function createRecordingsController(options) {
                 return response;
             }
             const data = response.data || {};
+            if (pages === 0) counts = sendCounts(data);
             const items = Array.isArray(data.items) ? data.items : [];
             collectOptions(registry, items);
             rows = mergePage(rows, items, user.id);
@@ -547,7 +585,7 @@ export function createRecordingsController(options) {
             pages += 1;
         } while (cursor && pages < loadedPages);
         refreshOptions();
-        Object.assign(state, { rows, nextCursor: cursor, loading: false, denied: false, stale: false, error: null });
+        Object.assign(state, counts, { rows, nextCursor: cursor, loading: false, denied: false, stale: false, error: null });
         loadedRevision = revision;
         loadedPages = pages;
         persist();
@@ -558,10 +596,11 @@ export function createRecordingsController(options) {
     async function start() {
         if (disposed) return null;
         const snap = memory.snapshot;
-        if (snap) {
+        if (snap?.accountId === accountId && !snap.denied && !snap.error) {
             Object.assign(state, {
                 rows: snap.rows.slice(), nextCursor: snap.nextCursor, loaded: true,
                 filters: { ...snap.filters }, draft: { ...snap.draft }, query: snap.query || '',
+                pendingCount: snap.pendingCount, unsentCount: snap.unsentCount,
             });
             scrollTop = snap.scrollTop || 0;
             if (snap.options) {
@@ -592,7 +631,7 @@ export function createRecordingsController(options) {
 
     function setScroll(value) {
         scrollTop = Number.isFinite(value) && value > 0 ? value : 0;
-        if (memory.snapshot) memory.snapshot.scrollTop = scrollTop;
+        if (memory.snapshot?.accountId === accountId) memory.snapshot.scrollTop = scrollTop;
     }
 
     /** Reports the row to the page with the same payload the worklist uses. */
@@ -603,6 +642,13 @@ export function createRecordingsController(options) {
             options.onOpen({ dictationId: row.dictationId, mode: getOpenMode({ status: row.workflowStatus }, user.role) });
         }
         return true;
+    }
+
+    function groups() {
+        const rows = visibleRows();
+        const pending = rows.filter((r) => r.sendAttention);
+        const days = groupByDay(rows.filter((r) => !r.sendAttention));
+        return pending.length ? [{ key: 'pending', pending: true, title: TEXT.pending, rows: pending }, ...days] : days;
     }
 
     function dispose() {
@@ -625,10 +671,10 @@ export function createRecordingsController(options) {
         hasQuery: () => String(state.query || '').trim() !== '',
         /** A search is active while more pages exist: the search only covers the loaded rows. */
         searchPartial: () => String(state.query || '').trim() !== '' && Boolean(state.nextCursor),
-        scrollTop: () => scrollTop, hasFilters, groups: () => groupByDay(visibleRows()),
+        scrollTop: () => scrollTop, hasFilters, groups, pendingLabel,
         text: TEXT, statusOptions: ACTIVE_STATUS_LABELS,
         errorStyle: (() => {
-            const s = surfaceFor('error');
+            const s = surfaceFor('normal');
             return { background: s.background, color: s.color, border: '1px solid ' + s.border };
         })(),
     };
