@@ -126,6 +126,14 @@ def _exercise() -> None:
     assert version_a != version_b
     assert_template_denied('A')
     assert_template_denied('beta')
+    management = {'scope': 'management'}
+    assert_templates(client, 'A', 'B', 'alpha', 'system', query=management)
+    template_a = f'{TEMPLATES}/{templates["A"]}'
+    managed_metadata = client.get(template_a, query_string=management)
+    assert managed_metadata.status_code == 200
+    assert managed_metadata.json['scope_id'] == a
+    managed_content = client.get(f'{template_a}/content', query_string=management)
+    assert (managed_content.status_code, managed_content.data) == (200, b'A')
     template_b = f'{TEMPLATES}/{templates["B"]}'
     metadata = client.get(template_b)
     assert metadata.status_code == 200
@@ -177,6 +185,12 @@ def _exercise() -> None:
     assert_templates(client, 'A', 'alpha', 'system')
     assert catalog(client, 'A', 'A-only', 'alpha') == version_a
     assert_template_denied('B')
+
+    assert_templates(client, 'A', 'alpha', 'system', query=management)
+    assert_template_denied('B', management)
+    assert client.post(f'{template_b}/assign', headers=headers, query_string=management,
+                       json={'scope': {'scope': 'user'}}).status_code == 404
+    assert client.delete(template_b, headers=headers, query_string=management).status_code == 404
 
 
 if __name__ == '__main__':
