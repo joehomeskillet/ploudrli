@@ -77,7 +77,7 @@ export const TEXT = Object.freeze({
     recordFailed: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
     recordRetry: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Sie können es erneut versuchen.',
     recordRetained: 'Die Aufnahme liegt verschlüsselt unter „Offline und Wiederherstellung“. Der Server hat den Entwurf nicht bestätigt.',
-    takeNotConfirmed: 'Senden fehlgeschlagen. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
+    takeNotConfirmed: 'Senden fehlgeschlagen. Die Aufnahme ist weiterhin in diesem Browser verfügbar. Sie wird nicht lokal gespeichert und geht beim Schliessen dieses Tabs verloren.',
     takeSendFailed: 'Aufnahme gespeichert. Senden hat nicht geklappt.',
     retryPending: 'Sie müssen nichts tun – es wird automatisch erneut gesendet.',
     fileFailed: 'Hochladen fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Audiodatei wird nicht lokal gespeichert.',
@@ -1287,7 +1287,7 @@ export const RECORDING_TEMPLATE = `
           <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
           <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.privateTake" @click="c.sendRecording()">
-            {{ m.recordActionLabel }}
+            {{ recorderOnly && m.isPrivate && m.phase === 'review' ? 'Aufnahme speichern' : m.recordActionLabel }}
           </button>
           <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
                   data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>
@@ -1362,7 +1362,7 @@ export const RECORDING_TEMPLATE = `
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <p v-if="m.showStatusBySend" role="alert" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ status }}</p>
-        <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
+        <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ recorderOnly ? 'Aufnahme gespeichert.' : c.text.privateSaved }}</p>
         <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
         <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>

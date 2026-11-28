@@ -121,7 +121,10 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
-        listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings"
+                                  and parse_qs(urlparse(res.url).query).get("status") == [first["workflow_status"]]) as status:
+            listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        assert status.value.ok
         expect(period).to_have_value("custom")
         pool = first["staff_pools"][0]
         author = first["dictated_by"]

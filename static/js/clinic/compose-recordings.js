@@ -169,16 +169,9 @@ export const RecordingsView = {
       <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
       <span role="status" class="count-pill" data-testid="total-count">{{ c.state.loaded && !c.state.loading && !c.state.error && !c.state.denied ? c.countLabel() : '' }}</span>
     </div>
-    <div class="page-actions">
-      <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
-              aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
-              @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
-              :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
-      <a href="/#/neu" data-testid="start-recording" class="button primary">
-        <i class="fa-solid fa-microphone" aria-hidden="true"></i>{{ t.startRecording }}
-      </a>
-    </div>
+    <a href="/#/neu" data-testid="start-recording" class="button primary">
+      <i class="fa-solid fa-microphone" aria-hidden="true"></i>{{ t.startRecording }}
+    </a>
   </div>
   <p v-if="c.state.startNotice" class="break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice }}</p>
   <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"

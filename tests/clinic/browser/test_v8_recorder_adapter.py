@@ -162,23 +162,13 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         context.close()
 
 
-def test_only_attested_managed_browser_retains_take_when_network_drops(tmp_path):
+def test_only_attested_managed_browser_retains_take_when_network_drops(tmp_path, browser):
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
-    with support.serve_app(tmp_path, source) as base, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE') or None,
-            args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
-        )
-        try:
-            session = support.login(browser, base, support.ROLES['author'])
-            for managed in (False, True):
-                context = browser.new_context(storage_state=session, service_workers='block')
-                try:
-                    _check_offline_take(context, base, managed)
-                finally:
-                    context.close()
-        finally:
-            browser.close()
+    with support.serve_app(tmp_path, source) as base:
+        session = support.login(browser, base, support.ROLES['author'])
+        for managed in (False, True):
+            with browser.new_context(storage_state=session, service_workers='block') as context:
+                _check_offline_take(context, base, managed)
 
 
 def _check_offline_take(context, base, managed):
