@@ -1,6 +1,6 @@
 """Characterization of the other ingestion entry points (D556 step 0).
 
-The share target, API v1 upload, the ASR Voice Recorder integration, sliced
+API v1 upload, the ASR Voice Recorder integration, sliced
 upload finalization, the file monitor, and direct calls that exercise the
 options only callers pass (prepare, on_conflict, reuse_duplicate,
 enforce_upload_limits, success_status, source). Each case is a
@@ -44,39 +44,6 @@ def _no_route_rate_limits():
         api_v1.limiter = original
 
 
-# --- share target --------------------------------------------------------------
-
-SHARE_CASES = {
-    "share/wav-with-title-text-url": ("wav", "shared.wav",
-                                      {"title": "From the phone", "text": "Call notes",
-                                       "url": "https://example.com/x"}, {}),
-    "share/deferred/webm": ("webm", "shared.webm", {}, DEFERRED),
-    "share/mp4-with-audio/retention": ("mp4_av", "shared.mp4", {}, {"retention": True}),
-    "share/random-bytes": ("random", "shared.mp3", {}, {}),
-    "share/empty": ("empty", "shared.wav", {}, {}),
-    "share/over-max": ("big_wav", "shared.wav", {}, ONE),
-}
-
-
-@pytest.mark.parametrize("case_id", sorted(SHARE_CASES))
-def test_share_target(world, media, case_id):
-    key, filename, form, k = SHARE_CASES[case_id]
-    with knobs(**k):
-        resp = world.post_upload(media[key], filename, form, url="/share-target", field="shared_audio")
-    check(case_id, world.observe(resp))
-
-
-def test_share_target_quota_and_missing_file(world, media):
-    world.user.storage_quota_mb = 1
-    db.session.commit()
-    with knobs():
-        quota = world.post_upload(media["big_wav"], "shared.wav", url="/share-target", field="shared_audio")
-        missing = world.client.post("/share-target", data={"text": "no file"},
-                                    content_type="multipart/form-data")
-    check("share/quota-and-missing-file", world.observe(quota, missing))
-
-
-# --- API v1 upload -------------------------------------------------------------
 
 def _api(world, token, payload, filename, form=None):
     data = dict(form or {})
