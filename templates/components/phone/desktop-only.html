@@ -3,6 +3,7 @@
 {% else %}
 {% if not v8_css_linked and not desktop_only_error %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 <style>
+    {% if desktop_only_error %}/* Hallmark · V8 */{% endif %}
     body[data-recorder-only] > :not([data-recorder-only-hint]) { display: none !important; }
     {% if desktop_only_error %}
     body.clinic-error[data-recorder-only] { display: block; padding: var(--ui-space-8) var(--ui-space-4); }
