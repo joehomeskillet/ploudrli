@@ -45,6 +45,7 @@ import { applyReplacements, findMatches, transformSelectionCase } from './correc
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
 import { PlaybackGain, usePlaybackGain } from './playback-gain-ui.js';
+import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALOG } from './vocabulary-ui.js';
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 
@@ -1553,6 +1554,19 @@ export const CorrectionBody = {
                 el.setSelectionRange(Math.max(0, start - offset), end - offset);
             },
         };
+        const vocabulary = createVocabularyStore(c.client);
+        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
+        const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
+            ? vocabulary.saveEntry(draft)
+            : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => {
+            const field = documentMode.value ? runField(currentRun.value?.run.id) : textEl.value;
+            field?.focus();
+        });
+        const addSelectedPhrase = () => {
+            if (!canAddPhrase.value) return;
+            const { text, start, end } = editorPort.read();
+            return entryModal.openSelectedEntry(text.slice(start, end));
+        };
         const tb = createCorrectionToolbar({
             editor: editorPort,
             canEdit: () => canEdit.value,
@@ -1702,6 +1716,13 @@ export const CorrectionBody = {
         const setRunRoot = (node) => { runRoot.value = node; };
         const onTextInput = (event) => { c.onInput(event); tb.notifyChange(); };
         const onTextKeydown = (event) => {
+            if (canAddPhrase.value && !event.defaultPrevented && !event.isComposing && !event.shiftKey && event.altKey
+                && (event.ctrlKey || event.metaKey) && !event.getModifierState?.('AltGraph')
+                && (event.key?.toLowerCase() === 'p' || (event.metaKey && event.code === 'KeyP'))) {
+                event.preventDefault();
+                if (!event.repeat) addSelectedPhrase();
+                return;
+            }
             c.onKeydown(event);
             if (event.isComposing) return;
             if (documentMode.value && (event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -1754,6 +1775,7 @@ export const CorrectionBody = {
         const SHORTCUTS = V.computed(() => [
             ['Speichern', 'Strg/Cmd+S'], [TEXT.undo, 'Strg/Cmd+Z'], [TEXT.redo, 'Strg/Cmd+Umschalt+Z'],
             [TEXT.paragraph, 'Strg/Cmd+Enter'], [TEXT.marker, 'Strg/Cmd+Umschalt+M'], [TEXT.find, 'Strg/Cmd+F'],
+            ['Markierten Text hinzufügen', 'Strg/Cmd+Alt+P'],
             ['Vollbild', 'Strg/Cmd+Umschalt+F'], [TEXT.shortcuts, 'F1'], ['Fertigstellen (wenn verfügbar)', 'F5'],
             ...(documentMode.value ? Object.entries(FORMAT_KEYS).map(([key, format]) => [formatName(format), 'Strg/Cmd+' + key.toUpperCase()]) : []),
         ]);
@@ -1837,6 +1859,7 @@ export const CorrectionBody = {
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
+            ...entryModal, entryAllowed: canAddPhrase, entryListName: 'Eigene Liste', addSelectedPhrase, canAddPhrase,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
             repeatState: c.repeat.state, REPEAT_TEXT,
             SessionTransportNotice,
@@ -2133,6 +2156,11 @@ export const CorrectionBody = {
                     @scroll.passive="editorScroll = $event.target.scrollTop" @input="onTextInput($event)" @keydown="onTextKeydown($event)" @select="followOn = false; c.onSelect($event)"
                     @keyup="c.onSelect($event)" @mouseup="c.onSelect($event)"></textarea>
         </div>
+        <div v-if="canAddPhrase" class="actions" style="padding-inline:var(--sp-3)">
+          <button type="button" class="small" style="min-height:48px" :style="FOCUS" aria-haspopup="dialog"
+            aria-keyshortcuts="Control+Alt+P Meta+Alt+P" @click="addSelectedPhrase()">Markierten Text hinzufügen</button>
+          <span role="status">{{ entryNotice }}</span>
+        </div>
         <section v-if="reviewLoaded || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
           <div class="panel-header" style="flex-wrap: wrap; margin-bottom: 0">
             <h2>{{ TEXT.reviewTitle }}</h2>
@@ -2289,6 +2317,7 @@ export const CorrectionBody = {
     </div>
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
+  ${VOCABULARY_ENTRY_DIALOG}
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
       skip-empty @close="dismissSessionReview" />
 </section>`,
