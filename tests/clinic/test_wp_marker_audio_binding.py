@@ -8,7 +8,7 @@ from src.app import app, db
 from src.clinic import policy
 from src.clinic.audio_revisions import apply_trim, get_revision_edl, init_audio_revision
 from src.clinic.correction import (
-    ClinicMarker, CorrectionConflict, CorrectionError, add_marker, delete_marker,
+    ClinicMarker, ClinicMarkerEvent, CorrectionConflict, CorrectionError, add_marker, delete_marker,
     list_markers, marker_events, move_marker,
 )
 from src.clinic.lease import acquire
@@ -24,11 +24,21 @@ def audio_scene():
         yield scene
 
 
+@pytest.fixture(params=[None, "0", "1"], ids=["unset", "zero", "one"])
+def legacy_mode(request, monkeypatch):
+    if request.param is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", request.param)
+
+
 @pytest.mark.parametrize("marker_type", ["SECTION", "INDEX"])
-def test_marker_uses_its_explicit_revision_and_bounds(clinic_on, audio_scene, marker_type):
+def test_marker_uses_its_explicit_revision_and_bounds(legacy_mode, audio_scene, marker_type):
     s = audio_scene
     head = apply_trim(s.dictation, 300)
     kwargs = dict(marker_type=marker_type, lease_generation=s.lease.generation)
+    with pytest.raises(CorrectionConflict, match="current review lease"):
+        add_marker(s.dictation, 1000, s.author.id, audio_revision_id=s.audio.id, marker_type=marker_type)
     for revision_id in (None, "missing", head.id):
         with pytest.raises(CorrectionError):
             add_marker(s.dictation, 1000, s.author.id, audio_revision_id=revision_id, **kwargs)
@@ -41,10 +51,18 @@ def test_marker_uses_its_explicit_revision_and_bounds(clinic_on, audio_scene, ma
     assert (marker.audio_revision_id, marker.position_ms, marker.version) == (s.audio.id, 1000, 1)
 
 
-def test_legacy_marker_stays_unaligned_after_audio_edits(clinic_off, audio_scene, monkeypatch):
+def test_legacy_marker_stays_unaligned_after_audio_edits(legacy_mode, audio_scene):
     s = audio_scene
-    marker = add_marker(s.dictation, 100, s.author.id, anchor_revision=s.asr, anchor_offset=0)
-    monkeypatch.setenv("CLINIC_MODE", "1")
+    marker = ClinicMarker(
+        dictation_id=s.dictation.id, seq=1, marker_type="SECTION", position_ms=100,
+        anchor_revision_id=s.asr.id, anchor_offset=0,
+    )
+    db.session.add(marker)
+    db.session.flush()
+    db.session.add(ClinicMarkerEvent(
+        dictation_id=s.dictation.id, marker_id=marker.id, actor_user_id=s.author.id,
+        action="CREATE", new_position_ms=100,
+    ))
     assert list_markers(s.dictation)[0].audio_revision_id is None  # even with a single revision
     apply_trim(s.dictation, 300)
     assert list_markers(s.dictation)[0].audio_revision_id is None
@@ -52,9 +70,19 @@ def test_legacy_marker_stays_unaligned_after_audio_edits(clinic_off, audio_scene
     with pytest.raises(CorrectionError, match="explicit audio revision"):
         move_marker(marker, 150, s.author.id, expected_version=1, lease_generation=s.lease.generation)
     assert marker.position_ms == 100 and marker.version == 1
+    with pytest.raises(CorrectionConflict, match="current review lease"):
+        delete_marker(marker, s.author.id, expected_version=1)
+    with pytest.raises(CorrectionConflict, match="marker changed"):
+        delete_marker(marker, s.author.id, lease_generation=s.lease.generation)
+    assert marker.deleted_at is None
+    delete_marker(marker, s.author.id, expected_version=1, lease_generation=s.lease.generation)
+    assert list_markers(s.dictation) == []
+    assert [(event.action, event.audio_revision_id) for event in marker_events(marker)] == [
+        ("CREATE", None), ("DELETE", None),
+    ]
 
 
-def test_marker_edit_requires_current_policy_and_lease(clinic_on, audio_scene):
+def test_marker_edit_requires_current_policy_and_lease(legacy_mode, audio_scene):
     s = audio_scene
     kwargs = dict(audio_revision_id=s.audio.id, lease_generation=s.lease.generation)
     with pytest.raises(CorrectionError, match="not permitted"):
@@ -72,7 +100,7 @@ def test_marker_edit_requires_current_policy_and_lease(clinic_on, audio_scene):
     assert (marker.position_ms, marker.deleted_at, marker.version) == (100, None, 1)
 
 
-def test_move_rollback_retry_and_delete_preserve_original_revision(clinic_on, audio_scene):
+def test_move_rollback_retry_and_delete_preserve_original_revision(legacy_mode, audio_scene):
     s = audio_scene
     generation = s.lease.generation
     original_id = s.audio.id

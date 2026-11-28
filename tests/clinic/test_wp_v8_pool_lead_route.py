@@ -42,7 +42,6 @@ def _exercise():
         lead, other, author = map(_user, ("lead", "other", "author"))
         revoked = _user("revoked-admin", admin=True, status="disabled")
         absent = _user("unconfigured-admin", admin=True)
-        db.session.delete(db.session.get(ClinicAccountPolicy, absent))
         db.session.commit()
         staff = pools.create_staff_pool("Synthetic staff", actor_id=admin)
         staff_id, group_id = staff.id, staff.group_id
@@ -75,9 +74,15 @@ def _exercise():
     assert sent not in rows()
     assert put("lead", headers={}).status_code in (400, 403)
     assert put("lead", client=app.test_client()).status_code in (302, 401)
-    for actor in (lead, other, revoked, absent):
+    for actor in (lead, other, revoked):
         client, token = _client(app, actor)
         assert put("lead", client=client, headers={"X-CSRF-Token": next(iter(token.values()))}).status_code == 403
+    # Removing the account policy invalidates an existing browser session before the route runs.
+    absent_client, absent_csrf = _client(app, absent)
+    with app.app_context():
+        db.session.delete(db.session.get(ClinicAccountPolicy, absent))
+        db.session.commit()
+    assert put("lead", client=absent_client, headers={"X-CSRF-Token": absent_csrf["X-CSRFToken"]}).status_code == 401
     for role in ("admin", "", None, True, [], {}):
         assert put(role).status_code == 400
     for body in ({}, {"role": "lead", "actor_id": admin}, {"role": "lead", "is_admin": True}):
