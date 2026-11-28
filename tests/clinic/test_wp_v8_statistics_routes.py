@@ -159,6 +159,15 @@ def test_reports_apply_both_filters_after_grants_and_keep_provenance(stats_app, 
     ungranted = client.get(PATH, query_string=dict(params, author_user_id=other.id)).json
     unknown = client.get(PATH, query_string=dict(params, author_user_id=2**31 - 1)).json
     assert ungranted == unknown and unknown['buckets'] == []
+    ungranted_typist = _user()
+    private_row = _dictation(other, start)
+    db.session.add(ClinicWorkStateTransfer(dictation_id=private_row.id, from_user_id=other.id,
+                                         to_user_id=ungranted_typist.id, transferred_at=start))
+    db.session.commit()
+    private_typist_params = {key: value for key, value in params.items() if key != 'author_user_id'}
+    private_typist = client.get(PATH, query_string=dict(private_typist_params, typist_user_id=ungranted_typist.id)).json
+    unknown_typist = client.get(PATH, query_string=dict(private_typist_params, typist_user_id=2**31 - 1)).json
+    assert private_typist == unknown_typist and unknown_typist['buckets'] == []
     turnaround = client.get(PATH, query_string=dict(params, report='turnaround')).json
     assert turnaround['buckets'][0]['turnaround'] == {
         'processing': {'sample_count': 1, 'median_seconds': 45, 'average_seconds': 45},
@@ -167,9 +176,14 @@ def test_reports_apply_both_filters_after_grants_and_keep_provenance(stats_app, 
     }
     result = client.get(PATH, query_string=dict(params, report='turnaround', time_basis='completed')).json
     assert result['excluded_missing_timestamp'] == 1 and result['buckets'] == []
-    deleted = client.get(PATH, query_string=dict(params, report='deletions')).json
+    deletion_reply = client.get(PATH, query_string=dict(params, report='deletions'))
+    assert deletion_reply.status_code == 200
+    assert deletion_reply.headers['X-Grant-Version'] == str(pool_grant.version)
+    assert deletion_reply.headers['Cache-Control'] == 'no-store'
+    deleted = deletion_reply.json
     assert 'deleted_count' in deleted and deleted['deleted_count'] is None
     assert deleted['deletion_coverage'] == 'unavailable'
+    assert deleted['report'] == 'deletions' and deleted['as_of'] == now.isoformat()
     for query in ('report=unknown', 'author_user_id=0', 'typist_user_id=-1', 'author_user_id=2147483648',
                   'typist_user_id=1&typist_user_id=2', 'report=deadlines&report=turnaround'):
         assert client.get(f'{PATH}?{query}').status_code == 400
