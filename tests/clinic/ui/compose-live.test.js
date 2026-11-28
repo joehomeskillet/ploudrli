@@ -83,7 +83,9 @@ describe('compose-live contract', () => {
         expect(source).toContain("from './tokens.js'");
         expect(source).toContain("from './api-client.js'");
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
-        expect(imports).toEqual(['./api-client.js', './live-transfer-ui.js', './tokens.js', './live-session-ui.js']);
+        expect(imports).toEqual([
+            './api-client.js', './live-transfer-ui.js', './tokens.js', './live-session-ui.js', './read-aloud-ui.js',
+        ]);
     });
 
     it('keeps nothing in browser storage and cites the server-side draft policy', () => {

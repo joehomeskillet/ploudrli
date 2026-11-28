@@ -61,12 +61,11 @@ def load(dictation, root, load_sources, *, include_audio=True):
     saved = db.session.get(ClinicBundleDocument, head.id) if head else None
     synced = audio_synced(saved, audio)
     try:
-        if saved is not None:
-            document = CanonicalDocument.from_payload(saved.payload)
-        else:
-            _, document = load_latest_document(head.id) if head else (0, None)
-            if document is None:
-                document = text_to_document((head.body if head else '').encode('utf-8'))
+        document = CanonicalDocument.from_payload(saved.payload) if saved else None
+        if document is None and head is not None:
+            _, document = load_latest_document(head.id)
+        if document is None:
+            document = text_to_document((head.body if head else '').encode('utf-8'))
     except RichTextError as error:
         raise StaleVersion() from error
     if version != text_version(dictation):
