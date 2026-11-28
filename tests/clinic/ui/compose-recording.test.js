@@ -85,6 +85,15 @@ it('requires one of four templates and saves private recordings without sending 
     expect(request).not.toHaveBeenCalled();
 });
 
+it('keeps the recording type fixed when appending to a saved draft', async () => {
+    const { c, rec } = make({
+        options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
+    });
+    expect(c.start('notiz')).toMatchObject({ ok: false });
+    expect(rec.startRecording).not.toHaveBeenCalled();
+    expect((await c.start('bericht')).ok).toBe(true);
+});
+
 describe('recording view controller', () => {
     it('requires a user id, a recorder and an upload function', () => {
         expect(() => createRecordingViewController({ currentUser: {}, recorder: recorder(), uploadFile() {} })).toThrow('currentUser.id');
@@ -700,8 +709,11 @@ describe('view registration and setup', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
-        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone']);
-        expect(RecordingView.emits).toEqual(['open', 'worklist']);
+        expect(Object.keys(RecordingView.props)).toEqual([
+            'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
+            'recorderOnly', 'active', 'target',
+        ]);
+        expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
     });
 
     it('has german labels, status live region and touch targets', () => {
