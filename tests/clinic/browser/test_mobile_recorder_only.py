@@ -47,6 +47,7 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         assert back.bounding_box()["height"] >= 48
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
 
 
@@ -56,6 +57,7 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
     with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
         page = context.new_page()
         page.goto(app_base)
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
         expect(page.get_by_role("button", name="Neue Aufnahme", exact=True)).to_be_visible()
         expect(page.get_by_role("navigation")).to_have_count(0)
@@ -79,7 +81,8 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            support._wait_loading_overlay_gone(page)
+            expect(recorder.get_by_role("button", name="Bericht Sie diktieren allein", exact=True)).to_be_visible()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)

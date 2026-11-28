@@ -241,6 +241,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             page.get_by_test_id("clinic-dictation-link-detail").click()
         expect(page.get_by_test_id("routing-target")).to_have_text(label)
         page.reload()
+        expect(page.get_by_test_id("routing-target")).to_have_text(label)
+        page.goto(base + "/#/aufnahmen")
         target = open_details(page, did)
         expect(target).to_have_text(label)
         capture(page, target, stem, "detail-filled")

@@ -456,7 +456,10 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         form = view.get_by_test_id('draft-metadata')
         expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
         expect(view.get_by_test_id('submit-draft')).to_be_disabled()
-        expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
+        if mobile:
+            expect(view.get_by_test_id('edit-created-audio')).to_have_count(0)
+        else:
+            expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
         form.get_by_label('Titel').fill('Synthetischer P04-Entwurf')
         form.get_by_label('Anmerkung').fill('Synthetische Anmerkung für den Versand.')
         form.get_by_label('Priorität').select_option(label='Dringend')
@@ -467,7 +470,10 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
             view.get_by_test_id('save-draft').click()
         assert save.value.ok, save.value.text()
         expect(view.get_by_test_id('submit-draft')).to_be_enabled()
-        expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
+        if mobile:
+            expect(view.get_by_test_id('edit-created-audio')).to_have_count(0)
+        else:
+            expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
         policy = admin.request.put(path + '/acceptance-policy', headers={
             'X-CSRF-Token': admin.request.get(app_base + '/api/csrf-token').json()['csrf_token'],
             'If-Match': '0', 'Idempotency-Key': str(uuid.uuid4()),

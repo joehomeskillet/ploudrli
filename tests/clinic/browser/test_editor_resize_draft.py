@@ -169,6 +169,8 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         assert len(writes) == 1
         page.unroute(path)
         page.evaluate("history.back()")
+        page.get_by_role("dialog", name="Schreibplatz verlassen?").get_by_role(
+            "button", name="Speichern und verlassen").click()
         expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
         expect(text).to_have_count(0)
         review = page.get_by_test_id("session-vocabulary-review")

@@ -14,6 +14,7 @@ def unsubmitted_draft(tmp_path_factory, monkeypatch):
         "    db.session.add(workflow.ClinicWorkflowDictation(",
         "    pools.add_author_member(pool.id, author.id, actor_id=admin.id)\n"
         "    db.session.add(workflow.ClinicWorkflowDictation(",
+        1,
     )
     monkeypatch.setattr(mount, "SERVER", seed)
     yield from mount.live_server.__wrapped__(tmp_path_factory)
@@ -27,7 +28,7 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
         try:
             page = mount._login(browser, base, "author213@local.test")
             view = page.get_by_test_id("clinic-recordings-view")
-            assert page.url == base + "/"
+            expect(page).to_have_url(base + "/#/aufnahmen")
             shortcut = view.get_by_test_id("pending-shortcut")
             expect(shortcut).to_be_visible(timeout=16000)
             expect(shortcut).to_have_accessible_name("Sie haben 1 Diktat, das noch nicht gesendet ist.")
