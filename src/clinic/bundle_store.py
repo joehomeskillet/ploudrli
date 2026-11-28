@@ -10,11 +10,12 @@ from tempfile import TemporaryDirectory
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.clinic import (
-    audio_render, audio_revisions, audio_segments, decoder, lease, live_session, release, revisions, richtext, workflow,
+    audio_render, audio_revisions, audio_segments, decoder, lease, live_session, release, revisions, workflow,
 )
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import CommandProblem
-from src.clinic.richtext import CanonicalDocument, to_plain_text
+from src.clinic.rich_text_doc import RichTextError
+from src.clinic.richtext import CanonicalDocument, load_latest_document, to_plain_text
 from src.clinic.routes_bundle import BundleSession, StaleVersion, text_to_document
 from src.database import db
 from src.services.storage.locator import local_path_from_key
@@ -61,10 +62,14 @@ def load(dictation, root, load_sources, *, include_audio=True):
         return None
     saved = db.session.get(ClinicBundleDocument, head.id) if head else None
     synced = audio_synced(saved, audio)
-    _, document = richtext.load_latest_document(head.id) if head else (0, None)
+    try:
+        _, document = load_latest_document(head.id) if head else (0, None)
+        if document is None and saved is not None:
+            document = CanonicalDocument.from_payload(saved.payload)
+    except RichTextError as error:
+        raise StaleVersion() from error
     if document is None:
-        document = (CanonicalDocument.from_payload(saved.payload) if saved else
-                    text_to_document((head.body if head else '').encode('utf-8')))
+        document = text_to_document((head.body if head else '').encode('utf-8'))
     if saved and saved.audio_revision_id and not synced:
         document = CanonicalDocument(tuple(replace(node, runs=tuple(
             replace(run, audio_anchor_id=None) for run in node.runs)) for node in document.nodes))

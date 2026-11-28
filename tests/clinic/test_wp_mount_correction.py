@@ -24,7 +24,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -129,7 +128,7 @@ with app.app_context():
         db.session.commit()
         pools.allow(owner.id, 'own', actor_id=admin.id, actions=('export',))
 server = make_server("127.0.0.1", port, app, threaded=True)
-print("READY " + json.dumps({"dictation": dictation_id}), flush=True)
+print("READY " + json.dumps({"port": server.server_port, "dictation": dictation_id}), flush=True)
 server.serve_forever()
 '''
 
@@ -177,12 +176,10 @@ def file_server(tmp_path_factory):
 
 
 def _serve(tmp, *extra):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, str(port), PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
+        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
+        proc = subprocess.Popen([sys.executable, "-c", SERVER, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -191,7 +188,8 @@ def _serve(tmp, *extra):
                 assert time.time() < deadline, "server start timed out"
                 time.sleep(0.2)
             ready = next(line for line in log.read_text().splitlines() if line.startswith("READY "))
-            yield f"http://127.0.0.1:{port}", json.loads(ready[len("READY "):])["dictation"]
+            server = json.loads(ready[len("READY "):])
+            yield f"http://127.0.0.1:{server['port']}", server["dictation"]
         finally:
             proc.terminate()
             proc.wait(timeout=20)
@@ -230,8 +228,15 @@ def _open_from_worklist(page, base):
 
 
 def _dismiss_session_review(page):
+    page.wait_for_function("""() => {
+        const editor = document.querySelector('[data-testid="clinic-correction-view"]');
+        const review = document.querySelector('[data-testid="session-vocabulary-review"]');
+        return !editor || review?.open || editor.contains(document.activeElement)
+            && document.activeElement.matches('button[data-action="acquire"]:enabled');
+    }""")
     review = page.get_by_test_id("session-vocabulary-review")
-    review.get_by_role("button", name="Schliessen", exact=True).click()
+    if review.is_visible():
+        review.get_by_role("button", name="Schliessen", exact=True).click()
 
 
 def test_typist_opens_corrects_saves_and_returns(live_server):
@@ -379,7 +384,8 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         audio = editor.locator('audio')
         # An authorized Schreibplatz open acquires the lease before editing the transcript.
         expect(editor.locator('[data-action=release]')).to_be_visible()
-        expect(editor.locator('textarea[data-testid=text]')).to_be_visible()
+        expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()
         expect(text).to_have_value('')
         status = editor.get_by_test_id('session-file-status')

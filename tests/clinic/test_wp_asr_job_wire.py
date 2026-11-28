@@ -150,9 +150,12 @@ def test_stale_profile_version_is_recorded_not_applied(ctx):
     assert (first, second) == (1, 2)
 
 
-def test_upstream_unchanged_with_clinic_mode_off(ctx, monkeypatch):
+def test_clinic_profile_applies_without_clinic_mode(ctx, monkeypatch):
+    # SA-24: the clinic profile is unconditional; the retired switch changes nothing.
     monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_ASR_PROMPTS_ENABLED", raising=False)
     p = resolve_transcription_params(
         _recording(ctx["author"]), {"initial_prompt": "Befund", "hotwords": "x"})
-    assert "clinic_asr" not in p
-    assert p["language"] == (ctx["author"].transcription_language or None) and p["initial_prompt"] == "Befund" and p["hotwords"] == "x"
+    assert "clinic_asr" in p
+    assert p["language"] == (ctx["author"].transcription_language or "de")
+    assert p["initial_prompt"] is None and p["hotwords"] is None
