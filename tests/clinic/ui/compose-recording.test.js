@@ -262,6 +262,10 @@ describe('recording view controller', () => {
         expect(await c.sendRecording()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '' });
         expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
+        expect(c.model()).toMatchObject({
+            showStatusBySend: true,
+            plannedDestination: '',
+        });
 
         const retry = c.sendRecording();
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
@@ -273,6 +277,7 @@ describe('recording view controller', () => {
             localVisibility: '',
             submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
         });
+        expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
         c.another();
         expect(c.model().recordingReceipt).toBeNull();

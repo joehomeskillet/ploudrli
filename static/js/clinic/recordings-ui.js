@@ -191,6 +191,12 @@ export function statusBadge(status) {
     }
 }
 
+const PROCESSING_DETAIL = Object.freeze({
+    QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
+    PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
+    FAILED: 'Transkription fehlgeschlagen',
+});
+
 function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
@@ -257,11 +263,7 @@ export function toViewRow(item, userId) {
     else if (processingActive) processing = 'Text wird erstellt';
     else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
-    const processingDetail = !preparing && item.text_created !== true ? ({
-        QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
-        PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
-        FAILED: 'Transkription fehlgeschlagen',
-    })[processingState] : null;
+    const processingDetail = preparing || item.text_created === true ? null : (PROCESSING_DETAIL[processingState] || '');
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
