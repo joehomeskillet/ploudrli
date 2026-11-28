@@ -1124,7 +1124,7 @@ export const RECORDING_TEMPLATE = `
       </p>
       <p v-if="m.recordingReceipt.arrived" data-testid="receipt-arrived" style="margin: var(--ui-space-2) 0 0">{{ m.recordingReceipt.arrived }}</p>
     </div>
-    <template v-if="!m.routing || m.created || m.mode === 'record' || m.canOpenLocal">
+    <template v-if="!m.routing || m.created || m.mode === 'record'">
       <template v-if="!m.created && m.mode === 'record'">
         <div v-if="!m.routing" class="vox-control" style="display: grid; justify-items: center; gap: var(--ui-space-2); margin: 0 auto var(--ui-space-4); max-width: 100%">
           <button type="button" role="switch" class="button" :class="{ accent: m.voxEnabled }" data-testid="vox-toggle"

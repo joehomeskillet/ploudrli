@@ -99,7 +99,7 @@ def _exercise() -> None:
         pools.link_staff_pool(pool, staff, actor_id=admin)
     assert client.get(preflight).json == {'routable': True}
     linked_send = send(linked, {})
-    assert linked_send.status_code == 200
+    assert linked_send.status_code == 200, linked_send.json
     assert linked_send.json['staff_service_names'] == []
     for actor in (outsider, lead, typist):
         other, other_csrf = _client(app, actor)
