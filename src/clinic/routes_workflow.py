@@ -58,6 +58,7 @@ from src.clinic.models import (
 from src.clinic.parity_dispatch import JSON, CommandProblem, ParityDispatch, RunOnce
 from src.clinic.pool_policy import author_pool_ids
 from src.clinic.release import _heads as release_heads, current_audio_id
+from src.clinic.richtext import ClinicRichTextSnapshot
 from src.database import db
 from src.models import Recording
 from src.services import audit
@@ -65,12 +66,14 @@ from src.services import audit
 PATH = '/api/clinic/v1/dictations/<uuid:dictation_id>'
 PERM_METADATA = 'clinic.metadata'
 PERM_ARCHIVE = 'clinic.archive'
+PERM_SKIP_ASR = 'review'
 # Shared permission name whose policy actions are exactly ('view',) in the app's table.
 PERM_VIEW = 'history'
 Authorize = Callable[[int, str, ClinicDictation], bool]
 _CONFLICT = frozenset({'stale_version', 'stale_revision'})
 _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
+    'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Kein Schreibkräfte-Pool zugeordnet.',
 }
@@ -365,14 +368,21 @@ def create_blueprint(
                 apply: Callable[[ClinicDictation, int, str, datetime], JSON], *, created: int = 200,
                 author_only: bool = False):
         target, actor = str(dictation_id), current_user.id
-        # Serialize first archive registration and author sends with their receipts on SQLite.
-        if author_only or name == 'archive':
+        lock_before_receipt = author_only or name == 'skip_asr'
+        # Serialize first archive registration and guarded workflow writes with their receipts on SQLite.
+        if lock_before_receipt or name == 'archive':
             connection = db.session.connection()
             if connection.dialect.name == 'sqlite' and not connection.connection.driver_connection.in_transaction:
                 connection.exec_driver_sql('BEGIN IMMEDIATE')
-        row = db.session.get(ClinicDictation, target, with_for_update=author_only, populate_existing=author_only)
+        row = db.session.get(ClinicDictation, target, with_for_update=lock_before_receipt,
+                             populate_existing=lock_before_receipt)
+        if row is not None and row.private_purge_at is not None:
+            abort(404)
         if author_only and (row is None or row.author_user_id != actor):
             abort(403)
+        if name == 'send' and not row.is_report:
+            return _problem(409, 'not_sendable_type',
+                            detail='Nur Berichte können an den Schreibdienst gesendet werden.')
         if row is None or authorize(actor, permission, row) is not True:
             abort(403 if author_only else 404)
         try:
@@ -389,9 +399,11 @@ def create_blueprint(
         digest = sha256(json.dumps([name, expected, body], sort_keys=True, default=str).encode()).hexdigest()
 
         def operation() -> JSON:
-            if author_only:
+            if lock_before_receipt:
                 return apply(row, expected, key, datetime.now(timezone.utc))
             locked = db.session.get(ClinicDictation, target, populate_existing=True, with_for_update=True)
+            if locked is None or locked.private_purge_at is not None:
+                abort(404)
             return apply(locked, expected, key, datetime.now(timezone.utc))
 
         try:
@@ -507,7 +519,9 @@ def create_blueprint(
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {'categories', 'override', 'expected_version'}:
+        if not isinstance(body, dict) or body.keys() - {
+            'categories', 'override', 'expected_version', 'live_revision',
+        }:
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')
@@ -526,6 +540,17 @@ def create_blueprint(
                 if (not isinstance(person, str) or len(person) > 19 or not person.isascii()
                         or not person.isdecimal() or not 0 < int(person) <= 2**63 - 1):
                     abort(400)
+        binding = body.get('live_revision')
+        if 'live_revision' in body and (
+            not isinstance(binding, dict)
+            or binding.keys() != {'text_revision_id', 'document_version', 'audio_revision_id', 'lease_generation'}
+            or not isinstance(binding['text_revision_id'], str)
+            or not isinstance(binding['audio_revision_id'], str)
+            or type(binding['document_version']) is not int or binding['document_version'] < 0
+            or (binding['lease_generation'] is not None
+                and (type(binding['lease_generation']) is not int or binding['lease_generation'] < 1))
+        ):
+            abort(400)
 
         def apply(row, expected, _key, now):
             if row.version_counter != expected:
@@ -533,11 +558,25 @@ def create_blueprint(
             item = db.session.get(workflow.ClinicWorkflowDictation, row.id, with_for_update=True)
             if item is None or item.status != workflow.DRAFT:
                 raise workflow.WorkflowError('not_draft')
+            if live_session._open(row.id) is not None:
+                raise workflow.WorkflowError('live_session_active')
+            if binding is not None:
+                if binding['lease_generation'] is not None:
+                    lease.assert_current(row.id, current_user.id, binding['lease_generation'], now)
+                head = revisions.current_revision(row)
+                if (head is None or binding['text_revision_id'] != head.id
+                        or binding['audio_revision_id'] != current_audio_id(row.id)):
+                    raise workflow.WorkflowError('stale_revision')
+                version = (db.session.query(ClinicRichTextSnapshot.version).filter_by(revision_id=head.id)
+                           .order_by(ClinicRichTextSnapshot.version.desc()).limit(1).scalar())
+                if binding['document_version'] != (version or 0):
+                    raise workflow.WorkflowError('stale_revision')
             if db.session.query(ClinicAudioRevision.id).filter_by(dictation_id=row.id).first() is None:
                 raise workflow.WorkflowError('audio_required')
             if item.pool_id != row.pool_id or row.pool_id not in author_pool_ids(current_user.id):
                 raise workflow.WorkflowError('forbidden')
-            if not pools.routable_staff_pool_ids(row.pool_id, now):
+            staff_pools = pools.routable_staff_pools(row.pool_id, now)
+            if not staff_pools:
                 raise workflow.WorkflowError('no_staff_pool')
             check_submission(current_user.id, selections)
             workflow.store_routing_target(db.session(), row.id, actor_id=current_user.id,
@@ -561,9 +600,31 @@ def create_blueprint(
                                   details={'fields': fields}) is None:
                 raise workflow.WorkflowError('audit_unavailable')
             return {'dictation_id': row.id, 'status': settled.status,
-                    'version': row.version_counter, 'etag': _etag(row)}
+                    'version': row.version_counter, 'etag': _etag(row),
+                    'staff_service_names': pools.staff_service_names(staff_pools)}
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)
+
+    @bp.post(f'{PATH}/asr/skip')
+    def skip_asr(dictation_id: UUID) -> Response:
+        body = request.get_json(silent=True)
+        if body != {}:
+            abort(400)
+
+        def apply(row, expected, _key, now):
+            if row.version_counter != expected:
+                raise workflow.WorkflowError('stale_version')
+            item = recognition_state.skip_wait(db.session(), row, now)
+            row.version_counter += 1
+            if audit.record_in_tx('recording.edited', recording_id=row.recording_id,
+                                  recording_owner_id=row.author_user_id, actor_kind='session',
+                                  actor_user_id=current_user.id, force=True,
+                                  details={'fields': ['workflow_status', 'asr_skip']}) is None:
+                raise workflow.WorkflowError('audit_unavailable')
+            return {'dictation_id': row.id, 'status': item.status,
+                    'version': row.version_counter, 'etag': _etag(row)}
+
+        return command(dictation_id, 'skip_asr', PERM_SKIP_ASR, body, apply)
 
     @bp.post(f'{PATH}/archive')
     def archive(dictation_id: UUID):

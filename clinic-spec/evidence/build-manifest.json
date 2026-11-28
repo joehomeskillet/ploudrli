@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 907,
-      "sha256": "a5efc27e95e2e6a13bc0ad13f40c8ccc4a746b44790625358101352256a4ea00"
+      "bytes": 3373,
+      "sha256": "3e808f7dba429bfb86c7fff9ea4e33fc2741551299128032aec190b24c57db17"
     },
     {
       "path": "README.md",
@@ -108,8 +108,8 @@
     },
     {
       "path": "contracts/parity-api.openapi.json",
-      "bytes": 59033,
-      "sha256": "2a409feba062e5aed96c569d5233c8e473903ddd30ca456c8acbbfc2a718ad70"
+      "bytes": 59209,
+      "sha256": "cec382269b263b5f7ef8fd3289778c16fa029de6507cda31637205e9c597c518"
     },
     {
       "path": "contracts/parity-command-catalog.json",
@@ -283,8 +283,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 175648,
-      "sha256": "04785094d438258830923efb4a142aa68939a0a5449e111b7ae713b9becba8a7"
+      "bytes": 175769,
+      "sha256": "a39bd7c0ad596445ae72555fb8afbdff1b5b5af0f26fb0eec256faa75de163d1"
     },
     {
       "path": "planning/reference-questions.json",

@@ -25,26 +25,34 @@ identifiers only, never patient identifiers, audio or transcript text.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
 from datetime import timezone
 
 from flask import after_this_request, has_request_context, request
 from sqlalchemy import and_, or_
 
-from src.clinic import recognition_state, release, revisions, routes_history, routes_worklist, workflow
+from src.clinic import (
+    policy, recognition_state, release, revisions, routes_columns, routes_history, routes_worklist, workflow,
+)
 from src.clinic.admin_dictation_access import _is_active_site_admin
+from src.clinic.list_layout import LayoutError
 from src.clinic.models import (
     ClinicContextRevision,
     ClinicDictation,
     ClinicOriginal,
 )
 from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool
+from src.clinic.presets import ClinicMetadataField
+from src.clinic.recording_type import PRIVATE_TYPES
+from src.clinic.worklist_layout import WorklistLayoutError
 from src.database import db
 from src.models import GroupMembership, Recording, User
 from src.services import audit
 
 LEAD_ROLE = "admin"  # GroupMembership.role of a typist-pool lead
-_DEFAULT_SOURCE = ("audio", None)
+_DEFAULT_SOURCE = ("audio", None, None)
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
 
 
 def stamp(value):
@@ -126,8 +134,8 @@ def _open_mode(actor: int, dictation: ClinicDictation, status: str) -> str:
     return "player" if status == workflow.TO_WRITE else "correction"
 
 
-def _sources(dictation_ids: list[str]) -> dict[str, tuple[str, str | None]]:
-    """Worklist source kind and origin label from each dictation's first original."""
+def _sources(dictation_ids: list[str]) -> dict[str, tuple[str, str | None, str | None]]:
+    """Source kind, label and optional XML from each dictation's first original receipt."""
     earliest: dict[str, str] = {}
     for start in range(0, len(dictation_ids), 500):
         part = dictation_ids[start:start + 500]
@@ -149,8 +157,48 @@ def _sources(dictation_ids: list[str]) -> dict[str, tuple[str, str | None]]:
         kind = "document" if data.get("kind") == "document" else "audio"
         origin = data.get("origin")
         label = routes_worklist.ORIGIN_LABELS.get(origin) if isinstance(origin, str) else None
-        sources[dictation_id] = kind, label
+        xml = data.get("metadata_xml")
+        sources[dictation_id] = kind, label, xml if isinstance(xml, str) else None
     return sources
+
+
+def active_metadata_fields() -> list[ClinicMetadataField]:
+    """Return active, projectable XML definitions in configured order."""
+    field = ClinicMetadataField
+    rows = (db.session.query(field)
+            .filter(field.is_active.is_(True), field.xml_path != "", field.field_type.in_(routes_columns.DISPLAY_TYPES))
+            .order_by(field.position, field.name))
+    reserved = {*routes_worklist.COLUMNS, *routes_worklist.ROLE_COLUMNS, 'assignee', 'case_display',
+                'metadata_xml', 'constructor', 'prototype'}
+    return [row for row in rows
+            if row.name not in reserved and routes_columns._FIELD_NAME.fullmatch(row.name)]
+
+
+def project_metadata_values(
+    subject: policy.Subject, recording: policy.RecordingFacts,
+    fields: Sequence[ClinicMetadataField], xml: str | None,
+) -> dict[str, str | None]:
+    """Project only configured scalar values from the recording's own original."""
+    names = [field.name for field in fields]
+    values = dict.fromkeys(names)
+    if xml is None:
+        return values
+    for start in range(0, len(names), 30):
+        try:
+            # Original metadata inherits the recording's view decision, which the projector rechecks.
+            projected = routes_columns.project_metadata_columns(
+                subject, recording, fields[start:start + 30], names[start:start + 30],
+                can_read_field=lambda *_: True, load_xml=lambda: xml,
+            )
+        except (LayoutError, WorklistLayoutError):
+            # A malformed original or a revoked grant leaves this row's XML cells empty.
+            return dict.fromkeys(names)
+        for cell in projected:
+            value = cell['value']
+            # Use sortable strings without changing any standard worklist field.
+            if value:
+                values[cell['key']] = _CONTROL_CHARS.sub(" ", value).strip() or None
+    return values
 
 
 def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[int, str | None]:
@@ -166,14 +214,22 @@ def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[in
     return names
 
 
-def load_entries(actor: int) -> list[routes_worklist.WorklistEntry]:
+def load_entries(actor: int, *, include_own_private: bool = False) -> list[routes_worklist.WorklistEntry]:
     """Entries the actor may see (W12/W13); the live view policy still decides every row."""
     item = workflow.ClinicWorkflowDictation
     query = (
         db.session.query(ClinicDictation, item, Recording)
-        .join(item, item.id == ClinicDictation.id)
         .join(Recording, Recording.id == ClinicDictation.recording_id)
     )
+    types = ClinicDictation.is_report
+    if include_own_private:
+        # A private capture without an author pool has no workflow row.
+        query = query.outerjoin(item, item.id == ClinicDictation.id)
+        types = or_(and_(types, item.id.is_not(None)),
+                    and_(ClinicDictation.author_user_id == actor, ClinicDictation.recording_type.in_(PRIVATE_TYPES)))
+    else:
+        query = query.join(item, item.id == ClinicDictation.id)
+    query = query.filter(types, ClinicDictation.private_purge_at.is_(None))
     admin = _is_active_site_admin(db.session, db.session.get(User, actor))
     if not admin:
         conditions = [ClinicDictation.author_user_id == actor, item.assignee_user_id == actor]
@@ -186,29 +242,32 @@ def load_entries(actor: int) -> list[routes_worklist.WorklistEntry]:
             conditions.append(ClinicDictation.id.in_(review))
         query = query.filter(or_(*conditions))
     from src.clinic.dictation_roles import project_roles  # lazy: dictation_roles imports stamp from here
+    from src.clinic.routes_dictation_properties import content_unlocked
 
     found = list(query)
     roles = project_roles(dictation for dictation, _row, _rec in found)
     sources = _sources([dictation.id for dictation, _row, _rec in found])
     outcomes = recognition_state.asr_outcomes(d for d, _, _ in found)
-    names = _assignee_names(row for _dictation, row, _rec in found)
+    names = _assignee_names(row for _dictation, row, _rec in found if row is not None)
     entries = []
     for dictation, row, rec in found:
-        queue_status = row.resume_status if row.status == workflow.IN_PROGRESS else row.status
-        source_kind, source_label = sources.get(dictation.id, _DEFAULT_SOURCE)
-        has_recipient = row.assignee_user_id is not None
+        status = row.status if row is not None else workflow.DRAFT
+        queue_status = row.resume_status if status == workflow.IN_PROGRESS else status
+        source_kind, source_label, metadata_xml = sources.get(dictation.id, _DEFAULT_SOURCE)
+        assignee = row.assignee_user_id if row is not None else None
         entries.append(routes_worklist.WorklistEntry(rec, dict(
-            dictation_id=dictation.id, title=rec.title or "", status=row.status,
-            author_user_id=dictation.author_user_id, priority=row.priority,
-            deadline_at=stamp(row.deadline_at), assignee_user_id=row.assignee_user_id,
-            assigned_at=stamp(row.assigned_at) if has_recipient else None,
-            notes=rec.notes or "", created_at=stamp(row.created_at),
-            duration_seconds=row.audio_seconds,
-            recipient=names.get(row.assignee_user_id) if has_recipient else None,
+            dictation_id=dictation.id, title=rec.title or "", status=status,
+            author_user_id=dictation.author_user_id, priority=row.priority if row is not None else workflow.PRIORITY_NORMAL,
+            deadline_at=stamp(row.deadline_at) if row is not None else None, assignee_user_id=assignee,
+            assigned_at=stamp(row.assigned_at) if assignee is not None else None,
+            notes=(rec.notes or "") if content_unlocked(actor, dictation.id) else "",
+            created_at=stamp(row.created_at if row is not None else dictation.created_at),
+            duration_seconds=row.audio_seconds if row is not None else int(rec.audio_duration_seconds or 0),
+            recipient=names.get(assignee),
             source_kind=source_kind,
             open_mode=_open_mode(actor, dictation, queue_status), revision=dictation.version_counter,
             source_label=source_label, asr_state=_asr_state(dictation, queue_status, outcomes),
-            **roles[dictation.id]), dictation.pool_id))
+            **roles[dictation.id]), dictation.pool_id, metadata_xml=metadata_xml))
     if admin:
         foreign = {d.id: (rec.id, rec.user_id) for d, _, rec in found
                    if actor not in (d.author_user_id, rec.user_id)}

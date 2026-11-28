@@ -126,6 +126,7 @@ function headersFor(method, token, options) {
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
     if (options.caseView) headers['X-Clinic-Case-View'] = options.caseView;
+    if (options.liveClientId) headers['X-Live-Client-Id'] = options.liveClientId;
     if (options.body !== undefined && method !== 'GET' && method !== 'HEAD') {
         headers['Content-Type'] = 'application/json';
     }
@@ -191,7 +192,7 @@ export function createClinicApiClient() {
         try {
             const token = unsafe ? await getUploadCsrfToken() : null;
             if (seen !== generation || controller.signal.aborted) return result('cancelled', { code: 'CANCELLED' });
-            let body = unsafe ? opts.formData : undefined;
+            let body = unsafe ? (opts.rawBody ?? opts.formData) : undefined;
             if (unsafe && opts.body !== undefined) {
                 try {
                     body = JSON.stringify(opts.body);
@@ -211,6 +212,16 @@ export function createClinicApiClient() {
             if (sent.cancelled) return result('cancelled', { code: 'CANCELLED' });
             if (sent.network) return result('network', { code: 'NETWORK' });
             if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+            if (!unsafe && opts.responseType === 'blob' && sent.response.ok) {
+                try {
+                    const blob = await sent.response.blob();
+                    if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+                    return result('ok', { status: sent.response.status, data: blob });
+                } catch (e) {
+                    return seen !== generation ? result('cancelled', { code: 'CANCELLED' })
+                        : result('network', { code: 'NETWORK' });
+                }
+            }
             let text = await readText(sent.response);
             if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
             if (unsafe && text !== null && isCsrfRejection(sent.response.status, text)) {
@@ -232,7 +243,15 @@ export function createClinicApiClient() {
                 if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
             }
             const response = classify(sent.response, text);
-            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS)) {
+            if (url === ROOT + '/offline-web/capability' && response.outcome === 'ok') {
+                const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
+                if (expiresAt) response.grantExpiresAt = Number(expiresAt);
+            }
+            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS
+                || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url)))) {
+                dictationChanges += 1;
+            }
+            if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {
                 dictationChanges += 1;
             }
             return response;
@@ -252,6 +271,7 @@ export function createClinicApiClient() {
             body: body,
             idempotencyKey: key,
             ifMatch: opts.ifMatch,
+            liveClientId: opts.liveClientId,
         });
     }
 
@@ -259,6 +279,7 @@ export function createClinicApiClient() {
         request: request,
         command: command,
         switchContext: switchContext,
+        supportsLiveCapture: true,
         get dictationChanges() { return dictationChanges; },
     };
 }

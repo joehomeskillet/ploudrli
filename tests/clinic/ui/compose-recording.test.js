@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
-    RECORDING_TEMPLATE, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
+    RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
 } from '../../../static/js/clinic/compose-recording.js';
+import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
+import { RECORD_LEVEL_TEMPLATE } from '../../../static/js/clinic/record-level-ui.js';
 
 function recorder(upload) {
     return {
@@ -31,9 +34,9 @@ function make(extra) {
     return { c, rec, uploadFile, onOpen, onWorklist, client };
 }
 
-async function toReview(c) {
+async function toReview(c, type) {
     c.setTitle('Bericht');
-    await c.start();
+    await c.start(type);
     c.pause();
     c.resume();
     await c.stop();
@@ -45,7 +48,91 @@ const source = () => readFileSync(new URL('../../../static/js/clinic/compose-rec
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('requires one of four templates and saves private recordings without sending them', async () => {
+    expect(RECORDING_TYPES.map(type => type.label)).toEqual([
+        'Sitzung', 'Patientengespräch', 'Bericht', 'Persönliche Notizen',
+    ]);
+    expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
+    expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
+    const request = vi.fn();
+    for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
+        const privateRecorder = recorder(async () => ({ dictation_id: 'private' }));
+        privateRecorder.canUseLocalFiles = () => true;
+        const { c, rec, onOpen } = make({
+            recorder: privateRecorder,
+            options: { oneButton: true, preflightOnMount: true, client: { request },
+                fetchPreflight: async () => ({ ok: true, json: async () => ({
+                    routable: true, staff_service_names: ['Nord'],
+                }) }),
+            },
+        });
+        await c.checkRouting();
+        expect(c.model().recordingType).toBeNull();
+        expect(c.start().code).toBe('recording_type_required');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        expect(c.toggleSpeechRecognition().ok).toBe(true);
+        expect((await c.start(kind)).ok).toBe(true);
+        await c.stop();
+        const requiresRecognition = kind !== 'notiz';
+        expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
+        expect(c.model().plannedDestination).toBe('');
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
+            recordingType: kind, useSpeechRecognition: requiresRecognition,
+        }));
+        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
+        expect((await c.submit()).ok).toBe(false);
+        expect(c.openCreated()).toBe(true);
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: 'private', mode: 'author_case', authorUserId: 4 });
+        expect(c.another().ok).toBe(true);
+        expect(c.model().recordingType).toBeNull();
+    }
+    expect(request).not.toHaveBeenCalled();
+});
+
 describe('recording view controller', () => {
+    it('reports the saved recording separately from the confirmed destination', async () => {
+        const saved = { dictation_id: 'd-7', title: 'Diktat 27.11.2026 09:05', audio_duration: 65.8 };
+        const rec = recorder(async () => saved);
+        rec.uploadRecordedAudio.mockRejectedValueOnce(new Error('offline'));
+        const client = { request: vi.fn()
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft' } })
+            .mockResolvedValueOnce({ outcome: 'conflict', code: 'NO_STAFF_POOL' })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft' } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: 'd-7', status: 'zu_schreiben', staff_service_names: ['Nord'],
+            } }) };
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
+        await c.checkRouting();
+        await toReview(c, 'bericht');
+        expect(c.model().plannedDestination).toBe('Wird gesendet an: Schreibdienst Süd');
+        expect(c.model().recordingReceipt).toBeNull();
+
+        expect(await c.sendRecording()).toEqual({ ok: false, code: 'no_receipt' });
+        expect(c.model().recordingReceipt).toBeNull();
+        expect(client.request).not.toHaveBeenCalled();
+
+        expect(await c.sendRecording()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
+        expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '' });
+        expect(c.model()).toMatchObject({
+            showStatusBySend: true,
+            plannedDestination: '',
+        });
+
+        expect(await c.sendRecording()).toEqual({ ok: true });
+        expect(c.model().recordingReceipt).toEqual({
+            title: saved.title, duration: '01:05', arrived: 'Beim Schreibdienst Nord angekommen',
+        });
+        expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
+        c.another();
+        expect(c.model().recordingReceipt).toBeNull();
+    });
+
     it('requires a user id, a recorder and an upload function', () => {
         expect(() => createRecordingViewController({ currentUser: {}, recorder: recorder(), uploadFile() {} })).toThrow('currentUser.id');
         expect(() => createRecordingViewController({ currentUser: { id: 1 }, uploadFile() {} })).toThrow('recorder');
@@ -59,7 +146,13 @@ describe('recording view controller', () => {
         expect(m.authorId).toBe('4');
         expect(Object.keys(c)).not.toContain('setAuthor');
         expect(Object.keys(c)).not.toContain('setPool');
-        expect(RECORDING_TEMPLATE).not.toMatch(/<select|author-picker|pool/i);
+        const draftForm = RECORDING_TEMPLATE.match(/<form\b[^>]*data-testid="draft-metadata"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
+        const recordingControls = draftForm ? RECORDING_TEMPLATE.replace(draftForm, '') : RECORDING_TEMPLATE;
+        expect(recordingControls).not.toMatch(/<select\b|author-picker|pool/i);
+        expect(draftForm.match(/<select\b[^>]*>/gi) || []).toEqual(draftForm ? [
+            expect.stringContaining(':value="m.draft.fields.priority"'),
+        ] : []);
+        expect(RECORDING_TEMPLATE).not.toMatch(/author-picker|pool/i);
         expect(RECORDING_TEMPLATE).not.toContain('c.text.author');
         expect(TEXT.author).toBe('Diktiert von');
     });
@@ -200,6 +293,41 @@ describe('recording view controller', () => {
         expect(c.model().message).toContain('Datei hochladen');
     });
 
+    it.each(['NotFoundError', 'OverconstrainedError'])('names an unplugged microphone (%s) without starting or saving', async (name) => {
+        const microphone = { deviceId: 'desk', inputs: [
+            { deviceId: 'desk', label: 'Diktiermikrofon' },
+            { deviceId: 'laptop', label: 'Notebook' },
+        ] };
+        const rec = recorder();
+        const error = new DOMException('Device unavailable', name);
+        const getUserMedia = vi.fn().mockRejectedValue(error);
+        rec.startRecording.mockImplementation(() => acquireMicrophoneStream({ getUserMedia }, {
+            deviceId: microphone.deviceId, requireDevice: true,
+        }));
+        const { c } = make({ recorder: rec, options: { microphone } });
+        c.setTitle('Bericht');
+        expect(c.model().microphoneOptions).toEqual(microphone.inputs);
+        expect(c.model()).toMatchObject({ selectedMicrophoneId: 'desk', needsMicrophoneAccess: false });
+        microphone.inputs = [{ deviceId: 'laptop', label: 'Notebook' }];
+        expect(await c.start()).toEqual({ ok: false, code: 'microphone_unavailable' });
+        expect(getUserMedia).toHaveBeenCalledOnce();
+        expect(getUserMedia).toHaveBeenCalledWith({ audio: expect.objectContaining({ deviceId: { exact: 'desk' } }) });
+        expect(c.model()).toMatchObject({ phase: 'ready', created: null });
+        expect(c.model().message).toContain('„Diktiermikrofon“ ist nicht verfügbar');
+        expect(c.model().message).not.toContain('Gespeichert');
+        expect((await c.sendRecording()).ok).toBe(false);
+        expect(rec.uploadRecordedAudio).not.toHaveBeenCalled();
+    });
+
+    it('marks the default when no named inputs have been exposed', () => {
+        const microphone = { deviceId: 'default', inputs: [{ deviceId: 'default', label: 'System' }, { deviceId: 'desk', label: '' }] };
+        const { c } = make({ options: { microphone } });
+        expect(c.model()).toMatchObject({
+            selectedMicrophoneId: '', needsMicrophoneAccess: true,
+            microphoneOptions: [{ deviceId: 'desk', label: 'Mikrofon 1' }],
+        });
+    });
+
     it('offers Zur Arbeitsliste and Öffnen only after success', async () => {
         const { c, onOpen, onWorklist } = make();
         expect(c.openCreated()).toBe(false);
@@ -212,6 +340,66 @@ describe('recording view controller', () => {
         expect(onOpen).toHaveBeenCalledWith({ dictationId: 'rec-1' });
         expect(TEXT.toWorklist).toBe('Zur Arbeitsliste');
         expect(TEXT.open).toBe('Öffnen');
+    });
+
+    it('exposes the clinic ID after saving a take without submitting it', async () => {
+        const request = vi.fn();
+        const rec = recorder(async () => ({ id: 7, dictation_id: 'draft-7' }));
+        const { c } = make({ recorder: rec, options: { client: { request } } });
+        await toReview(c);
+        expect(c.model().editableDraftId).toBeNull();
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(c.model()).toMatchObject({ editableDraftId: 'draft-7', canSubmit: true, message: TEXT.sent });
+        expect(request).not.toHaveBeenCalled();
+        request.mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', etag: 'version' } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', status: 'vorbereitung_online' } });
+        expect((await c.submit()).ok).toBe(true);
+        expect(c.model().editableDraftId).toBeNull();
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+    });
+
+    it('reuses the category flow’s save action and allows editing before category selection', async () => {
+        const set = { id: 's1', name: 'Testbereich', version: 1, categories: ['Rot'], required: true };
+        const request = vi.fn().mockResolvedValueOnce({ outcome: 'ok', data: { sets: [set] } });
+        const rec = recorder(async () => ({ id: 7, dictation_id: 'draft-7' }));
+        const { c } = make({ recorder: rec, options: { client: { request } } });
+        await c.loadCategories();
+        await toReview(c);
+        expect(c.model()).toMatchObject({ recordActionLabel: TEXT.upload, canSaveRecording: false });
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(c.model()).toMatchObject({
+            recordActionLabel: TEXT.submit,
+            editableDraftId: 'draft-7',
+            categories: [{ ...set, value: '' }],
+        });
+        expect((await c.submit()).code).toBe('missing_category');
+        expect(request.mock.calls).toEqual([['/categories']]);
+    });
+
+    it('offers audio editing before the draft metadata is saved for submission', async () => {
+        const id = 'draft-7';
+        const request = vi.fn().mockResolvedValueOnce({
+            outcome: 'ok', data: {
+                dictation_id: id, etag: 'version', status_axes: { workflow: 'neu_angelegt' },
+                draft_metadata: { title: 'Bericht' }, draft_edit_actions: ['rename'], allowed_actions: ['send'],
+            },
+        }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } });
+        const rec = recorder(async () => ({ id: 7, dictation_id: id }));
+        const { c } = make({ recorder: rec, options: { client: { request }, draftMetadata: true } });
+        await toReview(c);
+        expect(c.model()).toMatchObject({ recordActionLabel: 'Entwurf sichern', canSaveRecording: false, editableDraftId: null });
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(c.model()).toMatchObject({ editableDraftId: id, canEditDraft: true, canSubmit: false });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        expect((await c.submit()).code).toBe('invalid_phase');
+    });
+
+    it('does not open the audio editor with a legacy recording-only receipt', async () => {
+        const { c } = make({ options: { client: { request: vi.fn() } } });
+        await toReview(c);
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(c.model().created).toEqual({ dictationId: 'rec-1' });
+        expect(c.model().editableDraftId).toBeNull();
     });
 
     it('starts the next dictation clean after success', async () => {
@@ -256,6 +444,40 @@ describe('recording view controller', () => {
         off();
         c.setTitle('xy');
         expect(seen.mock.calls.length).toBe(n);
+    });
+    it('defaults Stimmsteuerung off and applies a pause change only to the next take', async () => {
+        const rec = recorder();
+        const { c } = make({ recorder: rec });
+        expect(c.model().voxEnabled).toBe(false);
+        expect(c.model().voxStatus).toContain('Sprachpausen bleiben erhalten');
+        c.setTitle('erste');
+        await c.start();
+        c.pause();
+        expect(c.toggleVox()).toEqual({ ok: true, enabled: true });
+        expect(rec.startRecording.mock.calls).toEqual([[{ voxEnabled: false }]]);
+        expect(c.model().voxEnabled).toBe(true);
+        expect(c.model().voxStatus).toBe('Ein ab der nächsten Aufnahme.');
+        c.resume();
+        await c.stop();
+        expect(rec.discardRecording).not.toHaveBeenCalled();
+        await c.send();
+        c.another();
+        c.setTitle('zweite');
+        await c.start();
+        expect(rec.startRecording).toHaveBeenLastCalledWith({ voxEnabled: true });
+        expect(c.model().voxStatus).toBe('Diese Aufnahme wird stimmgesteuert.');
+        c.pause();
+        c.toggleVox();
+        expect(c.model().voxStatus).toContain('Diese Aufnahme bleibt stimmgesteuert');
+        expect(rec.discardRecording).not.toHaveBeenCalled();
+    });
+
+    it('exposes a keyboard-native switch without adding an input or clearing audio on toggle', () => {
+        expect(RECORDING_TEMPLATE).toContain('data-testid="vox-toggle"');
+        expect(RECORDING_TEMPLATE).toContain('role="switch"');
+        expect(RECORDING_TEMPLATE).toContain(':aria-checked="m.voxEnabled"');
+        expect(RECORDING_TEMPLATE).toContain('Stimmsteuerung');
+        expect(RECORDING_TEMPLATE).not.toContain('type="checkbox"');
     });
 });
 
@@ -384,6 +606,107 @@ describe('dispose', () => {
     });
 });
 
+describe('managed take files', () => {
+    it('explicitly downloads, reopens and plays offline, then retries through the workflow once', async () => {
+        const take = new File(['synthetic take'], 'aufnahme.webm', { type: 'audio/webm' });
+        const link = { click: vi.fn() };
+        const player = { paused: true, currentTime: 0, duration: 2, play: vi.fn(), pause: vi.fn() };
+        let grant = true;
+        const rec = {
+            ...recorder(), canUseLocalFiles: () => grant, recordedFile: () => take,
+            reviewSource: () => 'blob:synthetic', openRecordedFile: vi.fn(),
+        };
+        rec.uploadRecordedAudio.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({ dictation_id: 'd-9' });
+        const request = vi.fn(async path => ({
+            outcome: 'ok', data: { dictation_id: 'd-9', ...(path.endsWith('/detail') ? { etag: 'v1' } : { status: 'submitted' }) },
+        }));
+        vi.stubGlobal('document', { createElement: vi.fn(() => link) });
+        vi.stubGlobal('crypto', { randomUUID: () => 'send-key' });
+        const { c } = make({ recorder: rec, options: { player, client: { request } } });
+        await toReview(c);
+        expect(c.model().canSaveLocal).toBe(true);
+        expect(c.saveLocal().ok).toBe(true);
+        expect(link).toMatchObject({ href: 'blob:synthetic', download: 'aufnahme.webm' });
+        expect(link.click).toHaveBeenCalledOnce();
+        expect(c.model().message).toBe(TEXT.localSaveStarted);
+        await c.cancel();
+        expect(c.openLocal(new File([], 'empty.webm')).code).toBe('invalid_file');
+        expect(c.openLocal(take).ok).toBe(true);
+        expect(rec.openRecordedFile.mock.calls).toEqual([[take]]);
+        expect(c.model()).toMatchObject({ phase: 'review', message: TEXT.localOpened, created: null });
+        expect((await c.play()).ok).toBe(true);
+        expect(player.play).toHaveBeenCalledOnce();
+        expect((await c.sendRecording()).ok).toBe(false);
+        expect(c.model()).toMatchObject({ phase: 'failed', message: TEXT.recordRetry, created: null });
+        expect(request).not.toHaveBeenCalled();
+        grant = false;
+        expect(c.openLocal(take).code).toBe('local_denied');
+        expect(c.saveLocal().code).toBe('local_denied');
+        const retry = c.sendRecording();
+        expect((await c.sendRecording()).ok).toBe(false);
+        expect((await retry).ok).toBe(true);
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
+        expect(request.mock.calls.map(([path]) => path)).toEqual(['/dictations/d-9/detail', '/dictations/d-9/send']);
+        expect(c.model().phase).toBe('submitted');
+    });
+
+    it('reuses the upload ID on retry but not when a different local take replaces it', async () => {
+        const rec = {
+            ...recorder(async () => { throw new TypeError('offline'); }),
+            canUseLocalFiles: () => true,
+            openRecordedFile: vi.fn(),
+        };
+        const uuid = vi.fn().mockReturnValueOnce('first-take').mockReturnValueOnce('replacement-take');
+        vi.stubGlobal('crypto', { randomUUID: uuid });
+        const { c } = make({ recorder: rec });
+        expect(c.toggleSpeechRecognition().ok).toBe(true);
+        expect(c.openLocal(audio()).ok).toBe(true);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect(c.openLocal(audio('replacement.wav')).ok).toBe(true);
+        expect((await c.saveRecording()).ok).toBe(false);
+        expect(rec.uploadRecordedAudio.mock.calls.map(([{ useSpeechRecognition, clientUploadId }]) =>
+            [useSpeechRecognition, clientUploadId])).toEqual([
+            [false, 'first-take'], [false, 'first-take'], [false, 'replacement-take'],
+        ]);
+    });
+
+    it('does not access a take or start a download without explicit approval', async () => {
+        const rec = { ...recorder(), canUseLocalFiles: () => 'managed', recordedFile: vi.fn(), openRecordedFile: vi.fn() };
+        const createElement = vi.fn();
+        vi.stubGlobal('document', { createElement });
+        const { c } = make({ recorder: rec });
+        await toReview(c);
+        expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false });
+        expect(RECORDING_TEMPLATE).toContain('controlslist="nodownload"');
+        expect(RECORDING_TEMPLATE).toContain('@contextmenu.prevent');
+        expect(c.saveLocal().code).toBe('local_denied');
+        expect(c.openLocal(audio()).code).toBe('local_denied');
+        expect(createElement).not.toHaveBeenCalled();
+        expect(rec.recordedFile).not.toHaveBeenCalled();
+        expect(rec.openRecordedFile).not.toHaveBeenCalled();
+    });
+
+    it('replaces only the in-memory preview and retries the actual reopened bytes', async () => {
+        const state = { audioBlobURL: { value: 'blob:original' }, audioChunks: { value: [] } };
+        const createObjectURL = vi.fn(() => 'blob:reopened');
+        const revokeObjectURL = vi.fn();
+        vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+        vi.stubGlobal('navigator', { onLine: true });
+        const take = new File(['chosen bytes'], 'chosen.wav', { type: 'audio/wav' });
+        const upload = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ dictation_id: 'd-9' });
+        const rec = createClinicRecorder({ clearRecording: vi.fn() }, state, upload, () => ({ canUseLocalFiles: true }));
+        rec.openRecordedFile(take);
+        expect(createObjectURL.mock.calls).toEqual([[take]]);
+        expect(revokeObjectURL.mock.calls).toEqual([['blob:original']]);
+        expect(rec.previewUrl).toBe('blob:reopened');
+        await expect(rec.uploadRecordedAudio({ title: 'Test' })).rejects.toThrow('offline');
+        expect(rec.recordedFile()).toBe(take);
+        await expect(rec.uploadRecordedAudio({ title: 'Test' })).resolves.toEqual({ dictation_id: 'd-9' });
+        expect(upload.mock.calls).toEqual([[take, 'Test'], [take, 'Test']]);
+    });
+});
+
 describe('no browser storage', () => {
     it('never touches IndexedDB, localStorage or sessionStorage', async () => {
         const store = () => ({ getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn(), key: vi.fn() });
@@ -424,16 +747,79 @@ describe('view registration and setup', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
-        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue']);
+        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone']);
         expect(RecordingView.emits).toEqual(['open', 'worklist']);
     });
 
     it('has german labels, status live region and touch targets', () => {
+        expect(RECORDING_TEMPLATE).toContain('role="group" aria-labelledby="crv-microphone-label"');
+        expect(RECORDING_TEMPLATE).toContain('<span id="crv-microphone-label">Mikrofon</span>');
+        expect(RECORDING_TEMPLATE).toContain(':aria-pressed="device.deviceId === m.selectedMicrophoneId"');
+        expect(RECORDING_TEMPLATE).toContain('@click="microphone.select(device.deviceId)"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="m.needsMicrophoneAccess"');
         expect(RECORDING_TEMPLATE).toContain('role="status"');
         expect(RECORDING_TEMPLATE).toContain('aria-live="polite"');
         expect(RECORDING_TEMPLATE).toContain('min-height: 2.75rem');
         expect(RECORDING_TEMPLATE).toContain('c.text.toWorklist');
         expect(RECORDING_TEMPLATE).toContain('c.text.open');
+    });
+
+    it('expands the shared record level meter with its browser-only caption', () => {
+        expect(RECORDING_TEMPLATE).toContain(RECORD_LEVEL_TEMPLATE);
+        expect(RECORDING_TEMPLATE).toContain('role="meter"');
+        expect(RECORDING_TEMPLATE).toContain('Browser-Aufnahmepegel · nicht der Windows-Mixer');
+        expect(RECORDING_TEMPLATE).toContain('Standardmikrofon');
+    });
+
+    it('samples the injected recorder level only while recording and stops on unmount', async () => {
+        const vue = fakeVue();
+        const readLevel = vi.fn(() => 0.4);
+        const rec = { ...recorder(), readLevel };
+        const fetchSpy = vi.fn();
+        let frameCallback;
+        const requestFrame = vi.fn((callback) => { frameCallback = callback; return 23; });
+        const cancelFrame = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        vi.stubGlobal('requestAnimationFrame', requestFrame);
+        vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+
+        view.c.setTitle('Bericht');
+        await view.c.start('bericht');
+        expect(view.m.value.phase).toBe('recording');
+        expect(readLevel).toHaveBeenCalled();
+        expect(view.level.value).toBe(0.4);
+        expect(requestFrame).toHaveBeenCalled();
+
+        readLevel.mockReturnValue(0.7);
+        frameCallback();
+        expect(view.level.value).toBe(0.7);
+        view.c.pause();
+        expect(view.m.value.phase).toBe('paused');
+        expect(view.level.value).toBe(0);
+        expect(cancelFrame).toHaveBeenCalledWith(23);
+
+        const pausedSamples = readLevel.mock.calls.length;
+        view.c.resume();
+        expect(view.m.value.phase).toBe('recording');
+        expect(readLevel.mock.calls.length).toBeGreaterThan(pausedSamples);
+        const pauses = cancelFrame.mock.calls.length;
+        await vue.hooks.unmount[0]();
+        expect(cancelFrame.mock.calls.length).toBeGreaterThan(pauses);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps recorders without readLevel safe when Node has no RAF', async () => {
+        const vue = fakeVue();
+        vi.stubGlobal('requestAnimationFrame', undefined);
+        vi.stubGlobal('cancelAnimationFrame', undefined);
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue }, {});
+        view.c.setTitle('Bericht');
+        await view.c.start('bericht');
+        expect(view.m.value.phase).toBe('recording');
+        expect(view.level.value).toBe(0);
+        view.c.pause();
+        await vue.hooks.unmount[0]();
     });
 
     it('emits open and worklist and disposes on unmount', async () => {
@@ -446,7 +832,7 @@ describe('view registration and setup', () => {
         }, { emit });
         view.c.setTitle('x');
         await view.c.checkRouting();
-        await view.c.start();
+        await view.c.start('bericht');
         await view.c.stop();
         await view.c.send();
         view.c.toWorklist();
@@ -463,7 +849,7 @@ describe('view registration and setup', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
         const media = { duration: Infinity, currentTime: 0, paused: true, play: vi.fn(), pause: vi.fn() };
         const disabled = (id) => view.m.value.controls.find(b => b.id === id).disabled;
-        await toReview(view.c);
+        await toReview(view.c, 'bericht');
         expect(view.reviewSource()).toBe('blob:take');
         expect(disabled('play')).toBe(true);
         view.loadReview({ currentTarget: media });
@@ -494,6 +880,42 @@ describe('view registration and setup', () => {
         expect(disabled('play')).toBe(true);
     });
 
+    it('plays the review take on the chosen output device where setSinkId exists', async () => {
+        const devices = [
+            { kind: 'audiooutput', deviceId: 'default', label: 'Default' },
+            { kind: 'audiooutput', deviceId: 'spk-2', label: 'Lautsprecher 2' },
+            { kind: 'audioinput', deviceId: 'mic', label: 'Mikrofon' },
+        ];
+        vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: vi.fn(async () => devices) } });
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
+        const media = { sinkId: '', setSinkId: vi.fn(async (id) => { media.sinkId = id; }) };
+        view.bindReview(media);
+        expect(view.outputSupported.value).toBe(true);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(view.outputs.value.map((d) => d.deviceId)).toEqual(['spk-2']);
+        await view.chooseOutput('spk-2');
+        expect(media.setSinkId).toHaveBeenLastCalledWith('spk-2');
+        view.bindReview(media); // Vue calls function refs again on view updates.
+        expect(navigator.mediaDevices.enumerateDevices).toHaveBeenCalledTimes(1);
+        media.setSinkId.mockRejectedValueOnce(new Error('gone'));
+        await view.chooseOutput('spk-3');
+        expect(view.outputId.value).toBe('');
+        expect(media.sinkId).toBe('');
+        expect(RECORDING_TEMPLATE).toContain('data-testid="rec-output"');
+    });
+
+    it('disables the output control and says so where setSinkId is missing, without touching pedal chords', () => {
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
+        const shortcuts = { ...view.shortcuts };
+        view.bindReview({});
+        expect(view.outputSupported.value).toBe(false);
+        expect(RECORDING_TEMPLATE).toContain(':disabled="!outputSupported"');
+        expect(RECORDING_TEMPLATE).toContain('Systemausgang');
+        view.bindReview(null);
+        expect(view.shortcuts).toEqual(shortcuts);
+    });
+
     it('dispatches only the enabled recorder chords in the mounted view', async () => {
         const rec = recorder();
         const vue = fakeVue();
@@ -501,7 +923,7 @@ describe('view registration and setup', () => {
             play: vi.fn(() => { player.paused = false; }), pause: vi.fn(() => { player.paused = true; }) };
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, player }, {});
         const doc = { body: {}, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-        const inside = {};
+        const inside = { closest: () => ({ dataset: { recordingType: 'bericht' } }) };
         view.root.value = { ownerDocument: doc, contains: (target) => target === inside };
         vue.hooks.mount[0]();
         const [type, dispatch] = doc.addEventListener.mock.calls[0];
@@ -512,8 +934,9 @@ describe('view registration and setup', () => {
         await press('R', { target: { tagName: 'TEXTAREA' } });
         await press('R', { ctrlKey: true });
         await press('R', { repeat: true });
-        expect(rec.startRecording).not.toHaveBeenCalled();
         await press('R', { target: doc.body });
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('R');
         expect(view.m.value.phase).toBe('recording');
         await press('R');
         expect(view.m.value.phase).toBe('paused');

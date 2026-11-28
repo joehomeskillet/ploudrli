@@ -54,6 +54,8 @@ def _authorized_dictation(dictation_id, *, lock=False):
     admin = current_user.is_admin
     if row is None:
         abort(404 if admin else 403)
+    if not row.is_report:
+        abort(404 if admin else 403)
     actor = current_user.id
     if not admin:
         staff_ids = pools.routable_staff_pool_ids(row.pool_id) if row.pool_id else ()
@@ -175,7 +177,7 @@ def create_blueprint(run_once: RunOnce) -> Blueprint:
                 recording = db.session.get(Recording, dictation.recording_id)
                 if audit.record_in_tx('recording.edited', recording=recording, actor_kind='session',
                                       actor_user_id=actor, target_user_id=recipient,
-                                      details={'fields': ['assignee']}, force=True) is None:
+                                      details={'fields': ['assignee', f'dictation:{dictation.id}']}, force=True) is None:
                     raise CommandProblem('AUDIT_UNAVAILABLE')
             return dict(dictation_id=dictation.id, assignee_user_id=recipient,
                         version=dictation.version_counter, etag=dictation_etag(dictation))

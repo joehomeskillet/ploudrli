@@ -7,9 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from src.clinic import pools, recipient_defaults as defaults, workflow
+from src.clinic import pools, recipient_defaults as defaults, revisions, workflow
 from src.clinic.models import ClinicDictation
 from src.clinic.parity_receipts import ClinicParityReceipt, scope_key
+from src.clinic.release import current_audio_id
 from src.database import db
 from src.models import AuditEvent
 from src.services import audit
@@ -41,7 +42,15 @@ def _exercise_submit_defaults():
         staff = _staff_pool(admin, 'Schreibdienst', [(lead, 'admin'), (typist, 'member')])
         pools.link_staff_pool(author_pool, staff, actor_id=admin)
         pools.allow(lead, 'pool', pool_id=author_pool, actions=['view'], actor_id=admin)
-        person, pool, all_staff, chosen, pending = [_draft(alpha, author_pool) for _ in range(5)]
+        person, pool, all_staff, pending = [_draft(alpha, author_pool) for _ in range(4)]
+        chosen = _draft(alpha, author_pool, recognition='done')
+        db.session.flush()
+        revision = {
+            'text_revision_id': revisions.current_revision(db.session.get(ClinicDictation, chosen)).id,
+            'document_version': 0,
+            'audio_revision_id': current_audio_id(chosen),
+            'lease_generation': None,
+        }
         db.session.commit()
 
     browser, token = _client(app, alpha)
@@ -94,8 +103,11 @@ def _exercise_submit_defaults():
     with patch.object(audit, 'record_in_tx', return_value=None):
         assert_rejected(str(uuid4()), 503, 'AUDIT_UNAVAILABLE', json=chosen_body)
     chosen_key = str(uuid4())
-    submitted = send(chosen, chosen_key, json=chosen_body)
+    assert_rejected(str(uuid4()), 409, 'STALE_REVISION', json={**chosen_body, 'live_revision': revision})
+    live_body = {**chosen_body, 'live_revision': revision}
+    submitted = send(chosen, chosen_key, json=live_body)
     assert submitted.status_code == 200, submitted.json
+    assert submitted.json['staff_service_names'] == ['Schreibdienst']
     assert send(chosen, chosen_key, json={'expected_version': 3}).json['code'] == 'IDEMPOTENCY_CONFLICT'
 
     with app.app_context():
@@ -112,7 +124,7 @@ def _exercise_submit_defaults():
         db.session.commit()
     assert_rejected(str(uuid4()), 403, 'RECIPIENT_NOT_ELIGIBLE', json={'override': override})
 
-    replay = send(chosen, chosen_key, json=chosen_body)
+    replay = send(chosen, chosen_key, json=live_body)
     assert (replay.status_code, replay.json) == (200, submitted.json)
     assert send(person, person_key).status_code == 200
     with app.app_context():
