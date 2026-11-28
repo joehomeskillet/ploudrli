@@ -4,8 +4,12 @@ Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, geb
 
 ## Ursprünglicher Paketstand
 ## Tatsächlich erledigt in dieser Lieferung
+## P-144: Browser-Aufnahmepegel (PAR-REC-005)
+Die Aufnahmeansicht `#/neu` zeigt den Pegel des vom Browser erfassten Mikrofons an. Synthetische Chromium-Eingabe belegt Ausschlag bei Testton, Null bei digitaler Stille und beim Pausieren sowie keine Pegelübertragung. Die Prüfung mit zwei physischen Audiogeräten und der Referenzvergleich `BT-REC-005` bleiben `not_run`.
+
+## Tatsächlich erledigt in der V4-Spezifikationslieferung
 Spezifikationen konsolidiert, 101 Funktionen und Original-BT übernommen, Web-only-Grenze und 13 offene Teilkonflikte dokumentiert; Originalartefakte inventarisiert. Paketprüfungen separat unter evidence/package-checks.json.
-## Nicht erledigt
+## In der V4-Spezifikationslieferung nicht erledigt
 Keine Anwendung implementiert; kein Speakr-Build oder Windows-/Browser-/Geräte-/KIS-/ASR-Test ausgeführt. Alle 252 Produkttests stehen auf not_run. Keine Produktivfreigabe und keine Scopeausnahme.
 ## Nächste Codearbeit
 S00 Baseline prüfen; P00 Quell-/Paritätsvorrang; P03 Browserfähigkeit/Agentgrenze; lokales Identity-/ACL-Slice. Unabhängig P10 tatsächliche ASR-/Lexikon-/Trainingscapabilities prüfen.
@@ -14,3 +18,19 @@ Bestehenden Fortschritt nicht durch diese Anfangsnotiz löschen; versioniert zus
 
 ## P-145 – PAR-COR-005
 Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) lokal in Chromium mit synthetischem Audio geprüft: Tipp-Pause, Weiterlaufmodus, manuelle Pause/Neustart und Tastaturemulation der Pedalsteuerung. Referenzvergleich, Wortzahl-Rücksprung und physisches Pedal bleiben `not_run`.
+
+## RT-03 – Aufnahmevorlagen vor dem Start
+
+Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die serverseitigen Privatregeln aus RT-02 sind integriert. Die Staging-Abnahme bleibt offen.
+## P-162 – PAR-OPS-005
+In der synthetischen Staging-Konfiguration können Standortadmins die Erfassung von Anwendungsnutzung und Diktatverlauf getrennt einstellen. Aktivität und Audit unterscheidet nicht erhobene Zeiträume von gemessener Nullaktivität. Kein Referenzvergleich und keine Produktivfreigabe.
+## FX-ede3d7 – Browserregression P17
+Die V8-Browsermatrix verwendet für das synthetische Diktat eine abgeschlossene Transkription mit gespeicherter Wortzuordnung. Alle sechs P17-Varianten und 32 benachbarte Prüfungen bestanden lokal; keine Änderung am Produktverhalten oder am Paritätsstatus.
+## FX-b98788 – Browserregression Diktatdateien
+Der Dateirundlauf prüft die Sichtbarkeit des wiederhergestellten wortbezogenen Editors statt des nicht mehr eingebundenen Rich-Text-Editors. Alle sieben Tests der Korrektur-Browserdatei bestanden lokal; Produktverhalten und Paritätsstatus bleiben unverändert.
+
+## FX-p05live – Browserregression P05
+Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
+
+## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
+«Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.

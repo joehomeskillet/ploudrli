@@ -30,7 +30,7 @@ from sqlalchemy import tuple_
 from sqlalchemy.orm import aliased
 from wtforms.validators import ValidationError
 
-from src.clinic import live_phrases, live_session, vocabulary
+from src.clinic import live_phrases, live_session, vocabulary, workflow
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.draft_registry import DraftError
 from src.clinic.draft_store import ClinicDraft, DraftStore
@@ -38,6 +38,7 @@ from src.clinic.ingest import IngestError, IngestService, storage_key_for
 from src.clinic.live_drafts import HolderFence, LiveDrafts, select_draft
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import MAX_BODY_BYTES, CommandProblem, ParityDispatch, _problem
+from src.clinic.routes_dictation_properties import content_unlocked
 from src.database import db
 from src.services import audit
 from src.utils.mime import sandbox_media_response
@@ -75,11 +76,18 @@ def _guard():
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("UNAUTHORIZED")
-    if request.method not in ("GET", "HEAD"):
-        try:
-            validate_csrf(request.headers.get("X-CSRF-Token"))
-        except ValidationError:
-            return _problem("FORBIDDEN")
+    if request.endpoint == "clinic_live.stream_audio":
+        from src.clinic.routes_live_stream import stream_csrf
+
+        token = stream_csrf()
+    elif request.method not in ("GET", "HEAD"):
+        token = request.headers.get("X-CSRF-Token")
+    else:
+        return None
+    try:
+        validate_csrf(token)
+    except ValidationError:
+        return _problem("FORBIDDEN")
 
 
 def _no_store(response):
@@ -106,6 +114,11 @@ def _require_undiscarded(dictation_id: str) -> None:
     draft = db.session.get(ClinicDraft, dictation_id, populate_existing=True)
     if draft is not None and draft.discarded_at is not None:
         raise DraftError("discarded")
+
+
+def _may_start_workflow(dictation_id: str) -> bool:
+    item = db.session.get(workflow.ClinicWorkflowDictation, dictation_id, populate_existing=True)
+    return item is None or item.status == workflow.DRAFT
 
 
 def _code(error: Exception) -> str:
@@ -204,7 +217,8 @@ def _valid_fence(data: dict) -> bool:
 
 
 def register_live_commands(
-    dispatch: ParityDispatch, authorize_dictation: Authorize, now: Clock = _utcnow
+    dispatch: ParityDispatch, authorize_dictation: Authorize, now: Clock = _utcnow,
+    *, stream_enabled: bool = False,
 ) -> None:
     """Bind ``start_live_session`` and ``stop_live_session``. run_once commits."""
 
@@ -221,8 +235,16 @@ def register_live_commands(
         return "dictation:" + payload["dictation_id"]
 
     def execute_start(actor: int, target: str, envelope: dict) -> dict:
+        client_id = request.headers.get("X-Live-Client-Id") if stream_enabled else None
+        if client_id is not None and not _client_id(client_id):
+            raise CommandProblem("INVALID_PAYLOAD")
         try:
-            row = live_session.start(target.split(":", 1)[1], actor, now())
+            row = live_session.start(target.split(":", 1)[1], actor, now(), client_id=client_id)
+            # start holds the dictation lock shared with send until dispatch commits.
+            if not _may_start_workflow(row.dictation_id):
+                raise CommandProblem("POLICY_DENIED")
+            if client_id is not None:
+                row.holder_generation = 1
             _require_undiscarded(row.dictation_id)
         except (live_session.LiveSessionError, DraftError) as error:
             raise CommandProblem(_code(error)) from error
@@ -266,10 +288,20 @@ def register_live_commands(
                       revision=stop_revision, execute=execute_stop)
 
 
+def recovery_authorizer(
+    may: Callable[[int, str, ClinicDictation | None], bool], action: str,
+) -> Authorize:
+    def authorize(actor: int, dictation_id: str) -> bool:
+        return (may(actor, action, db.session.get(ClinicDictation, dictation_id))
+                and content_unlocked(actor, dictation_id))
+
+    return authorize
+
+
 def create_blueprint(
     authorize_dictation: Authorize, store: IngestService,
     drafts: LiveDrafts | DraftStore | None = None, now: Clock = _utcnow, *,
-    authorize_view: Authorize | None = None, authorize_play: Authorize | None = None,
+    stream_adapter=None, authorize_view: Authorize | None = None, authorize_play: Authorize | None = None,
 ) -> Blueprint:
     """Mount pause, continue, phrase append, resume and draft switch.
 
@@ -339,6 +371,10 @@ def create_blueprint(
             return _problem("INVALID_PAYLOAD")
 
         def act():
+            if stream_adapter is not None:
+                live_session.lock_author(current_user.id)
+                if live_session._load(session_id).holder_generation is not None:
+                    return _problem("POLICY_DENIED")
             receipt = live_phrases.store_phrase(
                 store, dictation_id=row.dictation_id, session_id=session_id,
                 user_id=current_user.id, client_id=data.pop("client_id", None), now=now(),
@@ -385,6 +421,7 @@ def create_blueprint(
             row = (_history(dictation_id)
                    .order_by(model.started_at.desc(), model.created_at.desc(), model.id.desc()).first())
             can_start = (authorize_dictation(actor, dictation_id)
+                         and _may_start_workflow(dictation_id)
                          and not live_session.author_holders(actor, now()))
             if row is None:
                 return jsonify(session_id=None, read_only=not can_start)
@@ -408,7 +445,7 @@ def create_blueprint(
             try:
                 row, _point = live_session.recover(
                     dictation_id, actor, now(), client_id=data.get("client_id"),
-                    generation=data.get("generation"), allow_ended=False)
+                    generation=data.get("generation"), allow_ended=False, reclaim_capture=True)
             except live_session.LiveSessionError as error:
                 if error.reason not in (live_session.NOT_HOLDER, live_session.ACTIVE_SESSION,
                                         live_session.NO_SESSION):
@@ -501,5 +538,10 @@ def create_blueprint(
             db.session.commit()
             return jsonify(result)
         return run(act)
+
+    if stream_adapter is not None:
+        from src.clinic.routes_live_stream import register_stream_route
+
+        register_stream_route(blueprint, authorize_dictation, store, stream_adapter, now)
 
     return blueprint

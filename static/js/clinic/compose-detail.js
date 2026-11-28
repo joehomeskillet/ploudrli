@@ -30,6 +30,9 @@ import { createDetailClient, ensureHostedStyles, statusTone } from './compose-wo
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DetailPlayback } from './detail-playback-ui.js';
+import { DictationProtectionComponent } from './dictation-protection-ui.js';
+import { MetadataEdit } from './metadata-edit-ui.js';
+import { AssignmentPanel } from './assign-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
@@ -191,6 +194,7 @@ export function createDetailViewController(options) {
     const audio = shallowRef(null);
     let lease = null; // { ctrl, unsubscribe }
     let handedOff = false;
+    let openingEditor = false;
     let disposed = false;
     let seq = 0;
 
@@ -255,6 +259,12 @@ export function createDetailViewController(options) {
         const res = await detailClient.request('/dictations/' + encodeURIComponent(dictationId) + '/detail');
         if (disposed || mine !== seq || res.outcome === 'cancelled') return res;
         if (res.outcome === 'ok' && res.data && res.data.dictation_id === dictationId) {
+            if (res.data.protection_required === true) {
+                data.value = null;
+                applyWorkflow(null);
+                status.value = 'protected';
+                return res;
+            }
             data.value = res.data;
             confirmedAt.value = Date.now();
             status.value = 'ready';
@@ -311,17 +321,43 @@ export function createDetailViewController(options) {
         return s === 'foreign' || s === 'lost';
     };
     const offline = () => status.value === 'offline';
-    const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen();
+    const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen()
+        && leaseState.value?.mayAcquire !== false && leaseState.value?.status !== 'acquiring'
+        && leaseState.value?.status !== 'releasing';
+    const trashBusy = ref(false);
+    const trashError = ref('');
+    const canTrash = () => status.value === 'ready' && ['sitzung', 'patientengespraech', 'notiz'].includes(data.value?.recording_type)
+        && String(data.value?.author?.user_id) === String(user.id);
+
+    async function moveToTrash() {
+        if (!canTrash() || trashBusy.value || disposed) return;
+        trashBusy.value = true;
+        trashError.value = '';
+        try {
+            const response = await client.request('/recordings/' + encodeURIComponent(dictationId) + '/trash', { method: 'POST' });
+            if (!disposed && response.outcome === 'ok') back();
+            else if (!disposed) trashError.value = 'Die Aufnahme konnte nicht in den Papierkorb verschoben werden.';
+        } finally {
+            trashBusy.value = false;
+        }
+    }
 
     // --- actions ------------------------------------------------------------
     /** Requests the lease (idempotent for the holder) and tells the page to open the editor; the editor holds the lease from there. */
     async function openEditor() {
-        if (disposed || !canOpenEditor()) return false;
-        const snap = await ctrl.acquire();
-        if (disposed || !snap || snap.status !== 'held') return false;
-        handedOff = true; // the editor re-acquires as holder; releasing here would drop what it is about to use
-        if (typeof opts.onOpenEditor === 'function') opts.onOpenEditor({ dictationId });
-        return true;
+        if (disposed || handedOff || openingEditor || !canOpenEditor()) return false;
+        openingEditor = true;
+        try {
+            const snap = leaseState.value?.writable ? leaseState.value : await ctrl.acquire();
+            if (disposed || !snap?.writable) return false;
+            if (typeof opts.onOpenEditor === 'function') {
+                handedOff = true;
+                opts.onOpenEditor({ dictationId });
+            }
+            return true;
+        } finally {
+            openingEditor = false;
+        }
     }
 
     /** Returns the caller's own origin object unchanged so the list can restore filter, page, scroll and focus. */
@@ -370,7 +406,10 @@ export function createDetailViewController(options) {
     return {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
-        start, load, openEditor, back, dispose, historyOpen, openHistory, onHistoryKey, historyVersion,
+        hasMetadataLease: ctrl.canWrite,
+        start, load, openEditor, back, dispose,
+        canTrash, moveToTrash, trashBusy, trashError,
+        historyOpen, openHistory, onHistoryKey, historyVersion,
         text: TEXT,
     };
 }
@@ -378,8 +417,11 @@ export function createDetailViewController(options) {
 function buildParts(V) {
     return {
         Lease: createLeaseStatusComponent(V),
+        Protection: DictationProtectionComponent(V),
         Workflow: { name: 'ClinicWorkflowPanel', props: { wf: { type: Object, required: true } }, template: WORKFLOW_ACTIONS_TEMPLATE },
         History: createHistoryComponent(V),
+        Metadata: MetadataEdit,
+        Assignment: AssignmentPanel,
         ContextBinding: { props: { binding: { type: Object, required: true } }, template: CONTEXT_BIND_TEMPLATE },
     };
 }
@@ -430,6 +472,11 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;
@@ -450,7 +497,8 @@ const DetailBody = {
         // Header pill: the workflow status axis in the colour of the V8 status pills.
         const tone = (axes) => statusTone(workflowAxis(axes).value);
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
-        return { c, parts, TEXT, box, tone, axisText, root, shellBack, historySummary, status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey };
+        return { c, parts, TEXT, box, tone, axisText, root, shellBack, historySummary, assignmentVersion, metadataDone,
+            status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey };
     },
     template: `
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
@@ -469,16 +517,23 @@ const DetailBody = {
     <button type="button" class="secondary" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
 
+  <div v-if="status === 'protected'" style="max-width: 28rem">
+    <component :is="parts.Protection" :client="client"
+               :dictation-id="dictationId" unlock-only @unlocked="c.load()" />
+  </div>
   <template v-if="c.header()">
     <header class="record-detail-heading" data-testid="detail-header">
       <div>
-        <div class="eyebrow">{{ c.header().recordingTime }}</div>
         <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
+        <p>{{ c.header().recordingTime }}</p>
         <p>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
         <div class="head-actions">
           <button type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
+          <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
+                  data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
         </div>
+        <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>
@@ -507,6 +562,9 @@ const DetailBody = {
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="c.leaseRun" />
           <component :is="parts.Workflow" v-if="!c.offline()" :wf="c.workflow" />
+          <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
+            :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"
+            :label="TEXT.title" :author="c.header().author" :assignee="c.data.value?.takeover?.display_name" @assigned="c.load()" />
           <button v-if="c.workflow.state.stale && !c.offline()" type="button" class="secondary"
                   :disabled="status === 'loading'" @click="c.load()">{{ TEXT.reload }}</button>
         </section>
@@ -537,6 +595,8 @@ const DetailBody = {
           <div class="metadata-pair"><dt>{{ TEXT.deadline }}</dt><dd>{{ c.header().deadline }}</dd></div>
           <div v-if="c.header().caseId" class="metadata-pair"><dt>{{ TEXT.caseId }}</dt><dd data-testid="case-id">{{ c.header().caseId }}</dd></div>
         </dl>
+        <component :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
+          :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease" @saved="metadataDone" />
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>

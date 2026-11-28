@@ -1,7 +1,7 @@
 """Verwaltung inside the clinic shell (v8-114; V8 P10 to P18, DESIGN_SYSTEM section 1).
 
 The administration pages share /admin#/<page>. The original shell URLs forward there, and the header menu
-"Verwaltung & Seiten" opens them directly, with the breadcrumb Speakr > Verwaltung > <page>. Visibility follows the probe rule of
+"Verwaltung & Seiten" opens them directly, with the breadcrumb Ploudrli > Verwaltung > <page>. Visibility follows the probe rule of
 templates/admin.html: a GET the API authorises; a page is withheld when the API answers 403.
 
 Reuses the harness of test_wp_mount_admin (real Flask app in a child process, throwaway SQLite database, synthetic users
@@ -81,9 +81,9 @@ def test_every_page_is_reachable_by_hash_with_breadcrumb_as_admin(live_server, b
         _mounted(page)
         shell = _wait_page(page, view)
         crumb = shell.locator("[data-testid=clinic-admin-breadcrumb]")
-        expect(crumb.get_by_role("link", name="Speakr")).to_have_attribute("href", "/#/aufnahmen")
+        expect(crumb.get_by_role("link", name="Ploudrli", exact=True)).to_have_attribute("href", "/#/aufnahmen")
         expect(crumb.locator('[aria-current="page"]')).to_have_text(label)
-        assert [t.strip() for t in crumb.locator("a, span").all_inner_texts()] == ["Speakr", "›", "Verwaltung", "›", label]
+        assert [t.strip() for t in crumb.locator("a, span").all_inner_texts()] == ["Ploudrli", "›", "Verwaltung", "›", label]
         assert page.url == _canonical(base, route)
         # The primary tabs stay in the header; neither is the current page.
         assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").count() == 0
@@ -115,7 +115,8 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
         page.goto(base + "/" + PAGES[view][0])
         _mounted(page)
         shell = _wait_page(page, view)
-        assert shell.locator(".pagehead .eyebrow").text_content().strip() == "Verwaltung"
+        assert shell.locator(".pagehead .eyebrow").count() == 0
+        assert shell.get_by_test_id("clinic-admin-breadcrumb").get_by_text("Verwaltung", exact=True).is_visible()
         assert shell.locator(".pagehead h1").count() == 1
         assert shell.locator(".pagehead .subline").count() == 1
         shell.locator(".stats .stat").first.wait_for(state="visible", timeout=30000)
@@ -246,19 +247,28 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     proofs = Path(os.environ.get("P100_PROOFS", str(tmp_path)))
     proofs.mkdir(parents=True, exist_ok=True)
 
+    def open_settings(page):
+        panel = _wait_page(page, "clinic-admin-asr").get_by_role("region", name="Profilkonfiguration")
+        panel.get_by_text("Quellen und Speichern einstellen", exact=True).click()
+        return panel
+
     def open_view(view):
         if view == "admin":
             admin.goto(route)
-            _wait_page(admin, "clinic-admin-asr")
-        else:
-            admin.goto(base + "/#/ressourcen")
-            _mounted(admin)
-            admin.get_by_role("tab", name="ASR-Profile").click()
+            return open_settings(admin)
+        admin.goto(base + "/#/ressourcen")
+        _mounted(admin)
+        admin.get_by_role("tab", name="ASR-Profile").click()
         return admin.get_by_role("form", name="Spracherkennung")
 
     def capture(view, state):
         panel = open_view(view)
         expect(panel.get_by_label("Speicherregel")).to_be_enabled()
+        if view == "admin":
+            status = admin.get_by_test_id("voice-status")
+            expect(status).to_be_visible()
+            expect(status).to_have_attribute("role", "status")
+            expect(admin.locator(".pagehead .eyebrow")).to_have_count(0)
         for theme in ("light", "dark"):
             admin.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
             for width, height in ((1440, 900), (1280, 720), (390, 844)):
@@ -268,7 +278,12 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
                     if control.is_visible():
                         box = control.bounding_box()
                         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-                assert panel.get_by_role("row").count() == (3 if state == "rows" else 0)
+                if view == "admin":
+                    evidence = admin.get_by_role("table", name="Fähigkeiten und Nachweise", exact=True)
+                    expect(evidence.get_by_role("row")).to_have_count(4 if state == "rows" else 2)
+                    expect(evidence.get_by_role("cell", name="Aussprachetraining", exact=True)).to_be_visible()
+                else:
+                    expect(panel.get_by_role("row")).to_have_count(3 if state == "rows" else 0)
                 admin.screenshot(path=proofs / f"{view}-{state}-{theme}-{width}x{height}.png", animations="disabled", full_page=True)
         admin.set_viewport_size({"width": 1440, "height": 900})
 
@@ -277,15 +292,19 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     panel = open_view("admin")
     panel.get_by_role("radio", name="Aufnahmegerät").click()
     panel.get_by_label("Speicherregel").select_option("ask")
-    panel.get_by_role("button", name="Übernehmen").click()
-    expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
+    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
 
     second, second_errors = _login(browser, base, ADMIN_EMAIL)
     second.goto(route)
-    _wait_page(second, "clinic-admin-asr")
+    open_settings(second)
     expect(second.get_by_role("radio", name="Aufnahmegerät")).to_have_attribute("aria-checked", "true")
     expect(second.get_by_label("Speicherregel")).to_have_value("ask")
-    expect(second.get_by_text("Getrennte Akustikprofile werden nicht unterstützt.", exact=False)).to_be_visible()
+    current = second.get_by_role("region", name="Profilstand")
+    acoustic_limit = current.get_by_text("Getrennte Akustikprofile werden nicht unterstützt.", exact=False)
+    expect(acoustic_limit).to_be_hidden()
+    current.get_by_text("Technische Details", exact=True).click()
+    expect(acoustic_limit).to_be_visible()
 
     author, author_errors = _login(browser, base, "w226other@local.test")
     denied = author.goto(_canonical(base, "#/verwaltung/sprachprofile"))
@@ -297,18 +316,22 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
         data = response.json()
         data["profile"]["name"] = "Klinik Deutsch"
         data["capabilities"] = {"configured": ["batch", "live"], "proven": []}
+        data["output_format"] = {"container": "wav", "codec": None, "sample_rate": 48000}
         route.fulfill(response=response, json=data)
 
     panel.get_by_label("Quellenzuordnung").select_option("separate")
     panel.get_by_label("Quelle für Hintergrund-Erkennung").select_option("headset")
-    panel.get_by_role("button", name="Übernehmen").click()
-    expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
+    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
     second.reload()
+    open_settings(second)
     expect(second.get_by_label("Quellenzuordnung")).to_have_value("separate")
     expect(second.get_by_label("Quelle für Hintergrund-Erkennung")).to_have_value("headset")
     admin.route("**/api/clinic/v1/asr-profiles", synthetic_capabilities)
     for view in ("admin", "resources"):
         capture(view, "rows")
+    output = admin.get_by_text("Ausgabeformat", exact=True).locator("..")
+    expect(output.locator("dd > span")).to_have_text(["wav", "48000 Hz"])
     assert not (errors + second_errors + author_errors)
 
 

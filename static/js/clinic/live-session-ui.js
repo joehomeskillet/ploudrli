@@ -151,8 +151,19 @@ export function createLiveSessionController(options) {
             && data.event_id === p.eventId;
     }
 
+    function reset() {
+        phrases = [];
+        partial = null;
+        sessionId = null;
+        generation = 1;
+        durableSequence = 0;
+        recovery = null;
+        setStatus('idle');
+    }
+
     return {
         getState: snapshot,
+        reset,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
         /** Attach to a started session (its id and position come from the start command / resume). */
@@ -179,6 +190,21 @@ export function createLiveSessionController(options) {
             }
             emit();
             return snapshot();
+        },
+
+        acceptSaved(event) {
+            if (status !== 'live' || event.session_id !== sessionId || event.generation !== generation
+                    || event.sequence !== durableSequence + 1 || !event.event_id || !event.phrase_id
+                    || event.status !== 'server_saved' || typeof event.text !== 'string' || !event.text.trim()) return false;
+            phrases.push({
+                sessionId, generation, sequence: event.sequence, eventId: event.event_id,
+                phraseId: event.phrase_id, text: event.text, audioUrl: event.audio_url ?? null,
+                state: 'server_saved', wire: null,
+            });
+            durableSequence = event.sequence;
+            partial = null;
+            emit();
+            return true;
         },
 
         /** Partial text replaces the previous partial. It is ignored without write permission. */
@@ -243,20 +269,25 @@ export function createLiveSessionController(options) {
             return snapshot();
         },
 
-        async resume(clientId, holderGeneration) {
-            if (disposed || recovery === 'loading') return snapshot();
-            recovery = 'loading';
+        /** Recover the holder position first, then load history without a holder fence. */
+        async resume(clientId, holderGeneration, onHolder) {
+            // A start that committed after disposal still needs its holder released.
+            if ((disposed && !onHolder) || recovery === 'loading') return snapshot();
+            if (!disposed) recovery = 'loading';
             const body = { after_sequence: options.fullRecovery ? 0 : durableSequence };
             if (clientId) body.client_id = clientId;
-            if (holderGeneration) body.generation = holderGeneration;
+            if (holderGeneration !== undefined) body.generation = holderGeneration;
             const request = (payload) => client.request(LIVE + '/dictations/' + encodeURIComponent(dictationId) + '/resume', {
                 method: 'POST', idempotencyKey: newKey(), body: payload,
             });
             const valid = (data) => data && typeof data.session_id === 'string'
                 && Number.isInteger(data.generation) && Number.isInteger(data.sequence);
             const res = await request(body);
-            if (disposed) return snapshot();
             const head = res.data;
+            if (res.outcome === 'ok' && valid(head) && !head.read_only) {
+                onHolder?.({ sessionId: head.session_id, generation: head.generation });
+            }
+            if (disposed) return snapshot();
             if (res.outcome === 'ok' && valid(head)) {
                 const pages = [head];
                 const visited = new Set([head.session_id]);
@@ -304,7 +335,7 @@ export function createLiveSessionController(options) {
             emit();
         },
 
-        dispose() { disposed = true; listeners.clear(); phrases = []; partial = null; sessionId = null; },
+        dispose() { disposed = true; listeners.clear(); reset(); },
     };
 }
 

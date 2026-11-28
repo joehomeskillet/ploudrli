@@ -11,7 +11,8 @@ function draftError(result, fallback) {
 }
 
 const LiveDraftPicker = {
-    props: { client: { type: Object, required: true }, authorId: { type: String, required: true } },
+    props: { client: { type: Object, required: true }, authorId: { type: String, required: true }, currentUser: { type: Object, default: null } },
+    emits: ['correct'],
     setup(props, { expose }) {
         const { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } = globalThis.Vue;
         const rows = ref([]);
@@ -32,6 +33,9 @@ const LiveDraftPicker = {
 
         const entry = history.state?.liveDraft;
         const restored = performance.getEntriesByType('navigation')[0]?.type === 'reload' && entry?.authorId === props.authorId ? entry : null;
+        // A direct ?dictation=<id> link keeps the plain live view of that dictation; the server checks access.
+        // Named drafts open from the list or come back after a reload of this tab.
+        const direct = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
         const tabId = restored?.tabId || crypto.randomUUID();
         let holder = restored?.holder || null;
         let controller = null;
@@ -227,7 +231,7 @@ const LiveDraftPicker = {
         }
 
         async function load() {
-            const initial = restored?.draftId || new URLSearchParams(location.search).get('dictation');
+            const initial = restored?.draftId;
             const result = await run(() => request());
             if (!result || disposed) return;
             if (result.outcome !== 'ok') {
@@ -239,16 +243,18 @@ const LiveDraftPicker = {
             if (rows.value.some(row => row.draft_id === initial)) await finish({ id: initial });
         }
 
-        onMounted(() => { void load(); void choices.load(); });
+        onMounted(() => { if (!direct) { void load(); void choices.load(); } });
         onBeforeUnmount(() => { disposed = true; choices.clear(); });
         expose({ isDirty, needsLeave: () => !!active.value || busy.value, leave: after => choose({ after }) });
-        return { rows, active, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
+        return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
             available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask,
             closeDialog, saveNow: () => run(save), saveAndLeave: () => finish(destination, { saveFirst: true }),
             discardAndLeave: () => finish(destination, { discard: true }), setController: value => { controller = value; } };
     },
     template: `
-    <div class="v8-page" data-testid="clinic-live-picker">
+    <clinic-live-view v-if="direct" :client="client" :dictation-id="direct" :current-user="currentUser"
+                      @correct="$emit('correct', $event)"></clinic-live-view>
+    <div v-else class="v8-page" data-testid="clinic-live-picker">
         <div class="pagehead">
             <h1 ref="heading" tabindex="-1">Live-Diktat</h1>
         </div>
@@ -287,8 +293,9 @@ const LiveDraftPicker = {
             <p role="status" style="margin: 0" :style="message ? 'margin-top: 12px' : null">{{ message }}</p>
             <p v-if="error && !mode" role="alert" style="margin: 12px 0 0; color: var(--text-danger-strong)">{{ error }}</p>
         </section>
-        <clinic-live-view v-if="active" :key="active.draft_id" :client="client" :dictation-id="active.draft_id"
-                          :draft-title="active.title" :draft-session="draftSession" :draft-busy="busy" :on-ready="setController">
+        <clinic-live-view v-if="active" :key="active.draft_id" :client="client" :dictation-id="active.draft_id" :current-user="currentUser"
+                          :draft-title="active.title" :draft-session="draftSession" :draft-busy="busy" :on-ready="setController"
+                          @correct="$emit('correct', $event)">
             <template #draft-actions>
                 <button type="button" class="button primary" :style="minTarget" data-testid="live-draft-save" :disabled="busy" @click="saveNow">Speichern</button>
                 <button type="button" class="button" :style="minTarget" data-testid="live-draft-close" :disabled="busy" @click="choose({})">Schliessen</button>

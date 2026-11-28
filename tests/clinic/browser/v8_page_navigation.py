@@ -7,17 +7,25 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Keep the matrix's processing row and persisted live draft out of the shared seed.
+# Only the matrix needs a completed job, its ASR alignment and a persisted live draft.
+# Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
     from datetime import datetime, timezone
+    from src.clinic.alignment_ingest import store_asr_alignment
     from src.clinic.draft_store import DraftStore
+    from src.clinic.revisions import current_revision
     from src.models import ProcessingJob
     rec = Recording.query.filter_by(title="Synthetisch").one()
+    dictation = ClinicDictation.query.filter_by(recording_id=rec.id).one()
+    transcript = current_revision(dictation)
+    words = [{"word": word, "start": i * 0.5, "end": (i + 1) * 0.5}
+             for i, word in enumerate(transcript.body.split())]
+    result = store_asr_alignment(dictation, transcript, [{"words": words}], transcript.model_ref)
+    assert result.row is not None and result.row.state == "succeeded"
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
     db.session.commit()
-    dictation = ClinicDictation.query.filter_by(recording_id=rec.id).one()
     DraftStore().create(rec.user_id, dictation.id, "Synthetischer Live-Entwurf", datetime.now(timezone.utc))
 '''
 
@@ -92,6 +100,8 @@ def show_recording(page, base):
     expect(view.get_by_test_id("author")).to_have_count(0)
     expect(view.get_by_role("link", name="oder Datei hochladen", exact=True)).to_be_visible()
     expect(view.get_by_test_id("rec-start")).to_be_visible()
+    for kind in ("sitzung", "patientengespraech", "notiz"):
+        expect(view.get_by_test_id(f"rec-start-{kind}")).to_be_visible()
 
 
 def show_live(page, base):

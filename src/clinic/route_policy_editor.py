@@ -53,6 +53,9 @@ AUTH: tuple[str, ...] = (
     'clinic_live.resume',
     'clinic_live.phrase_audio',
     'clinic_live.switch_draft',
+    'clinic_live.stream_audio',
+    'clinic_richtext_graphics.upload',
+    'clinic_richtext_graphics.get_graphic',
     # Durable live drafts additionally require ownership of the underlying dictation.
     'clinic_live_drafts.list_drafts',
     'clinic_live_drafts.create_draft',
@@ -66,9 +69,8 @@ AUTH: tuple[str, ...] = (
     'clinic_correction.get_review_markers',
     'clinic_correction.confirm_review_marker',
     'clinic_correction.propose_vocabulary',
-    # Read-only document and template preview. The handler checks correction_read
-    # and never stores the upload or replaces the saved revision.
-    'clinic_correction_documents.preview_document',
+    # Read-only template preview. The handler checks correction_read
+    # and never replaces the saved revision.
     'clinic_correction_documents.preview_template',
     'clinic_alignment.get_document',
     'clinic_alignment.get_alignment',
