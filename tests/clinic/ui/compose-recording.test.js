@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
-    RECORDING_TEMPLATE, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
+    RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
 } from '../../../static/js/clinic/compose-recording.js';
 import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
@@ -34,9 +34,9 @@ function make(extra) {
     return { c, rec, uploadFile, onOpen, onWorklist, client };
 }
 
-async function toReview(c) {
+async function toReview(c, type) {
     c.setTitle('Bericht');
-    await c.start();
+    await c.start(type);
     c.pause();
     c.resume();
     await c.stop();
@@ -47,6 +47,43 @@ const source = () => readFileSync(new URL('../../../static/js/clinic/compose-rec
     .replace(/^\s*\/\/.*$/gm, '');
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('requires one of four templates and saves private recordings without sending them', async () => {
+    expect(RECORDING_TYPES.map(type => type.label)).toEqual([
+        'Sitzung', 'Patientengespräch', 'Bericht', 'Persönliche Notizen',
+    ]);
+    expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
+    expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
+    const request = vi.fn();
+    for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
+        const privateRecorder = recorder(async () => ({ dictation_id: 'private' }));
+        privateRecorder.canUseLocalFiles = () => true;
+        const { c, rec, onOpen } = make({
+            recorder: privateRecorder,
+            options: { oneButton: true, preflightOnMount: true, client: { request } },
+        });
+        expect(c.model().recordingType).toBeNull();
+        expect(c.start().code).toBe('recording_type_required');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        expect(c.toggleSpeechRecognition().ok).toBe(true);
+        expect((await c.start(kind)).ok).toBe(true);
+        await c.stop();
+        const requiresRecognition = kind !== 'notiz';
+        expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
+            recordingType: kind, useSpeechRecognition: requiresRecognition,
+        }));
+        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false });
+        expect((await c.submit()).ok).toBe(false);
+        expect(c.openCreated()).toBe(true);
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: 'private', mode: 'author_case', authorUserId: 4 });
+        expect(c.another().ok).toBe(true);
+        expect(c.model().recordingType).toBeNull();
+    }
+    expect(request).not.toHaveBeenCalled();
+});
 
 describe('recording view controller', () => {
     it('reports the saved recording separately from the confirmed destination', async () => {
@@ -65,7 +102,7 @@ describe('recording view controller', () => {
         }) });
         const { c } = make({ recorder: rec, options: { client, fetchPreflight, oneButton: true } });
         await c.checkRouting();
-        await toReview(c);
+        await toReview(c, 'bericht');
         expect(c.model().plannedDestination).toBe('Wird gesendet an: Schreibdienst Süd');
         expect(c.model().recordingReceipt).toBeNull();
 
@@ -742,7 +779,7 @@ describe('view registration and setup', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
 
         view.c.setTitle('Bericht');
-        await view.c.start();
+        await view.c.start('bericht');
         expect(view.m.value.phase).toBe('recording');
         expect(readLevel).toHaveBeenCalled();
         expect(view.level.value).toBe(0.4);
@@ -772,7 +809,7 @@ describe('view registration and setup', () => {
         vi.stubGlobal('cancelAnimationFrame', undefined);
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue }, {});
         view.c.setTitle('Bericht');
-        await view.c.start();
+        await view.c.start('bericht');
         expect(view.m.value.phase).toBe('recording');
         expect(view.level.value).toBe(0);
         view.c.pause();
@@ -789,7 +826,7 @@ describe('view registration and setup', () => {
         }, { emit });
         view.c.setTitle('x');
         await view.c.checkRouting();
-        await view.c.start();
+        await view.c.start('bericht');
         await view.c.stop();
         await view.c.send();
         view.c.toWorklist();
@@ -806,7 +843,7 @@ describe('view registration and setup', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
         const media = { duration: Infinity, currentTime: 0, paused: true, play: vi.fn(), pause: vi.fn() };
         const disabled = (id) => view.m.value.controls.find(b => b.id === id).disabled;
-        await toReview(view.c);
+        await toReview(view.c, 'bericht');
         expect(view.reviewSource()).toBe('blob:take');
         expect(disabled('play')).toBe(true);
         view.loadReview({ currentTarget: media });
@@ -880,7 +917,7 @@ describe('view registration and setup', () => {
             play: vi.fn(() => { player.paused = false; }), pause: vi.fn(() => { player.paused = true; }) };
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, player }, {});
         const doc = { body: {}, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-        const inside = {};
+        const inside = { closest: () => ({ dataset: { recordingType: 'bericht' } }) };
         view.root.value = { ownerDocument: doc, contains: (target) => target === inside };
         vue.hooks.mount[0]();
         const [type, dispatch] = doc.addEventListener.mock.calls[0];
@@ -891,8 +928,9 @@ describe('view registration and setup', () => {
         await press('R', { target: { tagName: 'TEXTAREA' } });
         await press('R', { ctrlKey: true });
         await press('R', { repeat: true });
-        expect(rec.startRecording).not.toHaveBeenCalled();
         await press('R', { target: doc.body });
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('R');
         expect(view.m.value.phase).toBe('recording');
         await press('R');
         expect(view.m.value.phase).toBe('paused');
