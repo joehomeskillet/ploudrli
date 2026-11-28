@@ -1257,15 +1257,22 @@ export const RECORDING_TEMPLATE = `
           <p v-if="!m.captureAvailable" style="margin: 0">Aufnehmen ist hier nicht möglich. Sie können eine Audiodatei hochladen.</p>
           <div class="grid equal" role="group" aria-labelledby="crv-record-types"
                :aria-describedby="m.captureAvailable ? 'crv-record-help' : undefined" style="${TYPE_GRID}">
-            <template v-for="type in recordingTypes" :key="type.id">
-              <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
-                      :aria-describedby="routingHint ? 'crv-record-routing' : undefined"
+            <div v-for="type in recordingTypes" :key="type.id" style="display: grid">
+              <div v-if="type.id === 'bericht'" id="crv-report-type"
+                   style="display: grid; gap: var(--ui-space-1); margin-bottom: var(--ui-space-1)">${TYPE_COPY}</div>
+              <button v-if="type.id === 'bericht'" type="button" class="button accent" data-testid="rec-start"
+                      :aria-describedby="routingHint ? 'crv-report-type crv-record-routing' : 'crv-report-type'"
                       :disabled="!captureReady || !!m.routing" :aria-disabled="m.starting || undefined"
-                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
+                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)"
+                      style="width: 10rem; height: 10rem; margin-inline: auto; border-radius: 50%; flex-direction: column;
+                             gap: var(--ui-space-2); padding-inline: var(--ui-space-1); font-size: 1rem; white-space: nowrap">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path :d="icons.start"></path></svg>
+                Aufnahme starten
+              </button>
               <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
                       :disabled="!captureReady" :aria-disabled="m.starting || undefined"
                       :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
-            </template>
+            </div>
           </div>
           <a href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
              @click.prevent="openFileMode" style="${LINK}; font-size: .875rem">oder Datei hochladen</a>
