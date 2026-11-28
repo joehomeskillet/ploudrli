@@ -192,9 +192,10 @@ export function createClinicApiClient() {
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
         const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
+        const trashChange = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
         const finish = (response) => {
             if ((unsafe && response.outcome === 'ok'
-                    && (dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/')))
+                    && (dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/') || trashChange))
                 || (sending && ['network', 'UNKNOWN'].includes(response.outcome))) markDictationChanged();
             return response;
         };

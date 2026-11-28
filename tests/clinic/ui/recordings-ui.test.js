@@ -119,6 +119,11 @@ describe('recordings view model', () => {
         expect(row.caseDisplay).toBe('F-100');
     });
 
+    it('shows a private recording without asking the author to send it', () => {
+        const row = toViewRow(item('1', { workflow_status: 'neu_angelegt', recording_type: 'notiz' }), 3);
+        expect(row).toMatchObject({ sendAttention: null, needsAction: false, nextStep: 'Privat gespeichert – Sie müssen nichts tun' });
+    });
+
     it('builds the query path and drops empty filters', () => {
         expect(buildPath({ author_id: '', pool_id: ' 4 ', status: 'zu_schreiben', from: '', to: '' }, 'c1', 50))
             .toBe('/recordings?limit=50&cursor=c1&pool_id=4&status=zu_schreiben');
