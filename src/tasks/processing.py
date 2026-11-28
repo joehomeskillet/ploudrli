@@ -49,7 +49,6 @@ from src.config.app_config import (
     ASR_DIARIZE, ASR_BASE_URL, ASR_RETURN_SPEAKER_EMBEDDINGS,
     transcription_api_key, transcription_base_url, chunking_service, ENABLE_CHUNKING,
 )
-from src.file_exporter import export_recording, ENABLE_AUTO_EXPORT
 from src.services.transcription_tracking import transcription_tracker
 from src.utils.log_filters import loggable_error, loggable_locator, loggable_path
 from src.services import job_control
@@ -299,12 +298,10 @@ def _connector_specs_log(specs):
 def finish_processing(recording_id):
     """The last step of every processing path (#412).
 
-    Marks the recording COMPLETED, then writes the auto-export and builds the
-    Inquire chunks. Every exit of the pipeline calls this (title only, summary,
-    empty or skipped summary, short transcription), so none of them can skip a
-    step. The steps after COMPLETED are best-effort: a failure is logged and
-    the recording stays COMPLETED. The Inquire chunks are built by the index
-    workers, so the worker running this step is free for the next job.
+    Marks the recording COMPLETED and queues the Inquire index, when enabled.
+    Every exit of the pipeline calls this (title only, summary, empty or skipped
+    summary, short transcription). An index queue failure is logged and the
+    recording stays COMPLETED.
     """
     recording = db.session.get(Recording, recording_id)
     if not recording:
@@ -318,11 +315,6 @@ def finish_processing(recording_id):
         if dictation is not None:
             recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
-    if ENABLE_AUTO_EXPORT:
-        try:
-            export_recording(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Auto-export failed for recording {recording_id} (recording stays COMPLETED): {e}")
     if ENABLE_INQUIRE_MODE:
         try:
             queue_inquire_chunks(recording_id)

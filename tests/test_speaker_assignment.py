@@ -1,8 +1,6 @@
 """Speaker renames run the same steps from the web app and API v1 (#412 audit P10).
 
-API v1 /speakers/assign skipped rebuilding the Inquire chunks, and neither route
-rewrote the auto-export when no summary followed. Both now use
-apply_speaker_names.
+Both the API v1 and the web app use apply_speaker_names to rebuild Inquire chunks.
 
 SHARED-DB: the user, recording and token are removed afterwards.
 """
@@ -61,16 +59,14 @@ def world():
 
 def _effects():
     return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.file_exporter.ENABLE_AUTO_EXPORT", True),
-            patch("src.file_exporter.export_recording"),
             patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)))
 
 
 @pytest.mark.parametrize("via", ["api_v1", "web"])
-def test_rename_reindexes_and_rewrites_the_export(world, via):
+def test_rename_reindexes_the_transcript(world, via):
     ids, plain = world
-    reindex, flag, export, voices = _effects()
-    with reindex as m_reindex, flag, export as m_export, voices:
+    reindex, voices = _effects()
+    with reindex as m_reindex, voices:
         if via == "api_v1":
             with app.test_client() as c:
                 resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
@@ -84,19 +80,17 @@ def test_rename_reindexes_and_rewrites_the_export(world, via):
                           json={"speaker_map": {"SPEAKER_00": {"name": "Jane Doe", "isMe": False}}})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     m_reindex.assert_called_once_with(ids["rec"])
-    m_export.assert_called_once_with(ids["rec"])
     with app.app_context():
         assert "Jane Doe" in db.session.get(Recording, ids["rec"]).transcription
 
 
-def test_rename_with_a_new_summary_exports_after_the_summary(world):
+def test_rename_queues_a_new_summary_when_requested(world):
     ids, plain = world
-    reindex, flag, export, voices = _effects()
-    with reindex, flag, export as m_export, voices, patch.object(job_queue, "enqueue", return_value=3) as enq:
+    reindex, voices = _effects()
+    with reindex, voices, patch.object(job_queue, "enqueue", return_value=3) as enq:
         with app.test_client() as c:
             resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
                          json={"speaker_map": {"SPEAKER_01": "Bob"}, "regenerate_summary": True},
                          headers={"Authorization": f"Bearer {plain}"})
     assert resp.status_code == 200 and resp.get_json()["summary_queued"] is True
     assert enq.call_args.kwargs["job_type"] == "summarize"
-    m_export.assert_not_called()

@@ -26,8 +26,10 @@ request. The default is not changed.
 import logging
 import time
 
-from flask import current_app, flash, g, request, session
+from flask import abort, current_app, flash, g, jsonify, redirect, request, session, url_for
 from flask_login import current_user
+
+from src.clinic.error_pages import wants_json as clinic_wants_json
 
 logger = logging.getLogger(__name__)
 
@@ -45,17 +47,19 @@ PASSIVE_PATHS = frozenset({
 _https_cookie_warned = False
 
 
-def clinic_wants_json():
-    return (request.is_json or request.accept_mimetypes.best == 'application/json'
-            or request.headers.get('X-Requested-With') == 'XMLHttpRequest')
-
-
 def clinic_session_policy_matches(policy):
     from src.clinic.identity import LOCAL_POLICIES
 
     return (session.get('clinic_security_version') == policy.security_version
             and session.get('clinic_provider') == 'local'
             and policy.login_policy in LOCAL_POLICIES)
+
+
+def clinic_sign_in_required():
+    if clinic_wants_json():
+        return current_app.login_manager.unauthorized()
+    flash(CLINIC_SESSION_EXPIRED_MESSAGE, 'info')
+    return redirect(url_for('auth.login'))
 
 
 def enforce_clinic_session():
@@ -77,18 +81,29 @@ def enforce_clinic_session():
 
     # Flask-Login has checked the browser's user ID and session version.
     # Account changes that revoke sessions bump both stored versions.
+    blocked_account = None
     if '_user_id' in session and not current_user.is_anonymous:
         policy = db.session.get(ClinicAccountPolicy, current_user.id)
         if policy and clinic_session_policy_matches(policy):
-            return None
+            if policy.status == 'active' and not policy.must_change_password:
+                return None
+            blocked_account = policy
 
     expire_clinic_session()
-    if not clinic_wants_json() and (
+    api_request = clinic_wants_json()
+    if blocked_account:
+        if api_request:
+            if blocked_account.status == 'active' and blocked_account.must_change_password:
+                return jsonify(code='password_change_required', error='Bitte ändere dein Passwort.'), 403
+            return jsonify(code='clinic_account_inactive', error='Dieses Konto ist nicht aktiv.'), 403
+        if request.method not in ('GET', 'HEAD') or request.accept_mimetypes.best != 'text/html':
+            abort(403)
+    if not api_request and (
         (request.endpoint == 'auth.login' and request.method in ('GET', 'HEAD')) or is_handoff_request()
     ):
         flash(CLINIC_SESSION_EXPIRED_MESSAGE, 'info')
         return None
-    return current_app.login_manager.unauthorized()
+    return clinic_sign_in_required()
 
 
 def idle_timeout_minutes():

@@ -1,4 +1,7 @@
 # Fortschritt V4
+## SA-14 – Automatischen Dateiexport stilllegen
+Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionierte Datei. Chromium hat einen synthetischen Bericht freigegeben und als TXT, DOCX, RTF und ODT heruntergeladen. Die lokalen API-Tests prüfen zusätzlich Originalaudio, Revisionsbindung und Zielberechtigungen. Staging-Prüfung und Referenzabnahme stehen aus.
+
 ## P-159 – Recovery-API für PAR-LIVE-003
 Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, gebundenem Text und autorisiertem WAV-Abruf. Beendete Sitzungen sind lesbar, ohne ihren Sprecherlock zu reaktivieren. Synthetische HTTP-/DB-Tests decken 121 Phrasen und Wiedergabe per Range-Request ab. UI-Anschluss, Staging und der unveränderte BT-LIVE-003 stehen noch aus.
 

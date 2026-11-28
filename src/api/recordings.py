@@ -46,7 +46,6 @@ from src.services.document import (
 )
 from src.services.llm import client, chat_client, call_chat_completion, process_streaming_with_thinking, TokenBudgetExceeded
 from src.services.embeddings import process_recording_chunks
-from src.file_exporter import export_recording
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -367,62 +366,6 @@ def download_notes_word(recording_id):
         return jsonify(api_error('word_document_failed')), 500
 
 
-
-@recordings_bp.route('/api/recordings/export-existing', methods=['POST'])
-@login_required
-def export_existing_recordings():
-    """Export the current user's already-processed recordings to disk.
-
-    Auto-export only fires when a recording finishes processing, so anything
-    transcribed before the feature was enabled never got written. This endpoint
-    lets a user backfill those files to the configured AUTO_EXPORT_DIR on demand.
-    It reuses the same writer as auto-export (`export_recording`), so the output
-    format, per-user directory, and template resolution are all identical.
-    """
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
-
-    if not ENABLE_AUTO_EXPORT:
-        return jsonify(api_error('auto_export_disabled')), 400
-
-    try:
-        # Candidate recordings: owned by the user and holding exportable content.
-        recordings = Recording.query.filter(
-            Recording.user_id == current_user.id,
-            Recording.status == 'COMPLETED'
-        ).filter(
-            (Recording.transcription.isnot(None)) | (Recording.summary.isnot(None))
-        ).all()
-
-        recording_ids = [r.id for r in recordings]
-        total = len(recording_ids)
-
-        exported = 0
-        failed = 0
-        # export_recording opens its own app context and re-fetches by id, so it
-        # is safe to call per-recording from within this request.
-        for rid in recording_ids:
-            try:
-                if export_recording(rid):
-                    exported += 1
-                else:
-                    failed += 1
-            except Exception as e:
-                current_app.logger.error(f"Bulk export failed for recording {rid}: {e}")
-                failed += 1
-
-        # The number of recordings written to the export folder, nothing else.
-        audit.record('recording.exported', details={'count': exported})
-        return jsonify({
-            'exported': exported,
-            'failed': failed,
-            'total': total,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error during bulk export: {e}")
-        return jsonify(api_error('recordings_export_failed')), 500
-
-
 @recordings_bp.route('/api/recordings/merge', methods=['POST'])
 @login_required
 def merge_recordings_endpoint():
@@ -698,10 +641,6 @@ def update_transcript(recording_id):
                 params={'user_id': current_user.id}
             )
             summary_queued = True
-            # Export will happen after summary regenerates
-        else:
-            # Re-export the recording if auto-export is enabled
-            export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -954,12 +893,6 @@ def regenerate_title(recording_id):
         recording.title_source = 'auto'
         audit.record_in_tx('recording.reprocessed', recording=recording, details={'kind': 'title'})
         db.session.commit()
-        # Keep the exported file in step with the new title, as /save does.
-        try:
-            export_recording(recording.id)
-        except Exception as export_error:
-            current_app.logger.warning(f"Export after title regeneration failed for {recording.id}: {export_error}")
-
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
         return jsonify({
@@ -1631,10 +1564,6 @@ def save_metadata():
                      + (['notes'] if 'notes' in data else []))
         db.session.commit()
 
-        # Re-export the recording if auto-export is enabled and editable fields were changed
-        if requires_edit:
-            export_recording(recording_id)
-
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
@@ -1680,9 +1609,6 @@ def update_transcription(recording_id):
                                  'translation' if new_translation is not None else None])
         db.session.commit()
         current_app.logger.info(f"Transcription for recording {recording_id} was updated.")
-
-        # Re-export the recording if auto-export is enabled
-        export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)

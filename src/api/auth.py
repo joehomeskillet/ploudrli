@@ -9,7 +9,7 @@ import os
 import re
 import mimetypes
 from time import time
-from flask import (Blueprint, after_this_request, current_app, flash, g, jsonify, make_response,
+from flask import (Blueprint, after_this_request, current_app, flash, jsonify, make_response,
                    redirect, render_template, request, session, url_for)
 from markupsafe import escape
 from flask_login import login_user, logout_user, login_required, current_user
@@ -25,7 +25,7 @@ from src.clinic.config import clinic_mode_enabled
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import password_check, is_safe_url
 from src.services import audit, login_lock
-from src.services.session_policy import clinic_session_policy_matches, clinic_wants_json
+from src.services.session_policy import clinic_session_policy_matches, clinic_sign_in_required, clinic_wants_json
 from src.utils.localization import format_file_size, format_number, translate, api_error, request_language, default_language, LazyTranslation
 from src.auth.sso import (
     init_sso_client,
@@ -265,7 +265,6 @@ def _clear_clinic_session():
 
 def expire_clinic_session():
     _clear_clinic_session()
-    g.clinic_session_expired = True
     after_this_request(_mark_signed_out)
 
 
@@ -819,20 +818,6 @@ def account():
                 current_user.summary_include_notes = 'summary_include_notes' in request.form
             current_user.summary_timestamp_template_id = _ts_template_id('summary_timestamp_template_id')
 
-        # Check if this is the export filename template form (#348)
-        elif 'export_filename_template' in request.form:
-            template_value = (request.form.get('export_filename_template') or '').strip()
-            # Path separators would let a template escape the per-user export
-            # directory; reject them outright.
-            if '/' in template_value or '\\' in template_value:
-                error_msg = translate('server.flash.exportTemplateSeparators')
-                if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-                    return jsonify({'success': False, 'error': error_msg}), 400
-                flash(error_msg, 'danger')
-                return redirect(url_for('auth.account'))
-            # Empty string = use the default template (recording_{{id}})
-            current_user.export_filename_template = template_value if template_value else None
-
         db.session.commit()
 
         # Return JSON response for AJAX requests
@@ -866,7 +851,6 @@ def account():
     USE_NEW_TRANSCRIPTION_ARCHITECTURE = os.environ.get('USE_NEW_TRANSCRIPTION_ARCHITECTURE', 'true').lower() == 'true'
     ENABLE_AUTO_DELETION = bool(SystemSetting.get_setting('enable_auto_deletion', os.environ.get('ENABLE_AUTO_DELETION', 'false').lower() == 'true'))
     ASR_RETURN_SPEAKER_EMBEDDINGS = os.environ.get('ASR_RETURN_SPEAKER_EMBEDDINGS', 'false').lower() == 'true'
-    ENABLE_AUTO_EXPORT = os.environ.get('ENABLE_AUTO_EXPORT', 'false').lower() == 'true'
 
     # Get connector capabilities (new architecture)
     connector_supports_diarization = USE_ASR_ENDPOINT  # Default to USE_ASR_ENDPOINT for backwards compat
@@ -970,7 +954,6 @@ def account():
                            inquire_allow_summaries=_inquire_availability['summaries'],
                            inquire_allow_notes=_inquire_availability['notes'],
                            user_language=user_language,
-                           enable_auto_export=ENABLE_AUTO_EXPORT,
                            enable_auto_processing=os.environ.get('ENABLE_AUTO_PROCESSING', 'false').lower() == 'true')
 
 
@@ -1038,7 +1021,7 @@ def change_password():
         policy = db.session.get(identity.ClinicAccountPolicy, user.id)
         if not policy or not clinic_session_matches(policy):
             expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            return clinic_sign_in_required()
         try:
             user_id = user.id
             version = identity.change_password(user_id, data.get('current_password'), password,
@@ -1047,7 +1030,7 @@ def change_password():
             db.session.rollback()
             if exc.password_change_reason == 'stale_session':
                 expire_clinic_session()
-                return current_app.login_manager.unauthorized()
+                return clinic_sign_in_required()
             message = {
                 'bad_current_password': 'Das aktuelle Passwort ist nicht richtig.',
                 'locked': 'Zu viele Versuche. Bitte später erneut versuchen.',
@@ -1062,7 +1045,7 @@ def change_password():
         policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
         if not user or not policy or policy.security_version != version:
             expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            return clinic_sign_in_required()
         _clinic_sign_in(user, version)
         flash('Das Passwort wurde geändert.', 'success')
         return redirect(url_for('auth.account'))

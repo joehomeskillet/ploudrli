@@ -174,13 +174,12 @@ def _segments(rec):
 
 
 def _save(client, rec, speaker_map, route='update_speakers', transcript=None):
-    with patch('src.api.recordings.export_recording', lambda *a, **k: None, create=True):
-        if route == 'update_speakers':
-            return client.post(f'/recording/{rec.id}/update_speakers',
-                               json={'speaker_map': speaker_map, 'regenerate_summary': False})
-        return client.post(f'/recording/{rec.id}/update_transcript',
-                           json={'transcript_data': transcript if transcript is not None else _segments(rec),
-                                 'speaker_map': speaker_map, 'regenerate_summary': False})
+    if route == 'update_speakers':
+        return client.post(f'/recording/{rec.id}/update_speakers',
+                           json={'speaker_map': speaker_map, 'regenerate_summary': False})
+    return client.post(f'/recording/{rec.id}/update_transcript',
+                       json={'transcript_data': transcript if transcript is not None else _segments(rec),
+                             'speaker_map': speaker_map, 'regenerate_summary': False})
 
 
 @pytest.mark.parametrize('route', ['update_speakers', 'update_transcript'])
@@ -319,9 +318,8 @@ def test_renaming_a_person_back_to_a_label_takes_the_voice_back(world, back_to):
 def test_api_v1_assign_stores_real_names_only(world):
     user, rec = world['user'], world['recording']()
     client = _client(user)
-    with patch('src.file_exporter.ENABLE_AUTO_EXPORT', False):
-        resp = client.put(f'/api/v1/recordings/{rec.id}/speakers/assign',
-                          json={'speaker_map': {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': 'SPEAKER_01'}})
+    resp = client.put(f'/api/v1/recordings/{rec.id}/speakers/assign',
+                      json={'speaker_map': {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': 'SPEAKER_01'}})
     assert resp.status_code == 200, resp.data
     assert resp.get_json()['recording']['participants'] == 'Dana Lee'
     assert _names(user) == ['Dana Lee']

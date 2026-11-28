@@ -1059,16 +1059,11 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
-    if request.path.startswith('/api/') or presented_token or clinic_json:
+    if request.path.startswith('/api/') or presented_token or (_clinic_mode_enabled() and _clinic_errors.wants_json()):
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
-
-    if getattr(g, 'clinic_session_expired', False):
-        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
-        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
@@ -1678,10 +1673,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

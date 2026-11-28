@@ -1,8 +1,8 @@
 """Lifecycle webhooks from every path (#412 audit P11, P12).
 
 P11: recording.created fired only for /upload, upload join and the v1/ASR
-uploads. The share target, watch folder, merge and recording-session finalize
-now call the same emit_recording_created helper.
+uploads. The share target, merge and recording-session finalize now call the
+same emit_recording_created helper.
 P12: the summary step reports its own result. The first summary of an upload
 (run inside the transcription job) now fires recording.summary.completed, and
 a failed summary fires recording.summary.failed instead of "completed".
@@ -48,19 +48,13 @@ def rec():
         db.session.commit()
 
 
-def _quiet():
-    return (patch.object(proc, "export_recording"),
-            patch.object(proc, "queue_inquire_chunks"))
-
-
 def _completion(text):
     return MagicMock(choices=[MagicMock(message=MagicMock(content=text, reasoning=None))])
 
 
 def test_a_summary_fires_summary_completed(rec):
     _, rid = rec
-    a, b = _quiet()
-    with app.app_context(), a, b, patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
          patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")), \
          patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         proc.generate_summary_only_task(app.app_context(), rid)
@@ -74,8 +68,7 @@ def test_a_failed_summary_step_raises_and_leaves_the_event_to_its_caller(rec):
     the failure is final, so a retried attempt sends nothing."""
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
-    a, b = _quiet()
-    with app.app_context(), a, b, patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
          patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")), \
          patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         with pytest.raises(SummaryStepFailed):
@@ -88,7 +81,6 @@ def test_every_creation_path_emits_recording_created():
     """Each module that constructs a Recording row must call emit_recording_created."""
     creators = {
         "src/api/recordings.py": ("upload_file/ingest", "share target"),
-        "src/file_monitor.py": ("watch folder",),
         "src/services/recording_merge.py": ("merge",),
         "src/api/recording_sessions.py": ("session finalize",),
         "src/services/upload_join.py": (),

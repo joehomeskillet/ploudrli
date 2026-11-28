@@ -102,6 +102,7 @@ import sys
 from src.app import app, db
 from src.clinic import identity
 from src.init_db import initialize_database
+from tests.clinic.clinic_support import browser_session
 from src.models import Group, GroupMembership, User
 
 #HARNESS#
@@ -119,7 +120,8 @@ out = {}
 for path, uid in ids.items():
     client = app.test_client()
     with client.session_transaction() as s:
-        s["_user_id"] = str(uid); s["_fresh"] = True
+        s.update(browser_session(uid))
+        s["_fresh"] = True
     out[path] = client.get(path).get_data(as_text=True)
 import json
 sys.stdout.write("BODY:" + json.dumps(out))

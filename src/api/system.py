@@ -28,7 +28,6 @@ system_bp = Blueprint('system', __name__)
 ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
-ENABLE_AUTO_EXPORT = os.environ.get('ENABLE_AUTO_EXPORT', 'false').lower() == 'true'
 
 # Import chunking service (will be set from app)
 chunking_service = None
@@ -272,7 +271,11 @@ def get_config():
             from src.clinic import pools, web_ingest
 
             pool_id = web_ingest.author_pool_for(actor.id)
-            response = jsonify(routable=bool(pool_id and pools.routable_staff_pool_ids(pool_id)))
+            staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
+            if staff_pools:
+                response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
+            else:
+                response = jsonify(routable=False)
             response.headers['Cache-Control'] = 'no-store'
             return response
 
@@ -379,7 +382,6 @@ def get_config():
             'can_delete_recordings': can_delete,
             'users_can_delete_enabled': _self.USERS_CAN_DELETE,
             'enable_folders': SystemSetting.get_setting('enable_folders', False) == True,
-            'enable_auto_export': ENABLE_AUTO_EXPORT,
             'video_retention': _self.VIDEO_RETENTION,
             'max_audio_only_video_size_mb': max_audio_only_video_size_mb,
             'max_concurrent_uploads': _self.MAX_CONCURRENT_UPLOADS,

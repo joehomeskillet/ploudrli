@@ -93,7 +93,7 @@ def test_another_users_speaker_is_refused(world):
 
 
 def test_a_rename_through_the_api_reaches_the_recordings(world):
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"):
+    with patch("src.api.recordings.reindex_recording_chunks_async"):
         resp = _call(world, "put", f"/api/v1/speakers/{world['dana']}", json={"name": "Dana Lee"})
     assert resp.status_code == 200
     with app.app_context():

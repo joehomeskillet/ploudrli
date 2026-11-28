@@ -11,6 +11,7 @@ from uuid import uuid4
 from src.app import app, db
 from src.clinic import live_session, policy
 from src.clinic.models import ClinicDictation, ClinicOriginal
+from tests.clinic.clinic_support import browser_session
 from src.models import Recording, User
 
 with app.app_context():
@@ -37,7 +38,8 @@ with app.app_context():
 def log_in(user_id):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(_user_id=str(user_id), _fresh=True)
+        session.update(browser_session(user_id))
+        session['_fresh'] = True
     return client, {"X-CSRF-Token": client.get("/api/csrf-token").json["csrf_token"]}
 
 base = "/api/clinic/v1/live/drafts"
