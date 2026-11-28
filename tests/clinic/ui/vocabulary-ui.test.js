@@ -61,6 +61,7 @@ describe('vocabulary ui', () => {
         const Vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }), reactive: (value) => value,
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {}, onMounted: () => {},
+            onActivated: () => {}, onDeactivated: () => {}, onBeforeUnmount: () => {},
         };
         const ui = createVocabularyComponent(Vue, client).setup();
         ui.deleteDialog.value = { showModal: vi.fn(), close: vi.fn() };

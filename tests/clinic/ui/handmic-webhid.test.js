@@ -140,6 +140,27 @@ function recordingFixture(hid, options = {}) {
 const ledReport = (red) => Uint8Array.of(2, 0, 0, 0, 0, 0, red, 0, 0);
 
 describe('P-257 compose controllers (synthetic HID reports)', () => {
+    it.each([true, false])('starts a report by handmic only when one-button routing is available (%s)', async (routable) => {
+        const { hid, report } = fixture({ model: 3700 });
+        const { c, recorder } = recordingFixture(hid, {
+            oneButton: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({ routable }) }),
+        });
+        try {
+            await c.checkRouting();
+            await c.handmic.pair();
+            report(0x80, 0x0100);
+            if (routable) {
+                await vi.waitFor(() => expect(c.model().phase).toBe('recording'));
+                expect(c.model().recordingType).toBe('bericht');
+                expect(recorder.startRecording).toHaveBeenCalledOnce();
+            } else {
+                expect(recorder.startRecording).not.toHaveBeenCalled();
+            }
+        } finally {
+            await c.dispose();
+        }
+    });
     it('honors recorder phases and requires a fresh press for capture and EOL actions', async () => {
         const { device, hid, report } = fixture({ model: 3700 });
         const { c, recorder } = recordingFixture(hid);

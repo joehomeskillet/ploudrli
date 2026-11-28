@@ -226,7 +226,12 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
+            session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
             edit = page.locator(".clinic-lease").get_by_role("button", name="Bearbeiten", exact=True)
+            expect(session_review.or_(edit)).to_be_visible()
+            if session_review.is_visible():
+                session_review.get_by_role("button", name="Schliessen", exact=True).click()
+                expect(session_review).not_to_be_visible()
             expect(edit).to_be_enabled()
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
@@ -332,7 +337,12 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert all(session.get(AuditEvent, key).to_dict() == value for key, value in prior_audit.items())
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
-            _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
+            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            expect(session_review.or_(decision)).to_be_visible()
+            if session_review.is_visible():
+                session_review.get_by_role("button", name="Schliessen", exact=True).click()
+                expect(session_review).not_to_be_visible()
+            _capture(page, decision, tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
             expect(output.get_by_test_id('revision')).to_be_visible()
