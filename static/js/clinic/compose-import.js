@@ -144,20 +144,20 @@ const FIRMWARE_UNKNOWN = { label: 'Unbekannt', surface: 'normal' };
 export function statusView(status) {
     const known = STATUS[String(status || '').toUpperCase()];
     const entry = known || { label: status ? String(status) : '–', surface: 'normal' };
-    return tagView(entry.label, entry.surface);
-}
-
-export function completionView(source) {
-    if (source === 'philips_eol') return tagView('EOL', 'success');
-    return tagView(source === 'file_stability' ? 'EOL nicht belegt' : 'EOL unbekannt', 'normal');
+    return badgeView(entry);
 }
 
 function firmwareStatusView(status) {
-    const { label, surface } = FIRMWARE_COMPARISON.get(status) ?? FIRMWARE_UNKNOWN;
-    return tagView(label, surface);
+    return badgeView(FIRMWARE_COMPARISON.get(status) ?? FIRMWARE_UNKNOWN);
 }
 
-function tagView(label, surface) {
+export function completionView(source) {
+    if (source === 'philips_eol') return badgeView({ label: 'EOL', surface: 'success' });
+    const label = source === 'file_stability' ? 'EOL nicht belegt' : 'EOL unbekannt';
+    return badgeView({ label, surface: 'normal' });
+}
+
+function badgeView({ label, surface }) {
     const s = surfaceFor(surface);
     return {
         label,
@@ -529,9 +529,9 @@ export const IMPORT_TEMPLATE = `
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
       <p v-if="c.state.inventory.some(c.canSendDevice)" class="hint">{{ c.text.inventoryNote }}</p>
-      <div class="table-wrap" role="region" aria-labelledby="civ-inv" tabindex="0">
+      <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
         <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Geräteinventar" data-testid="inventory-list">
-          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:w-1/3">EOL</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
+          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:w-1/3">EOL</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
           <tbody>
             <tr v-for="(item, i) in c.state.inventory" :key="item.snapshot_id || (item.source_id + '|' + item.snapshot_version + '|' + i)">
               <td class="whitespace-normal break-words">
@@ -548,9 +548,8 @@ export const IMPORT_TEMPLATE = `
                 </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
               </td>
-              <td class="max-md:hidden">{{ item.source_id }}</td>
-              <td><span class="tag dot max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
-              <td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
+              <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
+              <td class="max-md:hidden">{{ item.source_id }}</td><td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
               <td class="max-md:hidden">{{ c.when(item.mtime_utc) }}</td><td class="max-md:hidden">{{ item.snapshot_version }}</td>
             </tr>
           </tbody>

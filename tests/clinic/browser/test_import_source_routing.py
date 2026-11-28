@@ -26,10 +26,12 @@ def _save_dom(page, path):
             }
         }
         for (const input of root.querySelectorAll('[data-testid="import-source-routing"] input')) {
-            const live = document.getElementById(input.id);
-            input.setAttribute('value', live.value);
-            if (input.type === 'checkbox') input.toggleAttribute('checked', live.checked);
+            input.setAttribute('value', document.getElementById(input.id).value);
         }
+        const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+        root.querySelectorAll('input[type="checkbox"]').forEach((input, index) => {
+            input.toggleAttribute('checked', checkboxes[index].checked);
+        });
         for (const option of root.querySelectorAll('[data-testid="import-source-routing"] option')) {
             const live = document.getElementById(option.closest('select').id);
             if (live) option.toggleAttribute('selected', live.options[option.index].selected);
@@ -291,7 +293,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         assert admin.request.put(
             api + "/" + created["id"],
             headers={"X-CSRF-Token": csrf, "Idempotency-Key": str(uuid4())},
-            data={"expected_version": 2, "file_pattern": "*.ogg"},
+            data={"expected_version": 2, "file_pattern": "*.ogg", "eol_filter_enabled": True},
         ).status == 200
         edit_form = routing.get_by_test_id("source-edit-form")
         edit_form.get_by_label("Dateimuster").fill("*.mp3")
@@ -300,6 +302,21 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         assert stale_put.value.status == 409
         expect(routing.get_by_test_id("source-routing-error")).to_contain_text("inzwischen geändert")
         expect(routing.get_by_test_id("folder-details-labor-eingang")).to_contain_text("*.ogg")
+
+        # A flag-only edit must not resubmit the dropfolder's routing or profile fields.
+        routing.get_by_role("button", name="Ordner labor-eingang bearbeiten").click()
+        eol = edit_form.get_by_role("checkbox", name="Nur beendete Diktate (EOL)")
+        expect(eol).to_be_checked()
+        eol.uncheck()
+        with page.expect_response(lambda r: r.url == api + "/" + created["id"] and r.request.method == "PUT") as flag_put:
+            edit_form.get_by_role("button", name="Speichern", exact=True).click()
+        assert flag_put.value.status == 200
+        assert flag_put.value.request.post_data_json == {"expected_version": 3, "eol_filter_enabled": False}
+        expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
+        page.reload()
+        routing.get_by_role("button", name="Ordner labor-eingang bearbeiten").click()
+        expect(eol).not_to_be_checked()
+        edit_form.get_by_role("button", name="Abbrechen", exact=True).click()
 
         # Cancel removal keeps the folder; confirmed removal deletes it and persists across reload.
         routing.get_by_test_id("remove-dropfolder").click()
@@ -395,6 +412,8 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
     rows = [{"source_id": "test-recorder", "relative_path": f"Diktat-{i}.dss", "size": 1024,
              "snapshot_version": f"s{i}", "mtime_utc": "2026-11-20T07:00:00Z", "completion_source": provenance}
             for i, provenance in enumerate(labels, start=1)]
+    rows[0].update(agent_id="test-agent", snapshot_id="test-snapshot", device_recipient_ids=[])
+
     output = os.environ.get("P217_ARTIFACTS")
     sizes = support.VIEWPORTS if output else {"390x844": support.VIEWPORTS["390x844"]}
     with support.serve_app(tmp_path, source) as base:
@@ -417,6 +436,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                         box = badge.bounding_box()
                         assert box["x"] + box["width"] <= width
                     assert table.evaluate("el => el.scrollWidth <= el.parentElement.clientWidth + 1")
+                    expect(table.get_by_role("checkbox", name="Diktat-1.dss")).to_be_visible()
                     page.get_by_role("button", name="Gerät test-recorder zuordnen").click()
                     for label in ("Automatisch versenden", "Nur beendete Diktate (EOL)"):
                         control = page.get_by_text(label, exact=True)

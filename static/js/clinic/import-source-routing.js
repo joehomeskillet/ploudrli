@@ -58,6 +58,8 @@ export const ImportSourceRouting = {
                 priority: 1,
                 language_id: 1031,
                 asr_profile_id: '',
+                autosend_enabled: false,
+                eol_filter_enabled: true,
                 ...overrides,
             };
         }
@@ -205,7 +207,7 @@ export const ImportSourceRouting = {
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
                 }
-                if (Object.keys(body).length === 0) {
+                if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
                     return;
                 }
@@ -345,19 +347,20 @@ export const ImportSourceRouting = {
               <small id="isr-profile-hint">Leer lassen für die Standardeinstellung oder Profilkennung eingeben.</small>
             </div>
           </template>
-          <template v-if="choice">
-            <label class="inline-label" :class="controlStyle">
-              <input id="isr-autosend" type="checkbox" v-model="form.autosend_enabled" :disabled="busy"
-                     class="shrink-0 focus-visible:!outline-ui-text"> Automatisch versenden
-            </label>
-            <label class="inline-label" :class="controlStyle">
-              <input id="isr-eol-filter" type="checkbox" v-model="form.eol_filter_enabled" :disabled="busy"
-                     class="shrink-0 focus-visible:!outline-ui-text"> Nur beendete Diktate (EOL)
-            </label>
-          </template>
+        </div>
+        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
+          <label class="inline-label min-h-12">
+            <input id="isr-autosend" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.autosend_enabled" :disabled="busy"> Automatisch versenden
+          </label>
+          <label class="inline-label min-h-12">
+            <input id="isr-eol-filter" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
+          </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary" :class="controlStyle" :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
+          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+                  :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
           <button type="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"
