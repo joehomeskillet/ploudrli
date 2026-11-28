@@ -151,8 +151,19 @@ export function createLiveSessionController(options) {
             && data.event_id === p.eventId;
     }
 
+    function reset() {
+        phrases = [];
+        partial = null;
+        sessionId = null;
+        generation = 1;
+        durableSequence = 0;
+        recovery = null;
+        setStatus('idle');
+    }
+
     return {
         getState: snapshot,
+        reset,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
         /** Attach to a started session (its id and position come from the start command / resume). */
@@ -179,6 +190,16 @@ export function createLiveSessionController(options) {
             }
             emit();
             return snapshot();
+        },
+
+        acceptSaved(event) {
+            if (status !== 'live' || event.session_id !== sessionId || event.generation !== generation
+                    || event.sequence !== durableSequence + 1 || !event.event_id || !event.phrase_id
+                    || event.status !== 'server_saved' || typeof event.text !== 'string' || !event.text.trim()) return false;
+            adopt(event, [{ ...event, events: [event] }]);
+            partial = null;
+            emit();
+            return true;
         },
 
         /** Partial text replaces the previous partial. It is ignored without write permission. */
@@ -242,11 +263,12 @@ export function createLiveSessionController(options) {
             return snapshot();
         },
 
-        async resume(clientId) {
+        async resume(clientId, holderGeneration) {
             if (disposed || recovery === 'loading') return snapshot();
             recovery = 'loading';
             const body = { after_sequence: options.fullRecovery ? 0 : durableSequence };
             if (clientId) body.client_id = clientId;
+            if (holderGeneration !== undefined) body.generation = holderGeneration;
             const request = (payload) => client.request(LIVE + '/dictations/' + encodeURIComponent(dictationId) + '/resume', {
                 method: 'POST', idempotencyKey: newKey(), body: payload,
             });
@@ -302,7 +324,7 @@ export function createLiveSessionController(options) {
             emit();
         },
 
-        dispose() { disposed = true; listeners.clear(); phrases = []; partial = null; sessionId = null; },
+        dispose() { disposed = true; listeners.clear(); reset(); },
     };
 }
 
