@@ -125,12 +125,10 @@
 
         <!-- Header -->
         {% if clinic_mode %}
-        {#- CLINIC_MODE (v8-110): the topbar of the V8 prototype: brand, the two primary tabs, then the controls
-            (menu "Verwaltung & Seiten", Neue Aufnahme, connection indicator, avatar with the account menu). -#}
-        {#- The wrapper keeps the header out of the UI themes' "#app > header" rules: the V8 topbar does not follow a theme. -#}
+        {#- Keep the clinic header out of the generic "#app > header" theme rules. -#}
         <div v-if="!recorderOnly" style="display: contents">
         <header class="topbar v8-chrome" data-testid="clinic-header">
-            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli – Aufnahmen">
+            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli: Aufnahmen">
                 {{ brand_lockup() }}
             </a>
             <!-- Primary tabs (CLINIC_MODE only): Aufnahmen and Arbeitsliste; Ressourcen and the other pages are in the menus. The view is kept in the URL hash (#/aufnahmen, #/arbeitsliste, #/ressourcen, #/diktat). No patient data is shown. -->
