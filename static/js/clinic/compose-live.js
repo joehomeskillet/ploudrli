@@ -23,11 +23,11 @@
  * stay in memory and are cleared on dispose. Durable draft state is server-side
  * (src/clinic/live_drafts.py LiveDrafts, live_phrases) and comes back through the
  * resume call. Draft switching (POST live/drafts/<id>/switch) is not wired here.
- * Switching accounts or dictations re-keys the body and disposes the previous one.
+ * Switching "dictationId" re-keys the body, which disposes the previous one.
  * No patient data is shown: the view shows the dictation id only.
  *
  * Exports:
- *   LiveView  Vue options; props client, dictationId, currentUser?, vue?, canWrite?, onReady?.
+ *   LiveView  Vue options; props client, dictationId, vue?, canWrite?, onReady? (receives the controller).
  *   registerLiveView(app)  app.component('clinic-live-view', LiveView).
  *   createLiveViewController(options)  the controller behind the view.
  *   liveViewActions(state)  the buttons for a state.
@@ -541,7 +541,7 @@ const BODY_PROPS = {
     captureModule: { type: Object, default: null },
 };
 
-/** Inner body: one instance per account and dictation. */
+/** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
     components: { ReadAloud },
@@ -699,7 +699,7 @@ const LiveBody = {
 </section>`,
 };
 
-/** Registered view; account or dictation changes dispose the previous body. */
+/** Registered view. Re-keying the body on dictationId disposes the previous dictation's state. */
 export const LiveView = {
     name: 'ClinicLiveView',
     components: { LiveBody },
