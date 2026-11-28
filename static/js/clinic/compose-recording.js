@@ -194,13 +194,13 @@ export function createRecordingViewController(options) {
     let submission = null;
     let submitError = '';
     let pendingSend = null;
+    let localMessage = '';
+    let usedLocalFile = false;
     let plannedServices = [];
     let confirmedServices = [];
     const serviceNames = (names) => Array.isArray(names)
         ? names.filter((name) => typeof name === 'string' && name.trim()) : [];
     const singleService = (name) => /\bSchreibdienst\b/i.test(name) ? name : 'Schreibdienst ' + name;
-    let localMessage = '';
-    let usedLocalFile = false;
     let pendingMicrophone = null;
     let microphoneSwitch = null;
     let microphoneNotice = '';
