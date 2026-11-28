@@ -10,11 +10,21 @@ import os
 import sys
 import uuid
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import User, Recording, Tag, Folder, RecordingTag
 from src.services.transcription_defaults import resolve_transcription_params
+
+
+@pytest.fixture(autouse=True)
+def _clinic_prompts_opt_in(monkeypatch):
+    """SA-24: the clinic ASR profile always applies and drops hotwords and the
+    initial prompt unless the prompt opt-in is on. These tests pin the
+    resolver's precedence chain, so they run with the opt-in."""
+    monkeypatch.setenv("CLINIC_ASR_PROMPTS_ENABLED", "1")
 
 
 def _mk_user(**kw):
@@ -110,8 +120,9 @@ def test_auto_detect_only_when_no_default_anywhere():
     with app.app_context():
         user = _mk_user()  # no account default language
         rec = _mk_recording(user)
-        # Nothing in the chain sets a language => auto-detect (None).
-        assert resolve_transcription_params(rec, {"language": ""})["language"] is None
+        # Nothing in the chain sets a language => the clinic German default
+        # (SA-24: replaces Speakr's auto-detect fallback; "auto" still forces it).
+        assert resolve_transcription_params(rec, {"language": ""})["language"] == "de"
 
 
 def test_resolver_accepts_explicit_tags_folder_owner_without_recording():

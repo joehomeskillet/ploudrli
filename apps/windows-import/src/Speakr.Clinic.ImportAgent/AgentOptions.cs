@@ -32,6 +32,7 @@ public sealed class AgentOptions
     public int HttpTimeoutSeconds { get; set; } = 300;
     public string Mode { get; set; } = "production";
     public List<AllowedRoot> AllowedRoots { get; set; } = [];
+    public List<string> DisabledDeviceTypes { get; set; } = [];
 
     public const int MaxSourceFieldChars = 128;
     public const int MaxChunks = 10000;
@@ -112,6 +113,10 @@ public sealed class AgentOptions
         if (ServerBaseUrl.Length > 0)
             RequireHttpsServer();
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var pnpIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var volumes = new HashSet<Guid>();
+        if (DisabledDeviceTypes.Any(type => !IsDeviceType(type)))
+            throw new InvalidOperationException("A disabled device type does not match the inventory contract.");
         foreach (var root in AllowedRoots)
         {
             if (string.IsNullOrWhiteSpace(root.Id) || string.IsNullOrWhiteSpace(root.Path))
@@ -124,7 +129,15 @@ public sealed class AgentOptions
                 throw new InvalidOperationException("Allowed root ids must be unique.");
             if (string.IsNullOrWhiteSpace(root.Pattern))
                 root.Pattern = "*";
+            if (root.Device is { } device &&
+                (!IsDeviceType(device.Type) || string.IsNullOrWhiteSpace(device.PnpInstanceId)
+                    || device.PnpInstanceId.Length >= 200 || device.PnpInstanceId.Any(char.IsControl)
+                    || !pnpIds.Add(device.PnpInstanceId) || device.VolumeId == Guid.Empty
+                    || !volumes.Add(device.VolumeId) || !Path.IsPathFullyQualified(root.Path)))
+                throw new InvalidOperationException("Each device root needs a valid type, a unique PnP instance and volume, and a full mount path.");
         }
+        if (pnpIds.Count > 128)
+            throw new InvalidOperationException("The inventory contract allows at most 128 device roots.");
         if (BackupFolder.Length > 0)
         {
             if (!Path.IsPathRooted(BackupFolder))
@@ -139,6 +152,10 @@ public sealed class AgentOptions
             }
         }
     }
+
+    private static bool IsDeviceType(string? type) =>
+        type is { Length: > 0 and <= 56 } && char.IsAsciiLetterOrDigit(type[0])
+        && type.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-');
 }
 
 public sealed class AllowedRoot
@@ -147,4 +164,12 @@ public sealed class AllowedRoot
     public string Path { get; set; } = "";
     public bool Recursive { get; set; }
     public string Pattern { get; set; } = "*";
+    public RemovableDevice? Device { get; set; }
+}
+
+public sealed class RemovableDevice
+{
+    public string Type { get; set; } = "";
+    public string PnpInstanceId { get; set; } = "";
+    public Guid VolumeId { get; set; }
 }
