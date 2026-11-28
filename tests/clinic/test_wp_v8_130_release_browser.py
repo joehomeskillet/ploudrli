@@ -227,12 +227,12 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
             session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
-            edit = page.locator(".clinic-lease").get_by_role("button", name="Bearbeiten", exact=True)
-            expect(session_review.or_(edit)).to_be_visible()
-            if session_review.is_visible():
-                session_review.get_by_role("button", name="Schliessen", exact=True).click()
-                expect(session_review).not_to_be_visible()
+            edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
+                "button", name="Bearbeiten", exact=True
+            )
+            expect(edit).to_be_visible()
             expect(edit).to_be_enabled()
+            expect(session_review).not_to_be_visible()
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
                 with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as acquired:
@@ -338,10 +338,8 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             decision = review.get_by_role('heading', name='Prüfentscheidung')
-            expect(session_review.or_(decision)).to_be_visible()
-            if session_review.is_visible():
-                session_review.get_by_role("button", name="Schliessen", exact=True).click()
-                expect(session_review).not_to_be_visible()
+            expect(decision).to_be_visible()
+            expect(session_review).not_to_be_visible()
             _capture(page, decision, tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
