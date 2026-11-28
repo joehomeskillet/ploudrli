@@ -65,9 +65,11 @@ def _dictation(author, pool, *, sent):
 
 
 def _client(app, actor):
+    from clinic_support import browser_session
+
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(_user_id=str(actor), _fresh=True)
+        session.update(browser_session(actor), _fresh=True)
     return client, {'X-CSRFToken': client.get('/api/csrf-token').json['csrf_token']}
 
 

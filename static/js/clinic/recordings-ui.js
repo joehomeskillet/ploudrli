@@ -5,8 +5,8 @@
  * Data comes from GET /api/clinic/v1/recordings (contract of package v8-01).
  * The server sorts by recording time descending; this module keeps that order,
  * groups consecutive rows by the Zurich day the server supplies and never
- * re-sorts. Only the fields named in the contract are read: no patient name,
- * title or notes. Nothing is written to browser storage or to URLs; filter,
+ * re-sorts. Search reads only fields in the list contract, including the
+ * visible title. Nothing is written to browser storage or to URLs; filter,
  * loaded pages and scroll offset live in a memory object handed in by the
  * page (or the module default) so they survive a re-mount.
  */
@@ -24,24 +24,16 @@ const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
 
 export const TEXT = Object.freeze({
     title: 'Aufnahmen',
-    eyebrow: 'Deine Aufnahmen',
-    subtitle: 'Alle Aufnahmen an einem Ort, nach Aufnahmezeit geordnet.',
-    searchLabel: 'Aufnahmen durchsuchen',
-    searchPlaceholder: 'Person, Gruppe oder Fall-ID suchen …',
+    startRecording: 'Aufnahme starten',
+    searchLabel: 'Suche',
+    searchPlaceholder: 'Titel, Name, Gruppe, ID',
     periodAny: 'Gesamter Zeitraum',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
     periodCustom: 'Eigener Zeitraum',
-    periodLabel: 'Zeitraum der Aufnahme',
-    statusLabel: 'Status der Aufnahme',
-    sortLabel: 'Aufnahmedatum',
-    sortNewest: 'Neueste zuerst',
-    sortSelect: 'Aufnahmen chronologisch sortieren',
-    scopeLabel: 'Aufnahmen oder Archiv',
-    sortHint: 'Die neuesten Aufnahmen stehen immer zuerst.',
-    scopeHint: 'Diese Ansicht zeigt alle Aufnahmen, für die du berechtigt bist.',
-    scopeAll: 'Alle Aufnahmen',
+    periodLabel: 'Zeitraum',
+    statusLabel: 'Status',
     noMatchLoaded: 'Keine Treffer in den geladenen Aufnahmen.',
     searchLoadedHint: 'Die Suche durchsucht nur die bereits geladenen Aufnahmen. Lade weitere Aufnahmen, um mehr zu finden.',
     resultOf: '{n} von {m} Aufnahmen',
@@ -71,7 +63,7 @@ export const TEXT = Object.freeze({
     noPool: 'Kein Pool zugewiesen',
     noAuthor: 'Unbekannt',
     none: '–',
-    apply: 'Anwenden',
+    apply: 'Filter anwenden',
     reset: 'Zurücksetzen',
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
@@ -259,6 +251,7 @@ export function toViewRow(item, userId) {
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
+    const ownTitle = typeof item.own_title === 'string' ? item.own_title.trim() : '';
     const reference = formatDictationReference(item.dictation_id);
     const authorName = nameOf(item.dictated_by) || TEXT.noAuthor;
     const poolText = pools.length ? pools.join(', ') : TEXT.noPool;
@@ -288,13 +281,14 @@ export function toViewRow(item, userId) {
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),
         caseDisplay: item.case_display || '',
-        ownTitle: typeof item.own_title === 'string' ? item.own_title.trim() : '',
+        ownTitle,
         workflowStatus: item.workflow_status || null,
         heading,
         captureLabel: item.capture_label || '',
         hasLease: nameOf(item.lease_holder) !== null,
         fallbackText: source === 'imported' ? TEXT.fallbackImportedText : (source === 'created' ? TEXT.fallbackCreatedText : ''),
-        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
+        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display,
+            !item.case_display && item.capture_label, ownTitle, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
     };
 }
 
@@ -310,7 +304,7 @@ export function groupByDay(rows, today) {
     return groups;
 }
 
-/** Client-side text search over the loaded rows: every word must occur in author, pool, Fall-ID or ID. */
+/** Every word must occur in a visible search field of the loaded row. */
 export function matchesQuery(row, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     return words.every((w) => row.searchText.includes(w));
@@ -406,10 +400,10 @@ export function createRecordingsController(options) {
     const fieldOf = (kind) => (kind === 'pool' ? 'pool_id' : 'author_id');
     // Text shown in a name field: the name of a known ID, else the ID as typed.
     const textOf = (kind, id) => (id ? (registryOf(kind).get(String(id)) || String(id)) : '');
-    const refreshPickers = () => {
+    const refreshPickers = (keepCustom = false) => {
         picker.author = textOf('author', state.draft.author_id);
         picker.pool = textOf('pool', state.draft.pool_id);
-        picker.period = periodOf(state.draft.from, state.draft.to);
+        picker.period = keepCustom ? 'custom' : periodOf(state.draft.from, state.draft.to);
     };
     const refreshOptions = () => {
         optionState.authors = optionList(registry.authors, state.filters.author_id);
@@ -443,7 +437,7 @@ export function createRecordingsController(options) {
     function persist() {
         memory.snapshot = {
             rows: state.rows.slice(), nextCursor: state.nextCursor, loadedRevision, loadedPages,
-            filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, scrollTop,
+            filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, period: picker.period, scrollTop,
             options: { authors: [...registry.authors], pools: [...registry.pools] },
         };
     }
@@ -511,7 +505,7 @@ export function createRecordingsController(options) {
     function applyFilters() {
         state.startNotice = '';
         state.filters = { ...state.draft };
-        refreshPickers();
+        refreshPickers(picker.period === 'custom');
         state.nextCursor = null;
         state.rows = [];
         return load();
@@ -575,7 +569,7 @@ export function createRecordingsController(options) {
                 registry.pools = new Map(snap.options.pools);
             }
             refreshOptions();
-            refreshPickers();
+            refreshPickers(snap.period === 'custom');
             loadedRevision = snap.loadedRevision;
             loadedPages = snap.loadedPages || 1;
             return refreshIfChanged();
