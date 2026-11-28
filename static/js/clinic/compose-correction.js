@@ -1097,7 +1097,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate) {
+    async function endSession(navigate, reviewVocabulary = true) {
         if (disposed || closing || closed || fileAction.value) return false;
         closing = true;
         try {
@@ -1138,7 +1138,7 @@ export function createCorrectionViewController(options) {
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && reviewVocabulary) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             }
             if (!navigate) return true;
@@ -1150,7 +1150,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    const close = () => endSession(true);
+    const close = (reviewVocabulary = true) => endSession(true, reviewVocabulary);
 
     /** Stops every timer, listener and request, releases a held lease and clears clinical data held in memory. */
     function dispose() {
@@ -1385,7 +1385,8 @@ export const CorrectionBody = {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            finish?.();
+            if (!finish) return;
+            finish();
             if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const c = createCorrectionViewController({
@@ -1408,6 +1409,7 @@ export const CorrectionBody = {
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
+        ctx?.expose?.({ close: c.close });
         if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
             c.dispose();
@@ -1893,7 +1895,7 @@ export const CorrectionBody = {
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
-                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close()" />
+                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close(false)" />
       </div>
       <p class="subline">{{ openMode === 'player' ? TEXT.playerSubline : TEXT.subline }}</p>
     </div>
@@ -2331,7 +2333,10 @@ export const CorrectionView = {
     components: { CorrectionBody },
     props: BODY_PROPS,
     emits: ['close'],
-    template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+    methods: {
+        close(reviewVocabulary) { return this.$refs.body?.close(reviewVocabulary); },
+    },
+    template: `<CorrectionBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
