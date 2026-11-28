@@ -16,7 +16,7 @@ def _login(browser, base):
     return page
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_summary_from_recording_row_and_detail(live_server, width, height):
     base, did = live_server
     saved = "Synthetische Übersicht.\n<em>Prüftext als Klartext</em>"

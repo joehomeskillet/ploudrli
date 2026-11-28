@@ -128,8 +128,8 @@
         {#- CLINIC_MODE (v8-110): the topbar of the V8 prototype: brand, the two primary tabs, then the controls
             (menu "Verwaltung & Seiten", Neue Aufnahme, connection indicator, avatar with the account menu). -#}
         {#- The wrapper keeps the header out of the UI themes' "#app > header" rules: the V8 topbar does not follow a theme. -#}
-        <div v-if="!recorderOnly" style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header">
+        <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
+        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
             <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli – Aufnahmen">
                 {{ brand_lockup() }}
             </a>
@@ -166,6 +166,17 @@
                 </details>
             </header>
         </div>
+        <dialog id="clinic-user-switch" class="v8-page pool-dialog" aria-labelledby="clinic-user-switch-title" aria-describedby="clinic-user-switch-message" style="background:var(--surface)">
+            <h2 id="clinic-user-switch-title" class="mb-2 font-semibold text-lg">Benutzer wechseln</h2>
+            <p id="clinic-user-switch-message" data-switch-message></p>
+            <p role="alert" class="mt-2" hidden></p>
+            <form method="dialog" class="mt-4 flex flex-wrap gap-2">
+                <button type="submit" value="cancel" class="focus-visible:!outline-ui-text" autofocus style="min-height:48px">Abbrechen</button>
+                <button type="submit" value="save" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Speichern und abmelden</button>
+                <button type="submit" value="discard" class="focus-visible:!outline-ui-text" style="min-height:48px" hidden>Verwerfen und abmelden</button>
+                <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
+            </form>
+        </dialog>
         {% else %}
         {% include 'components/header.html' %}
         {% endif %}
@@ -185,7 +196,7 @@
             <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
             {% endif %}
                 <!-- Custom Banner -->
-                {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
+                {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
                 {% if clinic_mode %}</div>{% endif %}
 
@@ -204,7 +215,7 @@
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
-                                        <button v-if="!clinicServerRecovery" class="button !min-h-12" type="button"
+                                        <button v-if="!clinicServerRecovery && (!clinicRecorderTake || clinicRecorderCanSend)" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly(true) : finalizeRecoveredSession(true)">Senden</button>
                                     </div>
@@ -274,16 +285,35 @@
                     </nav>
                 </div>
                 {%- endmacro %}
-                <div v-if="clinicWorklistEnabled && currentView === 'clinic-correction' && clinicCorrectionId"
-                     data-testid="clinic-correction-mount" data-clinic-shell-view ref="clinicCorrectionMount"
+                <div v-if="currentView === 'clinic-editor-route-error'" data-clinic-shell-view
+                     data-testid="clinic-editor-route-error" class="flex-1 overflow-y-auto content">
+                    <section class="v8-page" aria-labelledby="clinic-editor-route-title">
+                        <h1 id="clinic-editor-route-title">Diktat konnte nicht geöffnet werden</h1>
+                        <p role="alert" class="mt-2">Der Link ist unvollständig oder ungültig.</p>
+                        <button type="button" class="button primary !min-h-12 mt-4" @click="goClinicView(clinicOrigin)">Zur Übersicht</button>
+                    </section>
+                </div>
+                <dialog ref="clinicDepartureDialog" class="v8-page pool-dialog" aria-labelledby="clinic-departure-title"
+                        aria-describedby="clinic-departure-message" style="background:var(--surface)">
+                    <h2 id="clinic-departure-title" class="mb-2 font-semibold text-lg">Schreibplatz verlassen?</h2>
+                    <p id="clinic-departure-message">Sie haben ungespeicherte Änderungen. Wenn Sie sie verwerfen, bleibt der zuletzt gespeicherte Text erhalten.</p>
+                    <form method="dialog" class="mt-4 flex flex-wrap gap-2">
+                        <button type="submit" value="cancel" class="button focus-visible:!outline-ui-text" autofocus style="min-height:48px">Weiter bearbeiten</button>
+                        <button type="submit" value="save" class="button primary focus-visible:!outline-ui-text" style="min-height:48px">Speichern und verlassen</button>
+                        <button type="submit" value="discard" class="button focus-visible:!outline-ui-text" style="min-height:48px">Änderungen verwerfen</button>
+                    </form>
+                </dialog>
+                <div v-if="clinicWorklistEnabled && clinicCorrectionId" v-show="clinicCorrectionVisible" :inert="!clinicCorrectionVisible"
+                     data-testid="clinic-correction-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
-                                            :open-mode="clinicOpenMode"
+                                            :open-mode="clinicOpenMode" :active="clinicCorrectionVisible"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
+                                            :register-departure="registerClinicDeparture"
                                             @close="closeClinicCorrection">
-                        <template #back-action="{ close }">
-                            {{ dictation_chrome('clinic-correction-back', 'close') }}
+                        <template #back-action>
+                            {{ dictation_chrome('clinic-correction-back', 'requestClinicCorrectionClose') }}
                         </template>
                     </clinic-correction-view>
                     <!-- end V8 dictation views (v8-70) -->
@@ -331,7 +361,7 @@
                          v-show="currentView === 'clinic-recording'" style="display: contents">
                     <clinic-recording-view
                                            :key="clinicRecorderKey" ref="clinicRecorderMount"
-                                           :recorder-only="recorderOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
+                                           :recorder-only="clinicRecorderSurfaceOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @take="updateClinicTake"
@@ -574,24 +604,6 @@
         @media(min-width:761px) and (max-width:960px){
             .v8-ui:has(.cadm[data-admin-view]) .topbar{flex-wrap:wrap;align-content:center}
             .v8-ui .cadm .clinic-asr-profiles-view .asr-panels{grid-template-columns:minmax(0,1fr)}
-        }
-        @media(max-width:760px){h1:where(.v8-admin-page *){font-size:26px}
-        .grid:where(.v8-admin-page *),.grid.equal:where(.v8-admin-page *),.grid.three:where(.v8-admin-page *){grid-template-columns:1fr}
-        .filterbar .field:where(.v8-admin-page *){flex:1 1 150px}}
-        @media(max-width:760px){
-            .v8-ui .cadm .clinic-authors-view .table-wrap{overflow-x:auto}
-            .v8-ui .cadm .clinic-admin-pools-view table{white-space:normal;overflow-wrap:anywhere;hyphens:auto}
-            .v8-ui .cadm .clinic-admin-pools-view td.wrap{min-width:0}
-            .v8-ui .cadm .clinic-admin-pools-view :is(th,td){padding:6px}
-        }
-        @media(max-width:640px){
-            .v8-ui .cadm .cadm-account-table .cadm-account-name{display:none}
-        }
-        @media(max-width:760px),(pointer:coarse){
-            .v8-ui .cadm :is(.v8-admin-page,.clinic-asr-profiles-view) :is(button,summary,input:not(:where([type=checkbox],[type=radio],[type=range])),select){min-height:48px}
-            .v8-ui .cadm .v8-admin-page :is(.icon-button,.btn--icon){min-width:48px}
-            .v8-ui .cadm .v8-admin-page .filterbar :is(input,select){min-height:48px!important}
-            .v8-ui .cadm :is(.v8-admin-page,.clinic-asr-profiles-view) label:has(input:is([type=checkbox],[type=radio])){min-height:48px}
         }
 
     </style>

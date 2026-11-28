@@ -1,5 +1,6 @@
-"""Desktop recordings and the recording entry in the mounted clinic app."""
+"""Desktop recordings, recorder-only routing and recording entry in the mounted clinic app."""
 
+import json
 import os
 import re
 from urllib.parse import parse_qs, urlparse, urlsplit
@@ -19,6 +20,24 @@ FILTERS = {
     "author": "Diktiert von",
     "type": "Art",
 }
+
+
+def measure(page, listing, name):
+    """Keep viewport evidence before any interaction can scroll the first row."""
+    row = listing.locator("[data-row]").first
+    expect(row).to_be_visible()
+    result = {
+        "viewport": page.viewport_size,
+        "first_row": row.bounding_box(),
+        "filters_visible": listing.get_by_test_id("filters").is_visible(),
+        "horizontal_overflow": page.evaluate("document.documentElement.scrollWidth > innerWidth"),
+        "scroll_y": page.evaluate("window.scrollY"),
+    }
+    if os.environ.get("V8_BROWSER_OUT"):
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(OUT_DIR / f"{name}.png"), animations="disabled")
+        (OUT_DIR / f"{name}.json").write_text(json.dumps(result, indent=2))
+    return result
 
 
 def open_recordings(page, app_base):
@@ -46,9 +65,13 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
         expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
         expect(page.get_by_test_id("nav-clinic-new")).to_be_hidden()
         expect(page.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(1)
-        for width, height in [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900),
-                              (1199, 900), (1200, 900), (1799, 900), (1800, 900), (1920, 900), (1440, 900)]:
+        sizes = [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900), (1199, 900),
+                 (1200, 900), (1799, 900), (1800, 900), (1920, 900), (1440, 900)]
+        for step, (width, height) in enumerate(sizes):
             page.set_viewport_size({"width": width, "height": height})
+            result = measure(page, listing, f"p01-{color_scheme}-step-{step}-{width}")
+            assert result["filters_visible"]
+            expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
             boxes = []
             for name, label in FILTERS.items():
                 control = filters.get_by_test_id("filter-" + name)
@@ -58,14 +81,32 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
             assert all(box["height"] >= 48 for box in boxes), (width, boxes)
             assert max(box["width"] for box in boxes) - min(box["width"] for box in boxes) < 1, (width, boxes)
             assert len({box["y"] for box in boxes}) == (1 if width >= 1200 else 2), (width, boxes)
-            row = listing.locator("[data-row]").first.bounding_box()
+            row = result["first_row"]
             assert 0 <= row["y"] and row["y"] + row["height"] <= height, (width, row)
+            assert not result["horizontal_overflow"]
             assert not page.evaluate("""() => {
                 const host = document.querySelector('[data-testid=clinic-recordings-view]').closest('.content');
                 return document.documentElement.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth
                     || host.scrollWidth > host.clientWidth;
             }"""), width
             assert abs(listing.bounding_box()["x"] - (36 if width >= 1800 else 32 if width >= 1200 else 24)) < 1
+
+
+def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"]) as context:
+        page = context.new_page()
+        listing = open_recordings(page, app_base)
+        for width, height in ((1440, 900), (1280, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            expect(listing.get_by_test_id("filters")).to_be_visible()
+            expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+        expect(listing).to_have_count(0)
+        page.set_viewport_size({"width": 1280, "height": 720})
+        expect(listing.get_by_test_id("filters")).to_be_visible()
+        expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        expect(listing.locator("[data-row]").first).to_be_visible()
 
 
 def test_combined_filters_reset_and_open_template_step(browser, app_base, role_states):

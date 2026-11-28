@@ -20,6 +20,7 @@ AUTH: tuple[str, ...] = (
     'clinic_workflow.metadata',
     'clinic_workflow.release',
     'clinic_workflow.archive',
+    'clinic_workflow.send_preview',
     'clinic_workflow.send',
     'clinic_workflow.recording_take',
     'clinic_workflow.recording_take_preflight',

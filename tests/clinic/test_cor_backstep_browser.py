@@ -237,7 +237,7 @@ def test_capture_backstep_screenshots(mounted: tuple[Page, str]) -> None:
                 finally:
                     page.unroute("**/dictations/*/correction", _serve_empty_editor)
             setting = view.get_by_label(BACKSTEP, exact=True)
-            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+            for width, height in ((1440, 900), (1280, 720)):
                 page.set_viewport_size({"width": width, "height": height})
                 setting.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
                 expect(setting).to_be_in_viewport(ratio=1)

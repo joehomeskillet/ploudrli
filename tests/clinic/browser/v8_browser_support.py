@@ -228,9 +228,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
+    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -401,6 +399,7 @@ def capture_recorder_only(page, key):
         return
     stem = Path(root) / key
     stem.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("!document.documentElement.classList.contains('app-loading')")
     page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
     rendered = page.evaluate("""root => {
         const snapshot = document.documentElement.cloneNode(true);
