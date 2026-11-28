@@ -37,7 +37,7 @@ export const TEXT = Object.freeze({
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     searchLabel: 'Aufnahmen durchsuchen',
     searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
-    periodAny: 'Gesamter Zeitraum',
+    periodAny: 'Alle Zeiten',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
