@@ -1,4 +1,4 @@
-"""HTTP adapter for the audio-text session bundle (``.sdict``) and text files (RTF and TXT).
+"""HTTP adapter for audio-text bundles (``.sdict``) and HTML, RTF and TXT exports.
 
 Thin layer over ``sdict_bundle`` (ZIP, hash and size checks) and
 ``richtext_formats`` (canonical text round-trip). The actor always comes from
