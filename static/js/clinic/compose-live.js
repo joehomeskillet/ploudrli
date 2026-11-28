@@ -805,7 +805,12 @@ const LiveBody = {
           :add-graphic="writing.addGraphic" :graphics-path="writing.graphicsPath" />
       </div>
     </div>
-    <div class="editor-status"><span>{{ TEXT.saved }}: {{ confirmed.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>
+    <div class="editor-status">
+      <span style="white-space: nowrap">{{ TEXT.saved }}: {{ confirmed.length }}</span>
+      <span class="editor-status-right" style="min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: end">
+        <span>{{ state.announcement }}</span>
+      </span>
+    </div>
   </section>
 </section>`,
 };

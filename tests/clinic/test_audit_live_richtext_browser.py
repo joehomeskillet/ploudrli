@@ -90,6 +90,9 @@ def _shots(page, support, label):
             assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
             overflow = support.horizontal_overflow(page)
             assert not (overflow["document"] or overflow["body"]), (label, size, theme, overflow)
+            assert page.locator(".editor-status-right").evaluate("""status =>
+                status.getBoundingClientRect().right <= status.parentElement.getBoundingClientRect().right
+                && status.scrollWidth <= status.clientWidth"""), (label, size, theme)
             _capture(page, editor, ART / f"p224-live-{label}-{size}-{theme}", label == "rows")
             if label == "rows" and width == 390:
                 editor.get_by_role("button", name="Formatieren").press("Enter")
