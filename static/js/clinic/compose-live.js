@@ -150,6 +150,7 @@ export function createLiveViewController(options) {
     let busy = false;
     let pendingNote = '';
     let holderInactive = false;
+    let stopPending = false;
 
     let phase = 'idle';
     let announcement = '';
@@ -198,6 +199,12 @@ export function createLiveViewController(options) {
             announcement = ANNOUNCEMENTS[next] || '';
         }
         emit();
+    }
+
+    function confirmStop(s) {
+        holderInactive = true;
+        setPhase('stopped');
+        if (!disposed) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
     session.subscribe(() => { if (!disposed) emit(); });
@@ -409,7 +416,7 @@ export function createLiveViewController(options) {
 
         /** Stop needs every final phrase saved; otherwise the stop would drop text. */
         async stop() {
-            if (phase !== 'live' && phase !== 'paused') return state();
+            if (disposed || stopPending || (phase !== 'live' && phase !== 'paused')) return state();
             if (captureModule) return exclusive(async () => {
                 if (!await drainCapture()) return;
                 const s = session.getState();
@@ -419,40 +426,40 @@ export function createLiveViewController(options) {
                     payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
                 }, commandOptions());
                 if (disposed) return;
-                if (res.outcome === 'ok') {
-                    holderInactive = true;
-                    setPhase('stopped');
-                } else if (res.outcome === 'conflict') setPhase('reconnecting', NOTES.stopFailed);
+                if (res.outcome === 'ok' && res.data?.status === 'committed') confirmStop(s);
+                else if (res.outcome === 'conflict' || res.outcome === 'ok') setPhase('reconnecting', NOTES.stopFailed);
                 else failed(res, 'reconnecting');
             }, 'Aufnahme angehalten. Der letzte Satz wird gespeichert.');
-            const back = phase;
-            const wasLive = phase === 'live';
-            if (!wasLive) phase = 'live'; // saving needs the writable gate
-            await saveUnsaved();
-            phase = back;
-            if (disposed) return state();
-            const afterSave = session.getState();
-            if (afterSave.hasUnsaved || afterSave.status === 'stale') {
-                // A conflict or a failed save keeps the phrase text and does not end the session.
-                if (afterSave.status === 'stale') setPhase('stale', afterSave.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
-                else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
+            stopPending = true;
+            try {
+                const back = phase;
+                if (phase === 'paused') phase = 'live'; // saving needs the writable gate
+                await saveUnsaved();
+                if (disposed) return state();
+                phase = back;
+                const s = session.getState();
+                if (s.hasUnsaved || s.status === 'stale') {
+                    if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
+                    else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
+                    return state();
+                }
+                if (!Number.isInteger(s.revision) || s.revision < 1) {
+                    setPhase(back, NOTES.stopFailed);
+                    return state();
+                }
+                setPhase('stopping');
+                const res = await client.command({
+                    command: 'stop_live_session', request_id: newKey(), expected_revision: s.revision,
+                    payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
+                }, { idempotencyKey: newKey() });
+                if (disposed || res.outcome === 'cancelled') return state();
+                if (res.outcome === 'ok' && res.data?.status === 'committed') confirmStop(s);
+                else if (res.outcome === 'conflict' || res.outcome === 'ok') setPhase(back, NOTES.stopFailed);
+                else failed(res, back);
                 return state();
+            } finally {
+                stopPending = false;
             }
-            const s = session.getState();
-            if (!Number.isInteger(s.revision) || s.revision < 1) {
-                setPhase(back, NOTES.stopFailed);
-                return state();
-            }
-            setPhase('stopping');
-            const res = await client.command({
-                command: 'stop_live_session', request_id: newKey(), expected_revision: s.revision,
-                payload: { session_id: s.sessionId, generation: s.generation, last_sequence: s.checkpoint },
-            }, { idempotencyKey: newKey() });
-            if (disposed || res.outcome === 'cancelled') return state();
-            if (res.outcome === 'ok') setPhase('stopped');
-            else if (res.outcome === 'conflict') setPhase(back, NOTES.stopFailed);
-            else failed(res, back);
-            return state();
         },
 
         /** Resume from the durable checkpoint, then retry the unsaved phrases of the adopted generation. */
@@ -511,6 +518,7 @@ export function createLiveViewController(options) {
 const BODY_PROPS = {
     client: { type: Object, default: null },
     dictationId: { type: String, required: true },
+    currentUser: { type: Object, default: null },
     vue: { type: Object, default: null },
     canWrite: { type: Function, default: null },
     onReady: { type: Function, default: null },
@@ -524,7 +532,14 @@ const LiveBody = {
     setup(props) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
-        const captureEnabled = !props.client || props.client.supportsLiveCapture === true;
+        const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
+            import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
+        const client = props.client || createClinicApiClient();
+        const captureEnabled = !props.client || client.supportsLiveCapture === true;
+        const userId = props.currentUser?.id;
+        const reviewOpen = V.shallowRef(false);
+        const controls = V.shallowRef(null);
+        let active = true;
         let loaded = props.captureModule;
         const pending = V.shallowRef(captureEnabled && !loaded);
         const captureModule = loaded || (captureEnabled ? {
@@ -539,15 +554,26 @@ const LiveBody = {
             pending.value = false;
         });
         const c = createLiveViewController({
-            client: props.client || undefined,
+            client,
             dictationId: props.dictationId,
             canWrite: props.canWrite || undefined,
             captureModule,
+            onStopConfirmed: () => { if (userId != null && userId !== '') reviewOpen.value = true; },
         });
         const state = V.shallowRef(c.getState());
         const stop = c.subscribe((snap) => { state.value = snap; });
         if (typeof V.onMounted === 'function') V.onMounted(() => { if (props.onReady) props.onReady(c); });
-        const leave = () => { stop(); c.dispose(); };
+        const leave = () => {
+            active = false;
+            reviewOpen.value = false;
+            stop();
+            c.dispose();
+        };
+        async function dismissReview() {
+            reviewOpen.value = false;
+            await V.nextTick();
+            if (active) controls.value?.querySelector('button[data-action="start"]:enabled')?.focus();
+        }
         if (typeof V.onMounted === 'function') V.onMounted(() => {
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
@@ -557,7 +583,7 @@ const LiveBody = {
             globalThis.removeEventListener('offline', c.markDisconnected);
             leave();
         });
-        return { c, state, pending, FOCUS, DISABLED, box, TEXT, ICON_PATHS };
+        return { c, state, pending, FOCUS, DISABLED, box, TEXT, ICON_PATHS, client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview };
     },
     template: `
 <section class="clinic-live-view v8-page" data-testid="clinic-live-view" aria-labelledby="clv-title" :data-phase="state.phase" style="width: 100%; max-width: 1440px; margin-inline: auto">
@@ -579,12 +605,12 @@ const LiveBody = {
       <span class="tag neutral dot">{{ TEXT.count(state.session.phrases.length) }}</span>
     </div>
     <div class="recorder compact-recorder" :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }">
-      <div class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
+      <div ref="controls" class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
         <template v-for="a in state.actions" :key="a.id">
           <button type="button" class="button" style="min-width: 48px; min-height: 48px"
                   :class="{ primary: a.id === 'start' || a.id === 'continueRecording' || a.id === 'reconnect' }"
                   :style="[FOCUS, (a.disabled || pending) ? DISABLED : null]"
-                  :disabled="a.disabled || pending" :data-action="a.id" @click="c[a.id]()">
+                  :disabled="a.disabled || pending || reviewOpen" :data-action="a.id" @click="c[a.id]()">
             <svg v-if="ICON_PATHS[a.id]" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path :d="ICON_PATHS[a.id]"></path></svg>
             {{ a.label }}
           </button>
@@ -614,6 +640,7 @@ const LiveBody = {
     </div>
     <div class="editor-status"><span>{{ TEXT.phrases }}: {{ state.session.phrases.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>
   </section>
+  <component :is="SessionVocabularyReview" v-if="reviewOpen" :client="client" :user-id="userId" :vue="vue" @close="dismissReview" />
 </section>`,
 };
 
@@ -630,7 +657,7 @@ export const LiveView = {
         V.onBeforeUnmount(() => globalThis.removeEventListener('pageshow', restore));
         return { visit };
     },
-    template: `<LiveBody :key="dictationId + ':' + visit" :client="client" :dictation-id="dictationId" :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" />`,
+    template: `<LiveBody :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser" :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" />`,
 };
 
 export function registerLiveView(app) {

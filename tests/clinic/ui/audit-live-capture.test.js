@@ -43,9 +43,10 @@ function harness() {
     });
     let sequence = 0;
     let key = 0;
-    const command = vi.fn(async () => ok({ revision: 1 }));
+    const command = vi.fn(async () => ok({ status: 'committed', revision: 1 }));
+    const onStopConfirmed = vi.fn();
     const request = vi.fn(async (path) => ok(position(path.endsWith('/continue') ? 'RECORDING' : 'PAUSED', sequence)));
-    const c = createLiveViewController({ client: { request, command }, dictationId: 'd1', captureModule, newKey: () => `key-${++key}` });
+    const c = createLiveViewController({ client: { request, command }, dictationId: 'd1', captureModule, onStopConfirmed, newKey: () => `key-${++key}` });
     const ready = async (index) => {
         await vi.waitFor(() => expect(sockets[index]).toBeDefined());
         const socket = sockets[index];
@@ -54,7 +55,7 @@ function harness() {
         return socket;
     };
     return {
-        c, command, request, track, microphone, sockets, ready,
+        c, command, request, track, microphone, sockets, ready, onStopConfirmed,
         frame(peak) { port.onmessage?.({ data: { pcm: new ArrayBuffer(960), peak } }); },
         save(socket, n) {
             sequence = n;
@@ -98,8 +99,10 @@ describe('browser live capture', () => {
         expect(h.track.stop).toHaveBeenCalledOnce();
         await vi.waitFor(() => expect(second.send.mock.lastCall[0]).toBe('finish'));
         expect(h.command).toHaveBeenCalledTimes(1);
+        expect(h.onStopConfirmed).not.toHaveBeenCalled();
         h.save(second, 2);
         expect((await stop).phase).toBe('stopped');
+        expect(h.onStopConfirmed.mock.calls).toEqual([[{ dictationId: 'd1', sessionId: 's1' }]]);
         expect(h.command.mock.lastCall[0]).toMatchObject({ expected_revision: 3, payload: { last_sequence: 2 } });
         expect(h.request.mock.calls.some(([path]) => path.endsWith('/phrases'))).toBe(false);
         expect(first.close).toHaveBeenCalledOnce();

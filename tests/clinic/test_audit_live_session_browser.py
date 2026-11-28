@@ -268,6 +268,12 @@ def test_mounted_capture_renders_live_results_and_leaves_no_browser_copy() -> No
             page.route('**/api/csrf-token', lambda route: route.fulfill(json={'csrf_token': 'synthetic'}))
             page.route('**/vue.global.js', lambda route: route.fulfill(content_type='text/javascript', body=vue_body))
             html = HTML.replace('const client = {', 'const client = { supportsLiveCapture: true,')
+            html = html.replace("client, dictationId: 'd-100',", "client, dictationId: 'd-100', currentUser: { id: 42 },")
+            review_items = []
+            page.route('**/synthetic-review', lambda route: route.fulfill(json={'items': review_items, 'revision': 1}))
+            html = html.replace("    if (path.endsWith('/resume'))", "    if (path.startsWith('/resources/vocabulary/reviews?')) "
+                                "return { outcome: 'ok', data: await (await fetch('/synthetic-review')).json() };\n"
+                                "    if (path.endsWith('/resume'))")
             html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><title>Live-Diktat</title>')
             page.route('**/live-capture-proof', lambda route: route.fulfill(content_type='text/html', body=html))
             page.route_web_socket('**/api/clinic/v1/live/sessions/s1/stream', stream)
@@ -328,6 +334,33 @@ def test_mounted_capture_renders_live_results_and_leaves_no_browser_copy() -> No
             assert commands[-1]['payload']['last_sequence'] == 3
             assert page.evaluate('window.inputs.every(x => x.track.readyState === "ended")')
             assert begins and wire_frames and receipts == [1, 2, 3]
+            review = page.get_by_test_id('session-vocabulary-review')
+            expect(review).to_be_visible()
+            expect(review.get_by_test_id('session-review-empty')).to_be_visible()
+            expect(view.get_by_role('button', name='Starten')).to_be_disabled()
+            for width, height in VIEWPORTS:
+                page.set_viewport_size({'width': width, 'height': height})
+                for theme in ('light', 'dark'):
+                    _theme(page, theme)
+                    page.screenshot(path=str(ART / f'live-review-empty-{width}x{height}-{theme}.png'))
+            review.get_by_test_id('session-review-close').click()
+            expect(review).not_to_be_visible()
+            expect(view.get_by_role('button', name='Starten')).to_be_focused()
+            review_items.append({'id': 'synthetic-word', 'written_form': 'Testwort', 'revision': 1,
+                                 'resource_type': 'vocabulary', 'operation': 'ADD', 'status': 'PENDING'})
+            view.get_by_role('button', name='Starten').click()
+            expect(view).to_have_attribute('data-phase', 'live')
+            view.get_by_role('button', name='Beenden').click()
+            expect(review.get_by_text('Testwort')).to_be_visible()
+            for width, height in VIEWPORTS:
+                page.set_viewport_size({'width': width, 'height': height})
+                for theme in ('light', 'dark'):
+                    _theme(page, theme)
+                    page.screenshot(path=str(ART / f'live-review-rows-{width}x{height}-{theme}.png'))
+            _theme(page, 'light')
+            review_dom = page.locator('html').evaluate('(root) => root.outerHTML')
+            (ART / 'live-review.html').write_text('<!doctype html>' + review_dom, encoding='utf-8')
+            review.get_by_test_id('session-review-close').click()
             view.get_by_role('button', name='Starten').click()
             expect(view).to_have_attribute('data-phase', 'live')
             page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
