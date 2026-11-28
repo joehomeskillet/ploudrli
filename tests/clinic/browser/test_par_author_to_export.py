@@ -61,6 +61,12 @@ def check(response: Response, status: int = 200):
     return response.json()
 
 
+def acquire_editor_lease(page: Page, path: str) -> Response:
+    with response_at(page, path + "/leases", "POST") as acquired:
+        page.get_by_test_id("lease-bar").get_by_role("button", name="Bearbeiten", exact=True).click()
+    return acquired.value
+
+
 def save_text(page: Page, path: str, value: str):
     text = page.get_by_test_id("text")
     expect(text).to_be_editable()
@@ -113,7 +119,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
             recording_row.click()
         initial = check(opened.value)
         assert (initial["dictation_id"], initial["text"]) == (did, ASR_TEXT)
-        expect(author.get_by_test_id("text")).to_be_editable()
+        expect(author.get_by_test_id("text")).to_have_attribute("readonly", "")
         detail_tab = author.get_by_test_id("clinic-dictation-link-detail")
         with response_at(author, path + "/audio/derived") as media, \
                 response_at(author, path + "/audio-revisions/current") as audio_head, \
@@ -153,16 +159,20 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         with response_at(author, path + "/correction") as editor:
             author.get_by_test_id("open-editor").click()
         assert check(editor.value)["text_revision_id"] == initial["text_revision_id"]
+        assert check(acquire_editor_lease(author, path))["holder_user_id"] == detail["author"]["user_id"]
         author_revision = save_text(author, path, AUTHOR_TEXT)["text_revision_id"]
         assert author_revision != initial["text_revision_id"]
-        with response_at(author, path + "/detail") as after_save:
+        with response_at(author, path + "/leases/release", "POST") as after_save_release, \
+                response_at(author, path + "/detail") as after_save:
             detail_tab.click()
+        check(after_save_release.value)
         assert check(after_save.value)["binding"]["textRevisionId"] == author_revision
         with response_at(author, path + "/correction") as reopened:
             author.get_by_test_id("open-editor").click()
         stored = check(reopened.value)
         assert (stored["dictation_id"], stored["text_revision_id"], stored["text"]) == (did, author_revision, AUTHOR_TEXT)
         expect(author.get_by_test_id("text")).to_have_value(AUTHOR_TEXT)
+        assert check(acquire_editor_lease(author, path))["holder_user_id"] == detail["author"]["user_id"]
         with response_at(author, path + "/leases/release", "POST") as relinquished, \
                 response_at(author, path + "/detail") as to_send:
             detail_tab.click()
@@ -178,7 +188,8 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
             author.get_by_test_id("nav-recordings").click()
         item = next(item for item in check(sent_list.value)["items"] if item["dictation_id"] == did)
         assert (item["workflow_status"], item["case_display"]) == ("zu_korrigieren", CASE)
-        expect(recording_row).to_contain_text("Zu korrigieren", ignore_case=True)
+        next_step = author.locator(f'[data-row]{row}').get_by_test_id("recording-next-step")
+        expect(next_step).to_have_text("Beim Schreibdienst Schreibdienst V860 – Sie müssen nichts tun")
         assert author.request.get(base + path + "/assignment/candidates").status == 403
 
         rows_path = API + "/worklist/rows"
@@ -217,6 +228,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         prior = check(assigned_editor.value)
         assert (prior["dictation_id"], prior["text_revision_id"], prior["audio_revision_id"]) == (did, author_revision, audio_id)
         expect(typist.get_by_test_id("text")).to_have_value(AUTHOR_TEXT)
+        assert check(acquire_editor_lease(typist, path))["holder_user_id"] == candidate["id"]
         revision = save_text(typist, path, FINAL_TEXT)["text_revision_id"]
         assert revision != author_revision
 
@@ -295,3 +307,8 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         final = next(item for item in check(final_list.value)["items"] if item["dictation_id"] == did)
         assert (final["status"], final["case_display"], final["assignee_user_id"]) == ("fertiggestellt", CASE, candidate["id"])
         expect(work_row).to_contain_text("Fertiggestellt", ignore_case=True)
+        with response_at(author, API + "/recordings") as released_list:
+            author.get_by_test_id("nav-recordings").click()
+        final_author = next(item for item in check(released_list.value)["items"] if item["dictation_id"] == did)
+        assert (final_author["workflow_status"], final_author["case_display"]) == ("fertiggestellt", CASE)
+        expect(next_step).to_have_text("Fertig – Sie müssen nichts tun")
