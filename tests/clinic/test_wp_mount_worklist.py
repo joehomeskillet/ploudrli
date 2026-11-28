@@ -233,8 +233,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
 
                     def assert_columns():
                         for case in sorted(visible):
-                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fall-ID {case}"))
-                            expect(row.locator(".titletext strong")).to_have_text(f"Fall-ID {case}")
+                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fallnummer {case}"))
+                            expect(row.locator(".titletext strong")).to_have_text(f"Fallnummer {case}")
                             for label, value in zip(("Titel", "Anmerkung", "Empfänger"), cases[case], strict=True):
                                 cell = row.locator(f'td[data-label="{label}"]')
                                 expect(cell).to_be_visible(timeout=5000)
@@ -265,6 +265,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             elif width == 1280 and visible:
                                 rows.last.scroll_into_view_if_needed()
                             page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
+                            (Path(output) / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
                     search = view.get_by_role("searchbox", name="Metadatensuche")
                     for term, case in (("Stimmprobe", "SYN-2071"), ("Zweitlesung", "SYN-2072"),
@@ -275,7 +276,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             search.press("Enter")
                         expected = [case] if case in visible else []
                         assert_items(pending.value, expected)
-                        expect(rows.locator(".titletext strong")).to_have_text([f"Fall-ID {item}" for item in expected])
+                        expect(rows.locator(".titletext strong")).to_have_text([f"Fallnummer {item}" for item in expected])
                     assert not errors, errors
         finally:
             browser.close()
