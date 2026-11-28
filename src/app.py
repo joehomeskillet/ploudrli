@@ -1587,8 +1587,7 @@ def register_clinic_audio(flask_app):
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):

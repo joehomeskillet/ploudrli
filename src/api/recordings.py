@@ -2424,6 +2424,9 @@ def retry_failed_job(job_id):
         if job.status != 'failed':
             return jsonify(api_error('job_retry_failed_only')), 400
 
+        if job.job_type == 'clinic_output':
+            return jsonify(error='KIS-Ausgabe kann nicht erneut gestartet werden', code='NOT_RETRYABLE'), 422
+
         # Only one job of a type may be queued or running per recording
         # (ux_processing_job_active_type), so a newer one blocks the retry.
         active = ProcessingJob.query.filter(
