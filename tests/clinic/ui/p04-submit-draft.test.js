@@ -182,6 +182,7 @@ describe('P04 draft submission', () => {
     it('requires a fresh preview and a new confirmation when the saved default changes', async () => {
         const { controller, request } = recording();
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })

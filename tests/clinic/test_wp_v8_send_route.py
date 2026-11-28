@@ -13,7 +13,7 @@ from uuid import uuid4
 from src.clinic import pools, recipient_defaults, revisions, web_ingest, workflow
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
 from src.database import db
-from src.models import AuditEvent, ProcessingJob, Recording
+from src.models import AuditEvent, GroupMembership, ProcessingJob, Recording
 from src.services import audit
 from test_wp_v8_assignment_route import ROOT, _client, _dictation, _user
 
@@ -125,6 +125,44 @@ def _exercise_mic_replay(app, author, other):
         assert AuditEvent.query.filter_by(recording_id=dictation.recording_id, event='recording.edited').count() == 1
         [assignment] = workflow.ClinicWorkflowDictation.query.filter_by(id=target).all()
         assert workflow.read_routing_target(assignment).mode == 'staff_pool'
+
+
+def _exercise_file_preflight(app, browser, outsider, author, pool, staff_id, admin):
+    url = '/api/clinic/v1/recording-takes/preflight'
+    assert app.test_client().get(url).status_code == 401
+    assert outsider[0].get(url).json == {'routable': False}
+    assert 'file_target' not in browser[0].get(url).json
+
+    with app.app_context():
+        typist = _user('file-typist')
+        staff = db.session.get(pools.ClinicStaffPool, staff_id)
+        db.session.add(GroupMembership(group_id=staff.group_id, user_id=typist, role='member'))
+        db.session.commit()
+    resolved = browser[0].get(url)
+    assert resolved.headers['Cache-Control'] == 'no-store'
+    assert resolved.json['file_target'] == {
+        'mode': 'all_eligible', 'label': 'Alle berechtigten Schreibkräfte (File-typist)',
+    }
+    with app.app_context():
+        recipient_defaults.set_default(author, 'staff_pool', actor_id=author,
+                                       expected_version=0, target_ids=[staff_id])
+    assert browser[0].get(url).json['file_target'] == {'mode': 'staff_pool', 'label': 'Zentraler Schreibdienst'}
+    with app.app_context():
+        recipient_defaults.set_default(author, 'person', actor_id=author,
+                                       expected_version=1, target_ids=[str(typist)])
+    assert browser[0].get(url).json['file_target'] == {'mode': 'person', 'label': 'File-typist'}
+    with app.app_context():
+        pools.set_pool_active('staff', staff_id, False, actor_id=admin)
+    unresolved = browser[0].get(url)
+    assert unresolved.json['routable'] is True
+    assert 'file_target' not in unresolved.json
+    with app.app_context():
+        recipient_defaults.set_default(author, 'self_correction', actor_id=author, expected_version=2)
+        for remaining in pools.routable_staff_pools(pool):
+            pools.set_pool_active('staff', remaining.id, False, actor_id=admin)
+    own = browser[0].get(url)
+    assert own.json['routable'] is True
+    assert own.json['file_target']['mode'] == 'self_correction'
 
 
 def _exercise():
@@ -278,6 +316,7 @@ def _exercise():
         assert ProcessingJob.query.filter_by(job_type='clinic_notify').count() == 0
         pools.deny(author, 'own', actions=['edit'], actor_id=other)
     assert post(idle, key=key).status_code == 403
+    _exercise_file_preflight(app, browser, outsider, author, pool, staff_id, other)
 
 
 if __name__ == '__main__':

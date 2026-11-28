@@ -565,6 +565,7 @@ def create_blueprint(
                            if (option['mode'], tuple(option['target_ids'])) != (resolved.mode, resolved.target_ids)]
         return jsonify(dictation_id=row.id, etag=_etag(row), default_version=version,
                        default_label=default_target, options=options)
+
     def take_destination(target, staff_pools):
         if target.mode == 'self_correction':
             return {'direct_destination': 'Eigene Korrektur'}
@@ -579,14 +580,20 @@ def create_blueprint(
     def recording_take_preflight():
         author_id = current_user.id
         pool_id = web_ingest.author_pool_for(author_id)
-        staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
-        if not staff_pools:
+        if not pool_id:
             return jsonify(routable=False)
+        staff_pools = pools.routable_staff_pools(pool_id)
         try:
             target = rd.submit(author_id, pool_id, actor_id=author_id)
         except rd.RecipientDefaultError:
-            return jsonify(routable=True)
-        return jsonify(routable=True, **take_destination(target, staff_pools))
+            return jsonify(routable=bool(staff_pools))
+        routable = bool(staff_pools) or target.mode == 'self_correction'
+        if not routable:
+            return jsonify(routable=False)
+        destination = take_destination(target, staff_pools)
+        if target.recipient_user_ids:
+            destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
+        return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
     def recording_take(take_id: UUID):
