@@ -21,6 +21,7 @@ from ..base import (
 )
 from ..exceptions import TranscriptionError, ConfigurationError
 
+from src.clinic.config import clinic_mode_enabled
 from src.utils.error_text import describe_body, log_failure
 logger = logging.getLogger(__name__)
 
@@ -98,11 +99,13 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
     def _attach_top_level_words(segments, raw_words) -> None:
         """Attach top-level words to the segment whose [start, end) holds the word start.
 
-        Segments that already carry their own words are left alone. A word with
-        no start, or outside every segment, is not stored. No time is estimated.
+        In clinic mode a word starting just before a segment can still be its
+        first word if its interval crosses the segment start and the text agrees.
+        Segments with embedded words are left alone. No time is estimated.
         """
         if not isinstance(raw_words, list) or not segments:
             return
+        clinic = clinic_mode_enabled()
         attached = {}
         for word in raw_words:
             if isinstance(word, dict):
@@ -119,11 +122,21 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
                 start = float(item.get("start"))
             except (ValueError, TypeError):
                 continue
+            word_segment = None
+            word_text, end = item.get("word"), item.get("end")
             for index, seg in enumerate(segments):
-                if seg.words is None and seg.start_time is not None and seg.end_time is not None \
-                        and seg.start_time <= start < seg.end_time:
-                    attached.setdefault(index, []).append(item)
+                if seg.words is not None or seg.start_time is None or seg.end_time is None:
+                    continue
+                if seg.start_time <= start < seg.end_time:
+                    word_segment = index
                     break
+                if (clinic and word_segment is None
+                        and isinstance(word_text, str) and type(end) in (int, float)
+                        and 0 <= start < seg.start_time < end <= seg.end_time
+                        and seg.text.split(maxsplit=1)[:1] == [word_text.strip()]):
+                    word_segment = index
+            if word_segment is not None:
+                attached.setdefault(word_segment, []).append(item)
         for index, items in attached.items():
             segments[index].words = items
 

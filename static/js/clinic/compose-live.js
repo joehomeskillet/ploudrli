@@ -781,8 +781,8 @@ const LiveBody = {
           </button>
         </template>
       </div>
-      <div class="recorder-caption">
-        <strong v-if="!state.announcement" data-testid="live-caption">{{ TEXT.ready }}</strong>
+      <div class="recorder-caption" data-testid="live-caption">
+        <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
         <span role="status" aria-live="polite" data-testid="live-announcement">{{ state.announcement }}</span>
         <small v-if="state.note" role="note" data-testid="live-note" style="font-size: 13px">{{ state.note }}</small>
       </div>
