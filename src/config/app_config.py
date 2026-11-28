@@ -123,15 +123,12 @@ S3_PRESIGN_PUBLIC_TTL_SECONDS = int(os.environ.get('S3_PRESIGN_PUBLIC_TTL_SECOND
 _unsupported_codecs_str = os.environ.get('AUDIO_UNSUPPORTED_CODECS', '')
 AUDIO_UNSUPPORTED_CODECS = {c.strip().lower() for c in _unsupported_codecs_str.split(',') if c.strip()}
 
-# Email (SMTP) configuration for processing notifications
-SMTP_HOST = os.environ.get('SMTP_HOST', '')
-SMTP_PORT = int(os.environ.get('SMTP_PORT', '587'))
-SMTP_USERNAME = os.environ.get('SMTP_USERNAME', '')
-SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
-SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() == 'true'
-SMTP_USE_SSL = os.environ.get('SMTP_USE_SSL', 'false').lower() == 'true'
-SMTP_FROM_ADDRESS = os.environ.get('SMTP_FROM_ADDRESS', 'noreply@yourdomain.com')
-SMTP_FROM_NAME = os.environ.get('SMTP_FROM_NAME', 'Speakr')
+
+def get_app_base_url() -> str | None:
+    """Read the configured external base URL, if set."""
+    base = (os.environ.get('APP_BASE_URL') or '').split('#')[0].strip()
+    return base.rstrip('/') or None
+
 
 # Create chunking service at module level so it can be imported by processing.py
 # Always initialize the service - the needs_chunking() method will check ENABLE_CHUNKING

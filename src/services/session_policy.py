@@ -166,7 +166,7 @@ def init_app(app):
         hooks.insert(0, _enforce_idle_timeout)
     if _warn_https_without_secure_cookie not in hooks:
         hooks.append(_warn_https_without_secure_cookie)
-    from src.services.email import get_app_base_url
+    from src.config.app_config import get_app_base_url
     warning = secure_cookie_startup_warning(app.config, get_app_base_url())
     if warning:
         app.logger.warning(warning)

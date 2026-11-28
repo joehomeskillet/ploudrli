@@ -35,8 +35,8 @@ os.environ["UPLOAD_FOLDER"] = os.path.join(_TEST_DIR, "uploads")
 
 # --- No real external services ----------------------------------------------
 # A developer's container or .env points at real services (an LLM, an
-# embeddings API, an ASR server, a mail server). The suite must not call them:
-# they bill, send mail, and make results depend on the host (with an
+# embeddings API, an ASR server). The suite must not call them:
+# they bill and make results depend on the host (with an
 # embeddings API configured, the tests expecting embeddings to be unavailable
 # fail). Every such setting is forced to what a clean CI checkout has. An
 # empty value, not a removed one, because load_dotenv() never overrides a
@@ -45,7 +45,6 @@ for _var in (
     "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
     "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
     "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
-    "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD",
     "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
 ):
     os.environ[_var] = ""
