@@ -40,11 +40,17 @@ MOUNT = HTML.split('window.calls = [];', 1)[0].replace(
     '</head>', '<style>html, body { height: auto; overflow-y: visible; }</style></head>',
 ) + '''
 import { createClinicApiClient } from '/static/js/clinic/api-client.js';
-import { CorrectionEditor } from '/static/js/clinic/correction-editor-ui.js';
+import { CorrectionView } from '/static/js/clinic/compose-correction.js';
 const query = new URLSearchParams(location.search);
-Vue.createApp(query.get('view') === 'correction' ? CorrectionEditor : LiveView, {
+const view = Vue.ref(query.get('view') === 'correction');
+const props = {
     client: { ...createClinicApiClient(), supportsLiveCapture: false },
     dictationId: query.get('dictation'), currentUser: { id: __ACTOR__ }, vue: Vue,
+};
+Vue.createApp({
+    render: () => view.value
+        ? Vue.h(CorrectionView, { ...props, onClose: () => { view.value = false; } })
+        : Vue.h(LiveView, { ...props, onCorrect: id => { view.value = id === props.dictationId; } }),
 }).mount('#app');
 </script></body></html>'''
 
@@ -165,7 +171,7 @@ def _capture(page: Page, label: str, clips: tuple[bytes, ...] = ()) -> None:
             _theme(page, theme)
             page.evaluate('scrollTo(0, 0)')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (label, width, theme)
-            stem = ART / f'p231-{label}-{width}x{height}-{theme}'
+            stem = ART / f'p231-word-{label}-{width}x{height}-{theme}'
             page.screenshot(path=stem.with_suffix('.png'), full_page=not label.startswith('review-'),
                             animations='disabled')
             html = page.evaluate(r'''sources => {
@@ -194,7 +200,8 @@ def test_empty_live_draft_cannot_be_submitted(handoff_server) -> None:
         assert page.goto(f'{base}/live-handoff-proof?dictation={empty}').ok
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'idle')
         expect(page.get_by_test_id('live-phrases').locator('li')).to_have_count(0)
-        expect(page.get_by_role('button', name='Bearbeiten', exact=True)).to_be_visible()
+        expect(page.get_by_test_id('live-caption')).to_be_visible()
+        expect(page.get_by_role('button', name='Text korrigieren', exact=True)).to_have_count(0)
         submit = page.get_by_role('button', name='Diktat einreichen', exact=True)
         if submit.count():
             expect(submit).to_be_disabled()
@@ -232,20 +239,23 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         expect(submit).to_be_disabled()
         _capture(page, 'review-rows', clips)
         review.get_by_test_id('session-review-close').click()
-        page.get_by_role('button', name='Bearbeiten', exact=True).click()
-        field = page.locator('.clinic-richtext textarea').first
-        expect(field).to_be_editable()
-        expect(field).to_have_value(PHRASES[0])
         expect(submit).to_be_enabled()
-        field.press('Control+b')
-        expect(submit).to_be_disabled()
-        field.fill(CORRECTION)
+        expect(page.locator('textarea')).to_have_count(0)
+        page.get_by_role('button', name='Text korrigieren', exact=True).click()
+        expect(page.get_by_test_id('clinic-live-view')).to_have_count(0)
+        expect(submit).to_have_count(0)
+        field = page.get_by_test_id('text')
+        expect(field).to_have_value('\n'.join(PHRASES))
+        expect(field).not_to_be_editable()
+        page.get_by_test_id('lease-bar').locator('[data-action="acquire"]').click()
+        expect(field).to_be_editable()
+        field.fill(corrected_text)
         with page.expect_response(f'{scope}/correction/save') as saved:
-            page.get_by_role('button', name='Speichern', exact=True).click()
+            page.get_by_test_id('save').click()
         assert saved.value.ok, saved.value.text()
         human_id = saved.value.json()['text_revision_id']
-        assert saved.value.json()['document']['nodes'][0]['runs'][0]['bold'] is True
-        expect(page.get_by_text('Gespeichert.', exact=True)).to_be_visible()
+        assert 'document' not in saved.value.request.post_data_json
+        expect(page.get_by_test_id('save-state')).to_have_attribute('data-state', 'saved')
 
         with app.app_context():
             draft = db.session.get(ClinicDictation, dictation)
@@ -259,12 +269,18 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert any(row.kind == revisions.KIND_ASR and row.body == LATE for row in revisions.history(draft))
             assert recording.transcription == corrected_text
 
+        expect(field).to_have_value(corrected_text)
+        page.get_by_test_id('close').click()
+        expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()
+        review.get_by_test_id('session-review-close').click()
+        expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
+        expect(submit).to_be_enabled()
         _capture(page, 'rows', clips)
         detail = page.request.get(f'{scope}/detail').json()
         snapshot = saved.value.json()
         stale = page.request.post(f'{scope}/send', data={'live_revision': {
             'text_revision_id': human_id, 'audio_revision_id': detail['binding']['audioRevisionId'],
-            'document_version': snapshot['document_version'] - 1, 'lease_generation': None,
+            'document_version': (snapshot.get('document_version') or 0) + 1, 'lease_generation': None,
         }}, headers={**send_headers, 'If-Match': detail['etag'], 'Idempotency-Key': str(uuid4())})
         assert stale.status == 409 and stale.json()['code'] == 'STALE_REVISION'
 
@@ -286,7 +302,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         page.route(f'{scope}/send', lose_receipt, times=1)
         confirm.click()
         expect(page.get_by_text('Das Einreichen ist noch nicht bestätigt.', exact=False)).to_be_visible()
-        expect(field).to_have_value(CORRECTION)
+        assert page.request.get(f'{scope}/correction').json()['text'] == corrected_text
         expect(rows.locator('audio')).to_have_count(len(PHRASES))
         retry = page.get_by_role('button', name='Erneut versuchen', exact=True).first
         with page.expect_response(f'{scope}/send') as sent:
@@ -312,15 +328,16 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
 
         typist_page, _, errors = _open(browser, base, typist)
         assert typist_page.goto(f'{base}/live-handoff-proof?dictation={dictation}&view=correction').ok
-        expect(typist_page.locator('.clinic-correction textarea')).to_have_value(corrected_text)
-        player = typist_page.locator('.clinic-correction audio[controls]')
-        expect(player).to_be_visible()
+        expect(typist_page.get_by_test_id('text')).to_have_value(corrected_text)
+        player = typist_page.get_by_test_id('player-bar').locator('audio')
+        expect(typist_page.get_by_test_id('player-bar')).to_be_visible()
+        expect(player).to_have_count(1)
         audio = typist_page.request.get(player.evaluate('el => el.src'))
         assert audio.ok, audio.text() if not audio.ok else ''
         assert audio.headers['content-type'] == 'audio/wav'
         with open_wav(BytesIO(audio.body()), 'rb') as received:
             assert received.getnframes() / received.getframerate() == 0.02
-        player.evaluate('el => el.play()')
+        typist_page.get_by_role('button', name='Wiedergabe starten', exact=True).click()
         typist_page.wait_for_function('document.querySelector("audio")?.ended === true')
         assert not errors, errors
         browser.close()

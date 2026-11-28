@@ -1556,9 +1556,9 @@ def register_clinic_audio(flask_app):
     flask_app.register_blueprint(routes_correction.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         run_once=run_once, require_if_match=True))
-    flask_app.register_blueprint(create_graphics_blueprint(GraphicStore(startup.originals_root(flask_app))))
     flask_app.register_blueprint(routes_correction_documents.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation)))
+    flask_app.register_blueprint(create_graphics_blueprint(GraphicStore(originals_root)))
     # V8 alignment (v8-86)
     from src.clinic import alignment_job, routes_alignment
     from src.services.job_queue import register_clinic_handler
