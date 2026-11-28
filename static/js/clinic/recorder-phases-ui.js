@@ -57,10 +57,22 @@ export function receiptDictationId(value) {
     return Number.isInteger(id) && id >= 0 ? String(id) : null;
 }
 
+export function hasUploadReceipt(value, recordingType) {
+    return receiptDictationId(value) !== null && (!recordingType || recordingType === 'bericht'
+        || (typeof value.dictation_id === 'string' && value.recording_type === recordingType));
+}
+
+export function formatRecordingDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '';
+    const whole = Math.floor(seconds);
+    return [Math.floor(whole / 60), whole % 60].map((part) => String(part).padStart(2, '0')).join(':');
+}
+
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
     let samples;
     const retained = new WeakMap();
+    const takes = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
 
@@ -138,15 +150,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const chunks = state.audioChunks.value;
             const file = recordedFile();
             // The managed draft format only supports the report flow.
-            const { recordingType } = uploadOptions;
+            const previous = takes.get(chunks);
+            const take = previous || { title, uploadOptions };
+            const { recordingType, clientUploadId: takeId } = take.uploadOptions;
+            if (takeId) takes.set(chunks, take);
             const drafts = !recordingType || recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
-                receipt = Object.keys(uploadOptions).length
+                receipt = takeId ? await uploadFile(file, take.title, { ...take.uploadOptions, id: takeId, retry: Boolean(previous) })
+                    : Object.keys(uploadOptions).length
                     ? await uploadFile(file, title, uploadOptions)
                     : await uploadFile(file, title);
-                if (receiptDictationId(receipt) === null) throw new Error('no_receipt');
+                if (!hasUploadReceipt(receipt, recordingType)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
@@ -220,21 +236,22 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(recordingType = null, recordingOptions) {
+    async function start(type = null, recordingOptions) {
         const blocked = guard(automaticTitle ? ['title', 'ready'] : ['ready']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
+        const typed = typeof type === 'string';
         const title = state.title.trim() || localDictationTitle();
         const mine = generation;
         capturePending = true;
         set({ error: null });
         try {
-            if (await recorder.startRecording(recordingOptions) === false) return denied('start_cancelled');
+            if (await recorder.startRecording(typed ? recordingOptions : recordingOptions ?? type) === false) return denied('start_cancelled');
             if (mine !== generation) {
                 await recorder.discardRecording();
                 return denied('stale');
             }
-            set({ phase: 'recording', title, error: null, recordingType });
+            set({ phase: 'recording', title, error: null, recordingType: typed ? type : null });
             return { ok: true };
         } catch (e) {
             const code = ['NotAllowedError', 'SecurityError'].includes(e?.name) ? 'microphone_denied'
@@ -365,7 +382,7 @@ export function createRecorderPhases(options) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (receiptDictationId(receipt) === null) {
+        if (!hasUploadReceipt(receipt, state.recordingType)) {
             set({ phase: 'failed', error });
             return denied(error);
         }
