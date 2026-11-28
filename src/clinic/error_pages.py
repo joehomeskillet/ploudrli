@@ -114,6 +114,13 @@ def _render(status: int) -> str:
     view = dict(status=status, title=title, message=message, note=note,
                 request_id=reference, action_href=href, action_label=label,
                 assets=url_for('static', filename=''))
+    # The minimal fallback is rendered without context processors (they may be
+    # the failure), so it gets the versioned stylesheet URL's value directly.
+    from src.app import _app_version
+    from src.clinic.asset_version import clinic_asset_version
+    from src.clinic.config import clinic_mode_enabled
+    view['app_version'] = (clinic_asset_version(_app_version, current_app.static_folder)
+                           if clinic_mode_enabled() else _app_version)
     if not server_error:
         try:
             return render_template('errors/page.html', **view)
