@@ -5,7 +5,9 @@ from pathlib import Path
 from playwright.sync_api import expect
 import pytest
 
-from v8_browser_support import ROLES, SERVER, login, serve_app, theme_context_options, theme_init_script
+from v8_browser_support import (
+    ROLES, SERVER, _expand_admin_nav, _open_admin, login, serve_app, theme_context_options, theme_init_script,
+)
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / ".wp" / "artifacts"
 DEFAULT_URL = "/api/clinic/v1/preferences/recipient-default"
@@ -15,6 +17,10 @@ SEED = '''
     author.username = "Alpha"
     typist.username = "Schreib1"
     group.name = "Schreibdienst Bern"
+    second = pools.create_staff_pool("Schreibdienst Zürich", actor_id=admin.id)
+    pools.link_staff_pool(pool.id, second.id, actor_id=admin.id)
+    db.session.add(GroupMembership(group_id=second.group_id, user_id=typist.id, role="member"))
+    db.session.commit()
     pools.allow(author.id, "own", actor_id=admin.id, actions=("play",))
     recipient_defaults.set_default(author.id, "staff_pool", target_ids=[staff.id],
                                    actor_id=author.id, expected_version=0)
@@ -40,8 +46,10 @@ def visual_app(tmp_path_factory, browser):
 
 
 def open_grants(page, base, user="Alpha"):
-    page.goto(base + "/admin")
-    page.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    _open_admin(page, base)
+    _expand_admin_nav(page)
+    nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
+    nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     view = users.get_by_role("region", name="Fachrechte", exact=True)
@@ -87,24 +95,32 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         author_page.reload()
         expect(limit).to_contain_text("Nur Schreibteams")
         expect(preferences.get_by_test_id("clinic-preferences-mode-person")).to_have_count(0)
+        expect(preferences.locator('input[name="clinic-preferences-mode"]')).to_have_count(1)
         expect(preferences.locator('input[name="clinic-preferences-choice"]')).to_have_count(0)
         target = preferences.get_by_test_id("clinic-preferences-target")
-        expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreibdienst Bern"])
+        expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreibdienst Bern", "Schreibdienst Zürich"])
         expect(target.locator("option:checked")).to_have_text("Schreibdienst Bern")
-        preferences.get_by_test_id("clinic-preferences-mode-self_correction").check()
+        target.select_option(label="Schreibdienst Zürich")
         with author_page.expect_response(lambda res: res.url.endswith(DEFAULT_URL) and res.request.method == "PUT") as saved:
             preferences.get_by_test_id("clinic-preferences-save").click()
-        assert saved.value.status == 200
+        assert saved.value.status == 200, saved.value.text()
         assert "choice" not in saved.value.request.post_data_json
         expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
         expect(limit).to_contain_text("Nur Schreibteams")
-        expect(preferences.get_by_test_id("clinic-preferences-mode-self_correction")).to_be_checked()
+        expect(target.locator("option:checked")).to_have_text("Schreibdienst Zürich")
         assert author.request.get(grants).json()["recipient_choice"] == "staff_pools_only"
 
         set_rule(admin_page, view, grants, "open")
         author_page.reload()
         expect(limit).to_contain_text("Personen und Schreibteams")
+        self_correction = preferences.get_by_test_id("clinic-preferences-mode-self_correction")
+        self_correction.check()
+        with author_page.expect_response(lambda res: res.url.endswith(DEFAULT_URL) and res.request.method == "PUT") as saved:
+            preferences.get_by_test_id("clinic-preferences-save").click()
+        assert saved.value.status == 200, saved.value.text()
+        author_page.reload()
+        expect(self_correction).to_be_checked()
         preferences.get_by_test_id("clinic-preferences-mode-person").check()
         expect(target.locator("option")).to_contain_text(["Bitte wählen", "Schreib1", "lead-v860"])
     finally:
@@ -149,10 +165,10 @@ def capture(page, panel, role, state, theme, width, height):
     panel.scroll_into_view_if_needed()
     stem = ARTIFACTS / f"p119-{role}-{state}-{width}x{height}-{theme}"
     page.screenshot(path=stem.with_suffix(".png"), animations="disabled")
-    if width == 1440 and theme == "light":
+    if role == "author" or (width == 1440 and theme == "light"):
         html = panel.evaluate('''panel => {
             const root = document.documentElement.cloneNode(true);
-            root.querySelectorAll('script, link:not([rel="stylesheet"])').forEach(node => node.remove());
+            root.querySelectorAll('script, link:not([rel="stylesheet"]), meta[name="csrf-token"]').forEach(node => node.remove());
             root.querySelectorAll('link[href^="/static/"]').forEach(link => {
                 link.setAttribute('href', '../..' + link.getAttribute('href'));
             });

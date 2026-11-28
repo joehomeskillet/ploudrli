@@ -74,13 +74,17 @@ def capture(page, view, stem, state):
             view.scroll_into_view_if_needed()
             expect(view).to_be_in_viewport()
         page.screenshot(path=path.with_suffix(".png"), full_page=True, animations="disabled")
-        html = page.evaluate(r"""() => {
+        static_root = os.path.relpath(support.ROOT / "static", path.parent)
+        html = page.evaluate(r"""staticRoot => {
             const snapshot = document.documentElement.cloneNode(true);
             snapshot.querySelectorAll('script, meta[name="csrf-token"], link[rel="preload"], link[rel="preconnect"]')
                 .forEach(node => node.remove());
-            snapshot.querySelectorAll('link[href^="/static/"]').forEach(link => {
-                link.setAttribute('href', '../..' + link.getAttribute('href').split('?')[0]);
-            });
+            for (const attr of ['href', 'src']) {
+                snapshot.querySelectorAll(`[${attr}^="/static/"]`).forEach(node => {
+                    const url = node.getAttribute(attr).split('?')[0];
+                    node.setAttribute(attr, staticRoot + url.slice('/static'.length));
+                });
+            }
             const selects = document.querySelectorAll('select');
             snapshot.querySelectorAll('select').forEach((select, index) => {
                 for (const [i, option] of Array.from(select.options).entries()) {
@@ -88,7 +92,7 @@ def capture(page, view, stem, state):
                 }
             });
             return '<!DOCTYPE html>\n' + snapshot.outerHTML;
-        }""")
+        }""", static_root)
         path.with_suffix(".html").write_text(html, encoding="utf-8")
 
 
@@ -149,6 +153,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             assert saved.value.ok, saved.value.text()
             metadata_etag = saved.value.json()["etag"]
         expect(stage).to_be_enabled()
+        stage.evaluate("button => button.scrollIntoView({block: 'center', behavior: 'instant'})")
+        expect(stage).to_be_in_viewport(ratio=1)
         capture(page, view, stem, "draft")
         stage.click()
         preview = view.get_by_test_id("send-preview")
