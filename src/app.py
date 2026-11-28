@@ -20,7 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, Response, make_response, session
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -470,6 +470,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
+from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
 # Initialize Flask-Login and other extensions
@@ -605,10 +606,11 @@ def serve_clinic_manifest() -> Response | None:
     with app.open_resource('../static/manifest.json', 'r', encoding='utf-8') as source:
         manifest = json.load(source)
     manifest['lang'] = 'de'
-    manifest['description'] = 'Speakr für Klinikdiktate'
+    manifest['description'] = 'Aufnahmen und Diktate erfassen, verschriftlichen und wiederfinden.'
     manifest.pop('screenshots', None)
+    shortcut_icons = manifest['shortcuts'][0]['icons']
     manifest['shortcuts'] = [
-        {'name': label, 'url': url}
+        {'name': label, 'url': url, 'icons': shortcut_icons}
         for label, url in (
             ('Neue Aufnahme', '/#/neu'),
             ('Aufnahmen', '/#/aufnahmen'),
@@ -801,7 +803,6 @@ def handle_csrf_error(error):
     logs nothing. Browser form posts still get the HTML page.
     """
     reason = error.description or ''
-    retryable, message = _csrf_rejection_message(reason.lower())
     app.logger.warning(
         'CSRF validation failed for %s %s: %s (Referer host: %s, request host: %s, scheme: %s)',
         request.method, request.path, reason,
@@ -811,7 +812,9 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    if is_form_navigation:
+    clinic_mode = _clinic_mode_enabled()
+    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if html_error and is_form_navigation:
         same_origin = _same_origin_request()
         # Sign out from a page whose token has expired. Only a request from
         # Speakr's own pages is accepted, so a cross-site form still cannot
@@ -821,6 +824,11 @@ def handle_csrf_error(error):
             from src.api.auth import signed_out_redirect
             logout_user()
             return signed_out_redirect()
+    if clinic_mode and html_error:
+        g.clinic_csrf_error = True
+        return error
+    retryable, message = _csrf_rejection_message(reason.lower())
+    if not clinic_mode and is_form_navigation:
         # Any other form with an expired or missing token: back to the page
         # it was sent from, with a message, in place of a bare 400 page.
         if retryable and same_origin and request.referrer:
@@ -1302,7 +1310,7 @@ def register_clinic_worklist(flask_app):
             raise CommandProblem('REVISION_CONFLICT') from error
         except ChangeError as error:
             db.session.rollback()
-            code = str(error)
+            code = error.code
             raise CommandProblem('POLICY_DENIED' if code == 'forbidden'
                                  else 'REVISION_CONFLICT' if code == 'stale_version' or code.startswith('lease_')
                                  else 'INVALID_PAYLOAD') from error
@@ -1471,12 +1479,13 @@ def register_clinic_audio(flask_app):
     from src.clinic import (app_wiring, bundle_store, config, local_tts, policy, pool_policy,
                             revisions, routes_audio, routes_bundle, routes_clipboard, routes_correction,
                             routes_correction_documents, routes_dictation_properties, routes_live,
-                            routes_output, routes_tts, startup)
+                            routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
     from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
+    from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
     from src.clinic.models import ClinicDictation
-    from src.clinic import routes_live_drafts
     from src.clinic.richtext_graphics import GraphicStore
     from src.clinic.routes_richtext_graphics import create_blueprint as create_graphics_blueprint
 
@@ -1484,7 +1493,7 @@ def register_clinic_audio(flask_app):
     run_once = flask_app.extensions['clinic_run_once']
     # Handler action name -> central policy actions that must all be allowed.
     needs = {
-        'play': ('play',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
+        'play': ('play',), 'view': ('view',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
         'correction_read': ('view',), 'correction_edit': ('edit',), 'clipboard': ('export',),
         'audio_export': ('audio_export',),
     }
@@ -1509,9 +1518,10 @@ def register_clinic_audio(flask_app):
         lambda user_id, dictation_id: may(user_id, 'edit', db.session.get(ClinicDictation, dictation_id)),
         lambda dictation_id: db.session.get(ClinicDictation, dictation_id) is not None)
 
-    def bundle_load(_actor, dictation_id):
+    def bundle_load(_actor, dictation_id, include_audio):
         dictation = db.session.get(ClinicDictation, dictation_id)
-        return None if dictation is None else bundle_store.load(dictation, originals_root, load_sources)
+        return None if dictation is None else bundle_store.load(
+            dictation, originals_root, load_sources, include_audio=include_audio)
 
     def bundle_persist(actor, dictation_id, doc, audio, expected):
         return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
@@ -1526,16 +1536,19 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
             document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
     drafts = DraftStore()
-    routes_live.register_live_commands(dispatch, may_edit_live)
+    routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)
     flask_app.register_blueprint(routes_audio.create_blueprint(
         authorize=authorize, run_once=run_once, load_sources=load_sources))
     protection = routes_dictation_properties.DictationPropertyRoutes(protection_store)
@@ -1546,7 +1559,10 @@ def register_clinic_audio(flask_app):
         bundle_persist, lambda scope, digest, operation: bundle_store.run_locked(scope, digest, operation, run_once, may),
         managed_client))
     flask_app.register_blueprint(routes_live.create_blueprint(
-        may_edit_live, IngestService(originals_root), drafts=drafts))
+        may_edit_live, IngestService(originals_root), drafts=drafts,
+        stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
+        authorize_view=routes_live.recovery_authorizer(may, 'view'),
+        authorize_play=routes_live.recovery_authorizer(may, 'play')))
     flask_app.register_blueprint(routes_live_drafts.create_blueprint(drafts, may_edit_live))
     flask_app.register_blueprint(routes_correction.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
@@ -1564,7 +1580,7 @@ def register_clinic_audio(flask_app):
         tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         adapter_for=lambda: routes_output.configured_adapter(flask_app)))
@@ -1606,7 +1622,8 @@ def register_clinic_operations(flask_app):
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
-    flask_app.register_blueprint(routes_recordings.create_blueprint(load_entries))
+    flask_app.register_blueprint(routes_recordings.create_blueprint(
+        lambda actor: load_entries(actor, include_own_private=True)))
     flask_app.register_blueprint(routes_jobs.create_blueprint(run_once=run_once))
     flask_app.register_blueprint(routes_statistics.blueprint)
     flask_app.register_blueprint(routes_training.blueprint)
@@ -1746,6 +1763,10 @@ def service_worker():
     response = send_file(os.path.join(app.static_folder, 'sw.js'), mimetype='text/javascript', max_age=0)
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+if _clinic_mode_enabled():
+    _clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):

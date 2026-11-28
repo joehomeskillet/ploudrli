@@ -102,7 +102,7 @@ def test_pool_visibility_and_write_authority(world):
     assert member.get(path).status_code == 404
 
 
-def test_pool_member_inserts_block_in_document_editor(tmp_path_factory, monkeypatch):
+def test_pool_member_inserts_block_in_word_aligned_editor(tmp_path_factory, monkeypatch):
     from playwright.sync_api import expect, sync_playwright
     import test_wp_mount_correction as mount
 
@@ -131,7 +131,7 @@ def test_pool_member_inserts_block_in_document_editor(tmp_path_factory, monkeypa
 
                 member = mount._login(browser, base, mount.TYPIST)
                 mount._open_from_worklist(member, base)
-                field = member.get_by_test_id('correction-document').get_by_test_id('text')
+                field = member.locator('textarea.editor').and_(member.get_by_test_id('text'))
                 expect(field).to_be_editable()
                 field.focus()
                 field.evaluate('el => el.setSelectionRange(9, 15)')
