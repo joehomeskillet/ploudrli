@@ -58,6 +58,8 @@ export const ImportSourceRouting = {
                 priority: 1,
                 language_id: 1031,
                 asr_profile_id: '',
+                autosend_enabled: false,
+                eol_filter_enabled: true,
                 ...overrides,
             };
         }
@@ -81,7 +83,12 @@ export const ImportSourceRouting = {
             error.value = '';
             retry = null;
             trigger = button;
-            resetForm(item && { ...item, asr_profile_id: item.asr_profile_id ?? '' });
+            resetForm(item && {
+                ...item,
+                asr_profile_id: item.asr_profile_id ?? '',
+                autosend_enabled: item.autosend_enabled === true,
+                eol_filter_enabled: item.eol_filter_enabled !== false,
+            });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
 
@@ -155,39 +162,51 @@ export const ImportSourceRouting = {
             const name = draft.source_ref.trim();
             const root = draft.approved_root.trim();
             const profileId = draft.asr_profile_id.trim();
+            const folderFields = isFolder ? {
+                approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
+                priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
+            } : {};
+            const routingChanged = isCreate || draft.target_author_user_id !== item.target_author_user_id ||
+                draft.target_pool_id !== item.target_pool_id ||
+                Object.entries(folderFields).some(([key, value]) => value !== (item[key] ?? null));
 
             if (isCreate && !REF_PATTERN.test(name)) {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
                 return;
             }
-            if (isFolder && !root) {
+            if (routingChanged && isFolder && !root) {
                 showError('Bitte geben Sie einen Ordnerpfad an.');
                 return;
             }
-            if (draft.target_author_user_id == null) {
+            if (routingChanged && draft.target_author_user_id == null) {
                 showError('Bitte wählen Sie eine Person aus.');
                 return;
             }
-            if (isFolder && profileId && !PROFILE_PATTERN.test(profileId)) {
+            if (routingChanged && isFolder && profileId && !PROFILE_PATTERN.test(profileId)) {
                 showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
                 return;
             }
 
-            const body = {
+            const body = routingChanged ? {
                 target_author_user_id: draft.target_author_user_id,
                 target_pool_id: draft.target_pool_id,
-            };
-            if (isFolder) {
-                Object.assign(body, {
-                    approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
-                    priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
-                });
-            }
+                ...folderFields,
+            } : {};
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
+                if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
+                    body.autosend_enabled = draft.autosend_enabled;
+                }
+                if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
+                    body.eol_filter_enabled = draft.eol_filter_enabled;
+                }
+                if (!Object.keys(body).length) {
+                    notice.value = 'Keine Änderungen zum Speichern.';
+                    return;
+                }
                 url += '/' + encodeURIComponent(item.id);
                 body.expected_version = item.policy_version;
                 const signature = JSON.stringify(body);
@@ -325,8 +344,19 @@ export const ImportSourceRouting = {
             </div>
           </template>
         </div>
+        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
+          <label class="inline-label min-h-12">
+            <input id="isr-autosend" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.autosend_enabled" :disabled="busy"> Automatisch versenden
+          </label>
+          <label class="inline-label min-h-12">
+            <input id="isr-eol-filter" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
+          </label>
+        </div>
         <div class="actions">
-          <button type="submit" class="primary" :class="controlStyle" :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
+          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+                  :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
           <button type="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"

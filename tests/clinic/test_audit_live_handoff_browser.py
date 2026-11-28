@@ -205,6 +205,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
     app, base, (author, lead, typist), _, dictation = handoff_server
     scope = f'{base}{PREFIX}/dictations/{dictation}'
     corrected_text = '\n'.join((CORRECTION, PHRASES[1]))
+    clips = tuple(_wav(i) for i in range(1, len(PHRASES) + 1))
     with app.app_context():
         _seed_phrases(dictation, author)
     with sync_playwright() as playwright:
@@ -222,11 +223,16 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         page.get_by_role('button', name='Beenden', exact=True).click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
 
+        submit = page.get_by_role('button', name='Diktat einreichen', exact=True)
+        review = page.get_by_test_id('session-vocabulary-review')
+        expect(review.get_by_text('Erster', exact=True)).to_be_visible()
+        expect(submit).to_be_disabled()
+        _capture(page, 'review-rows', clips)
+        review.get_by_test_id('session-review-close').click()
         page.get_by_role('button', name='Bearbeiten', exact=True).click()
         field = page.locator('.clinic-richtext textarea').first
         expect(field).to_be_editable()
         expect(field).to_have_value(PHRASES[0])
-        submit = page.get_by_role('button', name='Diktat einreichen', exact=True)
         expect(submit).to_be_enabled()
         field.press('Control+b')
         expect(submit).to_be_disabled()
@@ -250,7 +256,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert any(row.kind == revisions.KIND_ASR and row.body == LATE for row in revisions.history(draft))
             assert recording.transcription == corrected_text
 
-        _capture(page, 'rows', tuple(_wav(i) for i in range(1, len(PHRASES) + 1)))
+        _capture(page, 'rows', clips)
         detail = page.request.get(f'{scope}/detail').json()
         snapshot = saved.value.json()
         stale = page.request.post(f'{scope}/send', data={'live_revision': {
@@ -265,7 +271,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         confirm = page.get_by_role('button', name='Jetzt einreichen', exact=True)
         expect(confirm).to_be_visible()
         assert sends == []
-        _capture(page, 'confirm', tuple(_wav(i) for i in range(1, len(PHRASES) + 1)))
+        _capture(page, 'confirm', clips)
         first_attempt = []
 
         def lose_receipt(route):
