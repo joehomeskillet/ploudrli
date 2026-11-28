@@ -7,6 +7,7 @@ styled tables and buttons in the four identity panels, and no horizontal page ov
 
 from __future__ import annotations
 
+import pytest
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import ADMIN_EMAIL, _login, browser, live_server  # noqa: F401  (fixtures of the earlier mount package)
@@ -62,12 +63,14 @@ def test_no_horizontal_page_overflow_at_390_px_for_the_four_identity_panels(live
     base, ids = live_server
     page, js_errors = _open(browser, base, 390, 844)
     nav = page.get_by_test_id("clinic-v8-nav")
+    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
     for panel, entry, root in (
         ("accounts", "Benutzer und Rollen", "#acc-title"),
         ("pools", "Diktierende und Autorenpools", "#pools-title"),
         ("grants", "Benutzer und Rollen", "#grants-title"),
         ("directory", "Verzeichnis", "[data-testid=clinic-view-directory]"),
     ):
+        toggle.click()
         nav.get_by_role("button", name=entry, exact=True).click()
         if panel == "pools":
             page.locator("#authors-pools").click()
@@ -96,11 +99,16 @@ def test_clinic_admin_lands_on_accounts_with_the_active_tab_visible_on_mobile(li
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(base + "/admin")
     page.locator("#acc-title").wait_for(state="visible")
+    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
+    expect(toggle).to_have_text("Bereich: Benutzer und Rollen")
+    expect(toggle).to_be_in_viewport(ratio=1)
+    toggle.click()
     tab = page.get_by_role("button", name="Benutzer und Rollen", exact=True)
     expect(tab).to_have_attribute("aria-current", "page")
     assert tab.evaluate("el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth")
     assert not js_errors, js_errors
 
+@pytest.mark.parametrize("live_server", ["identity_admin"], indirect=True)
 def test_accounts_search_and_composed_create_action(live_server, browser):
     base, _ids = live_server
     page, js_errors = _open(browser, base, 1440, 900)
@@ -116,6 +124,14 @@ def test_accounts_search_and_composed_create_action(live_server, browser):
     view.get_by_text("Keine passenden Konten.").wait_for()
     view.get_by_role("button", name="Konto anlegen").click()
     expect(page.locator("#acc-username")).to_be_focused()
+    username = "persona-leitung_schreibdienst"
+    page.locator("#acc-username").press_sequentially(username)
+    expect(page.locator("#acc-username")).to_have_value(username)
+    page.locator("#acc-email").fill("username-length@example.invalid")
+    with page.expect_response(lambda r: r.url == base + "/admin/users" and r.request.method == "POST") as saved:
+        view.get_by_role("button", name="Speichern und schließen").click()
+    assert saved.value.status == 201, saved.value.json()
+    assert saved.value.json()["username"] == username
     assert not js_errors, js_errors
 
 
