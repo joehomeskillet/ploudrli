@@ -269,7 +269,6 @@ export function categoriesComponent(vue, options) {
 <section role="region" aria-labelledby="clinic-cat-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
   <header class="pagehead">
     <div>
-      <div class="eyebrow">Verwaltung</div>
       <h1 id="clinic-cat-title">${LABELS.title}</h1>
       <p class="subline">Kategorien je Feld festlegen und die Auswahl im Sendeformular prüfen.</p>
     </div>
@@ -322,10 +321,10 @@ export const RequiredCategories = {
     emits: ['select'],
     template: `
 <section class="panel mb-3 text-left" aria-labelledby="crv-categories-title">
-  <h2 id="crv-categories-title">Pflichtkategorien</h2>
+  <h2 id="crv-categories-title" class="min-w-0 break-words">Pflichtkategorien</h2>
   <div v-for="item in items" :key="item.id" class="field">
     <label :for="'crv-category-' + item.id" class="break-words">{{ item.name }}</label>
-    <select :id="'crv-category-' + item.id" :value="item.value" required :disabled="disabled"
+    <select :id="'crv-category-' + item.id" class="!border-ui-text-muted" :value="item.value" required :disabled="disabled"
             @change="$emit('select', item.id, $event.target.value)">
       <option value="">Kategorie wählen</option>
       <option v-for="value in item.categories" :key="value" :value="value">{{ value }}</option>

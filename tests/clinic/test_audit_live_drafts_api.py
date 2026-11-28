@@ -77,6 +77,17 @@ assert alice.put(first, headers=auth, json={"text": "Invalid", "base_version": 2
 assert alice.get(first).json["text"] == "First saved"
 assert alice.get(second).json["text"] == "Second saved"
 
+protection = f"/api/clinic/v1/dictations/{ids[0]}"
+code = "synthetic-draft-code"
+assert alice.put(protection + "/protection", headers=auth,
+                 json={"version": 1, "secret": code}).status_code == 200
+locked_owner, locked_auth = log_in(owner_id)
+assert locked_owner.get(first).status_code == 403
+assert [row["draft_id"] for row in locked_owner.get(base).json["drafts"]] == [ids[1]]
+assert locked_owner.post(protection + "/unlock", headers=locked_auth,
+                         json={"secret": code}).status_code == 200
+assert locked_owner.get(first).json["text"] == "First saved"
+
 selection = alice.post(first + "/switch", headers=auth, json={"tab_id": "tab-a"})
 assert selection.status_code == 200
 assert (selection.json["draft_id"], selection.json["state"]) == (ids[0], "PAUSED")
@@ -101,6 +112,9 @@ assert archived.status_code == 200 and archived.json["discarded_at"]
 assert alice.get(first).json["text"] == "First saved"
 assert [row["draft_id"] for row in alice.get(base).json["drafts"]] == [ids[1]]
 assert alice.post(first + "/switch", headers=auth, json={"tab_id": "tab-a"}).status_code == 409
+for body in ({}, {"cursor": {"session_id": selection.json["session_id"], "after_sequence": 0}}):
+    resume = alice.post(f"/api/clinic/v1/live/dictations/{ids[0]}/resume", headers=auth, json=body)
+    assert resume.status_code == 409, (resume.status_code, resume.json)
 restart = alice.post("/api/clinic/v1/parity/commands", headers={**auth, "Idempotency-Key": str(uuid4())}, json={
     "command": "start_live_session", "request_id": str(uuid4()), "expected_revision": 0,
     "payload": {"dictation_id": ids[0], "profile_revision_id": str(uuid4()), "capture_mime": "audio/webm"},

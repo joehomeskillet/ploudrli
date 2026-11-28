@@ -1429,6 +1429,7 @@ def ingest(
                 duplicate_warning=duplicate_warning, success_status=success_status,
             )
 
+        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
         if take_id:
             if not file_hash:
                 raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
@@ -1469,7 +1470,7 @@ def ingest(
             notes=notes,
             selected_folder=selected_folder,
             selected_tags=selected_tags,
-            processing_source=processing_source,
+            processing_source=recording_type.PRIVATE_WEB_SOURCE if private_upload else processing_source,
             file_hash=file_hash,
             prompt_variables=prompt_variables,
             effective_audio_only=effective_audio_only,

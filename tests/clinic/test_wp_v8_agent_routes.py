@@ -206,6 +206,38 @@ def test_inventory_outside_the_registered_root_is_refused(env):
     assert response.get_json()["code"] == "forbidden"
 
 
+def test_inventory_put_accepts_optional_root_scoped_device_reports(env):
+    body = {"items": [], "device_reports": [{"root_id": "usb-1", "devices": [{"device_id": "synthetic"}]}]}
+    response = _json(env, "put", "/inventory", body)
+    assert response.status_code == 200
+    assert response.json == {"accepted": 0}
+    report = ch.ClinicAgentDeviceReport.query.filter_by(agent_id=env["agent_id"], root_id="usb-1").one()
+    assert report.devices == [{"device_id": "synthetic", "capabilities": None, "driver_status": "unknown"}]
+    assert _json(env, "put", "/inventory", {"items": []}).status_code == 200
+    db.session.refresh(report)
+    assert report.devices[0]["device_id"] == "synthetic"
+
+
+def test_typed_device_inventory_replaces_the_same_source_on_reconnect(env):
+    device = {"device_id": "usb-1", "device_type": "philips-9600", "driver_status": "missing"}
+
+    def put(devices):
+        return _json(env, "put", "/inventory", {
+            "items": [], "device_reports": [{"root_id": "usb-1", "devices": devices}],
+        })
+
+    assert put([device]).status_code == 200
+    query = ch.ClinicAgentDeviceReport.query.filter_by(agent_id=env["agent_id"], root_id="usb-1")
+    assert query.one().devices == [{**device, "device_type": "PHILIPS-9600", "capabilities": None}]
+    assert put([{**device, "device_type": "../private"}]).status_code == 400
+    assert put([]).status_code == 200
+    assert query.one().devices == []
+    ready = {**device, "driver_status": "available"}
+    assert put([ready]).status_code == 200
+    assert put([ready]).status_code == 200
+    assert query.one().devices == [{**ready, "device_type": "PHILIPS-9600", "capabilities": None}]
+
+
 def test_malformed_json_bodies_are_400(env):
     assert _json(env, "put", "/inventory", data="{").status_code == 400
     assert _json(env, "put", "/inventory", {"items": ["x"]}).status_code == 400
