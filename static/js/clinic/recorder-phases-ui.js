@@ -178,36 +178,33 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         },
         async uploadRecordedAudio({ title, ...uploadOptions }) {
             const chunks = state.audioChunks.value;
-            const take = recovered;
+            const recovery = recovered;
             const capture = recordedFile();
-            const file = take ? (merged ||= await combineWithRecovery(take.file, capture)) : capture;
+            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             // The managed draft format only supports the report flow.
-            const kind = uploadOptions.recordingType || uploadOptions.recording_type;
+            const previous = takes.get(chunks);
+            const take = previous || { title, uploadOptions };
+            const kind = take.uploadOptions.recordingType || take.uploadOptions.recording_type;
             const drafts = !kind || kind === 'bericht' ? offlineDrafts() : null;
+            const takeId = previous?.id || ((kind || drafts) && take.uploadOptions.clientUploadId)
+                || (kind && globalThis.crypto.randomUUID());
+            if (takeId && !previous) takes.set(chunks, { ...take, id: takeId });
             let binding = retained.get(chunks);
             let receipt;
             try {
-                let expectedType = kind;
-                if (kind) {
-                    const previous = takes.get(chunks);
-                    const identity = previous || { id: uploadOptions.clientUploadId || globalThis.crypto.randomUUID(), title, kind };
-                    takes.set(chunks, identity);
-                    const metadata = { ...uploadOptions, id: identity.id, retry: Boolean(previous) };
-                    if (metadata.recordingType !== undefined) metadata.recordingType = identity.kind;
-                    if (metadata.recording_type !== undefined) metadata.recording_type = identity.kind;
-                    receipt = await uploadFile(file, identity.title, metadata);
-                    expectedType = identity.kind;
+                if (takeId) {
+                    receipt = await uploadFile(file, take.title, { ...take.uploadOptions, id: takeId, retry: Boolean(previous) });
                 } else {
                     receipt = Object.keys(uploadOptions).length
                         ? await uploadFile(file, title, uploadOptions)
                         : await uploadFile(file, title);
                 }
-                if (!hasUploadReceipt(receipt, expectedType)) throw new Error('no_receipt');
+                if (!hasUploadReceipt(receipt, kind)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
                         binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, title)) retained.set(chunks, binding);
+                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -218,8 +215,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (take?.onSaved) {
-                try { await take.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recovery?.onSaved) {
+                try { await recovery.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {
@@ -326,7 +323,7 @@ export function createRecorderPhases(options) {
         const blocked = guard(['title', 'ready']);
         if (blocked || capturePending) return blocked || denied('capture_pending');
         recorder.restoreRecoveredFile(take);
-        set({ phase: 'review', title: take.title || localDictationTitle(), error: null });
+        set({ phase: 'review', title: take.title || localDictationTitle(), error: null, recordingType: 'bericht' });
         return { ok: true };
     }
 

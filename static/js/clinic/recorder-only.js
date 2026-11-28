@@ -1,5 +1,6 @@
 export function watchRecorderOnly(matchMedia, update) {
-    const narrow = matchMedia('(max-width: 767px)');
+    // Match the lower side of Tailwind's md breakpoint, including fractional widths.
+    const narrow = matchMedia('(width < 768px)');
     const coarse = matchMedia('(pointer: coarse)');
     const sync = () => update(narrow.matches || coarse.matches);
     for (const query of [narrow, coarse]) query.addEventListener('change', sync);
@@ -34,9 +35,11 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
                 client.request('/dictations/' + encodeURIComponent(item.dictation_id) + '/detail')));
             if (!isCurrent()) return null;
             batch.forEach((item, offset) => {
+                const detail = details[offset];
+                const type = detail.data?.recording_type;
+                if (type && type !== 'bericht') return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
-                const detail = details[offset];
                 const canSend = detail.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
                 rows.set(item.dictation_id, { id: item.dictation_id, label: [day, time && 'um ' + time].filter(Boolean).join(' '), canSend });
             });

@@ -269,14 +269,22 @@ def get_config():
 
         if clinic_mode_enabled():
             from flask_login import current_user as actor
-            from src.clinic import pools, web_ingest
+            from src.clinic import pools, recipient_defaults, web_ingest
 
             pool_id = web_ingest.author_pool_for(actor.id)
             staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
+            routable = bool(staff_pools)
+            if pool_id and not routable:
+                try:
+                    target = recipient_defaults.submit(actor.id, pool_id, actor_id=actor.id)
+                except recipient_defaults.RecipientDefaultError:
+                    routable = False
+                else:
+                    routable = target.mode == 'self_correction'
+            result = {'routable': routable}
             if staff_pools:
-                response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
-            else:
-                response = jsonify(routable=False)
+                result['staff_service_names'] = pools.staff_service_names(staff_pools)
+            response = jsonify(result)
             response.headers['Cache-Control'] = 'no-store'
             return response
 
