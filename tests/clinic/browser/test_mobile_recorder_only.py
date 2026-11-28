@@ -12,6 +12,7 @@ HINT = "Diese Seite ist nur am Computer verfügbar."
 HOME = "Meine offenen Aufnahmen"
 DESKTOP_ROUTES = (
     "/#/aufnahmen", "/#/arbeitsliste", "/#/ressourcen", "/#/diktat", "/#/diktat/details",
+    "/#/diktat/00000000-0000-4000-8000-000000000001",
     "/#/diktat/pruefen", "/#/diktat/ausgabe", "/#/diktat/verarbeitung", "/#/diktat/verlauf",
     "/#/live", "/#/archiv", "/#/import", "/#/einstellungen", "/#/offline", "/#/unbekannt",
     "/#/verwaltung/schreibkraefte-pools", "/#/verwaltung/diktierende", "/#/verwaltung/benutzer",
@@ -20,6 +21,7 @@ DESKTOP_ROUTES = (
     "/admin", "/admin#/schreibkraefte-pools", "/admin#/diktierende", "/admin#/benutzer",
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
+    "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
     "/account", "/group-management", "/inquire",
 )
 
@@ -65,6 +67,31 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
         expect(page).to_have_url(app_base + "/login")
 
 
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states, size):
+    with browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+        page = context.new_page()
+        page.goto(app_base)
+        new = page.get_by_role("button", name="Neue Aufnahme", exact=True)
+        new.click()
+        expect(page).to_have_url(app_base + "/#/neu")
+        recorder = page.get_by_test_id("clinic-recording-view")
+        for reload in (False, True):
+            if reload:
+                page.reload()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_test_id("author")).to_have_count(0)
+            shell = page.locator("[data-clinic-shell-view]:visible")
+            expect(shell).to_have_count(1)
+            expect(shell.get_by_test_id("clinic-recording-view")).to_be_visible()
+            expect(new).to_have_count(0)
+            expect(page.get_by_role("navigation")).to_have_count(0)
+            expect(page.get_by_test_id("clinic-recorder-header")).to_be_visible()
+        page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(new).to_be_visible()
+
+
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme):
@@ -102,8 +129,10 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
                 page.get_by_test_id("save-draft").click()
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
+            send.click()
+            expect(page.get_by_test_id("send-default")).to_be_visible()
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                send.click()
+                page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
             expect(page.get_by_test_id("receipt-saved")).to_be_visible()

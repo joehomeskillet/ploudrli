@@ -91,11 +91,10 @@ def test_cut_trim_undo_redo_and_reopen_with_real_player(audio_server):
             trimmed = _edit(page, "Kürzen")
             _duration(page, 1.5)
             if folder := os.environ.get("P06_CUT_ARTIFACTS"):
-                for width, height in [(390, 844), (1440, 900)]:
-                    page.set_viewport_size({"width": width, "height": height})
-                    out = Path(folder)
-                    out.mkdir(parents=True, exist_ok=True)
-                    page.screenshot(path=str(out / f"p06-audioschnitt-{width}.png"))
+                page.set_viewport_size({"width": 1440, "height": 900})
+                out = Path(folder)
+                out.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(out / "p06-audioschnitt-1440.png"))
             page.get_by_test_id("drawer-close").click()
             page.get_by_role("button", name="Wiedergabe starten", exact=True).click()
             page.wait_for_function("document.querySelector('.clinic-correction-view audio').currentTime > .1")

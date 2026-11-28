@@ -59,7 +59,7 @@ def _detail(browser, base, username, did, size, *, peaks_offline=False):
     return page, host.get_by_test_id("detail-playback"), head.value, events
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_read_only_detail_plays_seeks_cut_audio_without_a_lease_or_export(detail_server, width, height):
     from src.models import Recording
 
@@ -125,7 +125,7 @@ def test_detail_explains_a_missing_media_source(tmp_path_factory):
         with sync_playwright() as p:
             browser = mount._launch(p)
             try:
-                page, panel, head, _ = _detail(browser, base, mount.TYPIST, did, {"width": 390, "height": 844})
+                page, panel, head, _ = _detail(browser, base, mount.TYPIST, did, {"width": 1440, "height": 900})
                 assert head.status == 200
                 expect(panel.get_by_role("status")).to_have_text("Die Audiodatei lässt sich nicht abspielen.")
                 expect(panel.locator("audio")).to_have_count(0)

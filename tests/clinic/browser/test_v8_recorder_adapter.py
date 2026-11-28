@@ -121,7 +121,16 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
-        expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
+        target = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+        expect(view.get_by_test_id("send-default")).to_have_text(target)
+        send_url = f'{app_base}/api/clinic/v1/dictations/{receipt["dictation_id"]}/send'
+        with page.expect_response(send_url) as sent:
+            view.get_by_role("button", name="Jetzt einreichen").click()
+        assert sent.value.ok, sent.value.text()
+        assert sent.value.request.post_data_json == {"take_id": receipt["take_id"], "expected_version": 0}
+        assert sent.value.request.header_value("idempotency-key") == receipt["take_id"]
+        expect(view.get_by_test_id("status")).to_have_text("Eingereicht. Ziel: " + target)
+        expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + target)
         expect(view.get_by_test_id("receipt-arrived")).to_have_text("Beim Schreibdienst V860 angekommen")
         expect(view.get_by_role("button", name="Diktat öffnen")).to_be_visible()
         assert page.url.endswith("/#/neu")
@@ -359,7 +368,10 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             enable.click()
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
             view.get_by_test_id('submit-draft').click()
-            expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
+            default_target = 'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)'
+            expect(view.get_by_test_id('send-default')).to_have_text(default_target)
+            view.get_by_role('button', name='Jetzt einreichen').click()
+            expect(view.get_by_test_id('status')).to_have_text('Eingereicht. Ziel: ' + default_target)
             author.close()
 
             detail_size = '1440x900' if mobile else size
@@ -444,15 +456,18 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         form = view.get_by_test_id('draft-metadata')
         expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
         expect(view.get_by_test_id('submit-draft')).to_be_disabled()
+        expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
         form.get_by_label('Titel').fill('Synthetischer P04-Entwurf')
         form.get_by_label('Anmerkung').fill('Synthetische Anmerkung für den Versand.')
         form.get_by_label('Priorität').select_option(label='Dringend')
         form.get_by_label('Frist').fill('2026-07-20')
+        expect(view.get_by_test_id('edit-created-audio')).to_be_hidden()
         path = app_base + '/api/clinic/v1/dictations/' + receipt['dictation_id']
         with page.expect_response(path + '/metadata') as save:
             view.get_by_test_id('save-draft').click()
         assert save.value.ok, save.value.text()
         expect(view.get_by_test_id('submit-draft')).to_be_enabled()
+        expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
         policy = admin.request.put(path + '/acceptance-policy', headers={
             'X-CSRF-Token': admin.request.get(app_base + '/api/csrf-token').json()['csrf_token'],
             'If-Match': '0', 'Idempotency-Key': str(uuid.uuid4()),
