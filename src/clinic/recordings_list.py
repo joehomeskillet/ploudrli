@@ -10,6 +10,8 @@ title is projected only on the viewer's own rows (owner decision Q-01); every
 other viewer gets ``own_title: None``. Fall-ID context stays in ``case_display``.
 Browser microphone takes additionally carry a fixed timestamp label
 (``capture_label``).
+``original_stored`` and ``shared_with_staff_pools`` are present when verified.
+Staff-pool links and verified view access do not establish recipient receipt.
 
 Sort time: the recording time (``Recording.meeting_date``, set at import from
 the client or file metadata) is the best real time and gives
@@ -23,10 +25,15 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, timezone
+from pathlib import Path
+from stat import S_ISREG
 from sys import maxsize
 from zoneinfo import ZoneInfo
+
+from flask import current_app
 
 from src.clinic import (
     policy, pool_policy, recognition_state, recording_type, routes_worklist, web_ingest, workflow, worklist_entries,
@@ -35,10 +42,14 @@ from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, Poli
 from src.clinic.acceptance_rules import can_decide
 from src.clinic.archive_policy import ClinicArchiveEntry
 from src.clinic.dictation_roles import project_roles
-from src.clinic.models import ClinicDictation
-from src.clinic.pools import ClinicPoolRoute
+from src.clinic.ingest_recovery import ORIGINALS_DIR
+from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool
+from src.clinic.startup import originals_root
 from src.clinic.worklist_filters import query_worklist
 from src.database import db
+from src.models import GroupMembership
+from src.services.storage.locator import local_path_from_key
 
 ZONE = ZoneInfo("Europe/Zurich")
 DEFAULT_LIMIT = 50
@@ -118,6 +129,49 @@ def _viewer_review_turn(subject, dictation, status, assignee, holder) -> bool:
     except PolicyError:
         return False
     return can_decide(rule, subject.user_id, pool_policy.author_pool_ids(subject.user_id))
+
+
+def _stored_original_ids(dictation_ids: list[str]) -> set[str]:
+    if not dictation_ids:
+        return set()
+    rows = db.session.query(ClinicOriginal.dictation_id, ClinicOriginal.storage_key, ClinicOriginal.size_bytes).filter(
+        ClinicOriginal.dictation_id.in_(dictation_ids), ClinicOriginal.size_bytes > 0,
+        ClinicOriginal.storage_key.startswith(f"{ORIGINALS_DIR}/"),
+    )
+    stored = set()
+    for dictation_id, key, size in rows:
+        if dictation_id in stored:
+            continue
+        try:
+            info = Path(local_path_from_key(originals_root(current_app), key)).stat()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if S_ISREG(info.st_mode) and info.st_size == size:
+            stored.add(dictation_id)
+    return stored
+
+
+def _shared_staff_pools(dictation, flow, linked_pools, members_by_pool) -> list[dict]:
+    if flow is None or not dictation.is_report or flow.status == workflow.DRAFT:
+        return []
+    try:
+        target = workflow.read_routing_target(flow)
+    except (ValueError, AttributeError, workflow.WorkflowError):
+        return []
+    if target is None or target.mode not in ("all_eligible", "staff_pool"):
+        return []
+    recipients = {uid for uid in target.recipient_user_ids if type(uid) is int}
+    shared = []
+    for pool in linked_pools:
+        pool_id = pool["id"]
+        if target.mode == "staff_pool" and target.target_ids != (pool_id,):
+            continue
+        members = members_by_pool.get(pool_id, set()) - {dictation.author_user_id}
+        if members and members <= recipients and all(
+            pool_policy.decide(policy.build_subject(uid), "view", dictation).allowed for uid in members
+        ):
+            shared.append(pool)
+    return shared
 
 
 def list_recordings(
@@ -208,7 +262,7 @@ def list_recordings(
             continue
         if author_id is not None and str(dictation.author_user_id) != author_id:
             continue
-        if pools is not None and dictation.pool_id not in pools:
+        if pools is not None and (not dictation.is_report or dictation.pool_id not in pools):
             continue
         if (date_from is not None and day < date_from.isoformat()) or (
                 date_to is not None and day > date_to.isoformat()):
@@ -217,17 +271,29 @@ def list_recordings(
     ranked.sort(key=lambda item: item[0], reverse=True)
 
     page, more = ranked[:limit], len(ranked) > limit
+    page_ids = [item[2].id for item in page]
     roles = project_roles([item[2] for item in page], now)
     assignees = {row["dictation_id"]: row.get("assignee")
                  for row in routes_worklist._with_names([item[3].row for item in page])}
     outcomes = recognition_state.asr_outcomes(item[2] for item in page)
-    contexts = worklist_entries.case_displays([item[2].id for item in page])
+    contexts = worklist_entries.case_displays(page_ids)
     archive_times = dict(db.session.query(ClinicArchiveEntry.dictation_id, ClinicArchiveEntry.archived_at)
-                         .filter(ClinicArchiveEntry.dictation_id.in_([item[2].id for item in page]))) if page else {}
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
+                         .filter(ClinicArchiveEntry.dictation_id.in_(page_ids))) if page else {}
+    stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
+    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
     resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
         flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
+    routed = {row.id: row for row in db.session.query(flow).filter(
+        flow.id.in_(page_ids), flow.routing_target_json.is_not(None),
+    )} if page else {}
+    staff_ids = {pool["id"] for did in routed for pool in roles[did]["staff_pools"]}
+    members_by_pool = defaultdict(set)
+    if staff_ids:
+        for pool_id, uid in db.session.query(ClinicStaffPool.id, GroupMembership.user_id).join(
+            GroupMembership, GroupMembership.group_id == ClinicStaffPool.group_id,
+        ).filter(ClinicStaffPool.id.in_(staff_ids)):
+            members_by_pool[pool_id].add(uid)
     items = []
     for (_, moment, dictation_id), source, dictation, entry, attention in page:
         recording = entry.recording
@@ -258,6 +324,12 @@ def list_recordings(
         })
         if attention:
             items[-1]["send_attention"] = attention
+        if dictation_id in stored:
+            items[-1]["original_stored"] = True
+        shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],
+                                     members_by_pool)
+        if shared:
+            items[-1]["shared_with_staff_pools"] = shared
         if assignees[dictation_id] is not None:
             items[-1]["assignee"] = assignees[dictation_id]
         if outcomes[dictation_id] == "completed":

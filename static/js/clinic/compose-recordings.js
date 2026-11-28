@@ -49,6 +49,40 @@ export const RecordingsView = {
         const scroller = V.ref(null);
         const root = V.ref(null);
         const filtersOpen = V.ref(true);
+        const trashOpen = V.ref(false);
+        const trashItems = V.ref([]);
+        const trashBusy = V.ref(false);
+        const trashError = V.ref('');
+
+        async function loadTrash() {
+            trashBusy.value = true;
+            trashError.value = '';
+            const result = await props.client.request('/recordings/trash');
+            trashBusy.value = false;
+            if (result.outcome === 'ok' && Array.isArray(result.data?.items)) trashItems.value = result.data.items;
+            else trashError.value = 'Der Papierkorb konnte nicht geladen werden.';
+        }
+
+        function toggleTrash() {
+            trashOpen.value = !trashOpen.value;
+            if (trashOpen.value) void loadTrash();
+            else trashItems.value = [];
+        }
+
+        async function restore(row) {
+            if (trashBusy.value) return;
+            trashBusy.value = true;
+            trashError.value = '';
+            const result = await props.client.request('/recordings/' + encodeURIComponent(row.dictation_id) + '/restore', { method: 'POST' });
+            trashBusy.value = false;
+            if (result.outcome !== 'ok') {
+                trashError.value = 'Die Aufnahme konnte nicht wiederhergestellt werden.';
+                return;
+            }
+            trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
+            await c.load();
+        }
+
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -127,17 +161,21 @@ export const RecordingsView = {
             heading?.focus({ preventScroll: true });
             heading?.scrollIntoView({ block: 'start' });
         }
-        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, filtersOpen, t: TEXT, periods: PERIODS, types: RECORDING_TYPES };
+        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, filtersOpen,
+            t: TEXT, periods: PERIODS, types: RECORDING_TYPES, trashOpen, trashItems, trashBusy,
+            trashError, toggleTrash, restore, formatDay };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
   <div class="page-head recordings-head">
     <div>
-      <div class="eyebrow">{{ t.eyebrow }}</div>
       <div class="hline"><h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1><span v-if="c.state.loaded" class="count-pill" data-testid="total-count">{{ c.totalLabel() }}</span></div>
       <p class="subtitle break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice || t.subtitle }}</p>
     </div>
     <div class="page-actions">
+      <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
+              aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
+              @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"
@@ -152,6 +190,18 @@ export const RecordingsView = {
           data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
     {{ c.pendingLabel() }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
   </button>
+  <section v-if="trashOpen" id="crv-trash" class="panel" aria-labelledby="crv-trash-title" :aria-busy="trashBusy">
+    <h2 id="crv-trash-title">Papierkorb</h2>
+    <p v-if="trashError" role="alert">{{ trashError }}</p>
+    <p v-else-if="!trashBusy && !trashItems.length">Der Papierkorb ist leer.</p>
+    <ul v-if="trashItems.length">
+      <li v-for="row in trashItems" :key="row.dictation_id">
+        <strong>{{ row.title || types[row.recording_type] }} · {{ formatDay(row.recorded_day) }}</strong>
+        <p>Wird am {{ formatDay(row.purge_day) }} endgültig gelöscht.</p>
+        <button type="button" class="btn btn--primary" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
+      </li>
+    </ul>
+  </section>
   <!-- Filter card (prototype record-toolbar). The server filters by author, pool, status and period; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">

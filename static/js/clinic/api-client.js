@@ -191,7 +191,8 @@ export function createClinicApiClient() {
         inflight.add(controller);
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
-        const changesDictations = dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/');
+        const changesDictations = dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/')
+            || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url));
         const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
         const finish = (response) => {
             if ((unsafe && response.outcome === 'ok' && changesDictations)
