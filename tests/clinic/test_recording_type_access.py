@@ -153,6 +153,10 @@ def _exercise():
         detail = browser.get(path + '/detail')
         if kind in PRIVATE:
             assert detail.status_code == 200 and 'send' not in detail.json['allowed_actions']
+            output_targets = browser.get(path + '/output-targets')
+            assert output_targets.status_code == 200
+            assert all(not row['available'] and row['reason'] == 'forbidden'
+                       for row in output_targets.json['targets'])
         else:
             assert detail.status_code == 404
         for client in (typist_browser, lead_browser, admin_browser):
@@ -178,7 +182,6 @@ def _exercise():
         response = browser.post(path + '/exports', headers=headers | {'Idempotency-Key': str(uuid4())},
                                 json={'revision_id': revision, 'format': fmt})
         assert response.status_code == 404
-    assert all(not row['available'] for row in browser.get(path + '/output-targets').json['targets'])
     assert browser.get(path + '/clipboard/' + revision).status_code == 404
     assert browser.get(path + f'/exports/{uuid4()}/download').status_code == 404
     assert browser.get(API + f'/bundles/{target}/export').status_code == 404
@@ -210,7 +213,8 @@ def _exercise():
             patch.object(file_exporter, 'AUTO_EXPORT_TRANSCRIPTION', True), \
             patch.object(file_exporter, 'get_export_directory',
                          return_value=Path(app.config['UPLOAD_FOLDER'])) as output:
-        assert file_exporter.export_recording(recording_id) is None
+        for kind in PRIVATE:
+            assert file_exporter.export_recording(rows[kind][1]) is None
         assert file_exporter.export_recording(source) is None
         assert file_exporter.export_recording(pending_id) is None
         output.assert_not_called()

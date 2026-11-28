@@ -6,8 +6,8 @@ mode, after the upload was stored as a recording. It hands the stored bytes to
 dictation to the logged-in author and the author's pool, and adds the work-list row.
 
 * Author: the logged-in uploader (``dictated_by``).
-* Pool: the one author pool of that user (same rule as the preference routes). A user in no
-  pool gets a German refusal instead of a dictation nobody could see.
+* Pool: the author's current selection (same rule as the preference routes). Reports
+  require a usable pool. Private recordings can be saved without one.
 * Idempotency key: ``web:<user>:<client_upload_id>``, or the content hash when the browser
   sent no id. The same key and bytes return the existing dictation.
 * Time: the recording time (form, file name, file date, embedded metadata) when the upload
@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from flask import current_app, jsonify
 from sqlalchemy import or_
 
-from src.clinic import pool_policy, pools, recording_type, startup
+from src.clinic import app_wiring, recording_type, startup
 from src.clinic.ingest import IngestError, IngestService
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.workflow import DRAFT, ClinicWorkflowDictation
@@ -49,6 +49,8 @@ logger = logging.getLogger(__name__)
 WEB_SOURCE = 'upload'  # processing_source of the browser upload and recorder finalisation
 MSG_NO_POOL = ('Ihr Benutzerkonto ist keinem Autorenpool zugeordnet. '
                'Die Aufnahme wurde nicht als Diktat angelegt.')
+MSG_RESELECT_POOL = ('Der gewählte Autorenpool ist nicht mehr verfügbar. '
+                     'Bitte wählen Sie einen Autorenpool neu aus.')
 MSG_FAILED = ('Die Aufnahme konnte nicht als Diktat angelegt werden. '
               'Bitte den Vorgang wiederholen.')
 _CHUNK = 1024 * 1024
@@ -112,16 +114,7 @@ def source_recording_link(recording_id):
 
 
 def author_pool_for(user_id: int) -> str | None:
-    """One author pool per user is the clinic rule; a user in none has no pool.
-
-    Inactive or out-of-validity pools are skipped (first remaining id wins).
-    """
-    now = datetime.now(timezone.utc)
-    for pool_id in sorted(pool_policy.author_pool_ids(user_id)):
-        pool = db.session.get(pools.ClinicAuthorPool, pool_id)
-        if pool is not None and pools.is_routable(pool, now):
-            return pool_id
-    return None
+    return app_wiring.choose_author_pool(user_id)
 
 
 def _utc(naive: datetime) -> datetime:
@@ -211,12 +204,9 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     """
     if processing_source != WEB_SOURCE:
         return None
-    kind = requested_type or recording_type.REPORT
-    pool_id = author_pool_for(owner.id)
-    if pool_id is None and kind == recording_type.REPORT:
-        return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
-
     from src.services.upload_cancel import client_upload_id_from
+    owner_id = owner.id
+    kind = requested_type or recording_type.REPORT
     time_source = _time_source(form, now, meeting_date)
     moment = _utc(now if time_source == 'upload' else meeting_date)
     origin = 'web-recorder' if str(form.get('from_recorder', '')).lower() == 'true' else 'web-upload'
@@ -224,39 +214,48 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     # parsers that split off the recording id still match.
     asr_mark = '' if speech_recognition_requested(form, kind) else ':asr=off'
     try:
+        selection = app_wiring.active_author_pool(owner_id)
+        pool_id = selection.pool_id
+        if kind == recording_type.REPORT:
+            if selection.reselection_required:
+                return _refuse(recording, storage, 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL, 403)
+            if pool_id is None:
+                return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
         with storage.materialize(recording.audio_path) as stored:
             path = stored.local_path
             size = os.path.getsize(path)
             digest = _sha256(path)
-            key = f'web:{owner.id}:{client_upload_id_from(form) or digest}'
+            key = f'web:{owner_id}:{client_upload_id_from(form) or digest}'
             service = IngestService(startup.originals_root(current_app))
             with open(path, 'rb') as stream:
                 receipt = service.store_original(
                     stream, declared_sha256=digest, declared_size=size, origin=origin,
                     origin_ref=f'upload:recording:{recording.id}{asr_mark}:time={time_source}',
-                    author_user_id=owner.id, idempotency_key=key, now=moment, commit=False)
+                    author_user_id=owner_id, idempotency_key=key, now=moment, commit=False)
         dictation = db.session.get(ClinicDictation, receipt.dictation_id)
         if dictation.private_purge_at is not None:
             raise IngestError('conflict', 'recording is in the trash')
-        if dictation.pool_id is None:
-            dictation.pool_id = pool_id
-        if db.session.get(ClinicWorkflowDictation, dictation.id) is None:
+        if (dictation.configured_recording_type is None
+                and db.session.get(ClinicWorkflowDictation, dictation.id) is None):
+            if dictation.pool_id is None:
+                dictation.pool_id = pool_id
             dictation.configured_recording_type = kind
             if origin == 'web-recorder' and (title := generated_recorder_title(recording.title)):
                 anchor = db.session.get(Recording, dictation.recording_id)
                 anchor.title = title
                 anchor.title_source = recording.title_source
-            db.session.add(ClinicWorkflowDictation(
-                id=dictation.id, author_user_id=owner.id, pool_id=dictation.pool_id,
-                status=DRAFT, created_at=moment, audio_seconds=int(recording.audio_duration_seconds or 0)))
+            if dictation.pool_id is not None:
+                db.session.add(ClinicWorkflowDictation(
+                    id=dictation.id, author_user_id=owner_id, pool_id=dictation.pool_id,
+                    status=DRAFT, created_at=moment, audio_seconds=int(recording.audio_duration_seconds or 0)))
         elif requested_type is not None and requested_type != dictation.recording_type:
             raise IngestError('conflict', 'recording type differs from the original upload')
         db.session.commit()
     except IngestError as error:
-        logger.warning('web ingest refused for user %s: %s', owner.id, error.code)
+        logger.warning('web ingest refused for user %s: %s', owner_id, error.code)
         return _refuse(recording, storage, f'clinic_ingest_{error.code}', MSG_FAILED,
                        409 if error.code == 'conflict' else 500)
     except Exception:
-        logger.error('web ingest failed for user %s', owner.id, exc_info=True)
+        logger.error('web ingest failed for user %s', owner_id, exc_info=True)
         return _refuse(recording, storage, 'clinic_ingest_failed', MSG_FAILED, 500)
     return dictation
