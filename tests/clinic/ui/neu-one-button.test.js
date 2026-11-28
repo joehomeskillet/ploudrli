@@ -26,6 +26,7 @@ describe('Neue Aufnahme', () => {
         expect(fetchPreflight).toHaveBeenCalledWith('/api/config?recording_preflight=1', { cache: 'no-store' });
         expect(controller.model().message).toBe('Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.');
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
     });
