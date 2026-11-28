@@ -161,13 +161,21 @@
     .v8-ui .clinic-recordings-view :is(.recording-row, .record-actions .btn) { transition: none; }
 }
 @media (max-width: 700px) {
+    /* Keep the first result in view below the taller phone header. */
+    .v8-ui .clinic-recordings-view .recordings-head {
+        gap: var(--sp-2);
+        margin-bottom: var(--sp-2);
+    }
     .v8-ui .clinic-recordings-view .recording-row { padding-block: 12px; }
     .v8-ui .clinic-recordings-view .recording-row > .status { grid-column: 2; grid-row: 3; margin-left: 0; }
     .v8-ui .clinic-worklist-view .listbody.has-detail { grid-template-columns: minmax(0, 1fr); }
     /* Native selects already reserve room for the arrow. Keep the mobile type size. */
     .clinic-recordings-view .record-toolbar select.record-select { padding-inline-end: 6px; }
     .v8-ui .clinic-recordings-view .record-list-meta { margin-block: var(--sp-1); }
-    .clinic-recordings-view #crv-role-filters { grid-template-columns: minmax(0, 1fr); }
+    .clinic-recordings-view #crv-role-filters {
+        grid-template-columns: minmax(0, 1fr);
+        margin-block-start: var(--sp-2);
+    }
 }
 
 @media (min-width: 390px) and (max-width: 700px) {
