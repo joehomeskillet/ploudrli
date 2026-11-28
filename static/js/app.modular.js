@@ -6,7 +6,6 @@ import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
 import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
-import { loadOpenRecordings, recorderOnlyView } from './clinic/recorder-only.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
@@ -279,7 +278,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const clinicMode = appRootElement?.dataset?.clinicMode === 'True';
     if (clinicMode) {
         try {
-            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { createDictationChoices }, { readStartSelection }] = await Promise.all([
+            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { createDictationChoices }, { readStartSelection }, recorderOnlyModule] = await Promise.all([
                 import('./clinic/api-client.js'),
                 import('./clinic/compose-worklist.js'),
                 import('./clinic/compose-resources.js'),
@@ -287,6 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/compose-recordings.js'),
                 import('./clinic/dictation-choices.js'),
                 import('./clinic/selection-ui.js'),
+                import('./clinic/recorder-only.js'),
             ]);
             const client = createClinicApiClient();
             clinicWorklist = {
@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 registerRecordingsView,
                 createDictationChoices,
                 client,
-                openRecordingsClient: createClinicApiClient(),
+                recorderOnlyModule,
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
                     && ['', '#/aufnahmen'].includes(window.location.hash)),
                 user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author' },
@@ -501,8 +501,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // Unified administration: for a site admin the Verwaltung hashes are served by /admin
             // (deep link /admin#/<page>); the shell keeps its denied view for everyone else.
-            const recorderOnly = useRecorderOnly(Boolean(clinicWorklist));
-            const mobileView = () => recorderOnlyView(recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
+            const recorderOnly = useRecorderOnly(clinicWorklist?.recorderOnlyModule.watchRecorderOnly);
+            const mobileView = () => clinicWorklist?.recorderOnlyModule.recorderOnlyView(
+                recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
             const clinicAdminHashRedirect = () => {
                 if (!clinicWorklist || !clinicMenu || recorderOnly.value) return false;
                 if (appRootElement?.dataset?.clinicAdmin !== 'True') return false;
@@ -512,10 +513,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             clinicAdminHashRedirect();
             // end V8 Verwaltung views (v8-114)
-            const clinicViewFromHash = () => Object.keys(CLINIC_VIEW_HASH)
+            const clinicViewFromHash = () => mobileView() || Object.keys(CLINIC_VIEW_HASH)
                 .find((view) => view !== 'clinic-correction' && CLINIC_VIEW_HASH[view] === window.location.hash)
                 || (appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings');
-            const currentView = ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null);
+            const currentView = ref(clinicWorklist ? clinicViewFromHash() : null);
             // Clinic correction view ('clinic-correction'): the dictation it shows.
             const clinicCorrectionId = ref(null);
             const clinicOpenMode = ref('correction');
@@ -3199,6 +3200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
             const clinicRecorderMount = ref(null);
             const clinicRecorderTake = ref(false);
+            const clinicRecorderCanSend = ref(false);
             const clinicRecorderBusy = ref(false);
             const clinicRecorderKey = ref(0);
             const clinicRecorderTarget = ref(null);
@@ -3214,20 +3216,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!visible && isRecording.value && !isPaused.value) audioComposable.pauseRecording();
             });
             let openRecordingsRequest = 0;
+            // Read after the prior view unmounts and finishes changing the shared client's context.
             watch([() => recorderOnly.value && currentView.value === 'clinic-recorder-home', clinicRecorderBusy], async ([visible, busy]) => {
                 const request = ++openRecordingsRequest;
                 if (!visible || busy) return;
                 const isCurrent = () => request === openRecordingsRequest;
                 clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
                 try {
-                    const rows = await loadOpenRecordings(clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
+                    const rows = await clinicWorklist.recorderOnlyModule.loadOpenRecordings(
+                        clinicWorklist.client, clinicWorklist.user.id, isCurrent);
                     if (!rows) return;
                     clinicOpenRecordings.value = rows;
                     clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
                 } catch {
                     if (isCurrent()) clinicOpenRecordingMessage.value = 'Offene Aufnahmen konnten nicht geladen werden.';
                 }
-            }, { immediate: true });
+            }, { immediate: true, flush: 'post' });
             const openRecorderOnly = (target = null) => {
                 if (clinicRecorderTake.value || clinicRecorderBusy.value) return;
                 clinicRecorderTarget.value = target;
@@ -3251,9 +3255,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const offline = clinicOffline.value;
                 return offline?.controller.unlock(offline.getWrapped);
             };
-            const updateClinicTake = ({ open, busy }) => {
+            const updateClinicTake = ({ open, busy, privateTake }) => {
                 if (open && recorderOnly.value) clinicRecorderTake.value = true;
                 if (!open) clinicRecorderTake.value = false;
+                clinicRecorderCanSend.value = open && !privateTake;
                 clinicRecorderBusy.value = busy && recorderOnly.value;
             };
             const clinicMicrophone = clinicRecorder ? {
@@ -5699,7 +5704,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
-                clinicRecorderMount, clinicRecorderTake, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
+                clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,

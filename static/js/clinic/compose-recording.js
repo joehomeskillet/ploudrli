@@ -1460,9 +1460,11 @@ export const RecordingView = {
             recordLevel.sync(c.machine.getState().phase);
             const phase = c.machine.getState().phase;
             if (props.active === false && phase === 'recording') c.machine.pauseActiveMedia(phase);
+            const model = c.model();
             emit('take', {
                 open: ['recording', 'paused', 'review', 'failed', 'sending'].includes(phase),
-                busy: phase === 'sending' || c.model().phase === 'submitting',
+                busy: phase === 'sending' || model.phase === 'submitting',
+                privateTake: model.privateTake,
             });
         });
         V.watch?.(() => props.active, (active) => {

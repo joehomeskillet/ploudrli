@@ -20,6 +20,7 @@ DESKTOP_ROUTES = (
     "/admin", "/admin#/schreibkraefte-pools", "/admin#/diktierende", "/admin#/benutzer",
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
+    "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
     "/account", "/group-management", "/inquire",
 )
 
@@ -65,6 +66,31 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
         expect(page).to_have_url(app_base + "/login")
 
 
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states, size):
+    with browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+        page = context.new_page()
+        page.goto(app_base)
+        new = page.get_by_role("button", name="Neue Aufnahme", exact=True)
+        new.click()
+        expect(page).to_have_url(app_base + "/#/neu")
+        recorder = page.get_by_test_id("clinic-recording-view")
+        for reload in (False, True):
+            if reload:
+                page.reload()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_test_id("author")).to_have_count(0)
+            shell = page.locator("[data-clinic-shell-view]:visible")
+            expect(shell).to_have_count(1)
+            expect(shell.get_by_test_id("clinic-recording-view")).to_be_visible()
+            expect(new).to_have_count(0)
+            expect(page.get_by_role("navigation")).to_have_count(0)
+            expect(page.get_by_test_id("clinic-recorder-header")).to_be_visible()
+        page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(new).to_be_visible()
+
+
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme):
@@ -107,6 +133,31 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
 
 
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_private_recording_can_resume_without_forwarding(browser, app_base, role_states, size):
+    with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
+                                    args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
+        with capture_browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+            page = context.new_page()
+            page.goto(app_base + "/#/neu")
+            page.get_by_test_id("rec-start-notiz").click()
+            pause = page.get_by_test_id("rec-pause")
+            expect(pause).to_be_visible()
+            page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
+            pause.click()
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            row = page.get_by_role("listitem").filter(has_text="Aufnahme auf diesem Gerät")
+            expect(row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
+            row.get_by_role("button", name="Weiter aufnehmen").click()
+            expect(pause).to_be_visible()
+            page.get_by_test_id("rec-stop").click()
+            page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
+            expect(page.get_by_text("Aufnahme gespeichert.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("submit-draft")).to_have_count(0)
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+
+
 @pytest.mark.parametrize("size", ("1440x900", "1280x720", "820x1180"))
 def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
     width, height = support.RECORDER_VIEWPORTS[size]
@@ -140,6 +191,8 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
+                if name == "admin":
+                    expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
 

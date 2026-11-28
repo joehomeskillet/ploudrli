@@ -11,7 +11,7 @@ _spec.loader.exec_module(_menu)
 live_server = _menu.live_server
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_name_entries_and_visual_proof(live_server, width, height, tmp_path):
     from playwright.sync_api import sync_playwright
 
