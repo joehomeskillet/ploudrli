@@ -126,6 +126,7 @@ function headersFor(method, token, options) {
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
     if (options.caseView) headers['X-Clinic-Case-View'] = options.caseView;
+    if (options.liveClientId) headers['X-Live-Client-Id'] = options.liveClientId;
     if (method !== 'GET' && method !== 'HEAD') {
         if (options.png !== undefined) headers['Content-Type'] = 'image/png';
         else if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -270,7 +271,8 @@ export function createClinicApiClient() {
                 const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
                 if (expiresAt) response.grantExpiresAt = Number(expiresAt);
             }
-            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS)) {
+            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS
+                || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url)))) {
                 dictationChanges += 1;
             }
             if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {
@@ -293,6 +295,7 @@ export function createClinicApiClient() {
             body: body,
             idempotencyKey: key,
             ifMatch: opts.ifMatch,
+            liveClientId: opts.liveClientId,
         });
     }
 
@@ -300,6 +303,7 @@ export function createClinicApiClient() {
         request: request,
         command: command,
         switchContext: switchContext,
+        supportsLiveCapture: true,
         get dictationChanges() { return dictationChanges; },
     };
 }
