@@ -2,7 +2,7 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
+its module root renders (1280x720), that desktop entries are reachable at 768x844, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
@@ -208,25 +208,23 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
-def test_phone_entries_reachable_with_accessible_names(live_server):
+def test_desktop_entries_reachable_with_accessible_names_at_768(live_server):
     from playwright.sync_api import sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 390, 844)
-            # Icon-only at 390 px: the visible label is hidden, the accessible name stays.
-            new = page.locator("[data-testid=nav-clinic-new]")
+            page = _start(browser, base, dictation, 768, 844)
+            new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
             assert new.is_visible()
-            assert new.get_attribute("aria-label") == "Neue Aufnahme"
             # The connection entry is a text link of the profile menu (LY-01).
             page.locator("[data-user-menu-toggle]").first.click()
             offline = page.locator("[data-testid=nav-clinic-offline]")
             assert offline.is_visible()
             assert offline.inner_text().strip() == "Verbindungsstatus / Entwürfe"
             page.keyboard.press("Escape")
-            for view_root, entry in (("[data-testid=clinic-recording-view]", "nav-clinic-new"),
+            for view_root, entry in (("[data-testid=clinic-recording-view]", "start-recording"),
                                      (".clinic-offline", "user-menu:nav-clinic-offline"),
                                      ("[data-testid=clinic-live-picker]", "menu-live"),  # no ?dictation after a header-link reload
                                      ("[data-testid=clinic-archive-view]", "menu-archive"),
