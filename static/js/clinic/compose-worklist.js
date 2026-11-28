@@ -157,7 +157,7 @@ export const LIST_COLUMNS = Object.freeze([
     { key: 'source_kind', label: 'Quelle' },
     { key: 'duration_seconds', label: 'Dauer' },
     { key: 'created_at', label: 'Erstellt' },
-    { key: 'deadline_at', label: 'Frist' },
+    { key: 'deadline_at', label: 'Fällig bis' },
     { key: 'lease_holder', label: 'Übernommen von' },
     { key: 'assignee_user_id', label: 'Zugewiesen an' },
     { key: 'assigned_at', label: 'Zugewiesen' },
@@ -169,6 +169,43 @@ const SCOPED_METADATA_COLUMNS = [
     { key: 'notes', label: 'Anmerkung' },
     { key: 'recipient', label: 'Empfänger' },
 ];
+
+// LY-04 fixed columns derived from fields the worklist already returns for the role.
+const ACTOR_COLUMNS = Object.freeze([
+    { key: 'next_actor', label: 'Wartet auf' },
+    { key: 'assignee_name', label: 'Zuständig' },
+    { key: 'site', label: 'Standort' },
+    { key: 'deadline_at', label: 'Fällig bis' },
+]);
+const ACTOR_EMPTY = Object.freeze(['Nicht zugewiesen', 'Nicht angegeben']);
+
+const personName = (value) => (value && typeof value === 'object' ? value.display_name || '' : String(value ?? ''));
+
+/** Person in charge: the assigned typist, else the person who took the dictation over. */
+export function responsibleText(row) {
+    return personName(row.assignee) || personName(row.lease_holder) || 'Nicht zugewiesen';
+}
+
+/** Site shown only when the response carries one for this role. */
+export function siteText(row) {
+    const site = row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
+    return site ? String(site) : 'Nicht angegeben';
+}
+
+/** Who has to act next, from status, assignment, lease and pools of the row; userId marks the signed-in user. */
+export function nextActorText(row, userId = null) {
+    const bucket = statusBucket(row.status);
+    if (bucket === 'done') return 'Nichts mehr offen';
+    const author = personName(row.dictated_by);
+    const mine = userId != null && String(row.assignee?.id ?? row.assignee_user_id ?? '') === String(userId);
+    if (row.status === 'abzunehmen') return author ? 'Abnahme durch ' + author : 'Abnahme durch Diktierende';
+    const who = personName(row.assignee) || personName(row.lease_holder);
+    if (row.status === 'zu_korrigieren') return mine ? 'Du korrigierst' : who ? 'Korrektur durch ' + who : 'Korrektur offen';
+    if (mine) return 'Du bist dran';
+    if (who) return 'Schreibt: ' + who;
+    const pools = Array.isArray(row.staff_pools) ? row.staff_pools.map((p) => (p && (p.name || p.id)) || '').filter(Boolean) : [];
+    return pools.length ? 'Schreibdienst ' + pools.join(', ') : 'Noch nicht verteilt';
+}
 
 // Column key to the width class of the V8 worklist table (clinic-v8.css).
 const COL_CLASS = Object.freeze({
@@ -247,7 +284,7 @@ export const SORT_CHOICES = Object.freeze([
     { value: 'created_at:desc', label: 'Neueste zuerst' },
     { value: 'created_at:asc', label: 'Älteste zuerst' },
     { value: 'priority:asc', label: 'Priorität' },
-    { value: 'deadline_at:asc', label: 'Frist' },
+    { value: 'deadline_at:asc', label: 'Fälligkeit' },
     { value: 'duration_seconds:desc', label: 'Längste zuerst' },
 ]);
 
@@ -408,8 +445,11 @@ function entryCount(count) {
 }
 
 /** Cell text for one layout column. */
-export function cellText(row, key) {
+export function cellText(row, key, userId = null) {
     const value = row[key];
+    if (key === 'next_actor') return nextActorText(row, userId);
+    if (key === 'assignee_name') return responsibleText(row);
+    if (key === 'site') return siteText(row);
     if (DATE_COLUMNS.includes(key) && value !== null && value !== undefined && value !== '') return formatDateTime(value);
     if (key === 'status') return statusBadge(row).label;
     if (key === 'priority') return formatPriority(value);
@@ -520,7 +560,7 @@ export function createWorklistViewController(options) {
     });
     const cell = (row, key) => {
         const definition = layout.columnOf(key);
-        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key);
+        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key, user.id);
     };
 
     // --- loading ------------------------------------------------------------
@@ -611,6 +651,7 @@ export function createWorklistViewController(options) {
         layout.setSort(key || null, dir);
     }
     const sortNote = () => {
+        if (layout.state.layout.sort[0]?.[0] === 'deadline_at') return 'Sortiert nach Fälligkeit';
         const choice = SORT_CHOICES.find((c) => c.value === sortValue());
         if (choice) return choice.value ? TEXT.sortBy + ': ' + choice.label : TEXT.sortNone;
         const first = layout.state.layout.sort[0];
@@ -840,7 +881,11 @@ export function createWorklistViewController(options) {
     return {
         vue: V, view, panels, selectedId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
-        scopedMetadataColumns: SCOPED_METADATA_COLUMNS,
+        // The fixed due-date column steps aside when the layout already shows deadline_at.
+        get scopedMetadataColumns() {
+            const shown = columns().some((col) => col.key === 'deadline_at');
+            return [...SCOPED_METADATA_COLUMNS, ...ACTOR_COLUMNS.filter((col) => !(shown && col.key === 'deadline_at'))];
+        },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
         start, dispose, reload, onRefreshKey, assignmentDone, select, open, canOpen, listenOnly, onRowKey,
@@ -850,7 +895,7 @@ export function createWorklistViewController(options) {
         searchMetadata: (row) => searchMetadata(row, view.search),
         searchMarkStyle: surfaceStyle('warning', () => ({})),
         referenceLabel: (row) => 'Diktat ' + formatDictationReference(rowKey(row)),
-        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && cell(row, key) === '–',
+        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && (cell(row, key) === '–' || ACTOR_EMPTY.includes(cell(row, key))),
         xmlCellLabel: (row, col) => layout.columnOf(col.key)?.type && cell(row, col.key) === ''
             ? `${col.label}: keine Angabe` : null,
         priorityTone: priorityToneOf,
@@ -1057,6 +1102,7 @@ export const WorklistView = {
       </WorklistFiltersPanel>
       <div v-if="c.chipRows.value.length" class="listhead">
         <strong data-testid="list-count">{{ c.shownRows().length }} von {{ c.counts.value.all }} auf dieser Seite ({{ c.worklist.totals.value.formattedTotalDuration }})</strong>
+        <span class="cl-sort-note" data-testid="sort-note">{{ c.sortNote() }}</span>
         <span>{{ c.text.hintSelect }}</span>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
