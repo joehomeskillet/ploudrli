@@ -37,7 +37,6 @@ from src.services.transcription.base import (
 )
 from src.services.transcription.exceptions import TranscriptionError, ConfigurationError
 from src.services.transcription.local_only import is_local_base_url
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.asr_profiles import effective_hotwords as get_hotwords_for_user
 from src.clinic.live_asr_transport import iter_speaches_events
 
@@ -163,7 +162,7 @@ class LiveAsrResult:
 
 
 class LiveAsrAdapter(BaseTranscriptionConnector):
-    """Connector for local Speaches realtime transcription in clinic mode.
+    """Connector for local Speaches realtime transcription.
 
     Implements a pull-based interface to a push/streaming realtime endpoint.
     Returns partial and final recognition events as TranscriptionResponse objects.
@@ -184,7 +183,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
     )
 
     def __init__(self, config: Dict[str, Any]):
-        self._base_url = config.get('base_url', '').rstrip('/')
+        self._base_url = (config.get('base_url') or '').strip().rstrip('/')
         self._api_key = config.get('api_key', '')
         self._model = config.get('model', 'tts')
         self._timeout = config.get('timeout', DEFAULT_LIVE_TIMEOUT)
@@ -194,11 +193,9 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         super().__init__(config)
 
     def _validate_config(self) -> None:
-        if not clinic_mode_enabled():
-            raise ConfigurationError("Live ASR adapter requires clinic mode")
         if not self._base_url or not is_local_base_url(self._base_url):
             raise ConfigurationError(
-                f"CLINIC_LIVE_ASR_BASE_URL must be a local/private URL (got {self._base_url!r})"
+                "CLINIC_LIVE_ASR_BASE_URL must be a local/private URL"
             )
         if not validate_live_asr_url(self._base_url):
             raise ConfigurationError(
@@ -212,7 +209,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
     def health_check(self) -> bool:
         """Check if the live ASR endpoint is reachable and configured."""
         try:
-            with httpx.Client(timeout=5.0) as client:
+            with httpx.Client(timeout=5.0, trust_env=False, follow_redirects=False) as client:
                 resp = client.get(f"{self._base_url}/health")
                 if resp.status_code < 500:
                     return True
@@ -381,7 +378,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         if self._api_key:
             headers['Authorization'] = f'Bearer {self._api_key}'
 
-        with httpx.Client(timeout=self._timeout) as client:
+        with httpx.Client(timeout=self._timeout, trust_env=False, follow_redirects=False) as client:
             response = client.post(url, files=files, data=data, headers=headers)
             response.raise_for_status()
             return response.json()
@@ -473,17 +470,16 @@ def get_live_asr_config() -> Dict[str, Any]:
 
 def live_asr_available() -> bool:
     """Check if live ASR is configured and available."""
-    if not clinic_mode_enabled():
-        return False
     if not os.environ.get(LIVE_ASR_URL_ENV, '').strip():
         return False
     config = get_live_asr_config()
     if not config:
         return False
-    if not is_local_base_url(config.get('base_url', '')):
-        logger.warning(f"Live ASR base_url is not local: {config.get('base_url')}")
+    try:
+        adapter = LiveAsrAdapter(config)
+    except ConfigurationError as exc:
+        logger.warning("Live ASR unavailable: %s", exc)
         return False
-    adapter = LiveAsrAdapter(config)
     return adapter.health_check()
 
 
@@ -492,7 +488,7 @@ def get_capability_status() -> Dict[str, str]:
     if not live_asr_available():
         return {
             'live_asr': 'CAPABILITY_UNAVAILABLE',
-            'reason': 'Not configured or not in clinic mode',
+            'reason': 'Not configured',
         }
     return {
         'live_asr': 'AVAILABLE',

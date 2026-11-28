@@ -33,7 +33,7 @@ function setup() {
 describe('microphone changes during a take', () => {
     it('keeps the current microphone and recording on cancel', async () => {
         const { controller, microphone, recorder } = setup();
-        await controller.start();
+        await controller.start('bericht');
         controller.chooseMicrophone('headset');
         expect(controller.model().pendingMicrophone).toBe('headset');
         expect(microphone.deviceId).toBe('desk');
@@ -46,7 +46,7 @@ describe('microphone changes during a take', () => {
 
     it('changes selection only after the new source is capturing and preserves pause', async () => {
         const { controller, microphone, recorder } = setup();
-        await controller.start();
+        await controller.start('bericht');
         controller.pause();
         controller.chooseMicrophone('headset');
         let finish;
@@ -67,7 +67,7 @@ describe('microphone changes during a take', () => {
 
     it('ignores a microphone open that finishes after stop', async () => {
         const { controller, microphone } = setup();
-        await controller.start();
+        await controller.start('bericht');
         controller.chooseMicrophone('headset');
         let finish;
         microphone.switchInput.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -81,7 +81,7 @@ describe('microphone changes during a take', () => {
 
     it('keeps the original source when the new device cannot open', async () => {
         const { controller, microphone } = setup();
-        await controller.start();
+        await controller.start('bericht');
         controller.chooseMicrophone('headset');
         microphone.switchInput.mockRejectedValueOnce(new DOMException('Unplugged', 'NotFoundError'));
         expect((await controller.confirmMicrophone()).ok).toBe(false);
