@@ -325,7 +325,7 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             view = page.get_by_test_id('clinic-correction-view')
             waiting = view.locator('.asr-wait-status').get_by_role('status')
             manual = view.get_by_role('button', name='Manuell schreiben', exact=True)
-            picker = view.get_by_role('button', name='Vorlage oder Datei einfügen', exact=True)
+            picker = view.get_by_role('button', name='Vorlage einfügen', exact=True)
             text = view.get_by_test_id('text')
             expect(waiting).to_have_text('Spracherkennung läuft …')
             expect(manual).to_have_count(0)

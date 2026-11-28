@@ -97,13 +97,18 @@ function scopeKey(row) {
     return row.scope + '|' + (row.scopeId == null ? '' : row.scopeId) + '|' + row.name;
 }
 
+function templateItemPath(id, scopeQuery, action = '') {
+    return TEMPLATES + '/' + encodeURIComponent(id) + action + scopeQuery;
+}
+
 /**
- * @param {{client?: object, reactive?: Function}} [options]
+ * @param {{client?: object, reactive?: Function, listQuery?: string}} [options]
  */
 export function createTemplatesManager(options) {
     const client = (options && options.client) || createClinicApiClient();
     const wrap = (options && options.reactive) || ((value) => value);
-    const scope = options?.dictationId == null ? '' : '?dictation_id=' + encodeURIComponent(options.dictationId);
+    const scopeQuery = options?.listQuery || '';
+    const caseScoped = new URLSearchParams(scopeQuery).has('dictation_id');
     const state = wrap({
         loaded: false,
         items: [], // every known version: { id, name, scope, scopeId, version, mimeType, sha256, marker }
@@ -173,13 +178,13 @@ export function createTemplatesManager(options) {
     async function load() {
         const request = ++listRequest;
         setStatus('processing');
-        if (scope) {
+        if (caseScoped) {
             state.items = [];
             state.selectedId = null;
             state.loaded = false;
         }
-        const row = await client.request(TEMPLATES + scope);
-        if (scope && request !== listRequest) return refuse('cancelled');
+        const row = await client.request(TEMPLATES + scopeQuery);
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         if (row.outcome !== 'ok') return failure(row, 'permission');
         const rows = (row.data && row.data.items) || [];
         for (const item of state.items) if (!rows.some((next) => next.id === item.id)) item.active = false;
@@ -199,10 +204,15 @@ export function createTemplatesManager(options) {
 
     /** List summaries omit scope IDs and markers; the editor needs full metadata. */
     async function refresh() {
-        const loaded = await load();
+        const loading = load();
+        const request = listRequest;
+        const loaded = await loading;
         if (!loaded.ok) return loaded;
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         setStatus('processing');
-        const details = await Promise.all(state.items.filter((row) => row.active).map((row) => client.request(TEMPLATES + '/' + encodeURIComponent(row.id) + scope)));
+        const details = await Promise.all(state.items.filter((row) => row.active)
+            .map((row) => client.request(templateItemPath(row.id, scopeQuery))));
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         const failed = details.find((row) => row.outcome !== 'ok');
         if (failed) return failure(failed, 'permission');
         merge(details.map((row) => row.data));
@@ -215,7 +225,7 @@ export function createTemplatesManager(options) {
         const item = find(id);
         if (!item || !item.active) return refuse('unknown_template');
         setStatus('processing');
-        const row = await client.request(TEMPLATES + '/' + encodeURIComponent(id), { method: 'DELETE' });
+        const row = await client.request(templateItemPath(id, scopeQuery), { method: 'DELETE' });
         if (row.outcome !== 'ok') return failure(row, 'permission');
         item.active = false;
         setStatus('success');
@@ -304,7 +314,7 @@ export function createTemplatesManager(options) {
         const target = { scope: scope };
         if (scopeId != null) target.scope_id = scopeId;
         setStatus('processing');
-        const res = await client.request(TEMPLATES + '/' + encodeURIComponent(id) + '/assign', { method: 'POST', body: { scope: target } });
+        const res = await client.request(templateItemPath(id, scopeQuery, '/assign'), { method: 'POST', body: { scope: target } });
         if (res.outcome !== 'ok') return failure(res, 'scope_error');
         const data = res.data || {};
         merge([Object.assign({}, data, { scope_id: scopeId == null ? null : scopeId, insertion_mark: row.marker })]);
@@ -407,7 +417,7 @@ export function templatesComponent(vue, options) {
             reload();
             return { manager, form, selected, reload, upload, assign, preview, reasons: REASONS,
                 onKey: (event) => { if (manager.onKey(event).ok) event.preventDefault(); },
-                contentUrl: (id) => '/api/clinic/v1/templates/' + encodeURIComponent(id) + '/content',
+                contentUrl: (id) => '/api/clinic/v1' + templateItemPath(id, options?.listQuery || '', '/content'),
                 deactivate: () => run(() => manager.deactivate(manager.state.selectedId), 'Vorlage deaktiviert.') };
         },
         template: `

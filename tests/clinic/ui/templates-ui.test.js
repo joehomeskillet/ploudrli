@@ -226,6 +226,47 @@ describe('templates ui', () => {
         expect(manager.state.items[0].marker).toBe(null);
     });
 
+    it('carries the management scope from the list to template actions', async () => {
+        const query = '?scope=management';
+        const template = { ...ITEMS[0], id: 'pool-template', scope: 'pool' };
+        const client = fakeClient({ request: vi.fn(async (path, options) => {
+            if (path === '/templates' + query) return ok({ items: [template] });
+            if (!path.endsWith(query)) return { outcome: 'not_found', status: 404 };
+            if (options?.method === 'POST') return ok({ ...template, id: 'assigned', scope: 'user' }, 201);
+            if (options?.method === 'DELETE') return ok({ ok: true });
+            return ok({ ...template, scope_id: '5', is_active: true });
+        }) });
+        const manager = createTemplatesManager({ client, listQuery: query });
+        expect((await manager.refresh()).ok).toBe(true);
+        expect(manager.state.items[0].scopeId).toBe('5');
+        expect((await manager.assign(template.id, 'user')).ok).toBe(true);
+        expect((await manager.deactivate(template.id)).ok).toBe(true);
+        const view = templatesComponent({ reactive: (value) => value }, { client, listQuery: query }).setup();
+        expect(view.contentUrl(template.id)).toBe('/api/clinic/v1/templates/pool-template/content' + query);
+    });
+
+    it('does not restore case templates from a superseded detail response', async () => {
+        const query = '?dictation_id=case';
+        let finishDetail;
+        let startDetail;
+        const detailStarted = new Promise((resolve) => { startDetail = resolve; });
+        const client = fakeClient({ request: vi.fn()
+            .mockResolvedValueOnce(ok({ items: [ITEMS[0]] }))
+            .mockImplementationOnce(() => new Promise((resolve) => {
+                finishDetail = resolve;
+                startDetail();
+            }))
+            .mockResolvedValueOnce({ outcome: 'permission', status: 403 }) });
+        const manager = createTemplatesManager({ client, listQuery: query });
+        const refresh = manager.refresh();
+        await detailStarted;
+        expect(client.request).toHaveBeenLastCalledWith('/templates/t1' + query);
+        expect(await manager.load()).toMatchObject({ ok: false, code: 'permission' });
+        finishDetail(ok(ITEMS[0]));
+        expect(await refresh).toMatchObject({ ok: false, code: 'cancelled' });
+        expect(manager.state.items).toEqual([]);
+    });
+
     it('matches the server system scope when saving another version', async () => {
         const { client, manager } = await loaded();
         manager.state.items[2].scopeId = '__system__';

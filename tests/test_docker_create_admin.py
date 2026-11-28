@@ -25,7 +25,7 @@ def _run(email):
             "SECRET_KEY": "admin-test",
             "TEXT_MODEL_API_KEY": "test-key",
             "TRANSCRIPTION_API_KEY": "test-key",
-            "TRANSCRIPTION_BASE_URL": "https://api.openai.com/v1",
+            "TRANSCRIPTION_BASE_URL": "http://127.0.0.1:9/v1",
             "DISABLE_VOICE_EMBEDDING_CHECK": "true",
             "ENABLE_AUTO_PROCESSING": "false",
             "ADMIN_USERNAME": "admin",

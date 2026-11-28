@@ -6,11 +6,13 @@ This blueprint provides a comprehensive REST API for:
 - Automation tools (n8n, Zapier, etc.)
 - Third-party integrations
 
-All endpoints require token authentication via:
+Most endpoints accept token authentication via:
 - Authorization: Bearer <token>
 - X-API-Token: <token>
 - API-Token: <token>
 - ?token=<token> query parameter (deprecated; GET and HEAD only, #500)
+
+The recording change feed requires a browser session.
 """
 
 import os
@@ -23,9 +25,9 @@ from functools import wraps
 from src.utils.dates import to_utc_naive
 from typing import Optional
 
-from flask import Blueprint, jsonify, request, current_app, send_file, redirect
+from flask import Blueprint, jsonify, request, current_app, send_file, redirect, session
 from flask_login import login_required, current_user
-from src.utils.token_auth import public_route, require_scope, token_rate_key
+from src.utils.token_auth import public_route, require_scope, session_only_route, token_rate_key
 from src.services import audit
 from src.utils.speaker_labels import clean_participants, is_generic_speaker_label, real_speaker_names
 from sqlalchemy import func, extract, or_, and_
@@ -127,7 +129,7 @@ OPENAPI_SPEC = {
     "openapi": "3.0.3",
     "info": {
         "title": "Speakr API",
-        "description": "REST API for Speakr - Audio transcription and note-taking application.\n\n## Authentication\nMost endpoints require token authentication via one of:\n- `Authorization: Bearer <token>`\n- `X-API-Token: <token>`\n- `API-Token: <token>`\n- `?token=<token>` query parameter (deprecated, GET only)\n\nA header is the preferred way to send a token. A token in `?token=` is accepted only on GET requests; any other method that carries the token only in the query string gets `401` with the code `query_token_read_only`, and every response to a request that uses `?token=` carries the header `Deprecation: true`.\n\nThe ASR Voice Recorder integration is the one exception: its required multipart `secret` field contains the personal Speakr API token because that client cannot set custom authorization headers. Generate tokens in Settings > API Tokens.",
+        "description": "REST API for Speakr - Audio transcription and note-taking application.\n\n## Authentication\nMost endpoints require token authentication via one of:\n- `Authorization: Bearer <token>`\n- `X-API-Token: <token>`\n- `API-Token: <token>`\n- `?token=<token>` query parameter (deprecated, GET only)\n\nA header is the preferred way to send a token. A token in `?token=` is accepted only on GET requests; any other method that carries the token only in the query string gets `401` with the code `query_token_read_only`, and every response to a request that uses `?token=` carries the header `Deprecation: true`.\n\nThe recording change feed requires a signed-in browser session. The ASR Voice Recorder integration uses its required multipart `secret` field for the personal Speakr API token because that client cannot set custom authorization headers. Generate tokens in Settings > API Tokens.",
         "version": "1.0.0"
     },
     "servers": [{"url": "/api/v1", "description": "API v1"}],
@@ -144,6 +146,7 @@ OPENAPI_SPEC = {
                                           "without them gets 403 insufficient_scope. Scoped tokens work only in a "
                                           "header."},
             "apiKeyHeader": {"type": "apiKey", "in": "header", "name": "X-API-Token"},
+            "sessionCookie": {"type": "apiKey", "in": "cookie", "name": "session"},
             "apiKeyQuery": {"type": "apiKey", "in": "query", "name": "token", "x-deprecated": True,
                             "description": "Deprecated. Accepted only on GET (and HEAD) requests; any other method "
                                            "that carries the token only here gets 401 query_token_read_only. "
@@ -351,7 +354,8 @@ OPENAPI_SPEC = {
             "get": {
                 "tags": ["Recordings"],
                 "summary": "Changes to your recordings since a cursor",
-                "description": "Each create, edit and delete once, in latest state. Store next_cursor after every answer. 410 cursor_expired: start again without a cursor.",
+                "description": "Requires a browser session. Each create, edit and delete once, in latest state. Store next_cursor after every answer. 410 cursor_expired: start again without a cursor.",
+                "security": [{"sessionCookie": []}],
                 "parameters": [
                     {"name": "cursor", "in": "query", "schema": {"type": "string"}},
                     {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 100, "minimum": 1, "maximum": 500}}
@@ -369,6 +373,7 @@ OPENAPI_SPEC = {
                             "next_cursor": {"type": "string"},
                             "has_more": {"type": "boolean"}}}}}},
                     "400": {"description": "invalid_parameter"},
+                    "401": {"description": "authentication_required"},
                     "410": {"description": "cursor_expired"}
                 }
             }
@@ -691,8 +696,8 @@ _HEADER_SECURITY = [{"bearerAuth": []}, {"apiKeyHeader": []}]
 
 
 def _openapi_with_scopes():
-    """OPENAPI_SPEC with x-required-scopes on every operation, read from the
-    routes' require_scope marks so the document cannot drift from the code.
+    """OPENAPI_SPEC with x-required-scopes read from the routes' require_scope
+    marks so the document cannot drift from the code.
 
     Every operation also gets an operationId (#443), which tools that turn
     an OpenAPI document into LLM tools (Open WebUI, for one) require. It is
@@ -701,8 +706,8 @@ def _openapi_with_scopes():
     function is renamed."""
     import copy
     import re
-    from flask import current_app
     spec = copy.deepcopy(OPENAPI_SPEC)
+    spec['components']['securitySchemes']['sessionCookie']['name'] = current_app.config['SESSION_COOKIE_NAME']
     norm = lambda path: re.sub(r'<[^>]+>|\{[^}]+\}', '{}', path)
     by_route = {}
     view_names = {}
@@ -769,7 +774,6 @@ def get_openapi_spec():
 
     Fetched with a scoped token, the document lists only the operations that
     token may call. Full tokens and browser sessions get every operation."""
-    from flask import session
     from src.utils.token_auth import current_api_token
     spec = _openapi_with_scopes()
     api_token = None if session.get('_user_id') else current_api_token()
@@ -1764,16 +1768,19 @@ def delete_external_ref(recording_id, ref_id):
 
 
 @api_v1_bp.route('/recordings/changes', methods=['GET'])
-@require_scope('read')
-@login_required
+@session_only_route
 def list_recording_changes():
-    """Changes to the user's recordings since a cursor (mailr spec G2).
+    """Changes to the browser session user's recordings since a cursor.
 
     Query params:
         cursor: from a previous answer; absent starts a full pass (every live
                 recording, no tombstones)
         limit: 1 to 500 (default 100)
     """
+    if not (current_user.is_authenticated and current_user.is_active
+            and session.get('_user_id') == current_user.get_id()):
+        return current_app.login_manager.unauthorized()
+
     from src.services.recording_changes import (CursorError, cursor_expired, decode_cursor,
                                                 iso_z, read_changes)
     cursor = request.args.get('cursor') or None
