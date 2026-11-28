@@ -66,7 +66,9 @@ const enter = (extra = {}) => ({ key: 'Enter', preventDefault: vi.fn(), ...extra
 describe('worklist open event', () => {
     it('declares the open emit and a German, labelled open button in the detail panel', () => {
         expect(WorklistView.emits).toEqual(['open']);
-        expect(WorklistView.template).toContain('@dblclick="c.open(item.row)"');
+        expect(WorklistView.template).toContain('@click="c.open(item.row)"');
+        expect(WorklistView.template).toContain('@click.stop="c.open(item.row)"');
+        expect(WorklistView.template).not.toContain('@dblclick');
         expect(WorklistView.template).toMatch(/data-testid="open-dictation"[^>]*:disabled="!c\.canOpen\.value"[^>]*@click="c\.open\(\)"/);
         expect(WorklistView.template).toContain('c.text.open');
         expect(createWorklistViewController({
@@ -80,28 +82,25 @@ describe('worklist open event', () => {
         const ev = enter();
         c.onRowKey(ev, c.worklist.rows.value[1]);
         expect(ev.preventDefault).toHaveBeenCalled();
-        expect(c.selectedId.value).toBe('2');
+        expect(c.selectedId.value).toBeNull();
         expect(onOpen).toHaveBeenCalledTimes(1);
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '2', mode: 'player' });
         c.dispose();
     });
 
-    it('double-click (open on a row) selects and opens it', async () => {
+    it('one activation opens a row without selecting it for preview', async () => {
         const { c, onOpen } = await started([row('1', { status: 'korrektur' })], 'staff');
         expect(c.open(c.worklist.rows.value[0])).toBe(true);
-        expect(c.selectedId.value).toBe('1');
+        expect(c.selectedId.value).toBeNull();
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction' });
         c.dispose();
     });
 
-    it('opens the first row clicked if the preview shifts rows under the pointer', async () => {
+    it('opens the activated row independently of the selected preview', async () => {
         const { c, onOpen } = await started([row('1'), row('2')], 'typist');
-        const target = (id) => ({ closest: () => ({ dataset: { id } }) });
-        c.rememberFirstClick({ detail: 1, target: target('1') });
-        c.rememberFirstClick({ detail: 2, target: target('2') });
-        const stopPropagation = vi.fn();
-        c.keepDoubleClickOnRow({ target: target('2'), stopPropagation });
-        expect(stopPropagation).toHaveBeenCalledOnce();
+        c.select(c.worklist.rows.value[1]);
+        expect(c.open({ dictation_id: '1' })).toBe(true);
+        expect(c.selectedId.value).toBe('2');
         expect(onOpen).toHaveBeenCalledOnce();
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player' });
         c.dispose();
@@ -128,7 +127,7 @@ describe('worklist open event', () => {
         author.c.open(author.c.worklist.rows.value[0]);
         author.c.open(author.c.worklist.rows.value[1]);
         expect(author.onOpen.mock.calls.map((x) => x[0])).toEqual([
-            { dictationId: '1', mode: 'author_case' },
+            { dictationId: '1', mode: 'author_case', author_user_id: 7 },
             { dictationId: '2', mode: 'custom_mode' },
         ]);
         author.c.dispose();
@@ -153,7 +152,7 @@ describe('worklist open event', () => {
         c.onRowKey({ key: ' ', preventDefault: vi.fn() }, rows[1]);
         c.onRowKey({ key: 'Escape', preventDefault: vi.fn() }, rows[1]);
         expect(onOpen).not.toHaveBeenCalled();
-        expect(WorklistView.template).toContain('@click="c.select(item.row)"');
+        expect(WorklistView.template).toContain('@click.stop="c.select(item.row)"');
         c.dispose();
     });
 
@@ -165,16 +164,30 @@ describe('worklist open event', () => {
         c.dispose();
     });
 
-    it('does not emit and disables the button while the lease is foreign or lost', async () => {
+    it('disables preview opening while its lease is foreign or lost, and rechecks direct activation', async () => {
         const { c, onOpen } = await started([row('1')], 'typist');
         c.select(c.worklist.rows.value[0]);
         for (const status of ['foreign', 'lost']) {
             c.leaseState.value = { ...c.leaseState.value, status };
             expect(c.canOpen.value).toBe(false);
             expect(c.open()).toBe(false);
+            expect(onOpen).not.toHaveBeenCalled();
             c.onRowKey(enter(), c.worklist.rows.value[0]);
+            expect(onOpen).toHaveBeenCalledOnce();
+            expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player' });
+            onOpen.mockClear();
         }
         expect(onOpen).not.toHaveBeenCalled();
+        c.dispose();
+    });
+
+    it('does not fall back to the preview when the activated row is missing or denied', async () => {
+        const { c, onOpen } = await started([row('1'), row('2', { open_mode: 'denied' })], 'typist');
+        c.select(c.worklist.rows.value[0]);
+        expect(c.open({ dictation_id: 'missing' })).toBe(false);
+        expect(c.open({ dictation_id: '2' })).toBe(false);
+        expect(onOpen).not.toHaveBeenCalled();
+        expect(c.selectedId.value).toBe('1');
         c.dispose();
     });
 

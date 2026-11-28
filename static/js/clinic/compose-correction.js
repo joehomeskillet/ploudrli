@@ -67,8 +67,7 @@ function downloadSession(blob, format) {
 
 /**
  * Where a list open event lands.
- * An own author case opened from the worklist goes to the case details.
- * The Aufnahmen row control keeps the editor: that click is not the worklist double-click.
+ * Own author cases open in the existing editor from either list.
  * A permitted typist reaches the player for audio still to write, and the correction editor
  * for a recognised case or a document. A denied row stays closed (null).
  */
@@ -86,7 +85,7 @@ export function resolveClinicOpenTarget(payload, context) {
     const hasAuthor = authorId != null && user.id != null && String(user.id) !== '';
     const isAuthor = hasAuthor && String(authorId) === String(user.id);
     if (mode === 'author_case' && !isAuthor && (hasAuthor || role === 'typist' || role === 'staff')) return null;
-    if (mode === 'author_case' && ctx.view !== 'clinic-recordings') {
+    if (mode === 'author_case' && ctx.view !== 'clinic-recordings' && ctx.view !== 'clinic-worklist') {
         return { surface: 'details', dictationId: id, openMode: null };
     }
     return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
@@ -1250,6 +1249,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .document-passage{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;color:var(--v8-text);border-color:var(--line)}
 .v8-ui .editor-page .alignment-panel .panel-header{flex-wrap:wrap}
 .v8-ui .editor-page .alignment-panel .panel-header>button{white-space:nowrap}
+.v8-ui #ccv-title:focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
 .v8-ui .editor-page .review-hits button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 .v8-ui .editor-page .review-hits button[aria-disabled=true]{cursor:default}
 .v8-ui .editor-page .editor-status{flex-wrap:wrap}

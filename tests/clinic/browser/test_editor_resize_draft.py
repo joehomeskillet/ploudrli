@@ -65,12 +65,13 @@ def app_base(tmp_path_factory):
         yield base
 
 
-def _open_editor(page, editable=True, expected_text=None):
-    row = page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link")
+def _open_editor(page, editable=True, expected_text=None, worklist=False):
+    row = (page.get_by_test_id("clinic-worklist-view").locator("[data-row]") if worklist
+           else page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link"))
     expect(row).to_have_count(1)
     dictation = row.get_attribute("data-id")
     assert dictation
-    row.click()
+    (row.get_by_test_id("open-row-title") if worklist else row).click()
     text = page.get_by_test_id("text")
     if expected_text is None:
         expect(text).not_to_have_value("")
@@ -101,10 +102,10 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
     with browser.new_context(storage_state=role_states["author"], viewport=viewport) as context:
         context.add_init_script(POINTER)
         page = context.new_page()
-        support._open_shell_view(page, app_base, "#/aufnahmen")
+        support._open_shell_view(page, app_base, "#/arbeitsliste")
         expect(page.get_by_role("heading", name=HINT)).to_be_visible()
         page.set_viewport_size({**viewport, "width": 768})
-        dictation = _open_editor(page, expected_text=BASE_TEXT)
+        dictation = _open_editor(page, expected_text=BASE_TEXT, worklist=True)
         text = page.get_by_test_id("text")
 
         finish = page.get_by_role("button", name="Fertigstellen", exact=True)
@@ -138,7 +139,7 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.evaluate("setCoarsePointer(true)")
         _expect_suspended(page)
         page.evaluate("history.back()")
-        expect(page).to_have_url(f"{app_base}/#/aufnahmen")
+        expect(page).to_have_url(f"{app_base}/#/arbeitsliste")
         expect(text).to_be_hidden()
         page.evaluate("history.forward()")
         expect(page).to_have_url(f"{app_base}/#/diktat")
@@ -174,11 +175,11 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.set_viewport_size({**viewport, "width": 768})
         expect(review).to_be_visible()
         page.get_by_test_id("session-review-close").click()
-        expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
+        expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
         expect(text).to_have_count(0)
         assert [body["text"] for body in writes] == [DRAFT, DRAFT]
 
-        _open_editor(page, expected_text=DRAFT)
+        _open_editor(page, expected_text=DRAFT, worklist=True)
         text.fill("Dieser Entwurf bleibt in dieser Sitzung.")
         page.set_viewport_size(viewport)
         page.get_by_role("link", name="Zur Aufnahme").click()
