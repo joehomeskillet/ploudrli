@@ -1,16 +1,14 @@
 """Synthetic evidence for PAR-EXP-009 (BT-EXP-009 slice). WG-EXP-009 stays open."""
 
-import email
 import hashlib
-from email import policy
 
 import pytest
 
 from src.app import app, db
+from src.clinic import original_audio_output
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal
 from src.clinic.original_audio_output import (
-    CHANNEL_AUDIO, FORMAT_EML, FORMAT_ORIGINAL, MAX_EML_AUDIO_BYTES, AudioOutputRefused,
-    build_eml_artifact, export_allowed, export_original_audio,
+    CHANNEL_AUDIO, FORMAT_ORIGINAL, AudioOutputRefused, export_allowed, export_original_audio,
 )
 from src.clinic.output_attempts import (
     OutputAttemptError, begin_output, bind_output_source, freeze_output_attempts, record_output_result,
@@ -85,8 +83,6 @@ def test_refusals(case):
         export_original_audio(claimed, source, original, lambda key: AUDIO + b"x", **kw())
     with pytest.raises(AudioOutputRefused, match="invalid audio extension"):
         export_original_audio(claimed, source, original, read, **kw(extension="../x"))
-    with pytest.raises(AudioOutputRefused, match="frozen original-audio"):
-        export_original_audio(claim(case, FORMAT_EML), source, original, read, **kw())
     pending, = freeze_output_attempts(case[0], source, source, actor_user_id=case[1], request_id="p",
                                       allowed=True, mode="working_copy",
                                       targets={(CHANNEL_AUDIO, "download"): {"format": FORMAT_ORIGINAL}})
@@ -107,22 +103,14 @@ def test_stale_version_refused(case):
         export_original_audio(claimed, source, other, lambda key: AUDIO, **kw())
 
 
-def test_eml_bounded_without_recipients(case):
+def test_eml_output_is_unsupported(case):
     original, source = case[5], case[6]
-    claimed = claim(case, FORMAT_EML)
-    read = lambda key: AUDIO  # noqa: E731
-    with pytest.raises(AudioOutputRefused, match="not allowed by policy"):
-        build_eml_artifact(claimed, source, original, read, eml_policy_allows=False, **kw())
-    with pytest.raises(AudioOutputRefused, match="may not download"):
-        build_eml_artifact(claimed, source, original, read, eml_policy_allows=True, **kw(profile="byod_internal"))
-    art = build_eml_artifact(claimed, source, original, read, eml_policy_allows=True, **kw())
-    msg = email.message_from_bytes(art.data, policy=policy.SMTP)
-    assert art.mimetype == "message/rfc822" and art.filename.endswith(".eml")
-    assert all(msg[h] is None for h in ("To", "Cc", "Bcc", "From"))
-    assert msg["X-Audio-SHA256"].strip() == original.content_hash
-    attachment, = list(msg.iter_attachments())
-    assert attachment.get_content() == AUDIO
-    original.size_bytes = MAX_EML_AUDIO_BYTES + 1
-    with pytest.raises(AudioOutputRefused, match="size bound"):
-        build_eml_artifact(claimed, source, original, read, eml_policy_allows=True, **kw())
+    claimed = claim(case, "eml")
+
+    def read(_key):
+        pytest.fail("unsupported format must not read the original")
+
+    with pytest.raises(AudioOutputRefused, match="frozen original-audio"):
+        export_original_audio(claimed, source, original, read, **kw())
     assert issubclass(AudioOutputRefused, OutputAttemptError)
+    assert not hasattr(original_audio_output, "build_eml_artifact")

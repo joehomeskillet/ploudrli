@@ -1055,7 +1055,7 @@ def ingest(
         recorded_in_app = (str(form.get('from_recorder', '')).lower() == 'true'
                            and current_api_token() is None)
         take_id = None
-        if not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE and clinic_mode:
+        if clinic_mode and not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE:
             take_id = web_ingest.take_id_from(form)
         if not recorded_in_app:
             try:
@@ -1433,24 +1433,28 @@ def ingest(
             if not file_hash:
                 raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
             web_ingest.lock_take(owner.id, take_id)
-            existing = web_ingest.find_take(owner.id, take_id)
+            existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
             if existing is not None:
                 _discard_staging(filepath)
-                receipt = web_ingest.take_receipt(existing, take_id, file_hash=file_hash, requested_type=requested_type)
-                return jsonify(receipt), 200
+                return jsonify(web_ingest.take_receipt(
+                    existing, take_id, file_hash=file_hash, requested_type=requested_type)), 200
 
-        recognize_take = take_id is not None and web_ingest.speech_recognition_requested(
-            form, requested_type or recording_type.REPORT)
+        recognize_take = False
 
         def finalize_take(recording):
-            dictation = web_ingest.register_upload(owner=owner, recording=recording, storage=storage, form=form,
-                                                   now=now, meeting_date=meeting_date, processing_source=processing_source,
-                                                   requested_type=requested_type, take_id=take_id)
+            nonlocal recognize_take
+            registered = web_ingest.register_upload(
+                owner=owner, recording=recording, storage=storage, form=form, now=now,
+                meeting_date=meeting_date, processing_source=processing_source,
+                requested_type=requested_type, take_id=take_id)
+            stored_type = registered.recording_type
+            recognize_take = web_ingest.speech_recognition_requested(form, stored_type)
             if recognize_take:
-                resolved_params.update(recording_type.transcription_params(dictation.recording_type))
+                resolved_params.update(recording_type.transcription_params(stored_type))
                 web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
                                       extracted_audio_limit_mb=extracted_audio_limit_mb)
 
+        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
         stored = store_recording(
             owner=owner,
             storage=storage,
@@ -1466,7 +1470,7 @@ def ingest(
             notes=notes,
             selected_folder=selected_folder,
             selected_tags=selected_tags,
-            processing_source=processing_source,
+            processing_source=recording_type.PRIVATE_WEB_SOURCE if private_upload else processing_source,
             file_hash=file_hash,
             prompt_variables=prompt_variables,
             effective_audio_only=effective_audio_only,

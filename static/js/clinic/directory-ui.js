@@ -113,6 +113,7 @@ export function createDirectoryReview(options) {
         message: '',
         success: '',
         capability: null,
+        poolOptions: [],
     });
 
     function setStatus(status) {
@@ -141,8 +142,12 @@ export function createDirectoryReview(options) {
         if (cap.outcome === 'ok') state.capability = cap.data;
         const row = await client.request(BASE + '/preview', { method: 'POST', body: { managed_pools: state.managedPools } });
         // A failed reload leaves no usable preview.
-        if (row.outcome !== 'ok') return fail(row);
+        if (row.outcome !== 'ok') {
+            state.poolOptions = [];
+            return fail(row);
+        }
         state.preview = row.data;
+        state.poolOptions = row.data.pool_options || [];
         state.stale = false;
         state.message = '';
         state.selected = {};
@@ -274,6 +279,7 @@ export function createDirectoryReview(options) {
         state.message = '';
         state.success = '';
         state.capability = null;
+        state.poolOptions = [];
         state.status = 'normal';
         client.switchContext({ accountId: null, dictationId: null });
     }
@@ -310,7 +316,7 @@ export const DirectoryReview = {
             ctrl.state.message = REASONS.permission;
         }
         const hasChanges = () => Object.values(ctrl.groups()).some((list) => list.length > 0);
-        const poolOptions = () => ctrl.state.capability?.pool_options || [];
+        const poolOptions = () => ctrl.state.poolOptions;
         const poolChosen = (option) => ctrl.state.managedPools.some((p) => p.kind === option.kind && p.id === option.id);
         const poolKind = (kind) => GROUP_KIND[kind];
         function membershipText(m) {
