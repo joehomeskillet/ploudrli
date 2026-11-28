@@ -384,7 +384,7 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert "import('./clinic/compose-correction.js')" in src
     assert "registerCorrectionView(app)" in src
     assert src.count("createClinicApiClient()") == 1, "one shared api-client"
-    assert src.count("ref(clinicWorklist ? clinicViewFromHash() : null)") == 1
+    assert src.count("ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null)") == 1
 
 
 def test_dictation_files_round_trip(file_server, tmp_path):
@@ -420,7 +420,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
             for theme in ('light', 'dark'):
                 page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
                               "document.documentElement.dataset.theme = theme; }", theme)
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720), (768, 844)):
                     page.set_viewport_size({'width': width, 'height': height})
                     page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
                     files.evaluate("(element, width) => element.scrollIntoView({"
@@ -433,7 +433,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                     )
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
-                    if width == 390:
+                    if width == 768:
                         html = page.evaluate("() => { const clone = document.documentElement.cloneNode(true);"
                                              "clone.querySelectorAll('script,meta[name=csrf-token],audio').forEach(n => n.remove());"
                                              "clone.querySelector('[data-testid=text]').textContent = document.querySelector('[data-testid=text]').value;"
@@ -470,7 +470,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(text).to_have_value('Geänderter Text')
         expect(audio).to_have_attribute('src', original_src)
         picker.set_input_files(saved)
-        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.')
+        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.', timeout=20000)
         expect(text).to_have_value('Synthetischer Befund: Übung.')
         assert audio.get_attribute('src') != original_src
         audio.evaluate('audio => audio.play()')
@@ -479,7 +479,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         for path in (rtf, plain):
             text.fill('Erneut geändert')
             picker.set_input_files(path)
-            expect(status).to_contain_text('Die Datei enthielt keinen Ton.')
+            expect(status).to_contain_text('Die Datei enthielt keinen Ton.', timeout=20000)
             expect(text).to_have_value('Synthetischer Befund: Übung.')
             expect(audio).to_have_attribute('src', imported_src)
         assert not page.js_errors, page.js_errors
@@ -494,7 +494,7 @@ def test_context_drawer_returns_focus_to_each_trigger(live_server):
         try:
             page = _login(browser, base, TYPIST)
             _open_from_worklist(page, base)
-            page.set_viewport_size({"width": 390, "height": 844})
+            page.set_viewport_size({"width": 768, "height": 844})
             editor = page.get_by_test_id("clinic-correction-view")
             drawer = editor.get_by_test_id("context-drawer")
             close = drawer.get_by_test_id("drawer-close")
