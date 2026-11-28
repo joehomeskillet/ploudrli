@@ -13,17 +13,18 @@ import sys
 import uuid
 from pathlib import Path
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 from flask import Flask, jsonify
 from flask_login import LoginManager, login_user
 
 from src.app import app as main_app, db
-from src.clinic import audio_revisions, revisions, routes_dictation_detail, workflow, worklist_entries
+from src.clinic import audio_revisions, pools, revisions, routes_dictation_detail, workflow, worklist_entries
 from src.clinic.identity import create_tables as _create_identity_tables
 from src.clinic.models import ClinicContextRevision, ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
-from src.models import AuditEvent, Group, Recording, User
+from src.models import AuditEvent, Group, GroupMembership, Recording, User
 from src.services import audit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -143,6 +144,49 @@ def test_header_carries_identities_time_fall_id_and_separate_axes(api):
                                        acceptance='QUEUED', output='NOT_RELEASED')
     assert data['etag'] == f'"{ids["dictation"]}:3"' and data['revision'] == 3
     assert seen[0] == 'history'
+
+
+def test_audience_lists_assigned_people_and_their_current_rights_for_the_author(api, monkeypatch):
+    login_as, allowed, _ = api
+    ids = _scene()
+    flow = db.session.get(workflow.ClinicWorkflowDictation, ids['dictation'])
+    team = db.session.get(ClinicStaffPool, ids['staff_pool'])
+    typist = db.session.get(User, ids['typist'])
+    typist.name = 'Mira Synthetisch'
+    admin = _user('admin')
+    admin.is_admin = True
+    other = pools.create_staff_pool(f'Weiteres Team {team.id}', actor_id=admin.id)
+    pools.link_staff_pool(ids['author_pool'], other.id, actor_id=admin.id)
+    db.session.add_all([GroupMembership(group_id=pool.group_id, user_id=typist.id, role='member')
+                        for pool in (team, other)])
+    db.session.commit()
+    allowed.update((ids['author'], typist.id))
+    url = URL.format(ids['dictation'])
+    author = login_as(ids['author'])
+    assert author.get(url).json['audience'] is None
+    flow.routing_target_json = json.dumps(dict(mode='staff_pool', target_ids=[team.id],
+                                              recipient_user_ids=[typist.id], default_version=1))
+    db.session.commit()
+    row = dict(name=typist.name, teams=[team.name], audio=False, text=True)
+    assert author.get(url).json['audience'] == [row]
+    assert 'audience' not in login_as(typist.id).get(url).json
+
+    pools.allow(typist.id, 'pool', pool_id=ids['author_pool'], actor_id=admin.id, actions=('play',))
+    pools.deny(typist.id, 'pool', pool_id=ids['author_pool'], actor_id=admin.id, actions=('view',))
+    db.session.commit()
+    assert author.get(url).json['audience'] == [dict(row, audio=True, text=False)]
+    pools.deny(typist.id, 'pool', pool_id=ids['author_pool'], actor_id=admin.id, actions=('play', 'view'))
+    db.session.commit()
+    assert author.get(url).json['audience'] == []
+
+    flow.routing_target_json = json.dumps(dict(mode='self_correction', target_ids=[],
+                                              recipient_user_ids=[ids['author']], default_version=2))
+    db.session.commit()
+    assert author.get(url).json['audience'] == [dict(name='Dr. Synthetisch', teams=[], audio=True, text=True)]
+    monkeypatch.setitem(author.application.extensions, 'clinic_dictation_protection',
+                        SimpleNamespace(is_unlocked=lambda *_: False))
+    locked = author.get(url).json
+    assert locked['protection_required'] and 'audience' not in locked
 
 
 def _with_status(api, status, *, acceptance_required):
