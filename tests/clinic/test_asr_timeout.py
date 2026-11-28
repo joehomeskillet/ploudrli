@@ -18,9 +18,13 @@ def ctor(monkeypatch):
     return calls
 
 
-def test_unset_and_clinic_off_passes_no_timeout_or_retries(ctor):
+def test_unset_uses_clinic_defaults_whatever_clinic_mode_says(ctor, monkeypatch):
+    # SA-24: the stock SDK defaults (600 s, 2 retries) are retired.
     OpenAIWhisperConnector(CONFIG)
-    assert 'timeout' not in ctor[0] and 'max_retries' not in ctor[0]
+    monkeypatch.setenv('CLINIC_MODE', '0')
+    OpenAIWhisperConnector(CONFIG)
+    for kw in ctor:
+        assert kw['timeout'] == 3600.0 and kw['max_retries'] == 0
 
 
 def test_clinic_mode_defaults(ctor, monkeypatch):

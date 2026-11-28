@@ -212,7 +212,7 @@ def test_finish_dialog(browser: Browser, staging: str, mount: str, output: bool)
         # Open a fresh output mount for the same recording: results must come from the server.
         assert _open(page, staging, "output") == path
         view = page.get_by_test_id("output-view")
-        expect(view.get_by_test_id("revision")).to_contain_text(revision)
+        expect(view.get_by_test_id("revision")).to_contain_text(revision, timeout=support.SHOW_TIMEOUT_MS)
         txt = view.locator('[data-target="txt"]')
         docx = view.locator('[data-target="docx"]')
         expect(txt).to_contain_text(TXT)

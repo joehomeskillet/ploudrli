@@ -82,20 +82,22 @@ describe('clinic api client', () => {
         expect(writes).toEqual([]);
     });
 
-    it('uses multipart and CSRF without counting a preview as a dictation change', async () => {
+    it('keeps a stored template preview read-only and counts multipart audio edits as dictation changes', async () => {
         fetchMock.mockResolvedValue(http({ status: 200, body: { text: 'Vorschau' } }));
         const client = createClinicApiClient();
         const formData = new FormData();
-        formData.append('file', 'Vorschau');
-        const row = await client.request('/dictations/d1/documents/preview', { method: 'POST', formData });
+        const row = await client.request('/dictations/d1/templates/t1/preview');
         expect(row.outcome).toBe('ok');
-        const [, init] = fetchMock.mock.calls[0];
-        expect(init.body.get('file')).toBe('Vorschau');
+        expect(client.dictationChanges).toBe(0);
+        formData.append('file', 'Synthetischer Ton');
+        await client.request('/dictations/d1/audio-segments', { method: 'POST', formData });
+        const [, init] = fetchMock.mock.calls.at(-1);
+        expect(init.body.get('file')).toBe('Synthetischer Ton');
         expect(init.headers['X-CSRFToken']).toBe('csrf-one');
         expect(init.headers['Content-Type']).toBeUndefined();
-        expect(client.dictationChanges).toBe(0);
-        await client.request('/dictations/d1/correction/save', { method: 'POST', body: {} });
         expect(client.dictationChanges).toBe(1);
+        await client.request('/dictations/d1/correction/save', { method: 'POST', body: {} });
+        expect(client.dictationChanges).toBe(2);
     });
 
     it('transports a bundle as bytes and keeps route refusals in the usual problem format', async () => {
@@ -114,6 +116,21 @@ describe('clinic api client', () => {
         expect(init.headers).toMatchObject({ 'X-CSRFToken': 'csrf-one', 'If-Match': '"1"', 'Idempotency-Key': 'idem-key-1' });
         expect(init.headers['Content-Type']).toBeUndefined();
         expect(client.dictationChanges).toBe(1);
+    });
+
+    it('sends a PNG with its own content type and rejects competing byte bodies', async () => {
+        fetchMock.mockResolvedValue(http({ status: 200, body: { id: 'graphic' } }));
+        const client = createClinicApiClient();
+        const png = new Blob(['image'], { type: 'image/png' });
+        const path = '/dictations/d1/graphics';
+
+        expect((await client.request(path, { method: 'POST', png, rawBody: new Blob() })).outcome).toBe('validation');
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect((await client.request(path, { method: 'POST', png })).outcome).toBe('ok');
+        expect(fetchMock).toHaveBeenCalledWith('/api/clinic/v1' + path, expect.objectContaining({
+            body: png,
+            headers: expect.objectContaining({ 'Content-Type': 'image/png', 'X-CSRFToken': 'csrf-one' }),
+        }));
     });
 
     it('posts a parity command with the existing CSRF transport', async () => {

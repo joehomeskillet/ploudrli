@@ -461,7 +461,7 @@ describe('loading and shared state', () => {
 });
 
 describe('document preview', () => {
-    it('ignores a cancelled response after another source opens and rejects a changed revision', async () => {
+    it('ignores a cancelled response after another template opens and rejects a changed revision', async () => {
         let finishOld;
         const old = new Promise((resolve) => { finishOld = resolve; });
         const client = fakeClient(base({
@@ -483,15 +483,15 @@ describe('document preview', () => {
             await view.c.start();
             await view.c.editor.acquire();
             await view.toggleChoice();
-            const pending = view.chooseSource({ templateId: 'old' });
+            const pending = view.pickTemplate('old');
             view.closeChoice();
             await view.toggleChoice();
-            await view.chooseSource({ templateId: 'current' });
+            await view.pickTemplate('current');
             finishOld(ok({ text: 'Überholte Antwort', text_revision_id: 'r1' }));
             await pending;
             expect(view.choice.value.preview).toBe('Aktuelle Vorlage');
 
-            await view.chooseSource({ templateId: 'stale' });
+            await view.pickTemplate('stale');
             expect(view.choice.value).toBeNull();
             expect(view.text.value).toBe('Hallo Welt heute');
             expect(view.dirty.value).toBe(false);

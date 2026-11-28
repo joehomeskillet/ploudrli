@@ -1,9 +1,8 @@
-"""Read-only document and template preview for the correction editor.
+"""Read-only preview of stored templates for the correction editor.
 
-PAR-COR-001 and PAR-CFG-002. ``document_ingest.parse_document`` is the only
-parser. A preview never creates a dictation, stores the upload or replaces a
-saved revision. Recognizable format losses are returned with the text so the
-editor can show them before any later adoption.
+PAR-CFG-002. A preview never creates a dictation or replaces a saved revision.
+Recognizable format losses are returned with the text so the editor can show
+them before any later adoption.
 
 The caller must already be allowed to read the correction (``correction_read``).
 A template preview is limited to an active system template, the dictation
@@ -19,11 +18,9 @@ from collections.abc import Callable
 from io import BytesIO
 from uuid import UUID
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, abort, jsonify, session
 from flask_login import current_user
-from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
-from wtforms.validators import ValidationError
 
 from src.clinic import document_ingest, revisions
 from src.clinic.config import clinic_mode_enabled
@@ -32,13 +29,10 @@ from src.clinic.presets import ClinicTemplate
 from src.database import db
 from src.models import User
 
-DOCUMENT_PREVIEW_PATH = "/api/clinic/v1/dictations/<uuid:dictation_id>/documents/preview"
 TEMPLATE_PREVIEW_PATH = (
     "/api/clinic/v1/dictations/<uuid:dictation_id>/templates/<uuid:template_id>/preview"
 )
-FILE_FIELD = "file"
 _READ = "correction_read"
-_MAX_NAME = 255
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
@@ -93,7 +87,7 @@ _HEADING_STYLE = ("heading", "überschrift", "uberschrift")
 def create_blueprint(
     *, authorize: Callable[[User, str, ClinicDictation], bool],
 ) -> Blueprint:
-    """Mount the two preview reads. ``authorize`` is the editor's object policy."""
+    """Mount template preview. ``authorize`` is the editor's object policy."""
     bp = Blueprint("clinic_correction_documents", __name__)
 
     def problem(status: int, code: str, detail: str | None = None) -> Response:
@@ -117,17 +111,9 @@ def create_blueprint(
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             abort(401)
-        if request.method == "POST":
-            token = request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token")
-            try:
-                validate_csrf(token)
-            except (ValidationError, CSRFError):
-                abort(403)
 
     @bp.errorhandler(HTTPException)
     def http_problem(error: HTTPException) -> Response | HTTPException:
-        if isinstance(error, CSRFError):
-            return problem(403, "forbidden", "Zugriff verweigert.")
         if error.code in _TITLES:
             code = {401: "unauthenticated", 403: "forbidden", 404: "not_found"}.get(
                 error.code, "invalid_input",
@@ -160,28 +146,6 @@ def create_blueprint(
             "text_revision_id": None if head is None else head.id,
         }
         return jsonify(body)
-
-    @bp.post(DOCUMENT_PREVIEW_PATH)
-    def preview_document(dictation_id: UUID) -> Response:
-        dictation = opened(dictation_id)
-        if dictation is None:
-            return problem(404, "not_found")
-        upload = request.files.get(FILE_FIELD)
-        filename = None if upload is None else upload.filename
-        if (upload is None or not isinstance(filename, str) or not filename
-                or len(filename) > _MAX_NAME or "\x00" in filename):
-            return problem(400, "invalid_input")
-        data = upload.read(document_ingest.MAX_FILE_BYTES + 1)
-        if not isinstance(data, bytes):
-            data = bytes(data)
-        if len(data) > document_ingest.MAX_FILE_BYTES:
-            return problem(413, "too_large")
-        try:
-            parsed = document_ingest.parse_document(data, filename)
-            losses = _losses(data, parsed.fmt)
-        except document_ingest.DocumentIngestError as exc:
-            return refuse(exc)
-        return payload(parsed, losses, None, dictation)
 
     @bp.get(TEMPLATE_PREVIEW_PATH)
     def preview_template(dictation_id: UUID, template_id: UUID) -> Response:

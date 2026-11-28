@@ -17,6 +17,8 @@ SEED = '''
         save_template("Vorlage der Autorin", b"Befund: [[CURSOR]] Schluss", scope="user",
                       scope_id=author.id, mime_type="text/plain", insertion_mark="[[CURSOR]]")
         save_template("Vorlage des Teams", b"Teamtext", scope="pool", scope_id=pool.id, mime_type="text/plain")
+        save_template("Formatierte Vorlage", rb"{\\rtf1 \\ul Vorlagentext\\ulnone}",
+                      scope="pool", scope_id=pool.id, mime_type="application/rtf")
     db.session.commit()
 '''
 
@@ -107,7 +109,7 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
                 capture(page, "editor-closed")
             lease_label = lease.inner_text()
             seen = len(page.responses)
-            trigger = page.get_by_role("button", name="Vorlage oder Datei einfügen")
+            trigger = page.get_by_role("button", name="Vorlage einfügen")
             trigger.click()
             menu = page.get_by_test_id("template-menu")
             expect(menu.get_by_role("heading", level=3)).to_be_focused()
@@ -116,33 +118,31 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             assert page.request.get(foreign_url).status == 404
 
             def choose() -> tuple[str, int]:
-                if with_rows:
-                    expect(menu.get_by_role("button", name="Vorlage des Teams")).to_be_visible()
-                    menu.get_by_role("button", name="Vorlage der Autorin").click()
-                    return "Befund:  Schluss", 8
-                expect(menu.get_by_text("Für dieses Diktat sind keine Vorlagen verfügbar.")).to_be_visible()
-                menu.get_by_label("Datei auswählen").set_input_files({
-                    "name": "probe.rtf", "mimeType": "application/rtf", "buffer": b"{\\rtf1 \\ul Dateitext\\ulnone}",
-                })
-                expect(menu.get_by_text("Unterstreichung gehört nicht zum freigegebenen Format.")).to_be_visible()
-                return "Dateitext", 9
+                expect(menu.get_by_role("button", name="Vorlage des Teams")).to_be_visible()
+                menu.get_by_role("button", name="Vorlage der Autorin").click()
+                return "Befund:  Schluss", 8
 
             if with_rows:
                 expect(menu.get_by_role("button", name="Vorlage der Autorin")).to_be_visible()
             else:
                 expect(menu.get_by_text("Für dieses Diktat sind keine Vorlagen verfügbar.")).to_be_visible()
+            expect(menu.locator('input[type="file"]')).to_have_count(0)
             capture(page, "rows" if with_rows else "empty")
-            preview, caret = choose()
-            expect(menu.get_by_role("region", name="Vorschau")).to_have_text(preview)
-            expect(menu.get_by_role("heading", name="Vorschau", exact=True)).to_be_focused()
-            capture(page, "template-preview" if with_rows else "file-preview")
-            expect(editor).to_have_value(original)
-            expect(workspace).to_have_attribute("data-dirty", "false")
             if with_rows:
+                preview, caret = choose()
+                expect(menu.get_by_role("region", name="Vorschau")).to_have_text(preview)
+                expect(menu.get_by_role("heading", name="Vorschau", exact=True)).to_be_focused()
+                capture(page, "template-preview")
+                expect(editor).to_have_value(original)
+                expect(workspace).to_have_attribute("data-dirty", "false")
+                menu.get_by_role("button", name="Formatierte Vorlage").click()
+                expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Vorlagentext")
+                expect(menu.get_by_text("Unterstreichung gehört nicht zum freigegebenen Format.")).to_be_visible()
                 menu.get_by_role("button", name="Vorlage des Teams").click()
                 expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Teamtext")
                 page.keyboard.press("Escape")
             else:
+                expect(menu.get_by_role("button", name="Text einfügen", exact=True)).to_have_count(0)
                 menu.get_by_role("button", name="Abbrechen").click()
             expect(menu).to_have_count(0)
             expect(trigger).to_be_focused()
@@ -156,6 +156,9 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             assert not any("/leases" in r or "/correction/save" in r for r in page.responses[seen:])
 
             expect(page.locator('[data-tool="undo"]')).to_have_attribute("aria-disabled", "true")
+            if not with_rows:
+                assert not page.js_errors, page.js_errors
+                return
             trigger.click()
             choose()
             insert = menu.get_by_role("button", name="Text einfügen", exact=True)

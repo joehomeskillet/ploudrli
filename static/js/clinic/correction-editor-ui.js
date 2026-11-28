@@ -208,12 +208,7 @@ export function useCorrectionEditor(options) {
         return { ok: true };
     }
 
-    async function previewDocument({ templateId, file }) {
-        if (file) {
-            const formData = new FormData();
-            formData.append('file', file);
-            return client.request(base + '/documents/preview', { method: 'POST', formData });
-        }
+    async function previewDocument(templateId) {
         return client.request(base + '/templates/' + encodeURIComponent(templateId) + '/preview');
     }
 

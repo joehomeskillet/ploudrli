@@ -118,7 +118,6 @@ export const TEXT = Object.freeze({
     playerPage: 'Wiedergabe',
     playerSubline: 'Aufnahme anhören. Der Text bleibt sichtbar und wird hier nicht umgeschrieben.',
     subline: 'Diktat prüfen, Text korrigieren und mit der Aufnahme abgleichen.',
-    eyebrow: 'Arbeitsliste',
     toWorklist: 'Zur Arbeitsliste',
     workspace: 'Editorarbeitsbereich',
     dictatedBy: 'Diktiert von',
@@ -128,7 +127,7 @@ export const TEXT = Object.freeze({
     workerForeign: 'Von anderer Person übernommen',
     workerLost: 'Übernahme verloren',
     workerFree: 'Noch nicht übernommen',
-    templateMenu: 'Vorlage oder Datei einfügen',
+    templateMenu: 'Vorlage einfügen',
     openAssignment: 'Zuordnung offen',
     noPool: 'Kein Pool zugewiesen',
     options: 'Wiedergabeoptionen',
@@ -509,7 +508,7 @@ export function createCorrectionViewController(options) {
             case 'stop': return modeAudio.pause();
             case 'rewind': return tempo?.rewind(stepSeconds);
             case 'forward': return tempo?.skip(stepSeconds);
-            case 'eol': return editor.dirty.value ? save() : undefined;
+            case 'eol': return !fileAction.value && editor.dirty.value ? save() : undefined;
             }
         },
         onChange() { handmicVersion.value += 1; },
@@ -1189,7 +1188,7 @@ export function createCorrectionViewController(options) {
         reviewList, reviewOutstanding, reviewActive, reviewMessage, reviewLoaded, loadReview, moveReview, confirmReview,
         recordingId: () => opts.recordingId || editor.audio.value.recordingId || null,
         peaksKey, peaksFetch, playRange,
-        stepSeconds: v8 ? STEP_SECONDS_V8 : STEP_SECONDS, togglePlayback,
+        stepSeconds, togglePlayback,
         leaseRun, leaseButtons,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
@@ -1251,8 +1250,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .document-choice[data-inline]{position:static;margin:8px 12px}
 .v8-ui .document-choice :is(.button,.snippet-option),.v8-ui .editor-page [data-tool=template]{min-height:48px;min-width:48px}
 .v8-ui .document-choice .snippet-option{overflow-wrap:anywhere;display:block}
-.v8-ui .document-choice :is(h3,h4,.document-preview):focus-visible,.v8-ui .document-choice label:focus-within{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
-.v8-ui .document-choice label{cursor:pointer}
+.v8-ui .document-choice :is(h3,h4,.document-preview):focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
 .v8-ui .document-choice .document-preview{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:9lh;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--v8-s2)}
 .v8-ui .document-choice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
@@ -1372,6 +1370,7 @@ const BODY_PROPS = {
     pool: { type: String, default: null },
     openMode: { type: String, default: '' },
     openAudioEdits: { type: Boolean, default: false },
+    shouldReviewOnClose: { type: Function, default: () => true },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1407,8 +1406,8 @@ export const CorrectionBody = {
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             onSessionEnd: (navigate) => {
-                // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
-                if (navigate) return;
+                // Lease release has already queued the proposals. The host can defer review during navigation.
+                if (navigate && !props.shouldReviewOnClose()) return;
                 return new Promise((resolve) => {
                     finishSessionReview = resolve;
                     sessionReviewOpen.value = true;
@@ -1842,12 +1841,12 @@ export const CorrectionBody = {
             && current.generation === e.lease.value.generation && current.revision === e.textRevisionId.value
             && current.load === c.loadGeneration.value && current.document === choiceDocument()
             && (current.document || current.text === e.text.value);
-        async function chooseSource(source) {
+        async function pickTemplate(templateId) {
             const current = choice.value;
             if (!current || !sameDraft(current)) return closeChoice(staleChoice);
             const pending = { ...current, preview: null, error: '', busy: true };
             choice.value = pending;
-            const res = await e.previewDocument(source);
+            const res = await e.previewDocument(templateId);
             if (choice.value !== pending) return;
             const data = res.data;
             if (!sameDraft(pending) || (res.outcome === 'ok' && data?.text_revision_id !== pending.revision)) {
@@ -1858,8 +1857,7 @@ export const CorrectionBody = {
             const at = mark ? text.indexOf(mark) : -1;
             const preview = at < 0 ? text : text.slice(0, at) + text.slice(at + mark.length);
             if (res.outcome !== 'ok' || !preview.trim()) {
-                const error = res.status === 413 ? 'Die Datei ist zu gross. Wählen Sie eine kleinere Datei.'
-                    : 'Keine Vorschau möglich. Wählen Sie eine andere Vorlage oder eine lesbare TXT-, RTF-, DOCX- oder ODT-Datei.';
+                const error = 'Keine Vorschau möglich. Wählen Sie eine andere Vorlage.';
                 choice.value = { ...pending, busy: false, error };
                 return;
             }
@@ -1869,12 +1867,6 @@ export const CorrectionBody = {
                 const heading = previewHeading.value;
                 if (choice.value === ready && heading?.parentElement?.contains(heading.ownerDocument.activeElement)) heading.focus();
             });
-        }
-        function chooseFile(event) {
-            const input = event.target;
-            const file = input.files?.[0];
-            input.value = '';
-            if (file) chooseSource({ file });
         }
         function insertChoice() {
             const current = choice.value;
@@ -1928,7 +1920,6 @@ export const CorrectionBody = {
         }
         // saveMessage already says "Nicht gespeicherte Änderungen." while dirty; do not repeat it.
         const unsavedSuffix = () => Boolean(e.dirty.value) && !/nicht gespeicherte/i.test(String(s.message.value || ''));
-        const pickTemplate = (id) => chooseSource({ templateId: id });
         const toolStatus = () => (!c.asrWait.value && tbState.value.readOnlyReason) || tbState.value.message || '';
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
@@ -1996,7 +1987,7 @@ export const CorrectionBody = {
             alignStatus: a.status, alignError: a.error,
             revisionAlignment, segments: revisionAlignment.segments, alignAnnouncement: a.announcement,
             saveState: s.state, saveMessage: s.message,
-            choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, chooseSource, chooseFile, insertChoice,
+            choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, insertChoice,
             mode: m.mode, modeStatus: m.status, modeError: m.error, modeAnnouncement: m.announcement,
             backstepSeconds: m.backstepSeconds,
             ready: c.ready, loadGeneration: c.loadGeneration, revisionGeneration: c.revisionGeneration,
@@ -2011,7 +2002,6 @@ export const CorrectionBody = {
          @keydown.f5.exact.capture="onFinishKeydown" @keydown="c.onShortcut($event)">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">{{ TEXT.eyebrow }}</div>
       <div class="hline">
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)"
@@ -2087,7 +2077,7 @@ export const CorrectionBody = {
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
       <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
-              :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
+              :style="[FOCUS, { minHeight: '48px' }]" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
@@ -2246,10 +2236,6 @@ export const CorrectionBody = {
             <button v-for="row in templates.items" :key="row.id" type="button" class="snippet-option" :style="FOCUS" :disabled="!canEdit"
                     @click="pickTemplate(row.id)">{{ row.name }}</button>
           </div>
-          <label class="button" :style="FOCUS"><span>Datei auswählen</span>
-            <input type="file" class="sr-only" :style="FOCUS" aria-describedby="ccv-file-formats" accept=".txt,.rtf,.docx,.odt" :disabled="!canEdit" @change="chooseFile">
-          </label>
-          <p id="ccv-file-formats">Textdatei, Word, RTF oder OpenDocument</p>
           <p v-if="choice.busy" role="status">Vorschau wird geladen …</p>
           <p v-if="choice.error" role="alert">{{ choice.error }}</p>
           <template v-if="choice.preview">
@@ -2318,7 +2304,7 @@ export const CorrectionBody = {
           </ul>
           <p v-if="reviewMessage" role="alert" class="hint" data-testid="review-message">{{ reviewMessage }}</p>
         </section>
-        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
+        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
         <section class="panel alignment-panel" :aria-label="TEXT.alignment" :data-status="alignStatus" data-testid="alignment">
           <div class="panel-header">
             <h2>{{ TEXT.alignment }}</h2>
@@ -2464,6 +2450,7 @@ export const CorrectionView = {
     emits: ['close'],
     template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
+        :should-review-on-close="shouldReviewOnClose"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
