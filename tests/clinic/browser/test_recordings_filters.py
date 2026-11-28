@@ -1,4 +1,4 @@
-"""P01 adaptive disclosure against the real local app and recordings endpoint."""
+"""P01 desktop filters and recorder-only routing against the real local app."""
 
 import json
 
@@ -17,7 +17,6 @@ def measure(page, listing, name):
         "viewport": page.viewport_size,
         "first_row": row.bounding_box(),
         "filters_visible": listing.get_by_test_id("filters").is_visible(),
-        "toggle_visible": listing.get_by_test_id("filters-toggle").is_visible(),
         "horizontal_overflow": page.evaluate("document.documentElement.scrollWidth > innerWidth"),
         "scroll_y": page.evaluate("window.scrollY"),
     }
@@ -51,7 +50,7 @@ def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, 
             assert roles["y"] >= toolbar["y"] + toolbar["height"]
             first = result["first_row"]
             assert first["y"] >= 0 and first["y"] + first["height"] <= page.viewport_size["height"]
-            expect(toggle).to_be_hidden()
+            expect(toggle).to_have_count(0)
     finally:
         context.close()
 
@@ -65,4 +64,9 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
             expect(listing.locator("#crv-role-filters")).to_be_visible()
-            expect(listing.get_by_test_id("filters-toggle")).to_be_hidden()
+            expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+        expect(listing).to_have_count(0)
+        page.set_viewport_size({"width": 1280, "height": 720})
+        expect(listing.locator("#crv-role-filters")).to_be_visible()

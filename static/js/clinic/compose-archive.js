@@ -373,9 +373,9 @@ export const ArchiveView = {
               <tr>
                 <th scope="col">{{ c.text.recorded }}</th>
                 <th scope="col">{{ c.text.author }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.pool }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.archived }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.retention }}</th>
+                <th scope="col">{{ c.text.pool }}</th>
+                <th scope="col">{{ c.text.archived }}</th>
+                <th scope="col">{{ c.text.retention }}</th>
                 <th scope="col"><span class="sr-only">Aktion</span></th>
               </tr>
             </thead>
@@ -385,16 +385,10 @@ export const ArchiveView = {
                   <strong>{{ c.recorded(row).text }}</strong>
                   <small v-if="c.recorded(row).mark" :title="c.recorded(row).hint" :aria-label="c.recorded(row).mark + ': ' + c.recorded(row).hint">({{ c.recorded(row).mark }})</small>
                 </td>
-                <td data-cell="author" style="overflow-wrap: anywhere">
-                  {{ c.author(row) }}
-                  <div class="md:hidden">
-                    <small>{{ c.pool(row) }}</small>
-                    <span class="tag" style="white-space: normal" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span>
-                  </div>
-                </td>
-                <td data-cell="pool" class="hidden md:table-cell" style="overflow-wrap: anywhere">{{ c.pool(row) }}</td>
-                <td data-cell="archived" class="hidden md:table-cell">{{ c.archived(row) }}</td>
-                <td data-cell="retention" class="hidden md:table-cell"><span class="tag" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span></td>
+                <td data-cell="author" style="overflow-wrap: anywhere">{{ c.author(row) }}</td>
+                <td data-cell="pool" style="overflow-wrap: anywhere">{{ c.pool(row) }}</td>
+                <td data-cell="archived">{{ c.archived(row) }}</td>
+                <td data-cell="retention"><span class="tag" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span></td>
                 <td><button type="button" class="button small" data-testid="archive-open" @click="c.open(row)">{{ c.text.open }}</button></td>
               </tr>
             </tbody>
