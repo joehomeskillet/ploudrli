@@ -19,7 +19,7 @@ TXT = "Textdatei (TXT)"
 DOCX = "Word-Dokument (DOCX)"
 READY = "Datei erzeugt"
 FAILED = "Datei konnte nicht erzeugt werden."
-DOWNLOAD = "Laden"
+DOWNLOAD = "Herunterladen"
 SEED = """
 from datetime import datetime, timezone
 from src.clinic import export, revisions
