@@ -23,10 +23,12 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import (APIToken, Recording, RecordingTag, RecordingTombstone,
                         Speaker, SystemSetting, Tag, User)
 from src.services import recording_changes as rc
 from src.utils.token_auth import find_api_token, hash_token
+from tests.clinic.clinic_support import browser_session
 
 app.config["WTF_CSRF_ENABLED"] = False
 PAST = datetime(2020, 1, 1, 12, 0, 0)
@@ -68,6 +70,7 @@ def world():
         Tag.query.filter(Tag.user_id.in_(users)).delete(synchronize_session=False)
         Speaker.query.filter(Speaker.user_id.in_(users)).delete(synchronize_session=False)
         APIToken.query.filter(APIToken.user_id.in_(users)).delete(synchronize_session=False)
+        ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_(users)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(users)).delete(synchronize_session=False)
         db.session.commit()
 
@@ -84,10 +87,12 @@ def _updated(rid):
         return db.session.get(Recording, rid).updated_at
 
 
-def _session(uid):
+def _session(uid, *, stale=False):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
-        sess["_user_id"] = str(uid)
+        sess.update(browser_session(uid))
+        if stale:
+            sess["_user_id"] = f"{uid}:1"
     return c
 
 
@@ -205,7 +210,7 @@ def no_settle():
 
 @pytest.mark.parametrize("stale", [False, True], ids=["anonymous", "stale-session"])
 def test_feed_requires_a_valid_browser_session(world, stale):
-    c = _session(f"{world['me']}:1") if stale else _Client(app)
+    c = _session(world["me"], stale=True) if stale else _Client(app)
     response = _feed(c, cursor="garbage!")
     assert response.status_code == 401
     assert response.get_json()["code"] == "authentication_required"
