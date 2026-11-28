@@ -209,7 +209,7 @@ def _asr_connector(jobs):
         return httpx.Response(200, json={"language": "en", "segments": [
             {"start": 0.0, "end": 1.0, "text": "hello", "speaker": "SPEAKER_00"}]})
 
-    connector = ASREndpointConnector({"base_url": "http://asr.test:9000"})
+    connector = ASREndpointConnector({"base_url": "http://asr.internal:9000"})
     real = httpx.Client
     connector._http_client = lambda **kw: real(transport=httpx.MockTransport(handle), **kw)
     return connector
@@ -231,7 +231,7 @@ def test_initial_prompt_and_hotwords_are_not_logged_at_info(log, jobs):
     assert f"'initial_prompt': '<{len(INITIAL_PROMPT)} characters>'" in default_log
     # httpx names each request at INFO: the URL is there, its query string is not.
     requests_logged = [r.getMessage() for r in log.records if r.name == "httpx"]
-    assert any("http://asr.test:9000/" in m for m in requests_logged)
+    assert any("http://asr.internal:9000/" in m for m in requests_logged)
     assert not any("?" in m for m in requests_logged)
 
 
@@ -272,7 +272,7 @@ def _failing_asr_connector():
             return httpx.Response(200, json={"status": "ok"})
         return httpx.Response(400, json=ASR_BODY)
 
-    connector = ASREndpointConnector({"base_url": "http://asr.test:9000"})
+    connector = ASREndpointConnector({"base_url": "http://asr.internal:9000"})
     real = httpx.Client
     connector._http_client = lambda **kw: real(transport=httpx.MockTransport(handle), **kw)
     return connector
