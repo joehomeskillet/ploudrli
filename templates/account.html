@@ -7896,5 +7896,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             window.addEventListener('i18nReady', label);
         })();
     </script>
+    {% if clinic_mode %}{% include 'components/phone/desktop-only.html' %}{% endif %}
 </body>
 </html>

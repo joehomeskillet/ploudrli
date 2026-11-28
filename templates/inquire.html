@@ -888,5 +888,6 @@
             });
         });
     </script>
+    {% if clinic_mode or 'clinic_worklist' in url_for.__self__.blueprints %}{% include 'components/phone/desktop-only.html' %}{% endif %}
 </body>
 </html>
