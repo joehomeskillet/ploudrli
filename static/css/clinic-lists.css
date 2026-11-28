@@ -13,8 +13,55 @@
     font-size: var(--fs-body);
 }
 
-/* P01 supplies its own spacing between the heading, filters, result count and day groups. */
-.clinic-recordings-view.cl-view { gap: 0; }
+.v8-ui .content:has(> .clinic-recordings-view) { padding-inline: var(--ui-space-6); }
+.v8-ui .clinic-recordings-view.content-inner { max-width: none; gap: 0; }
+.v8-ui .clinic-recordings-view .recordings-head { margin-bottom: var(--ui-space-4); }
+.v8-ui .clinic-recordings-view .hline { flex-wrap: wrap; }
+.v8-ui .clinic-recordings-view .count-pill:empty { padding: 0; }
+.v8-ui .clinic-recordings-view .recordings-head .button { min-height: 48px; font-size: var(--fs-body); }
+.v8-ui .clinic-recordings-view .record-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ui-space-3);
+}
+.v8-ui .clinic-recordings-view .record-filter-grid > label {
+    display: grid;
+    gap: var(--ui-space-1);
+    min-width: 0;
+    font-weight: 600;
+    color: var(--v8-text-2);
+}
+.v8-ui .clinic-recordings-view .record-filter-grid .record-select {
+    width: 100%;
+    min-width: 0;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    font: inherit;
+    font-weight: 400;
+}
+.v8-ui .clinic-recordings-view select.record-select { appearance: auto; }
+.v8-ui .clinic-recordings-view .record-filter-grid input::placeholder { color: var(--v8-text-2); opacity: 1; }
+.v8-ui .clinic-recordings-view :is(.record-date-fields, .record-filter-actions, .record-list-actions) {
+    margin-block-start: var(--ui-space-2);
+}
+.v8-ui .clinic-recordings-view :is(.record-filter-actions, .record-list-actions) { justify-content: flex-end; }
+.v8-ui .clinic-recordings-view .record-list-actions .btn { min-width: 48px; }
+.v8-ui .clinic-recordings-view .record-list-actions { margin-block-end: var(--ui-space-2); }
+.v8-ui .clinic-recordings-view .record-group-list {
+    border: 0;
+    border-block-start: 1px solid var(--border-primary);
+    border-radius: 0;
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+}
+.v8-ui .clinic-recordings-view .recording-row:not(:hover, :focus-visible) { background: transparent; }
+@media (min-width: 1200px) {
+    .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: var(--ui-space-8); }
+    .v8-ui .clinic-recordings-view .record-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1800px) {
+    .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: calc(var(--ui-space-8) + var(--ui-space-1)); }
+}
 
 /* Keep safe row names and long case identifiers readable at both list widths. */
 .v8-ui .clinic-recordings-view .record-title,
@@ -82,8 +129,6 @@
     .v8-ui .clinic-recordings-view .recording-row {
         grid-template-columns: 45px 33px minmax(0, 1fr) minmax(0, 35%) 52px 13px;
     }
-    .v8-ui:has(.clinic-recordings-view) .topbar { flex-wrap: wrap; padding-block: var(--sp-2); }
-    .v8-ui:has(.clinic-recordings-view) .topnav { order: 5; width: 100%; margin: 0; }
 }
 .clinic-worklist-view .worktable .statuscol { width: 11rem; }
 
@@ -132,21 +177,6 @@
     .v8-ui .clinic-recordings-view .recording-row > .status { grid-column: 2; grid-row: 3; margin-left: 0; }
     .v8-ui .clinic-recordings-view .record-chevron { display: block; grid-column: 3; grid-row: 3; justify-self: end; }
     .v8-ui .clinic-worklist-view .listbody.has-detail { grid-template-columns: minmax(0, 1fr); }
-    /* Native selects already reserve room for the arrow. Keep the mobile type size. */
-    .clinic-recordings-view .record-toolbar select.record-select { padding-inline-end: 6px; }
-    .v8-ui .clinic-recordings-view .record-list-meta { margin-block: var(--sp-1); }
-    .clinic-recordings-view #crv-role-filters {
-        grid-template-columns: minmax(0, 1fr);
-        margin-block-start: var(--sp-2);
-    }
-}
-
-@media (min-width: 360px) and (max-width: 700px) {
-    .clinic-recordings-view #crv-role-filters { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-}
-
-@media (max-width: 767px) {
-    .clinic-recordings-view #crv-role-filters[data-collapsed="true"] { display: none; }
 }
 
 /* ---- Heading ------------------------------------------------------------ */

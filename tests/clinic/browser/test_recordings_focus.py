@@ -4,7 +4,7 @@ from playwright.sync_api import expect
 
 
 def test_return_to_recordings_keeps_the_users_keyboard_focus(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 390, "height": 844})
+    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900})
     try:
         page = context.new_page()
         page.goto(app_base + "/#/aufnahmen")

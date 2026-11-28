@@ -1,150 +1,127 @@
-"""P01 adaptive disclosure against the real local app and recordings endpoint."""
+"""Desktop recordings and the recording entry in the mounted clinic app."""
 
-import json
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from playwright.sync_api import expect
 
-from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone
+from v8_browser_support import _wait_loading_overlay_gone, theme_init_script
 
 
-def measure(page, listing, name):
-    """Keep viewport evidence before any interaction can scroll the first row."""
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    row = listing.locator("[data-row]").first
-    expect(row).to_be_visible()
-    result = {
-        "viewport": page.viewport_size,
-        "first_row": row.bounding_box(),
-        "filters_visible": listing.get_by_test_id("filters").is_visible(),
-        "toggle_visible": listing.get_by_test_id("filters-toggle").is_visible(),
-        "horizontal_overflow": page.evaluate("document.documentElement.scrollWidth > innerWidth"),
-        "scroll_y": page.evaluate("window.scrollY"),
-    }
-    page.screenshot(path=str(OUT_DIR / f"{name}.png"), animations="disabled")
-    (OUT_DIR / f"{name}.json").write_text(json.dumps(result, indent=2))
-    return result
+FILTERS = {
+    "search": "Suche",
+    "status": "Status",
+    "period": "Zeitraum",
+    "pool": "Gruppe",
+    "author": "Diktiert von",
+}
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
-def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, width, height):
-    context = browser.new_context(storage_state=role_states["author"], viewport={"width": width, "height": height})
-    try:
+def open_recordings(page, app_base):
+    page.goto(app_base + "/#/aufnahmen")
+    _wait_loading_overlay_gone(page)
+    listing = page.get_by_test_id("clinic-recordings-view")
+    expect(listing.locator("[data-row]").first).to_be_visible()
+    return listing
+
+
+@pytest.mark.parametrize("color_scheme", ["light", "dark"])
+def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, color_scheme):
+    with browser.new_context(storage_state=role_states["author"], color_scheme=color_scheme,
+                             viewport={"width": 1440, "height": 900}) as context:
+        context.add_init_script(theme_init_script(color_scheme))
         page = context.new_page()
-        page.goto(app_base + "/#/aufnahmen")
-        _wait_loading_overlay_gone(page)
-        listing = page.get_by_test_id("clinic-recordings-view")
-        # Both starting sizes, then both breakpoint directions without remounting.
-        for step, size in enumerate([width, 1440 if width == 390 else 390, width]):
-            page.set_viewport_size({"width": size, "height": 844 if size == 390 else 900})
-            toggle = listing.get_by_test_id("filters-toggle")
-            filters = listing.get_by_test_id("filters")
-            result = measure(page, listing, f"p01-start-{width}-step-{step}-{size}")
-            assert not result["horizontal_overflow"]
-            expect(filters).to_be_visible()
-            for control in ["filter-search", "filter-status", "filter-period", "filter-pool", "filter-author"]:
-                expect(listing.get_by_test_id(control)).to_be_visible()
-            expect(listing.get_by_test_id("apply")).to_have_count(0)
-            expect(listing.get_by_test_id("reset")).to_have_count(0)
-            toolbar = listing.locator(".record-toolbar").bounding_box()
-            roles = listing.locator("#crv-role-filters").bounding_box()
-            assert roles["y"] >= toolbar["y"] + toolbar["height"]
-            first = result["first_row"]
-            assert first["y"] >= 0 and first["y"] + first["height"] <= page.viewport_size["height"]
-            if size == 390:
-                expect(toggle).to_be_visible()
-                expect(toggle).to_have_attribute("aria-expanded", "true")
-                toggle.focus()
-                page.keyboard.press("Tab")
-                expect(listing.get_by_test_id("filter-search")).to_be_focused()
-            else:
-                expect(toggle).to_be_hidden()
-    finally:
-        context.close()
+        listing = open_recordings(page, app_base)
+        filters = listing.get_by_test_id("filters")
+        expect(filters).to_be_visible()
+        expect(listing.get_by_test_id("apply")).to_have_count(0)
+        expect(listing.get_by_test_id("reset")).to_have_count(0)
+        for name in ("filters-toggle", "filter-scope", "sort-select", "result-count"):
+            expect(listing.get_by_test_id(name)).to_have_count(0)
+        expect(listing.get_by_role("heading", name="Aufnahmen", exact=True)).to_have_count(1)
+        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(page.get_by_test_id("nav-clinic-new")).to_be_hidden()
+        expect(page.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(1)
+        for width, height in [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900),
+                              (1199, 900), (1200, 900), (1799, 900), (1800, 900), (1920, 900), (1440, 900)]:
+            page.set_viewport_size({"width": width, "height": height})
+            boxes = []
+            for name, label in FILTERS.items():
+                control = filters.get_by_test_id("filter-" + name)
+                expect(control.and_(filters.get_by_role("searchbox" if name == "search" else "combobox",
+                                                        name=label, exact=True))).to_be_visible()
+                boxes.append(control.bounding_box())
+            assert all(box["height"] >= 48 for box in boxes), (width, boxes)
+            assert max(box["width"] for box in boxes) - min(box["width"] for box in boxes) < 1, (width, boxes)
+            assert len({box["y"] for box in boxes}) == (1 if width >= 1200 else 2), (width, boxes)
+            row = listing.locator("[data-row]").first.bounding_box()
+            assert 0 <= row["y"] and row["y"] + row["height"] <= height, (width, row)
+            assert not page.evaluate("""() => {
+                const host = document.querySelector('[data-testid=clinic-recordings-view]').closest('.content');
+                return document.documentElement.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth
+                    || host.scrollWidth > host.clientWidth;
+            }"""), width
+            assert abs(listing.bounding_box()["x"] - (36 if width >= 1800 else 32 if width >= 1200 else 24)) < 1
 
 
-def test_filter_toggle_preserves_values_and_server_apply(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 390, "height": 844})
-    try:
+def test_combined_filters_reset_and_open_template_step(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720}) as context:
+        context.add_init_script("""(() => {
+            window.captureRequests = 0;
+            const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia = (...args) => {
+                window.captureRequests++;
+                return capture(...args);
+            };
+        })()""")
         page = context.new_page()
-        requests = []
-        page.on("request", lambda request: requests.append(request.url) if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
-        page.goto(app_base + "/#/aufnahmen")
-        _wait_loading_overlay_gone(page)
-        listing = page.get_by_test_id("clinic-recordings-view")
-        row = listing.locator("[data-row]").first
-        expect(row).to_be_visible()
-        original_id = row.get_attribute("data-id")
-        source = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
-        toggle = listing.get_by_test_id("filters-toggle")
-        filters = listing.locator("#crv-role-filters")
-        expect(toggle).to_have_attribute("aria-controls", filters.get_attribute("id"))
-        expect(filters).to_be_visible()
-        count = len(requests)
-        toggle.focus()
-        toggle.press("Enter")
-        expect(filters).to_be_hidden()
-        for name in ["filter-search", "filter-status", "filter-period"]:
-            expect(listing.get_by_test_id(name)).to_be_visible()
-        toggle.press("Enter")
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        expect(filters).to_be_visible()
-        measure(page, listing, "p01-mobile-expanded")
-        page.set_viewport_size({"width": 1440, "height": 900})
-        expect(filters).to_be_visible()
-        expect(toggle).to_be_hidden()
-        page.set_viewport_size({"width": 390, "height": 844})
-        expect(filters).to_be_visible()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        listing.get_by_test_id("filter-search").fill("author-v860")
-        listing.get_by_test_id("filter-author").fill(source["dictated_by"]["display_name"])
-        pool = source["staff_pools"][0]
-        listing.get_by_test_id("filter-pool").fill(pool["name"])
-        listing.get_by_test_id("filter-period").select_option("custom")
-        listing.get_by_test_id("filter-from").fill("2020-01-01")
-        listing.get_by_test_id("filter-to").fill("2099-12-31")
-        toggle.press("Space")
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(filters).to_be_hidden()
-        expect(toggle).to_be_focused()
-        # Desktop exposes the same mounted controls; returning to mobile keeps them collapsed.
-        page.set_viewport_size({"width": 1440, "height": 900})
-        expect(filters).to_be_visible()
-        expect(toggle).to_be_hidden()
-        page.set_viewport_size({"width": 390, "height": 844})
-        expect(filters).to_be_hidden()
-        toggle.click()
-        for control, value in [("filter-search", "author-v860"), ("filter-author", source["dictated_by"]["display_name"]), ("filter-pool", pool["name"]), ("filter-from", "2020-01-01"), ("filter-to", "2099-12-31")]:
-            expect(listing.get_by_test_id(control)).to_have_value(value)
-        assert len(requests) == count  # Disclosure, resizing and draft edits do not apply filters.
-        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+        listing = open_recordings(page, app_base)
+        first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
+        period = listing.get_by_test_id("filter-period")
+        period.select_option("custom")
+        listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        expect(period).to_have_value("custom")
+        pool = first["staff_pools"][0]
+        author = first["dictated_by"]
+        expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
+        expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
+        listing.get_by_label("Gruppe", exact=True).fill(pool["name"])
+        listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
+        for label in ("Von", "Bis"):
+            date = listing.get_by_label(label, exact=True)
+            date.fill(first["day"])
+            assert date.bounding_box()["height"] >= 48
+        search = listing.get_by_label("Suche", exact=True)
+        search.fill(first["own_title"] + " " + author["display_name"])
+        with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as filtered:
             listing.get_by_test_id("apply").click()
-        assert response.value.ok
-        assert parse_qs(urlsplit(response.value.url).query).items() >= {
-            "author_id": [str(source["dictated_by"]["id"])], "pool_id": [str(pool["id"])],
-            "from": ["2020-01-01"], "to": ["2099-12-31"],
-        }.items()
-        assert original_id in {item["dictation_id"] for item in response.value.json()["items"]}
-        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
-            listing.get_by_test_id("filter-status").select_option(source["workflow_status"])
-        assert parse_qs(urlsplit(response.value.url).query)["status"] == [source["workflow_status"]]
-        toggle.click()
-        expect(filters).to_be_hidden()
-        expect(toggle).to_contain_text("5")
-        # Same real row remains keyboard-operable over repeated open/return cycles.
-        for key in ["Enter", "Space"]:
-            row.focus()
-            row.press(key)
-            expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
-            page.get_by_test_id("clinic-correction-back").click()
-            expect(row).to_be_visible()
-            expect(row).to_have_attribute("data-id", original_id)
-        toggle.click()
-        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+        assert filtered.value.ok
+        params = parse_qs(urlparse(filtered.value.url).query)
+        assert params == {
+            "limit": ["50"], "status": [first["workflow_status"]],
+            "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
+            "from": [first["day"]], "to": [first["day"]],
+        }
+        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(listing.get_by_test_id("own-title")).to_contain_text(first["own_title"])
+        search.fill("kein passender Titel")
+        expect(listing.get_by_test_id("total-count")).to_have_text("0 von 1 Aufnahmen")
+        expect(listing.get_by_test_id("empty-state")).to_be_visible()
+        with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as reset:
             listing.get_by_test_id("reset").click()
-        assert response.value.ok
-        assert not ({"author_id", "pool_id", "status", "from", "to"} & parse_qs(urlsplit(response.value.url).query).keys())
-        expect(listing.get_by_test_id("filter-search")).to_have_value("")
-    finally:
-        context.close()
+        assert reset.value.ok
+        assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"]}
+        expect(search).to_have_value("")
+        expect(period).to_have_value("all")
+        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+
+        listing.get_by_role("link", name="Aufnahme starten").click()
+        for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):
+            if navigate:
+                navigate()
+            view = page.get_by_test_id("clinic-recording-view")
+            expect(view.get_by_role("heading", name="Was möchten Sie aufnehmen?")).to_be_visible()
+            for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
+                expect(view.get_by_role("button", name=name)).to_be_enabled()
+            expect(view.get_by_test_id("rec-stop")).to_have_count(0)
+            assert page.evaluate("window.captureRequests") == 0
