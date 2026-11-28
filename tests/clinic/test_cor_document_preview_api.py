@@ -1,7 +1,7 @@
-"""Read-only document and template preview (PAR-COR-001, PAR-CFG-002).
+"""Read-only stored template preview (PAR-CFG-002).
 
-Synthetic files only. The preview must not create a dictation, store bytes
-or replace a saved revision. No device or word-processor evidence is claimed.
+Synthetic files only. Preview must preserve the saved revision and dictation.
+The retired upload route must reject external files without storing bytes.
 """
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from src.clinic import document_ingest
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.presets import save_template
 from src.clinic.revisions import add_human_revision
-from src.clinic.routes_correction_documents import FILE_FIELD
 from src.models import User
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -150,15 +149,23 @@ def _url(dictation_id, tail="documents/preview"):
 def _post(client, headers, dictation_id, data, name):
     return client.post(
         _url(dictation_id),
-        data={FILE_FIELD: (io.BytesIO(data), name)},
+        data={"file": (io.BytesIO(data), name)},
         headers=headers,
     )
+
+
+def _store_preview(ids, data, mime_type):
+    row = save_template("Vorschau", data, mime_type=mime_type)
+    db.session.commit()
+    return _url(ids["dictation"], f"templates/{row.id}/preview")
 
 
 def _saved(ids):
     db.session.expire_all()
     head = db.session.get(ClinicTranscriptRevision, ids["revision"])
     assert head is not None and head.body == SAVED
+    revisions = ClinicTranscriptRevision.query.filter_by(dictation_id=ids["dictation"]).all()
+    assert [row.id for row in revisions] == [ids["revision"]]
     originals = db.session.query(ClinicOriginal).filter_by(dictation_id=ids["dictation"]).all()
     assert [row.id for row in originals] == [ids["original"]]
     assert db.session.query(ClinicDictation).count() == ids["dictations"]
@@ -166,21 +173,34 @@ def _saved(ids):
     assert dictation is not None and dictation.version_counter == 0
 
 
-def test_four_formats_preview_only_the_saved_case(api):
+@pytest.mark.parametrize("data,name", [
+    (_docx("EXTERNER-INHALT"), "brief.docx"),
+    (b"%PDF-1.4\nEXTERNER-INHALT", "brief.pdf"),
+    (b"\x89PNG\r\n\x1a\nEXTERNER-INHALT", "bild.png"),
+])
+def test_external_preview_upload_route_is_absent(api, data, name):
     client, headers, ids, *_ = api
+    response = _post(client, headers, ids["dictation"], data, name)
+    assert response.status_code == 404
+    assert b"EXTERNER-INHALT" not in response.data
+    _saved(ids)
+
+
+def test_four_formats_preview_only_the_saved_case(api):
+    client, _headers, ids, *_ = api
     cases = (
-        ("Grüsse\r\nZeile".encode(), "a.txt", "txt", "Grüsse\nZeile", []),
-        (RTF, "a.RTF", "rtf", "Befund ähnlich.\nZweiter Absatz.", []),
-        (_docx("Eins", "Zwei"), "a.DOCX", "docx", "Eins\nZwei", []),
-        (_odt_plain("Eins"), "a.odt", "odt", "Eins", []),
+        ("Grüsse\r\nZeile".encode(), "text/plain", "txt", "Grüsse\nZeile"),
+        (RTF, "application/rtf", "rtf", "Befund ähnlich.\nZweiter Absatz."),
+        (_docx("Eins", "Zwei"), DOCX_MIME, "docx", "Eins\nZwei"),
+        (_odt_plain("Eins"), "application/vnd.oasis.opendocument.text", "odt", "Eins"),
     )
-    for data, name, fmt, text, losses in cases:
-        response = _post(client, headers, ids["dictation"], data, name)
-        assert response.status_code == 200, (name, response.get_json(silent=True))
+    for data, mime, fmt, text in cases:
+        response = client.get(_store_preview(ids, data, mime))
+        assert response.status_code == 200, (mime, response.get_json(silent=True))
         body = response.json
         assert set(body) == KEYS
         assert body["format"] == fmt and body["text"] == text
-        assert body["losses"] == losses and body["insertion_mark"] is None
+        assert body["losses"] == [] and body["insertion_mark"] is None
         assert body["replaces_text"] is False
         assert body["text_revision_id"] == ids["revision"]
         assert body["sha256"] == hashlib.sha256(data).hexdigest()
@@ -191,76 +211,78 @@ def test_four_formats_preview_only_the_saved_case(api):
 
 
 def test_losses_are_shown_and_saved_text_stays(api):
-    client, headers, ids, *_ = api
-    data = _docx_rich()
-    response = _post(client, headers, ids["dictation"], data, "reich.docx")
+    client, _headers, ids, *_ = api
+    response = client.get(_store_preview(ids, _docx_rich(), DOCX_MIME))
     assert response.status_code == 200, response.json
     assert response.json["text"] == "Fett\nZelle\nBild"
     assert [item["code"] for item in response.json["losses"]] == [
         "table", "graphic", "underline", "heading", "marks",
     ]
     assert all(item["detail"] for item in response.json["losses"])
-    heading = _post(client, headers, ids["dictation"], _odt("Eins"), "a.odt")
+    heading = client.get(_store_preview(
+        ids, _odt("Eins"), "application/vnd.oasis.opendocument.text",
+    ))
     assert heading.json["text"] == "Titel\nEins"
     assert [item["code"] for item in heading.json["losses"]] == ["heading"]
     underlined = rb"{\rtf1\ansi {\ul Unterstrichen}\par}"
-    rtf = _post(client, headers, ids["dictation"], underlined, "a.rtf")
+    rtf = client.get(_store_preview(ids, underlined, "text/rtf"))
     assert rtf.status_code == 200, rtf.json
     assert "Unterstrichen" in rtf.json["text"]
     assert [item["code"] for item in rtf.json["losses"]] == ["underline"]
     _saved(ids)
 
 
-@pytest.mark.parametrize("data,name,code,status", [
-    (b"%PDF-1.4", "a.pdf", "unsupported_format", 400),
-    (b"", "a.txt", "empty", 400),
-    (b"plain", "a.docx", "format_mismatch", 400),
-    (RTF.replace(b"Befund", rb"{\*\objdata 00}Befund"), "a.rtf", "unsafe_archive", 400),
-    (_docx("x", extra=[("word/vbaProject.bin", b"x")]), "a.docx", "unsafe_archive", 400),
-    (_zip([("word/document.xml", b"a" * 200_000)]), "a.docx", "unsafe_archive", 400),
+@pytest.mark.parametrize("data,mime,code,status", [
+    (b"%PDF-1.4", "application/pdf", "unsupported_format", 400),
+    (b"", "text/plain", "empty", 400),
+    (b"plain", DOCX_MIME, "format_mismatch", 400),
+    (RTF.replace(b"Befund", rb"{\*\objdata 00}Befund"), "application/rtf", "unsafe_archive", 400),
+    (_docx("x", extra=[("word/vbaProject.bin", b"x")]), DOCX_MIME, "unsafe_archive", 400),
+    (_zip([("word/document.xml", b"a" * 200_000)]), DOCX_MIME, "unsafe_archive", 400),
 ])
-def test_macros_bombs_and_bad_types_are_refused(api, data, name, code, status):
-    client, headers, ids, *_ = api
-    response = _post(client, headers, ids["dictation"], data, name)
+def test_macros_bombs_and_bad_types_are_refused(api, data, mime, code, status):
+    client, _headers, ids, *_ = api
+    response = client.get(_store_preview(ids, data, mime))
     assert response.status_code == status
     assert response.json["code"] == code
     assert "x" * 50 not in response.get_data(as_text=True)
     _saved(ids)
 
 
-def test_oversized_file_is_refused(api, monkeypatch):
-    client, headers, ids, *_ = api
+def test_oversized_template_is_refused(api, monkeypatch):
+    client, _headers, ids, *_ = api
     monkeypatch.setattr(document_ingest, "MAX_FILE_BYTES", 10)
-    response = _post(client, headers, ids["dictation"], b"x" * 11, "a.txt")
+    response = client.get(_store_preview(ids, b"x" * 11, "text/plain"))
     assert (response.status_code, response.json["code"]) == (413, "too_large")
     _saved(ids)
 
 
-def test_foreign_and_missing_do_not_parse(api, monkeypatch):
-    client, headers, ids, login_as, _flask = api
+def test_foreign_and_missing_dictations_do_not_parse(api, monkeypatch):
+    client, _headers, ids, login_as, _flask = api
+
     def refuse_parse(*_args, **_kwargs):
         raise AssertionError("parsed")
 
     monkeypatch.setattr(document_ingest, "parse_document", refuse_parse)
-    other, other_headers = login_as(ids["other"])
-    secret = _docx("GEHEIM-DATEI")
-    foreign = _post(other, other_headers, ids["dictation"], secret, "a.docx")
+    other, _other_headers = login_as(ids["other"])
+    url = _store_preview(ids, _docx("GEHEIM-DATEI"), DOCX_MIME)
+    foreign = other.get(url)
     assert foreign.status_code == 404
     assert b"GEHEIM-DATEI" not in foreign.data
-    missing = _post(client, headers, uuid.uuid4(), secret, "a.docx")
+    missing = client.get(url.replace(ids["dictation"], str(uuid.uuid4()), 1))
     assert missing.status_code == 404
     assert db.session.query(ClinicDictation).count() == ids["dictations"]
     _saved(ids)
 
 
-def test_anonymous_csrf_and_clinic_off(api, monkeypatch):
+def test_preview_requires_session_and_only_accepts_reads(api, monkeypatch):
     client, headers, ids, _login_as, flask = api
-    url_args = (ids["dictation"], _docx("VORSCHAU-NEU"), "a.docx")
-    assert flask.test_client().post(_url(ids["dictation"])).status_code == 401
-    assert _post(client, {}, *url_args).status_code == 403
-    assert _post(client, headers, ids["dictation"], b"", "").status_code == 400
+    url = _store_preview(ids, _docx("VORSCHAU-NEU"), DOCX_MIME)
+    assert flask.test_client().get(url).status_code == 401
+    assert client.post(url).status_code == 405
+    assert client.post(url, headers=headers).status_code == 405
     monkeypatch.delenv("CLINIC_MODE", raising=False)
-    assert _post(client, headers, *url_args).status_code == 404
+    assert client.get(url).status_code == 404
     _saved(ids)
 
 
@@ -326,16 +348,4 @@ def test_foreign_inactive_and_unsafe_templates_stay_unread(api):
     assert (wrong.status_code, wrong.json["code"]) == (400, "unsupported_format")
     missing = client.get(_url(ids["dictation"], f"templates/{uuid.uuid4()}/preview"))
     assert missing.status_code == 404
-    _saved(ids)
-
-
-def test_preview_never_attaches(api, monkeypatch):
-    client, headers, ids, *_ = api
-
-    def boom(*_args, **_kwargs):
-        raise AssertionError("preview must not attach bytes")
-
-    monkeypatch.setattr(document_ingest, "attach_document", boom)
-    response = _post(client, headers, ids["dictation"], _docx("NurVorschau"), "a.docx")
-    assert response.status_code == 200 and response.json["text"] == "NurVorschau"
     _saved(ids)
