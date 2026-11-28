@@ -32,7 +32,7 @@ describe('P04 speech recognition choice', () => {
             .mockResolvedValueOnce({ outcome: 'ok', data: { ...receipt, status: 'zu_schreiben' } });
 
         expect(c.model().useSpeechRecognition).toBe(true);
-        await c.start();
+        await c.start('bericht');
         await c.stop();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
         expect((await c.sendRecording()).code).toBe('no_receipt');
@@ -44,7 +44,7 @@ describe('P04 speech recognition choice', () => {
 
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
-        expect(firstOptions).toEqual({ useSpeechRecognition: false, clientUploadId: expect.any(String) });
+        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String) });
         expect(uploadFile.mock.calls[1][2]).toEqual(firstOptions);
         expect(client.request).toHaveBeenNthCalledWith(2, '/dictations/synthetic-draft/send', {
             method: 'POST', body: {}, ifMatch: '"v1"', idempotencyKey: expect.any(String),
