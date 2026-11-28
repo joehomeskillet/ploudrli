@@ -435,6 +435,7 @@ export const SessionVocabularyReview = {
         client: { type: Object, required: true },
         userId: { type: [Number, String], required: true },
         vue: { type: Object, default: null },
+        skipEmpty: Boolean,
     },
     emits: ['close'],
     setup(props, { emit }) {
@@ -454,10 +455,19 @@ export const SessionVocabularyReview = {
         const retryingWrite = vue.computed(() => Boolean(view.value.error?.retryable && view.value.error.itemId));
         const firstOpen = vue.computed(() => view.value.items.find((item) => !results.value.has(item.id))?.id);
 
-        vue.onMounted(() => {
+        vue.onMounted(async () => {
+            const loading = controller.load();
+            if (props.skipEmpty) {
+                const loaded = await loading;
+                if (!mounted) return false;
+                if (loaded && controller.state.items.length === 0) {
+                    emit('close');
+                    return true;
+                }
+            }
             dialog.value.showModal();
             title.value?.focus();
-            return controller.load();
+            return loading;
         });
         vue.onBeforeUnmount(() => { mounted = false; unsubscribe(); });
 

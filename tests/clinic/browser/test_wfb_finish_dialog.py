@@ -22,7 +22,7 @@ FAILED = "Datei konnte nicht erzeugt werden."
 DOWNLOAD = "Herunterladen"
 SEED = """
 from datetime import datetime, timezone
-from src.clinic import export, revisions
+from src.clinic import export, revisions, vocabulary
 from src.clinic.context_grants import ClinicContextGrantUse
 from src.clinic.models import ClinicContextRevision
 
@@ -47,6 +47,8 @@ with app.app_context():
                    verified_at=datetime.now(timezone.utc), nonce_digest=uuid.uuid4().hex.ljust(64, "0")))
     pools.allow(target.author_user_id, "own", actor_id=User.query.filter_by(is_admin=True).one().id,
                 actions=("edit", "release", "export"))
+    vocabulary.submit_review_item(user_id=target.author_user_id, dictation_id=target.id,
+                                  written_form="Synthetikwort", origin=vocabulary.ORIGIN_SESSION)
     db.session.commit()
 """
 

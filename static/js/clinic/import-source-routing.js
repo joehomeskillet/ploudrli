@@ -58,6 +58,8 @@ export const ImportSourceRouting = {
                 priority: 1,
                 language_id: 1031,
                 asr_profile_id: '',
+                autosend_enabled: false,
+                eol_filter_enabled: true,
                 ...overrides,
             };
         }
@@ -81,7 +83,12 @@ export const ImportSourceRouting = {
             error.value = '';
             retry = null;
             trigger = button;
-            resetForm(item && { ...item, asr_profile_id: item.asr_profile_id ?? '' });
+            resetForm(item && {
+                ...item,
+                asr_profile_id: item.asr_profile_id ?? '',
+                autosend_enabled: item.autosend_enabled === true,
+                eol_filter_enabled: item.eol_filter_enabled !== false,
+            });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
 
@@ -194,16 +201,21 @@ export const ImportSourceRouting = {
             }
             if (folderChanged) Object.assign(body, folderOptions);
             if (cleanupChanged) body.allow_source_delete = draft.allow_source_delete === true;
-            if (!Object.keys(body).length) {
-                cancelForm();
-                notice.value = 'Keine Änderungen gespeichert.';
-                return;
-            }
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
+                if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
+                    body.autosend_enabled = draft.autosend_enabled;
+                }
+                if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
+                    body.eol_filter_enabled = draft.eol_filter_enabled;
+                }
+                if (!Object.keys(body).length) {
+                    notice.value = 'Keine Änderungen zum Speichern.';
+                    return;
+                }
                 url += '/' + encodeURIComponent(item.id);
                 body.expected_version = item.policy_version;
                 const signature = JSON.stringify(body);
@@ -350,8 +362,19 @@ export const ImportSourceRouting = {
             <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</p>
           </div>
         </div>
+        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
+          <label class="inline-label min-h-12">
+            <input id="isr-autosend" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.autosend_enabled" :disabled="busy"> Automatisch versenden
+          </label>
+          <label class="inline-label min-h-12">
+            <input id="isr-eol-filter" type="checkbox" class="focus-visible:!outline-ui-text"
+                   v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
+          </label>
+        </div>
         <div class="actions">
-          <button type="submit" class="primary" :class="controlStyle" :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
+          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+                  :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
           <button type="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"

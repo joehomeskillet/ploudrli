@@ -382,6 +382,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(editor.locator('textarea[data-testid=text]')).to_be_visible()
         expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
+        expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(text).to_be_editable()
         expect(text).to_have_value('')
         status = editor.get_by_test_id('session-file-status')

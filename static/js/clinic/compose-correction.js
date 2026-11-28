@@ -1375,7 +1375,7 @@ export const CorrectionBody = {
     setup(props, ctx) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the correction view');
-        const SessionVocabularyReview = V.defineAsyncComponent(() =>
+        const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const leaseBar = V.ref(null);
         const sessionReviewOpen = V.ref(false);
@@ -2320,7 +2320,7 @@ export const CorrectionBody = {
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
-      @close="dismissSessionReview" />
+      skip-empty @close="dismissSessionReview" />
   ${VOCABULARY_ENTRY_DIALOG}
 </section>`,
 };
