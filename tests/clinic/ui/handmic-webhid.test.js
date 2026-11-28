@@ -208,6 +208,20 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
         }
     });
 
+    it('starts a report from the hardware record button when the clinic requires a recording type', async () => {
+        const { hid, report } = fixture({ model: 3700 });
+        const { c, recorder } = recordingFixture(hid, { oneButton: true, preflightOnMount: true });
+        try {
+            await c.handmic.pair();
+            report(0x80, 0x0100);
+            await vi.waitFor(() => expect(c.model().phase).toBe('recording'));
+            expect(c.model().recordingType).toBe('bericht');
+            expect(recorder.startRecording).toHaveBeenCalledOnce();
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it('saves the recording draft on EOL and leaves the separate submission controls to the screen', async () => {
         const { hid, report } = fixture({ model: 3700 });
         const request = vi.fn(async (path) => ({ outcome: 'ok', data: path.endsWith('/detail') ? {
