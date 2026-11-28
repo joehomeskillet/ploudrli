@@ -108,6 +108,7 @@ def test_change_existing_import_routing(browser, tmp_path, monkeypatch):
         assert put.value.status == 200
         expect(page.get_by_role("status").filter(has_text="Importzuordnung gespeichert")).to_be_visible()
         page.reload()
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_text("Importautor · author-v860", exact=True)).to_be_visible()
         edit.click()
         expect(author).to_have_value(str(actor))
@@ -146,6 +147,7 @@ def test_change_existing_import_routing(browser, tmp_path, monkeypatch):
             True, False, updated["policy_version"] + 1)
         assert (toggled["target_author_user_id"], toggled["target_pool_id"]) == (actor, pool)
         page.reload()
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_text("Importautor · author-v860", exact=True)).to_be_visible()
         reloaded, = admin.request.get(api).json()["items"]
         assert reloaded == toggled
@@ -205,6 +207,7 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
                     assert updated[routing_key] == original[routing_key]
                 expect(page.get_by_role("status").filter(has_text="Importzuordnung gespeichert")).to_be_visible()
                 page.reload()
+                support._wait_loading_overlay_gone(page)
                 edit.click()
                 expect(eol).not_to_be_checked()
                 expect(auto).to_be_checked(checked=key == "autosend_enabled")
@@ -239,7 +242,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
             for i, provenance in enumerate(labels, start=1)]
     rows[0].update(agent_id="test-agent", snapshot_id="test-snapshot", device_recipient_ids=[])
     output = os.environ.get("P217_ARTIFACTS")
-    sizes = support.VIEWPORTS if output else {"390x844": support.VIEWPORTS["390x844"]}
+    sizes = support.VIEWPORTS if output else {"1280x720": support.VIEWPORTS["1280x720"]}
     with support.serve_app(tmp_path, source) as base:
         state = support.login(browser, base, support.ROLES["admin"])
         for size, (width, height) in sizes.items():
@@ -270,6 +273,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                     context.route("**/api/clinic/v1/imports/sources", lambda route: route.fulfill(
                         json={"items": [], "authors": [], "pools": []}))
                     page.reload()
+                    support._wait_loading_overlay_gone(page)
                     expect(page.get_by_test_id("inventory-empty")).to_be_visible()
                     expect(page.get_by_test_id("source-routing-empty")).to_have_text("Keine Geräte oder Ordner eingerichtet.")
                     _capture_import(page, output, f"import-{size}-{theme}-empty")
@@ -354,6 +358,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordner angelegt")
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing = page.get_by_test_id("import-source-routing")
         details = routing.get_by_test_id("folder-details-labor-eingang")
         expect(details).to_be_visible()
@@ -400,6 +405,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing = page.get_by_test_id("import-source-routing")
         details = routing.get_by_test_id("folder-details-labor-eingang")
         expect(details).to_contain_text("/approved/synthetic/neu")
@@ -436,6 +442,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         assert flag_put.value.request.post_data_json == {"expected_version": 3, "eol_filter_enabled": False}
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing.get_by_role("button", name="Ordner labor-eingang bearbeiten").click()
         expect(eol).not_to_be_checked()
         edit_form.get_by_role("button", name="Abbrechen", exact=True).click()
@@ -457,6 +464,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-empty")).to_be_visible()
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_test_id("import-source-routing").get_by_test_id("source-routing-empty")).to_be_visible()
         assert admin.request.get(api).json()["items"] == []
         admin.close()

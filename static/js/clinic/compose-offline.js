@@ -365,7 +365,7 @@ export function createOfflineViewController(options) {
 
 // Class bundles for the V8 look: the app's utility reset wins over the element rules of clinic-v8.css, so headings and the
 // primary button carry their sizes here.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
+const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
     + '[&_h2]:font-sans [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)]';
 const CONTROLS = '[&_button]:!min-h-12 [&_button]:px-[13px] [&_input]:!min-h-12 '
     + '[&_:is(a,button,input):focus-visible]:outline-[color:var(--v8-text)]';
@@ -423,7 +423,7 @@ export const OfflineView = {
         return { c, s, TEXT, HEADINGS, CONTROLS, PRIMARY, DANGER, noticeClass, profileLabel, contact, submit, confirmLogout };
     },
     template: `
-<section class="clinic-offline v8-page [overflow-wrap:anywhere] max-[375px]:[&_.panel]:px-2 max-[280px]:[&_.keyvalues>div]:!grid-cols-1"
+<section class="clinic-offline v8-page [overflow-wrap:anywhere]"
          :class="[HEADINGS, CONTROLS]" aria-labelledby="clinic-offline-title">
   <nav class="breadcrumb flex-wrap" aria-label="Brotkrumennavigation">
     <a href="#/aufnahmen">Speakr</a><span aria-hidden="true">›</span><span>{{ TEXT.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ TEXT.title }}</span>
@@ -488,7 +488,7 @@ export const OfflineView = {
         </div>
         <div class="actions mt-4">
           <button type="button" :class="DANGER" data-testid="logout" :disabled="s.busy"
-                  class="!inline-block max-w-full whitespace-normal !text-sm max-[375px]:!px-2 max-[375px]:!text-[13px]"
+                  class="!inline-block max-w-full whitespace-normal !text-sm"
                   aria-describedby="clinic-offline-logout-help" @click="confirmLogout()">{{ TEXT.logout }}</button>
         </div>
         <p id="clinic-offline-logout-help" class="hint !mt-2">{{ TEXT.logoutHelp }}</p>

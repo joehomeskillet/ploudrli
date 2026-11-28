@@ -14,7 +14,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
-import { ACTION_TABLE, V8_PAGE } from './compose-import.js';
+import { V8_PAGE } from './compose-import.js';
 import { LABELS as JOB_LABELS, TRAY_AUTOSTART_PARITY, jobTypeLabel, useJobs } from './jobs-ui.js';
 
 export { TRAY_AUTOSTART_PARITY };
@@ -285,11 +285,11 @@ export const JobsView = {
       </div>
       <p v-if="!c.rows.value.length" class="empty" data-testid="empty-state">{{ c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty) }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE}" :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
+        <table :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
           <thead>
             <tr>
               <th scope="col">{{ c.text.colJob }}</th>
-              <th scope="col" class="max-md:hidden">{{ c.text.colType }}</th>
+              <th scope="col">{{ c.text.colType }}</th>
               <th scope="col">{{ c.text.colState }}</th>
               <th scope="col">{{ c.text.colAction }}</th>
             </tr>
@@ -297,7 +297,7 @@ export const JobsView = {
           <tbody>
             <tr v-for="f in c.rows.value" :key="f.id" :data-id="f.id">
               <td><strong>{{ f.id }}</strong></td>
-              <td class="max-md:hidden">{{ c.jobTypeLabel(f.jobType) }}</td>
+              <td>{{ c.jobTypeLabel(f.jobType) }}</td>
               <td>
                 <span class="tag dot" :class="f.unknown ? 'wait' : (c.stateKey(f) === 'failed' ? 'error' : '')">{{ c.filterLabel(c.stateKey(f)) }}</span>
                 <div v-if="c.stateKey(f) === 'failed'" data-testid="failure-cause" class="hint">{{ c.failureCause(f) }}</div>

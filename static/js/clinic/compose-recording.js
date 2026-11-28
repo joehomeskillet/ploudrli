@@ -1066,7 +1066,7 @@ export const RECORDING_TEMPLATE = `
         </div>
         <div v-if="m.phase === 'title' || m.phase === 'ready'" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
           <template v-for="type in recordingTypes" :key="type.id">
-            <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
+            <button v-if="type.id === 'bericht'" type="button" class="button" :class="{ primary: recorderOnly }" data-testid="rec-start"
                     :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start"
                     aria-labelledby="crv-report-start" aria-describedby="crv-report-type crv-report-hint"
                     :disabled="!enabled('start') || !!m.routing" @click="c.start(type.id)"
@@ -1128,7 +1128,7 @@ export const RECORDING_TEMPLATE = `
             </div>
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
-          <button v-if="m.phase === 'review' && recorder.hasRecoveredAudio?.()" type="button" class="button" style="${TOUCH}" @click="c.start(m.recordingType || 'bericht')">Weiter aufnehmen</button>
+          <button v-if="m.phase === 'review' && recorder.hasRecoveredAudio?.()" type="button" class="button" style="${TOUCH}" @click="c.start(m.recordingType)">Weiter aufnehmen</button>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.privateTake" @click="c.sendRecording()">
             {{ m.recordActionLabel }}
           </button>
@@ -1279,9 +1279,11 @@ export const RecordingView = {
             recordLevel.sync(c.machine.getState().phase);
             const phase = c.machine.getState().phase;
             if (props.active === false && phase === 'recording') c.machine.pauseActiveMedia(phase);
+            const model = c.model();
             emit('take', {
                 open: ['recording', 'paused', 'review', 'failed', 'sending'].includes(phase),
-                busy: phase === 'sending' || c.model().phase === 'submitting',
+                busy: phase === 'sending' || model.phase === 'submitting',
+                privateTake: model.privateTake,
             });
         });
         V.watch?.(() => props.active, (active) => {
