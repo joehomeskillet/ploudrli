@@ -160,6 +160,7 @@
         "type": "object", "additionalProperties": false, "required": ["device_id"],
         "properties": {
           "device_id": {"type": "string", "pattern": "^[A-Za-z0-9._:@-]{1,128}$", "description": "Stable opaque identifier unique within the agent and root."},
+          "device_type": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,55}$", "description": "Optional locally configured device type."},
           "capabilities": {"$ref": "#/components/schemas/DeviceCapabilities"},
           "driver_status": {"$ref": "#/components/schemas/DeviceDriverStatus"}
         }

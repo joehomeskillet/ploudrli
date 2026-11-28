@@ -74,8 +74,9 @@ def _capture_output(page: Page, output: Locator, state: str) -> None:
         path = Path(dest)
         path.mkdir(parents=True, exist_ok=True)
         viewport = page.viewport_size
-        heading = 'Ausgabeziele' if state == 'rows' else 'Ausgabe'
-        _capture(page, output.get_by_role('heading', name=heading, exact=True), path, f'p16-{state}')
+        focus = (output.locator('[data-target=txt]') if state == 'rows'
+                 else output.get_by_role('heading', name='Ausgabe', exact=True))
+        _capture(page, focus, path, f'p16-{state}')
         (path / f'p16-{state}.html').write_text(page.content(), encoding='utf-8')
         if viewport is not None:
             page.set_viewport_size(viewport)

@@ -124,11 +124,10 @@ def bind_audio_input(recording, params):
 @contextmanager
 def worker_audio_input(recording, filepath, filename, mime):
     """Legacy jobs retain their input; bound repeats never fall back to original audio."""
-    from src.clinic.config import clinic_mode_enabled
     from src.services import job_control
 
     job_id = job_control.current().job_id
-    job = db.session.get(ProcessingJob, job_id) if clinic_mode_enabled() and job_id else None
+    job = db.session.get(ProcessingJob, job_id) if job_id else None
     params = json.loads(job.params or '{}') if job else {}
     binding = params.get(REPEAT_PARAM)
     if not isinstance(binding, dict):
