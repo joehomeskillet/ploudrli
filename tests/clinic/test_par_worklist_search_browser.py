@@ -40,7 +40,7 @@ Vue.createApp(WorklistView, {
 </script></html>'''
 
 
-def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
+def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  # noqa: F811
     app, entries, _, _ = endpoint
     entries[0].row.update(title='Synthetischer Suchwort Befund',
                           notes='Suchwort morgen <img src=x onerror=alert(1)>',

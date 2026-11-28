@@ -559,9 +559,12 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
     });
 
     it('shows the site column only when the server returns a site for a row', async () => {
-        const c = controllerFor(fakeClient(base([row('1'), row('2', { site_label: 'Bern' })])));
+        const c = controllerFor(fakeClient(base([row('1'), row('2', { status: 'abgenommen', site_label: 'Bern' })])));
         await c.start();
         expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Wartet auf', 'Zuständig', 'Standort']));
+        c.setChip('open');
+        expect(c.chipRows.value.map((entry) => entry.dictation_id)).toEqual(['1']);
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Standort');
         c.dispose();
     });
 });

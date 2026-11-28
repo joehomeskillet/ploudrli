@@ -887,7 +887,7 @@ export function createWorklistViewController(options) {
         // Standort appears only when the server returned a site for at least one row (Q-41).
         get scopedMetadataColumns() {
             const shown = columns().some((col) => col.key === 'deadline_at');
-            const site = shownRows().some(hasSite);
+            const site = worklist.rows.value.some(hasSite);
             return [...SCOPED_METADATA_COLUMNS, ...ACTOR_COLUMNS.filter((col) =>
                 !(shown && col.key === 'deadline_at') && (site || col.key !== 'site'))];
         },
