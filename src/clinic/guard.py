@@ -21,6 +21,7 @@ from src.clinic import lease, live_session, policy
 from src.clinic.config import clinic_mode_enabled, feature_locked, setting_ceiling
 from src.clinic.request_ids import as_id, body_flag, request_ids
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY, RouteRule
+from src.services.session_policy import enforce_clinic_session
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +248,8 @@ def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
     if not clinic_mode_enabled():
         return None
+    if (refusal := enforce_clinic_session()) is not None:
+        return refusal
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():

@@ -294,6 +294,20 @@ if os.environ['CLINIC_MODE'] == '1':
     assert b'Formular nicht gesendet' in csrf.data
     assert b'Es wurde nichts gespeichert' in csrf.data
     assert b'CSRF token' not in csrf.data
+    for headers in (html, {'Accept': 'application/json'}):
+        stale = app.test_client()
+        with stale.session_transaction() as state:
+            state['_user_id'] = '2147483647:1'
+        response = stale.post('/change_password', headers=headers)
+        if headers == html:
+            assert response.status_code == 302 and response.location == '/login', response.status_code
+            assert 'Bitte melde dich erneut an.' in stale.get(response.location).get_data(as_text=True)
+        else:
+            assert response.status_code == 401
+            assert response.json['code'] == 'authentication_required'
+            assert response.headers['WWW-Authenticate'] == 'Bearer'
+        with stale.session_transaction() as state:
+            assert '_user_id' not in state
 else:
     assert b'<h1>Not Found</h1>' in missing.data
     assert api.mimetype == 'text/html' and not api.is_json

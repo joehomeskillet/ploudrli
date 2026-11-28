@@ -9,6 +9,7 @@ from flask import current_app, g, jsonify, redirect, render_template, request, u
 from werkzeug.exceptions import HTTPException, InternalServerError
 from werkzeug.routing import RequestRedirect
 
+from src.services.session_policy import redirect_expired_session
 from src.utils.localization import api_error
 from src.utils.security import is_safe_url
 
@@ -205,6 +206,8 @@ def _unexpected_error(error):
 def _unauthorized():
     if wants_json():
         return jsonify(api_error('authentication_required')), 401, {'WWW-Authenticate': 'Bearer'}
+    if g.get('clinic_session_expired'):
+        return redirect_expired_session()
     return '', 401
 
 
