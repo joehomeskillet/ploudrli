@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from sys import maxsize
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from flask import Blueprint, abort, jsonify, request, session
 from flask_login import current_user
@@ -61,6 +61,7 @@ class WorklistEntry:
     row: Mapping
     pool_id: str | None = None
     metadata_xml: str | None = field(default=None, repr=False)
+    worklist_eligible: bool = True
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,11 @@ class WorklistSnapshot:
     groups: tuple[Group, ...]
     statuses: tuple[workflow.WorkGroup, ...]
     cursor: str
+
+
+def is_worklist_candidate(entry: WorklistEntry, *, case_ref: str | None = None) -> bool:
+    """The default worklist excludes archived reports; a trusted case view includes them."""
+    return entry.worklist_eligible and (case_ref is not None or entry.row['status'] != workflow.TO_ARCHIVE)
 
 
 def _query_row(entry: WorklistEntry) -> dict:
@@ -123,7 +129,7 @@ def get_worklist(
         raise FilterError('bad_value', 'invalid page')
     # The filter service must return all matches so layout ordering precedes paging.
     candidates = (_query_row(entry) for entry in entries
-                  if case_ref is not None or entry.row['status'] != workflow.TO_ARCHIVE)
+                  if is_worklist_candidate(entry, case_ref=case_ref))
     matches = query_worklist(candidates, subject, spec=spec, page_size=maxsize).items
     # Validate even with no candidates or a whitespace-only query, before case lookups.
     search_metadata((), search, _SEARCH_KEYS)
@@ -226,25 +232,39 @@ def create_blueprint(
         from .case_handoff import VIEW_HEADER, case_reference
 
         actor = current_user.id
+        dictation_id = None
+        selectors = request.args.getlist('dictation_id')
         try:
-            page = int(request.args.get('page', '1'))
-            page_size = int(request.args.get('page_size', '20'))
+            if selectors:
+                raw_id, = selectors
+                dictation_id = str(UUID(raw_id))
+                if dictation_id != raw_id.lower():
+                    abort(400)
+                page = page_size = 1
+            else:
+                page = int(request.args.get('page', '1'))
+                page_size = int(request.args.get('page_size', '20'))
         except ValueError:
             abort(400)
         try:
-            filter_id = request.args.get('filter_id')
+            filter_id = request.args.get('filter_id') if dictation_id is None else None
             spec = filters.get(actor, filter_id).spec if filter_id is not None else None
+            search = request.args.get('search', '') if dictation_id is None else ''
             marker = request.headers.get(VIEW_HEADER)
             case_ref = case_reference(marker) if marker is not None else None
+            entries = load_entries(actor) if case_ref != '' else ()
+            if dictation_id is not None:
+                entries = (entry for entry in entries if entry.row['dictation_id'] == dictation_id)
             snapshot = get_worklist(
-                load_entries(actor) if case_ref != '' else (), policy.build_subject(actor), layouts, spec=spec,
-                search=request.args.get('search', ''), page=page, page_size=page_size,
+                entries, policy.build_subject(actor), layouts, spec=spec, search=search, page=page, page_size=page_size,
                 load_case_displays=load_case_displays, case_ref=case_ref,
                 metadata_fields=load_metadata_fields(),
             )
         except FilterError as error:
             abort(404 if error.code == 'not_found' else 400)
         result = snapshot.page
+        if dictation_id is not None and not result.items:
+            abort(404)
         return conditional(request, snapshot.cursor, lambda: jsonify(
             items=result.items, total=result.total, page=result.page, page_size=result.page_size))
 
