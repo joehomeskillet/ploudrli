@@ -840,7 +840,9 @@ export function createRecordingViewController(options) {
             case 'stop':
                 if (enabled('stop')) return stop();
                 return enabled('play') ? stopPlayback() : undefined;
-            case 'eol': return enabled('send') ? saveRecording() : undefined;
+            case 'eol':
+                if (opts.draftMetadata) return enabled('send') ? saveRecording() : undefined;
+                return (p === 'sent' ? canSubmit() : enabled('send')) ? sendRecording() : undefined;
             case 'rewind': return enabled('rewind') ? skip(-REVIEW_SKIP_SECONDS) : undefined;
             case 'forward': return enabled('play') ? skip(REVIEW_SKIP_SECONDS) : undefined;
         }

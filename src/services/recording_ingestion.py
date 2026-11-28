@@ -1434,7 +1434,7 @@ def ingest(
             if not file_hash:
                 raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
             web_ingest.lock_take(owner.id, take_id)
-            existing = web_ingest.find_take(owner.id, take_id)
+            existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
             if existing is not None:
                 _discard_staging(filepath)
                 return jsonify(web_ingest.take_receipt(

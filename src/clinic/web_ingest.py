@@ -217,16 +217,21 @@ def take_id_from(form) -> str | None:
         raise TakeUploadError('invalid_take_id', 400) from error
 
 
-def find_take(author_id: int, take_id: str) -> ClinicOriginal | None:
-    return (ClinicOriginal.query.join(ClinicDictation)
-            .filter(ClinicOriginal.storage_key == storage_key_for(_take_key(author_id, take_id)),
-                    ClinicDictation.author_user_id == author_id).one_or_none())
+def find_take(author_id: int, take_id: str, *, include_trashed: bool = False) -> ClinicOriginal | None:
+    query = (ClinicOriginal.query.join(ClinicDictation)
+             .filter(ClinicOriginal.storage_key == storage_key_for(_take_key(author_id, take_id)),
+                     ClinicDictation.author_user_id == author_id))
+    if not include_trashed:
+        query = query.filter(ClinicDictation.private_purge_at.is_(None))
+    return query.one_or_none()
 
 
 def take_receipt(original: ClinicOriginal, take_id: str, *, file_hash: str | None = None,
                  requested_type: str | None = None) -> dict:
     source_id = int(original.origin_ref.split(':')[2])
     dictation = db.session.get(ClinicDictation, original.dictation_id)
+    if dictation.private_purge_at is not None:
+        raise TakeUploadError('clinic_ingest_conflict', 409)
     source = Recording.query.filter_by(id=source_id, user_id=dictation.author_user_id).one_or_none()
     if file_hash is not None and (source is None or source.file_hash != file_hash):
         raise TakeUploadError('clinic_ingest_conflict', 409)
@@ -278,9 +283,15 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
         pool_id = selection.pool_id
         if kind == recording_type.REPORT:
             if selection.reselection_required:
-                return _refuse(recording, storage, 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL, 403)
-            if pool_id is None:
-                return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
+                code, message = 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL
+            elif pool_id is None:
+                code, message = 'clinic_no_author_pool', MSG_NO_POOL
+            else:
+                code = None
+            if code:
+                if take_id:
+                    raise TakeUploadError(code, 403, message)
+                return _refuse(recording, storage, code, message, 403)
         with storage.materialize(recording.audio_path) as stored:
             path = stored.local_path
             size = os.path.getsize(path)
