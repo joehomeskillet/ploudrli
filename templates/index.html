@@ -192,7 +192,7 @@
                 <div class="dictation-chrome v8-chrome">
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
+                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
                     </button>
                     <nav aria-label="Diktat" data-testid="clinic-dictation-nav" class="record-tabs">
                         <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="'clinic-dictation-link-' + link.view.replace('clinic-', '')"
@@ -206,6 +206,7 @@
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode"
+                                            :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             @close="closeClinicCorrection">
@@ -232,7 +233,7 @@
                 <!-- V8 menu views (v8-71): Neue Aufnahme, Live-Diktat, Archiv, Dateien und Geräteimport, Einstellungen,
                      Verbindungsstatus / Entwürfe. One view at a time; hash routes #/neu #/live #/archiv #/import #/einstellungen #/offline. -->
                 <div v-if="clinicWorklistEnabled && clinicMenuViews.includes(currentView)"
-                     data-testid="clinic-menu-view" data-clinic-shell-view
+                     data-testid="clinic-menu-view" data-clinic-shell-view :tabindex="currentView === 'clinic-live' ? 0 : null"
                      class="flex-1 overflow-y-auto content">
                     <!-- V8 menu views (v8-71): actions of the Aufnahmen toolbar. Not primary tabs; Einstellungen and
                          Verbindungsstatus / Entwürfe are entries of the header (components/header-controls.html). -->
@@ -247,8 +248,8 @@
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     <clinic-live-view v-else-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId" :current-user="clinicUser" ref="clinicLiveMount"
-                                      @close="closeClinicLive"></clinic-live-view>
+                                      :dictation-id="clinicLiveId" :current-user="clinicUser"
+                                      @correct="openClinicLiveCorrection" @close="closeClinicLive"></clinic-live-view>
                     <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
                         <h1 id="clinic-live-picker-title" class="text-2xl font-semibold" tabindex="-1">Live-Diktat</h1>
                         <p v-if="clinicLiveCopied" role="status" class="note">Der Text wurde nur in die Zwischenablage kopiert. Bitte manuell einfügen.</p>
@@ -278,8 +279,7 @@
                 </div>
                 <!-- end V8 menu views (v8-71) -->
                 <!-- V8 Verwaltung views (v8-114): the administration pages inside the clinic shell. Hash routes #/verwaltung/<page>;
-                     the page is shown only when the API authorises its probe (templates/admin.html rule). The page head (eyebrow,
-                     title, subline, actions) belongs to the page component. -->
+                     the page is shown only when the API authorises its probe (templates/admin.html rule). The page head belongs to the page component. -->
                 <div v-if="clinicWorklistEnabled && clinicAdminView"
                      data-testid="clinic-admin-view" data-clinic-shell-view :data-admin-view="clinicAdminView.view"
                      :class="{cadm: ['clinic-admin-pools', 'clinic-admin-authors', 'clinic-admin-users', 'clinic-admin-asr'].includes(clinicAdminView.view)}"

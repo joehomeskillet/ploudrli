@@ -21,7 +21,6 @@ from ..base import (
 )
 from ..exceptions import TranscriptionError, ConfigurationError
 
-from src.clinic.config import clinic_mode_enabled
 from src.utils.error_text import describe_body, log_failure
 logger = logging.getLogger(__name__)
 
@@ -55,7 +54,7 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
         Args:
             config: Configuration dict with keys:
                 - api_key: OpenAI API key (required)
-                - base_url: API base URL (optional)
+                - base_url: local API base URL (required)
                 - model: Model name (default: whisper-1)
                 - http_client: Optional httpx.Client instance
         """
@@ -69,7 +68,7 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
                 "X-Title": "Speakr - AI Audio Transcription",
                 "User-Agent": "Speakr/1.0 (https://github.com/murtaza-nasir/speakr)"
             }
-            http_client = httpx.Client(verify=True, headers=app_headers)
+            http_client = httpx.Client(verify=True, headers=app_headers, trust_env=False, follow_redirects=False)
 
         from src.clinic.asr_timeout import client_options
         try:
@@ -79,12 +78,12 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
 
         self.client = OpenAI(
             api_key=config['api_key'],
-            base_url=config.get('base_url') or None,
+            base_url=config['base_url'].strip(),
             http_client=http_client,
             **options
         )
         self.model = config.get('model', 'whisper-1')
-        # Opt-in word granularity (clinic mode, local engine); default keeps the request unchanged.
+        # Opt-in word granularity (local engine); default keeps the request unchanged.
         self.word_timestamps = bool(config.get('word_timestamps', False))
 
     def _validate_config(self) -> None:
@@ -99,13 +98,12 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
     def _attach_top_level_words(segments, raw_words) -> None:
         """Attach top-level words to the segment whose [start, end) holds the word start.
 
-        In clinic mode a word starting just before a segment can still be its
+        A word starting just before a segment can still be its
         first word if its interval crosses the segment start and the text agrees.
         Segments with embedded words are left alone. No time is estimated.
         """
         if not isinstance(raw_words, list) or not segments:
             return
-        clinic = clinic_mode_enabled()
         attached = {}
         for word in raw_words:
             if isinstance(word, dict):
@@ -130,7 +128,7 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
                 if seg.start_time <= start < seg.end_time:
                     word_segment = index
                     break
-                if (clinic and word_segment is None
+                if (word_segment is None
                         and isinstance(word_text, str) and type(end) in (int, float)
                         and 0 <= start < seg.start_time < end <= seg.end_time
                         and seg.text.split(maxsplit=1)[:1] == [word_text.strip()]):
@@ -333,7 +331,7 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
         """Return JSON schema for configuration."""
         return {
             "type": "object",
-            "required": ["api_key"],
+            "required": ["api_key", "base_url"],
             "properties": {
                 "api_key": {
                     "type": "string",
@@ -341,7 +339,7 @@ class OpenAIWhisperConnector(BaseTranscriptionConnector):
                 },
                 "base_url": {
                     "type": "string",
-                    "description": "API base URL (optional, for OpenAI-compatible endpoints)"
+                    "description": "Local or private API base URL of an OpenAI-compatible endpoint"
                 },
                 "model": {
                     "type": "string",

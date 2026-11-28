@@ -78,12 +78,15 @@ def test_live_transfer_is_explicit_and_leaves_the_live_workspace_open() -> None:
         thread.start()
         vue = ROOT / 'static/vendor/js/vue.global.js'
         document = HTML.replace('window.calls = [];', "window.calls = []; window.blockReason = 'not_released';")
-        document = document.replace('window.calls.push(call);', 'window.calls.push(call);' + TRANSFER)
+        document = document.replace('window.calls.push(call);', """
+    if (path === '/tts/capability?details=1' || path.endsWith('/correction')) return { outcome: 'permission' };
+    window.calls.push(call);
+""" + TRANSFER)
         document = document[:document.index('Vue.createApp(LiveView, {')] + """
 window.dictationId = Vue.ref('d-100');
 Vue.createApp({
   render: () => Vue.h(LiveView, {
-    client, dictationId: window.dictationId.value, vue: Vue,
+    client, dictationId: window.dictationId.value, currentUser: { id: 42 }, vue: Vue,
     onReady(controller) { window.live = controller; },
   }),
 }).mount('#app');

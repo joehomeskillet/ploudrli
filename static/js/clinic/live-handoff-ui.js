@@ -6,9 +6,8 @@ export const LiveHandoff = {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
         ready: { type: Boolean, required: true },
-        currentCorrection: { type: Function, required: true },
     },
-    emits: ['lock', 'refresh', 'submitted'],
+    emits: ['lock', 'submitted'],
     setup(props, { emit }) {
         const { computed, nextTick, onBeforeUnmount, ref } = globalThis.Vue;
         const step = ref('idle');
@@ -19,6 +18,7 @@ export const LiveHandoff = {
         const confirmation = ref(null);
         const receipt = ref(null);
         const path = '/dictations/' + encodeURIComponent(props.dictationId);
+        let correction;
         let request;
         let disposed = false;
         onBeforeUnmount(() => { disposed = true; });
@@ -38,13 +38,17 @@ export const LiveHandoff = {
             step.value = 'loading';
             message.value = 'Angaben zum Einreichen werden geladen …';
             emit('lock', true);
-            const result = await props.client.request(CATEGORIES);
+            const [result, saved] = await Promise.all([
+                props.client.request(CATEGORIES), props.client.request(path + '/correction'),
+            ]);
             if (disposed) return;
-            if (result.outcome !== 'ok' || !Array.isArray(result.data?.sets)) {
+            if (result.outcome !== 'ok' || !Array.isArray(result.data?.sets)
+                || saved.outcome !== 'ok' || !saved.data?.text_revision_id || !saved.data?.audio_revision_id) {
                 message.value = 'Die Angaben zum Einreichen konnten nicht geladen werden. Bitte versuchen Sie es erneut.';
                 await close();
                 return;
             }
+            correction = saved.data;
             categories.value = result.data.sets.filter((set) => set.required).map((set) => ({ ...set, value: '' }));
             message.value = '';
             step.value = 'confirm';
@@ -65,13 +69,11 @@ export const LiveHandoff = {
                 const detail = await props.client.request(path + '/detail');
                 if (disposed) return;
                 const data = detail.data;
-                const correction = props.currentCorrection();
                 if (!props.ready || !correction || detail.outcome !== 'ok' || data?.dictation_id !== props.dictationId
                     || !data.etag || !data.allowed_actions?.includes('send') || !correction.audio_revision_id
                     || data.binding?.audioRevisionId !== correction.audio_revision_id
                     || data.binding?.textRevisionId !== correction.text_revision_id) {
                     message.value = 'Das Diktat kann gerade nicht eingereicht werden. Bitte prüfen Sie den aktuellen Stand.';
-                    if (detail.outcome === 'ok') emit('refresh');
                     await close();
                     return;
                 }
@@ -80,7 +82,7 @@ export const LiveHandoff = {
                     ...(selections.length && { categories: selections }),
                     live_revision: { text_revision_id: correction.text_revision_id,
                         document_version: correction.document_version ?? 0, audio_revision_id: correction.audio_revision_id,
-                        lease_generation: correction.lease_generation },
+                        lease_generation: null },
                 }, ifMatch: data.etag, idempotencyKey: globalThis.crypto.randomUUID() };
             }
             const result = await props.client.request(path + '/send', request);
@@ -95,7 +97,6 @@ export const LiveHandoff = {
                        || [400, 403, 404, 409, 422, 423, 428].includes(result.status)) {
                 request = null;
                 message.value = 'Diktat wurde nicht eingereicht. Bitte prüfen Sie den aktuellen Stand und versuchen Sie es erneut.';
-                if (result.outcome === 'conflict' || result.status === 423) emit('refresh', result.code);
                 await close();
             } else {
                 step.value = 'retry';

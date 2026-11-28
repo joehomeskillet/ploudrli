@@ -68,7 +68,7 @@ def _wav() -> bytes:
 
 
 @pytest.fixture
-def live_shell(tmp_path, monkeypatch):
+def live_shell(tmp_path, monkeypatch, request):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent / 'browser'))
     monkeypatch.setenv('SPEAKR_SKIP_BACKGROUND_TASKS', 'true')
     monkeypatch.setenv('TRANSCRIPTION_BASE_URL', 'http://127.0.0.1:9/v1')
@@ -83,6 +83,8 @@ def live_shell(tmp_path, monkeypatch):
     start, end = source.index('    original = ClinicOriginal('), source.index('    db.session.add(original)')
     source = source[:start] + SEED_ORIGINAL.replace('__WAV__', repr(wav.hex())) + source[end:]
     source = source.replace('    init_audio_revision(dic, original, 4000)\n', SEED_RELEASE)
+    if getattr(request.node, 'callspec', None) and request.node.callspec.params['receipt_fault'] == 'local_edit':
+        source = source.replace('status=workflow.TO_WRITE', 'status=workflow.DRAFT')
     with support.serve_app(tmp_path, source) as base, sync_playwright() as playwright:
         with playwright.chromium.launch(
             executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE', '/usr/bin/chromium'),
@@ -309,23 +311,43 @@ def test_unconfirmed_live_copy_does_not_clear_or_close(live_shell, receipt_fault
     if receipt_fault == 'wrong_generation':
         view.get_by_role('button', name='Ausgabemöglichkeiten ausblenden', exact=True).click()
         view.get_by_role('button', name='Freigegebene Fassung ausgeben', exact=True).click()
+    page.evaluate("navigator.clipboard.writeText('Zwischenablage nach dem ersten Kopieren')")
+    retry_button = view.get_by_role('button', name='Ergebnis erneut melden', exact=True)
     if receipt_fault == 'local_edit':
-        view.get_by_role('button', name='Bearbeiten', exact=True).click()
-        draft = view.locator('textarea').first
+        receipts = []
+
+        def delay_receipt(route: Route) -> None:
+            receipts.append((route, route.fetch()))
+
+        page.route(f'{endpoint}/clipboard/*/outcome?*', delay_receipt, times=1)
+        with page.expect_request(lambda req: '/clipboard/' in req.url and '/outcome?' in req.url):
+            retry_button.click()
+        view.get_by_role('button', name='Text korrigieren', exact=True).click()
+        expect(view).to_have_count(0)
+        draft = page.get_by_test_id('text')
+        page.get_by_test_id('lease-bar').locator('[data-action="acquire"]').click()
         expect(draft).to_be_editable()
         draft.fill('Neuer ungespeicherter Entwurf')
-    page.evaluate("navigator.clipboard.writeText('Zwischenablage nach dem ersten Kopieren')")
-    with page.expect_response(_reported) as retry:
-        view.get_by_role('button', name='Ergebnis erneut melden', exact=True).click()
-    assert retry.value.request.header_value('idempotency-key') == initial.value.request.header_value('idempotency-key')
-    assert retry.value.request.post_data_json == initial.value.request.post_data_json
-    assert retry.value.json()['status'] == 'succeeded'
+        assert len(receipts) == 1
+        route, response = receipts[0]
+        request = route.request
+        route.fulfill(response=response)
+    else:
+        with page.expect_response(_reported) as retry:
+            retry_button.click()
+        response = retry.value
+        request = response.request
+    assert request.header_value('idempotency-key') == initial.value.request.header_value('idempotency-key')
+    assert request.post_data_json == initial.value.request.post_data_json
+    assert response.json()['status'] == 'succeeded'
     assert page.evaluate('navigator.clipboard.readText()') == 'Zwischenablage nach dem ersten Kopieren'
     if receipt_fault == 'unknown':
         expect(page.get_by_test_id('clinic-live-picker')).to_be_visible()
+    elif receipt_fault == 'local_edit':
+        expect(draft).to_have_value('Neuer ungespeicherter Entwurf')
+        expect(page.get_by_test_id('clinic-live-picker')).to_have_count(0)
+        expect(page.get_by_role('button', name='Diktat wieder anzeigen', exact=True)).to_have_count(0)
     else:
         expect(row).to_be_visible()
         expect(view.get_by_text('In die Zwischenablage kopiert.', exact=True)).to_be_visible()
         expect(view.get_by_role('button', name='Diktat wieder anzeigen', exact=True)).to_have_count(0)
-    if receipt_fault == 'local_edit':
-        expect(draft).to_have_value('Neuer ungespeicherter Entwurf')
