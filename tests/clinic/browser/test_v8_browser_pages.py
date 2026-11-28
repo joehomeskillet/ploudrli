@@ -417,7 +417,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         if width <= 390:
             assert primary.bounding_box()["width"] == config.locator(".asr-save-actions").bounding_box()["width"]
             if width < 390:
-                primary.scroll_into_view_if_needed()
+                primary.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             expect(primary).to_be_in_viewport(ratio=1)
         expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_be_visible()
         if state == "empty":
