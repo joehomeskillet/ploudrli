@@ -18,6 +18,12 @@ const fakeClient = (pages) => {
 const make = (client, extra = {}) => createRecordingsController({ client, currentUser: { id: 1, role: 'typist' }, memory: createRecordingsMemory(), ...extra });
 
 describe('recordings view model', () => {
+    it('keeps the capture label searchable when a custom title is displayed', () => {
+        const view = toViewRow(item('1', { case_display: null, capture_label: 'Aufnahme bei Visite', own_title: 'Befund' }));
+        expect(view.heading).toBe('Befund');
+        expect(view.searchText).toContain('aufnahme bei visite');
+    });
+
     it.each([
         ['sitzung', 'Sitzung'],
         ['patientengespraech', 'Patientengespräch'],

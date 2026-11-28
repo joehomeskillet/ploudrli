@@ -335,8 +335,9 @@ export function toViewRow(item, userId) {
         captureLabel: item.capture_label || '',
         hasLease: isReport && nameOf(item.lease_holder) !== null,
         fallbackText,
-        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display,
-            heading, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
+        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display, heading,
+            !item.case_display && item.capture_label,
+            '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
     };
 }
 
