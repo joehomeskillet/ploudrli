@@ -426,15 +426,17 @@ export const RecordingsView = {
               </span>
               <span class="record-duration">{{ r.duration }}</span>
             </button>
-            <div v-if="r.dictationId" class="record-actions" style="flex-wrap: wrap">
+            <div v-if="r.dictationId" class="record-actions">
               <button v-if="r.canCorrect" type="button" class="btn btn--primary" data-row-action="correction" :aria-describedby="'crv-title-' + r.key"
                       @click="c.open(r, 'correction')">{{ t.checkText }}</button>
               <button type="button" class="btn btn--quiet btn--icon record-chevron" data-row-action="details" :aria-label="t.openDetails" :title="t.openDetails"
                       :aria-describedby="'crv-title-' + r.key" @click="c.open(r, 'details')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
+            </div>
+            <div v-if="r.dictationId" class="record-actions" style="grid-column: 1 / -1">
               <a v-if="r.inWorklist === true" href="#/arbeitsliste" class="btn btn--quiet cl-load-action"
-                 style="max-width: 100%; white-space: normal" data-row-action="worklist"
+                 style="white-space: nowrap" data-row-action="worklist"
                  :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
                  @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
               <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
