@@ -99,8 +99,9 @@ describe('recording view controller', () => {
         expect(m.authorId).toBe('4');
         expect(Object.keys(c)).not.toContain('setAuthor');
         expect(Object.keys(c)).not.toContain('setPool');
+        const sendTarget = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
         const draftForm = RECORDING_TEMPLATE.match(/<form\b[^>]*data-testid="draft-metadata"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
-        const recordingControls = draftForm ? RECORDING_TEMPLATE.replace(draftForm, '') : RECORDING_TEMPLATE;
+        const recordingControls = RECORDING_TEMPLATE.replace(draftForm, '').replace(sendTarget, '');
         expect(recordingControls).not.toMatch(/<select\b|author-picker|pool/i);
         expect(draftForm.match(/<select\b[^>]*>/gi) || []).toEqual(draftForm ? [
             expect.stringContaining(':value="m.draft.fields.priority"'),
@@ -281,7 +282,7 @@ describe('recording view controller', () => {
         });
     });
 
-    it('offers Zur Arbeitsliste and Öffnen only after success', async () => {
+    it('offers Zur Arbeitsliste and Diktat öffnen only after success', async () => {
         const { c, onOpen, onWorklist } = make();
         expect(c.openCreated()).toBe(false);
         expect(c.toWorklist()).toBe(false);
@@ -292,7 +293,7 @@ describe('recording view controller', () => {
         expect(c.openCreated()).toBe(true);
         expect(onOpen).toHaveBeenCalledWith({ dictationId: 'rec-1' });
         expect(TEXT.toWorklist).toBe('Zur Arbeitsliste');
-        expect(TEXT.open).toBe('Öffnen');
+        expect(TEXT.open).toBe('Diktat öffnen');
     });
 
     it('exposes the clinic ID after saving a take without submitting it', async () => {
@@ -304,8 +305,12 @@ describe('recording view controller', () => {
         expect((await c.saveRecording()).ok).toBe(true);
         expect(c.model()).toMatchObject({ editableDraftId: 'draft-7', canSubmit: true, message: TEXT.sent });
         expect(request).not.toHaveBeenCalled();
-        request.mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', etag: 'version' } })
-            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', status: 'vorbereitung_online' } });
+        request.mockResolvedValueOnce({ outcome: 'ok', data: {
+            dictation_id: 'draft-7', etag: 'version', default_version: 1, default_label: 'Schreibdienst', options: [],
+        } }).mockResolvedValueOnce({ outcome: 'ok', data: {
+            dictation_id: 'draft-7', status: 'vorbereitung_online', routing_target: { label: 'Schreibdienst' },
+        } });
+        expect((await c.prepareSubmit()).ok).toBe(true);
         expect((await c.submit()).ok).toBe(true);
         expect(c.model().editableDraftId).toBeNull();
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
@@ -325,7 +330,7 @@ describe('recording view controller', () => {
             editableDraftId: 'draft-7',
             categories: [{ ...set, value: '' }],
         });
-        expect((await c.submit()).code).toBe('missing_category');
+        expect((await c.prepareSubmit()).code).toBe('missing_category');
         expect(request.mock.calls).toEqual([['/categories']]);
     });
 
@@ -570,9 +575,13 @@ describe('managed take files', () => {
             reviewSource: () => 'blob:synthetic', openRecordedFile: vi.fn(),
         };
         rec.uploadRecordedAudio.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({ dictation_id: 'd-9' });
-        const request = vi.fn(async path => ({
-            outcome: 'ok', data: { dictation_id: 'd-9', ...(path.endsWith('/detail') ? { etag: 'v1' } : { status: 'submitted' }) },
-        }));
+        const request = vi.fn()
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: 'd-9', etag: 'v1', default_version: 1, default_label: 'Schreibdienst', options: [],
+            } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: 'd-9', status: 'submitted', routing_target: { label: 'Schreibdienst' },
+            } });
         vi.stubGlobal('document', { createElement: vi.fn(() => link) });
         vi.stubGlobal('crypto', { randomUUID: () => 'send-key' });
         const { c } = make({ recorder: rec, options: { player, client: { request } } });
@@ -599,8 +608,12 @@ describe('managed take files', () => {
         expect((await c.sendRecording()).ok).toBe(false);
         expect((await retry).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
-        expect(request.mock.calls.map(([path]) => path)).toEqual(['/dictations/d-9/detail', '/dictations/d-9/send']);
-        expect(c.model().phase).toBe('submitted');
+        expect(request).not.toHaveBeenCalled();
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(request.mock.calls.map(([path]) => path)).toEqual(['/dictations/d-9/send-preview']);
+        expect((await c.submit()).ok).toBe(true);
+        expect(request.mock.calls.map(([path]) => path)).toEqual(['/dictations/d-9/send-preview', '/dictations/d-9/send']);
+        expect(c.model()).toMatchObject({ phase: 'submitted', confirmedTarget: 'Schreibdienst' });
     });
 
     it('reuses the upload ID on retry but not when a different local take replaces it', async () => {
