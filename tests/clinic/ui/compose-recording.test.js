@@ -95,7 +95,9 @@ describe('recording view controller', () => {
     it('saves a recovered report as a report without starting capture again', async () => {
         const rec = recorder(async () => ({ dictation_id: 'recovered' }));
         rec.restoreRecoveredFile = vi.fn();
-        const { c } = make({ recorder: rec, options: { oneButton: true } });
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
         const take = { title: 'Synthetischer Entwurf', file: audio() };
         expect(c.restoreTake(take)).toEqual({ ok: true });
         expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);

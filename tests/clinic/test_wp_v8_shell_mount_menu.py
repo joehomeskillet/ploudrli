@@ -103,28 +103,41 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
 
 
 @pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
-def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
+def test_recording_entry_matches_the_current_view(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, width, height)
-            page.route("**/api/config?recording_preflight=1", lambda route: route.fulfill(json={"routable": True}))
+            page = _login(browser, base, width, height)
+            _stub(page, dictation)
+            page.route("**/api/clinic/v1/recording-takes/preflight", lambda route: route.fulfill(json={"routable": True}))
+            mobile = width < 768
+            page.goto(base if mobile else base + "/#/aufnahmen")
+            _mounted(page)
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
-            expect(new).to_be_visible()
-            new.click()
-            expect(page.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(new).to_have_count(0)
+            start = (page.get_by_role("button", name="Neue Aufnahme", exact=True) if mobile
+                     else page.get_by_role("link", name="Aufnahme starten", exact=True))
+            expect(start).to_have_count(1)
+            start.click()
+            expect(page.get_by_test_id("rec-start")).to_be_enabled()
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
-            expect(page.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("rec-start")).to_be_enabled()
             expect(new).to_have_count(0)
-            page.get_by_test_id("nav-recordings").click()
-            expect(new).to_be_visible()
-            new.focus()
-            expect(page.get_by_role("tooltip")).to_have_text("Neue Aufnahme")
+            if mobile:
+                page.get_by_role("button", name="Zu meinen offenen Aufnahmen", exact=True).click()
+                expect(start).to_be_visible()
+            else:
+                page.get_by_test_id("nav-recordings").click()
+                expect(start).to_be_visible()
+                page.get_by_test_id("nav-clinic-worklist").click()
+                expect(new).to_be_visible()
+                new.focus()
+                expect(page.get_by_role("tooltip")).to_have_text("Neue Aufnahme")
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
@@ -164,8 +177,8 @@ def test_toolbar_is_not_a_primary_tab_and_archive_opens_the_correction_view(live
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert [t.strip() for t in page.locator("[data-testid=clinic-menu-actions] button").all_inner_texts()] == [
                 "Neue Aufnahme", "Datei", "Live-Diktat", "Archiv"]
-            # The upstream new-recording entry is replaced, not duplicated.
-            assert page.locator("header button[aria-label='Neue Aufnahme'], header [data-testid=nav-clinic-new]").count() == 1
+            assert page.get_by_test_id("start-recording").count() == 1
+            assert page.locator("header button[aria-label='Neue Aufnahme']:visible, header [data-testid=nav-clinic-new]:visible").count() == 0
             page.locator("[data-testid=menu-archive]").click()
             page.locator("[data-testid=clinic-archive-view]").wait_for(state="visible", timeout=30000)
             assert page.locator("[data-testid=menu-archive]").get_attribute("aria-current") == "page"
@@ -236,6 +249,7 @@ def test_icon_only_entries_have_a_tooltip(live_server):
         browser = _launch(p)
         try:
             page = _start(browser, base, dictation, 1280, 720)
+            page.get_by_test_id("nav-clinic-worklist").click()
             new = page.locator("[data-testid=nav-clinic-new]")
             assert new.get_attribute("aria-label") == "Neue Aufnahme"
             new.focus()
