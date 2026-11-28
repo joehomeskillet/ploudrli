@@ -7,8 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from src.clinic import pools, recipient_defaults as defaults, revisions, workflow
-from src.clinic.models import ClinicDictation
+from src.clinic import pools, recipient_defaults as defaults, revisions, web_ingest, workflow
+from src.clinic.ingest import storage_key_for
+from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.parity_receipts import ClinicParityReceipt, scope_key
 from src.clinic.release import current_audio_id
 from src.database import db
@@ -44,6 +45,11 @@ def _exercise_submit_defaults():
         pools.allow(lead, 'pool', pool_id=author_pool, actions=['view'], actor_id=admin)
         person, pool, all_staff, pending = [_draft(alpha, author_pool) for _ in range(4)]
         chosen = _draft(alpha, author_pool, recognition='done')
+        take, take_id = _draft(alpha, author_pool), str(uuid4())
+        db.session.add(ClinicOriginal(
+            dictation_id=take, content_hash='c' * 64, size_bytes=1, receipt='stored',
+            storage_key=storage_key_for(web_ingest._take_key(alpha, take_id)), origin_ref='web:synthetic',
+        ))
         db.session.flush()
         revision = {
             'text_revision_id': revisions.current_revision(db.session.get(ClinicDictation, chosen)).id,
@@ -109,6 +115,12 @@ def _exercise_submit_defaults():
     assert submitted.status_code == 200, submitted.json
     assert submitted.json['staff_service_names'] == ['Schreibdienst']
     assert send(chosen, chosen_key, json={'expected_version': 3}).json['code'] == 'IDEMPOTENCY_CONFLICT'
+    take_body = {**chosen_body, 'take_id': take_id}
+    assert_rejected(take_id, 403, 'ERROR', json=take_body)
+    sent_take = send(take, take_id, json=take_body)
+    assert sent_take.status_code == 200, sent_take.json
+    assert sent_take.json['direct_destination'] == 'Schreibdienst (typist)'
+    assert send(take, take_id, json=take_body).json == sent_take.json
 
     with app.app_context():
         db.session.add(defaults.ClinicRecipientChoiceGrant(user_id=alpha, choice=defaults.CHOICE_DEFAULT_ONLY))
@@ -134,8 +146,8 @@ def _exercise_submit_defaults():
         pools.remove_author_member(author_pool, alpha, actor_id=admin)
     assert_rejected(str(uuid4()), 403, 'FORBIDDEN', json={'override': {'mode': 'all_eligible'}})
 
-    expected = (*cases, (chosen, 'person', [str(typist)], [typist]))
-    for version, (dictation, mode, targets, recipients) in zip((1, 2, 3, 3), expected):
+    expected = (*cases, (chosen, 'person', [str(typist)], [typist]), (take, 'person', [str(typist)], [typist]))
+    for version, (dictation, mode, targets, recipients) in zip((1, 2, 3, 3, 3), expected):
         response = lead_browser.get(base + dictation + '/detail')
         assert response.status_code == 200, response.json
         target = response.json['routing_target']
