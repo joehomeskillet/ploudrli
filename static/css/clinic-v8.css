@@ -576,6 +576,11 @@
 .v8-ui .record-search{display:flex;align-items:center;gap:9px;height:40px;flex:1;min-width:220px;padding:0 12px;border:1px solid var(--line);border-radius:7px;color:var(--v8-muted);background:var(--surface)}
 .v8-ui .record-search input{border:0;background:transparent;outline:0;width:100%;min-width:0;font-size:13px;color:var(--v8-text)}
 .v8-ui .record-select{font-size:12px;min-height:40px;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:8px 30px 8px 11px;color:var(--v8-text);max-width:100%;cursor:pointer}
+.v8-ui .record-period-and-type,.v8-ui .record-period-and-type label{display:flex;align-items:center;gap:var(--ui-space-2);min-width:0}
+.v8-ui .record-period-and-type label{font-size:12px;color:var(--v8-text-2)}
+.v8-ui .clinic-recordings-view .cl-reference-row .record-title-line{display:flex;align-items:center;gap:var(--ui-space-1);padding-inline-end:34px}
+.v8-ui .clinic-recordings-view .cl-reference-row .record-title-line .record-title{padding-right:0}
+.v8-ui .record-title-line .cl-badge{flex-shrink:0}
 .v8-ui .record-list-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:17px 1px 13px;font-size:12px;color:var(--v8-text-2)}
 .v8-ui .record-list-meta p{margin:0}
 .v8-ui .record-order{display:flex;gap:9px;align-items:center}

@@ -57,6 +57,11 @@ export function receiptDictationId(value) {
     return Number.isInteger(id) && id >= 0 ? String(id) : null;
 }
 
+export function hasUploadReceipt(value, recordingType) {
+    return receiptDictationId(value) !== null && (!recordingType || recordingType === 'bericht'
+        || (typeof value.dictation_id === 'string' && value.recording_type === recordingType));
+}
+
 export function formatRecordingDuration(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return '';
     const whole = Math.floor(seconds);
@@ -67,6 +72,7 @@ export function formatRecordingDuration(seconds) {
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
     let samples;
     const retained = new WeakMap();
+    const takes = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
     let recovered = null;
@@ -176,15 +182,27 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const capture = recordedFile();
             const file = take ? (merged ||= await combineWithRecovery(take.file, capture)) : capture;
             // The managed draft format only supports the report flow.
-            const { recordingType } = uploadOptions;
-            const drafts = !recordingType || recordingType === 'bericht' ? offlineDrafts() : null;
+            const kind = uploadOptions.recordingType || uploadOptions.recording_type;
+            const drafts = !kind || kind === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
-                receipt = Object.keys(uploadOptions).length
-                    ? await uploadFile(file, title, uploadOptions)
-                    : await uploadFile(file, title);
-                if (receiptDictationId(receipt) === null) throw new Error('no_receipt');
+                let expectedType = kind;
+                if (kind) {
+                    const previous = takes.get(chunks);
+                    const identity = previous || { id: uploadOptions.clientUploadId || globalThis.crypto.randomUUID(), title, kind };
+                    takes.set(chunks, identity);
+                    const metadata = { ...uploadOptions, id: identity.id, retry: Boolean(previous) };
+                    if (metadata.recordingType !== undefined) metadata.recordingType = identity.kind;
+                    if (metadata.recording_type !== undefined) metadata.recording_type = identity.kind;
+                    receipt = await uploadFile(file, identity.title, metadata);
+                    expectedType = identity.kind;
+                } else {
+                    receipt = Object.keys(uploadOptions).length
+                        ? await uploadFile(file, title, uploadOptions)
+                        : await uploadFile(file, title);
+                }
+                if (!hasUploadReceipt(receipt, expectedType)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
@@ -275,12 +293,13 @@ export function createRecorderPhases(options) {
         if (state.phase === 'review') media?.pause?.();
         set({ error: null });
         try {
-            if (await recorder.startRecording(recordingOptions) === false) return denied('start_cancelled');
+            const options = typeof recordingType === 'string' || recordingType === null ? recordingOptions : recordingType;
+            if (await recorder.startRecording(options) === false) return denied('start_cancelled');
             if (mine !== generation) {
                 await recorder.discardRecording();
                 return denied('stale');
             }
-            set({ phase: 'recording', title, error: null, recordingType });
+            set({ phase: 'recording', title, error: null, recordingType: typeof recordingType === 'string' ? recordingType : null });
             return { ok: true };
         } catch (e) {
             const code = ['NotAllowedError', 'SecurityError'].includes(e?.name) ? 'microphone_denied'
@@ -419,7 +438,7 @@ export function createRecorderPhases(options) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (receiptDictationId(receipt) === null) {
+        if (!hasUploadReceipt(receipt, state.recordingType)) {
             set({ phase: 'failed', error });
             return denied(error);
         }
