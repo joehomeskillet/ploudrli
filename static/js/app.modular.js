@@ -5741,25 +5741,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     app.mount('#app');
 
-    // V8 menu views (v8-71): tooltips of the icon-only header entries and the connection indicator (tooltip.js).
+    // V8 menu views (v8-71): tooltips of the icon-only header entries (tooltip.js).
     if (clinicMenu) {
         document.querySelectorAll('[data-clinic-tooltip]').forEach((el) => {
             clinicMenu.createTooltip(el, el.getAttribute('aria-label') || '');
         });
-        const syncConnection = () => {
-            const online = navigator.onLine !== false;
-            document.querySelectorAll('[data-clinic-connection]').forEach((el) => {
-                el.setAttribute('data-online', online ? 'true' : 'false');
-                const icon = el.querySelector('i');
-                if (icon) {
-                    icon.classList.toggle('fa-wifi', online);
-                    icon.classList.toggle('fa-plug-circle-xmark', !online);
-                }
-            });
-        };
-        window.addEventListener('online', syncConnection);
-        window.addEventListener('offline', syncConnection);
-        syncConnection();
     }
     // end V8 menu views (v8-71)
 });
