@@ -2,7 +2,7 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
+its module root renders (1280x720), that the entries are reachable on narrow desktop, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
@@ -102,7 +102,7 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 844)])
 def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
@@ -115,6 +115,7 @@ def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
             expect(new).to_be_visible()
             new.click()
+            _mounted(page)
             expect(page.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
             expect(new).to_have_count(0)
             page.reload()
@@ -195,15 +196,14 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
-def test_phone_entries_reachable_with_accessible_names(live_server):
+def test_narrow_desktop_entries_reachable_with_accessible_names(live_server):
     from playwright.sync_api import sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 390, 844)
-            # Icon-only at 390 px: the visible label is hidden, the accessible name stays.
+            page = _start(browser, base, dictation, 820, 844)
             new = page.locator("[data-testid=nav-clinic-new]")
             offline = page.locator("[data-testid=nav-clinic-offline]")
             assert new.is_visible() and offline.is_visible()

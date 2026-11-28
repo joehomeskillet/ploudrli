@@ -195,6 +195,7 @@ def _check_offline_take(context, base, managed):
                 recovery.on('pageerror', lambda error: errors.append(str(error)))
                 attest(recovery)
                 recovery.goto(base)
+                support._wait_loading_overlay_gone(recovery)
                 assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")
                 password = recovery.get_by_label('Passwort für gesicherte Aufnahmen')
                 expect(password).to_be_visible()

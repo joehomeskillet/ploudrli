@@ -7,7 +7,7 @@ describe('clinic recorder-only mode', () => {
         const narrow = makeQuery();
         const coarse = makeQuery();
         const matchMedia = vi.fn(query => ({
-            '(max-width: 767px)': narrow,
+            '(width < 768px)': narrow,
             '(pointer: coarse)': coarse,
         })[query]);
         const update = vi.fn();

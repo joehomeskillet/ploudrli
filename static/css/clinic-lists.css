@@ -642,42 +642,5 @@
     white-space: nowrap;
 }
 
-/* Cards (phone) for the Aufnahmen list */
-.cl-cards { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-.cl-card {
-    padding: var(--sp-3) var(--sp-4);
-    background: var(--bg-secondary);
-    border: var(--border-hairline) solid var(--border-primary);
-    border-radius: var(--radius-lg);
-}
-.cl-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 28px; }
-.cl-card dl { margin: var(--sp-2) 0 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-meta); }
-.cl-card dt { color: var(--text-muted); }
-.cl-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
 .cl-scroller { max-height: 72vh; overflow-y: auto; min-width: 0; padding-right: var(--sp-1); }
 .cl-more { display: flex; justify-content: center; padding: var(--sp-3) 0; }
-
-@media (max-width: 767.98px) {
-    .cl-toolbar { padding: var(--sp-2); }
-    .cl-toolbar__search { flex: 1 1 100%; max-width: none; }
-    .cl-select { flex: 1 1 8rem; max-width: none; }
-    .cl-toolbar__spacer { display: none; }
-    .cl-last-update { white-space: normal; }
-    .cl-condition { grid-template-columns: 1fr; }
-    .cl-checklist { grid-template-columns: 1fr; }
-    .cl-condition > .btn { justify-self: start; }
-
-    .cl-popover {
-        position: fixed;
-        top: auto;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: auto;
-        max-height: 80vh;
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    }
-
-    .cl-body { grid-template-columns: 1fr; }
-}

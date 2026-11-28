@@ -1,5 +1,6 @@
 export function watchRecorderOnly(matchMedia, update) {
-    const narrow = matchMedia('(max-width: 767px)');
+    // Match the lower side of Tailwind's md breakpoint, including fractional widths.
+    const narrow = matchMedia('(width < 768px)');
     const coarse = matchMedia('(pointer: coarse)');
     const sync = () => update(narrow.matches || coarse.matches);
     for (const query of [narrow, coarse]) query.addEventListener('change', sync);
