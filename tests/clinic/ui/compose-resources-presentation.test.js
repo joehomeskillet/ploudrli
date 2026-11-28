@@ -10,6 +10,8 @@ function mountResources(request) {
         ref: (value) => ({ value }),
         shallowRef: (value) => ({ value }),
         watch: () => {},
+        onActivated: () => {},
+        onDeactivated: () => {},
         onBeforeUnmount: () => {},
         onMounted: (callback) => mounted.push(callback),
     };

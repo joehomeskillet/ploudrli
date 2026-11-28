@@ -7,8 +7,8 @@
  *
  * Rules applied:
  *   - The author is the logged-in user. A server check confirms a route before capture.
- *   - Audio and title stay in memory. This module never touches IndexedDB,
- *     localStorage or sessionStorage; a failed upload says so explicitly.
+ *   - Audio and title stay in memory. The recorder reports if a managed
+ *     staging browser retained an encrypted copy after a failed upload.
  *   - A dictation counts as created only when the upload resolves with a server
  *     receipt (an object carrying an id). The view shows the dictation id only
  *     (W16: no patient name, no title).
@@ -22,16 +22,19 @@
  *   registerRecordingView(app)  app.component('clinic-recording-view', ...).
  *   createRecordingViewController(options)  the controller behind the view.
  *
- * Injected `uploadFile(file)` resolves with the server receipt (id or
+ * Injected `uploadFile(file, title, options)` resolves with the server receipt (id or
  * dictation_id); it is supplied by the mount package together with the recorder.
  */
 
+import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable, LABELS, receiptDictationId } from './recorder-phases-ui.js';
+import { createRecordLevelController, RECORD_LEVEL_TEMPLATE } from './record-level-ui.js';
 import { createPedalController } from './pedal-ui.js';
 import { CATEGORIES, RequiredCategories } from './categories-ui.js';
 import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
+import { SessionTransportNotice } from './compose-settings.js';
 
 function microphoneChoices(microphone) {
     return (microphone?.inputs || []).filter(({ deviceId }) => deviceId && deviceId !== 'default')
@@ -55,18 +58,27 @@ export const TEXT = Object.freeze({
     file: 'Audiodatei',
     fileSelected: 'Ausgewählte Datei',
     fileInvalid: 'Bitte eine nicht leere Audiodatei wählen.',
+    localFileHint: 'Nur auf einem freigegebenen Gerät speichern. Die Datei ist nicht verschlüsselt.',
+    localSaveStarted: 'Dateispeicherung im Browser gestartet. Prüfen Sie, ob die Datei gespeichert wurde.',
+    localSaveFailed: 'Die Dateispeicherung konnte nicht gestartet werden.',
+    localOpened: 'Datei geöffnet. Sie können sie anhören und bei Verbindung senden.',
+    localOpenFailed: 'Die Datei konnte nicht geöffnet werden.',
+    localDenied: 'Dateien auf diesem Gerät zu speichern oder hier zu öffnen ist nicht freigegeben.',
     upload: LABELS.send,
     uploading: LABELS.sending,
     recordingControls: 'Aufnahmesteuerung',
     startFailed: 'Prüfen Sie Ihr Mikrofon oder wählen Sie „oder Datei hochladen“.',
+    noCaptureFormat: 'Dieser Browser kann hier keine Aufnahme starten. Sie können eine Audiodatei hochladen.',
     microphoneDenied: 'Erlauben Sie den Mikrofonzugriff in den Website-Einstellungen Ihres Browsers und starten Sie die Aufnahme erneut.',
-    routingPending: 'Berechtigung wird geprüft …',
-    routingMissing: 'Ihr Konto ist noch keinem Autorenpool zugeordnet. Bitte wenden Sie sich an die Verwaltung.',
-    routingError: 'Die Berechtigung konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
+    routingPending: 'Zugang zum Schreibdienst wird geprüft …',
+    routingMissing: 'Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.',
+    routingError: 'Der Zugang zum Schreibdienst konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
     recordFailed: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
     takeNotConfirmed: 'Senden fehlgeschlagen. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
     takeSendFailed: 'Aufnahme gespeichert. Senden hat nicht geklappt.',
     retryPending: 'Sie müssen nichts tun – es wird automatisch erneut gesendet.',
+    recordRetry: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Sie können es erneut versuchen.',
+    recordRetained: 'Die Aufnahme liegt verschlüsselt unter „Offline und Wiederherstellung“. Der Server hat den Entwurf nicht bestätigt.',
     fileFailed: 'Hochladen fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Audiodatei wird nicht lokal gespeichert.',
     sent: 'Gespeichert. Noch nicht an den Schreibdienst gesendet.',
     privateSaved: 'Gespeichert – nur für Sie sichtbar',
@@ -79,6 +91,9 @@ export const TEXT = Object.freeze({
     localVisibility: 'Noch nicht gesendet. Die Aufnahme ist nur in diesem Browser auf diesem Gerät.',
     submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
     submitUnknown: 'Einreichung nicht bestätigt. Bitte erneut versuchen.',
+    recognition: 'Spracherkennung',
+    recognitionOn: 'ein',
+    recognitionOff: 'aus',
     categoriesLoading: 'Pflichtkategorien werden geladen …',
     categoriesFailed: 'Pflichtkategorien konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
     categoriesChanged: 'Die Pflichtkategorien wurden geändert. Bitte prüfen Sie Ihre Auswahl.',
@@ -198,6 +213,8 @@ export function createRecordingViewController(options) {
     const listeners = new Set();
     const state = { mode: 'record', file: null, filePhase: 'idle', fileError: null, fileReceipt: null, disposed: false };
     let fileGeneration = 0;
+    let useSpeechRecognition = true;
+    let clientUploadId = null;
     let submission = null;
     let submitError = '';
     let pendingSend = null;
@@ -212,6 +229,11 @@ export function createRecordingViewController(options) {
         ? names.filter((name) => typeof name === 'string' && name.trim()) : [];
     const singleService = (name) => /\bSchreibdienst\b/i.test(name) ? name : 'Schreibdienst ' + name;
     const directDestination = (data) => typeof data?.direct_destination === 'string' ? data.direct_destination : '';
+    let localMessage = '';
+    let usedLocalFile = false;
+    let pendingMicrophone = null;
+    let microphoneSwitch = null;
+    let microphoneNotice = '';
     let draft = null;
     let resumedDraftId = opts.draftId || null;
     let recordingType = resumedDraftId ? REPORT : null;
@@ -247,6 +269,30 @@ export function createRecordingViewController(options) {
         && ['idle', 'selected', 'failed'].includes(state.filePhase);
     const canUploadFile = () => canSelectFile() && recordingType !== null && !reportBlocked()
         && state.filePhase !== 'idle';
+    const recognitionRequired = () => ['sitzung', 'patientengespraech'].includes(recordingType);
+
+    function canChangeSpeechRecognition() {
+        return allowed() && !state.disposed && !reportBlocked() && !starting && !created() && !recognitionRequired()
+            && ['title', 'ready', 'review', 'idle', 'selected'].includes(phase());
+    }
+
+    function toggleSpeechRecognition() {
+        if (!canChangeSpeechRecognition()) return denied('invalid_phase');
+        useSpeechRecognition = !useSpeechRecognition;
+        notify();
+        return { ok: true };
+    }
+
+    function uploadOptions() {
+        // The same draft keeps its identity on retry, even if another draft uses identical audio.
+        clientUploadId ||= globalThis.crypto.randomUUID();
+        return { useSpeechRecognition: recognitionRequired() || useSpeechRecognition, clientUploadId };
+    }
+
+    function resetUploadChoice() {
+        useSpeechRecognition = true;
+        clientUploadId = null;
+    }
 
     async function checkRouting() {
         routing = 'routingPending';
@@ -272,6 +318,8 @@ export function createRecordingViewController(options) {
         if (!MODES.includes(mode)) return denied('invalid_mode');
         if (state.disposed || created() || recorderBusy() || state.filePhase === 'sending') return denied('invalid_phase');
         if (mode !== state.mode) {
+            localMessage = '';
+            resetUploadChoice();
             recordingType = null;
             Object.assign(state, { mode, file: null, filePhase: 'idle', fileError: null });
             notify();
@@ -292,6 +340,7 @@ export function createRecordingViewController(options) {
         if (!validType(type)) return denied('invalid_recording_type');
         if (!canSelectFile()) return denied('invalid_phase');
         if (type === REPORT && routing) return denied(routing);
+        if (recordingType !== type) clientUploadId = null;
         recordingType = type;
         notify();
         return { ok: true };
@@ -300,6 +349,7 @@ export function createRecordingViewController(options) {
     function selectFile(file) {
         if (!allowed()) return denied('unauthorized');
         if (!canSelectFile()) return denied('invalid_phase');
+        if (file !== state.file) clientUploadId = null;
         if (!isAudioFile(file)) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: 'invalid_file' });
             notify();
@@ -318,7 +368,7 @@ export function createRecordingViewController(options) {
         notify();
         let receipt = null;
         try {
-            receipt = await opts.uploadFile(state.file, undefined, { recording_type: recordingType });
+            receipt = await opts.uploadFile(state.file, undefined, { ...uploadOptions(), recording_type: recordingType });
         } catch (e) {
             receipt = null;
         }
@@ -339,6 +389,7 @@ export function createRecordingViewController(options) {
         if (!canSelectFile()) return denied('invalid_phase');
         fileGeneration += 1;
         recordingType = null;
+        resetUploadChoice();
         Object.assign(state, { file: null, filePhase: 'idle', fileError: null });
         notify();
         return { ok: true };
@@ -357,7 +408,7 @@ export function createRecordingViewController(options) {
     async function loadDraft() {
         if (recordingType !== REPORT) return;
         const id = receipt()?.dictation_id;
-        if (typeof id !== 'string' || !client?.request || !allowed() || state.disposed || draft?.loading) return;
+        if (isPrivate() || typeof id !== 'string' || !client?.request || !allowed() || state.disposed || draft?.loading) return;
         const path = '/dictations/' + encodeURIComponent(id);
         draft ||= { path, fields: null, editActions: [], etag: null, saved: false, saving: false, acceptanceRequired: null };
         opts.onDraft?.(id);
@@ -378,6 +429,7 @@ export function createRecordingViewController(options) {
                     return;
                 }
                 target.etag = current.etag;
+                target.useSpeechRecognition = current.use_speech_recognition;
                 target.fields = null;
                 target.editActions = Array.isArray(current.draft_edit_actions) ? current.draft_edit_actions : [];
                 target.canSend = current.allowed_actions?.includes('send') === true;
@@ -580,15 +632,68 @@ export function createRecordingViewController(options) {
         }
     }
 
+    const localReady = () => allowed() && !state.disposed && state.mode === 'record' && !created() && !isPrivate() && !starting
+        && opts.recorder.canUseLocalFiles?.() === true;
+    const canOpenLocal = () => localReady() && ['title', 'ready', 'review', 'failed'].includes(phase());
+    const canSaveLocal = () => localReady() && ['review', 'failed'].includes(phase());
+    function localResult(result, text) {
+        localMessage = text;
+        notify();
+        return result;
+    }
+
+    function saveLocal() {
+        if (!canSaveLocal()) return localResult(denied('local_denied'), TEXT.localDenied);
+        try {
+            const take = opts.recorder.recordedFile();
+            const link = document.createElement('a');
+            link.href = opts.recorder.reviewSource();
+            link.download = take.name;
+            link.click();
+            usedLocalFile = true;
+            return localResult({ ok: true }, TEXT.localSaveStarted);
+        } catch {
+            return localResult(denied('local_save_failed'), TEXT.localSaveFailed);
+        }
+    }
+
+    function openLocal(file) {
+        if (!canOpenLocal()) return localResult(denied('local_denied'), TEXT.localDenied);
+        if (!isAudioFile(file)) return localResult(denied('invalid_file'), TEXT.fileInvalid);
+        try {
+            const result = machine.openFile(file);
+            if (result.ok) {
+                recordingType = REPORT;
+                usedLocalFile = true;
+                clientUploadId = null;
+            }
+            return localResult(result, result.ok ? TEXT.localOpened : TEXT.localOpenFailed);
+        } catch {
+            return localResult(denied('local_open_failed'), TEXT.localOpenFailed);
+        }
+    }
+
+    function send() {
+        return machine.send({
+            ...(opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : {}),
+            ...(recordingType ? { recording_type: recordingType } : {}),
+        });
+    }
+
     async function start(type) {
         if (!allowed()) return denied('unauthorized');
-        if (!validType(type)) return denied('invalid_recording_type');
-        if (type === REPORT && routing) return denied(routing);
-        if (!canStart()) return denied('invalid_phase');
-        rememberAttemptedMicrophone();
+        if (!validType(type)) return denied('recording_type_required');
+        if (type === REPORT && routing) return denied('invalid_phase');
+        if (!canStart() || noCaptureFormat()) return denied('invalid_phase');
+        localMessage = '';
+        usedLocalFile = false;
+        clearMicrophoneChoice();
+        microphoneNotice = '';
+        attemptedMicrophone = opts.microphone ? microphoneLabel(selectedMicrophone()) : '';
         const forTake = voxEnabled;
         recordingType = type;
         starting = true;
+        notify();
         try {
             const result = await machine.start(type, { voxEnabled: forTake });
             if (result.ok) takeVoxEnabled = forTake;
@@ -607,9 +712,10 @@ export function createRecordingViewController(options) {
             || !['review', 'failed'].includes(phase())) {
             return denied('invalid_phase');
         }
-        if (isPrivate()) return machine.send();
+        localMessage = '';
+        if (isPrivate()) return send();
         savingTakeAsDraft = true;
-        const uploaded = await machine.send();
+        const uploaded = await send();
         if (uploaded.ok && opts.draftMetadata) await loadDraft();
         return uploaded;
     }
@@ -619,10 +725,11 @@ export function createRecordingViewController(options) {
             return denied('invalid_phase');
         }
         if (isPrivate()) return saveRecording();
+        localMessage = '';
         if (!receipt()) {
             if (savingTakeAsDraft || (separateSubmit() && opts.draftMetadata)
                 || (opts.draftMetadata && !opts.oneButton)) return saveRecording();
-            const uploaded = await machine.send();
+            const uploaded = await send();
             if (!uploaded.ok || separateSubmit()) return uploaded;
         }
         return submit();
@@ -634,6 +741,9 @@ export function createRecordingViewController(options) {
         if (result.ok) {
             recordingType = null;
             savingTakeAsDraft = false;
+            localMessage = '';
+            usedLocalFile = false;
+            resetUploadChoice();
             notify();
         }
         return result;
@@ -643,7 +753,9 @@ export function createRecordingViewController(options) {
     function openCreated() {
         const done = created();
         if (!done || typeof opts.onOpen !== 'function') return false;
-        opts.onOpen({ dictationId: done.dictationId });
+        const target = { dictationId: done.dictationId };
+        if (isPrivate()) Object.assign(target, { mode: 'author_case', authorUserId: user.id });
+        opts.onOpen(target);
         return true;
     }
 
@@ -669,9 +781,12 @@ export function createRecordingViewController(options) {
         draft = null;
         resumedDraftId = null;
         recordingType = null;
+        localMessage = '';
+        usedLocalFile = false;
         opts.onDraft?.(null);
         categoryValues = {};
         Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
+        resetUploadChoice();
         if (machine.getState().phase === 'sent') machine.reset();
         if (client && typeof client.switchContext === 'function') client.switchContext({});
         if (categoryLoad) void loadCategories();
@@ -695,10 +810,63 @@ export function createRecordingViewController(options) {
         return choices;
     }
 
-    function rememberAttemptedMicrophone() {
-        if (!opts.microphone || !machine.controls().some(({ id, disabled }) => id === 'start' && !disabled)) return;
-        const deviceId = opts.microphone.deviceId;
-        attemptedMicrophone = microphoneOptions().find((device) => device.deviceId === deviceId)?.label || 'Standardmikrofon';
+    const selectedMicrophone = () => opts.microphone?.deviceId === 'default' ? '' : (opts.microphone?.deviceId || '');
+    const microphoneLabel = (id) => microphoneOptions().find(device => device.deviceId === id)?.label || 'Standardmikrofon';
+    const canSwitchMicrophone = () => allowed() && !state.disposed && state.mode === 'record'
+        && ['recording', 'paused'].includes(phase()) && typeof opts.microphone?.switchInput === 'function';
+    const noCaptureFormat = () => opts.microphone?.formats?.length === 0;
+
+    function chooseMicrophone(id) {
+        if (!opts.microphone || !allowed() || state.disposed || microphoneSwitch) return;
+        if (id && !microphoneOptions().some(device => device.deviceId === id)) return;
+        if (canSwitchMicrophone()) {
+            pendingMicrophone = id === selectedMicrophone() ? null : { id, label: microphoneLabel(id) };
+            microphoneNotice = '';
+        } else if (!recorderBusy()) {
+            opts.microphone.select(id);
+        }
+        notify();
+    }
+
+    function cancelMicrophone() {
+        if (pendingMicrophone === null || microphoneSwitch) return;
+        pendingMicrophone = null;
+        microphoneNotice = `„${microphoneLabel(selectedMicrophone())}“ bleibt ausgewählt.`;
+        notify();
+    }
+
+    async function confirmMicrophone() {
+        if (!canSwitchMicrophone() || pendingMicrophone === null || microphoneSwitch) return denied('invalid_phase');
+        const { id, label } = pendingMicrophone;
+        const attempt = Symbol();
+        microphoneSwitch = attempt;
+        notify();
+        try {
+            if (!await opts.microphone.switchInput(id) || microphoneSwitch !== attempt || !canSwitchMicrophone()) return denied('stale');
+            opts.microphone.select(id);
+            microphoneNotice = `Neuer Abschnitt mit „${label}“.`;
+            return { ok: true };
+        } catch {
+            if (microphoneSwitch === attempt) {
+                microphoneNotice = `Wechsel fehlgeschlagen. Die Aufnahme bleibt bei „${microphoneLabel(selectedMicrophone())}“.`;
+            }
+            return denied('microphone_unavailable');
+        } finally {
+            if (microphoneSwitch === attempt) {
+                clearMicrophoneChoice();
+                notify();
+            }
+        }
+    }
+
+    function clearMicrophoneChoice() {
+        pendingMicrophone = null;
+        microphoneSwitch = null;
+    }
+
+    function stop() {
+        clearMicrophoneChoice();
+        return machine.stop();
     }
 
     function message() {
@@ -706,6 +874,8 @@ export function createRecordingViewController(options) {
         if (retryTimer !== null) return TEXT.retryPending;
         if (retryingTake()) return TEXT.takeSendFailed;
         if (submitError) return submitError;
+        if (state.mode === 'record' && machine.getState().error === 'playback_failed') return LABELS.playbackFailed;
+        if (localMessage) return reportBlocked() ? `${localMessage} ${TEXT[routing]}` : localMessage;
         if (reportBlocked() && !draft) return TEXT[routing];
         if (isPrivate()) {
             const privatePhase = phase();
@@ -714,8 +884,8 @@ export function createRecordingViewController(options) {
             if (privatePhase === 'failed') return TEXT.privateSaveFailed;
         }
         if (submission) return TEXT[submission];
-        if (created() && categoryLoad === 'failed') return TEXT.categoriesFailed;
-        if (created() && categoryLoad === 'loading') return TEXT.categoriesLoading;
+        if (!isPrivate() && created() && categoryLoad === 'failed') return TEXT.categoriesFailed;
+        if (!isPrivate() && created() && categoryLoad === 'loading') return TEXT.categoriesLoading;
         const s = machine.getState();
         if (state.mode === 'file') {
             if (state.filePhase === 'sending') return TEXT.uploading;
@@ -723,9 +893,13 @@ export function createRecordingViewController(options) {
             if (state.filePhase === 'failed') return TEXT.fileFailed;
             return state.fileError === 'invalid_file' ? TEXT.fileInvalid : '';
         }
+        if (!recorderBusy() && noCaptureFormat()) return TEXT.noCaptureFormat;
+        if (canSwitchMicrophone() && microphoneNotice) return microphoneNotice;
         if (s.phase === 'sent' && editableDraftId()) return TEXT.sent;
         if (s.phase === 'failed') {
-            if (opts.oneButton) return TEXT.takeNotConfirmed;
+            if (s.error === 'offline_retained') return TEXT.recordRetained;
+            if (usedLocalFile) return TEXT.recordRetry;
+            if (opts.oneButton && globalThis.navigator?.onLine !== false) return TEXT.takeNotConfirmed;
             return s.title.trim() ? TEXT.recordFailed : LABELS.titleHint;
         }
         if (s.error === 'microphone_unavailable' && attemptedMicrophone) {
@@ -734,6 +908,7 @@ export function createRecordingViewController(options) {
         if (s.error === 'microphone_denied') return TEXT.microphoneDenied;
         if (s.error === 'start_failed' || s.error === 'microphone_unavailable') return TEXT.startFailed;
         if (s.error === 'discard_failed') return TEXT.discardFailed;
+        if (routing && !created() && !recorderBusy()) return TEXT[routing];
         if (s.phase === 'sent') return opts.oneButton && !opts.draftMetadata && !categorySets.length ? '' : TEXT.sent;
         if (opts.oneButton && s.phase === 'sending') return TEXT.submitting;
         return machine.announcement();
@@ -787,6 +962,8 @@ export function createRecordingViewController(options) {
             canSubmit: canSubmit(),
             retryingTake: retryingTake(),
             directSend: Boolean(saved && !draft && !separateSubmit()),
+            canOpenLocal: canOpenLocal(),
+            canSaveLocal: canSaveLocal(),
             draft: draft && { ...draft, fields: draft.fields && { ...draft.fields } },
             canEditDraft: Boolean(editableDraft()),
             recordActionLabel,
@@ -808,14 +985,19 @@ export function createRecordingViewController(options) {
             } : null,
             titleLocked: !isTitleEditable(s.phase),
             microphoneOptions: microphoneOptions(),
-            selectedMicrophoneId: opts.microphone?.deviceId === 'default' ? '' : opts.microphone?.deviceId || '',
+            selectedMicrophoneId: selectedMicrophone(),
+            pendingMicrophone: pendingMicrophone?.id ?? null,
+            pendingMicrophoneLabel: pendingMicrophone?.label || '',
+            canSwitchMicrophone: canSwitchMicrophone(),
+            microphoneSwitching: microphoneSwitch !== null,
             needsMicrophoneAccess: !opts.microphone?.inputs?.some(({ deviceId, label }) => deviceId && deviceId !== 'default' && label),
             voxEnabled,
             voxStatus: ['recording', 'paused', 'review', 'failed'].includes(s.phase) && takeVoxEnabled
                 ? (voxEnabled ? TEXT.voxActive : TEXT.voxActiveNextOff)
                 : (voxEnabled ? TEXT.voxNext : TEXT.voxOff),
             canToggleVox: allowed() && !state.disposed,
-            controls: machine.controls(),
+            controls: machine.controls().map(control =>
+                control.id === 'start' && noCaptureFormat() ? { ...control, disabled: true } : control),
             file: state.file ? { name: String(state.file.name || ''), size: Number(state.file.size) || 0 } : null,
             canSelectFile: canSelectFile(),
             canUpload: canUploadFile(),
@@ -829,7 +1011,10 @@ export function createRecordingViewController(options) {
             canSaveRecording: recordingType === REPORT && (!opts.draftMetadata || opts.oneButton === true)
                 && !reportBlocked() && allowed() && !state.disposed && state.mode === 'record'
                 && !separateSubmit() && !s.receipt && s.phase === 'review',
-            message: message(),
+            canChangeSpeechRecognition: canChangeSpeechRecognition(),
+            useSpeechRecognition: draft?.useSpeechRecognition ?? receipt()?.use_speech_recognition
+                ?? (created() && !clientUploadId ? null : recognitionRequired() || useSpeechRecognition),
+            message: message() || (created() && s.phase === 'sent' ? TEXT.sent : ''),
             surface: surface(),
         };
     }
@@ -877,6 +1062,7 @@ export function createRecordingViewController(options) {
     async function dispose() {
         if (state.disposed) return;
         state.disposed = true;
+        clearMicrophoneChoice();
         pedal?.detach();
         clearTimeout(retryTimer);
         retryTimer = null;
@@ -887,7 +1073,7 @@ export function createRecordingViewController(options) {
             try {
                 await machine.cancel();
             } catch (e) {
-                // Nothing is persisted locally, so a failed discard leaves nothing behind.
+                // The managed offline view owns any encrypted copy.
             }
         }
     }
@@ -903,11 +1089,12 @@ export function createRecordingViewController(options) {
         },
         setMode, setTitle: (value) => machine.setTitle(value),
         toggleVox,
-        start,
+        start, chooseMicrophone, cancelMicrophone, confirmMicrophone,
         pause: () => machine.pause(), resume: () => machine.resume(),
-        stop: () => machine.stop(), rewind: () => machine.rewind(), play: () => machine.play(),
+        stop, rewind: () => machine.rewind(), play: () => machine.play(),
         beginning: machine.beginning, end: machine.end,
-        send: () => machine.send(), cancel: cancelRecording,
+        send, cancel: cancelRecording, toggleSpeechRecognition,
+        canOpenLocal, saveLocal, openLocal,
         selectFileType, selectFile, sendFile, cancelFile, submit, sendRecording, checkRouting, loadCategories, selectCategory,
         loadDraft, setDraftField, saveDraft, openCreated, toWorklist, another, dispose,
         attachPedal,
@@ -935,23 +1122,23 @@ const DraftSendFields = {
     <h2 style="margin: 0 0 var(--ui-space-3); font-size: 1.25rem">Versanddaten</h2>
     <p role="status" v-if="m.draft.loading">Entwurfsdaten werden geladen …</p>
     <button v-else-if="!m.draft.fields" type="button" class="button" style="${TOUCH}" @click="c.loadDraft()">Erneut laden</button>
-    <form v-else data-testid="draft-metadata" style="text-align: left" @submit.prevent="c.saveDraft()">
+    <form v-else class="draft-metadata" data-testid="draft-metadata" style="text-align: left" @submit.prevent="c.saveDraft()">
       <fieldset :disabled="!m.canEditDraft" style="min-width: 0">
         <legend class="sr-only">Versanddaten bearbeiten</legend>
         <label style="${DRAFT_FIELD}"><span>Titel</span>
-          <input required maxlength="200" :disabled="!m.draft.editActions.includes('rename')" :value="m.draft.fields.title" @input="c.setDraftField('title', $event.target.value)" />
+          <input class="!border-ui-text-muted" required maxlength="200" :disabled="!m.draft.editActions.includes('rename')" :value="m.draft.fields.title" @input="c.setDraftField('title', $event.target.value)" />
         </label>
         <label style="${DRAFT_FIELD}"><span>Anmerkung</span>
-          <textarea maxlength="4000" rows="2" :disabled="!m.draft.editActions.includes('rename')" :value="m.draft.fields.notes" @input="c.setDraftField('notes', $event.target.value)"></textarea>
+          <textarea class="!border-ui-text-muted" maxlength="4000" rows="2" :disabled="!m.draft.editActions.includes('rename')" :value="m.draft.fields.notes" @input="c.setDraftField('notes', $event.target.value)"></textarea>
         </label>
         <div class="field-grid">
           <label style="${DRAFT_FIELD}"><span>Priorität</span>
-            <select :disabled="!m.draft.editActions.includes('priority')" :value="m.draft.fields.priority" @change="c.setDraftField('priority', Number($event.target.value))">
+            <select class="!border-ui-text-muted" :disabled="!m.draft.editActions.includes('priority')" :value="m.draft.fields.priority" @change="c.setDraftField('priority', Number($event.target.value))">
               <option v-for="p in priorities" :key="p.value" :value="p.value">{{ p.label }}</option>
             </select>
           </label>
           <label style="${DRAFT_FIELD}"><span>Frist</span>
-            <input type="date" :disabled="!m.draft.editActions.includes('priority')" :value="m.draft.fields.deadline_date" @input="c.setDraftField('deadline_date', $event.target.value)" />
+            <input class="!border-ui-text-muted" type="date" :disabled="!m.draft.editActions.includes('priority')" :value="m.draft.fields.deadline_date" @input="c.setDraftField('deadline_date', $event.target.value)" />
             <small>Tagesende (Europe/Zurich)</small>
           </label>
         </div>
@@ -977,6 +1164,17 @@ export const RECORDING_TEMPLATE = `
          style="display: grid; place-items: center; min-height: min(56dvh, 30rem); padding: var(--ui-space-6) var(--ui-space-4); color: var(--ui-text)">
   <h1 id="crv-title" class="sr-only">{{ c.text.title }}</h1>
   <div style="width: 100%; max-width: 32rem; text-align: center">
+    <component :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
+    <button v-if="m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
+            class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
+            :aria-checked="m.useSpeechRecognition" @click="c.toggleSpeechRecognition()"
+            style="${TOUCH}; border-color: var(--ui-border); margin-bottom: var(--ui-space-3)">
+      {{ c.text.recognition }} <span aria-hidden="true">{{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}</span>
+    </button>
+    <p v-else-if="m.useSpeechRecognition !== null && (m.created || (!m.routing && ['sending', 'failed'].includes(m.phase)))"
+       data-testid="recognition-status" style="margin: 0 0 var(--ui-space-3)">
+      {{ c.text.recognition }} {{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}
+    </p>
     <p v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-3)"
        :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}</p>
     <div v-if="selectedType && m.mode === 'record' && !choosingRecording" style="margin-bottom: var(--ui-space-4)">
@@ -1010,10 +1208,10 @@ export const RECORDING_TEMPLATE = `
               <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
                       :aria-describedby="routingHint ? 'crv-record-routing' : undefined"
                       :disabled="!captureReady || !!m.routing" :aria-disabled="m.starting || undefined"
-                      @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
+                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
               <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
                       :disabled="!captureReady" :aria-disabled="m.starting || undefined"
-                      @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
+                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
             </template>
           </div>
           <a href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
@@ -1036,23 +1234,31 @@ export const RECORDING_TEMPLATE = `
         <div v-else-if="m.phase === 'recording' || m.phase === 'paused'" style="display: grid; justify-items: center; gap: var(--ui-space-4)">
           <p role="status" data-testid="capture-status" style="margin: 0">{{ captureCaption[m.phase] }}</p>
           <output aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed" style="font-size: 2.75rem; font-variant-numeric: tabular-nums">{{ elapsed }}</output>
-          <div role="meter" :aria-valuenow="Math.round(level * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Mikrofonpegel"
-               style="width: min(100%, 18rem); height: .5rem; border-radius: var(--ui-radius-sm); background: var(--ui-border); overflow: hidden">
-            <span style="display: block; height: 100%; background: var(--brand-accent); transform-origin: left"
-                  :style="{ transform: 'scaleX(' + level + ')' }"></span>
-          </div>
+          ${RECORD_LEVEL_TEMPLATE}
           <div class="actions" style="justify-content: center">
             <button v-if="m.phase === 'recording'" type="button" class="button" style="${TOUCH}" data-testid="rec-pause" :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">Pause</button>
             <button v-else type="button" class="button" style="${TOUCH}" data-testid="rec-resume" :aria-keyshortcuts="shortcuts.resume" @click="c.resume()">Fortsetzen</button>
-            <button type="button" class="button accent" style="${TOUCH}" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">Stopp</button>
+            <button type="button" class="button" :class="{ accent: m.pendingMicrophone === null }" style="${TOUCH}" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">Stopp</button>
           </div>
         </div>
         <div v-else-if="m.phase === 'review' || m.phase === 'failed'"
              style="display: grid; justify-items: center; gap: var(--ui-space-3)">
-          <audio v-if="!m.created && previewUrl" :ref="bindReview" controls preload="metadata" :src="previewUrl" aria-label="Aufnahme anhören"
+          <audio v-if="!m.created && previewUrl" :key="previewUrl" :ref="bindReview" controls controlslist="nodownload" preload="metadata" :src="previewUrl" aria-label="Aufnahme anhören"
+                 @contextmenu.prevent
                  @loadedmetadata="loadReview" @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe"
                  @play="c.machine.syncPlayback()" @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()"
                  @error="c.machine.playbackFailed()" style="width: 100%; min-height: 3rem"></audio>
+          <div v-if="!m.created && previewUrl" style="display: grid; gap: var(--ui-space-1); width: 100%; text-align: left; font-size: .875rem">
+            <span id="crv-output-label">Wiedergabegerät</span>
+            <div role="group" aria-labelledby="crv-output-label" data-testid="rec-output" style="display: grid; gap: var(--ui-space-1)">
+              <button type="button" class="button" :class="{ accent: outputSupported && outputId === '' }" :aria-pressed="outputId === ''"
+                      :disabled="!outputSupported" data-testid="rec-output-default" @click="chooseOutput('')" style="${TOUCH}; justify-content: flex-start">Systemstandard</button>
+              <button v-for="(d, i) in outputs" :key="d.deviceId" type="button" class="button" :class="{ accent: outputId === d.deviceId }"
+                      :aria-pressed="outputId === d.deviceId" :disabled="!outputSupported" data-testid="rec-output-device" @click="chooseOutput(d.deviceId)"
+                      style="${TOUCH}; justify-content: flex-start; min-width: 0; overflow-wrap: anywhere">{{ d.label || ('Ausgabegerät ' + (i + 1)) }}</button>
+            </div>
+            <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
+          </div>
           <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
           <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" @click="c.sendRecording()">
@@ -1061,6 +1267,53 @@ export const RECORDING_TEMPLATE = `
           <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
                   data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>
         </div>
+        <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+          <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
+                  aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
+          <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
+                  @click="chooseLocal">Aufnahmedatei öffnen</button>
+          <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
+        </div>
+        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
+        <div v-if="microphone && m.canSwitchMicrophone"
+             style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
+          <div ref="microphonePicker" role="group" aria-labelledby="crv-active-microphone-label"
+               style="display: grid; gap: var(--ui-space-2)">
+            <span id="crv-active-microphone-label">Mikrofon</span>
+            <button v-for="device in [{ deviceId: '', label: 'Standardmikrofon' }, ...m.microphoneOptions]" :key="device.deviceId"
+                    type="button" class="button" :class="{ accent: device.deviceId === m.selectedMicrophoneId }"
+                    :aria-pressed="device.deviceId === m.selectedMicrophoneId"
+                    :disabled="m.microphoneSwitching" @click="c.chooseMicrophone(device.deviceId)"
+                    style="${TOUCH}; white-space: normal; overflow-wrap: anywhere">
+              {{ device.label }}
+            </button>
+          </div>
+          <div v-if="m.canSwitchMicrophone && m.pendingMicrophone !== null" role="group" aria-labelledby="crv-microphone-prompt"
+               @keydown.esc.stop="finishMicrophoneChoice(false)">
+            <p id="crv-microphone-prompt" role="status" style="margin: 0 0 var(--ui-space-2)">
+              Zu „{{ m.pendingMicrophoneLabel }}“ wechseln? Der bisherige Ton bleibt erhalten.
+            </p>
+            <div class="actions">
+              <button type="button" class="button primary" :disabled="m.microphoneSwitching" @click="finishMicrophoneChoice(true)" style="${TOUCH}">
+                {{ m.microphoneSwitching ? 'Mikrofon wird geöffnet …' : 'Mikrofon wechseln' }}
+              </button>
+              <button type="button" class="button quiet" :disabled="m.microphoneSwitching" @click="finishMicrophoneChoice(false)" style="${TOUCH}">Abbrechen</button>
+            </div>
+          </div>
+        </div>
+        <details v-if="choosingRecording && microphone?.formats?.length > 1"
+                 data-testid="capture-format" style="width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
+          <summary class="focus-visible:outline-ui-text" style="${TOUCH}; align-content: center; cursor: pointer">
+            Aufnahmeformat ({{ microphone.formats.find(format => format.mimeType === microphone.mimeType)?.label || 'Automatisch' }})
+          </summary>
+          <div class="actions" role="group" aria-label="Aufnahmeformat" style="margin-top: var(--ui-space-2)">
+            <button type="button" class="button" :aria-pressed="!microphone.mimeType" :disabled="!enabled('start')"
+                    @click="microphone.selectFormat('')" style="${TOUCH}">Automatisch</button>
+            <button v-for="format in microphone.formats" :key="format.mimeType" type="button" class="button"
+                    :aria-pressed="format.mimeType === microphone.mimeType" :disabled="!enabled('start')"
+                    @click="microphone.selectFormat(format.mimeType)" style="${TOUCH}">{{ format.label }}</button>
+          </div>
+        </details>
       </template>
       <div v-else-if="!m.created" style="display: grid; gap: var(--ui-space-3); text-align: left">
         <h2 id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
@@ -1093,24 +1346,29 @@ export const RECORDING_TEMPLATE = `
         <draft-send-fields v-if="m.draft && !m.retryingTake && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
         <required-categories v-if="!m.retryingTake && !['retryPending', 'submitting'].includes(m.phase) && m.categories.length && m.canSubmit"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
+        <details v-if="m.canSubmit" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
+          <summary style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
+          <component :is="Protection" ref="protection" :key="m.created.dictationId"
+                     :client="client" :dictation-id="m.created.dictationId" />
+        </details>
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <div v-if="!m.routing && m.canSubmit && (m.retryingTake || m.directSend) && m.phase !== 'retryPending'"
              style="display: grid; justify-items: center; gap: var(--ui-space-3)">
           <p v-if="m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
-          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" @click="c.submit()">{{ m.recordActionLabel }}</button>
+          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="protecting()" @click="c.submit()">{{ m.recordActionLabel }}</button>
         </div>
         <div v-else-if="m.mode === 'record' && m.phase === 'submitted'" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
           <button type="button" class="button primary" data-testid="open-created" style="${TOUCH}; width: 100%; font-size: 1rem" @click="c.openCreated()">Diktat öffnen</button>
           <p v-if="m.submittedVisibility" role="status" data-testid="submitted-visibility" style="margin: var(--ui-space-2) 0 0">{{ m.submittedVisibility }}</p>
           <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.title }}</a>
         </div>
-        <div v-else-if="!m.directSend && m.phase !== 'retryPending'" class="actions" style="justify-content: center">
+        <fieldset v-else-if="!m.directSend && m.phase !== 'retryPending'" class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
           <button v-if="!['submitted', 'notDraft'].includes(m.phase)" type="button" class="button primary" style="${TOUCH}"
                   :disabled="!m.canSubmit || m.categoriesLoading" data-testid="submit-draft" @click="c.submit()">{{ c.text.submit }}</button>
           <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
           <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
           <button type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || ['submitting', 'retryPending'].includes(m.phase)" @click="c.another()">{{ c.text.title }}</button>
-        </div>
+        </fieldset>
       </div>
     <div v-if="!m.isPrivate && m.canSaveRecording" style="margin-top: var(--ui-space-3)">
       <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" @click="c.saveRecording()">
@@ -1162,10 +1420,29 @@ export const RecordingView = {
             onOpen: (payload) => emit('open', payload),
             onWorklist: () => emit('worklist'),
         });
+        const level = V.ref(0);
+        const recordLevel = createRecordLevelController({
+            level,
+            readLevel: () => props.recorder.readLevel?.() ?? 0,
+        });
         const tick = V.ref(0);
-        const off = c.subscribe(() => { tick.value += 1; });
+        const off = c.subscribe(() => {
+            tick.value += 1;
+            recordLevel.sync(c.machine.getState().phase);
+        });
         const m = V.computed(() => (tick.value, c.model()));
         const root = V.ref(null);
+        const localPicker = V.ref(null);
+        const microphonePicker = V.ref(null);
+        async function finishMicrophoneChoice(confirm) {
+            if (confirm) await c.confirmMicrophone();
+            else c.cancelMicrophone();
+            await V.nextTick();
+            microphonePicker.value?.querySelector('[aria-pressed="true"]')?.focus();
+        }
+        const protection = V.ref(null);
+        const Protection = { ...DictationProtectionComponent(V), mounted() { void this.model.load(); } };
+        const protecting = () => protection.value?.model.state.status === 'busy';
         const editingDraft = V.ref(null);
         const audioEditButton = V.ref(null);
         const selectedType = V.computed(() => RECORDING_TYPES.find(({ id }) => id === m.value.recordingType));
@@ -1220,8 +1497,47 @@ export const RecordingView = {
         }
         const reviewSource = () => props.player ? null : props.recorder.reviewSource?.();
         let probingDuration = false;
+        const outputSupported = V.ref(false);
+        const outputs = V.ref([]);
+        const outputId = V.ref('');
+        let reviewMedia = null;
+        let switchingMedia = null;
+        async function chooseOutput(deviceId) {
+            const media = reviewMedia;
+            if (!outputSupported.value || switchingMedia === media) return;
+            switchingMedia = media;
+            try {
+                await media.setSinkId(deviceId);
+                if (reviewMedia === media) outputId.value = deviceId;
+            } catch {
+                if (reviewMedia !== media) return;
+                if (media.sinkId && deviceId) {
+                    try { await media.setSinkId(''); } catch { /* Keep the actual sink if fallback fails. */ }
+                }
+                if (reviewMedia === media) outputId.value = media.sinkId || '';
+            } finally {
+                if (switchingMedia === media) switchingMedia = null;
+            }
+        }
+        async function listOutputs(media) {
+            try {
+                const all = await globalThis.navigator?.mediaDevices?.enumerateDevices?.();
+                if (reviewMedia === media) {
+                    outputs.value = (all || []).filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default');
+                }
+            } catch {
+                // The system output stays available when the browser cannot list devices.
+            }
+        }
         function bindReview(media) {
-            if (!media) {
+            if (reviewMedia === media) return;
+            reviewMedia = media;
+            outputs.value = [];
+            outputSupported.value = !!media && typeof media.setSinkId === 'function';
+            if (outputSupported.value) {
+                void listOutputs(media);
+                if (outputId.value) void chooseOutput(outputId.value);
+            } else if (!media) {
                 probingDuration = false;
                 c.machine.setPlayer(null);
             }
@@ -1253,7 +1569,11 @@ export const RecordingView = {
             const review = phase === 'review' && controls.some(b => b.id === 'play' && !b.disabled);
             let action;
             switch (event.key.toLowerCase()) {
-                case 'r': action = c[CAPTURE_TOGGLE[phase]]; break;
+                case 'r': {
+                    const kind = event.target?.closest?.('[data-recording-type]')?.dataset.recordingType;
+                    action = c[CAPTURE_TOGGLE[phase]] || (kind && enabled('start') && (() => c.start(kind)));
+                    break;
+                }
                 case 's': action = phase === 'recording' || phase === 'paused' ? c.stop : review ? c.machine.stopPlayback : null; break;
                 case ' ': action = review && c.play; break;
                 case 'arrowleft': action = review && (() => c.machine.skip(-REVIEW_SKIP_SECONDS)); break;
@@ -1264,22 +1584,11 @@ export const RecordingView = {
             if (!event.repeat) return action();
         }
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
-        const level = V.ref(0);
         const elapsed = V.computed(() => formatRecordingDuration(props.recorder.elapsedSeconds || 0));
-        const previewUrl = V.computed(() => props.recorder.previewUrl);
-        V.watchEffect?.((cleanup) => {
-            if (m.value.phase !== 'recording') {
-                level.value = 0;
-                return;
-            }
-            let frame;
-            const sample = () => {
-                level.value = props.recorder.readLevel?.() || 0;
-                frame = requestAnimationFrame(sample);
-            };
-            sample();
-            cleanup(() => cancelAnimationFrame(frame));
-        });
+        const previewUrl = V.computed(() => (tick.value, props.recorder.previewUrl));
+        function recheckRouting() {
+            if (m.value.routing) void c.checkRouting();
+        }
         const space = (event) => {
             if (event.code !== 'Space' || event.repeat || event.defaultPrevented
                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
@@ -1295,6 +1604,7 @@ export const RecordingView = {
             doc?.addEventListener('keydown', onKeydown);
             if (doc) c.attachPedal(doc);
             globalThis.window?.addEventListener('keydown', space);
+            globalThis.window?.addEventListener('online', recheckRouting);
         });
         V.onMounted?.(() => {
             void c.checkRouting();
@@ -1302,28 +1612,44 @@ export const RecordingView = {
             if (m.value.created) void c.loadDraft();
         });
         V.onBeforeUnmount?.(() => {
+            off();
+            recordLevel.stop();
             doc?.removeEventListener('keydown', onKeydown);
             globalThis.window?.removeEventListener('keydown', space);
-            off();
+            globalThis.window?.removeEventListener('online', recheckRouting);
             return c.dispose();
         });
         return {
+            SessionTransportNotice,
             c,
             m,
             root,
             recordingTypes: RECORDING_TYPES, selectedType, choosingRecording, captureReady, startType, openFileMode, routingHint, status,
+            microphonePicker, finishMicrophoneChoice,
+            Protection, protection, protecting,
             editingDraft, audioEditButton, openAudioEdits, closeAudioEdits,
             reviewSource,
             bindReview,
+            outputSupported, outputs, outputId, chooseOutput,
             loadReview,
             finishDurationProbe,
             shortcuts,
             captureCaption: PHASE_CAPTIONS,
             icons: ICON_PATHS,
+            enabled, level, elapsed, previewUrl, localPicker,
+            chooseLocal() {
+                if (!c.canOpenLocal()) return;
+                if (m.value.canSaveLocal && !window.confirm('Die aktuelle Aufnahme durch eine Datei ersetzen?')) return;
+                localPicker.value?.click();
+            },
+            pickLocal({ target }) {
+                const file = target.files?.[0];
+                target.value = '';
+                if (file) c.openLocal(file);
+            },
             reloadDraft: () => {
                 if (window.confirm('Ungespeicherte Änderungen verwerfen und den gespeicherten Stand laden?')) void c.loadDraft();
             },
-            enabled, level, elapsed, previewUrl,
             act: (id) => { if (id !== 'start' && RECORDER_ACTIONS.includes(id)) c[id](); },
             discard: () => {
                 if (window.confirm('Diese Aufnahme verwerfen und neu aufnehmen?')) void c.cancel();
