@@ -1341,13 +1341,13 @@ export const CorrectionBody = {
         const leaseBar = V.ref(null);
         const sessionReviewOpen = V.ref(false);
         let finishSessionReview;
-        let stayInEditor = false;
         function dismissSessionReview() {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            finish?.();
-            if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
+            if (!finish) return;
+            finish();
+            V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const c = createCorrectionViewController({
             client: props.client || undefined,
@@ -1359,11 +1359,14 @@ export const CorrectionBody = {
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             openMode: props.openMode,
-            onSessionEnd: (navigate) => new Promise((resolve) => {
-                stayInEditor = !navigate;
-                finishSessionReview = resolve;
-                sessionReviewOpen.value = true;
-            }),
+            onSessionEnd: (navigate) => {
+                // Lease release has already queued the proposals. Offer them when editing is ended explicitly.
+                if (navigate) return;
+                return new Promise((resolve) => {
+                    finishSessionReview = resolve;
+                    sessionReviewOpen.value = true;
+                });
+            },
             recordingId: props.recordingId || undefined,
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
