@@ -58,8 +58,6 @@
     padding: 0 var(--sp-3);
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--text-muted);
 }
 .cadm-nav__item {
@@ -203,10 +201,12 @@
 .cadm-table thead th {
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--text-muted);
     white-space: nowrap;
+}
+.v8-ui thead .t-label {
+    text-transform: none;
+    letter-spacing: normal;
 }
 .cadm-table tbody tr + tr { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-table tbody tr:hover { background: var(--bg-tertiary); }

@@ -510,7 +510,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const editorHash = '#/diktat';
             const dictationUuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
             const defaultClinicView = appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings';
-            const clinicOriginFor = (view) => view === 'clinic-worklist' ? view : 'clinic-recordings';
+            const clinicOriginFor = (view) => ['clinic-worklist', 'clinic-live'].includes(view) ? view : 'clinic-recordings';
             const isClinicDictationView = (view) => Object.hasOwn(CLINIC_DICTATION_HASH, view);
             const clinicRouteFor = (hash, state = {}) => {
                 const origin = clinicOriginFor(state.origin);
@@ -3588,6 +3588,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.history.replaceState(window.history.state, '', url);
                 clinicLiveId.value = id;
             };
+            const openClinicLiveCorrection = (id) => {
+                if (currentView.value !== 'clinic-live' || id !== clinicLiveId.value) return;
+                navigateClinic({ view: 'clinic-correction', id: String(id), origin: 'clinic-live', mode: 'correction', context: null });
+            };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
                 dictationId: payload && payload.dictationId,
@@ -6017,6 +6021,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,
+                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps
