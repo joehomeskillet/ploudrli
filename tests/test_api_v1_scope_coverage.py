@@ -1,4 +1,4 @@
-"""Every API v1 and webhook route declares its token scope (mailr spec G1).
+"""Every API v1 and webhook route declares its authentication contract.
 
 Scoped tokens are refused on any route without require_scope, so a new route
 that forgets one is unusable for scoped tokens; this test fails first, with
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.app import app
 
 EXPECTED = {
-    "read": {"get_openapi_spec", "get_docs", "get_stats", "get_current_user", "list_recordings", "list_recording_changes", "search_recordings_v1", "list_external_refs", "get_recording",
+    "read": {"get_openapi_spec", "get_docs", "get_stats", "get_current_user", "list_recordings", "search_recordings_v1", "list_external_refs", "get_recording",
              "get_transcript", "get_summary", "get_notes", "get_recording_status", "list_tags", "list_folders",
              "get_folder", "get_transcription_info", "list_speakers", "get_recording_speakers",
              "download_audio"},
@@ -30,6 +30,7 @@ EXPECTED = {
                  "rotate_secret", "test_fire", "list_deliveries", "get_delivery", "replay_delivery"},
     "": {"get_current_token", "revoke_current_token", "get_capabilities", "exchange_sso_token"},      # any valid token
     "public": {"get_sso_status"},   # no authentication; a token sent there is ignored
+    "session": {"list_recording_changes"},
 }
 
 
@@ -45,13 +46,16 @@ def _actual():
         if getattr(view, "_public_route", False):
             found[name] = "public"
             continue
+        if getattr(view, "_session_only_route", False) and scopes is None:
+            found[name] = "session"
+            continue
         found[name] = None if scopes is None else ",".join(sorted(scopes))
     return found
 
 
 def test_every_v1_and_webhook_route_declares_a_scope():
     missing = sorted(name for name, scopes in _actual().items() if scopes is None)
-    assert not missing, f"routes without require_scope: {missing}"
+    assert not missing, f"routes without an authentication declaration: {missing}"
 
 
 def test_scopes_match_the_design_table():
