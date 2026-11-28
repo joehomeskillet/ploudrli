@@ -691,7 +691,7 @@ export function createRecordingViewController(options) {
             const namedReceipt = typeof label === 'string' && Boolean(label);
             if (res.outcome === 'ok' && res.data?.dictation_id === id && res.data.status && (useSavedDefault || namedReceipt)) {
                 const mode = res.data.routing_target?.mode;
-                confirmedServices = mode && mode !== 'everyone' ? [] : serviceNames(res.data.staff_service_names);
+                confirmedServices = !mode || mode === 'all_eligible' ? serviceNames(res.data.staff_service_names) : [];
                 confirmedDirectDestination = directDestination(res.data);
                 confirmedTarget = !useSavedDefault && namedReceipt ? label : '';
                 sendPreview = null;
@@ -1351,7 +1351,7 @@ export const RECORDING_TEMPLATE = `
       {{ c.text.recognition }} {{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}
     </p>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-3)"
-       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null"><span>{{ status }}</span>
+       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null"><span>{{ status }}</span>{{ m.confirmedTarget ? ' ' : '' }}
       <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">Ziel: {{ m.confirmedTarget }}</span>
     </p>
     <div v-if="selectedType && m.mode === 'record' && !choosingRecording" style="margin-bottom: var(--ui-space-4)">

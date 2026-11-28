@@ -78,7 +78,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
     context.add_init_script(support.theme_init_script(theme))
     try:
         page = context.new_page()
-        page.goto(app_base + "/#/aufnahme")
+        support._open_shell_view(page, app_base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
         expect(view.get_by_test_id("rec-start")).to_be_enabled()
         expect(view.locator("input")).to_have_count(0)
