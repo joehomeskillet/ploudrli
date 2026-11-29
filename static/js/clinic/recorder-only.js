@@ -18,7 +18,7 @@ export function recorderOnlyView(enabled, hash, isCaseView = false) {
 }
 
 export async function loadOpenRecordings(client, userId, isCurrent) {
-    const { buildPath, formatDay, formatTime } = await import('./recordings-ui.js');
+    const { buildPath, formatDay, formatTime, RECORDING_TYPES } = await import('./recordings-ui.js');
     const rows = new Map();
     let cursor = null;
     do {
@@ -36,12 +36,13 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
             if (!isCurrent()) return null;
             batch.forEach((item, offset) => {
                 const detail = details[offset];
-                const type = detail.data?.recording_type;
-                if (type && type !== 'bericht') return;
+                const recordingType = detail.data?.recording_type ?? item.recording_type ?? 'bericht';
+                if (!Object.hasOwn(RECORDING_TYPES, recordingType)) return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
-                const canSend = detail.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
-                rows.set(item.dictation_id, { id: item.dictation_id, label: [day, time && 'um ' + time].filter(Boolean).join(' '), canSend });
+                const canSend = recordingType === 'bericht' && detail.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
+                rows.set(item.dictation_id, { id: item.dictation_id, label: [day, time && 'um ' + time].filter(Boolean).join(' '),
+                    canSend, recordingType });
             });
         }
         const next = result.data.next_cursor;

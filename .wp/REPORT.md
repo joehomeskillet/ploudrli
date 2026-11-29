@@ -1125,3 +1125,77 @@ ESCALATE · Die drei verbleibenden Fehler reproduzieren sich auf der Basis. Der 
 Der Auftrag begrenzt die Checks auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
 
 WP-REPORT: BLOCKED — Drei reproduzierte Basisfehler halten das Klinik-UI-Gate rot.
+
+## SB-02 · Ziel und automatische Textumwandlung
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-02`
+- Branch `clinic/sb-02-start-choices`
+- Ausgangscommit `d0f58613b55a6c95472016890477522185dc1426` auf `fork/dev` mit SB-01 und LS-153
+
+- «Bericht» ist vorausgewählt, zeigt den Umschlag und nennt das Sekretariat. Die drei privaten Typen zeigen ein Schloss und erklären, dass kein Versand erfolgt. Das Ziel steht erneut am Startknopf. Das Telefon sendet Berichte nach dem Speicherbeleg über das vorhandene Standardziel. Am Computer erfolgt der Versand im Editor.
+- «Automatisch in Text umwandeln?» bietet zwei native Radiobuttons. Jeder Typwechsel setzt die Wahl zurück. «Bericht» startet mit «Ja», die privaten Typen mit «Nein». Stimmsteuerung bleibt separat. Während Aufnahme und Pause stehen Ziel und eingefrorene Wahl beim Timer.
+- Der Browser-Take-Pfad berücksichtigt die Wahl auch für Sitzungen und Patientengespräche. Bei «Nein» speichert er den Opt-out im Beleg und legt keinen Transkriptionsjob an. Bei «Ja» bleiben die Sprecherparameter des Typs wirksam. Die verschlüsselte Offline-Wiederaufnahme übernimmt die gespeicherte Wahl. Beim Anhängen an einen bestehenden Bericht löst das neue Segment keine separate Erkennung aus.
+- Die Abschlussansichten zeigen Speicherung, bestätigten Versand oder privaten Zugriff sowie den Textstatus getrennt. Die Textanzeige liest den serverseitigen Verarbeitungsstatus, solange der Recorderabschluss sichtbar ist. Die Telefonliste verwendet dieselbe Typ- und Zielanzeige wie die Desktopliste. Private Zeilen sind auf dem Telefon reine Statusanzeigen.
+- Der Hinweis nennt die lokale Verarbeitung auf dem Klinikserver. Der vorhandene Browser-Take lädt an `/upload` hoch, und der Server stellt den Auftrag in die lokale Warteschlange. Die Formulierung «auf diesem Gerät» aus dem Brief würde Verarbeitung auf dem Telefon oder Desktop versprechen.
+
+## SB-02 · Prüfungen
+
+Alle elf Syntaxprüfungen endeten mit Exit 0 und leerer Ausgabe.
+
+~~~sh
+rtk node --check static/js/app.modular.js
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/compose-recordings.js
+rtk node --check static/js/clinic/managed-recorder-drafts.js
+rtk node --check static/js/clinic/recorder-only.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/recordings-ui.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/par-recognition-choice.test.js
+rtk node --check tests/clinic/ui/recorder-only.test.js
+rtk node --check tests/clinic/ui/recordings-v8-look.test.js
+~~~
+
+Für die Vue-basierten Tests verwendet der Worktree einen ignorierten Symlink zur bereits vorhandenen Vue-Datei des Projekts. SHA-256 `b191cf809aa83452971804f9df2d8c67de65de34caa40f0fcf828c508c7099e2` entspricht dem Pin in `scripts/download_offline_deps.py`.
+
+`rtk npx vitest run tests/clinic/ui`, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:09
+   Duration  6.10s (transform 31.00s, setup 0ms, collect 143.89s, tests 7.57s, environment 40ms, prepare 23.56s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-02-vitest-final.log).
+
+Identische Wiederholung, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:35
+   Duration  5.82s (transform 35.25s, setup 0ms, collect 141.49s, tests 7.01s, environment 38ms, prepare 21.23s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Wiederholung](/tmp/sb-02-vitest-retry.log).
+
+ESCALATE · Beide Läufe zeigen dieselben drei Fehler wie SB-01. Deren Assertions blieben unangetastet. Die geänderten Recorder-, Opt-out- und Listentests bestanden.
+
+Der Brief begrenzt die Prüfungen auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest einschliesslich des neuen Browser-Upload-Vertragstests, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser und Dark Mode, Live-ASR, echter Versand, erneuter Persona-Panel-Lauf, Lint, Typprüfung und OCR wurden nicht ausgeführt. Die Umsetzung verwendet das bereitgestellte Panel mit zwölf Personas.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
