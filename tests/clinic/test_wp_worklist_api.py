@@ -195,6 +195,35 @@ def test_http_scoped_search_filter_and_refresh(endpoint, monkeypatch):
         assert client.get(url).status_code == 404
 
 
+def test_exact_worklist_row_uses_live_policy_before_conditional_response(endpoint, monkeypatch):
+    app, entries, _, _ = endpoint
+    earlier, target, foreign = [row.row['dictation_id'] for row in entries]
+    url = f'{ROWS}?dictation_id={target}'
+    with app.test_client() as client:
+        assert client.get(url, headers={'Authorization': 'synthetic'}).status_code == 401
+        client.get('/synthetic-login/7')
+        first = client.get(f'{ROWS}?page_size=1').json
+        assert first['total'] == 2 and first['items'][0]['dictation_id'] == earlier
+        exact = client.get(url + '&page=3&page_size=9&search=absent&filter_id=absent')
+        assert exact.status_code == 200
+        assert exact.json == {'items': [{key: entries[1].row[key] for key in COLUMNS}],
+                              'total': 1, 'page': 1, 'page_size': 1}
+        assert exact.headers['Cache-Control'] == 'private, no-store'
+        headers = {'If-None-Match': exact.headers['ETag']}
+        assert client.get(url, headers=headers).status_code == 304
+
+        monkeypatch.setattr(policy, 'build_subject', lambda uid: policy.Subject(
+            uid, denies=(policy.Deny(recording_ids=frozenset({entries[1].recording.id})),)))
+        for did in (target, foreign, str(uuid4())):
+            miss = client.get(ROWS, query_string={'dictation_id': did}, headers=headers)
+            assert (miss.status_code, miss.json['code']) == (404, 'NOT_FOUND')
+            assert set(miss.json) == {'type', 'status', 'code', 'title', 'correlation_id'}
+            assert miss.headers['Cache-Control'] == 'private, no-store' and 'ETag' not in miss.headers
+            assert did not in miss.get_data(as_text=True)
+        for selector in ('', 'not-a-uuid', f'{target}&dictation_id={target}'):
+            assert client.get(f'{ROWS}?dictation_id={selector}').status_code == 400
+
+
 def test_save_filter_rejects_forgery_stale_and_failed_writes_then_replays(endpoint):
     app, _, filters, fail = endpoint
     body = {'command': 'save_filter', 'request_id': str(uuid4()), 'expected_revision': 0,

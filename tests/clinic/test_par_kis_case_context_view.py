@@ -206,6 +206,42 @@ def test_case_handoff_access_login_privacy_and_audit(case_scene):
     assert all(value not in access_log for value in (FALL, 'SYN-9876', malformed))
 
 
+def test_exact_worklist_row_respects_trusted_case(case_scene):
+    base, did, _ = case_scene
+
+    def expect_hidden(page, marker, dictation_id):
+        response = page.request.get(base + ROWS, params={'dictation_id': dictation_id},
+                                    headers={'X-Clinic-Case-View': marker})
+        assert (response.status, response.json()['code']) == (404, 'NOT_FOUND')
+        assert set(response.json()) == {'type', 'status', 'code', 'title', 'correlation_id'}
+        assert dictation_id not in response.text()
+
+    with sync_playwright() as playwright:
+        browser = mount._launch(playwright)
+        try:
+            owner = mount._login(browser, base, 'author213@local.test')
+            _handoff(owner, base)
+            marker = owner.locator('#app').get_attribute(MARKER)
+            scoped = {row['dictation_id']: row for row in _scoped_rows(owner, base)['items']}
+            assert did in scoped and {row['title'] for row in scoped.values()} == {'Synthetisch', 'Zweites Falldiktat'}
+            for row_id, row in scoped.items():
+                assert _scoped_rows(owner, base, query='?dictation_id=' + row_id) == {
+                    'items': [row], 'total': 1, 'page': 1, 'page_size': 1,
+                }
+            regular = owner.request.get(base + ROWS).json()['items']
+            excluded = {row['title']: row['dictation_id'] for row in regular if row['dictation_id'] not in scoped}
+            for title in ('Anderer Fall', 'Ungeprüfter Verweis'):
+                expect_hidden(owner, marker, excluded[title])
+
+            outsider = mount._login(browser, base, mount.STRANGER)
+            own, = outsider.request.get(base + ROWS).json()['items']
+            expect_hidden(outsider, marker, own['dictation_id'])
+            _handoff(owner, base, '/?fall_id=SYN-0002')
+            expect_hidden(owner, marker, did)
+        finally:
+            browser.close()
+
+
 def test_signed_mock_handoff_is_bound_to_case_and_single_use(case_scene):
     base, _, paths = case_scene
     signer = URLSafeTimedSerializer(SIGNING_KEY, salt='speakr-mock-kis-case-view-v1')

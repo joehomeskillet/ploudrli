@@ -156,9 +156,6 @@ off notifications.dismiss_notification {"action":null,"arg":"recording_id","batc
 off notifications.list_notifications {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off notifications.mark_notifications_read {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off notifications.notification_count {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
-off push.get_push_config {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
-off push.subscribe {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
-off push.unsubscribe {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
 off recording_sessions.abort_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recording_sessions.create_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recording_sessions.finalize_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
@@ -469,8 +466,10 @@ on clinic_imports_web.get_source {"action":null,"arg":"recording_id","batch_all"
 on clinic_imports_web.intents {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_imports_web.inventory {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_imports_web.list_sources {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+on clinic_imports_web.request_source_cleanup {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_imports_web.retention_preview {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on clinic_imports_web.retry_intent {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+on clinic_imports_web.source_cleanup_preview {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_imports_web.unassigned {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_imports_web.update_firmware {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on clinic_imports_web.update_source {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
@@ -574,6 +573,8 @@ on clinic_voice_purge.purge {"action":null,"arg":"recording_id","batch_all":fals
 on clinic_workflow.archive {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_workflow.metadata {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_workflow.read_acceptance_state {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+on clinic_workflow.recording_take {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+on clinic_workflow.recording_take_preflight {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_workflow.release {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_workflow.send {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on clinic_workflow.skip_asr {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
@@ -632,9 +633,6 @@ on notifications.dismiss_notification {"action":null,"arg":"recording_id","batch
 on notifications.list_notifications {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on notifications.mark_notifications_read {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on notifications.notification_count {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
-on push.get_push_config {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
-on push.subscribe {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
-on push.unsubscribe {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"push_notifications","forbid_args":[],"kind":"disabled"}
 on recording_sessions.abort_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recording_sessions.create_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recording_sessions.finalize_session {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}

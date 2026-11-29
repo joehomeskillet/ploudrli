@@ -3,7 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as correctionSave from '../../../static/js/clinic/correction-save-ui.js';
 import {
+    CorrectionBody,
     CorrectionView,
     STEP_SECONDS,
     TEXT,
@@ -189,18 +191,25 @@ describe('dictation files', () => {
             ['POST ' + importPath]: () => pendingImport,
             ['POST ' + confirmPath]: ok({ id: 'm1', text_revision_id: 'r1', confirmed: true }),
         }));
-        const c = await openForEdit(client, { confirm: () => true });
+        const onSessionEnd = vi.fn();
+        const c = await openForEdit(client, { confirm: () => true, onSessionEnd });
         const opening = c.openSession({ name: 'test.txt' });
         try {
             await vi.waitFor(() => expect(count(client, 'POST', importPath)).toBe(1));
             expect(c.setText('Änderung während des Ladens')).toBe(false);
             expect(await c.close()).toBe(false);
+            expect(await c.leaseRun.release()).toBe(false);
+            expect(count(client, 'POST', '/leases/release')).toBe(0);
+            expect(onSessionEnd).not.toHaveBeenCalled();
             expect(await c.confirmReview('m1')).toMatchObject({ ok: false, code: 'readOnly' });
             expect(count(client, 'POST', confirmPath)).toBe(0);
 
             finishImport(fail('validation', 400, ''));
             expect(await opening).toBe(false);
             expect(await c.confirmReview('m1')).toEqual({ ok: true });
+            expect(await c.leaseRun.release()).toBe(true);
+            expect(count(client, 'POST', '/leases/release')).toBe(1);
+            expect(onSessionEnd.mock.calls).toEqual([[false]]);
         } finally {
             finishImport(fail('validation', 400, ''));
             c.dispose();
@@ -246,6 +255,58 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
+    it.each([
+        [false, ''], [false, 'Erste Zeile\n'], [true, 'Erste Zeile\n'],
+    ])('opens an editable draft from the selection hotkey and writes only on submit (structured: %s, prefix: %j)', async (structured, prefix) => {
+        const text = prefix + 'Hallo   Welt heute';
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text, links: [] })) }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
+        };
+        // Exercise the retained document handler without enabling it in the mounted editor.
+        const useSave = correctionSave.useCorrectionSave;
+        const documentFixture = structured && vi.spyOn(correctionSave, 'useCorrectionSave')
+            .mockImplementationOnce((options) => useSave({ ...options, document: true }));
+        let ui;
+        try {
+            ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        } finally {
+            if (documentFixture) documentFixture.mockRestore();
+        }
+        await ui.c.start();
+        await ui.c.editor.acquire();
+        expect(ui.documentMode.value).toBe(structured);
+        const offset = structured ? 0 : prefix.length;
+        const area = { selectionStart: offset, selectionEnd: offset, focus: vi.fn() };
+        if (structured) {
+            const node = ui.doc.doc.value.nodes.at(-1);
+            ui.setRunRoot({ querySelector: () => area });
+            ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
+        } else {
+            ui.setTextEl(area);
+        }
+        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
+        press();
+        expect(ui.entryDraft.value).toBeNull();
+        area.selectionEnd += 'Hallo   Welt'.length;
+        press({ repeat: true });
+        press({ isComposing: true });
+        expect(ui.entryDraft.value).toBeNull();
+        press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
+        expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
+        expect(client.calls.some(({ path }) => path === '/vocabulary/additions')).toBe(false);
+        ui.entryDraft.value.written = 'Hallo Erde';
+        ui.entryDraft.value.spoken = 'hallo er de';
+        await ui.saveEntry();
+        expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
+            scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
+        });
+        expect(ui.c.editor.text.value).toBe(text);
+        expect(area.focus).toHaveBeenCalledOnce();
+        await ui.c.dispose();
+    });
+
     it('exports the view and registers it as clinic-correction-view', () => {
         const app = { component: vi.fn() };
         expect(registerCorrectionView(app)).toBe(app);
@@ -259,10 +320,13 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings',
+            'handmic-webhid', 'vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
+        expect(imports).toContain('./vocabulary-ui.js');
+        expect(imports).toHaveLength(expected.length);
         expect(imports.sort()).toEqual(expected);
     });
 
@@ -299,6 +363,29 @@ describe('compose-correction contract', () => {
 });
 
 describe('session-end review', () => {
+    it('waits for an opening edit lease before releasing it and reviewing', async () => {
+        let allowOpen;
+        const opening = new Promise((resolve) => { allowOpen = resolve; });
+        const onSessionEnd = vi.fn();
+        const onClose = vi.fn();
+        const client = fakeClient(base({ 'GET /dictations/d1/leases': () => opening }));
+        const c = controllerFor(client, { openMode: 'correction', contract: 'v8', onSessionEnd, onClose, pedal: false });
+        try {
+            const started = c.start();
+            const closed = c.close();
+            expect(onClose).not.toHaveBeenCalled();
+            allowOpen(ok({ may_acquire: true }));
+            await started;
+            expect(await closed).toBe(true);
+            const writes = client.calls.filter((call) => call.method === 'POST');
+            expect(writes.map((call) => call.path)).toEqual(['/dictations/d1/leases', '/dictations/d1/leases/release']);
+            expect(onSessionEnd.mock.calls).toEqual([[true]]);
+            expect(onSessionEnd.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0]);
+        } finally {
+            c.dispose();
+        }
+    });
+
     it('waits for save and verified release, replays an unknown release, then waits for dismissal', async () => {
         let dismiss;
         const dialog = new Promise((resolve) => { dismiss = resolve; });
@@ -412,6 +499,48 @@ describe('loading and shared state', () => {
         expect(bare.recordingId()).toBeNull();
         c.dispose();
         bare.dispose();
+    });
+});
+
+describe('document preview', () => {
+    it('ignores a cancelled response after another source opens and rejects a changed revision', async () => {
+        let finishOld;
+        const old = new Promise((resolve) => { finishOld = resolve; });
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({ links: [] })),
+            'GET /templates/old/preview': () => old,
+            'GET /templates/current/preview': ok({ text: 'Aktuelle Vorlage', text_revision_id: 'r1' }),
+            'GET /templates/stale/preview': ok({ text: 'Veraltete Vorlage', text_revision_id: 'r2' }),
+        }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }),
+        };
+        const view = CorrectionView.components.CorrectionBody.setup(
+            { client, dictationId: 'd1', currentUser: user, vue }, { emit() {} },
+        );
+        const field = { value: 'Hallo Welt heute', selectionStart: 0, selectionEnd: 0, selectionDirection: 'none' };
+        const opener = {};
+        try {
+            view.setTextEl(field);
+            await view.c.start();
+            await view.c.editor.acquire();
+            await view.toggleChoice(opener);
+            const pending = view.pickTemplate('old');
+            view.closeChoice();
+            await view.toggleChoice(opener);
+            await view.pickTemplate('current');
+            finishOld(ok({ text: 'Überholte Antwort', text_revision_id: 'r1' }));
+            await pending;
+            expect(view.choice.value.preview).toBe('Aktuelle Vorlage');
+
+            await view.pickTemplate('stale');
+            expect(view.choice.value).toBeNull();
+            expect(view.text.value).toBe('Hallo Welt heute');
+            expect(view.dirty.value).toBe(false);
+        } finally {
+            view.c.dispose();
+        }
     });
 });
 
