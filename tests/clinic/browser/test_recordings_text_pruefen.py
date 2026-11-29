@@ -10,8 +10,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-@pytest.fixture(scope="module")
-def app_base(tmp_path_factory):
+def _serve_recordings(tmp_path):
     seed = '''
     for title, kind, status, resume in (
         ("Persönliche Testnotiz", "notiz", workflow.DRAFT, None),
@@ -38,7 +37,12 @@ def app_base(tmp_path_factory):
     db.session.commit()
 '''
     source = support.SERVER.replace('server = make_server', seed + 'server = make_server')
-    with support.serve_app(tmp_path_factory.mktemp('ux31'), source) as base:
+    return support.serve_app(tmp_path, source)
+
+
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    with _serve_recordings(tmp_path_factory.mktemp('ux31')) as base:
         yield base
 
 
@@ -85,20 +89,27 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
         context.close()
 
 
-def test_view_only_user_has_no_correction_button(browser, app_base, role_states):
+def test_view_only_user_has_no_correction_button(browser, tmp_path):
+    # An editor opening the same seed changes its workflow status.
+    with _serve_recordings(tmp_path) as app_base:
+        _check_view_only_correction(browser, app_base)
+
+
+def _check_view_only_correction(browser, app_base):
     recordings = app_base + '/api/clinic/v1/recordings'
-    with browser.new_context(storage_state=role_states['author']) as author:
+    with browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author'])) as author:
         authored = author.request.get(recordings)
         assert authored.ok
         [dictation] = [row['dictation_id'] for row in authored.json()['items']
                        if row['own_title'] == 'Text wartet auf Prüfung']
-    context = browser.new_context(storage_state=role_states['admin'])
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['admin']))
     try:
         page = context.new_page()
         support._show_recordings(page, app_base)
-        response = page.request.get(recordings)
+        response = page.request.get(recordings + '?status=zu_korrigieren')
         assert response.ok
-        [item] = [row for row in response.json()['items'] if row['dictation_id'] == dictation]
+        [item] = response.json()['items']
+        assert item['dictation_id'] == dictation
         row = page.locator(f'[data-id="{item["dictation_id"]}"]')
         expect(row).to_be_visible()
         card = page.locator('.cl-reference-row').filter(has=row)

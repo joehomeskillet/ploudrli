@@ -238,7 +238,7 @@
 .v8-ui .recorder-complete h2{font-size:clamp(25px,4vw,34px);font-weight:600}
 .v8-ui .recorder-check{display:grid;place-items:center;inline-size:5.625rem;block-size:5.625rem;border-radius:50%;background:var(--ui-success-bg);color:var(--ui-success)}
 .v8-ui .recorder-complete-actions{display:grid;gap:var(--ui-space-2);inline-size:min(100%,27.5rem)}
-.v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:44px}
+.v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px}
 .v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
 .v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow-wrap:anywhere}
 .v8-ui .clinic-report-send :is(.recorder-destination,.field){display:grid;gap:var(--ui-space-2);justify-items:start}

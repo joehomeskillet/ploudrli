@@ -1883,7 +1883,7 @@ const RECORDER_REVIEW = `
              @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()" @error="c.machine.playbackFailed()"></audio>
       <p v-if="reviewMediaNotice" role="status">{{ reviewMediaNotice }}</p>
       <p v-if="m.authorized && m.saveStatus" role="status" data-testid="save-status">{{ m.saveStatus }}</p>
-      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus }}<template v-if="m.uploadPercent !== null"> {{ m.uploadPercent }} %</template></p>
+      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus + (m.uploadPercent === null ? '' : ' ' + m.uploadPercent + ' %') }}</p>
       <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
       <details v-if="m.authorized && (reviewAudio || m.handmic.available || m.canOpenLocal || m.canSaveLocal)" class="recorder-settings recorder-review-details">
         <summary>Weitere Einstellungen</summary>
@@ -2772,7 +2772,7 @@ export const ReportSend = {
   <required-categories v-if="m.categories.length" :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
   <details v-if="m.draft && m.phase !== 'notDraft'" class="recorder-settings recorder-review-details">
     <summary>Details (optional)</summary>
-    <draft-send-fields :m="m" :c="c" inline @reload="reloadDraft" />
+    <draft-send-fields :m="m" :c="c" :inline="true" @reload="reloadDraft" />
     <p v-if="m.draft.dirty">Speichern Sie Ihre Änderungen vor dem Senden.</p>
     <div v-if="m.authorized" v-show="m.canSubmit && !m.retrySend" class="draft-protection">
       <component :is="Protection" ref="protection" :client="client" :dictation-id="dictationId" />

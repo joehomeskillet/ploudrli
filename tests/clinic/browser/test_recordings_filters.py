@@ -183,7 +183,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
             expect(purposes).to_be_visible()
             expect(purposes.get_by_role("radio")).to_have_count(4)
-            for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
+            for name in (
+                "Sitzung Nur für mich · wird nicht gesendet",
+                "Patientengespräch Nur für mich · wird nicht gesendet",
+                "Bericht Ans Sekretariat",
+                "Persönliche Notizen Nur für mich · wird nicht gesendet",
+            ):
                 expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
             expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)

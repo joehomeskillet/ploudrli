@@ -360,7 +360,7 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
 @pytest.mark.parametrize(("size", "theme", "touch"), [
     (size, theme, size == "390x844") for size in support.VIEWPORTS for theme in support.THEMES
 ] + [("1280x720", "light", True)])
-def test_review_audience_can_be_opened_without_saving(browser, recipient_server, size, theme, touch):
+def test_review_audience_can_be_opened_without_sending(browser, recipient_server, size, theme, touch):
     base = recipient_server
     width, height = support.VIEWPORTS[size]
     context = browser.new_context(storage_state=support.login(browser, base, support.ROLES["author"]),
@@ -373,22 +373,30 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
         view = page.get_by_test_id("clinic-recording-view")
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 1")
-        view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("rec-send")).to_be_enabled()
-        expect(view.get_by_test_id("local-visibility")).to_contain_text("nur auf diesem Gerät")
         writes = []
         page.on("request", lambda req: writes.append(req.url) if req.method in ("PUT", "POST") else None)
+        with page.expect_response(base + "/upload") as saved:
+            view.get_by_test_id("rec-stop").click()
+        assert saved.value.status == 202, saved.value.text()
+        dictation_id = saved.value.json()["dictation_id"]
         if touch:
             assert page.evaluate("matchMedia('(pointer: coarse)').matches")
         if width < 768 or touch:
+            expect(view.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+            expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
             expect(view.get_by_test_id("recipient-audience")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:
-            details = expand_audience(view)
-            expect(details).to_contain_text("konnte nicht bestätigt werden")
-            expect(view.get_by_test_id("rec-send")).to_be_in_viewport(ratio=1)
+            expect(page).to_have_url(base + f"/#/diktat/{dictation_id}")
+            view = page.get_by_role("region", name="Versand ans Sekretariat", exact=True)
+            details = view.get_by_test_id("recipient-audience")
+            expect(details).to_be_visible()
+            expect(details.get_by_text("Mira Schreib", exact=True)).to_be_visible()
+            expect(details.get_by_text("Noah Schreib", exact=True)).to_be_visible()
+            expect(details.get_by_role("listitem")).to_have_count(2)
+            expect(view.get_by_test_id("confirm-send")).to_be_enabled()
         stem = f"{size}-{theme}" + ("-coarse" if touch and width >= 768 else "")
         capture(page, view, stem, "review")
-        assert writes == []
+        assert writes == [base + "/upload"]
     finally:
         context.close()

@@ -150,9 +150,11 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
                 expect(start).to_be_visible()
             else:
                 page.get_by_test_id("nav-recordings").click()
-                expect(page.get_by_test_id("clinic-recordings-view").get_by_test_id("start-recording")).to_be_visible()
+                recordings = page.get_by_test_id("clinic-recordings-view")
+                expect(recordings.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
                 page.get_by_test_id("nav-clinic-worklist").click()
-                expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("start-recording")).to_be_visible()
+                worklist = page.get_by_test_id("clinic-worklist-view")
+                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
                 expect(new).to_be_hidden()
             assert not page.js_errors, page.js_errors
         finally:

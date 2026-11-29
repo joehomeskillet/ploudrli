@@ -37,7 +37,7 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
             row = view.locator(f'[data-row][data-id="{did}"]')
             expect(view.locator("#crv-pending [data-row]")).to_have_attribute("data-id", did)
             status = row.get_by_test_id("recording-status")
-            expect(status).to_contain_text("Nicht gesendet")
+            expect(status).to_have_text("Arbeitsstand: Nicht gesendet")
             page.get_by_test_id("nav-clinic-worklist").click()
             work_row = page.get_by_test_id("clinic-worklist-view").locator(f'[data-row][data-id="{did}"]')
             expect(work_row).to_contain_text("Neu angelegt", ignore_case=True)
@@ -65,7 +65,7 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
             assert refreshed.value.ok
             [submitted] = [item for item in refreshed.value.json()["items"] if item["dictation_id"] == did]
             assert submitted["assignee"]["display_name"] == "t213"
-            expect(status).to_contain_text("Zu schreiben")
+            expect(status).to_have_text("Arbeitsstand: Zu schreiben")
             expect(status).not_to_contain_text("Nicht gesendet")
             expect(shortcut).to_have_count(0)
             expect(view.get_by_test_id("pending-heading")).to_have_count(0)

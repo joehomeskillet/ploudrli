@@ -56,7 +56,11 @@ def _exercise_mic_replay(app, author, other):
     clients = [_client(app, author), _client(app, author)]
     outsider, _ = _client(app, other)
     preflight = clients[0][0].get('/api/clinic/v1/recording-takes/preflight')
-    assert preflight.json == {'routable': True, 'staff_service_names': ['Schreibdienst']}
+    assert preflight.json == {
+        'routable': True,
+        'staff_service_names': ['Schreibdienst'],
+        'default_secretariat': {'names': ['Schreibdienst'], 'version': 1},
+    }, preflight.json
     take_id = str(uuid4())
     lookup = f'/api/clinic/v1/recording-takes/{take_id}'
     label = 'Diktat 27.11.2026 09:03'
