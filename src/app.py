@@ -20,8 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import (Flask, Response, flash, g, jsonify, make_response, redirect, render_template,
-                   request, send_file, session, url_for)
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -1031,8 +1030,6 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
-    if _clinic_mode_enabled() and '_user_id' in session:
-        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1050,8 +1047,7 @@ def handle_unauthorized():
 
     A request is API-shaped when it targets an /api/ path or presented an
     API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
-    also receive a 401 on form endpoints.
+    deserves a 401 whichever path it hits.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1059,7 +1055,7 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token or (_clinic_mode_enabled() and _clinic_errors.wants_json()):
+    if request.path.startswith('/api/') or presented_token:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1538,13 +1534,16 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
             document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
     drafts = DraftStore()
     routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)

@@ -62,11 +62,8 @@ def _client(local, user_id):
     with local.test_request_context():
         token = generate_csrf()
         csrf_secret = session['csrf_token']
-        user = db.session.get(User, user_id)
-        policy = db.session.get(ClinicAccountPolicy, user_id)
-        claims = dict(_user_id=user.get_id(), clinic_provider='local', clinic_security_version=policy.security_version)
     with client.session_transaction() as browser:
-        browser.update(claims)
+        browser['_user_id'] = str(user_id)
         browser['csrf_token'] = csrf_secret
     return client, {'X-CSRF-Token': token}
 

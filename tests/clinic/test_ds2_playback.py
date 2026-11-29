@@ -7,7 +7,6 @@ import uuid
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import decoder, dictation_playback, policy
 from src.models import Recording, User
@@ -31,7 +30,7 @@ def _client(uid):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as s:
-        s.update(browser_session(uid))
+        s['_user_id'] = str(uid)
         s['_fresh'] = True
     return client
 

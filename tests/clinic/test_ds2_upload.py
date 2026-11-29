@@ -18,7 +18,6 @@ from unittest.mock import patch
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import decoder, dictation_upload
 from src.models import ProcessingJob, Recording, User
@@ -149,7 +148,7 @@ def _post(uid, filename, content, clinic_off=None):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as s:
-        s.update(browser_session(uid))
+        s['_user_id'] = str(uid)
         s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None), \

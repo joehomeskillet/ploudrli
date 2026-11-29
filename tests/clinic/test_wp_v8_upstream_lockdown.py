@@ -43,7 +43,6 @@ import json, sys
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import User
-from tests.clinic.clinic_support import browser_session
 
 with app.app_context():
     initialize_database(app)
@@ -54,8 +53,7 @@ out = {}
 for path in ("/account", "/admin"):
     client = app.test_client()
     with client.session_transaction() as s:
-        s.update(browser_session(uid))
-        s["_fresh"] = True
+        s["_user_id"] = str(uid); s["_fresh"] = True
     resp = client.get(path)
     out[path] = [resp.status_code, resp.get_data(as_text=True)]
 sys.stdout.write("BODY:" + json.dumps(out))

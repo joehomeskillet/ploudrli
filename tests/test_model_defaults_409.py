@@ -93,7 +93,7 @@ def test_the_stored_admin_default_is_stripped(ctx):
 
 def _asr_connector():
     from src.services.transcription.connectors.asr_endpoint import ASREndpointConnector
-    return ASREndpointConnector({'base_url': 'http://asr.test:9000'})
+    return ASREndpointConnector({'base_url': 'http://asr.internal:9000'})
 
 
 def _send(connector, model, status=200, body=None):
@@ -172,7 +172,7 @@ def test_the_canary_sends_no_model_when_none_is_configured(ctx):
 
 def _fingerprint_with(connector_model):
     conn = MagicMock()
-    conn.base_url = 'http://asr.test:9000'
+    conn.base_url = 'http://asr.internal:9000'
     conn.model = connector_model
     with patch('src.services.transcription.registry.get_registry') as reg:
         reg.return_value.get_active_connector.return_value = conn
@@ -184,7 +184,7 @@ def test_the_fingerprint_is_unchanged_without_an_admin_default(ctx):
     """Existing installations keep their stored fingerprint, so upgrading
     does not re-run the probe for nothing."""
     _set_default('')
-    before = hashlib.sha256('asr_endpoint|http://asr.test:9000|'.encode()).hexdigest()[:16]
+    before = hashlib.sha256('asr_endpoint|http://asr.internal:9000|'.encode()).hexdigest()[:16]
     assert _fingerprint_with('') == before
 
 
@@ -227,7 +227,9 @@ def _passthrough(filepath, **kwargs):
 
 # ------------------------------------------------------------ bulk reprocess
 
-def test_bulk_reprocess_transcription_uses_the_resolved_params(ctx):
+def test_bulk_reprocess_transcription_uses_the_resolved_params(ctx, monkeypatch):
+    # SA-24: the clinic profile always applies; hotwords pass only with the prompt opt-in.
+    monkeypatch.setenv('CLINIC_ASR_PROMPTS_ENABLED', '1')
     user = _user()
     tag = Tag(name=f"t_{uuid.uuid4().hex[:6]}", user_id=user.id, default_transcription_model='medium',
               default_hotwords='Speakr, WhisperX', default_min_speakers=2, default_max_speakers=4)

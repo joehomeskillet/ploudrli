@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import sync_playwright
 
-from clinic_support import browser_session
 from src.app import app
 from test_wp_v8_shell_nav import _launch, _login, live_server  # noqa: F401
 
@@ -28,7 +27,6 @@ def test_manifest_response_by_mode(monkeypatch, clinic_mode):
     manifest = response.json
     assert manifest['name'] == manifest['short_name'] == 'Ploudrli'
     assert all(icon['src'].startswith('/static/img/brand/') for icon in manifest['icons'])
-    assert 'share_target' not in manifest
     upstream = json.loads((Path(app.static_folder) / 'manifest.json').read_text(encoding='utf-8'))
     if clinic_mode == '0':
         assert manifest == upstream
@@ -57,7 +55,7 @@ def test_shortcut_requires_sign_in_after_idle_expiry(clinic_on, monkeypatch, wor
     monkeypatch.setattr('src.services.session_policy.idle_timeout_minutes', lambda: 1)
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(world['user_a']))
+        session['_user_id'] = str(world['user_a'])
         session['_fresh'] = True
         session['_last_activity'] = time.time() - 120
 

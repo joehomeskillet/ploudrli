@@ -22,7 +22,6 @@ from pathlib import Path
 from src.app import app, db
 from src.clinic import identity, pools, workflow
 from src.clinic.audio_revisions import init_audio_revision
-from tests.clinic.clinic_support import browser_session
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.correction import ClinicCorrectionState
 from src.clinic.parity_receipts import ClinicParityReceipt
@@ -83,8 +82,7 @@ def seed(count=1, audio=False):
 def client_for(actor):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(actor))
-        session['_fresh'] = True
+        session['_user_id'], session['_fresh'] = str(actor), True
     token = client.get('/api/csrf-token').json['csrf_token']
     return client, {'X-CSRF-Token': token}
 

@@ -10,7 +10,6 @@ import tempfile
 import uuid
 from unittest.mock import patch
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.models import Recording, User
 from src.services import waveform_peaks as peaks
@@ -42,7 +41,7 @@ def _record(events, real_remove, real_replace):
 def _client(user_id):
     client = app.test_client()
     with client.session_transaction() as sess:
-        sess.update(browser_session(user_id))
+        sess['_user_id'] = str(user_id)
         sess['_fresh'] = True
     return client
 

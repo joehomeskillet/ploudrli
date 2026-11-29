@@ -4,6 +4,8 @@ Real database through the app fixtures, SQLite foreign keys on. No mocks.
 """
 
 import uuid
+from datetime import datetime, timezone
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +13,8 @@ from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
 from src.app import app, db
+from src.clinic import lease, policy
+from src.clinic.audio_revisions import init_audio_revision
 from src.clinic.correction import (
     ORIGIN_AUTO,
     ORIGIN_MANUAL,
@@ -99,22 +103,38 @@ def _scene():
 # ------------------------------------------------------------ markers
 
 
-def test_markers_come_back_in_audio_order_with_stable_ties(clinic_db):
+@pytest.fixture
+def marker_scene(clinic_db):
     s = _scene()
-    late = add_marker(s.dictation, 9000, s.author.id, label="Befund")
-    first = add_marker(s.dictation, 1000, s.author.id, label="Anamnese")
-    tie_a = add_marker(s.dictation, 5000, s.author.id, label="A")
-    tie_b = add_marker(s.dictation, 5000, s.author.id, label="B")
+    audio = init_audio_revision(s.dictation, s.original, 10000)
+    s.lease = lease.acquire(s.dictation.id, s.author.id, datetime.now(timezone.utc))
+    s.add_marker = partial(
+        add_marker, s.dictation, actor_user_id=s.author.id,
+        audio_revision_id=audio.id, lease_generation=s.lease.generation,
+    )
+    return s
+
+
+def test_markers_come_back_in_audio_order_with_stable_ties(marker_scene):
+    s = marker_scene
+    late = s.add_marker(9000, label="Befund")
+    first = s.add_marker(1000, label="Anamnese")
+    tie_a = s.add_marker(5000, label="A")
+    tie_b = s.add_marker(5000, label="B")
     assert [m.id for m in list_markers(s.dictation)] == [first.id, tie_a.id, tie_b.id, late.id]
-    move_marker(first, 9500, s.author.id)
+    move_marker(first, 9500, s.author.id, expected_version=1, lease_generation=s.lease.generation)
     assert [m.label for m in list_markers(s.dictation)] == ["A", "B", "Befund", "Anamnese"]
 
 
-def test_marker_trace_records_actor_time_and_positions(clinic_db):
-    s = _scene()
-    marker = add_marker(s.dictation, 2000, s.author.id, label="Anamnese")
-    move_marker(marker, 2500, s.helper.id)
-    delete_marker(marker, s.author.id)
+def test_marker_trace_records_actor_time_and_positions(marker_scene):
+    s = marker_scene
+    marker = s.add_marker(2000, label="Anamnese")
+    grant = policy.Grant("author", frozenset({"edit"}), author_ids=frozenset({s.author.id}))
+    policy.register_grant_provider(lambda uid: [grant] if uid == s.helper.id else [])
+    held, _ = lease.takeover(s.dictation.id, s.helper.id, datetime.now(timezone.utc))
+    move_marker(marker, 2500, s.helper.id, expected_version=1, lease_generation=held.generation)
+    held, _ = lease.takeover(s.dictation.id, s.author.id, datetime.now(timezone.utc))
+    delete_marker(marker, s.author.id, expected_version=2, lease_generation=held.generation)
     events = marker_events(marker)
     assert [e.action for e in events] == ["CREATE", "MOVE", "DELETE"]
     assert [e.actor_user_id for e in events] == [s.author.id, s.helper.id, s.author.id]
@@ -128,33 +148,31 @@ def test_marker_trace_records_actor_time_and_positions(clinic_db):
     assert db.session.query(ClinicMarkerEvent).filter_by(marker_id=marker.id).count() == 3
 
 
-def test_deleted_marker_cannot_move_again(clinic_db):
-    s = _scene()
-    marker = add_marker(s.dictation, 100, s.author.id)
-    delete_marker(marker, s.author.id)
+def test_deleted_marker_cannot_move_again(marker_scene):
+    s = marker_scene
+    marker = s.add_marker(100)
+    delete_marker(marker, s.author.id, expected_version=1, lease_generation=s.lease.generation)
     with pytest.raises(CorrectionError):
-        move_marker(marker, 200, s.author.id)
+        move_marker(marker, 200, s.author.id, expected_version=2, lease_generation=s.lease.generation)
 
 
-def test_marker_rejects_bad_input(clinic_db):
-    s = _scene()
+def test_marker_rejects_bad_input(marker_scene):
+    s = marker_scene
     with pytest.raises(CorrectionError):
-        add_marker(s.dictation, -1, s.author.id)
+        s.add_marker(-1)
     with pytest.raises(CorrectionError):
-        add_marker(s.dictation, 10, s.author.id, marker_type="NOPE")
+        s.add_marker(10, marker_type="NOPE")
     with pytest.raises(CorrectionError):
-        add_marker(s.dictation, 10, 999999999)
+        s.add_marker(10, actor_user_id=999999999)
     with pytest.raises(CorrectionError):
-        add_marker(s.dictation, 10, s.author.id, anchor_offset=3)
+        s.add_marker(10, anchor_offset=3)
     with pytest.raises(CorrectionError):
-        add_marker(s.dictation, 10, s.author.id, anchor_revision=s.asr, anchor_offset=len(BODY) + 1)
+        s.add_marker(10, anchor_revision=s.asr, anchor_offset=len(BODY) + 1)
 
 
-def test_marker_text_anchor_is_kept_and_checked_by_the_database(clinic_db):
-    s = _scene()
-    marker = add_marker(
-        s.dictation, 4200, s.author.id, label="Befund", anchor_revision=s.asr, anchor_offset=34
-    )
+def test_marker_text_anchor_is_kept_and_checked_by_the_database(marker_scene):
+    s = marker_scene
+    marker = s.add_marker(4200, label="Befund", anchor_revision=s.asr, anchor_offset=34)
     assert (marker.anchor_revision_id, marker.anchor_offset) == (s.asr.id, 34)
     db.session.add(ClinicMarker(
         dictation_id=s.dictation.id, seq=99, marker_type="SECTION", position_ms=1,
@@ -165,10 +183,10 @@ def test_marker_text_anchor_is_kept_and_checked_by_the_database(clinic_db):
     db.session.rollback()
 
 
-def test_index_marker_type_is_separate_from_sections(clinic_db):
-    s = _scene()
-    add_marker(s.dictation, 100, s.author.id, label="Anamnese")
-    add_marker(s.dictation, 200, s.author.id, marker_type="INDEX", label="Wiederholen")
+def test_index_marker_type_is_separate_from_sections(marker_scene):
+    s = marker_scene
+    s.add_marker(100, label="Anamnese")
+    s.add_marker(200, marker_type="INDEX", label="Wiederholen")
     assert len(list_markers(s.dictation)) == 2
     assert [m.label for m in list_markers(s.dictation, "INDEX")] == ["Wiederholen"]
 
@@ -267,30 +285,30 @@ def test_state_saves_position_and_guards_stale_writes(clinic_db):
     assert get_state(s.dictation, s.author.id).audio_position_ms == 5000
 
 
-def test_open_sections_shrink_as_sections_are_finished(clinic_db):
-    s = _scene()
-    anamnese = add_marker(s.dictation, 0, s.author.id, label="Anamnese")
-    befund = add_marker(s.dictation, 4200, s.author.id, label="Befund")
-    add_marker(s.dictation, 100, s.author.id, marker_type="INDEX")
+def test_open_sections_shrink_as_sections_are_finished(marker_scene):
+    s = marker_scene
+    anamnese = s.add_marker(0, label="Anamnese")
+    befund = s.add_marker(4200, label="Befund")
+    s.add_marker(100, marker_type="INDEX")
     assert [m.id for m in open_sections(s.dictation, s.author.id)] == [anamnese.id, befund.id]
     complete_section(s.dictation, s.author.id, anamnese)
     complete_section(s.dictation, s.author.id, anamnese)
     assert [m.id for m in open_sections(s.dictation, s.author.id)] == [befund.id]
-    delete_marker(befund, s.author.id)
+    delete_marker(befund, s.author.id, expected_version=1, lease_generation=s.lease.generation)
     assert open_sections(s.dictation, s.author.id) == []
 
 
-def test_complete_section_rejects_index_markers(clinic_db):
-    s = _scene()
-    index = add_marker(s.dictation, 100, s.author.id, marker_type="INDEX")
+def test_complete_section_rejects_index_markers(marker_scene):
+    s = marker_scene
+    index = s.add_marker(100, marker_type="INDEX")
     with pytest.raises(CorrectionError):
         complete_section(s.dictation, s.author.id, index)
 
 
-def test_hand_over_carries_the_state_and_leaves_the_source(clinic_db):
-    s = _scene()
-    anamnese = add_marker(s.dictation, 0, s.author.id, label="Anamnese")
-    befund = add_marker(s.dictation, 4200, s.author.id, label="Befund")
+def test_hand_over_carries_the_state_and_leaves_the_source(marker_scene):
+    s = marker_scene
+    anamnese = s.add_marker(0, label="Anamnese")
+    befund = s.add_marker(4200, label="Befund")
     save_state(s.dictation, s.author.id, 4300, text_revision=s.asr, text_offset=40)
     complete_section(s.dictation, s.author.id, anamnese)
     received = hand_over(s.dictation, s.author.id, s.helper.id)
