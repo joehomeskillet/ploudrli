@@ -178,6 +178,7 @@ export function useCorrectionSave(options) {
     // It keeps the exact request so a lost answer is reconciled with the same key and body.
     let pending = null;
     let timer = null;
+    let autosavePaused = false;
     let inflight = false;
     let running = null;
     let resave = false; // a save was asked for while another one was in flight
@@ -268,14 +269,14 @@ export function useCorrectionSave(options) {
 
     function schedule(ms) {
         stop();
-        if (disposed || !automatic || autosaveMs === null || autosaveMs === 0) return;
+        if (disposed || !automatic || autosavePaused || autosaveMs === null || autosaveMs === 0) return;
         timer = setTimer(() => { timer = null; save(); }, ms);
     }
 
     /** Run the next save right after the answer of the previous one (batched newer text). */
     function followUp() {
         stop();
-        if (disposed || !automatic) return;
+        if (disposed || !automatic || autosavePaused) return;
         timer = setTimer(() => { timer = null; save(); }, 0);
     }
 
@@ -423,7 +424,7 @@ export function useCorrectionSave(options) {
         }
         if (terminal) return { ok: false, state: state.value, message: message.value };
         stop();
-        running = (async () => {
+        const operation = (async () => {
             for (;;) {
                 const gen = generation();
                 if (!editor.canEdit.value || gen === null) return fail('lost', LABELS.readOnly);
@@ -443,12 +444,27 @@ export function useCorrectionSave(options) {
                 if (!req.bootstrap || !result.ok || result.state !== 'unsaved' || disposed || !automatic) return result;
             }
         })();
-        return running;
+        running = operation;
+        try {
+            return await operation;
+        } finally {
+            if (running === operation) running = null;
+        }
     }
 
     /** Resolves when the request in flight (if any) has been settled. */
     function whenSettled() {
-        return inflight && running ? running.then(() => undefined, () => undefined) : Promise.resolve();
+        return running ? running.then(() => undefined, () => undefined) : Promise.resolve();
+    }
+
+    function pauseAutosave() {
+        autosavePaused = true;
+        stop();
+        return () => {
+            autosavePaused = false;
+            refresh();
+            if (state.value === 'unsaved') schedule(autosaveMs);
+        };
     }
 
     /** Conflict choice: keep the local text on top of the newest server revision. Nothing is discarded. */
@@ -530,7 +546,7 @@ export function useCorrectionSave(options) {
 
     return {
         state, message, resumePosition, stateVersion, retries, conflict,
-        save, whenSettled, touch, loadResume, reloadLatest, refresh, setPosition, setActive, dispose,
+        save, whenSettled, pauseAutosave, touch, loadResume, reloadLatest, refresh, setPosition, setActive, dispose,
         keepMine, takeServer, compare, ...(document ? { document } : {}),
     };
 }

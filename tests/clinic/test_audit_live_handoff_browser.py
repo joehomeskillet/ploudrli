@@ -51,6 +51,9 @@ Vue.createApp({
     render: () => view.value
         ? Vue.h(CorrectionView, { ...props, onClose: () => { view.value = false; } })
         : Vue.h(LiveView, { ...props, onCorrect: id => { view.value = id === props.dictationId; } }),
+}).provide('clinicUserSwitch', (adapter) => {
+    window.prepareClinicSwitch = adapter.prepare;
+    return () => { delete window.prepareClinicSwitch; };
 }).mount('#app');
 </script></body></html>'''
 
@@ -104,7 +107,6 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         db.session.add_all([
             GroupMembership(group_id=group.id, user_id=lead, role='admin'),
             GroupMembership(group_id=group.id, user_id=typist, role='member'),
-            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
             pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=author),
         ])
 
@@ -300,6 +302,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         submit.click()
         confirm = page.get_by_role('button', name='Jetzt einreichen', exact=True)
         expect(confirm).to_be_visible()
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is False
         assert sends == []
         _capture(page, 'confirm', clips)
         first_attempt = []
@@ -325,6 +328,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         assert sends == ['POST', 'POST']
         sent_data = sent.value.json()
         assert sent_data['status'] == workflow.TO_CORRECT
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is True
         assert not errors, errors
 
         lead_page, token, _ = _open(browser, base, lead)

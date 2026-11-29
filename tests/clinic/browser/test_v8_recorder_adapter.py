@@ -153,6 +153,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("receipt-saved")).to_have_text("Aufnahme gespeichert")
         expect(view.get_by_test_id("receipt-title")).to_have_text(receipt["title"])
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
+        expect(view.get_by_test_id("receipt-services")).to_have_count(0)
         expect(view.get_by_test_id("draft-metadata")).to_be_visible()
         capture("saved")
         view.get_by_test_id("save-draft").click()
@@ -330,7 +331,6 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         view.get_by_test_id("open-created").click()
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
             page.get_by_role("button", name="In den Papierkorb").click()
-        assert trash.value.ok, trash.value.text()
         assert trash.value.status == 204, trash.value.text()
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
