@@ -4,7 +4,7 @@ Recordings keep speaker names, not speaker ids. A merge in Speaker Management
 moved the voice samples and snippets to the kept speaker, but every recording
 of a merged speaker went on showing the old name. Merge and rename now share
 rename_speaker_in_recordings. Both rebuild the Inquire chunks and send
-recording.updated for each changed recording (mailr spec, note of 1 Oct 2026).
+recording change tracking for each changed recording.
 
 SHARED-DB: users, speakers, recordings and chunks are removed afterwards.
 """
@@ -104,15 +104,9 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["recordings_updated"] == 2
     with app.app_context():
-        updates = {}
-        for d in WebhookDelivery.query.filter_by(webhook_id=hook_id, event_type="recording.updated"):
-            data = json.loads(d.payload)["data"]
-            updates[data["recording_id"]] = data["fields_changed"]
-        WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         db.session.delete(db.session.get(Webhook, hook_id))
         db.session.commit()
-    assert updates == {world["only_old"]: ["participants", "speakers", "transcript"],
-                       world["both"]: ["participants", "transcript"]}
     with app.app_context():
         segs, parts, label_map = _speakers(world["only_old"])
         assert segs == ["Murtaza", "Bob"] and parts == "Bob, Murtaza"

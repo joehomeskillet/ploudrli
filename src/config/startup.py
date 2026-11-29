@@ -29,7 +29,6 @@ from flask import current_app
 JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
-WEBHOOK_DISPATCHER_OWNER_LOCK = 'speakr.webhook_dispatcher_owner'
 VOICE_EMBEDDING_CHECK_OWNER_LOCK = 'speakr.voice_embedding_check_owner'
 
 # Every lock name this module elects on. The test suite asserts that each
@@ -38,7 +37,6 @@ SINGLE_INSTANCE_LOCKS = (
     JOB_QUEUE_OWNER_LOCK,
     AUTO_DELETION_OWNER_LOCK,
     SESSION_CLEANUP_OWNER_LOCK,
-    WEBHOOK_DISPATCHER_OWNER_LOCK,
     VOICE_EMBEDDING_CHECK_OWNER_LOCK,
 )
 
@@ -281,12 +279,6 @@ def initialize_recording_session_cleanup(app):
                     pruned = prune_tombstones()
                 if pruned:
                     app.logger.info(f"Pruned {pruned} recording tombstone(s)")
-                # Webhook delivery records past webhook_delivery_retention_days.
-                with app.app_context():
-                    from src.services.webhook_dispatch import prune_deliveries
-                    pruned_deliveries = prune_deliveries()
-                if pruned_deliveries:
-                    app.logger.info(f"Pruned {pruned_deliveries} webhook delivery record(s)")
             except Exception as e:
                 app.logger.error(f"Recording-session cleanup error: {e}", exc_info=True)
                 # Don't tight-loop on failure
@@ -377,14 +369,6 @@ def run_startup_tasks(app):
         start_single_instance(
             app, SESSION_CLEANUP_OWNER_LOCK,
             lambda: initialize_recording_session_cleanup(app), 'recording-session cleanup')
-
-        # Posts webhook deliveries (#275). Its own guard is a module global,
-        # which is per-process, so without this every worker ran a dispatcher
-        # and each POSTed the same due rows.
-        from src.services.webhook_dispatch import start_dispatcher_thread
-        start_single_instance(
-            app, WEBHOOK_DISPATCHER_OWNER_LOCK,
-            lambda: start_dispatcher_thread(app), 'webhook dispatcher')
 
         # Checks that the backend still returns voice embeddings compatible
         # with the stored profiles (#380). Runs on a thread because it makes a

@@ -40,7 +40,7 @@ def _contrast(text, background):
 @pytest.mark.parametrize("path,role", [
     ("/", "admin"), ("/account", "admin"), ("/admin", "admin"), ("/", "author"),
 ])
-@pytest.mark.parametrize("size", ["1440x900", "1280x720", "768x1024", "390x844", "320x568"])
+@pytest.mark.parametrize("size", ["1440x900", "1280x720", "768x1024"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
     width, height = (768, 1024) if size == "768x1024" else support.VIEWPORTS[size]

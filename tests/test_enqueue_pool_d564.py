@@ -47,8 +47,7 @@ def test_the_upload_holds_no_connection_of_its_own_when_it_enqueues(recording, d
     with app.test_request_context():
         rec = db.session.get(Recording, rid)
         owner = db.session.get(User, uid)
-        with patch("src.api.recordings.job_queue") as queue, \
-                patch("src.services.webhook_dispatch.emit_recording_created"):
+        with patch("src.api.recordings.job_queue") as queue:
             queue.enqueue.side_effect = lambda **kw: seen.append((db.session().in_transaction(), kw["recording_id"]))
             enqueue_ingestion_jobs(rec, owner=owner, resolved_params={}, conversion_deferred=deferred,
                                    extracted_audio_limit_mb=None)

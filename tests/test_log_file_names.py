@@ -92,8 +92,7 @@ def _upload(uid):
                return_value={'has_video': False, 'audio_codec': 'mp3', 'duration': 60.0}), \
          patch('src.services.recording_ingestion.convert_if_needed', side_effect=convert), \
          patch('src.services.recording_ingestion.get_duration', return_value=60.0), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         response = _client(uid).post('/upload', data=data, content_type='multipart/form-data')
     assert response.status_code == 202, response.get_data(as_text=True)
     db.session.expire_all()

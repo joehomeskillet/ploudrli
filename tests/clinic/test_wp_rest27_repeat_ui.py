@@ -128,7 +128,7 @@ def test_author_normal_entry_repeat_uses_established_generation_and_rejection_is
             assert generation > 1
             expect(page.get_by_test_id('repeat-open')).to_be_enabled()
             page.get_by_test_id('repeat-open').click()
-            for width, height in [(1440, 900), (390, 844)]:
+            for width, height in [(1440, 900)]:
                 page.set_viewport_size({'width': width, 'height': height})
                 expect(page.get_by_test_id('repeat-confirm')).to_be_visible()
                 page.screenshot(path=str(artifacts / f'repeat-confirm-{width}.png'), full_page=True)

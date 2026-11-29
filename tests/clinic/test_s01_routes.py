@@ -67,7 +67,7 @@ def _is_clinic_refusal(response):
 # --- (a) clinic mode off leaves upstream behaviour alone ------------------------
 
 def test_off_the_guard_never_refuses(clinic_off, world):
-    for endpoint in ('webhooks.list_webhooks', 'tokens.list_tokens',
+    for endpoint in ('tokens.list_tokens',
                      'recordings.chat_with_transcription', 'api_v1.chat_with_recording'):
         url, method = _url(endpoint, world)
         response = login(world['user_a']).open(url, method=method, json={})
@@ -85,9 +85,42 @@ def test_off_an_api_token_still_works(clinic_off, world):
     assert response.status_code == 200
 
 
-def test_off_webhook_dispatch_is_unchanged(clinic_off):
-    from src.services import webhook_dispatch
-    assert webhook_dispatch._global_enabled() is True
+_WEBHOOK_PATHS = (
+    ('GET', '/api/v1/webhooks'),
+    ('POST', '/api/v1/webhooks'),
+    ('GET', '/api/v1/webhooks/1'),
+    ('PATCH', '/api/v1/webhooks/1'),
+    ('DELETE', '/api/v1/webhooks/1'),
+    ('POST', '/api/v1/webhooks/1/test'),
+    ('POST', '/api/v1/webhooks/1/rotate-secret'),
+    ('GET', '/api/v1/webhooks/1/deliveries'),
+    ('GET', '/api/v1/webhooks/1/deliveries/1'),
+    ('POST', '/api/v1/webhooks/1/deliveries/1/replay'),
+)
+
+
+def _assert_webhook_route_is_gone(world, method, url):
+    """The route is gone. This process imported the app with clinic mode off, so
+    the clinic error rewriter is not installed and Werkzeug answers HTML 404.
+    A process that imported the app with clinic mode on rewrites /api/ 404s to
+    JSON in src/clinic/error_pages.py. Either answer is an unmatched path, not
+    a webhook handler and not a CSRF rejection."""
+    assert not any(rule.endpoint.startswith('webhooks.') for rule in app.url_map.iter_rules())
+    response = login(world['user_a']).open(url, method=method, json={})
+    body = response.get_data(as_text=True)
+    assert response.status_code == 404, (method, url, response.status_code, body[:200])
+    assert 'csrf_reason' not in body
+    if response.mimetype == 'application/json':
+        assert response.get_json()['error']
+        assert response.headers['Cache-Control'] == 'no-store'
+    else:
+        assert response.mimetype == 'text/html'
+        assert 'Not Found' in body
+
+
+@pytest.mark.parametrize('method,url', _WEBHOOK_PATHS)
+def test_off_webhook_routes_are_gone(clinic_off, world, method, url):
+    _assert_webhook_route_is_gone(world, method, url)
 
 
 # --- (b) clinic mode on blocks the forbidden functions --------------------------
@@ -106,19 +139,9 @@ def test_chat_with_an_own_recording_is_blocked(clinic_on, world):
     assert response.status_code == 403 and _is_clinic_refusal(response)
 
 
-@pytest.mark.parametrize('method,url', [
-    ('GET', '/api/v1/webhooks'), ('POST', '/api/v1/webhooks'), ('GET', '/api/v1/webhooks/1'),
-    ('PATCH', '/api/v1/webhooks/1'), ('DELETE', '/api/v1/webhooks/1'),
-    ('POST', '/api/v1/webhooks/1/test'),
-])
-def test_webhooks_are_blocked(clinic_on, world, method, url):
-    response = login(world['user_a']).open(url, method=method, json={})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
-
-
-def test_webhook_dispatch_is_off_in_clinic_mode(clinic_on):
-    from src.services import webhook_dispatch
-    assert webhook_dispatch._global_enabled() is False
+@pytest.mark.parametrize('method,url', _WEBHOOK_PATHS)
+def test_webhook_routes_are_gone_in_clinic_mode(clinic_on, world, method, url):
+    _assert_webhook_route_is_gone(world, method, url)
 
 
 def test_api_token_in_a_header_is_blocked(clinic_on, world):

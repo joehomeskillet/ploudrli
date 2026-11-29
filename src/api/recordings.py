@@ -1910,8 +1910,6 @@ def _ingest_join_part(owner, join, filepath, storage, now, *, original_filename,
         owner, parts, title=title, notes=notes, folder=folder, tags=tags,
         prompt_variables=prompt_variables, transcribe_params=transcribe_params)
     current_app.logger.info(f"Joined {count} uploaded files into recording {recording.id}")
-    from src.services.webhook_dispatch import emit_recording_created
-    emit_recording_created(recording)
     response_data = recording.to_dict(viewer_user=owner)
     response_data['joined_parts'] = count
     if duplicate_warning:
@@ -2255,6 +2253,9 @@ def retry_failed_job(job_id):
 
         if job.status != 'failed':
             return jsonify(api_error('job_retry_failed_only')), 400
+
+        if job.job_type == 'clinic_output':
+            return jsonify(error='KIS-Ausgabe kann nicht erneut gestartet werden', code='NOT_RETRYABLE'), 422
 
         # Only one job of a type may be queued or running per recording
         # (ux_processing_job_active_type), so a newer one blocks the retry.

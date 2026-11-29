@@ -74,7 +74,7 @@ def test_adding_a_foreign_tag_changes_nothing(world):
 
 
 @pytest.mark.parametrize("call", ["post", "put", "delete"])
-def test_each_route_moves_updated_at_and_fires_a_webhook(world, call):
+def test_each_route_moves_updated_at_without_a_webhook(world, call):
     with app.app_context():
         if call == "put":
             db.session.add(RecordingTag(recording_id=world["rec"], tag_id=world["b"], order=2))
@@ -100,5 +100,4 @@ def test_each_route_moves_updated_at_and_fires_a_webhook(world, call):
         assert _tags(world) == [world["b"], world["a"]]
     with app.app_context():
         assert db.session.get(Recording, world["rec"]).updated_at > datetime(2025, 1, 1)
-        fields = [json.loads(d.payload)["data"]["fields_changed"] for d in WebhookDelivery.query.filter_by(webhook_id=hook_id)]
-    assert fields == [["tags"]]
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0

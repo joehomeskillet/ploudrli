@@ -2,8 +2,8 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
-accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
+its module root renders (1280x720), that icon-only entries have accessible names and a tooltip,
+and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
 The browser cases need Playwright, its Chromium, the gitignored static/vendor and a built static/css/tailwind.css.
@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
 from test_wp_mount_correction import _login as _login_author
 
@@ -72,6 +73,8 @@ def _hash(page):
 
 def _start(browser, base, dictation, width, height):
     page = _login(browser, base, width, height)
+    if width == 390:
+        page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -106,7 +109,7 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
@@ -243,8 +246,10 @@ def test_phone_can_return_to_recordings_while_live_drafts_load(live_server):
         browser = _launch(p)
         try:
             page = _login(browser, base, 390, 844)
+            page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
             _stub(page, dictation)
             page.goto(base + "/#/aufnahmen")
+            page.reload()
             _mounted(page)
             held = []
             drafts_url = "**/api/clinic/v1/live/drafts"

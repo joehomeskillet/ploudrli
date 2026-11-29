@@ -19,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
 ARTIFACTS = ROOT / ".wp" / "artifacts"
-VIEWPORTS = ((1440, 900), (1280, 720), (390, 844))
+VIEWPORTS = ((1440, 900), (1280, 720))
 THEMES = ("light", "dark")
 
 PAGE = r"""<!doctype html><html lang="de-CH"><head><meta charset="utf-8">

@@ -25,7 +25,6 @@ from tests.test_sso_access_tokens import (  # noqa: E402
 )
 
 from src.app import app, db  # noqa: E402
-from src.auth import sso as sso_module  # noqa: E402
 from src.auth import sso_access_tokens as sat  # noqa: E402
 from src.models import APIToken, SystemSetting, User  # noqa: E402
 from src.utils.token_auth import hash_token  # noqa: E402
@@ -200,13 +199,16 @@ def test_email_of_an_account_linked_to_another_subject_gives_link_required(world
     assert _account(sub) is None
 
 
-def test_after_interactive_sign_in_the_exchange_works(world):
+def test_exchange_for_a_historically_linked_subject(world):
     sub = _sub(world, "later")
     email = _email(world, "later")
     uid = _local_user(world, email)
     assert _exchange(world, _mailr(world, sub, email=email)).status_code == 409
     with app.app_context():
-        sso_module.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True})
+        user = db.session.get(User, uid)
+        user.sso_subject = sub
+        user.sso_provider = "Synthetic historical provider"
+        db.session.commit()
     resp = _exchange(world, _mailr(world, sub, email=email))
     assert resp.status_code == 201
     assert _account(sub).id == uid

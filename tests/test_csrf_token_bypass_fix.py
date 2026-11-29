@@ -39,6 +39,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, db, csrf
 from src.models import User, APIToken
 from src.utils.token_auth import hash_token
@@ -255,6 +256,7 @@ def test_change_password_refuses_sso_only_account():
 
             resp = client.post(
                 '/change_password',
+                headers=csrf_header(client),
                 data={
                     'new_password': 'A_Strong_New_Password!1',
                     'confirm_password': 'A_Strong_New_Password!1',
@@ -414,6 +416,7 @@ def test_change_password_happy_path_for_user_with_existing_password():
     The fix did not touch that flow, but the test pins it so we know
     if anyone breaks it later."""
     from flask_bcrypt import Bcrypt
+    from src.clinic import identity
     bcrypt = Bcrypt(app)
     saved = app.config.get('WTF_CSRF_ENABLED', True)
     app.config['WTF_CSRF_ENABLED'] = False
@@ -423,11 +426,16 @@ def test_change_password_happy_path_for_user_with_existing_password():
             hashed = bcrypt.generate_password_hash(current_password).decode()
             user = _make_user('csrf_chpw_happy', password=hashed)
             client = app.test_client()
+            db.session.add(identity.ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only'))
+            db.session.commit()
             _login_session(client, user)
+            with client.session_transaction() as state:
+                state.update(clinic_provider='local', clinic_security_version=0)
 
             new_password = 'A_New_Password!1'
             resp = client.post(
                 '/change_password',
+                headers=csrf_header(client),
                 data={
                     'current_password': current_password,
                     'new_password': new_password,
@@ -438,10 +446,11 @@ def test_change_password_happy_path_for_user_with_existing_password():
             assert resp.status_code == 302
 
             db.session.refresh(user)
-            assert bcrypt.check_password_hash(user.password, new_password), (
+            assert identity.verify_password(user.password, new_password)[0], (
                 'change_password did not update the password on a happy-path '
                 'user; the SSO refusal fix was over-broad.'
             )
+            identity.ClinicAccountPolicy.query.filter_by(user_id=user.id).delete()
             db.session.delete(user)
             db.session.commit()
     finally:

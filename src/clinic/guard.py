@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, jsonify, request, session
+from flask import Flask, g, jsonify, request, session
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -40,6 +40,12 @@ def _refuse(status: int, code: str, **extra: Any):
     response = jsonify({'error': code.replace('_', ' '), 'code': code, **extra})
     response.status_code = status
     return response
+
+
+def _page_refusal(refused):
+    if request.method == 'GET' and current_user.is_authenticated:
+        g.clinic_recorder_only_hint = True
+    return refused
 
 
 def _protected_not_found():
@@ -247,11 +253,11 @@ def _check_setting_write():
 
 def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
-    if not clinic_mode_enabled():
-        return None
     expired = enforce_clinic_session()
     if expired is not None:
         return expired
+    if not clinic_mode_enabled():
+        return None
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():
@@ -271,7 +277,10 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
+            return _page_refusal(refused)
+        return refused
 
     if not current_user.is_authenticated:
         return _unauthenticated()
@@ -291,6 +300,8 @@ def clinic_guard():
         return None
     if rule.kind == ADMIN:
         if not current_user.is_admin:
+            if request.endpoint == 'admin.admin':
+                return _page_refusal(_refuse(403, 'forbidden'))
             return _refuse(403, 'forbidden')
         if request.endpoint in _ADMIN_CONTENT_ENDPOINTS:
             from src.clinic.routes_dictation_properties import recording_content_unlocked
