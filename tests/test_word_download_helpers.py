@@ -13,8 +13,7 @@ import pytest
 
 from src.app import app
 from src.services.document import (
-    add_document_header, append_conversation_turn, docx_attachment_response,
-    new_document, process_markdown_to_docx, resolve_link_url,
+    add_document_header, docx_attachment_response, new_document, process_markdown_to_docx, resolve_link_url,
 )
 
 _BASE = 'https://speakr.example.com'
@@ -114,39 +113,6 @@ def test_rfc2231_failure_uses_fallback():
     assert resp.headers['Content-Disposition'] == 'attachment; filename="download-4.docx"'
 
 
-def _turn(role, content, thinking=None, doc=None):
-    doc = doc if doc is not None else new_document()
-    append_conversation_turn(doc, role, content, thinking)
-    return [p.text for p in doc.paragraphs]
-
-
-def test_conversation_turn_role_labels():
-    assert _turn('user', 'Hi') == ['You:', 'Hi']
-    assert _turn('assistant', 'Hello') == ['Assistant:', 'Hello']
-    assert _turn('system', 'Note') == ['System:', 'Note']
-
-
-def test_conversation_turn_reasoning_only_for_assistant():
-    assert _turn('assistant', 'Answer', 'why') == ['Assistant:', '[Model Reasoning]\nwhy', 'Answer']
-    assert _turn('user', 'Question', 'why') == ['You:', 'Question']
-    assert _turn('assistant', 'Answer', '') == ['Assistant:', 'Answer']
-
-
-def test_role_label_style_spaces_the_turns():
-    doc = new_document()
-    append_conversation_turn(doc, 'user', 'Hi')
-    label = doc.paragraphs[0]
-    assert label.style.name == 'Conversation Role'
-    assert label.runs[0].bold is True
-    fmt = label.style.paragraph_format
-    assert fmt.space_before == Pt(12) and fmt.keep_with_next is True
-    assert label.style.font.bold is True
-
-
-def test_role_label_style_added_to_a_plain_document():
-    assert _turn('user', 'Hi', doc=Document()) == ['You:', 'Hi']
-
-
 @pytest.mark.parametrize('url, base, expected', [
     ('/recordings/7?t=65', _BASE, 'https://speakr.example.com/recordings/7?t=65'),
     ('/recordings/7', _BASE + '/', 'https://speakr.example.com/recordings/7'),
@@ -226,19 +192,3 @@ def test_link_in_table_cell_is_a_hyperlink():
     process_markdown_to_docx(doc, '| Source |\n| --- |\n| [Standup](/recordings/3?t=9) |', _BASE)
     cell = doc.tables[0].rows[1].cells[0].paragraphs[0]
     assert [(h.text, h.url) for h in cell.hyperlinks] == [('Standup', _BASE + '/recordings/3?t=9')]
-
-
-def test_sources_follow_an_assistant_turn():
-    doc = new_document()
-    append_conversation_turn(doc, 'assistant', 'Answer [1 @ 0:05](/recordings/3?t=5)', base_url=_BASE,
-                             sources=[(1, 'Standup', '/recordings/3'), (3, 'Budget', '/recordings/9')])
-    assert [p.text for p in doc.paragraphs] == ['Assistant:', 'Answer 1 @ 0:05', 'Sources', '1. Standup', '3. Budget']
-    assert _links(doc) == [('1 @ 0:05', _BASE + '/recordings/3?t=5'),
-                           ('Standup', _BASE + '/recordings/3'), ('Budget', _BASE + '/recordings/9')]
-
-
-def test_sources_ignored_for_a_user_turn_and_when_empty():
-    for role, sources in (('user', [(1, 'Standup', '/recordings/3')]), ('assistant', []), ('assistant', None)):
-        doc = new_document()
-        append_conversation_turn(doc, role, 'Text', base_url=_BASE, sources=sources)
-        assert 'Sources' not in [p.text for p in doc.paragraphs]

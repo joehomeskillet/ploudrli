@@ -66,11 +66,12 @@ def test_target_needs_membership_even_when_actor_is_a_member(authors, pool_kind,
         set_profile(author_id, actor_id=actor_id, hotword_set_ids=[shared.id])
     assert profile_history(author_id) == []
 
-    # References accepted outside clinic mode remain readable only when authorized.
+    # SA-24: the membership check is unconditional; the retired CLINIC_MODE
+    # switch no longer lets a non-member reference a pool set.
     monkeypatch.setenv("CLINIC_MODE", "0")
-    set_profile(author_id, actor_id=actor_id, hotword_set_ids=[shared.id])
-    assert effective_hotwords(author_id, pool_id) == ["Poolwort"]
-    monkeypatch.setenv("CLINIC_MODE", "1")
+    with pytest.raises(AsrProfileError, match="^set_foreign$"):
+        set_profile(author_id, actor_id=actor_id, hotword_set_ids=[shared.id])
+    assert profile_history(author_id) == []
     assert effective_hotwords(author_id, pool_id) == []
 
 

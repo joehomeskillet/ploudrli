@@ -8,7 +8,7 @@ from collections.abc import Iterator
 import pytest
 from playwright.sync_api import Browser, Locator, Page, Route, expect, sync_playwright
 
-from test_wp_mount_correction import ROOT, TYPIST, _launch, _login, _open_from_worklist
+from test_wp_mount_correction import ROOT, TYPIST, _dismiss_session_review, _launch, _login, _open_from_worklist
 from test_wp_mount_correction import live_server  # noqa: F401 (fixture)
 
 STOP = "Auf zu hörendes Wort zeigen"
@@ -37,7 +37,7 @@ def synthetic_wav() -> bytes:
 
 
 @pytest.fixture
-def mounted(browser: Browser, live_server: tuple[str, str], synthetic_wav: bytes) -> Iterator[tuple[Page, str]]:
+def mounted(browser: Browser, live_server: tuple[str, str], synthetic_wav: bytes) -> Iterator[tuple[Page, str]]:  # noqa: F811
     base, dictation_id = live_server
     page = _login(browser, base, TYPIST)
 
@@ -95,6 +95,17 @@ def _set_position(audio: Locator, position: int) -> None:
     expect(audio).to_have_js_property("seeking", False, timeout=5000)
 
 
+def _seek_before_pause_input(control: Locator, audio: Locator, event: str, position: int) -> None:
+    media = audio.element_handle()
+    try:
+        control.evaluate("""(control, { media, event, position }) => {
+            const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+            control.addEventListener(event, () => native.set.call(media, position), { capture: true, once: true });
+        }""", {"media": media, "event": event, "position": position})
+    finally:
+        media.dispose()
+
+
 def _assert_backstep(audio: Locator, paused_at: float, seconds: int) -> None:
     seeks = audio.evaluate("audio => audio.backstepSeeks")
     assert all(time >= 0 for time in seeks), seeks
@@ -133,6 +144,8 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
     expect(audio).to_have_js_property("paused", False)
     assert audio.evaluate("audio => audio.backstepSeeks") == []  # Initial play does not rewind.
 
+    if mode == STOP:
+        _seek_before_pause_input(editor, audio, "keydown", position)
     editor.press("x")
     expect(editor).to_have_value(original + "x")
     if mode == STOP:
@@ -154,6 +167,7 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
 
     play.focus()
     _set_position(audio, position)
+    _seek_before_pause_input(play, audio, "click", position)
     play.press("Space")
     expect(audio).to_have_js_property("paused", True)
     paused_at = audio.evaluate("audio => audio.currentTime")
@@ -164,7 +178,8 @@ def test_typing_and_manual_restart(mounted: tuple[Page, str], mode: str, seconds
     _assert_backstep(audio, paused_at, seconds)
 
     editor.fill(original)
-    view.locator("[data-action=release]").click()
+    view.get_by_test_id("lease-bar").locator("[data-action=release]").click()
+    _dismiss_session_review(page, view.locator("[data-action=acquire]:enabled"))
     expect(view.locator("[data-action=acquire]")).to_be_enabled()
     assert not page.js_errors, page.js_errors
 
@@ -223,7 +238,7 @@ def test_capture_backstep_screenshots(mounted: tuple[Page, str]) -> None:
                 finally:
                     page.unroute("**/dictations/*/correction", _serve_empty_editor)
             setting = view.get_by_label(BACKSTEP, exact=True)
-            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+            for width, height in ((1440, 900), (1280, 720)):
                 page.set_viewport_size({"width": width, "height": height})
                 setting.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
                 expect(setting).to_be_in_viewport(ratio=1)

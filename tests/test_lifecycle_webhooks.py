@@ -1,30 +1,18 @@
-"""Lifecycle webhooks from every path (#412 audit P11, P12).
-
-P11: recording.created fired only for /upload, upload join and the v1/ASR
-uploads. The share target, watch folder, merge and recording-session finalize
-now call the same emit_recording_created helper.
-P12: the summary step reports its own result. The first summary of an upload
-(run inside the transcription job) now fires recording.summary.completed, and
-a failed summary fires recording.summary.failed instead of "completed".
-
-SHARED-DB: users and recordings are removed afterwards.
-"""
+"""Recording lifecycle operations complete without enqueueing webhooks."""
 
 import ast
-import os
-import sys
+import json
 import uuid
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
 from src.app import app, db
-from src.models import Recording, User
+from src.models import ProcessingJob, Recording, RecordingTombstone, User, Webhook, WebhookDelivery
 import src.tasks.processing as proc
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -48,64 +36,99 @@ def rec():
         db.session.commit()
 
 
-def _quiet():
-    return (patch.object(proc, "export_recording"),
-            patch.object(proc, "queue_inquire_chunks"))
-
-
 def _completion(text):
     return MagicMock(choices=[MagicMock(message=MagicMock(content=text, reasoning=None))])
 
 
-def test_a_summary_fires_summary_completed(rec):
+def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
+    from src.services.recording_deletion import delete_recording_completely
+
+    uid, rid = rec
+    with app.app_context():
+        hook = Webhook(user_id=uid, name="synthetic", url="https://example.invalid/hook",
+                       secret="a" * 40, events=json.dumps(["recording.updated", "recording.deleted"]))
+        db.session.add(hook)
+        db.session.commit()
+        hook_id = hook.id
+        # SQLite reuses ids: another file may have left a tombstone for the same pair.
+        older = [t.id for t in RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid)]
+        ours = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).filter(
+            RecordingTombstone.id.notin_(older))
+        try:
+            recording = db.session.get(Recording, rid)
+            previous = recording.updated_at
+            recording.title = "Synthetic edit"
+            db.session.commit()
+            assert recording.updated_at > previous
+            assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
+
+            delete_recording_completely(recording, reason="retention")
+            assert db.session.get(Recording, rid) is None
+            tombstone = ours.one()
+            assert tombstone.reason == "retention"
+            assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
+        finally:
+            WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
+            Webhook.query.filter_by(id=hook_id).delete()
+            ours.delete(synchronize_session=False)
+            db.session.commit()
+
+
+@pytest.fixture
+def local_text_model(monkeypatch):
+    url = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", url)
+    monkeypatch.setattr(proc, "client", MagicMock(base_url=url))
+
+
+def test_a_summary_completes_without_a_webhook(rec, local_text_model):
     _, rid = rec
-    a, b = _quiet()
-    with app.app_context(), a, b, patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+    with app.app_context(), patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
+        before = WebhookDelivery.query.count()
         proc.generate_summary_only_task(app.app_context(), rid)
-    types = [call.kwargs["event_type"] for call in emit.call_args_list]
-    assert types.count("recording.summary.completed") == 1
-    assert "recording.summary.failed" not in types
+        assert db.session.get(Recording, rid).summary == "## Summary"
+        assert db.session.get(Recording, rid).status == "COMPLETED"
+        assert WebhookDelivery.query.count() == before
 
 
-def test_a_failed_summary_step_raises_and_leaves_the_event_to_its_caller(rec):
-    """The step raises (#583); the job queue sends recording.summary.failed once
-    the failure is final, so a retried attempt sends nothing."""
+def test_a_failed_summary_step_raises_without_a_webhook(rec, local_text_model):
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
-    a, b = _quiet()
-    with app.app_context(), a, b, patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+    with app.app_context(), patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
+        before = WebhookDelivery.query.count()
         with pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), rid)
-    calls = [call for call in emit.call_args_list if call.kwargs["event_type"].startswith("recording.summary")]
-    assert calls == []
+        assert WebhookDelivery.query.count() == before
 
 
-def test_every_creation_path_emits_recording_created():
-    """Each module that constructs a Recording row must call emit_recording_created."""
-    creators = {
-        "src/api/recordings.py": ("upload_file/ingest", "share target"),
-        "src/file_monitor.py": ("watch folder",),
-        "src/services/recording_merge.py": ("merge",),
-        "src/api/recording_sessions.py": ("session finalize",),
-        "src/services/upload_join.py": (),
-    }
-    missing = []
-    for rel in creators:
-        src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
-        constructs = any(isinstance(n, ast.Call) and getattr(n.func, "id", None) == "Recording"
-                         for n in ast.walk(ast.parse(src)))
-        if constructs and rel != "src/services/upload_join.py" and "emit_recording_created(" not in src:
-            missing.append(rel)
-    assert not missing, f"Recording created without recording.created: {missing}"
-    # upload join emits from the /upload route after create_joined_recording
-    assert "emit_recording_created(recording)" in open(os.path.join(ROOT, "src/api/recordings.py")).read()
+@pytest.mark.parametrize("module", [
+    "api/recording_sessions",
+    "api/recordings",
+    "services/recording_changes",
+    "services/recording_deletion",
+    "services/recording_ingestion",
+    "services/recording_merge",
+    "services/job_queue",
+    "tasks/processing",
+    "app",
+    "config/startup",
+])
+def test_lifecycle_module_has_no_webhook_dispatch_dependency(module):
+    tree = ast.parse((ROOT / "src" / f"{module}.py").read_text(encoding="utf-8"))
+    imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            imports.add(node.module or "")
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            imports.update(alias.name for alias in node.names)
+    assert not any(name.endswith("webhook_dispatch") for name in imports)
 
 
-def test_merge_emits_recording_created(rec):
+def test_webhook_dispatcher_module_is_gone():
+    assert not (ROOT / "src" / "services" / "webhook_dispatch.py").is_file()
+
+
+def test_merge_enqueues_job_without_a_webhook(rec):
     uid, rid = rec
     from src.services import recording_merge
     with app.app_context():
@@ -114,11 +137,14 @@ def test_merge_emits_recording_created(rec):
         b = Recording(user_id=uid, title="Sync 2", original_filename="t.wav", status="COMPLETED")
         db.session.add(b)
         db.session.commit()
-        with patch.object(recording_merge, "_validate_sources", return_value=[a, b]), \
-             patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+        before = WebhookDelivery.query.count()
+        with patch.object(recording_merge, "_validate_sources", return_value=[a, b]):
             merged = recording_merge.create_merge_recording(user, [a.id, b.id])
-        types = [c.kwargs["event_type"] for c in emit.call_args_list]
-        assert "recording.created" in types
-        for obj in (merged, b):
-            db.session.delete(db.session.merge(obj))
-        db.session.commit()
+        try:
+            assert WebhookDelivery.query.count() == before
+            assert ProcessingJob.query.filter_by(recording_id=merged.id, job_type="merge").one().status == "queued"
+        finally:
+            ProcessingJob.query.filter_by(recording_id=merged.id).delete()
+            for obj in (merged, b):
+                db.session.delete(db.session.merge(obj))
+            db.session.commit()

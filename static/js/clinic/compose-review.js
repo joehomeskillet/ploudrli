@@ -42,6 +42,7 @@ import { createClinicApiClient } from './api-client.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { useCorrectionEditor } from './correction-editor-ui.js';
 import { useCorrectionAlignment } from './correction-alignment-ui.js';
+import { FinishOptions } from './finish-options-ui.js';
 import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
 
@@ -66,54 +67,52 @@ export const TEXT = Object.freeze({
     loading: 'Wird geladen …',
     archived: 'Das Diktat wurde archiviert.',
     openArchive: 'Zum Archiv',
-    noReview: 'Für dieses Diktat liegt kein Prüfauftrag vor. Es wird nichts freigegeben.',
+    noReview: 'Für dieses Diktat liegt kein Prüfauftrag vor.',
     denied: 'Keine Berechtigung für diese Ansicht.',
     failed: 'Der Prüfstand konnte nicht geladen werden.',
     head: 'Prüfstand',
     author: 'Diktiert von',
     pool: 'Schreibkräfte-Pool',
-    correctedBy: 'Korrigiert durch',
+    correctedBy: 'Korrigiert von',
     required: 'Zusatzabnahme erforderlich',
-    acceptance: 'Abnahmestand',
+    acceptance: 'Abnahme',
     toAccept: 'Abzunehmen',
     accepted: 'Abgenommen',
     rejected: 'Zurückgewiesen',
     noDecisionYet: 'Noch keine Entscheidung',
-    acceptedRevision: 'Abgenommene Revision',
-    movedSince: 'Seit der Abnahme hat sich Text, Audio oder Kontext geändert. Der Stand ist wieder abzunehmen.',
+    acceptedRevision: 'Abgenommene Fassung',
+    movedSince: 'Prüfen Sie die Fassung erneut, da sich seit der Abnahme etwas geändert hat.',
     rejectReason: 'Begründung der Zurückweisung',
     notRequired: 'Zusatzabnahme nicht erforderlich',
     decisions: 'Bisherige Entscheidungen',
     noDecisions: 'Noch keine Entscheidung.',
     contextTrusted: 'Vertrauenswürdiger Kontext vorhanden.',
-    contextMissing: 'Kein vertrauenswürdiger Kontext. Eine Finalausgabe ist nicht möglich.',
-    reviewed: 'Geprüfte Revision',
+    contextMissing: 'Ohne bestätigten Kontext ist keine endgültige Ausgabe möglich.',
+    reviewed: 'Geprüfte Fassung',
     textRevision: 'Text',
     audioRevision: 'Audio',
     contextRevision: 'Kontext',
     noValue: '–',
-    details: 'Revisionsdetails',
     text: 'Prüftext',
     player: 'Wiedergabe',
     audio: 'Audio zum Diktat',
     wordAria: 'Wort abspielen',
     unaligned: 'ohne Audio',
-    manual: 'Kein Transkript vorhanden.',
+    manual: 'Kein Text vorhanden.',
     blockers: 'Offene Prüfmarken',
     blockersHint: 'Solange Prüfmarken offen sind, kann das Diktat nicht fertiggestellt werden.',
     blockerFallback: 'Prüfmarke',
     confirmMarker: 'Treffer geprüft',
     markerFailed: 'Die Prüfmarke konnte nicht bestätigt werden.',
     wiedervorlage: 'Wiedervorlage',
-    newerRevision: 'Es liegt eine neuere Fassung vor als die geprüfte. Die Entscheidung ist gesperrt, bis der aktuelle Stand geladen und erneut geprüft wurde.',
-    conflict: 'Der Stand hat sich geändert. Die Entscheidung ist gesperrt, bis der aktuelle Stand geladen wurde.',
-    offline: 'Keine Verbindung: Es kann keine Entscheidung ausgeführt werden.',
+    newerRevision: 'Laden und prüfen Sie die neuere Fassung, bevor Sie entscheiden.',
+    conflict: 'Laden Sie die aktuelle Fassung, bevor Sie entscheiden.',
+    offline: 'Ohne Verbindung ist keine Entscheidung möglich.',
     beginAcceptance: 'Wählen Sie zuerst „Prüfung beginnen“, um die Fassung abzunehmen.',
     foreignAcceptance: 'Eine andere Person bearbeitet das Diktat. Wählen Sie „Prüfung beginnen“, sobald es frei ist.',
     noReviewLease: 'Für dieses Konto ist der Prüfstart gesperrt.',
-    readOnly: 'Nur Lesezugriff: Es stehen keine Entscheidungen zur Verfügung.',
+    readOnly: 'Sie können diese Fassung nur lesen.',
     actions: 'Entscheidung',
-    separate: 'Freigeben, Fertigstellen und Archivieren sind getrennte Schritte. Ausgabe und Export erfolgen separat.',
     reason: 'Begründung',
     reasonRequired: 'Bitte eine Begründung angeben.',
     unconfirmed: 'Inhalt und Kontext müssen bestätigt werden.',
@@ -121,13 +120,10 @@ export const TEXT = Object.freeze({
     contextChecked: 'Kontext geprüft',
     confirm: 'Bestätigen',
     cancel: 'Abbrechen',
-    eyebrow: 'Arbeitsliste',
-    subline: 'Änderungen nachvollziehen und die korrigierte Textrevision bewusst bestätigen.',
-    evidence: 'Revisionsnachweis',
-    decisionState: 'Prüfentscheidung',
+    evidence: 'Fassungen und bisherige Entscheidungen',
+    decisionState: 'Entscheidung',
     changes: 'Text und Quelle',
-    textShort: 'Textrevision',
-    keys: 'Tastatur: Der Player und der Prüftext sind nacheinander erreichbar. Entscheidungen werden nur über benannte Schaltflächen mit Bestätigung ausgelöst.',
+    keys: 'Die Wiedergabe und der Prüftext sind per Tastatur erreichbar.',
 });
 
 /** P07 button labels; the workflow module keeps its own wording for the worklist. */
@@ -142,9 +138,9 @@ export const ACTION_LABELS = Object.freeze({
 export const VIEW_ACTIONS = Object.freeze(['accept', 'reject', 'release', 'archive']);
 
 const EFFECT = Object.freeze({
-    accept: 'Diese Revision wird freigegeben. Es wird nichts exportiert.',
+    accept: 'Sie geben diese Fassung frei. Der Export erfolgt separat.',
     reject: 'Das Diktat wird mit Ihrer Begründung zur Korrektur zurückgewiesen.',
-    release: 'Die geprüften Versionen und der Kontext werden endgültig fertiggestellt.',
+    release: 'Sie stellen die geprüfte Fassung mit ihrem Kontext endgültig fertig.',
     archive: 'Das Diktat wird archiviert. Es wird nichts gelöscht.',
 });
 
@@ -549,6 +545,7 @@ const BODY_PROPS = {
 
 const ReviewBody = {
     name: 'ClinicReviewBody',
+    components: { FinishOptions },
     props: BODY_PROPS,
     emits: ['close', 'correct'],
     setup(props, ctx) {
@@ -568,6 +565,23 @@ const ReviewBody = {
         if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
         const a = c.alignment;
+        let finishOptions = null;
+        const onFinishKeydown = (event) => {
+            event.stopPropagation();
+            finishOptions?.onKeydown(event);
+            event.preventDefault();
+        };
+        const finishWorkflow = {
+            ...c.wf,
+            async confirm() {
+                const why = c.blockedReason('release');
+                if (why || await c.checkNewer()) {
+                    c.wf.state.error = why || TEXT.newerRevision;
+                    return null;
+                }
+                return c.wf.confirm();
+            },
+        };
         const styleFor = (seg) => {
             const word = a.currentWord.value;
             if (word && seg.linkId === word.id) return box('processing');
@@ -575,28 +589,24 @@ const ReviewBody = {
             return {};
         };
         return {
-            c, FOCUS, short: (v) => (typeof v === 'string' && v.length > 13 ? v.slice(0, 8) + '…' : v), box, styleFor, TEXT, wf: c.wf,
+            c, FOCUS, short: (v) => (typeof v === 'string' && v.length > 13 ? v.slice(0, 8) + '…' : v), box, styleFor, TEXT, wf: c.wf, finishWorkflow, onFinishKeydown,
+            setFinishOptions: (view) => { finishOptions = view; },
             toneBox: (tone) => box({ success: 'success', warn: 'warning', danger: 'error', info: 'pending' }[tone] || 'normal'),
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
             markerBusy: c.markerBusy,
-            reasonInvalid: c.reasonInvalid, contentChecked: c.contentChecked, contextChecked: c.contextChecked,
+            reasonInvalid: c.reasonInvalid,
             audio: c.editor.audio, manual: c.editor.manual, lease: c.editor.lease,
             segments: a.segments, currentWord: a.currentWord,
             setReasonNode: (n) => { reasonNode = n; },
         };
     },
     template: `
-<section class="clinic-review-view v8-page" data-testid="clinic-review-view" aria-labelledby="crv-title" :aria-busy="status === 'loading' ? 'true' : 'false'">
-  <nav class="breadcrumb" aria-label="Pfad"><span>Speakr</span><span aria-hidden="true">›</span><span>{{ TEXT.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ TEXT.title }}</span></nav>
+<section class="clinic-review-view v8-page" data-testid="clinic-review-view" aria-labelledby="crv-title" :aria-busy="status === 'loading' ? 'true' : 'false'"
+         @keydown.f5.exact.capture="onFinishKeydown">
+  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>Arbeitsliste</span></nav>
   <div class="pagehead">
-    <div>
-      <div class="eyebrow">{{ TEXT.eyebrow }}</div>
-      <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
-      <p class="subline">{{ TEXT.subline }}</p>
-    </div>
+    <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
     <div class="head-actions">
-      <span class="tag neutral" data-testid="dictation-id">{{ TEXT.dictation }} {{ c.dictationId }}</span>
-      <span v-if="status === 'ready'" class="tag burgundy" :title="c.revisionSummary().text">{{ TEXT.textShort }} {{ short(c.revisionSummary().text) || TEXT.noValue }}</span>
       <button type="button" class="button" :style="FOCUS" data-testid="correct" @click="c.correct()">{{ TEXT.correct }}</button>
       <button type="button" class="button quiet" :style="FOCUS" data-testid="close" @click="c.close()">{{ TEXT.close }}</button>
     </div>
@@ -624,7 +634,7 @@ const ReviewBody = {
       <div v-if="review.author_name"><dt>{{ TEXT.author }}</dt><dd>{{ review.author_name }}</dd></div>
       <div v-if="review.pool_name"><dt>{{ TEXT.pool }}</dt><dd>{{ review.pool_name }}</dd></div>
       <div v-if="review.corrected_by_name"><dt>{{ TEXT.correctedBy }}</dt><dd>{{ review.corrected_by_name }}</dd></div>
-      <div><dt>{{ TEXT.reviewed }}</dt><dd data-testid="reviewed">{{ TEXT.textRevision }} {{ c.revisionSummary().text }}</dd></div>
+      <div><dt>{{ TEXT.reviewed }}</dt><dd data-testid="reviewed" :title="c.revisionSummary().text">{{ TEXT.textRevision }} {{ short(c.revisionSummary().text) || TEXT.noValue }}</dd></div>
     </dl>
 
     <section v-if="c.markers().length" class="note warning" style="margin: 0 0 16px" :aria-label="TEXT.blockers" data-testid="blockers">
@@ -684,9 +694,13 @@ const ReviewBody = {
           </div>
           <p v-if="c.readOnly()" class="note" role="note" data-testid="read-only">{{ TEXT.readOnly }}</p>
           <div class="actions text-sm" style="margin-top: 14px">
-            <button v-for="a in c.actions()" :key="a.id" type="button" class="button" style="min-height: 2.75rem"
-                    :style="[FOCUS, a.id === 'accept' ? '${PRIMARY}' : null]" :disabled="a.disabled" :data-action="a.id" :aria-describedby="a.why ? 'crv-why-' + a.id : null"
-                    @click="c.request(a.id)">{{ a.label }}</button>
+            <template v-for="a in c.actions()" :key="a.id">
+              <FinishOptions v-if="a.id === 'release'" :ref="setFinishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
+                             :disabled="a.disabled || !lease.writable || !!confirming" @finished="c.close()" />
+              <button v-else type="button" class="button" style="min-height: 2.75rem"
+                      :style="[FOCUS, a.id === 'accept' ? '${PRIMARY}' : null]" :disabled="a.disabled" :data-action="a.id" :aria-describedby="a.why ? 'crv-why-' + a.id : null"
+                      @click="c.request(a.id)">{{ a.label }}</button>
+            </template>
           </div>
           <template v-for="a in c.actions()" :key="'w' + a.id"><span v-if="a.why" :id="'crv-why-' + a.id" :class="a.id === 'accept' ? 'hint' : 'visually-hidden'">{{ a.why }}</span></template>
 
@@ -698,34 +712,31 @@ const ReviewBody = {
               <textarea style="${TEXTAREA}" id="crv-reason" :ref="setReasonNode" v-model="reason" maxlength="2000"
                         :aria-invalid="reasonInvalid ? 'true' : 'false'" aria-describedby="crv-error" data-testid="reason"></textarea>
             </div>
-            <div v-if="confirming === 'release'" class="checkboxes">
-              <label class="inline-label"><input type="checkbox" v-model="contentChecked"> {{ TEXT.contentChecked }}</label>
-              <label class="inline-label"><input type="checkbox" v-model="contextChecked"> {{ TEXT.contextChecked }}</label>
-            </div>
             <div class="actions text-sm">
               <button type="submit" class="button" style="min-height: 2.75rem; ${PRIMARY}" :style="FOCUS" :disabled="wf.state.busy" data-testid="confirm">{{ TEXT.confirm }}</button>
               <button type="button" class="button" style="min-height: 2.75rem" :style="FOCUS" data-testid="cancel" @click="c.cancel()">{{ TEXT.cancel }}</button>
             </div>
           </form>
           <p id="crv-error" role="alert" class="text-status error" style="margin-top: 12px" data-testid="error">{{ error }}</p>
-          <div class="note" role="note">{{ TEXT.separate }}</div>
         </section>
 
-        <section class="panel" :aria-label="TEXT.evidence">
-          <h2 style="${H2}">{{ TEXT.evidence }}</h2>
+        <p v-if="!review.context_trusted" class="note warning">{{ TEXT.contextMissing }}</p>
+        <details class="panel">
+          <summary class="cursor-pointer font-semibold">{{ TEXT.evidence }}</summary>
           <dl class="keyvalues" data-testid="revisions">
+            <div><dt>{{ TEXT.dictation }}</dt><dd data-testid="dictation-id">{{ c.dictationId }}</dd></div>
             <div><dt>{{ TEXT.textRevision }}</dt><dd>{{ c.revisionSummary().text || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.audioRevision }}</dt><dd>{{ c.revisionSummary().audio || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.contextRevision }}</dt><dd>{{ c.revisionSummary().context || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.acceptance }}</dt><dd data-testid="rule">{{ c.policy.state.required ? TEXT.required : TEXT.notRequired }}</dd></div>
           </dl>
-          <p class="hint" style="margin-top: 12px">{{ review.context_trusted ? TEXT.contextTrusted : TEXT.contextMissing }}</p>
+          <p v-if="review.context_trusted" class="hint" style="margin-top: 12px">{{ TEXT.contextTrusted }}</p>
           <h3 style="${H3}; margin-top: 16px">{{ TEXT.decisions }}</h3>
           <ul v-if="c.policy.state.decisions.length" class="timeline" role="list">
             <li v-for="(d, i) in c.policy.state.decisions" :key="i"><strong>{{ d.label }}</strong><p>{{ d.actorName }}<span v-if="d.reason"> · {{ d.reason }}</span></p></li>
           </ul>
           <p v-else class="hint">{{ TEXT.noDecisions }}</p>
-        </section>
+        </details>
       </div>
     </div>
   </template>

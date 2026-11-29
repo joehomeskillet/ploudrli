@@ -31,15 +31,15 @@ export const TABS = Object.freeze([
     Object.freeze({ id: 'words', label: 'Wörter' }),
     Object.freeze({ id: 'proposals', label: 'Vorschläge' }),
     Object.freeze({ id: 'pronunciation', label: 'Aussprache' }),
-    Object.freeze({ id: 'engine', label: 'Enginewirkung' }),
+    Object.freeze({ id: 'engine', label: 'Spracherkennung' }),
 ]);
 
 const CAUTION = '/vocabulary/caution-words';
 export const CAUTION_TEXT = Object.freeze({
     title: 'Vorbehaltswörter',
-    hint: 'Treffer verlangen vor dem Abschluss eine Einzelprüfung. Die globale Basisliste pflegt die Administration, Ergänzungen je Autorenpool die berechtigten Pool-Verantwortlichen.',
+    hint: 'Prüfen Sie jeden Treffer vor dem Abschluss eines Diktats.',
     list: 'Liste',
-    global: 'Globale Basisliste',
+    global: 'Für alle',
     version: 'Version',
     empty: 'Noch keine Vorbehaltswörter in dieser Liste.',
     edit: 'Wörter (ein Wort pro Zeile)',
@@ -47,11 +47,10 @@ export const CAUTION_TEXT = Object.freeze({
     readOnly: 'Diese Liste ist für Sie nur lesbar.',
     stale: 'Die Liste wurde inzwischen geändert. Der aktuelle Stand ist geladen, bitte die Änderung wiederholen.',
     failed: 'Die Vorbehaltswörter konnten nicht geladen werden.',
-    previewTitle: 'Treffer prüfen',
     previewText: 'Beispieltext',
     previewRun: 'Treffer prüfen',
     previewNone: 'Keine Treffer im Beispieltext.',
-    previewPool: 'Für die Vorschau einen Autorenpool wählen.',
+    previewPool: 'Wählen Sie einen Autorenpool für die Vorschau.',
     history: 'Frühere Versionen',
 });
 
@@ -152,10 +151,9 @@ export const CAUTION_TEMPLATE = `
   <p v-if="state.status === 'loading'" role="status" class="note">Wird geladen …</p>
   <p v-else-if="state.status === 'denied' || state.status === 'error'" role="alert" class="note burgundy" :style="errorStyle">${CAUTION_TEXT.failed} {{ state.message }}</p>
   <template v-else-if="state.status === 'ready'">
-    <p role="status" class="voc-result-count">${CAUTION_TEXT.version} {{ state.version }} · {{ state.words.length }} {{ state.words.length === 1 ? 'Wort' : 'Wörter' }}</p>
     <p v-if="state.message" role="status" class="note" :style="errorStyle" data-testid="caution-message">{{ state.message }}</p>
     <ul v-if="state.words.length" class="tags" data-testid="caution-list" style="display:flex;flex-wrap:wrap;gap:var(--space-2,0.5rem);padding:0;list-style:none">
-      <li v-for="word in state.words" :key="word"><span class="tag">{{ word }}</span></li>
+      <li v-for="word in state.words" :key="word">{{ word }}</li>
     </ul>
     <p v-else class="empty" style="min-height:0" role="status" data-testid="caution-empty">${CAUTION_TEXT.empty}</p>
     <form v-if="state.canWrite" @submit.prevent="publish()">
@@ -164,23 +162,22 @@ export const CAUTION_TEMPLATE = `
       <div class="actions"><button type="submit" class="primary" :disabled="busy">${CAUTION_TEXT.publish}</button></div>
     </form>
     <p v-else class="note">${CAUTION_TEXT.readOnly}</p>
-    <details v-if="state.history.length > 1">
-      <summary>${CAUTION_TEXT.history}</summary>
-      <ul><li v-for="h in state.history" :key="h.version">${CAUTION_TEXT.version} {{ h.version }}: {{ h.count }} {{ h.count === 1 ? 'Wort' : 'Wörter' }}, Benutzer {{ h.published_by }}, {{ h.published_at }}</li></ul>
-    </details>
-    <section aria-labelledby="cw-preview-title">
-      <h3 id="cw-preview-title">${CAUTION_TEXT.previewTitle}</h3>
-      <p v-if="state.scope.kind !== 'pool'" class="note">${CAUTION_TEXT.previewPool}</p>
-      <form v-else @submit.prevent="runPreview()">
+    <details>
+      <summary class="cursor-pointer">Weitere Einstellungen</summary>
+      <p class="mt-2 text-sm text-ui-text-muted">${CAUTION_TEXT.version} {{ state.version }} · {{ state.words.length }} {{ state.words.length === 1 ? 'Wort' : 'Wörter' }}</p>
+      <h3 v-if="state.history.length > 1">${CAUTION_TEXT.history}</h3>
+      <ul v-if="state.history.length > 1"><li v-for="h in state.history" :key="h.version">${CAUTION_TEXT.version} {{ h.version }} · {{ h.count }} {{ h.count === 1 ? 'Wort' : 'Wörter' }} · {{ h.published_at }}</li></ul>
+      <form v-if="state.scope.kind === 'pool'" class="mt-3" @submit.prevent="runPreview()">
         <label for="cw-sample">${CAUTION_TEXT.previewText}</label>
         <textarea id="cw-sample" class="w-full" rows="3" v-model="sample"></textarea>
         <div class="actions"><button type="submit" class="small" :disabled="!sample.trim()">${CAUTION_TEXT.previewRun}</button></div>
       </form>
+      <p v-else class="note">${CAUTION_TEXT.previewPool}</p>
       <div v-if="state.preview" role="status" data-testid="caution-preview">
         <p v-if="!state.preview.hits.length" class="empty" style="min-height:0">${CAUTION_TEXT.previewNone}</p>
         <ul v-else><li v-for="hit in state.preview.hits" :key="hit.offset + hit.word"><strong>{{ hit.word }}</strong> (Position {{ hit.offset }})</li></ul>
       </div>
-    </section>
+    </details>
   </template>
 </section>`;
 
@@ -225,11 +222,9 @@ export function createCautionComponent(Vue, client) {
 }
 
 export const TEXT = Object.freeze({
-    eyebrow: 'Verwaltung',
     title: 'Wortschatz',
-    subline: 'Persönliche und gemeinsame Einträge prüfen, Vorschläge entscheiden und die Wirkung in der Engine nachvollziehen.',
-    tablist: 'Wortschatz-Bereiche',
-    loading: 'Scope und Revision werden geladen …',
+    tablist: 'Wortschatz',
+    loading: 'Wortschatz wird geladen …',
     denied: 'Kein Zugriff. Bitte anmelden.',
     forbidden: 'Keine Berechtigung für den Wortschatz.',
     failed: 'Der Wortschatz konnte nicht geladen werden.',
@@ -329,20 +324,19 @@ function box(kind) {
 
 export const VOCABULARY_VIEW_TEMPLATE = `
 <section class="v8-page clinic-vocabulary-view" data-testid="clinic-vocabulary-view" aria-labelledby="cvv-title">
-  <div class="pagehead">
+  <header class="pagehead">
     <div>
-      <div class="eyebrow">${TEXT.eyebrow}</div>
       <h1 id="cvv-title">${TEXT.title}</h1>
-      <p class="subline">${TEXT.subline}</p>
+      <p v-if="state.status === 'loading'" class="subline" role="status">${TEXT.loading}</p>
     </div>
-    <div class="head-actions"></div>
-  </div>
+    <div class="head-actions">
+      <button v-if="state.status === 'error'" type="button" class="small" @click="load()">${TEXT.retry}</button>
+    </div>
+  </header>
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy" :style="errorStyle">${TEXT.denied}</p>
-  <p v-else-if="state.status === 'loading'" role="status" aria-live="polite" class="note">${TEXT.loading}</p>
   <p v-else-if="state.status === 'forbidden'" role="alert" data-testid="forbidden" class="note burgundy" :style="errorStyle">${TEXT.forbidden}</p>
-  <p v-else-if="state.status === 'error'" role="alert" data-testid="load-error" class="note burgundy" :style="errorStyle">${TEXT.failed} {{ state.message }}
-    <button type="button" class="small" @click="load()">${TEXT.retry}</button></p>
-  <template v-else>
+  <p v-else-if="state.status === 'error'" role="alert" data-testid="load-error" class="note burgundy" :style="errorStyle">${TEXT.failed} {{ state.message }}</p>
+  <template v-else-if="state.status !== 'loading'">
     <div class="tabs" role="tablist" style="flex-wrap:wrap" aria-label="${TEXT.tablist}" @keydown="onKey">
       <button v-for="t in tabs" :key="t.id" type="button" role="tab" :id="'cvv-tab-' + t.id"
         :aria-selected="state.active === t.id ? 'true' : 'false'" :aria-controls="'cvv-panel-' + t.id"
@@ -356,7 +350,7 @@ export const VOCABULARY_VIEW_TEMPLATE = `
             : scope.kind === 'pool' ? 'Keine passenden Wörter in diesem Autorenpool.' : text.empty }}</span></template>
         </component>
       </div>
-      <div v-if="state.active === 'proposals'" class="panel" style="overflow-x:auto" data-testid="caution-panel">
+      <div v-if="state.active === 'proposals'" class="mt-4 border-t border-ui-border pt-4" style="min-width:0;overflow-x:auto" data-testid="caution-panel">
         <component :is="cautionComponent" :key="state.epoch + ':caution'" />
       </div>
     </div>

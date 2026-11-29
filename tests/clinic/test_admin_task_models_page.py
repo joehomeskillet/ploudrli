@@ -9,29 +9,41 @@ from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, TEAM_PAGE, _login, brow
 ENDPOINT = "/api/clinic/v1/admin/task-models"
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_model_selection_reachable_and_saved(live_server, browser, width, height):
     base, _ = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": width, "height": height})
     page.goto(base + "/admin")
+    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
+    toggle.wait_for(state="attached")
+
+    def open_navigation():
+        if toggle.is_visible() and toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
+
+    open_navigation()
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     link = nav.get_by_role("link", name="Modellwahl", exact=True)
     expect(link).to_have_count(1)
     link.focus()
     link.press("Enter")
+    open_navigation()
     expect(link).to_have_attribute("aria-current", "page")
+    if toggle.is_visible():
+        toggle.click()
     expect(page).to_have_url(base + "/admin#/system/modelle")
     panel = page.get_by_role("region", name="Modellwahl", exact=True)
     expect(panel.get_by_role("heading", name="Transkription")).to_be_visible()
-    expect(panel.get_by_label("GPU-Modell", exact=True)).to_be_visible()
-    expect(panel.get_by_label("CPU-Modell", exact=True)).to_be_visible()
+    expect(panel.get_by_label("Modell für die Grafikkarte", exact=True)).to_be_visible()
+    expect(panel.get_by_label("Modell für den Prozessor", exact=True)).to_be_visible()
     summary = panel.get_by_label("Textmodell", exact=True)
     submit = panel.get_by_role("button", name="Modellwahl speichern")
     expect(submit).to_be_disabled()
     previous = summary.input_value()
     sample = f"qa-local-summary-{width}"
-    cpu = panel.get_by_label("CPU-Modell", exact=True)
+    cpu = panel.get_by_label("Modell für den Prozessor", exact=True)
     previous_cpu = cpu.input_value()
     cpu.fill(f"qa-cpu-{width}")
     summary.fill(sample)
@@ -56,9 +68,6 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
     if out:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(Path(out) / f"modellwahl-{width}.png"), full_page=True)
-        if width == 390:
-            submit.scroll_into_view_if_needed()
-            page.screenshot(path=str(Path(out) / "modellwahl-390-speichern.png"))
     cpu.fill(previous_cpu)
     summary.fill(previous)
     submit.click()

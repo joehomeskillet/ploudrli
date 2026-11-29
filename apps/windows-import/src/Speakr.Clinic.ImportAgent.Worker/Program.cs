@@ -105,7 +105,8 @@ public static class Program
                 services.GetRequiredService<IImportServer>(),
                 services.GetRequiredService<ISecretStore>().GetSpoolKey(),
                 services.GetRequiredService<IImportLog>(),
-                services.GetRequiredService<ISecretStore>().GetIntentKey());
+                services.GetRequiredService<ISecretStore>().GetIntentKey(),
+                WindowsDeviceProbe.Observe);
         });
         builder.Services.AddHostedService<ImportWorker>();
         return builder.Build();

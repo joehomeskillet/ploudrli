@@ -38,7 +38,6 @@ from sqlalchemy import CheckConstraint, ForeignKeyConstraint, inspect, text, upd
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import set_committed_value
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.lease import _as_utc, _lock_dictation, _positive, _require_now
 from src.clinic.models import _created_at, _in_check, _uuid
 from src.database import db
@@ -165,8 +164,6 @@ def author_holders(user_id: int, now: datetime | None = None) -> list[ClinicLive
 
 
 def assert_no_other_holder(dictation_id: str, user_id: int, now: datetime) -> None:
-    if not clinic_mode_enabled():
-        return
     for row in author_holders(user_id, now):
         if row.dictation_id != dictation_id:
             raise LiveSessionError(ACTIVE_SESSION, row)
@@ -338,15 +335,15 @@ def recover(
     now: datetime,
     client_id: str | None = None,
     timeout: float | None = None,
-    *, generation: int | None = None,
+    *, generation: int | None = None, allow_ended: bool = True, reclaim_capture: bool = False,
 ) -> tuple[ClinicLiveSession, ResumePoint]:
     """Reopen this holder's interrupted session and return the last receipt.
 
     Works for a session whose lock lapsed but is still open, and for one that
     was ended with reason ``expired`` when nobody has taken the dictation
-    since. A session the holder ended on purpose is not recovered. An open,
-    unexpired session of someone else raises ``active_session``. With nothing
-    to recover it raises ``no_session``.
+    since, unless ``allow_ended`` is false. A session the holder ended on purpose
+    is not recovered. An open, unexpired session of someone else raises
+    ``active_session``. With nothing to recover it raises ``no_session``.
     """
     now = _require_now(now)
     seconds = lock_timeout(timeout)
@@ -361,6 +358,8 @@ def recover(
         if current.author_user_id != user_id:
             raise LiveSessionError(NO_SESSION, current)
         session = current
+    elif not allow_ended:
+        raise LiveSessionError(NO_SESSION)
     else:
         session = (
             db.session.query(ClinicLiveSession)
@@ -374,8 +373,16 @@ def recover(
             or session.end_reason != END_EXPIRED
         ):
             raise LiveSessionError(NO_SESSION, session)
-    check_fence(session, client_id, generation)
+    other_active = any(row.dictation_id != dictation_id for row in author_holders(user_id, now))
+    reclaim = (reclaim_capture and not other_active
+               and client_id is not None and type(generation) is int and generation > 0
+               and (_expiry(session) <= now or (session.state == PAUSED and session.client_id is None))
+               and (session.client_id != client_id or session.holder_generation is None))
+    if not reclaim:
+        check_fence(session, client_id, generation)
     assert_no_other_holder(dictation_id, user_id, now)
+    if reclaim:
+        session.holder_generation = max(session.holder_generation or 0, 1) + 1
     if current is None:
         session.end_reason = None
         session.ended_at = None

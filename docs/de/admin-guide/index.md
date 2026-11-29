@@ -44,15 +44,15 @@ Die Seite **Abnahme** legt fest, ob ein Diktat eine Abnahme braucht und wer abne
 
 ## Klinikmodus und Verarbeitung
 
-`CLINIC_MODE` akzeptiert `1`, `true`, `yes` oder `on`. Seine Vertragsdateien stammen aus `clinic-spec/config` oder `CLINIC_CONFIG_DIR`. Funktionen sind standardmässig gesperrt; unbekannte Routen werden abgewiesen. Gewöhnliche Systemeinstellungen können Klinikrichtliniengrenzen nicht aufheben. Chat-, Inquire- und generative Zusammenfassungssperren folgen einer eigenen lokalen Modellregel statt ihren Entwicklungsstandardflags.
+`CLINIC_MODE` akzeptiert `1`, `true`, `yes` oder `on`. Seine Vertragsdateien stammen aus `clinic-spec/config` oder `CLINIC_CONFIG_DIR`. Funktionen sind standardmässig gesperrt; unbekannte Routen werden abgewiesen. Gewöhnliche Systemeinstellungen können Klinikrichtliniengrenzen nicht aufheben. Generative Zusammenfassungen erfordern ein lokales Textmodell.
 
 Spracherkennung nutzt lokale Dienste. Der OpenAI-kompatible ASR-Pfad und das optionale GPU-Ziel prüfen die Lokalität ihres Endpunkts; der Konnektor `asr_endpoint` tut dies nicht, weshalb der Betrieb `ASR_BASE_URL` lokal halten muss. GPU-zuerst-Verarbeitung ist optional und fällt bei den dokumentierten Fehlerfällen einmal auf den CPU-Pfad zurück. Hotwords und Profilhinweise sind kein akustisches Training. Siehe [lokale ASR einrichten](whisperx-setup.md).
 
-**Modellwahl** und revisionsgebundene **KI-Zusammenfassung** gehören zum aktuellen Build. Ein lokales Textmodell, Rechte und Zusammenfassungspräferenzen bestimmen, ob eine Zusammenfassung erzeugt werden kann. Das Transkript bleibt getrennt. Ältere Titel-/Aufnahmezusammenfassungspfade und Upstream-Indexierung haben zusätzliche Konfigurationsgrenzen; siehe [Modelle](model-configuration.md), [Prompts](prompts.md) und [Vektorsuche](vector-store.md). Der Klinikarbeitsplatz bietet keine [Ambrose-Chatoberfläche](ambrose.md).
+**Modellwahl** und revisionsgebundene **KI-Zusammenfassung** gehören zum aktuellen Build. Ein lokales Textmodell, Rechte und Zusammenfassungspräferenzen bestimmen, ob eine Zusammenfassung erzeugt werden kann. Das Transkript bleibt getrennt. Weitere Einstellungen finden Sie unter [Modellen](model-configuration.md) und [Prompts](prompts.md).
 
 ## Entfernte Upstream-Funktionen
 
-Der Klinik-Fork bietet keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Webhooks](webhooks.md), [E-Mail und Benachrichtigungen](email-setup.md) sowie [Aufbewahrung](retention.md).
+Der Klinik-Fork bietet keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Interne Workflow-Hinweise](privacy.md#interne-workflow-hinweise) und [Aufbewahrung](retention.md).
 
 ## Status und Nachweisgrenzen
 

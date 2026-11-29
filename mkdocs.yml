@@ -1,5 +1,5 @@
-site_name: Speakr · Klinikdiktat
-site_description: Bilingual handbook for the self-hosted Speakr clinic dictation workflow.
+site_name: Ploudrli · Klinikdiktat
+site_description: Bilingual handbook for the self-hosted Ploudrli clinic dictation workflow.
 site_url: https://joehomeskillet.github.io/speakr/
 repo_url: https://github.com/joehomeskillet/speakr
 repo_name: joehomeskillet/speakr
@@ -7,14 +7,15 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
-  logo: assets/images/speakr-icon-192.png
-  favicon: assets/images/favicon-32.png
+  logo: assets/brand/app.svg
+  favicon: assets/brand/favicon.ico
+  font: false
   palette:
     # Light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
@@ -22,8 +23,8 @@ theme:
     # Dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
@@ -125,6 +126,7 @@ extra:
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/ploudrli.css
 
 extra_javascript:
   - javascripts/extra.js
@@ -134,7 +136,6 @@ exclude_docs: |
   DOCUMENTATION_VERIFICATION_CHECKLIST.md
   ci-cd-setup.md
   testing/connector-testing-checklist.md
-  PUSH_NOTIFICATIONS_SETUP.md
   .github-deploy.yml
 
 nav:
@@ -152,8 +153,6 @@ nav:
       - Recording Audio: user-guide/recording.md
       - Understanding Transcripts: user-guide/transcripts.md
       - Transcript Templates: user-guide/transcript-templates.md
-      - Ambrose: user-guide/ambrose.md
-      - Ask Ambrose: user-guide/inquire-mode.md
       - Sharing Recordings: user-guide/sharing.md
       - Folders: user-guide/folders.md
       - Groups: user-guide/groups.md
@@ -161,7 +160,6 @@ nav:
       - Companion Apps: user-guide/companion-apps.md
       - Account Settings: user-guide/settings.md
       - Keyboard Shortcuts: user-guide/keyboard-shortcuts.md
-      - API Tokens: user-guide/api-tokens.md
       - API Reference: user-guide/api-reference.md
 
     - Admin Guide:
@@ -172,11 +170,7 @@ nav:
       - System Settings: admin-guide/system-settings.md
       - Default Prompts: admin-guide/prompts.md
       - Model Configuration: admin-guide/model-configuration.md
-      - Ambrose Settings: admin-guide/ambrose.md
-      - Vector Store: admin-guide/vector-store.md
       - Recording Sessions: admin-guide/recording-sessions.md
-      - Webhooks: admin-guide/webhooks.md
-      - Mail and notifications: admin-guide/email-setup.md
       - SSO Setup: admin-guide/sso-setup.md
       - WhisperX Setup: admin-guide/whisperx-setup.md
       - Retention: admin-guide/retention.md
@@ -187,7 +181,6 @@ nav:
 
     - Advanced:
       - Custom Connectors: advanced/custom-connectors.md
-      - Tencent Cloud ASR: advanced/tencent-asr.md
       - Job Queue System: advanced/job-queue-system.md
       - UI Themes: advanced/ui-themes.md
 
@@ -209,8 +202,6 @@ nav:
       - Audio aufnehmen: de/user-guide/recording.md
       - Transkripte verstehen: de/user-guide/transcripts.md
       - Transkriptvorlagen: de/user-guide/transcript-templates.md
-      - Ambrose: de/user-guide/ambrose.md
-      - Ambrose fragen: de/user-guide/inquire-mode.md
       - Aufnahmen teilen: de/user-guide/sharing.md
       - Ordner: de/user-guide/folders.md
       - Gruppen: de/user-guide/groups.md
@@ -218,7 +209,6 @@ nav:
       - Begleitanwendungen: de/user-guide/companion-apps.md
       - Kontoeinstellungen: de/user-guide/settings.md
       - Tastenkürzel: de/user-guide/keyboard-shortcuts.md
-      - API-Token: de/user-guide/api-tokens.md
       - API-Referenz: de/user-guide/api-reference.md
 
     - Administrationshandbuch:
@@ -229,11 +219,7 @@ nav:
       - Systemeinstellungen: de/admin-guide/system-settings.md
       - Standardprompts: de/admin-guide/prompts.md
       - Modellwahl: de/admin-guide/model-configuration.md
-      - Ambrose-Einstellungen: de/admin-guide/ambrose.md
-      - Vektorspeicher: de/admin-guide/vector-store.md
       - Aufnahmesitzungen: de/admin-guide/recording-sessions.md
-      - Webhooks: de/admin-guide/webhooks.md
-      - E-Mail und Benachrichtigungen: de/admin-guide/email-setup.md
       - Single Sign-on: de/admin-guide/sso-setup.md
       - WhisperX einrichten: de/admin-guide/whisperx-setup.md
       - Aufbewahrung: de/admin-guide/retention.md
@@ -244,7 +230,6 @@ nav:
 
     - Erweiterte Themen:
       - Eigene Konnektoren: de/advanced/custom-connectors.md
-      - Tencent Cloud ASR: de/advanced/tencent-asr.md
       - Auftragswarteschlange: de/advanced/job-queue-system.md
       - Darstellung: de/advanced/ui-themes.md
 

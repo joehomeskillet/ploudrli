@@ -1,16 +1,16 @@
 """Coverage-focused tests for src/tasks/processing.py.
 
 These exercise the async pipeline task functions directly (not via HTTP):
-title generation, summary generation, the Inquire
-embeddings hook, status transitions, duration bookkeeping, and the
+title generation, summary generation, status transitions, duration bookkeeping, and the
 transcribe-with-connector orchestration (including the video retention /
 passthrough branches) — all with the network, LLM client, ASR connector,
-storage, ffprobe/ffmpeg, and embeddings mocked at the processing.py import
+storage and ffprobe/ffmpeg mocked at the processing.py import
 site so the suite stays fully offline and hermetic.
 
 SHARED-DB NOTE: the session DB is shared across the whole test suite, so
 every assertion here is scoped to recording/user IDs this file created.
 """
+import json
 import os
 import sys
 import uuid
@@ -22,8 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
+from src.clinic.follow_up import run_follow_up
 from src.models import (
-    User, Recording, SystemSetting,
+    User, Recording, ProcessingJob, SystemSetting,
     Tag, RecordingTag, NamingTemplate,
 )
 import src.tasks.processing as proc
@@ -75,8 +76,10 @@ def _fake_completion(content, reasoning=None):
 
 @contextmanager
 def _patch_llm(content="Generated text", reasoning=None, side_effect=None):
-    """Patch call_llm_completion and a truthy client at the processing import site."""
-    with patch.object(proc, "client", MagicMock()), \
+    """Use a configured local endpoint with synthetic replies."""
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion") as mock_call:
         if side_effect is not None:
             mock_call.side_effect = side_effect
@@ -94,8 +97,7 @@ def test_summary_success_sets_summary_and_completed():
         user = _make_user("sum_ok")
         rec = _make_recording(user.id)
         rid = rec.id
-        with _patch_llm(content="## Minutes\nThis is the summary."), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="## Minutes\nThis is the summary."):
             proc.generate_summary_only_task(app.app_context(), rid)
 
         db.session.expire_all()
@@ -161,7 +163,7 @@ def test_summary_empty_response_is_a_summary_failure():
         user = _make_user("sum_empty")
         rec = _make_recording(user.id)
         rid = rec.id
-        with _patch_llm(content=""), patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content=""):
             with pytest.raises(SummaryStepFailed):
                 proc.generate_summary_only_task(app.app_context(), rid)
 
@@ -171,45 +173,12 @@ def test_summary_empty_response_is_a_summary_failure():
         assert out.summary.startswith("[Summary generation failed: ")
 
 
-def test_summary_inquire_mode_calls_process_chunks():
-    """Bug #305: the Inquire embeddings hook must run after summary completion
-    when ENABLE_INQUIRE_MODE is on."""
-    with app.app_context():
-        user = _make_user("sum_inquire")
-        rec = _make_recording(user.id)
-        rid = rec.id
-        with _patch_llm(content="A real summary body."), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", True), \
-             patch.object(proc, "queue_inquire_chunks") as mock_chunks:
-            proc.generate_summary_only_task(app.app_context(), rid)
-
-        mock_chunks.assert_called_once_with(rid)
-
-
-def test_summary_inquire_chunk_error_is_swallowed():
-    with app.app_context():
-        user = _make_user("sum_inq_err")
-        rec = _make_recording(user.id)
-        rid = rec.id
-        with _patch_llm(content="A real summary body."), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", True), \
-             patch.object(proc, "queue_inquire_chunks",
-                          side_effect=RuntimeError("embed fail")):
-            # Must not raise despite the chunk error.
-            proc.generate_summary_only_task(app.app_context(), rid)
-
-        db.session.expire_all()
-        out = db.session.get(Recording, rid)
-        assert out.status == "COMPLETED"
-
-
 def test_summary_custom_prompt_override_replaces():
     with app.app_context():
         user = _make_user("sum_override")
         rec = _make_recording(user.id)
         rid = rec.id
-        with _patch_llm(content="Overridden summary") as mock_call, \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="Overridden summary") as mock_call:
             proc.generate_summary_only_task(
                 app.app_context(), rid,
                 custom_prompt_override="ONLY follow these instructions",
@@ -224,8 +193,7 @@ def test_summary_custom_prompt_append():
         user = _make_user("sum_append")
         rec = _make_recording(user.id)
         rid = rec.id
-        with _patch_llm(content="Appended summary") as mock_call, \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="Appended summary") as mock_call:
             proc.generate_summary_only_task(
                 app.app_context(), rid,
                 custom_prompt_override="EXTRA agenda context",
@@ -254,8 +222,7 @@ def test_summary_user_id_viewer_filtering():
         viewer = _make_user("sum_viewer")
         rec = _make_recording(owner.id)
         rid = rec.id
-        with _patch_llm(content="Viewer summary"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="Viewer summary"):
             proc.generate_summary_only_task(app.app_context(), rid, user_id=viewer.id)
         db.session.expire_all()
         assert db.session.get(Recording, rid).status == "COMPLETED"
@@ -271,8 +238,7 @@ def test_title_sets_title_and_completes():
         # Placeholder title so AI title generation kicks in.
         rec = _make_recording(user.id, title="Recording - cov.mp3")
         rid = rec.id
-        with _patch_llm(content="Quarterly Budget Review"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="Quarterly Budget Review"):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
 
         db.session.expire_all()
@@ -287,8 +253,7 @@ def test_title_will_auto_summarize_leaves_status_unchanged():
         user = _make_user("title_autosum")
         rec = _make_recording(user.id, title="Recording - cov.mp3", status="PROCESSING")
         rid = rec.id
-        with _patch_llm(content="A New Title"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="A New Title"):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=True)
 
         db.session.expire_all()
@@ -298,25 +263,12 @@ def test_title_will_auto_summarize_leaves_status_unchanged():
         assert out.status == "PROCESSING"
 
 
-def test_title_inquire_mode_calls_process_chunks():
-    with app.app_context():
-        user = _make_user("title_inquire")
-        rec = _make_recording(user.id, title="Recording - cov.mp3")
-        rid = rec.id
-        with _patch_llm(content="Inquire Title"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", True), \
-             patch.object(proc, "queue_inquire_chunks") as mock_chunks:
-            proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
-        mock_chunks.assert_called_once_with(rid)
-
-
 def test_title_user_provided_title_is_kept():
     with app.app_context():
         user = _make_user("title_userset")
         rec = _make_recording(user.id, title="My Important Meeting")
         rid = rec.id
-        with _patch_llm(content="AI Suggested") as mock_call, \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(content="AI Suggested") as mock_call:
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
         # User title preserved; no LLM call should have been made.
         db.session.expire_all()
@@ -331,8 +283,7 @@ def test_title_short_transcription_falls_back_to_filename():
         user = _make_user("title_short")
         rec = _make_recording(user.id, title="Recording - cov.mp3", transcription="hi")
         rid = rec.id
-        with patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.object(proc, "client", MagicMock()):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -346,8 +297,7 @@ def test_title_client_not_configured_falls_back_to_filename():
         user = _make_user("title_noclient")
         rec = _make_recording(user.id, title="Recording - cov.mp3")
         rid = rec.id
-        with patch.object(proc, "client", None), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.object(proc, "client", None):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -370,8 +320,7 @@ def test_title_budget_exceeded_skips_gracefully():
         user = _make_user("title_budget")
         rec = _make_recording(user.id, title="Recording - cov.mp3")
         rid = rec.id
-        with _patch_llm(side_effect=TokenBudgetExceeded("over budget")), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with _patch_llm(side_effect=TokenBudgetExceeded("over budget")):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -458,7 +407,6 @@ def test_transcribe_with_connector_audio_success():
              patch.object(proc, "is_video_file", return_value=False), \
              patch.object(proc, "convert_if_needed", return_value=conv_result), \
              patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task") as mock_title, \
              patch.object(proc, "generate_summary_only_task") as mock_summary, \
              patch.object(proc, "chunking_service") as mock_chunk_svc:
@@ -468,6 +416,11 @@ def test_transcribe_with_connector_audio_success():
                 app.app_context(), rid, tmp_path, "cov.mp3", _time.time(),
                 mime_type="audio/mpeg",
             )
+            mock_title.assert_not_called()
+            mock_summary.assert_not_called()
+            follow_up = ProcessingJob.query.filter_by(recording_id=rid, job_type="summarize").one()
+            assert follow_up.status == "queued"
+            run_follow_up(app.app_context(), rid, json.loads(follow_up.params))
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -505,10 +458,8 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
              patch.object(proc, "is_video_file", return_value=False), \
              patch.object(proc, "convert_if_needed", return_value=conv_result), \
              patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task", side_effect=failing_summary), \
-             patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
              patch.object(proc, "chunking_service") as mock_chunk_svc:
             mock_chunk_svc.needs_chunking.return_value = False
             mock_chunk_svc.get_audio_duration.return_value = 120.0
@@ -518,14 +469,16 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
                 app.app_context(), rid, tmp_path, "cov.mp3", _time.time(),
                 mime_type="audio/mpeg",
             )
+            follow_up = ProcessingJob.query.filter_by(recording_id=rid, job_type="summarize").one()
+            assert follow_up.status == "queued"
+            with pytest.raises(SummaryStepFailed):
+                run_follow_up(app.app_context(), rid, json.loads(follow_up.params))
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
         assert out.transcription == "A transcribed body of text here."
         assert out.status == "FAILED"
         assert out.summary.startswith("[Summary generation failed:")
-        types = [c.kwargs["event_type"] for c in emit.call_args_list]
-        assert types.count("recording.summary.failed") == 1
 
 
 def test_transcribe_with_connector_persists_resolved_hints():
@@ -547,9 +500,9 @@ def test_transcribe_with_connector_persists_resolved_hints():
              patch.object(proc, "is_video_file", return_value=False), \
              patch.object(proc, "convert_if_needed", return_value=conv_result), \
              patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task"), \
+             patch.object(proc, "_clinic_asr_record", return_value={}), \
              patch.object(proc, "chunking_service") as mock_chunk_svc:
             mock_chunk_svc.needs_chunking.return_value = False
             mock_chunk_svc.get_audio_duration.return_value = 120.0
@@ -588,7 +541,6 @@ def test_transcribe_with_connector_resolved_hints_default_none():
              patch.object(proc, "is_video_file", return_value=False), \
              patch.object(proc, "convert_if_needed", return_value=conv_result), \
              patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task"), \
              patch.object(proc, "chunking_service") as mock_chunk_svc, \
@@ -606,8 +558,8 @@ def test_transcribe_with_connector_resolved_hints_default_none():
         assert out.resolved_initial_prompt is None
 
 
-def test_transcribe_with_connector_applies_admin_default_initial_prompt():
-    """With no initial prompt supplied, the admin default is applied + persisted (#309)."""
+def test_transcribe_with_connector_does_not_apply_admin_default_without_asr_binding():
+    """Unbound recognition sends no prompt, even if a legacy admin default exists."""
     import time as _time
     with app.app_context():
         user = _make_user("trans_admin_ip")
@@ -632,7 +584,6 @@ def test_transcribe_with_connector_applies_admin_default_initial_prompt():
              patch.object(proc, "is_video_file", return_value=False), \
              patch.object(proc, "convert_if_needed", return_value=conv_result), \
              patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task"), \
              patch.object(proc, "chunking_service") as mock_chunk_svc, \
@@ -646,7 +597,8 @@ def test_transcribe_with_connector_applies_admin_default_initial_prompt():
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
-        assert out.resolved_initial_prompt == "This is a board meeting."
+        assert out.resolved_initial_prompt is None
+        assert connector.transcribe.call_args.args[0].prompt is None
 
 
 def test_transcribe_with_connector_budget_exceeded_sets_failed():
@@ -763,8 +715,7 @@ def test_title_uses_user_default_naming_template():
         # Placeholder title + no tags -> falls through to the user-default path.
         rec = _make_recording(user.id, title="Recording - cov.mp3")
         rid = rec.id
-        with patch.object(proc, "client", None), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.object(proc, "client", None):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
 
         db.session.expire_all()
@@ -810,8 +761,7 @@ def test_title_tag_template_takes_precedence_over_owner_default():
         db.session.commit()
 
         rid = rec.id
-        with patch.object(proc, "client", None), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.object(proc, "client", None):
             proc.generate_title_task(app.app_context(), rid, will_auto_summarize=False)
 
         db.session.expire_all()

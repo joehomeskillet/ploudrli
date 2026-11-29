@@ -1,58 +1,15 @@
-{#- The controls on the right of every page header: token budget, Ask Ambrose,
+{#- The controls on the right of every page header: token budget,
     New Recording and the user menu. The main app renders them inside its own
     Vue app; the other pages mount static/js/global-header.js on
     page-header.html, which provides the same state and methods, so every
     page shows the same header. Vue delimiters are ${ }. -#}
-{% if clinic_mode %}
+{% if clinic_admin_header or clinic_mode %}
 {#- CLINIC_MODE (v8-110): the header controls of the V8 prototype (03_Prototyp/index.html topbar): the menu
-    "Verwaltung & Seiten", the accent button "Neue Aufnahme", the connection indicator and the avatar with the
-    account menu. The wrapper carries the root class so the controls are styled on every page that includes
+    the accent button "Neue Aufnahme" and the avatar with the profile menu (LY-01: the former menu "Verwaltung & Seiten"
+    and the connection indicator are entries of the profile menu). The wrapper carries the root class so the controls are styled on every page that includes
     this template; display: contents keeps it out of the layout. -#}
-{%- if not v8_css_linked %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 <div class="v8-ui v8-chrome" style="display: contents">
     {% include 'components/token_budget_indicator.html' %}
-
-    <!-- "Verwaltung & Seiten": the pages of the menu that exist in the app. The Verwaltung pages are the tabs of /admin. -->
-    <details class="v6-admin" data-testid="clinic-pages-menu" data-close-outside
-             @keydown.esc="if ($event.currentTarget.open) {
-                 $event.stopPropagation();
-                 $event.currentTarget.open = false;
-                 $event.currentTarget.querySelector('summary').focus();
-             }">
-        <summary aria-label="Verwaltung &amp; Seiten"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/></svg><span class="v8-menu-label">Verwaltung &amp; Seiten</span><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
-        <div class="v6-menu" @click="if ($event.target.closest('a')) $event.currentTarget.parentElement.open = false;">
-            <section>
-                <h2>Diktat und Ausgabe</h2>
-                <a href="/#/neu">Neue Aufnahme</a>
-                <a href="/#/live">Live-Diktat</a>
-                <a href="/#/archiv">Archiv</a>
-                <a href="/#/import">Dateien und Geräteimport</a>
-            </section>
-            {% if current_user.is_admin %}
-            <section>
-                <h2>Organisation</h2>
-                <a href="/admin#/schreibkraefte-pools" data-clinic-admin-link="clinic-admin-pools">Schreibkräfte-Pools</a>
-                <a href="/admin#/diktierende" data-clinic-admin-link="clinic-admin-authors">Diktierende und Autorenpools</a>
-                <a href="/admin#/benutzer" data-clinic-admin-link="clinic-admin-users">Benutzer und Rollen</a>
-            </section>
-            <section>
-                <h2>Sprache und Verarbeitung</h2>
-                <a href="/admin#/wortschatz" data-clinic-admin-link="clinic-admin-vocabulary">Wortschatz</a>
-                <a href="/admin#/befehle-vorlagen" data-clinic-admin-link="clinic-admin-commands">Sprachbefehle und Vorlagen</a>
-                <a href="/admin#/sprachprofile" data-clinic-admin-link="clinic-admin-asr">ASR und Sprachprofile</a>
-                <a href="/admin#/verarbeitung" data-clinic-admin-link="clinic-admin-jobs">Verarbeitung</a>
-            </section>
-            {% endif %}
-            <section>
-                <h2>Betrieb und Zugriff</h2>
-                {% if current_user.is_admin %}
-                <a href="/admin#/aktivitaet" data-clinic-admin-link="clinic-admin-activity">Aktivität und Audit</a>
-                {% endif %}
-                <a href="/#/einstellungen">Einstellungen</a>
-                <a href="/#/offline">Offline und Wiederherstellung</a>
-            </section>
-        </div>
-    </details>
 
     <!-- Install PWA Button -->
     <button v-if="showInstallButton && !isPWAInstalled" type="button" @click="promptInstall"
@@ -61,19 +18,18 @@
     </button>
 
     <!-- New Recording Button -->
-    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="currentView !== 'clinic-recording'" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
-    {#- Connection indicator (icon only): opens Verbindungsstatus / Entwürfe. -#}
-    <a href="/#/offline" data-testid="nav-clinic-offline" data-clinic-connection data-clinic-tooltip data-online="true"
-       aria-label="Verbindungsstatus / Entwürfe" class="top-icon">
-        <i class="fas fa-wifi" aria-hidden="true"></i>
-    </a>
-
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView) && (currentView !== 'clinic-worklist' || Boolean(clinicExactTarget) || {{ 'true' if request.endpoint == 'clinic_case.view' else 'false' }})" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
     <!-- User menu: the avatar shows the initials -->
     {% if current_user.is_authenticated %}
     {% set _nm = ((current_user.name or current_user.username or '') ~ '')|trim %}
     {% set _pp = _nm.split() %}
     {% set _ini = (((_pp[0][0] ~ _pp[-1][0]) if _pp|length > 1 else _nm[:2]) or '?')|upper %}
-    <div class="v8-userwrap">
+    <div class="v8-userwrap"
+             @keydown.esc="if (isUserMenuOpen) {
+                 $event.stopPropagation();
+                 isUserMenuOpen = false;
+                 $event.currentTarget.querySelector('[data-user-menu-toggle]').focus();
+             }">
         <button type="button" @click="isUserMenuOpen = !isUserMenuOpen"
                 data-user-menu-toggle
                 class="topavatar"
@@ -87,7 +43,7 @@
                   v-text="unreadCount > 9 ? '9+' : unreadCount"></span>
         </button>
 
-        <div v-if="isUserMenuOpen" data-user-menu-dropdown role="menu" class="v8-usermenu">
+        <div v-show="isUserMenuOpen" data-user-menu-dropdown role="menu" class="v8-usermenu">
             <button type="button" @click="toggleNotifications" data-notifications-toggle class="v8-item">
                 <i class="fas fa-bell" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
                 <span v-if="unreadCount > 0" class="v8-badge" style="position: static; margin-left: auto"
@@ -101,7 +57,7 @@
                         <p style="margin: 0; overflow-wrap: anywhere" v-text="notificationText(n)"></p>
                         <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
                     </div>
-                    <button type="button" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
+                    <button type="button" class="v8-notification-dismiss" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
                             style="border: 0; background: transparent; cursor: pointer; padding: 0">
                         <i class="fas fa-xmark" aria-hidden="true"></i>
                     </button>
@@ -111,6 +67,9 @@
             <a href="/#/einstellungen" data-testid="nav-clinic-settings" role="menuitem" @click="isUserMenuOpen = false">
                 <i class="fas fa-sliders" aria-hidden="true"></i><span>Einstellungen</span>
             </a>
+            <a href="/#/offline" data-testid="nav-clinic-offline" role="menuitem" @click="isUserMenuOpen = false">
+                <i class="fas fa-plug" aria-hidden="true"></i><span>Verbindungsstatus / Entwürfe</span>
+            </a>
             <a href="/account" role="menuitem"><i class="fas fa-user-gear" aria-hidden="true"></i><span>Konto</span></a>
             {#- Ressourcen is a view of the clinic shell (index.html); the hash link works from every page. -#}
             <a href="/#/ressourcen" data-testid="nav-clinic-resources" role="menuitem" @click="isUserMenuOpen = false">
@@ -118,9 +77,20 @@
             </a>
             {% if current_user.is_admin %}
             <a href="/admin" role="menuitem"><i class="fas fa-user-shield" aria-hidden="true"></i><span v-text="t('admin.title')"></span></a>
-            {% elif is_group_admin or can_create_groups %}
-            <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span v-text="t('nav.groupManagement')"></span></a>
+            {% elif can_manage_clinic_team %}
+            <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span>Team verwalten</span></a>
             {% endif %}
+            <div data-testid="clinic-pages-menu" @click="if ($event.target.closest('a')) isUserMenuOpen = false;">
+                <hr>
+                <div role="group" aria-label="Diktat und Ausgabe">
+                    <p class="v8-group" aria-hidden="true">Diktat und Ausgabe</p>
+                    <a href="/#/neu" role="menuitem">Neue Aufnahme</a>
+                    <a href="/#/live" role="menuitem">Live-Diktat</a>
+                    <a href="/#/archiv" role="menuitem">Archiv</a>
+                    <a href="/#/import" role="menuitem">Dateien und Geräteimport</a>
+                </div>
+                <hr>
+            </div>
             {% if current_user.keyboard_shortcuts is not sameas false %}
             <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()" class="v8-item hidden md:flex">
                 <i class="fas fa-keyboard" aria-hidden="true"></i><span style="flex: 1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
@@ -135,37 +105,32 @@
             <hr>
             <div @click="openColorSchemeModal" class="v8-item" role="menuitem" tabindex="0" @keydown.enter="openColorSchemeModal">
                 <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
-                <button type="button" @click.stop="toggleDarkMode" class="v8-theme" style="min-height: 0; padding: 2px"
+                <button type="button" @click.stop="toggleDarkMode" class="v8-theme"
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')" :aria-label="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
                     <span :class="{ on: !isDarkMode }"><i class="fas fa-sun" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                     <span :class="{ on: isDarkMode }"><i class="fas fa-moon" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                 </button>
             </div>
             <hr>
+            {% if request.endpoint == 'recordings.index' or clinic_case_marker %}
+            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem" style="min-height:48px"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Benutzer wechseln</span></button>
+            {% else %}
             <form method="POST" action="/logout" style="margin: 0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="v8-item" role="menuitem"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
             </form>
+            {% endif %}
         </div>
     </div>
+    {% endif %}
+    {% if current_user.is_authenticated and (request.endpoint == 'recordings.index' or clinic_case_marker) %}
+    <form id="clinic-sign-out" method="POST" action="/logout" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
     {% endif %}
 </div>
 {% else %}
     {% include 'components/token_budget_indicator.html' %}
-
-    <!-- Inquire / Install PWA / New Recording header buttons.
-         All three use the .btn .btn--sm primitive so their height
-         + padding + font size are identical; only the colour
-         intent differs (Inquire = quiet/highlighted, PWA Install
-         = primary-success, New Recording = primary). -->
-    <!-- Ask Ambrose: the library page (/inquire), with the assistant's
-         name and monogram (includes/assistant_avatar.html) -->
-    {% if inquire_mode_enabled %}
-    <a href="/inquire" class="btn btn--sm header-action" :aria-label="t('inquire.title', { name: assistantName })" style="background: var(--bg-accent); color: var(--text-accent); border-color: transparent;">
-        {% with avatar_size = 'sm' %}{% include 'includes/assistant_avatar.html' %}{% endwith %}
-        <span class="header-action__label hidden sm:inline" v-text="t('inquire.title', { name: assistantName })"></span>
-    </a>
-    {% endif %}
 
     <!-- Install PWA Button -->
     <button v-if="showInstallButton && !isPWAInstalled"
@@ -252,10 +217,10 @@
                 <i class="fas fa-user-shield mr-2 w-4 text-center"></i>
                 <span v-text="t('admin.title')"></span>
             </a>
-            {% elif is_group_admin or can_create_groups %}
+            {% elif can_manage_clinic_team %}
             <a href="/group-management" class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
                 <i class="fas fa-users-cog mr-2 w-4 text-center"></i>
-                <span v-text="t('nav.groupManagement')"></span>
+                <span>Team verwalten</span>
             </a>
             {% endif %}
             {#- The keyboard shortcuts help (static/js/modules/utils/shortcut-help.js).

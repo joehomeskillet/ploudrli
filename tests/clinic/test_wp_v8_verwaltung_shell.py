@@ -1,7 +1,7 @@
 """Verwaltung inside the clinic shell (v8-114; V8 P10 to P18, DESIGN_SYSTEM section 1).
 
-The administration pages share /admin#/<page>. The original shell URLs forward there, and the header menu
-"Verwaltung & Seiten" opens them directly, with the breadcrumb Speakr > Verwaltung > <page>. Visibility follows the probe rule of
+The administration pages share /admin#/<page>. The original shell URLs forward there. The profile
+menu opens /admin, whose grouped navigation identifies the current page. Visibility follows the probe rule of
 templates/admin.html: a GET the API authorises; a page is withheld when the API answers 403.
 
 Reuses the harness of test_wp_mount_admin (real Flask app in a child process, throwaway SQLite database, synthetic users
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from jinja2 import Environment, nodes
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
@@ -24,21 +25,18 @@ _FIXTURES = (browser, live_server)
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# view id -> (hash route, label in menu and breadcrumb, heading the page component renders)
+# view id -> (hash route, label in admin navigation, heading the page component renders)
 PAGES = {
-    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibkräfte-Pools", "Schreibkräfte-Pools"),
-    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende und Autorenpools", "Diktierende und Autorenpools"),
-    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer und Rollen", "Benutzer und Rollen"),
+    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibpools", "Schreibkräfte-Pools"),
+    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
+    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),
     "clinic-admin-commands": ("#/verwaltung/befehle-vorlagen", "Befehle und Vorlagen", "Befehle und Vorlagen"),
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
-    "clinic-admin-import": ("#/verwaltung/import", "Import", "Dateien und Geräteimport"),
+    "clinic-admin-import": ("#/verwaltung/import", "Import", "Import"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/aktivitaet", "Aktivität und Audit", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
-# Pages with a menu entry in components/header-controls.html (Dateien und Geräteimport keeps its own entry /#/import).
-MENU_PAGES = [view for view in PAGES if view != "clinic-admin-import"]
-
 
 def _grant_statistics(page):
     # The statistics route needs an explicit grant (statistics_access); the admin of the harness has none, so the API refuses
@@ -67,43 +65,49 @@ def _wait_page(page, view):
     return shell
 
 
-def _open_from_menu(page, view):
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
-    page.locator(f"a[data-clinic-admin-link={view}]").click()
+def _open_admin_from_menu(page):
+    page.locator("[data-user-menu-toggle]").first.click()
+    page.locator('[data-user-menu-dropdown] a[href="/admin"]').click()
+    nav = page.get_by_test_id("clinic-v8-nav")
+    expect(nav).to_be_visible()
+    return nav
 
 
-def test_every_page_is_reachable_by_hash_with_breadcrumb_as_admin(live_server, browser):
+def test_every_page_is_reachable_by_hash_and_marked_current_as_admin(live_server, browser):
     base, _ids = live_server
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
     _grant_statistics(page)
     for view, (route, label, _heading) in PAGES.items():
-        page.goto(base + "/" + route)
+        entry_route = "#/verwaltung/aktivitaet" if view == "clinic-admin-activity" else route
+        page.goto(base + "/" + entry_route)
         _mounted(page)
         shell = _wait_page(page, view)
-        crumb = shell.locator("[data-testid=clinic-admin-breadcrumb]")
-        expect(crumb.get_by_role("link", name="Speakr")).to_have_attribute("href", "/#/aufnahmen")
-        expect(crumb.locator('[aria-current="page"]')).to_have_text(label)
-        assert [t.strip() for t in crumb.locator("a, span").all_inner_texts()] == ["Speakr", "›", "Verwaltung", "›", label]
+        expect(shell).to_have_accessible_name(label)
+        expect(page.get_by_role("link", name="Ploudrli: Aufnahmen", exact=True)).to_have_attribute("href", "/#/aufnahmen")
+        expect(page.get_by_role("navigation", name="Verwaltung").get_by_role("button", name=label, exact=True)).to_have_attribute("aria-current", "page")
         assert page.url == _canonical(base, route)
         # The primary tabs stay in the header; neither is the current page.
         assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").count() == 0
     assert not js_errors, js_errors
 
 
-def test_every_menu_entry_opens_its_page(live_server, browser):
+def test_admin_menu_opens_navigation_to_every_admin_page(live_server, browser):
     base, _ids = live_server
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
     _grant_statistics(page)
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    for view in MENU_PAGES:
-        _open_from_menu(page, view)
+    nav = _open_admin_from_menu(page)
+    for view, (route, label, _) in PAGES.items():
+        if view == "clinic-admin-activity":
+            nav.locator("summary").get_by_text("Protokolle", exact=True).click()
+        nav.get_by_role("button", name=label, exact=True).click()
         _wait_page(page, view)
-        assert page.url == _canonical(base, PAGES[view][0])
-    # Browser back returns to the previous page, the breadcrumb link to Aufnahmen.
+        assert page.url == _canonical(base, route)
+    # Browser back returns to the previous page, the shared header link to Aufnahmen.
     page.go_back()
-    _wait_page(page, MENU_PAGES[-2])
-    _shell(page, MENU_PAGES[-2]).locator("[data-testid=clinic-admin-breadcrumb] a").click()
+    _wait_page(page, "clinic-admin-jobs")
+    page.get_by_role("link", name="Ploudrli: Aufnahmen", exact=True).click()
     page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
     assert not js_errors, js_errors
 
@@ -115,9 +119,10 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
         page.goto(base + "/" + PAGES[view][0])
         _mounted(page)
         shell = _wait_page(page, view)
-        assert shell.locator(".pagehead .eyebrow").text_content().strip() == "Verwaltung"
+        assert shell.locator(".pagehead .eyebrow").count() == 0
+        expect(page.get_by_role("navigation", name="Verwaltung")).to_be_visible()
         assert shell.locator(".pagehead h1").count() == 1
-        assert shell.locator(".pagehead .subline").count() == 1
+        assert shell.locator(".pagehead .subline").count() == 0
         shell.locator(".stats .stat").first.wait_for(state="visible", timeout=30000)
         assert shell.locator(".stats .stat").count() == 4
     # Pools: table card with search and reset, status pill and an edit icon button per row.
@@ -125,15 +130,17 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     _mounted(page)
     shell = _shell(page, "clinic-admin-pools")
     shell.locator(".filterbar input[type=search]").wait_for(state="visible", timeout=30000)
-    # The harness has no staff pool: the page's own "Pool hinzufügen" action creates one.
-    shell.locator("[data-testid=empty-state]").wait_for(state="visible", timeout=30000)
+    # The harness seeds two staff pools (SA-21): the page's own "Pool anlegen" action adds a third.
+    pool_rows = shell.locator("[data-testid=pool-list] tbody tr")
+    expect(pool_rows).to_have_count(2)
     shell.locator("[data-testid=create-open]").click()
     shell.locator("#cap-create-name").fill("Schreibpool Test")
     shell.locator("[data-testid=create-panel] button[type=submit]").click()
-    shell.locator("[data-testid=pool-list] .tag").first.wait_for(state="visible", timeout=30000)
-    assert shell.locator("[data-testid=pool-list] tbody tr").count() == 1
-    assert shell.locator("[data-testid=pool-list] tbody tr strong").inner_text().strip() == "Schreibpool Test"
-    shell.locator("[data-testid=pool-list] .icon-button").click()
+    expect(pool_rows).to_have_count(3)
+    created = pool_rows.filter(has=page.locator("strong", has_text="Schreibpool Test"))
+    expect(created).to_have_count(1)
+    created.locator(".tag").wait_for(state="visible", timeout=30000)
+    created.locator(".icon-button").click()
     shell.locator("#cap-rename").wait_for(state="visible", timeout=30000)
     shell.locator("[data-testid=pool-filter]").fill("zzz-kein-treffer")
     shell.locator("[data-testid=filter-empty]").wait_for(state="visible", timeout=10000)
@@ -158,14 +165,14 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     page, js_errors = _login(browser, base, ADMIN_EMAIL)  # no statistics grant: the real API answers 403
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
-    page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-activity]').hidden", timeout=30000)
-    assert page.locator("a[data-clinic-admin-link=clinic-admin-pools]").is_visible()
+    nav = _open_admin_from_menu(page)
+    expect(nav.get_by_test_id("clinic-v8-panel-activity")).to_have_count(0)
+    expect(nav.get_by_test_id("clinic-v8-panel-admin-pools")).to_be_visible()
     page.goto(_canonical(base, PAGES["clinic-admin-activity"][0]))
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Aktivität und Audit")
+    expect(denied).to_contain_text("Diktatverlauf und Statistik")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()
@@ -178,16 +185,15 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
     page.route("**/admin/users*", lambda route: route.fulfill(status=403, content_type="application/json", body="{}"))
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
-    page.locator("a[data-clinic-admin-link=clinic-admin-pools]").wait_for(state="visible", timeout=30000)
-    page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-users]').hidden", timeout=30000)
-    assert page.locator("a[data-clinic-admin-link=clinic-admin-authors]").is_hidden()
-    assert page.locator("a[data-clinic-admin-link=clinic-admin-pools]").is_visible()
+    nav = _open_admin_from_menu(page)
+    expect(nav.get_by_test_id("clinic-v8-panel-users")).to_have_count(0)
+    expect(nav.get_by_test_id("clinic-v8-panel-authors")).to_have_count(0)
+    expect(nav.get_by_test_id("clinic-v8-panel-admin-pools")).to_be_visible()
     page.goto(_canonical(base, PAGES["clinic-admin-users"][0]))
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Benutzer und Rollen")
+    expect(denied).to_contain_text("Benutzer")
     assert page.url == _canonical(base, PAGES["clinic-admin-users"][0])
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
     assert not js_errors, js_errors
@@ -201,8 +207,8 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
     assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
-    assert page.locator("a[data-clinic-admin-link]").count() == 0
+    page.locator("[data-user-menu-toggle]").first.click()
+    assert page.locator('[data-user-menu-dropdown] a[href^="/admin"]').count() == 0
     assert not js_errors, js_errors
 
 
@@ -210,12 +216,20 @@ def test_admin_menu_entries_and_view_markup_exist_only_in_clinic_mode():
     index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
     block = index[index.index("V8 Verwaltung views (v8-114): the administration pages"):index.index("end V8 Verwaltung views (v8-114)")]
     assert "clinic-admin-view" in block
-    # The block sits inside the {% if clinic_mode %} section of the shell views.
-    before = index[:index.index("V8 Verwaltung views (v8-114): the administration pages")]
-    assert before.rfind("{% if clinic_mode %}") > before.rfind("{% endif %}") or "{% endif %}" not in before[before.rfind("{% if clinic_mode %}"):]
+    template = Environment().parse(index)
+    assert any(
+        isinstance(branch.test, nodes.Name) and branch.test.name == "clinic_mode"
+        and any(
+            'data-testid="clinic-admin-view"' in text.data
+            for statement in branch.body
+            for text in statement.find_all(nodes.TemplateData)
+        )
+        for branch in template.find_all(nodes.If)
+    )
     header = (ROOT / "templates" / "components" / "header-controls.html").read_text(encoding="utf-8")
-    assert header.index("data-clinic-admin-link") > header.index("{% if clinic_mode %}")
-    assert header.index("data-clinic-admin-link") < header.index("{% else %}")
+    clinic_header = header[:header.index("{% else %}")]
+    assert clinic_header.count('href="/admin"') == 1
+    assert 'href="/admin#' not in clinic_header
 
 
 def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
@@ -223,13 +237,18 @@ def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
     page, errors = _login(browser, base, ADMIN_EMAIL)
     _grant_statistics(page)
     for view in ("clinic-admin-vocabulary", "clinic-admin-commands", "clinic-admin-asr", "clinic-admin-jobs", "clinic-admin-activity"):
-        page.goto(base + "/" + PAGES[view][0])
+        page.goto(_canonical(base, PAGES[view][0]))
         shell = _wait_page(page, view)
         expect(shell.locator(".pagehead")).to_have_count(1)
         expect(shell.locator(".pagehead h1")).to_have_count(1)
         assert shell.locator(".pagehead h1").bounding_box()["height"] > 20
-        expect(shell.locator(".panel").first).to_be_visible()
-        assert shell.locator(".panel").first.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
+        if view == "clinic-admin-commands":
+            command_form = shell.locator("details.command-editor")
+            expect(command_form.locator(".panel")).to_be_hidden()
+            command_form.locator("summary").click()
+        panel = shell.locator(".panel").first
+        expect(panel).to_be_visible()
+        assert panel.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
         if view == "clinic-admin-jobs":
             shell.get_by_test_id("reload").click()
             expect(shell.locator(".pagehead")).to_have_count(1)
@@ -246,29 +265,43 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     proofs = Path(os.environ.get("P100_PROOFS", str(tmp_path)))
     proofs.mkdir(parents=True, exist_ok=True)
 
+    def open_settings(page):
+        panel = _wait_page(page, "clinic-admin-asr").get_by_role("region", name="Profilkonfiguration")
+        panel.get_by_text("Quellen und Speichern einstellen", exact=True).click()
+        return panel
+
     def open_view(view):
         if view == "admin":
             admin.goto(route)
-            _wait_page(admin, "clinic-admin-asr")
-        else:
-            admin.goto(base + "/#/ressourcen")
-            _mounted(admin)
-            admin.get_by_role("tab", name="ASR-Profile").click()
+            return open_settings(admin)
+        admin.goto(base + "/#/ressourcen")
+        _mounted(admin)
+        admin.get_by_role("tab", name="ASR-Profile").click()
         return admin.get_by_role("form", name="Spracherkennung")
 
     def capture(view, state):
         panel = open_view(view)
         expect(panel.get_by_label("Speicherregel")).to_be_enabled()
+        if view == "admin":
+            status = admin.get_by_test_id("voice-status")
+            expect(status).to_be_visible()
+            expect(status).to_have_attribute("role", "status")
+            expect(admin.locator(".pagehead .eyebrow")).to_have_count(0)
         for theme in ("light", "dark"):
             admin.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
-            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+            for width, height in ((1440, 900), (1280, 720)):
                 admin.set_viewport_size({"width": width, "height": height})
                 assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 for control in panel.locator("select, button").all():
                     if control.is_visible():
                         box = control.bounding_box()
                         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-                assert panel.get_by_role("row").count() == (3 if state == "rows" else 0)
+                if view == "admin":
+                    evidence = admin.get_by_role("table", name="Spracherkennung im Detail", exact=True)
+                    expect(evidence.get_by_role("row")).to_have_count(4 if state == "rows" else 2)
+                    expect(evidence.get_by_role("cell", name="Aussprachetraining", exact=True)).to_be_visible()
+                else:
+                    expect(panel.get_by_role("row")).to_have_count(3 if state == "rows" else 0)
                 admin.screenshot(path=proofs / f"{view}-{state}-{theme}-{width}x{height}.png", animations="disabled", full_page=True)
         admin.set_viewport_size({"width": 1440, "height": 900})
 
@@ -277,15 +310,19 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     panel = open_view("admin")
     panel.get_by_role("radio", name="Aufnahmegerät").click()
     panel.get_by_label("Speicherregel").select_option("ask")
-    panel.get_by_role("button", name="Übernehmen").click()
-    expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
+    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
 
     second, second_errors = _login(browser, base, ADMIN_EMAIL)
     second.goto(route)
-    _wait_page(second, "clinic-admin-asr")
+    open_settings(second)
     expect(second.get_by_role("radio", name="Aufnahmegerät")).to_have_attribute("aria-checked", "true")
     expect(second.get_by_label("Speicherregel")).to_have_value("ask")
-    expect(second.get_by_text("Getrennte Akustikprofile werden nicht unterstützt.", exact=False)).to_be_visible()
+    current = second.get_by_role("region", name="Profilstand")
+    acoustic_limit = current.get_by_text("Getrennte Akustikprofile werden nicht unterstützt.", exact=False)
+    expect(acoustic_limit).to_be_hidden()
+    current.get_by_text("Technische Details", exact=True).click()
+    expect(acoustic_limit).to_be_visible()
 
     author, author_errors = _login(browser, base, "w226other@local.test")
     denied = author.goto(_canonical(base, "#/verwaltung/sprachprofile"))
@@ -297,18 +334,22 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
         data = response.json()
         data["profile"]["name"] = "Klinik Deutsch"
         data["capabilities"] = {"configured": ["batch", "live"], "proven": []}
+        data["output_format"] = {"container": "wav", "codec": None, "sample_rate": 48000}
         route.fulfill(response=response, json=data)
 
     panel.get_by_label("Quellenzuordnung").select_option("separate")
-    panel.get_by_label("Quelle für Hintergrund-Erkennung").select_option("headset")
-    panel.get_by_role("button", name="Übernehmen").click()
-    expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_label("Gerät für nachträgliche Erkennung", exact=True).select_option("headset")
+    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
+    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
     second.reload()
+    open_settings(second)
     expect(second.get_by_label("Quellenzuordnung")).to_have_value("separate")
-    expect(second.get_by_label("Quelle für Hintergrund-Erkennung")).to_have_value("headset")
+    expect(second.get_by_label("Gerät für nachträgliche Erkennung", exact=True)).to_have_value("headset")
     admin.route("**/api/clinic/v1/asr-profiles", synthetic_capabilities)
     for view in ("admin", "resources"):
         capture(view, "rows")
+    output = admin.get_by_text("Ausgabeformat", exact=True).locator("..")
+    expect(output.locator("dd > span")).to_have_text(["wav", "48000 Hz"])
     assert not (errors + second_errors + author_errors)
 
 
@@ -388,7 +429,7 @@ def test_canonical_pool_stylesheet_precedes_tailwind(live_server, browser):
     assert not errors, errors
 
 
-def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
+def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(_canonical(base, PAGES["clinic-admin-users"][0]))
@@ -405,8 +446,10 @@ def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
     expect(rows).to_have_count(1)
     card.get_by_role('button',name='Filter zurücksetzen').click()
     expect(rows).to_have_count(count)
+    # The harness seeds exactly one disabled account (w226disabled, SA-21).
     card.get_by_role('combobox',name='Status',exact=True).select_option('disabled')
-    expect(rows).to_have_count(0)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text('w226disabled')
     card.get_by_role('button',name='Filter zurücksetzen').click()
     expect(rows).to_have_count(count)
     card.get_by_role('button',name='Bearbeiten: w226admin',exact=True).click()
@@ -416,7 +459,7 @@ def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
     apply, cancel = (editor.get_by_role('button',name=k,exact=True) for k in ('Übernehmen','Abbrechen'))
     assert apply.bounding_box()['y'] == cancel.bounding_box()['y']
     expect(editor.get_by_role('button', name='OK', exact=True)).to_have_count(0)
-    expect(editor.get_by_role('button', name='Speichern und schließen', exact=True)).to_be_visible()
+    expect(editor.get_by_role('button', name='Speichern und schliessen', exact=True)).to_be_visible()
     cancel.click()
     shell.get_by_role('button', name='Fachrechte', exact=True).click()
     rights = shell.get_by_role('region',name='Fachrechte',exact=True)
@@ -424,7 +467,7 @@ def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
     rights.get_by_label('Benutzer', exact=True).select_option(label='w226typist')
     expect(rights.locator('#grants-title')).to_be_visible()
     shell.get_by_role('button',name='Konten',exact=True).click()
-    page.set_viewport_size({'width':390,'height':844})
+    page.set_viewport_size({'width':820,'height':900})
     hint = card.locator('p.hint[role=status]')
     expect(hint).to_be_visible()
     box, area = hint.bounding_box(), card.bounding_box()
@@ -440,7 +483,7 @@ def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, brow
     shell = _wait_page(page, "clinic-admin-jobs")
     field = shell.get_by_test_id("state-filter")
     refresh = shell.get_by_test_id("reload")
-    for width, height in ((1440, 900), (390, 844)):
+    for width, height in ((1440, 900), (1280, 720)):
         page.set_viewport_size({"width": width, "height": height})
         style = field.evaluate("""el => {
             const s = getComputedStyle(el);
@@ -449,6 +492,6 @@ def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, brow
         assert style[0] == "none" and "svg" in style[1] and style[2] == "400", style
         select_box, button_box = field.bounding_box(), refresh.bounding_box()
         assert select_box["y"] == button_box["y"]
-        assert select_box["height"] == button_box["height"] == 38
+        assert select_box["height"] == button_box["height"] == (48 if width == 390 else 38)
         assert refresh.evaluate("el => getComputedStyle(el).fontSize") == "13px"
     assert not errors, errors

@@ -21,7 +21,7 @@ export const LABELS = Object.freeze({
     add: 'Kategorie hinzufügen',
     remove: 'Entfernen',
     save: 'Speichern',
-    preview: 'Vorschau Sendeformular',
+    preview: 'Vorschau fürs Senden',
     name: 'Neue Kategorie',
     list: 'Kategorien der Gruppe',
 });
@@ -29,8 +29,8 @@ export const LABELS = Object.freeze({
 const REASONS = Object.freeze({
     empty_category: 'Eine Kategorie darf nicht leer sein.',
     duplicate_category: 'Diese Kategorie existiert bereits.',
-    invalid_name: 'Geben Sie einen Namen für das Kategorieset ein (maximal 128 Zeichen).',
-    unsaved_set: 'Speichern oder verwerfen Sie zuerst das neue Kategorieset.',
+    invalid_name: 'Geben Sie einen Gruppennamen mit höchstens 128 Zeichen ein.',
+    unsaved_set: 'Speichern oder verwerfen Sie zuerst die neue Gruppe.',
     empty_set: 'Fügen Sie mindestens eine Kategorie hinzu.',
     no_category: 'Eine Pflichtgruppe braucht mindestens eine Kategorie.',
     pending_selection_invalid: 'Eine ausstehende Auswahl wäre danach ungültig.',
@@ -38,7 +38,7 @@ const REASONS = Object.freeze({
     stale_version: 'Der Stand ist veraltet. Bitte neu laden.',
     permission: 'Keine Berechtigung für diese Aktion.',
     failure: 'Das Speichern ist fehlgeschlagen.',
-    create_unconfirmed: 'Anlegen nicht bestätigt. Laden Sie die Kategorien neu, bevor Sie es erneut versuchen.',
+    create_unconfirmed: 'Die neue Gruppe wurde nicht bestätigt. Laden Sie die Kategorien vor einem weiteren Versuch neu.',
 });
 
 // Keyboard states: Enter adds, Delete/Backspace removes the focused entry.
@@ -268,25 +268,20 @@ export function categoriesComponent(vue, options) {
         template: `
 <section role="region" aria-labelledby="clinic-cat-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
   <header class="pagehead">
-    <div>
-      <div class="eyebrow">Verwaltung</div>
-      <h1 id="clinic-cat-title">${LABELS.title}</h1>
-      <p class="subline">Kategorien je Feld festlegen und die Auswahl im Sendeformular prüfen.</p>
-    </div>
+    <h1 id="clinic-cat-title">${LABELS.title}</h1>
   </header>
-  <section class="panel" aria-labelledby="clinic-cat-list-title">
-    <h2 id="clinic-cat-list-title">Kategoriefelder</h2>
+  <div class="stack">
     <form v-if="canManage && editor.state.loaded && !editor.state.sets.some(row => row.id === null)" @submit.prevent="create" class="field">
-      <label for="clinic-cat-name">Name des neuen Kategoriesets</label>
+      <label for="clinic-cat-name">Name der Gruppe</label>
       <div class="actions">
         <input id="clinic-cat-name" v-model="name" type="text" maxlength="128" required style="flex: 1 1 14rem; min-width: 0" :disabled="editor.state.status === 'processing'">
-        <button type="submit" class="button primary" :disabled="editor.state.status === 'processing'">Kategorieset anlegen</button>
+        <button type="submit" class="button primary" :disabled="editor.state.status === 'processing'">Gruppe anlegen</button>
       </div>
     </form>
-    <p role="status" class="muted">{{ editor.state.status === 'processing' ? (editor.state.loaded ? 'Wird verarbeitet …' : 'Kategorien werden geladen.') : feedback }}</p>
+    <p role="status" class="muted">{{ editor.state.status === 'processing' ? (editor.state.loaded ? 'Bitte warten …' : 'Kategorien werden geladen.') : feedback }}</p>
     <p v-if="editor.state.loaded && !editor.state.sets.length" class="empty">Keine Kategorien vorhanden.</p>
     <button v-if="(!editor.state.loaded && feedback) || editor.state.sets.some(row => row.stale)" type="button" class="button" :disabled="editor.state.status === 'processing'" @click="load">Kategorien neu laden</button>
-    <fieldset v-for="row in editor.state.sets" :key="row.id" class="panel mb-3" :disabled="!canManage || row.stale || editor.state.status === 'processing'">
+    <fieldset v-for="row in editor.state.sets" :key="row.id" class="min-w-0 border-b border-ui-border pb-4" :disabled="!canManage || row.stale || editor.state.status === 'processing'">
       <legend class="px-1 text-sm font-semibold break-words">{{ row.name }}</legend>
       <label class="inline-label"><input type="checkbox" :checked="row.required" @change="toggle(row, $event.target)"> ${LABELS.required}</label>
       <ul v-if="row.categories.length" role="list" aria-label="${LABELS.list}" class="my-3 space-y-1">
@@ -301,18 +296,18 @@ export function categoriesComponent(vue, options) {
           <button type="submit" class="button">${LABELS.add}</button>
         </form>
         <div class="actions">
-          <button type="button" class="button primary" @click="save(row)">${LABELS.save}</button>
+          <button type="button" class="button" :class="{ primary: row.id === null }" @click="save(row)">${LABELS.save}</button>
           <button v-if="row.id === null" type="button" class="button quiet" @click="report(editor.cancelCreate())">Verwerfen</button>
         </div>
       </template>
     </fieldset>
-  </section>
-  <section v-if="editor.state.sets.length" class="panel">
-    <h2>${LABELS.preview}</h2>
+  </div>
+  <details v-if="editor.state.sets.length" class="mt-4">
+    <summary class="cursor-pointer font-semibold">${LABELS.preview}</summary>
     <ul role="list" class="mt-2 space-y-1 text-sm">
-      <li v-for="item in editor.preview()" :key="item.setId" :aria-label="item.ariaLabel" class="actions"><span class="min-w-0 break-words">{{ item.label }}</span> <span v-if="item.required" class="tag neutral">${LABELS.required}</span></li>
+      <li v-for="item in editor.preview()" :key="item.setId" :aria-label="item.ariaLabel" class="actions"><span class="min-w-0 break-words">{{ item.label }}</span> <span v-if="item.required" class="muted">${LABELS.required}</span></li>
     </ul>
-  </section>
+  </details>
 </section>`,
     };
 }
@@ -322,10 +317,10 @@ export const RequiredCategories = {
     emits: ['select'],
     template: `
 <section class="panel mb-3 text-left" aria-labelledby="crv-categories-title">
-  <h2 id="crv-categories-title">Pflichtkategorien</h2>
+  <h2 id="crv-categories-title" class="min-w-0 break-words">Pflichtkategorien</h2>
   <div v-for="item in items" :key="item.id" class="field">
     <label :for="'crv-category-' + item.id" class="break-words">{{ item.name }}</label>
-    <select :id="'crv-category-' + item.id" :value="item.value" required :disabled="disabled"
+    <select :id="'crv-category-' + item.id" class="!border-ui-text-muted" :value="item.value" required :disabled="disabled"
             @change="$emit('select', item.id, $event.target.value)">
       <option value="">Kategorie wählen</option>
       <option v-for="value in item.categories" :key="value" :value="value">{{ value }}</option>

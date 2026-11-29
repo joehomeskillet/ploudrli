@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Print a read-only JSON snapshot from the clinic container's configured database.
 
-Use CLINIC_MODE=true and SQLALCHEMY_DATABASE_URI from the deployment. This
-command does not boot the web app or run its migrations and background tasks.
+Use SQLALCHEMY_DATABASE_URI from the deployment. This command does not boot
+the web app or run its migrations and background tasks.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.clinic import pools, revisions, workflow
 from src.clinic.acceptance_policy import ClinicAcceptancePolicyVersion, SCOPE_DICTATION
 from src.clinic.audio_revisions import ClinicAudioSessionState
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.context_grants import ClinicContextGrantUse
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.legacy_backfill import ORIGIN as BACKFILL_ORIGIN, ORIGIN_REF_PREFIXES
@@ -180,8 +179,8 @@ def _snapshot(connection):
 
 
 def main() -> int:
-    if not clinic_mode_enabled() or not os.environ.get("SQLALCHEMY_DATABASE_URI"):
-        print("Set CLINIC_MODE and SQLALCHEMY_DATABASE_URI for the clinic database.", file=sys.stderr)
+    if not os.environ.get("SQLALCHEMY_DATABASE_URI"):
+        print("Set SQLALCHEMY_DATABASE_URI for the clinic database.", file=sys.stderr)
         return 2
 
     try:

@@ -1,0 +1,246 @@
+"""UX-31 with the real clinic list, editor, and a synthetic V8 database."""
+
+import os
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+import v8_browser_support as support
+
+
+def _serve_recordings(tmp_path):
+    seed = '''
+    for title, kind, status, resume in (
+        ("Persönliche Testnotiz", "notiz", workflow.DRAFT, None),
+        ("Text wird geschrieben", "bericht", workflow.IN_PROGRESS, workflow.TO_WRITE),
+        ("Text wird geprüft", "bericht", workflow.IN_PROGRESS, workflow.TO_CORRECT),
+        ("Text wartet auf Prüfung", "bericht", workflow.TO_CORRECT, None),
+    ):
+        rec = Recording(user_id=author.id, title=title, status="COMPLETED", original_filename="s.wav")
+        db.session.add(rec)
+        db.session.flush()
+        item = ClinicDictation(recording_id=rec.id, author_user_id=author.id, pool_id=pool.id,
+                               configured_recording_type=kind)
+        db.session.add(item)
+        db.session.flush()
+        if workflow.TO_CORRECT in (status, resume):
+            original = ClinicOriginal(dictation_id=item.id, content_hash="p" * 64, size_bytes=1000,
+                                      storage_key="orig/" + uuid.uuid4().hex, receipt="stored",
+                                      origin_ref="device:ux31-synthetic")
+            db.session.add(original)
+            db.session.flush()
+            add_asr_revision(item, original, "Synthetischer Text zur Prüfung.", "model:synthetic")
+        db.session.add(workflow.ClinicWorkflowDictation(
+            id=item.id, author_user_id=author.id, pool_id=pool.id, status=status, resume_status=resume))
+    db.session.commit()
+'''
+    source = support.SERVER.replace('server = make_server', seed + 'server = make_server')
+    return support.serve_app(tmp_path, source)
+
+
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    with _serve_recordings(tmp_path_factory.mktemp('ux31')) as base:
+        yield base
+
+
+@pytest.mark.parametrize('title', ('Text wird geprüft', 'Text wartet auf Prüfung'))
+def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title):
+    context = browser.new_context(storage_state=role_states['author'], viewport={'width': 1440, 'height': 900})
+    try:
+        page = context.new_page()
+        support._show_recordings(page, app_base)
+        records = page.get_by_test_id('clinic-recordings-view')
+        response = page.request.get(app_base + '/api/clinic/v1/recordings')
+        assert response.ok
+        assert {item['own_title'] for item in response.json()['items'] if item.get('viewer_can_correct')} == {
+            'Text wird geprüft', 'Text wartet auf Prüfung',
+        }
+        expect(records.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
+        expect(records.locator('[data-row-action="correction"], [data-row-action="details"]')).to_have_count(0)
+        card = records.locator('.cl-reference-row').filter(has=page.get_by_text(title, exact=True))
+        row = card.get_by_role('button', name=re.compile(f'^{re.escape(title)},'))
+        expect(row).to_be_visible()
+        dictation = row.get_attribute('data-id')
+        row.press('Tab')
+        page.keyboard.press('Shift+Tab')
+        expect(row).to_be_focused()
+        assert row.evaluate(
+            "button => button.matches(':focus-visible') && getComputedStyle(button).outlineStyle !== 'none'"
+        )
+        assert row.evaluate('(button) => button.getBoundingClientRect().height') >= 48
+        page.keyboard.press('Enter')
+        expect(page).to_have_url(app_base + f'/#/diktat/{dictation}')
+        editor = page.get_by_test_id('clinic-correction-view')
+        expect(editor).to_have_attribute('data-open-mode', 'correction')
+        text = editor.get_by_test_id('text')
+        expect(text).to_be_visible()
+        expect(text).to_have_value('Synthetischer Text zur Prüfung.')
+        assert page.evaluate('history.state.dictationId') == dictation
+        correction = page.request.get(app_base + f'/api/clinic/v1/dictations/{dictation}/correction')
+        assert correction.ok and correction.json()['text'] == 'Synthetischer Text zur Prüfung.'
+        page.get_by_test_id('clinic-dictation-link-detail').click()
+        expect(page).to_have_url(app_base + '/#/diktat/details')
+        expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
+        assert page.evaluate('history.state.dictationId') == dictation
+        expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+        page.get_by_test_id('clinic-dictation-back').click()
+        page.get_by_test_id('clinic-correction-back').click()
+        expect(records).to_be_visible()
+    finally:
+        context.close()
+
+
+def test_view_only_user_has_no_correction_button(browser, tmp_path):
+    # An editor opening the same seed changes its workflow status.
+    with _serve_recordings(tmp_path) as app_base:
+        _check_view_only_correction(browser, app_base)
+
+
+def _check_view_only_correction(browser, app_base):
+    recordings = app_base + '/api/clinic/v1/recordings'
+    with browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author'])) as author:
+        authored = author.request.get(recordings)
+        assert authored.ok
+        [dictation] = [row['dictation_id'] for row in authored.json()['items']
+                       if row['own_title'] == 'Text wartet auf Prüfung']
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['admin']))
+    try:
+        page = context.new_page()
+        support._show_recordings(page, app_base)
+        response = page.request.get(recordings + '?status=zu_korrigieren')
+        assert response.ok
+        [item] = response.json()['items']
+        assert item['dictation_id'] == dictation
+        assert item.get('viewer_can_correct') is not True
+        row = page.locator(f'[data-id="{item["dictation_id"]}"]')
+        expect(row).to_be_visible()
+        card = page.locator('.cl-reference-row').filter(has=row)
+        expect(card.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
+        assert item.get('viewer_can_correct', False) is False
+        opener = card.get_by_test_id('open-link')
+        expect(card.get_by_role('button')).to_have_count(1)
+        expect(opener).to_be_visible()
+        opener.press('Enter')
+        editor = page.get_by_test_id('clinic-correction-view')
+        expect(editor).to_have_attribute('aria-busy', 'false')
+        text = editor.get_by_test_id('text')
+        expect(text).to_be_visible()
+        expect(text).not_to_be_editable()
+        expect(page.locator('[data-action="acquire"]')).to_have_count(0)
+        details_button = page.get_by_role('navigation', name='Diktat', exact=True).get_by_role(
+            'button', name='Details', exact=True)
+        expect(details_button).to_be_visible()
+        details_button.click()
+        expect(page).to_have_url(app_base + '/#/diktat/details')
+        details = page.get_by_test_id('clinic-detail-view')
+        expect(details).to_be_visible()
+        identifier = details.get_by_test_id('full-dictation-id')
+        expect(identifier).to_be_visible()
+        expect(identifier).to_have_text(dictation)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize('size', (*support.VIEWPORTS, '390x844'))
+@pytest.mark.parametrize('theme', support.THEMES)
+def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, theme):
+    width, height = support.RECORDER_VIEWPORTS[size]
+    context = browser.new_context(
+        **support.recorder_context_options(size), storage_state=role_states['author'],
+        service_workers='block', **support.theme_context_options(theme),
+    )
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        records = page.get_by_test_id('clinic-recordings-view')
+        if width < 768:
+            for route, view in (('aufnahmen', 'Aufnahmen'), ('diktat/details', 'Details')):
+                support._open_shell_view(page, app_base, '#/' + route)
+                expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
+                expect(records).to_have_count(0)
+                assert page.get_by_role('link', name='Zur Aufnahme').bounding_box()['height'] >= 48
+                assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
+                assert not support.horizontal_overflow(page)['document']
+                _capture(page, f'{view.lower()}-{size}-{theme}-hint')
+            return
+
+        def mixed_states(route):
+            response = route.fetch()
+            payload = response.json()
+            for item in payload['items']:
+                if item.get('own_title') == 'Synthetisch':
+                    item.update(own_title='Langer synthetischer Aufnahmetitel zur Kontrolle der Zeilenumbrüche',
+                                case_display='F-42', workflow_status='future_status', processing_status='FAILED',
+                                text_created=False, original_stored=True,
+                                shared_with_staff_pools=[{'name': 'V860'}])
+                elif item.get('own_title') == 'Text wird geschrieben':
+                    item.update(staff_pools=[], processing_status='RUNNING')
+            route.fulfill(response=response, json=payload)
+
+        page.route('**/api/clinic/v1/recordings?**', mixed_states)
+        support._show_recordings(page, app_base)
+        expect(records.get_by_test_id('open-link')).to_have_count(5)
+        assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
+        long_row = records.get_by_test_id('open-link').filter(has_text='Langer synthetischer Aufnahmetitel')
+        title = long_row.get_by_test_id('own-title')
+        expect(title).to_have_count(1)
+        expect(long_row).to_have_accessible_name(re.compile(
+            '^Langer synthetischer Aufnahmetitel'))
+        expect(long_row).not_to_contain_text('Aufnahmenummer')
+        expect(long_row).not_to_contain_text('Fallnummer F-42')
+        expect(long_row).to_contain_text('Status unbekannt')
+        expect(long_row).not_to_contain_text('Fertiggestellt')
+        expect(long_row).not_to_contain_text(long_row.get_attribute('data-id'))
+        expect(long_row.get_by_test_id('recording-text-state')).to_have_text('Text konnte nicht erstellt werden')
+        expect(long_row.get_by_test_id('original-stored')).to_have_count(0)
+        expect(long_row.get_by_test_id('recording-audience')).to_have_count(0)
+        expect(long_row).to_have_accessible_description(re.compile('Status unbekannt.*Text konnte nicht erstellt werden'))
+        no_team = records.get_by_test_id('open-link').filter(has_text='Text wird geschrieben')
+        expect(no_team.locator('[data-cell=pool]')).to_have_text('Kein Schreibteam zugeordnet')
+        expect(no_team.get_by_test_id('recording-audience')).to_have_count(0)
+        expect(no_team.get_by_test_id('original-stored')).to_have_count(0)
+        card = records.locator('.cl-reference-row').filter(has_text='Text wartet auf Prüfung')
+        action = card.get_by_test_id('open-link')
+        expect(action).to_be_visible()
+        action.scroll_into_view_if_needed()
+        expect(action).to_be_in_viewport(ratio=1)
+        expect(action).to_have_css('transition-duration', '0s')
+        for desktop_width in (768, 939, 940, 1199, 1200, 1799, 1800, width):
+            page.set_viewport_size({'width': desktop_width, 'height': height})
+            layout = long_row.evaluate('(row) => getComputedStyle(row).gridTemplateColumns.split(" ").length')
+            assert layout == (5 if desktop_width < 940 else 6), desktop_width
+            assert not support.horizontal_overflow(page)['document']
+        page.evaluate('window.scrollTo(0, 0)')
+        _capture(page, f'aufnahmen-{size}-{theme}-rows')
+        long_row.scroll_into_view_if_needed()
+        _capture(page, f'aufnahmen-{size}-{theme}-status')
+
+        action.click()
+        page.get_by_test_id('clinic-dictation-link-detail').click()
+        identifier = page.get_by_test_id('full-dictation-id')
+        expect(identifier).to_be_visible()
+        expect(page.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
+        expect(page.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
+        identifier.scroll_into_view_if_needed()
+        _capture(page, f'details-{size}-{theme}')
+        page.get_by_test_id('clinic-dictation-back').click()
+        page.get_by_test_id('clinic-correction-back').click()
+
+        records.get_by_test_id('filter-status').select_option('abgenommen')
+        expect(records.get_by_test_id('empty-state')).to_be_visible()
+        expect(records.get_by_test_id('reset')).to_be_visible()
+        _capture(page, f'aufnahmen-{size}-{theme}-empty')
+    finally:
+        context.close()
+
+
+def _capture(page, stem):
+    if not (directory := os.getenv('UX31_ARTIFACTS')):
+        return
+    out = Path(directory).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=out / f'{stem}.png', animations='disabled', caret='hide')
+    support.save_rendered_dom(page, out / f'{stem}.html')

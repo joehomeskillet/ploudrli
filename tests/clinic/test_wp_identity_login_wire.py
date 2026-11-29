@@ -17,7 +17,6 @@ NEW_PASSWORD = 'synthetic replacement phrase 94'
 def local_mode(monkeypatch):
     monkeypatch.setenv('CLINIC_MODE', '1')
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
-    monkeypatch.setattr(auth, 'is_sso_enabled', lambda: pytest.fail('Legacy provider consulted'))
 
 
 @pytest.fixture(scope='module')
@@ -59,8 +58,15 @@ def test_local_login_policy_even_for_upstream_admin(policy, allowed, password_ha
     with client.session_transaction() as state:
         assert state.get('_user_id') == (str(uid) if allowed else None)
     assert client.get_cookie('remember_token') is None
-    for path in ('/auth/sso/login', '/auth/sso/callback'):
-        assert app.test_client().get(path).location.endswith('/login')
+
+
+@pytest.mark.parametrize('method,path', [('GET', '/auth/sso/login'), ('GET', '/auth/sso/callback'),
+                                         ('POST', '/auth/sso/link'), ('POST', '/auth/sso/unlink')])
+def test_stock_oidc_routes_are_removed_even_with_environment_configured(monkeypatch, method, path):
+    monkeypatch.setenv('ENABLE_SSO', 'true')
+    monkeypatch.setenv('SSO_DISCOVERY_URL', 'https://auth.example.invalid/discovery')
+    assert all(rule.rule != path for rule in app.url_map.iter_rules())
+    assert app.test_client().open(path, method=method).status_code == 404
 
 
 def test_activation_and_reset_bind_purpose_and_never_create_session():
@@ -99,6 +105,45 @@ def test_password_change_rotates_only_current_session(password_hash):
     assert response.location == '/account'
     assert current.get('/account').status_code == 200
     assert other.get('/account').status_code == 302
+
+
+def test_same_origin_logout_clears_the_session_when_its_csrf_token_has_expired(password_hash):
+    user(password_hash=password_hash)
+    client = app.test_client()
+    assert login(client).status_code == 302
+    data = {'csrf_token': 'expired-token'}
+    assert client.post('/logout', data=data, headers={
+        'Accept': 'text/html', 'Origin': 'https://other.example.invalid',
+    }).status_code == 400
+    assert client.get('/account').status_code == 200
+    response = client.post('/logout', data=data, headers={
+        'Accept': 'text/html', 'Origin': 'http://localhost',
+    })
+    assert response.status_code == 302 and response.location == '/login'
+    assert client.get_cookie(auth.SIGNED_OUT_COOKIE).value == '1'
+    with client.session_transaction() as session:
+        assert not session
+
+
+@pytest.mark.parametrize('saved_opt_in', [False, True])
+def test_account_ignores_retired_mail_preferences(password_hash, saved_opt_in):
+    uid = user(password_hash=password_hash)
+    with app.app_context():
+        db.session.get(User, uid).notify_email_on_completion = saved_opt_in
+        db.session.commit()
+
+    client = app.test_client()
+    assert login(client).status_code == 302
+    page = client.get('/account')
+    assert page.status_code == 200
+    assert b'name="notify_email_on_completion"' not in page.data
+    data = {'preferences_form': '1', 'email_notifications_shown': '1'}
+    if not saved_opt_in:
+        data['notify_email_on_completion'] = 'on'
+    response = client.post('/account', data=data, headers={'X-CSRFToken': token(client)})
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.get(User, uid).notify_email_on_completion is saved_opt_in
 
 
 def test_lock_and_account_switch_isolate_signed_cookie_state(password_hash, monkeypatch):

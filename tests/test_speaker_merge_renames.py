@@ -3,11 +3,9 @@
 Recordings keep speaker names, not speaker ids. A merge in Speaker Management
 moved the voice samples and snippets to the kept speaker, but every recording
 of a merged speaker went on showing the old name. Merge and rename now share
-rename_speaker_in_recordings, and both rebuild the Inquire chunks and rewrite
-the exports of the recordings they change, and send recording.updated for
-each (mailr spec, note of 1 Oct 2026).
+rename_speaker_in_recordings and track changes to each affected recording.
 
-SHARED-DB: users, speakers, recordings and chunks are removed afterwards.
+SHARED-DB: users, speakers, recordings and historical chunks are removed afterwards.
 """
 
 import json
@@ -87,12 +85,6 @@ def _client(uid):
     return c
 
 
-def _effects():
-    return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.file_exporter.ENABLE_AUTO_EXPORT", True),
-            patch("src.file_exporter.export_recording"))
-
-
 def _speakers(rid):
     rec = db.session.get(Recording, rid)
     return [seg["speaker"] for seg in json.loads(rec.transcription)], rec.participants, rec.speaker_label_map
@@ -105,22 +97,14 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
-    reindex, flag, export = _effects()
-    with reindex as m_reindex, flag, export as m_export:
-        resp = _client(world["me"]).post("/speakers/merge",
-                                         json={"target_id": world["keep"], "source_ids": [world["old"]]})
+    resp = _client(world["me"]).post("/speakers/merge",
+                                     json={"target_id": world["keep"], "source_ids": [world["old"]]})
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["recordings_updated"] == 2
     with app.app_context():
-        updates = {}
-        for d in WebhookDelivery.query.filter_by(webhook_id=hook_id, event_type="recording.updated"):
-            data = json.loads(d.payload)["data"]
-            updates[data["recording_id"]] = data["fields_changed"]
-        WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         db.session.delete(db.session.get(Webhook, hook_id))
         db.session.commit()
-    assert updates == {world["only_old"]: ["participants", "speakers", "transcript"],
-                       world["both"]: ["participants", "transcript"]}
     with app.app_context():
         segs, parts, label_map = _speakers(world["only_old"])
         assert segs == ["Murtaza", "Bob"] and parts == "Bob, Murtaza"
@@ -132,8 +116,6 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         assert _speakers(world["theirs"])[:2] == (["Murtaza Nasir"], "Murtaza Nasir")   # another user
         assert db.session.get(Speaker, world["old"]) is None
     changed = sorted([world["only_old"], world["both"]])
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == changed
-    assert sorted(c.args[0] for c in m_export.call_args_list) == changed
 
 
 def test_a_merge_preview_changes_nothing(world):
@@ -144,13 +126,10 @@ def test_a_merge_preview_changes_nothing(world):
         assert _speakers(world["only_old"])[0] == ["Murtaza Nasir", "Bob"]
 
 
-def test_a_rename_reaches_every_recording_and_rebuilds_their_chunks(world):
-    reindex, flag, export = _effects()
-    with reindex as m_reindex, flag, export:
-        resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
+def test_a_rename_reaches_every_recording(world):
+    resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
     assert resp.status_code == 200 and resp.get_json()["recordings_updated"] == 2
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["M. Nasir", "Bob"]
         assert _speakers(world["both"])[0] == ["M. Nasir", "Murtaza"]
         assert _speakers(world["theirs"])[0] == ["Murtaza Nasir"]
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == sorted([world["only_old"], world["both"]])

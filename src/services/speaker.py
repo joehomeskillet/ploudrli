@@ -97,8 +97,8 @@ def participants_from_segments(segments):
 
 
 def update_voice_profiles(recording, label_to_name, user, seconds_by_key=None, shown_as=None):
-    """Train voice profiles from the names given in one save, and refresh the
-    recording's speaker snippets.
+    """Refresh the recording's speaker snippets after one save; no voice
+    profile is trained (see voice_profiles.enrol_own_voice).
 
     label_to_name maps the speaker values the transcript showed before the
     save to the names now assigned; seconds_by_key is the speech per value,
@@ -106,43 +106,15 @@ def update_voice_profiles(recording, label_to_name, user, seconds_by_key=None, s
     shown_as is labels_typed_as_names() of the same save: speaker values
     that were given a diarization label in place of a name.
     Both save routes and API v1 call this. Returns
-    (samples_stored, snippets_created). Never raises.
-
-    Commits: the caller's changes first, so they stand on their own, then the
-    training, which is rolled back as a whole if it fails partway.
-    (A savepoint would hold SQLite's write lock through the training and
-    collide with background writers.)
+    (samples_stored, snippets_created); samples_stored is always 0.
+    Never raises.
     """
     from src.services.speaker_snippets import create_speaker_snippets
-    from src.services.voice_profiles import apply_names_to_profiles, record_label_names
 
+    # No sample or embedding is stored from a save: no reliable own-consent
+    # signal ties a named label to the saving user's consented profile.
     stored = 0
     snippets_created = 0
-    # Runs even when nothing was named: a save that only merged speakers
-    # away must still drop the merged labels' samples.
-    # Clinic mode: no reliable own-consent signal ties a named label to the
-    # saving user's consented profile, so no sample or embedding is stored here.
-    from src.clinic.config import clinic_mode_enabled
-    if recording.speaker_embeddings and not clinic_mode_enabled():
-        db.session.commit()
-        try:
-            stats = apply_names_to_profiles(recording, label_to_name or {}, seconds_by_key, user,
-                                            shown_as=shown_as)
-            db.session.commit()
-            stored = stats['stored']
-            if stats['rejected'] or stats['skipped_short']:
-                current_app.logger.info(
-                    f"Recording {recording.id}: {stats['rejected']} voice samples kept out as unlike "
-                    f"the named person, {stats['skipped_short']} skipped for too little speech")
-        except Exception as e:
-            db.session.rollback()
-            current_app.logger.error(f"Error updating voice profiles: {e}", exc_info=True)
-            try:
-                record_label_names(recording, dict(label_to_name or {}, **(shown_as or {})))
-                db.session.commit()
-            except Exception as e2:
-                db.session.rollback()
-                current_app.logger.error(f"Error saving the speaker label map: {e2}", exc_info=True)
     try:
         if not label_to_name:
             return stored, 0

@@ -135,11 +135,12 @@ def test_actual_submit(tmp_path):
 
 def _exercise_submit():
     from uuid import uuid4
+    from clinic_support import browser_session
     from src.app import app
     from src.init_db import initialize_database
     from src.clinic import pools
     from src.clinic.models import ClinicOriginal
-    from test_wp_v8_send_route import _client, _draft, _user
+    from test_wp_v8_send_route import _draft, _user
 
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
     with app.app_context():
@@ -159,7 +160,10 @@ def _exercise_submit():
             revisions.add_asr_revision(db.session.get(ClinicDictation, target), original, body, 'synthetic')
             targets.append((target, workflow.TO_WRITE if body in ('...', '。') else workflow.TO_CORRECT))
         db.session.commit()
-    client, csrf = _client(app, author_id)
+    client = app.test_client()
+    with client.session_transaction() as state:
+        state.update(browser_session(author_id), _fresh=True)
+    csrf = {'X-CSRFToken': client.get('/api/csrf-token').json['csrf_token']}
     for target, status in targets:
         response = client.post(f'/api/clinic/v1/dictations/{target}/send', json={},
             headers={**csrf, 'Idempotency-Key': str(uuid4()), 'If-Match': f'"{target}:0"'})

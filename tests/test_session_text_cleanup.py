@@ -317,7 +317,7 @@ def test_three_concurrent_boots_clear_the_text_once(tmp_path):
     # The transcription settings of the test session can have been changed by an earlier
     # test file; a process that starts the app needs them, so they are given here
     env.update(USE_ASR_ENDPOINT="false", TRANSCRIPTION_API_KEY="test-key",
-               TRANSCRIPTION_BASE_URL="https://api.openai.com/v1")
+               TRANSCRIPTION_BASE_URL="http://127.0.0.1:9/v1")
     seed = textwrap.dedent('''
         from src.app import app, db
         from src.init_db import initialize_database

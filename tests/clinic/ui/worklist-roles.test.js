@@ -52,7 +52,7 @@ describe('role columns (V8 P02)', () => {
     it('lists three separate role columns and no "Zuständig"/"Autor" label for a person', () => {
         const labels = Object.fromEntries(LIST_COLUMNS.map((c) => [c.key, c.label]));
         expect(labels.dictated_by).toBe('Diktiert von');
-        expect(labels.staff_pools).toBe('Schreibkräfte-Pool');
+        expect(labels.staff_pools).toBe('Schreibdienst');
         expect(labels.lease_holder).toBe('Übernommen von');
         expect(Object.values(labels)).not.toContain('Zuständig');
         expect(Object.values(labels)).not.toContain('Autor');
@@ -110,8 +110,8 @@ describe('preview panel only with a selection', () => {
     it('the aside is conditional on the selection and no column is reserved without it', () => {
         const t = WorklistView.template;
         expect(t.match(/<aside\b[^>]*>/g)).toHaveLength(1);
-        expect(t).toMatch(/<aside v-if="c\.selectedId\.value"/);
-        expect(t).toContain(`:class="c.selectedId.value ? 'lg:grid-cols-2' : ''"`);
+        expect(t).toMatch(/<aside v-if="c\.previewId\.value"/);
+        expect(t).toContain(`:class="c.previewId.value ? 'lg:grid-cols-2' : ''"`);
         expect(t).not.toContain('lg:grid-cols-2">');
         expect(t).not.toContain('noSelection');
         expect(TEXT.noSelection).toBeUndefined();

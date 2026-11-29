@@ -74,7 +74,7 @@ describe('V8 status buckets', () => {
 describe('V8 worklist controller', () => {
     const rows = [row('1'), row('2', { status: 'in_bearbeitung', priority: 128 }), row('3', { status: 'abgenommen', priority: 0 })];
 
-    it('KPI counts use all loaded rows while the status chips narrow the list', async () => {
+    it('counts all loaded rows while the status filter narrows the list', async () => {
         const c = controllerFor(rows);
         await c.start();
         expect(c.counts.value).toEqual({ all: 3, open: 1, working: 1, done: 1 });
@@ -87,7 +87,7 @@ describe('V8 worklist controller', () => {
         c.dispose();
     });
 
-    it('shows the filter-empty state and closes the excluded detail when a chip has no matches', async () => {
+    it('shows the filter-empty state and closes the excluded detail when the status has no matches', async () => {
         const c = controllerFor([rows[0]]);
         await c.start();
         c.select(rows[0]);
@@ -96,18 +96,18 @@ describe('V8 worklist controller', () => {
         expect(c.chipRows.value).toHaveLength(0);
         expect(c.selectedId.value).toBeNull();
         expect(c.pagerInfo()).toContain('0 sichtbar');
-        expect(WorklistView.template).toMatch(/v-else-if="!c\.chipRows\.value\.length"[^>]*data-testid="empty-state"/);
+        expect(WorklistView.template).toMatch(/v-else-if="c\.refresh\.hasLoaded\.value && !c\.chipRows\.value\.length[^"]*"[^>]*data-testid="empty-state"/);
         expect(WorklistView.template).toContain('c.worklist.rows.value.length ? c.text.noMatch : c.text.empty');
         c.setChip('all');
         expect(c.shownRows()).toHaveLength(1);
         c.dispose();
     });
 
-    it('hides the list heading and its selection hint for an empty list', async () => {
+    it('keeps group rows out of the empty list', async () => {
         const c = controllerFor([]);
         await c.start();
         expect(c.chipRows.value).toHaveLength(0);
-        expect(WorklistView.template).toMatch(/<div v-if="c\.chipRows\.value\.length" class="listhead">[^]*?c\.text\.hintSelect[^]*?<\/div>/);
+        expect(WorklistView.template).toMatch(/v-else-if="c\.chipRows\.value\.length && !tableView"[^>]*data-testid="worklist-timeline"/);
         c.dispose();
     });
 
@@ -115,6 +115,7 @@ describe('V8 worklist controller', () => {
         const c = controllerFor(rows, { version: 0, layout: { version: 1, columns: LIST_COLUMNS.map((x) => ({ key: x.key, width: 140, visible: true })), sort: [], group_by: [] } });
         await c.start();
         expect(c.columns().map((x) => x.key)).toEqual(['status', 'priority', 'staff_pools', 'dictated_by', 'source_kind', 'duration_seconds', 'created_at']);
+        expect(c.sortValue()).toBe('created_at:desc');
         expect(c.layout.state.dirty).toBe(false);
         c.dispose();
         const stored = controllerFor(rows, { version: 3, layout: { version: 1, columns: LIST_COLUMNS.map((x) => ({ key: x.key, width: 140, visible: true })), sort: [], group_by: [] } });
@@ -144,7 +145,7 @@ describe('V8 worklist controller', () => {
         c.layout.state.canEdit = false;
         c.setSort('priority:asc');
         expect(c.sortValue()).toBe('');
-        expect(WorklistView.template).toMatch(/<select[^>]+:disabled="!c\.layout\.state\.canEdit"[^>]+:value="c\.sortValue\(\)"/);
+        expect(WorklistView.template).toMatch(/<select[^>]+:disabled="!c\.layout\.state\.canEdit \|\| c\.layout\.busy\(\)"[^>]+:value="c\.sortValue\(\)"/);
         c.dispose();
     });
 
@@ -191,12 +192,14 @@ describe('V8 prototype markup', () => {
 
     it('follows the DOM of the prototype Arbeitsliste page', () => {
         for (const part of [
-            'class="page-head"', 'class="eyebrow"', 'class="count-pill"', 'class="subtitle"', 'class="last-update"', 'class="icon-btn"',
-            'class="metrics"', 'class="metric"', 'class="workspace"', 'class="listbody"', 'class="table-container"',
-            'class="worktable"', 'class="titlecell"', 'class="mini-rec"', 'class="pool-pill"', 'class="entity-name"',
-            'class="filter-pill"', 'class="num-circle"', 'class="tablefooter"', 'class="detailhead"', 'class="detail-line"',
+            'class="page-head"', 'class="count-pill"', 'data-testid="start-recording"', 'class="record-list-actions"',
+            'class="record-column-head record-row-grid"', 'class="date-group"', 'class="record-group-list"',
+            'class="recording-row record-row-grid"', 'class="status record-status"', 'class="record-duration"',
+            'data-testid="worklist-status-filter"', 'data-testid="worklist-table-toggle"', 'class="worktable"',
+            'class="tablefooter"', 'class="detailhead"', 'class="detail-line"',
             'data-testid="refresh-button"', 'data-testid="last-update"', 'data-testid="detail-panel"', 'data-testid="open-dictation"',
         ]) expect(tpl).toContain(part);
+        expect(tpl).not.toMatch(/class="(?:eyebrow|metrics|workspace|filter-pill)"/);
         expect(tpl).toContain('c.text.refresh');
         expect(tpl).toContain('v8-page');
     });
@@ -210,7 +213,7 @@ describe('V8 prototype markup', () => {
 
     it('puts Erweiterte Filter, the saved-filter select, search and slots in the prototype toolbar', () => {
         const t = WorklistFiltersPanel.template;
-        for (const part of ['class="viewline"', 'class="viewcontrols"', 'class="toolbar"', 'class="searchwrap"', 'class="advanced show"', '<slot name="toolbar">', 'data-testid="filter-editor"']) {
+        for (const part of ['class="record-filter-grid worklist-filter-grid"', 'Gespeicherte Filter', 'class="record-search-field"', 'class="advanced show"', '<slot name="status">', 'data-testid="filter-editor"']) {
             expect(t).toContain(part);
         }
         const layout = WorklistLayoutControls({ defineComponent: (o) => o, ref: (v) => ({ value: v }) }).template;

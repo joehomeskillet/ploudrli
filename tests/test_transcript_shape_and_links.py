@@ -22,8 +22,8 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, Speaker, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, Speaker, User
+from tests.clinic.clinic_support import login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
 KEYS = {"index", "speaker", "speaker_label", "speaker_id", "text", "sentence", "start_time", "end_time"}
@@ -60,24 +60,21 @@ def world():
                             {"speaker": "Dana", "text": "Second.", "start": 20, "end": 22.5}]))
         plain = Recording(user_id=u.id, title="Plain", status="COMPLETED", original_filename="c.wav",
                           transcription="Just text, no segments.")
-        plain_token = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([new, old, plain, APIToken(user_id=u.id, token_hash=hash_token(plain_token), name="ts")])
+        db.session.add_all([new, old, plain])
         db.session.commit()
-        ids = dict(user=u.id, dana=dana.id, omar=omar.id, new=new.id, old=old.id, plain=plain.id, token=plain_token)
+        ids = dict(user=u.id, dana=dana.id, omar=omar.id, new=new.id, old=old.id, plain=plain.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter_by(user_id=ids["user"]).delete()
         Speaker.query.filter_by(user_id=ids["user"]).delete()
-        APIToken.query.filter_by(user_id=ids["user"]).delete()
         User.query.filter_by(id=ids["user"]).delete()
         db.session.commit()
 
 
 def _transcript(world, rid, query=""):
-    with app.test_client() as c:
-        resp = c.get(f"/api/v1/recordings/{rid}/transcript?format=json{query}",
-                     headers={"Authorization": f"Bearer {world['token']}"})
+    with session_client(world["user"]) as c:
+        resp = c.get(f"/api/v1/recordings/{rid}/transcript?format=json{query}")
     assert resp.status_code == 200, resp.get_json()
     return resp.get_json()
 
@@ -142,8 +139,7 @@ def test_saving_names_links_them(world):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"), \
-            patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
+    with patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
         resp = c.post(f"/recording/{world['new']}/update_speakers",
                       json={"speaker_map": {"SPEAKER_02": {"name": "Visitor", "isMe": False}}})
     assert resp.status_code == 200
@@ -165,8 +161,7 @@ def test_a_rename_follows_the_link_even_when_the_name_drifted(world):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"):
-        assert c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"}).status_code == 200
+    assert c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"}).status_code == 200
     segs = _stored(world["new"])
     assert (segs[0]["speaker"], segs[0]["speaker_id"]) == ("Dana Lee", world["dana"])
     assert _stored(world["old"])[0]["speaker"] == "Dana Lee"           # unlinked: matched by name
@@ -177,7 +172,6 @@ def test_a_merge_moves_the_links(world):
     from src.services.speaker_merge import merge_speakers
     with app.app_context():
         backfill_all(db.engine)
-        with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"):
-            merge_speakers(world["dana"], [world["omar"]], world["user"])
+        merge_speakers(world["dana"], [world["omar"]], world["user"])
     segs = _stored(world["new"])
     assert [(s["speaker"], s.get("speaker_id")) for s in segs[:2]] == [("Dana", world["dana"]), ("Dana", world["dana"])]

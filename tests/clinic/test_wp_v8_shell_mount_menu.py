@@ -2,7 +2,7 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
+its module root renders (1280x720), that desktop entries are reachable at 768x844 and 820x844, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
@@ -17,12 +17,16 @@ from pathlib import Path
 
 import pytest
 
+from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
+from test_wp_mount_correction import _login as _login_author
+
 ROOT = Path(__file__).resolve().parents[2]
 
 _spec = importlib.util.spec_from_file_location("clinic_shell_nav_fixtures", ROOT / "tests/clinic/test_wp_v8_shell_nav.py")
 _nav = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_nav)
 live_server = _nav.live_server
+draft_app = _draft_app
 _render = _nav._render
 _launch = _nav._launch
 _login = _nav._login
@@ -34,10 +38,10 @@ VIEWS = [
     ("#/archiv", "[data-testid=clinic-archive-view]", "menu-archive"),
     ("#/import", "[data-testid=clinic-import-view]", "menu-file"),
     ("#/einstellungen", ".clinic-settings-view", "user-menu:nav-clinic-settings"),
-    ("#/offline", ".clinic-offline", "nav-clinic-offline"),
+    ("#/offline", ".clinic-offline", "user-menu:nav-clinic-offline"),
 ]
 NEW_MARKUP = ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
-              "clinic-recording-view", "clinic-archive-view", "clinic-import-view", "clinic-settings-view",
+              "clinic-recording-view", "clinic-live-draft-picker", "clinic-archive-view", "clinic-import-view", "clinic-settings-view",
               "clinic-offline-view", "V8 menu views")
 
 
@@ -102,51 +106,78 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
-def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 844), (390, 844)])
+def test_recording_entry_matches_the_current_view(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, width, height)
-            page.route("**/api/config?recording_preflight=1", lambda route: route.fulfill(json={"routable": True}))
+            page = _login(browser, base, width, height)
+            _stub(page, dictation)
+            page.route("**/api/clinic/v1/recording-takes/preflight", lambda route: route.fulfill(json={"routable": True}))
+            mobile = width < 768
+            page.goto(base if mobile else base + "/#/aufnahmen")
+            _mounted(page)
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
-            expect(new).to_be_visible()
-            new.click()
-            expect(page.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
-            expect(new).to_have_count(0)
+            expect(new).to_be_hidden()
+            start = (page.get_by_role("button", name="Neue Aufnahme", exact=True) if mobile
+                     else page.get_by_role("link", name="Aufnahme starten", exact=True))
+            expect(start).to_have_count(1)
+            if width == 820:
+                page.get_by_test_id("nav-clinic-worklist").click()
+                expect(new).to_be_hidden()
+                start = page.get_by_test_id("clinic-worklist-view").get_by_role("link", name="Aufnahme starten", exact=True)
+            start.click()
+            _mounted(page)
+            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
+            expect(recorder_start).to_be_visible()
+            expect(recorder_start).to_be_enabled()
+            # Starting and choosing the recording purpose are separate actions.
+            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
+                "group", name="Was möchten Sie aufnehmen?", exact=True,
+            )
+            expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
+            expect(new).to_be_hidden()
             page.reload()
             _mounted(page)
-            expect(page.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
-            expect(new).to_have_count(0)
-            page.get_by_test_id("nav-recordings").click()
-            expect(new).to_be_visible()
-            new.focus()
-            expect(page.get_by_role("tooltip")).to_have_text("Neue Aufnahme")
+            expect(recorder_start).to_be_visible()
+            expect(recorder_start).to_be_enabled()
+            expect(new).to_be_hidden()
+            if mobile:
+                page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True).click()
+                expect(start).to_be_visible()
+            else:
+                page.get_by_test_id("nav-recordings").click()
+                recordings = page.get_by_test_id("clinic-recordings-view")
+                expect(recordings.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
+                page.get_by_test_id("nav-clinic-worklist").click()
+                worklist = page.get_by_test_id("clinic-worklist-view")
+                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
+                expect(new).to_be_hidden()
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
 
 
-def test_live_view_without_dictation_asks_for_the_id(live_server):
-    from playwright.sync_api import sync_playwright
+def test_live_picker_creates_a_named_draft_for_an_owned_dictation(draft_app):
+    from playwright.sync_api import expect, sync_playwright
 
-    base, dictation = live_server
+    base, originals = draft_app
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _login(browser, base, 1280, 720)
-            _stub(page, dictation)
+            page = _login_author(browser, base, AUTHOR)
             page.goto(base + "/#/live")
             _mounted(page)
             picker = page.locator("[data-testid=clinic-live-picker]")
             picker.wait_for(state="visible", timeout=30000)
-            assert page.locator("[data-testid=clinic-live-open]").is_disabled()
-            page.locator("[data-testid=clinic-live-id]").fill(dictation)
-            page.locator("[data-testid=clinic-live-open]").click()
-            page.locator("[data-testid=clinic-live-view]").wait_for(state="visible", timeout=30000)
+            expect(picker.get_by_test_id("clinic-live-open")).to_be_disabled()
+            _create(page, next(iter(originals)), "Synthetischer Entwurf")
+            expect(page.get_by_test_id("clinic-live-view")).to_be_visible()
+            expect(picker).to_be_visible()
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
@@ -164,8 +195,8 @@ def test_toolbar_is_not_a_primary_tab_and_archive_opens_the_correction_view(live
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert [t.strip() for t in page.locator("[data-testid=clinic-menu-actions] button").all_inner_texts()] == [
                 "Neue Aufnahme", "Datei", "Live-Diktat", "Archiv"]
-            # The upstream new-recording entry is replaced, not duplicated.
-            assert page.locator("header button[aria-label='Neue Aufnahme'], header [data-testid=nav-clinic-new]").count() == 1
+            assert page.get_by_test_id("start-recording").count() == 1
+            assert page.locator("header button[aria-label='Neue Aufnahme']:visible, header [data-testid=nav-clinic-new]:visible").count() == 0
             page.locator("[data-testid=menu-archive]").click()
             page.locator("[data-testid=clinic-archive-view]").wait_for(state="visible", timeout=30000)
             assert page.locator("[data-testid=menu-archive]").get_attribute("aria-current") == "page"
@@ -195,22 +226,35 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
-def test_phone_entries_reachable_with_accessible_names(live_server):
+@pytest.mark.parametrize("width", [768, 820])
+def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, width: int):
     from playwright.sync_api import sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 390, 844)
-            # Icon-only at 390 px: the visible label is hidden, the accessible name stays.
-            new = page.locator("[data-testid=nav-clinic-new]")
+            page = _start(browser, base, dictation, width, 844)
+            new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
+            page.get_by_test_id("nav-clinic-worklist").click()
+            worklist_start = page.get_by_test_id("clinic-worklist-view").get_by_test_id("start-recording")
+            worklist_start.wait_for(state="visible")
+            assert worklist_start.get_attribute("href") == "/#/neu"
+            page.goto(base + "/#/live")
+            header_new = page.get_by_test_id("nav-clinic-new")
+            header_new.wait_for(state="visible")
+            assert header_new.get_attribute("aria-label") == "Neue Aufnahme"
+            page.get_by_test_id("nav-recordings").click()
+            new.wait_for(state="visible")
+            assert new.is_visible()
+            # The connection entry is a text link of the profile menu (LY-01).
+            page.locator("[data-user-menu-toggle]").first.click()
             offline = page.locator("[data-testid=nav-clinic-offline]")
-            assert new.is_visible() and offline.is_visible()
-            assert new.get_attribute("aria-label") == "Neue Aufnahme"
-            assert offline.get_attribute("aria-label") == "Verbindungsstatus / Entwürfe"
-            for view_root, entry in (("[data-testid=clinic-recording-view]", "nav-clinic-new"),
-                                     (".clinic-offline", "nav-clinic-offline"),
+            assert offline.is_visible()
+            assert offline.inner_text().strip() == "Verbindungsstatus / Entwürfe"
+            page.keyboard.press("Escape")
+            for view_root, entry in (("[data-testid=clinic-recording-view]", "start-recording"),
+                                     (".clinic-offline", "user-menu:nav-clinic-offline"),
                                      ("[data-testid=clinic-live-picker]", "menu-live"),  # no ?dictation after a header-link reload
                                      ("[data-testid=clinic-archive-view]", "menu-archive"),
                                      ("[data-testid=clinic-import-view]", "menu-file"),
@@ -232,13 +276,16 @@ def test_icon_only_entries_have_a_tooltip(live_server):
         browser = _launch(p)
         try:
             page = _start(browser, base, dictation, 1280, 720)
-            offline = page.locator("[data-testid=nav-clinic-offline]")
-            assert offline.get_attribute("aria-label") == "Verbindungsstatus / Entwürfe"
-            offline.focus()
+            page.goto(base + "/#/live")
+            _mounted(page)
+            new = page.locator("[data-testid=nav-clinic-new]")
+            new.wait_for(state="visible")
+            assert new.get_attribute("aria-label") == "Neue Aufnahme"
+            new.focus()
             tip = page.locator("[role=tooltip]")
             tip.wait_for(state="visible", timeout=10000)
-            assert tip.inner_text() == "Verbindungsstatus / Entwürfe"
-            assert offline.get_attribute("aria-describedby") == tip.get_attribute("id")
+            assert tip.inner_text() == "Neue Aufnahme"
+            assert new.get_attribute("aria-describedby") == tip.get_attribute("id")
             page.keyboard.press("Escape")
             tip.wait_for(state="detached", timeout=10000)
         finally:
@@ -248,16 +295,15 @@ def test_icon_only_entries_have_a_tooltip(live_server):
 def test_clinic_page_renders_the_menu_entries(tmp_path):
     out = _render(tmp_path, True)
     for needle in ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
-                   "<clinic-recording-view", "<clinic-live-view", "<clinic-archive-view", "<clinic-import-view",
+                   "<clinic-recording-view", "<clinic-live-draft-picker", "<clinic-archive-view", "<clinic-import-view",
                    "<clinic-settings-view", "<clinic-offline-view"):
         assert needle in out, needle
-    assert 'aria-label="Neue Aufnahme"' in out and 'aria-label="Verbindungsstatus / Entwürfe"' in out
+    assert 'aria-label="Neue Aufnahme"' in out and "Verbindungsstatus / Entwürfe" in out and "fa-wifi" not in out
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 
-def test_upstream_page_has_no_menu_markup(tmp_path):
+def test_standalone_page_has_menu_markup_without_mode_flag(tmp_path):
     out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
+    assert 'data-clinic-mode="True"' in out
     for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+        assert needle in out, needle

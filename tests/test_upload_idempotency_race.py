@@ -1,17 +1,12 @@
-"""One recording per upload idempotency key, also under overlapping retries (#476).
+"""Cover startup deduplication and uniqueness for stored upload idempotency keys.
 
-The endpoint checks the key long before the recording is written, so two
-retries can both pass the check. The unique index decides: the loser answers
-with the winner's recording and leaves nothing of its own behind.
-
-SHARED-DB: uses the world fixture of test_api_v1_external_refs, which removes
-its users, recordings, webhooks and stored media afterwards.
+The overlapping retry test was removed with the external v1 upload endpoint
+and its webhook. The migration still handles keys in existing databases.
 """
 
-import json
 import os
+import secrets
 import sys
-from unittest.mock import patch
 
 import pytest
 from sqlalchemy import inspect, text
@@ -21,47 +16,26 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.init_db import unique_upload_idempotency_key
-from src.models import Recording, Webhook, WebhookDelivery
-from src.services.storage import get_storage_service
-from src.services.storage.service import StorageService
-from tests.test_api_v1_external_refs import _no_media_tools, _upload, world  # noqa: F401
-
-CODEC = {"has_video": False, "audio_codec": "opus", "video_codec": None, "duration": 5.0}
+from src.models import Recording, User
 
 
-def test_a_retry_that_overlaps_the_first_upload_replays_it(world):
+@pytest.fixture
+def world():
     with app.app_context():
-        hook = Webhook(user_id=world["owner"], name="m", url="https://example.com/h", secret="s" * 40,
-                       events=json.dumps(["recording.created"]))
-        db.session.add(hook)
+        suffix = secrets.token_hex(4)
+        owner = User(username=f"idem_owner_{suffix}", email=f"idem_owner_{suffix}@local.test", password="x")
+        guest = User(username=f"idem_guest_{suffix}", email=f"idem_guest_{suffix}@local.test", password="x")
+        db.session.add_all([owner, guest])
+        db.session.flush()
+        ids = {"owner": owner.id, "guest": guest.id}
         db.session.commit()
-        hook_id = hook.id
-    staging = get_storage_service().get_staging_dir()
-    staged_before = set(os.listdir(staging))
-    store = StorageService.upload_local_file
-    winner = []
-
-    def _codec(*args, **kwargs):
-        # The first request has passed its key check; the retry runs to the end now.
-        if not winner:
-            winner.append(None)
-            winner[0] = _upload(world, idempotency_key="msg-race")
-        return CODEC
-
-    with _no_media_tools() as enqueue, \
-            patch("src.services.recording_ingestion.get_codec_info", side_effect=_codec), \
-            patch.object(StorageService, "upload_local_file", autospec=True, side_effect=store) as stored:
-        loser = _upload(world, idempotency_key="msg-race")
-        assert enqueue.call_count == 1 and stored.call_count == 1
-
-    first = winner[0]
-    assert first.status_code == 202
-    assert loser.status_code == 200 and loser.get_json()["idempotent_replay"] is True
-    assert loser.get_json()["id"] == first.get_json()["id"]
-    assert set(os.listdir(staging)) == staged_before
-    with app.app_context():
-        assert Recording.query.filter_by(user_id=world["owner"], original_filename="memo.webm").count() == 1
-        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 1
+    try:
+        yield ids
+    finally:
+        with app.app_context():
+            Recording.query.filter(Recording.user_id.in_(ids.values())).delete()
+            User.query.filter(User.id.in_(ids.values())).delete()
+            db.session.commit()
 
 
 def _index(engine, name):

@@ -14,7 +14,7 @@
  */
 
 import {
-    advancedFilterCount, composerHeight, detailDates, phoneListShown, skipTarget, speakerAt,
+    advancedFilterCount, detailDates, phoneListShown, skipTarget, speakerAt,
 } from '../utils/phone-layout.js';
 
 export function usePhoneLayout({
@@ -23,7 +23,7 @@ export function usePhoneLayout({
     editingSummary, editingNotes, editingTitle, toggleEditTitle, filterByTag,
     filterTags, filterSpeakers, filterDatePreset, filterDateRange, filterAudioRemoved,
     filterNeedsTranscription, filterNeedsSummary, filterNeedsSpeakers,
-    parseServerInstant, composerText = () => '', locale = () => undefined,
+    parseServerInstant, locale = () => undefined,
     clinicShell = false,
 }) {
     const { ref, computed, watch, nextTick } = Vue;
@@ -98,11 +98,11 @@ export function usePhoneLayout({
         return detailDates(date(recording.meeting_date), date(recording.created_at), { locale: locale() });
     });
 
-    // The summary and notes editors and the chat fill the screen; the other
+    // The summary and notes editors fill the screen; the other
     // tabs scroll with the details block above them.
     const phoneEditing = computed(() =>
         (mobileTab.value === 'summary' && editingSummary.value) || (mobileTab.value === 'notes' && editingNotes.value));
-    const phoneFill = computed(() => phoneEditing.value || mobileTab.value === 'chat');
+    const phoneFill = phoneEditing;
 
     // Each tab starts at its top, as when each tab had its own scrolling area
     watch(mobileTab, () => nextTick(() => {
@@ -145,21 +145,10 @@ export function usePhoneLayout({
     });
     const skipAudio = (delta) => seekAudioTo(skipTarget(audioCurrentTime.value, delta, audioDuration.value));
 
-    // ---- the composer ------------------------------------------------------
-
-    // One line high; grows with its text to about five lines, then scrolls.
-    const growPhoneComposer = () => {
-        const field = document.querySelector('[data-phone-composer] textarea');
-        if (!field) return;
-        field.style.height = 'auto';
-        field.style.height = composerHeight(field.scrollHeight + 2) + 'px';
-    };
-    watch([composerText, mobileTab, isMobile], () => nextTick(growPhoneComposer), { flush: 'post' });
-
     return {
         phoneSheet, openPhoneSheet, closePhoneSheet,
         phoneListOpen, showPhoneList, phoneFilterByTag, phoneFilterCount,
         phoneDetailsOpen, phoneDates, phoneEditing, phoneFill, phoneRename, revealPhoneFilter,
-        phoneSpeaker, skipAudio, growPhoneComposer,
+        phoneSpeaker, skipAudio,
     };
 }

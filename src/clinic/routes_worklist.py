@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from sys import maxsize
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from flask import Blueprint, abort, jsonify, request, session
 from flask_login import current_user
@@ -19,7 +19,7 @@ from src.clinic.config import clinic_mode_enabled
 from src.clinic.list_layout import Group
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch
 from src.clinic.presets import ClinicMetadataField
-from src.clinic.saved_filters import FilterError, validate_filter
+from src.clinic.saved_filters import FilterError, search_metadata, validate_filter
 from src.clinic.worklist_etag import list_etag
 from src.clinic.worklist_filters import SavedFilter, WorklistFilterStore, WorklistPage, query_worklist
 from src.clinic.worklist_layout import LayoutStore, StoredLayout
@@ -33,10 +33,12 @@ COLUMNS = (
     'assignee_user_id', 'assigned_at', 'notes', 'created_at', 'duration_seconds',
     'recipient', 'source_kind', 'open_mode', 'revision',
 )
-_DEFAULT_LAYOUT = {'version': 1, 'sort': [], 'group_by': [],
+_DEFAULT_LAYOUT = {'version': 1, 'sort': [['created_at', 'desc']], 'group_by': [],
                    'columns': [{'key': key, 'width': 140, 'visible': True} for key in COLUMNS]}
 # Additive row fields (v8-119): the role fields the Aufnahmen API returns, set by the loader.
 ROLE_COLUMNS = ('dictated_by', 'staff_pools', 'lease_holder', 'source_label', 'asr_state')
+_SEARCH_KEYS = ('title', 'meta.notes', 'meta.recipient', 'meta.dictated_by',
+                'meta.lease_holder', 'meta.staff_pools', 'meta.case_display')
 LAYOUT_COLUMNS = COLUMNS + ('dictated_by', 'staff_pools', 'lease_holder')
 # WorklistRow.source_kind describes the medium.
 # ClinicOriginal receipt origin -> German source label; unknown origins get no label.
@@ -59,6 +61,7 @@ class WorklistEntry:
     row: Mapping
     pool_id: str | None = None
     metadata_xml: str | None = field(default=None, repr=False)
+    worklist_eligible: bool = True
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,11 @@ class WorklistSnapshot:
     groups: tuple[Group, ...]
     statuses: tuple[workflow.WorkGroup, ...]
     cursor: str
+
+
+def is_worklist_candidate(entry: WorklistEntry, *, case_ref: str | None = None) -> bool:
+    """The default worklist excludes archived reports; a trusted case view includes them."""
+    return entry.worklist_eligible and (case_ref is not None or entry.row['status'] != workflow.TO_ARCHIVE)
 
 
 def _query_row(entry: WorklistEntry) -> dict:
@@ -121,18 +129,29 @@ def get_worklist(
         raise FilterError('bad_value', 'invalid page')
     # The filter service must return all matches so layout ordering precedes paging.
     candidates = (_query_row(entry) for entry in entries
-                  if case_ref is not None or entry.row['status'] != workflow.TO_ARCHIVE)
-    scoped = query_worklist(candidates, subject, spec=spec,
-                            query=search, keys=('title', 'meta.notes', 'meta.recipient'),
-                            page_size=maxsize)
-    # The layout sort is stable, so a unique base key makes ties independent of load order.
-    matches = scoped.items
+                  if is_worklist_candidate(entry, case_ref=case_ref))
+    matches = query_worklist(candidates, subject, spec=spec, page_size=maxsize).items
+    # Validate even with no candidates or a whitespace-only query, before case lookups.
+    search_metadata((), search, _SEARCH_KEYS)
+    searching = bool(search.strip())
     displays = {}
     if case_ref is not None:
         displays = (load_case_displays([row['dictation_id'] for row in matches], trusted_case=case_ref)
                     if case_ref and load_case_displays else {})
         matches = tuple(row for row in matches if row['dictation_id'] in displays)
+    elif searching and load_case_displays and matches:
+        displays = load_case_displays([row['dictation_id'] for row in matches])
+    if searching:
+        searchable = (dict(row, **{
+            'meta.dictated_by': (row.get('dictated_by') or {}).get('display_name'),
+            'meta.lease_holder': (row.get('lease_holder') or {}).get('display_name'),
+            'meta.staff_pools': ' '.join(pool['name'] for pool in row.get('staff_pools', ())
+                                        if pool.get('name')),
+            'meta.case_display': displays.get(row['dictation_id']),
+        }) for row in matches)
+        matches = tuple(search_metadata(searchable, search, _SEARCH_KEYS))
     stamps = {row['dictation_id']: row['recording_version'] for row in matches}
+    # The layout sort is stable, so a unique base key makes ties independent of load order.
     base = []
     for source in sorted(matches, key=lambda row: row['dictation_id']):
         row = {key: source[key] for key in COLUMNS + ROLE_COLUMNS if key in source}
@@ -154,7 +173,7 @@ def get_worklist(
     )
     start = (page - 1) * page_size
     page_rows = ordered[start:start + page_size]
-    if case_ref is None and load_case_displays and page_rows:
+    if case_ref is None and not searching and load_case_displays and page_rows:
         displays = load_case_displays([row['dictation_id'] for row in page_rows])
     for row in page_rows:
         display = displays.get(row['dictation_id'])
@@ -213,25 +232,39 @@ def create_blueprint(
         from .case_handoff import VIEW_HEADER, case_reference
 
         actor = current_user.id
+        dictation_id = None
+        selectors = request.args.getlist('dictation_id')
         try:
-            page = int(request.args.get('page', '1'))
-            page_size = int(request.args.get('page_size', '20'))
+            if selectors:
+                raw_id, = selectors
+                dictation_id = str(UUID(raw_id))
+                if dictation_id != raw_id.lower():
+                    abort(400)
+                page = page_size = 1
+            else:
+                page = int(request.args.get('page', '1'))
+                page_size = int(request.args.get('page_size', '20'))
         except ValueError:
             abort(400)
         try:
-            filter_id = request.args.get('filter_id')
+            filter_id = request.args.get('filter_id') if dictation_id is None else None
             spec = filters.get(actor, filter_id).spec if filter_id is not None else None
+            search = request.args.get('search', '') if dictation_id is None else ''
             marker = request.headers.get(VIEW_HEADER)
             case_ref = case_reference(marker) if marker is not None else None
+            entries = load_entries(actor) if case_ref != '' else ()
+            if dictation_id is not None:
+                entries = (entry for entry in entries if entry.row['dictation_id'] == dictation_id)
             snapshot = get_worklist(
-                load_entries(actor) if case_ref != '' else (), policy.build_subject(actor), layouts, spec=spec,
-                search=request.args.get('search', ''), page=page, page_size=page_size,
+                entries, policy.build_subject(actor), layouts, spec=spec, search=search, page=page, page_size=page_size,
                 load_case_displays=load_case_displays, case_ref=case_ref,
                 metadata_fields=load_metadata_fields(),
             )
         except FilterError as error:
             abort(404 if error.code == 'not_found' else 400)
         result = snapshot.page
+        if dictation_id is not None and not result.items:
+            abort(404)
         return conditional(request, snapshot.cursor, lambda: jsonify(
             items=result.items, total=result.total, page=result.page, page_size=result.page_size))
 

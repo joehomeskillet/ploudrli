@@ -86,21 +86,21 @@
      * is just enough to read on either surface tint. Use the pill-*
      * primitive classes below rather than hardcoding bg-blue-500/15
      * style Tailwind utilities. */
-    --tint-info:        rgba(59, 130, 246, 0.12);    /* blue */
+    --tint-info:        var(--ui-info-bg, rgba(59, 130, 246, 0.12)); /* blue */
     --tint-info-border: rgba(59, 130, 246, 0.30);
-    --tint-info-fg:     rgb(37, 99, 235);
+    --tint-info-fg:     var(--ui-info, rgb(37, 99, 235));
 
-    --tint-success:        rgba(16, 185, 129, 0.12);  /* green */
+    --tint-success:        var(--ui-success-bg, rgba(16, 185, 129, 0.12)); /* green */
     --tint-success-border: rgba(16, 185, 129, 0.30);
-    --tint-success-fg:     rgb(5, 150, 105);
+    --tint-success-fg:     var(--ui-success, rgb(5, 150, 105));
 
-    --tint-warn:        rgba(245, 158, 11, 0.12);     /* amber */
+    --tint-warn:        var(--ui-warning-bg, rgba(245, 158, 11, 0.12)); /* amber */
     --tint-warn-border: rgba(245, 158, 11, 0.30);
-    --tint-warn-fg:     rgb(180, 83, 9);
+    --tint-warn-fg:     var(--ui-warning, rgb(180, 83, 9));
 
-    --tint-danger:        rgba(239, 68, 68, 0.12);    /* red */
+    --tint-danger:        var(--ui-danger-bg, rgba(239, 68, 68, 0.12)); /* red */
     --tint-danger-border: rgba(239, 68, 68, 0.30);
-    --tint-danger-fg:     rgb(185, 28, 28);
+    --tint-danger-fg:     var(--ui-danger, rgb(185, 28, 28));
 
     --tint-processing:        rgba(168, 85, 247, 0.12); /* purple */
     --tint-processing-border: rgba(168, 85, 247, 0.30);
@@ -115,14 +115,14 @@
 html.dark {
     /* Slightly more opaque tints + lighter foreground on dark mode so
      * tinted pills stay legible against the darker surface. */
-    --tint-info:        rgba(96, 165, 250, 0.18);
-    --tint-info-fg:     rgb(147, 197, 253);
-    --tint-success:        rgba(52, 211, 153, 0.18);
-    --tint-success-fg:     rgb(110, 231, 183);
-    --tint-warn:        rgba(251, 191, 36, 0.18);
-    --tint-warn-fg:     rgb(252, 211, 77);
-    --tint-danger:        rgba(248, 113, 113, 0.18);
-    --tint-danger-fg:     rgb(252, 165, 165);
+    --tint-info:           var(--ui-info-bg, rgba(96, 165, 250, 0.18));
+    --tint-info-fg:        var(--ui-info, rgb(147, 197, 253));
+    --tint-success:        var(--ui-success-bg, rgba(52, 211, 153, 0.18));
+    --tint-success-fg:     var(--ui-success, rgb(110, 231, 183));
+    --tint-warn:           var(--ui-warning-bg, rgba(251, 191, 36, 0.18));
+    --tint-warn-fg:        var(--ui-warning, rgb(252, 211, 77));
+    --tint-danger:         var(--ui-danger-bg, rgba(248, 113, 113, 0.18));
+    --tint-danger-fg:      var(--ui-danger, rgb(252, 165, 165));
     --tint-processing:        rgba(192, 132, 252, 0.18);
     --tint-processing-fg:     rgb(216, 180, 254);
     --tint-pending:        rgba(250, 204, 21, 0.18);
@@ -1770,32 +1770,6 @@ textarea:focus-visible {
     pointer-events: auto;
 }
 
-
-/* ---- Floating Chat Panel ------------------------------------------------
- *
- * Floating, dockable chat surface for the recording-detail screen.
- * Lives at z-index 40 (above content but below modals at 50).
- *
- * States — keyed by .is-{state} on the panel:
- *   .is-floating    free-positioned, draggable, resizable
- *   .is-dock-left   overlays the transcript column (#leftMainColumn)
- *   .is-dock-right  overlays the right rail (#rightMainColumn)
- *   .is-dock-full   overlays both content columns (never under sidebar
- *                   or bottom audio player; positioned by JS using the
- *                   #mainContentColumns bounding rect)
- *
- * Sizing in floating mode is driven by JS-bound width/height (user
- * resize via the SE-corner handle). Docked states use computed style
- * pulled from the live column rect.
- * --------------------------------------------------------------------- */
-
-.floating-chat-root {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 40;
-}
-
 /* Back link of the page header (components/page-header.html). Hidden in
    the default look; a UI theme may show it with display: inline-flex. */
 .page-header__back {
@@ -1835,67 +1809,8 @@ textarea:focus-visible {
 }
 
 /* FAB (collapsed) */
-.floating-chat-fab {
-    position: fixed;
-    bottom: 84px;
-    right: 24px;
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    background: var(--bg-button);
-    color: var(--text-button);
-    border: none;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: var(--shadow-lg);
-    font-size: 18px;
-    /* The button floats over the pane's text, so it stays see-through
-       until it is pointed at or focused. */
-    opacity: 0.6;
-    transition: transform var(--t-fast) ease, box-shadow var(--t-fast) ease, opacity var(--t-fast) ease;
-    pointer-events: auto;
-}
-.floating-chat-fab:hover,
-.floating-chat-fab:focus-visible {
-    opacity: 1;
-    transform: scale(1.06);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
-}
-.floating-chat-fab-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--bg-danger);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
 
 /* Panel base (positioning + sizing set inline by Vue for all states) */
-.floating-chat-panel {
-    position: fixed;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    border: var(--border-hairline) solid var(--border-primary);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    pointer-events: auto;
-    backdrop-filter: blur(6px);
-    animation: chatPanelIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
-    transition: box-shadow var(--t-fast) ease;
-}
 
 @keyframes chatPanelIn {
     from { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -1906,190 +1821,25 @@ textarea:focus-visible {
  * the column layout (and never have a visible curve at the sidebar
  * edge). Border-left/right kept as a hairline so the panel still has
  * a definite visual edge against the column it overlays. */
-.floating-chat-panel.is-dock-left,
-.floating-chat-panel.is-dock-right,
-.floating-chat-panel.is-dock-full {
-    border-radius: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    animation: none;
-}
 
 /* While actively dragging or resizing, give a subtle ring so the user
  * sees the interaction. Only applies in floating state. */
-.floating-chat-panel.is-floating.is-dragging,
-.floating-chat-panel.is-floating.is-resizing {
-    box-shadow: var(--shadow-lg), 0 0 0 2px rgba(59, 130, 246, 0.25);
-}
 
 /* Header (drag handle) */
-.floating-chat-header {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    padding: var(--sp-2) var(--sp-3);
-    border-bottom: var(--border-hairline) solid var(--border-primary);
-    cursor: grab;
-    user-select: none;
-    background: var(--bg-tertiary);
-}
-.floating-chat-header:active { cursor: grabbing; }
-
-.floating-chat-header-title {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    font-size: var(--fs-meta);
-    font-weight: 600;
-    color: var(--text-primary);
-}
-.floating-chat-header-title i { color: var(--text-muted); font-size: 12px; }
-
-.floating-chat-header-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-}
-
-.floating-chat-messages {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: var(--sp-3);
-}
-.floating-chat-messages > .message {
-    margin-bottom: var(--sp-3);
-}
-
-.floating-chat-input {
-    flex: 0 0 auto;
-    border-top: var(--border-hairline) solid var(--border-primary);
-    padding: var(--sp-2) var(--sp-3);
-    background: var(--bg-secondary);
-}
 
 /* Dock-target divider in the header actions row */
-.floating-chat-dock-divider {
-    display: inline-block;
-    width: 1px;
-    height: 18px;
-    background: var(--border-primary);
-    margin: 0 var(--sp-1);
-}
 
 /* Dock-target active button (highlights the currently-active dock) */
-.floating-chat-header-actions .btn.is-active {
-    color: var(--text-accent);
-    background: var(--bg-tertiary);
-}
 
 /* Split dock button (main + caret + dropdown) */
-.floating-chat-dock-split {
-    position: relative;
-    display: inline-flex;
-    align-items: stretch;
-    border-radius: var(--radius-sm);
-    overflow: visible;
-}
-.floating-chat-dock-main {
-    border-top-right-radius: 0 !important;
-    border-bottom-right-radius: 0 !important;
-}
-.floating-chat-dock-caret {
-    width: 18px !important;
-    min-width: 18px;
-    border-top-left-radius: 0 !important;
-    border-bottom-left-radius: 0 !important;
-    border-left: 1px solid var(--border-primary);
-    margin-left: -1px;
-}
-.floating-chat-dock-menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    min-width: 220px;
-    padding: var(--sp-1);
-    z-index: 50;
-    animation: chatPanelIn 140ms ease-out;
-}
-.floating-chat-dock-menu-item {
-    appearance: none;
-    background: transparent;
-    border: none;
-    color: var(--text-primary);
-    font-size: var(--fs-meta);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--radius-sm);
-    width: 100%;
-    text-align: left;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    cursor: pointer;
-    transition: background var(--t-fast) ease, color var(--t-fast) ease;
-}
-.floating-chat-dock-menu-item:hover {
-    background: var(--bg-tertiary);
-}
-.floating-chat-dock-menu-item.is-active {
-    color: var(--text-accent);
-    background: var(--bg-tertiary);
-}
-.floating-chat-dock-menu-item i,
-.floating-chat-dock-menu-item svg {
-    width: 18px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-.floating-chat-dock-menu-item.is-active i,
-.floating-chat-dock-menu-item.is-active svg {
-    color: var(--text-accent);
-}
 
 /* SE-corner resize handle (only shown in floating state) */
-.floating-chat-resize-handle {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 18px;
-    height: 18px;
-    cursor: nwse-resize;
-    pointer-events: auto;
-    user-select: none;
-    touch-action: none;
-    background:
-        linear-gradient(
-            135deg,
-            transparent 0,
-            transparent 50%,
-            var(--text-muted) 50%,
-            var(--text-muted) 52%,
-            transparent 52%,
-            transparent 60%,
-            var(--text-muted) 60%,
-            var(--text-muted) 62%,
-            transparent 62%,
-            transparent 70%,
-            var(--text-muted) 70%,
-            var(--text-muted) 72%,
-            transparent 72%
-        );
-    opacity: 0.5;
-    transition: opacity var(--t-fast) ease;
-}
-.floating-chat-resize-handle:hover { opacity: 0.9; }
-
-@media (max-width: 768px) {
-    .floating-chat-fab { display: none; }
-    .floating-chat-panel { display: none; }
-}
 
 
 /* ---- Settings page shell ---------------------------------------------
  *
  * Layout primitives for tab-driven settings pages (account, admin,
- * inquire-when-needed). The page is structured as:
+ * when needed). The page is structured as:
  *
  *   body.h-full.flex.flex-col.overflow-hidden
  *     page-header (56px, sticky-by-flex)
@@ -2450,50 +2200,6 @@ select option:hover {
     .modal-footer--between { flex-wrap: wrap; }
     .modal-footer--between > div { margin-inline-start: auto; }
 }
-
-/* The assistant's monogram (templates/includes/assistant_avatar.html) and
-   the scope chip of its chats ("This recording", "All recordings"). */
-.assistant-avatar {
-    --assistant-avatar-size: 28px;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--assistant-avatar-size);
-    height: var(--assistant-avatar-size);
-    border-radius: 999px;
-    /* The soft accent pair of the header "Ask" button and the scope chip,
-       with a faint ring so the circle still shows on an accent surface. */
-    background: var(--bg-accent);
-    color: var(--text-accent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-accent) 28%, transparent);
-    font-size: calc(var(--assistant-avatar-size) * 0.5);
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: 0;
-    user-select: none;
-}
-.assistant-avatar--sm { --assistant-avatar-size: 18px; }
-.assistant-avatar--md { --assistant-avatar-size: 28px; }
-.assistant-avatar--lg { --assistant-avatar-size: 56px; }
-
-.assistant-scope {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    max-width: 16rem;
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: var(--bg-accent);
-    color: var(--text-accent);
-    font-size: var(--fs-label);
-    font-weight: 500;
-    line-height: 1.5;
-    white-space: nowrap;
-}
-.assistant-scope > i { font-size: 0.85em; opacity: 0.85; }
-.assistant-scope > span { overflow: hidden; text-overflow: ellipsis; }
 
 /* Folder marks (folderMarkColor in static/js/modules/utils/colors.js): a
    white folder is drawn grey on a light page and a black one grey on a dark

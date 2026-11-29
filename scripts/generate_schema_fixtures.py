@@ -82,8 +82,8 @@ def generate(tag, deps_dir):
         SECRET_KEY='x', TEXT_MODEL_API_KEY='x', TRANSCRIPTION_API_KEY='x', OPENAI_API_KEY='x',
         TRANSCRIPTION_BASE_URL='https://api.openai.com/v1',
         TEXT_MODEL_BASE_URL='https://api.openai.com/v1',
-        USE_ASR_ENDPOINT='false', ENABLE_INQUIRE_MODE='false',
-        ENABLE_AUTO_PROCESSING='false', JOB_QUEUE_WORKERS='0', SUMMARY_QUEUE_WORKERS='0', INDEX_QUEUE_WORKERS='0', CONVERT_QUEUE_WORKERS='0',
+        USE_ASR_ENDPOINT='false',
+        ENABLE_AUTO_PROCESSING='false', JOB_QUEUE_WORKERS='0', SUMMARY_QUEUE_WORKERS='0', CONVERT_QUEUE_WORKERS='0',
         PYTHONPATH=deps_dir + os.pathsep + worktree, PYTHONDONTWRITEBYTECODE='1',
     )
 

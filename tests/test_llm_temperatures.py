@@ -1,6 +1,6 @@
 """Configurable sampling temperatures (#411).
 
-Each kind of request (summary, title, chat) is sent with the admin value
+Each kind of request (summary and title) is sent with the admin value
 from the Default Prompts tab, else the built-in default. An invalid saved value
 is ignored and the default is used.
 """
@@ -49,13 +49,13 @@ def _admin_value(kind, value):
 # ---------------------------------------------------------------- resolution
 
 def test_defaults_are_unchanged_from_earlier_releases(ctx):
-    assert {k: ls.get_temperature(k) for k in ls.TEMPERATURES} == {'summary': 0.5, 'title': 0.7, 'chat': 0.7}
+    assert {k: ls.get_temperature(k) for k in ls.TEMPERATURES} == {'summary': 0.5, 'title': 0.7}
     assert ls.resolve_temperature('summary') == (0.5, 'default')
 
 
 def test_admin_value_overrides_the_default(ctx):
-    _admin_value('chat', '0.3')
-    assert ls.resolve_temperature('chat') == (0.3, 'admin')
+    _admin_value('summary', '0.3')
+    assert ls.resolve_temperature('summary') == (0.3, 'admin')
     assert ls.resolve_temperature('title') == (0.7, 'default')
 
 
@@ -89,7 +89,6 @@ CALL_SITES = {
         'generate_summary_only_task': 'summary',
     },
     os.path.join('src', 'api', 'recordings.py'): {
-        'chat_with_transcription': 'chat',
     },
 }
 
@@ -156,9 +155,9 @@ def test_api_requires_an_admin(users):
 
 def test_api_reports_values_and_sources(users):
     admin, _ = users
-    _admin_value('chat', '0.9')
+    _admin_value('title', '0.9')
     data = _client(admin).get('/admin/llm-temperatures').get_json()['temperatures']
-    assert data['chat'] == {'value': 0.9, 'source': 'admin', 'default': 0.7}
+    assert data['title'] == {'value': 0.9, 'source': 'admin', 'default': 0.7}
     assert data['summary'] == {'value': 0.5, 'source': 'default', 'default': 0.5}
 
 

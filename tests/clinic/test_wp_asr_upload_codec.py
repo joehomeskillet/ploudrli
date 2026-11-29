@@ -87,8 +87,7 @@ def _post(uid, content, filename, **fields):
         session['_user_id'] = str(uid)
         session['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=0.25), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         return client.post(
             '/upload',
             data={'file': (io.BytesIO(content), filename), **fields},
@@ -132,6 +131,21 @@ def test_opus_declaration_matches_container_and_decodes(clinic_on, uid, original
     assert result.returncode == 0, result.stderr
     with wave.open(str(decoded), 'rb') as wav:
         assert wav.getnframes() > 0
+
+
+@needs_ffmpeg
+def test_webm_with_video_declared_as_opus_is_refused(clinic_on, uid, originals, tmp_path):
+    video = tmp_path / 'video.webm'
+    subprocess.run(
+        ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+         'color=size=64x64:duration=1', '-f', 'lavfi', '-i', 'sine=duration=1',
+         '-c:v', 'libvpx', '-c:a', 'libopus', '-shortest', str(video)],
+        check=True, capture_output=True, timeout=30)
+    response = _post(uid, video.read_bytes(), 'note.webm', audio_mime='audio/webm;codecs=opus')
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()['code'] == dictation_upload.FORMAT_MISMATCH
+    with app.app_context():
+        assert Recording.query.filter_by(user_id=uid).count() == 0
 
 
 @needs_ffmpeg

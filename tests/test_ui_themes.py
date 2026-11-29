@@ -169,13 +169,20 @@ def test_a_stored_theme_that_is_not_available_is_shown_as_the_default(user, clas
 # ---------------------------------------------------------------- before the first paint
 
 
+# The clinic error fallback is deliberately script-free and style-free
+# (tests/clinic/test_error_pages.py asserts no <script>/<style> in any error page),
+# so it cannot carry the pre-paint theme include. It replaces the Speakr error pages.
+_NO_THEME_PAGES = {os.path.join("errors", "minimal.html")}
+
+
 def _pages():
     pages = []
     for dirpath, _, files in os.walk(TEMPLATES):
         for name in files:
             if name.endswith(".html"):
                 text = open(os.path.join(dirpath, name), encoding="utf-8").read()
-                if "</head>" in text:
+                rel = os.path.relpath(os.path.join(dirpath, name), TEMPLATES)
+                if "</head>" in text and rel not in _NO_THEME_PAGES:
                     pages.append((os.path.relpath(os.path.join(dirpath, name), TEMPLATES), text))
     return pages
 
@@ -243,12 +250,9 @@ def test_the_picker_shows_only_available_themes(user, classic_available):
     assert 'data-ui-theme-choice="default" aria-pressed="true"' in account
     assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
     assert "/static/img/themes/default.webp" in account
-    assert "Classic" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
+    assert "Klassisch" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
     assert "?open=appearance" in account
-    # In the main app's appearance dialog the cards follow the reactive value.
-    index = client.get("/").get_data(as_text=True)
-    assert "@click=\"setUiTheme('classic')\"" in index
-    assert ":aria-pressed=\"uiTheme === 'classic' ? 'true' : 'false'\"" in index
+    assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
 
 
 def test_the_picker_text_follows_the_interface_language(user, classic_available):
@@ -265,19 +269,19 @@ def test_the_picker_text_follows_the_interface_language(user, classic_available)
 def test_slots_render_the_default_markup_alone_without_overrides(user):
     page = _client(user).get("/").get_data(as_text=True)
     assert "uiTheme ===" not in page
-    # The default partials are in the page.
-    assert "handleRecordingClick(recording, $event, visibleRecordingIds) || selectRecording(recording)" in page
-    assert "data-header-folder-toggle" in page
+    # The default status area includes the floating panel and the mobile sheet.
+    assert "data-queue-float" in page
+    assert 'data-queue-panel="sheet"' in page
 
 
 def test_a_theme_override_becomes_a_branch_switched_by_uiTheme(user, classic_available, monkeypatch):
     original = app.jinja_env.loader
-    override = '<div class="classic-row-marker" @click="selectRecording(recording)">x</div>'
+    override = '<div class="classic-status-marker">x</div>'
     monkeypatch.setattr(app.jinja_env, "loader", ChoiceLoader([
-        DictLoader({"themes/classic/sidebar-row.html": override}), original]))
+        DictLoader({"themes/classic/status-area.html": override}), original]))
     # Only this slot is overridden here, whatever the ported themes override.
     monkeypatch.setattr(ui_themes, "slot_overrides",
-                        lambda slot: ["classic"] if slot == "sidebar-row" else [])
+                        lambda slot: ["classic"] if slot == "status-area" else [])
     app.jinja_env.cache.clear()
     try:
         page = _client(user).get("/").get_data(as_text=True)
@@ -285,6 +289,6 @@ def test_a_theme_override_becomes_a_branch_switched_by_uiTheme(user, classic_ava
         app.jinja_env.cache.clear()
     branch = page.index("<template v-if=\"uiTheme === 'classic'\">")
     default = page.index("<template v-else>", branch)
-    assert branch < page.index("classic-row-marker") < default
-    assert default < page.index("handleRecordingClick(recording, $event, visibleRecordingIds)")
+    assert branch < page.index("classic-status-marker") < default
+    assert default < page.index("data-queue-float")
     assert page.count("<template v-if=\"uiTheme ===") == 1

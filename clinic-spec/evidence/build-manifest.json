@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 1239,
-      "sha256": "69c82f6cdacb74e4c36ce90031a7d71a99d41c631755c12edd55daeb0416c704"
+      "bytes": 20789,
+      "sha256": "3931ee3a87de9fc1e2e4243eb69a47428bd5b6dd22de5b95399f959b4434282f"
     },
     {
       "path": "README.md",
@@ -68,8 +68,8 @@
     },
     {
       "path": "config/dev.defaults.json",
-      "bytes": 4295,
-      "sha256": "532ccb25a72538db10b2b7ee521a0279a4fc2dfde2c46d587d9d56f08c58989f"
+      "bytes": 4254,
+      "sha256": "c7a3441dd067cecb8eb09f88bd3f92fec45bf5e65931de831fb9f9f14dec9e0f"
     },
     {
       "path": "config/import-agent-boundary.json",
@@ -83,8 +83,8 @@
     },
     {
       "path": "config/upstream.env.example",
-      "bytes": 881,
-      "sha256": "32f66311ec85b13e2a9c2280b387cbb7b131e6b1fc5804070aa4bb0c2aebeb7b"
+      "bytes": 855,
+      "sha256": "d0bfd2e876df10db70487075a2eebafe0ec736d9420bc58f3554dbc8614c8ef8"
     },
     {
       "path": "contracts/clinic-api.openapi.json",
@@ -283,8 +283,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 175773,
-      "sha256": "769c3038fd1d35fa896053851f16a4ced246e4a3efdd95f0ec9586c183fd3e94"
+      "bytes": 175769,
+      "sha256": "a39bd7c0ad596445ae72555fb8afbdff1b5b5af0f26fb0eec256faa75de163d1"
     },
     {
       "path": "planning/reference-questions.json",

@@ -72,7 +72,8 @@ class Stub:
 
 
 @pytest.fixture
-def stubs():
+def stubs(monkeypatch):
+    monkeypatch.setenv("TRANSCRIPTION_API_KEY", "k")
     made = []
 
     def make(label, **kwargs):
@@ -91,7 +92,6 @@ def env(monkeypatch):
                 "CLINIC_GPU_ASR_BASE_URL", "CLINIC_GPU_ASR_TIMEOUT", "CLINIC_GPU_ASR_MODEL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("CLINIC_MODE", "1")
-    monkeypatch.setenv("TRANSCRIPTION_API_KEY", "k")
     return monkeypatch
 
 
@@ -108,6 +108,8 @@ def run(env, cpu, gpu=None, timeout=None):
 
 def test_gpu_success_uses_gpu_only(env, stubs, caplog):
     cpu, gpu = stubs("cpu"), stubs("gpu")
+    env.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    env.setenv("NO_PROXY", "")
     with caplog.at_level(logging.WARNING):
         _, response = run(env, cpu, gpu)
     assert response.text.startswith("gpu:")
@@ -190,10 +192,32 @@ def test_without_gpu_config_behaviour_is_unchanged(env, stubs):
     assert response.text.startswith("cpu:")
 
 
-def test_gpu_config_is_ignored_without_clinic_mode(env, stubs):
-    from src.services.transcription.connectors.openai_whisper import OpenAIWhisperConnector
-    env.setenv("CLINIC_MODE", "0")
-    cpu, gpu = stubs("cpu"), stubs("gpu")
+@pytest.mark.parametrize("mode", [None, "0", "1"])
+def test_gpu_config_applies_whatever_clinic_mode_says(env, stubs, mode):
+    """SA-24: the GPU/CPU fallback no longer depends on the retired CLINIC_MODE switch."""
+    from src.clinic.asr_fallback import FallbackTranscriptionConnector
+    if mode is None:
+        env.delenv("CLINIC_MODE", raising=False)
+    else:
+        env.setenv("CLINIC_MODE", mode)
+    cpu, gpu = stubs("cpu"), stubs("gpu", status=503)
     connector, response = run(env, cpu, gpu)
-    assert type(connector) is OpenAIWhisperConnector
-    assert gpu.posts == 0
+    assert isinstance(connector, FallbackTranscriptionConnector)
+    assert response.text.startswith("cpu:")
+    assert (gpu.posts, cpu.posts) == (1, 1)
+
+
+def test_public_gpu_url_fails_before_health_or_audio(env, stubs, monkeypatch):
+    from src.services.transcription.exceptions import ConfigurationError
+    import src.clinic.asr_fallback as fallback
+
+    def no_health(*args, **kwargs):
+        raise AssertionError("no health probe may reach a public GPU URL")
+
+    monkeypatch.setattr(fallback.httpx, "get", no_health)
+    cpu = stubs("cpu")
+    env.setenv("TRANSCRIPTION_BASE_URL", cpu.url)
+    env.setenv("CLINIC_GPU_ASR_BASE_URL", "https://gpu.example.com/v1")
+    with pytest.raises(ConfigurationError, match="local or private service"):
+        ConnectorRegistry().initialize_from_env()
+    assert cpu.posts == 0

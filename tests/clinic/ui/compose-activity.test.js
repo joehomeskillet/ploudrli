@@ -58,6 +58,10 @@ function fakeClient(handler) {
     };
 }
 
+const POLICY_PATH = '/statistics/collection';
+const uncollected = { coverage: 'uncollected', count: null, zero_activity: false };
+const policy = () => ({ usage: { enabled: false, retention_days: null }, history: { enabled: true, retention_days: 90 } });
+
 const source = () => readFileSync(new URL('../../../static/js/clinic/compose-activity.js', import.meta.url), 'utf8');
 
 describe('activity view composition', () => {
@@ -102,6 +106,30 @@ describe('statistics query', () => {
         expect(params.get('time_basis')).toBe('completed');
     });
 
+    it('sends the selected report, processing basis and both role filters', () => {
+        const built = buildStatisticsQuery({ report: 'turnaround', timeBasis: 'processing', authorId: '4', typistId: '9' });
+        expect(Object.fromEntries(new URLSearchParams(built.query))).toEqual({
+            report: 'turnaround', time_basis: 'processing', author_user_id: '4', typist_user_id: '9',
+        });
+        expect(buildStatisticsQuery({ typistId: '2147483648' }).error).toMatch(/Benutzer-ID/);
+    });
+
+    it.each(['', 'deadlines', 'deletions', 'turnaround', 'app_usage'])('builds the %s report request with optional filters', async (report) => {
+        const client = fakeClient(() => ok({ ...AGGREGATE, report }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        expect(ActivityView.setup({ client, currentUser: { id: 7 }, vue: fakeVue() }).reports.map((option) => option.value)).toContain(report);
+        Object.assign(ctrl.state.form, { report, from: '2026-11-01', to: '2026-12-01', authorId: ' 4 ', typistId: '' });
+        await ctrl.load();
+        const [request] = client.request.mock.lastCall;
+        const [path, query] = request.split('?');
+        expect(path).toBe(STATISTICS_PATH);
+        expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+            time_basis: 'created', from: '2026-11-01', to: '2026-12-01', author_user_id: '4',
+            ...(report ? { report } : {}),
+        });
+        expect(new URLSearchParams(buildStatisticsQuery({ report, authorId: '', typistId: '9' }).query).get('typist_user_id')).toBe('9');
+    });
+
     it('refuses invalid input before any request', () => {
         expect(buildStatisticsQuery({ from: '2026-02-30' }).error).toMatch(/JJJJ-MM-TT/);
         expect(buildStatisticsQuery({ from: '2026-05-02', to: '2026-05-01' }).error).toMatch(/Enddatum/);
@@ -128,8 +156,51 @@ describe('statistics rendering from the real aggregate shape', () => {
         expect(row.known).toBe(0);
     });
 
+    it('loads the deletion report and displays unavailable rather than counts of other records', async () => {
+        const client = fakeClient(() => ok({
+            ...AGGREGATE, report: 'deletions', buckets: [], deleted_count: null, deletion_coverage: 'unavailable',
+        }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        ctrl.state.form.report = 'deletions';
+        await ctrl.load();
+        expect(client.request).toHaveBeenCalledWith(STATISTICS_PATH + '?time_basis=created&report=deletions');
+        expect(ctrl.state.status).toBe('ready');
+        expect(ctrl.state.view.deletionStatus).toBe('nicht verfügbar');
+        expect(ACTIVITY_TEMPLATE).toContain('Löschungen: {{ state.view.deletionStatus }}');
+    });
+
+    it('distinguishes zero missed deadlines, missing turnaround samples and partial usage coverage', () => {
+        const deadlines = buildStatisticsView({
+            ...AGGREGATE, report: 'deadlines', buckets: [{ ...AGGREGATE.buckets[0], missed_deadlines: 0, known_deadline_count: 2 }],
+        });
+        expect(deadlines.rows[0].metrics).toEqual(['0', '2']);
+        const turnaround = buildStatisticsView({
+            ...AGGREGATE, report: 'turnaround', buckets: [{ ...AGGREGATE.buckets[0], turnaround: {
+                processing: { sample_count: 2, median_seconds: 5.5, average_seconds: 5.5 },
+                acceptance: { sample_count: 0, median_seconds: null, average_seconds: null },
+                completion: { sample_count: 0, median_seconds: null, average_seconds: null },
+            } }],
+        });
+        expect(turnaround.rows[0].metrics.slice(0, 6)).toEqual(['2', '5.5', '5.5', '0', 'Nicht erhoben', 'Nicht erhoben']);
+        const usage = buildStatisticsView({ ...AGGREGATE, report: 'app_usage', app_usage: { coverage: 'partial', count: 0 } });
+        expect(usage.usage).toMatchObject({ label: 'Teilweise erhoben', count: null });
+    });
+
+    it('shows missing report metrics without inventing zeroes', () => {
+        const deadlines = buildStatisticsView({ ...AGGREGATE, report: 'deadlines', buckets: [
+            { ...AGGREGATE.buckets[0], missed_deadlines: 0, known_deadline_count: 0 },
+        ] });
+        expect(deadlines.metricLabels).toEqual(['Verpasste Fristen', 'Mit bekannter Frist']);
+        expect(deadlines.rows[0].metrics).toEqual(['Nicht erhoben', '0']);
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'app_usage' }).usage.label).toBe('Nicht erhoben');
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'app_usage', app_usage: { coverage: 'partial', count: 3 } }).usage)
+            .toMatchObject({ count: 3, label: 'Teilweise erhoben' });
+        expect(buildStatisticsView({ ...AGGREGATE, report: 'deletions' }).deletionStatus).toBe('nicht verfügbar');
+    });
+
     it('rejects a malformed body', () => {
         expect(buildStatisticsView(null)).toBeNull();
+        expect(buildStatisticsView({ ...AGGREGATE, buckets: [null] })).toBeNull();
         expect(buildStatisticsView({ buckets: 'x', group_by: [], zone: 'Europe/Zurich' })).toBeNull();
     });
 
@@ -153,6 +224,13 @@ describe('statistics rendering from the real aggregate shape', () => {
         await ctrl.load();
         expect(ctrl.state.status).toBe('empty');
         expect(ctrl.state.view.rows).toEqual([]);
+    });
+
+    it('shows the empty state for the API’s ungrouped zero-count bucket', async () => {
+        const client = fakeClient(() => ok({ ...AGGREGATE, group_by: [], buckets: [{ count: 0 }] }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.load();
+        expect(ctrl.state.status).toBe('empty');
     });
 
     it('shows the 403 state and keeps no figures', async () => {
@@ -192,6 +270,35 @@ describe('statistics rendering from the real aggregate shape', () => {
         expect(client.request).not.toHaveBeenCalled();
     });
 
+    it('clears a displayed report on filter changes and ignores old replies before resubmission', async () => {
+        let resolve;
+        const client = fakeClient();
+        client.request.mockResolvedValueOnce(ok(AGGREGATE)).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.load();
+        expect(ctrl.state.view).not.toBeNull();
+        Object.assign(ctrl.state.form, { report: 'turnaround', timeBasis: 'processing' });
+        ctrl.filtersChanged();
+        expect(ctrl.state.view).toBeNull();
+        const pending = ctrl.load();
+        ctrl.state.form.report = '';
+        ctrl.filtersChanged();
+        resolve(ok({ ...AGGREGATE, report: 'turnaround' }));
+        await pending;
+        expect(ctrl.state.form.timeBasis).toBe('created');
+        expect(ctrl.state.status).toBe('idle');
+        expect(ctrl.state.view).toBeNull();
+    });
+
+    it('does not render figures if a response belongs to a different report', async () => {
+        const client = fakeClient(() => ok(AGGREGATE));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        ctrl.state.form.report = 'deadlines';
+        await ctrl.load();
+        expect(ctrl.state.status).toBe('error');
+        expect(ctrl.state.view).toBeNull();
+    });
+
     it('ignores a late answer after a newer request', async () => {
         const pending = [];
         const client = fakeClient(() => new Promise((resolve) => pending.push(resolve)));
@@ -206,12 +313,210 @@ describe('statistics rendering from the real aggregate shape', () => {
     });
 });
 
+describe('statistics CSV export', () => {
+    const csv = new Blob(['status,count\nopen,1\n'], { type: 'text/csv; charset=utf-8' });
+
+    it('downloads the CSV blob using current filters instead of the last loaded query', async () => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient((path) => ok(path.startsWith(STATISTICS_PATH) ? AGGREGATE : csv));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        await ctrl.load();
+        Object.assign(ctrl.state.form, {
+            timeBasis: 'completed', from: '2026-11-01', to: '2026-12-01', grain: 'week', groupBy: ['period', 'status'],
+        });
+        ctrl.filtersChanged();
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledTimes(2);
+        const [request, options] = client.request.mock.lastCall;
+        const [path, query] = request.split('?');
+        expect(path).toBe('/statistics/export.csv');
+        expect(options).toEqual({ responseType: 'blob' });
+        expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+            time_basis: 'completed', from: '2026-11-01', to: '2026-12-01', grain: 'week', group_by: 'status,period',
+        });
+        expect(downloadCsv).toHaveBeenCalledTimes(1);
+        expect(downloadCsv).toHaveBeenCalledWith(csv);
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: '', exportStatus: 'Datei wird heruntergeladen.' });
+        expect(ACTIVITY_TEMPLATE).toContain('aria-label="CSV exportieren" @click="exportCsv()"');
+    });
+
+    it.each([
+        [{ from: '2026-02-30' }, 'Datum bitte als JJJJ-MM-TT eingeben.'],
+        [{ from: '2026-12-01', to: '2026-11-01' }, 'Das Enddatum muss nach dem Startdatum liegen.'],
+        [{ from: '2026-11-01', to: '2026-12-01', groupBy: ['period'] }, 'Bitte ein Zeitraster wählen.'],
+        [{ typistId: '0' }, 'Bitte eine gültige Benutzer-ID eingeben.'],
+    ])('blocks invalid CSV filters %j before requesting', async (filters, message) => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient();
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        Object.assign(ctrl.state.form, filters);
+        await ctrl.exportCsv();
+        expect(client.request).not.toHaveBeenCalled();
+        expect(downloadCsv).not.toHaveBeenCalled();
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: message, exportStatus: '' });
+    });
+
+    it.each([
+        ['400', { outcome: 'validation', status: 400 }, 'Bitte prüfen Sie die Statistikfilter.'],
+        ['400 with report', { outcome: 'validation', status: 400 }, 'Wählen Sie «Diktate: Anzahl und Dauer» und lassen Sie die Personenfilter leer.', 'turnaround'],
+        ['403', { outcome: 'permission', status: 403 }, 'Keine Berechtigung für diese Statistik.'],
+        ['409', { outcome: 'conflict', status: 409 }, 'Die Berechtigungen haben sich geändert. Bitte neu laden.'],
+        ['HTML', ok(new Blob(['<html></html>'], { type: 'text/html' })), 'Die Datei konnte nicht erstellt werden.'],
+        ['network failure', { outcome: 'network' }, 'Die CSV-Datei konnte nicht heruntergeladen werden. Bitte erneut versuchen.'],
+    ])('shows a German alert and does not download on %s', async (_label, response, message, report = '') => {
+        const downloadCsv = vi.fn();
+        const client = fakeClient(() => response);
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        ctrl.state.form.report = report;
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledWith(
+            '/statistics/export.csv?time_basis=created' + (report ? '&report=' + report : ''), { responseType: 'blob' },
+        );
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: message, exportStatus: '' });
+        expect(ACTIVITY_TEMPLATE).toMatch(/v-if="state\.exportError"[^>]*role="alert">{{ state\.exportError }}/);
+        expect(downloadCsv).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['account switch', (ctrl) => ctrl.setUser({ id: 8 })],
+        ['disposal', (ctrl) => ctrl.dispose()],
+    ])('ignores duplicate requests and a late download after %s', async (_label, invalidate) => {
+        let resolve;
+        const downloadCsv = vi.fn();
+        const client = fakeClient(() => new Promise((r) => { resolve = r; }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 }, downloadCsv });
+        const pending = ctrl.exportCsv();
+        expect(ctrl.state.exportBusy).toBe(true);
+        await ctrl.exportCsv();
+        expect(client.request).toHaveBeenCalledTimes(1);
+        invalidate(ctrl);
+        resolve(ok(csv));
+        await pending;
+        expect(downloadCsv).not.toHaveBeenCalled();
+        expect(ctrl.state).toMatchObject({ exportError: '', exportStatus: '' });
+    });
+
+    it('does not export in history-only mode', async () => {
+        const client = fakeClient();
+        const view = ActivityView.setup({ client, currentUser: { id: 7 }, dictationId: D, vue: fakeVue() });
+        await view.exportCsv();
+        expect(client.request).not.toHaveBeenCalled();
+    });
+});
+
+describe('statistics collection', () => {
+    it('mounts the saved switches and persists each switch and retention across a reload', async () => {
+        const saved = policy();
+        const client = fakeClient((path, opts) => {
+            if (path !== POLICY_PATH) return ok(uncollected);
+            if (!opts) return ok(saved);
+            const { kind, enabled, retention_days } = opts.body;
+            saved[kind] = { enabled, retention_days };
+            return ok(opts.body);
+        });
+        const mount = () => ActivityView.setup({ client, currentUser: { id: 7, is_admin: true }, vue: fakeVue() });
+        const view = mount();
+        await view.loadPolicy();
+        expect(view.state.policy.usage).toMatchObject({ enabled: false, retention_days: null });
+        Object.assign(view.state.policy.usage, { enabled: true, retention_days: 30 });
+        await view.savePolicy('usage');
+        expect(client.request).toHaveBeenCalledWith(POLICY_PATH, {
+            method: 'PUT', body: { kind: 'usage', enabled: true, retention_days: 30 },
+        });
+        expect(view.state.policy.usage.message).toBe('Gespeichert.');
+        expect(saved.history).toEqual({ enabled: true, retention_days: 90 });
+        Object.assign(view.state.policy.history, { enabled: false, retention_days: 45 });
+        await view.savePolicy('history');
+        const reopened = mount();
+        await reopened.loadPolicy();
+        expect(reopened.state.policy.usage).toMatchObject({ enabled: true, retention_days: 30 });
+        expect(reopened.state.policy.history).toMatchObject({ enabled: false, retention_days: 45 });
+        expect(reopened.state.periods[0].status.label).toBe('Nicht erhoben');
+    });
+
+    it('queries coverage for the submitted bounds and distinguishes no data from an observed zero', async () => {
+        let usage = uncollected;
+        let history = { coverage: 'collected', count: 0, zero_activity: true };
+        const client = fakeClient((path) => {
+            if (path === POLICY_PATH) return ok(policy());
+            if (path.startsWith(STATISTICS_PATH)) return ok(AGGREGATE);
+            return ok(path.startsWith('/statistics/usage?') ? usage : history);
+        });
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.loadPolicy();
+        Object.assign(ctrl.state.form, { from: '2026-11-01', to: '2026-11-02', timeBasis: 'completed' });
+        await ctrl.load();
+        expect(client.request).toHaveBeenCalledWith('/statistics/usage?from=2026-11-01&to=2026-11-02');
+        expect(ctrl.state.periods.map(({ status }) => status)).toEqual([
+            { label: 'Nicht erhoben', warning: true },
+            { label: 'Erhoben', warning: false, count: 0, limited: false },
+        ]);
+        expect(ACTIVITY_TEMPLATE).toContain('{{ period.status.label }}');
+        expect(ACTIVITY_TEMPLATE).toContain('v-if="period.status.count != null"');
+        usage = { coverage: 'partial', count: 0, zero_activity: false, retention_limited: true };
+        history = {};
+        await ctrl.load();
+        expect(ctrl.state.periods.map(({ status }) => status)).toEqual([
+            { label: 'Teilweise erhoben', warning: true, count: null, limited: true },
+            { label: 'Nicht verfügbar' },
+        ]);
+    });
+
+    it.each([{ outcome: 'permission', status: 403 }, { outcome: 'error', status: 404 }])(
+        'does not claim that an unavailable policy was never collected ($status)', async (response) => {
+            const client = fakeClient(() => response);
+            const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+            await ctrl.loadPolicy();
+            expect(ctrl.state.policy).toBeNull();
+            expect(ctrl.state.periods).toEqual([]);
+            expect(client.request).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it('does not save an invalid duration or report an unsuccessful save as confirmed', async () => {
+        const client = fakeClient((path, opts) => (opts ? { outcome: 'network' } : ok(path === POLICY_PATH ? policy() : uncollected)));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.loadPolicy();
+        client.request.mockClear();
+        await ctrl.savePolicy('usage');
+        expect(client.request).not.toHaveBeenCalled();
+        expect(ctrl.state.policy.usage.error).toBe(true);
+        ctrl.state.policy.usage.retention_days = 30;
+        await ctrl.savePolicy('usage');
+        expect(ctrl.state.policy.usage.message).toContain('Speichern nicht bestätigt');
+    });
+
+    it('does not restore a late policy response after switching accounts', async () => {
+        let resolve;
+        const client = fakeClient(() => new Promise((r) => { resolve = r; }));
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        const pending = ctrl.loadPolicy();
+        ctrl.setUser({ id: 8 });
+        resolve(ok(policy()));
+        await pending;
+        expect(ctrl.state.policy).toBeNull();
+        expect(ctrl.state.periods).toEqual([]);
+        expect(client.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not request collection data in history-only mode or for non-admins', async () => {
+        const client = fakeClient();
+        for (const props of [{ dictationId: D, currentUser: { id: 7, is_admin: true } }, { currentUser: { id: 7 } }]) {
+            const vue = fakeVue();
+            const view = ActivityView.setup({ client, vue, ...props });
+            vue.hooks.mounted[0]();
+            await view.loadPolicy();
+        }
+        expect(client.request).not.toHaveBeenCalledWith(POLICY_PATH);
+    });
+});
+
 describe('history section', () => {
     it('opens only a canonical dictation id and aborts the previous context', () => {
         const client = fakeClient();
         const ctrl = createActivityController({ client, currentUser: { id: 7 } });
         expect(ctrl.openHistory('nicht-gueltig')).toBe(false);
-        expect(ctrl.state.historyMessage).toBe('Bitte eine gültige Diktat-ID eingeben.');
+        expect(ctrl.state.historyMessage).toBe('Wählen Sie ein Diktat aus der Liste oder geben Sie seine Nummer ein.');
         expect(ctrl.state.dictationId).toBeNull();
         expect(ctrl.openHistory(' ' + D.toUpperCase() + ' ')).toBe(true);
         expect(ctrl.state.dictationId).toBe(D);

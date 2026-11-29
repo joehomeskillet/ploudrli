@@ -4,7 +4,6 @@ The web route, API v1 and full-recording retention each had their own copy
 of this, and they had drifted. API v1 built a filesystem path from the
 storage locator by hand, which never matches a locator such as
 local://recordings/... or an S3 object, so the media file was left behind.
-Retention sent no recording.deleted webhook and left the export in place.
 """
 
 from flask import current_app
@@ -23,10 +22,9 @@ def _remove_playback_derivative(storage, locator):
 
 
 def delete_recording_completely(recording, storage=None, strict_media=False, reason='deleted',
-                                audit_reason=None):
+                                audit_reason=None, *, private_purge=False):
     """Delete the media, the rows that reference the recording, and the recording.
 
-    Emits the recording.deleted webhook and marks the export as deleted.
     Orphaned speaker profiles are left to the caller, which may be deleting
     many recordings. Commits; raises on a database error so the caller can
     roll back.
@@ -40,6 +38,9 @@ def delete_recording_completely(recording, storage=None, strict_media=False, rea
     audit_reason: the reason code of the recording.deleted audit row (user,
     retention, account_deleted, ownerless, upload_canceled, merged). Default:
     retention for a retention deletion, else user.
+
+    private_purge: leave commit and content-free auditing to the clinic
+    purge transaction. Do not publish the private deletion to integrations.
     """
     from src.models.processing_job import ProcessingJob
     from src.models.speaker_snippet import SpeakerSnippet
@@ -49,8 +50,6 @@ def delete_recording_completely(recording, storage=None, strict_media=False, rea
         storage = get_storage_service()
 
     recording_id = recording.id
-    title = recording.title
-    user_id = recording.user_id
 
     if recording.audio_path:
         try:
@@ -75,18 +74,23 @@ def delete_recording_completely(recording, storage=None, strict_media=False, rea
 
     # A transcription still running on the WhisperX ASR service is cancelled
     # there, and a finished one has its stored transcript removed.
-    try:
-        from src.services.transcription.provider_tasks import cancel_remote_tasks
-        cancel_remote_tasks(ProcessingJob.query.filter(
-            ProcessingJob.recording_id == recording_id,
-            ProcessingJob.provider_task.isnot(None)).all())
-    except Exception as e:
-        current_app.logger.warning(f"Cancelling ASR jobs of recording {recording_id} failed: {e}")
+    if not private_purge:  # The clinic purge already required confirmation before deleting files.
+        try:
+            from src.services.transcription.provider_tasks import cancel_remote_tasks
+            cancel_remote_tasks(ProcessingJob.query.filter(
+                ProcessingJob.recording_id == recording_id,
+                ProcessingJob.provider_task.isnot(None)).all())
+        except Exception as e:
+            current_app.logger.warning(f"Cancelling ASR jobs of recording {recording_id} failed: {e}")
 
     snippets = SpeakerSnippet.query.filter_by(recording_id=recording_id).delete()
     jobs = ProcessingJob.query.filter_by(recording_id=recording_id).delete()
     if snippets or jobs:
         current_app.logger.info(f"Deleted {snippets} speaker snippets and {jobs} processing jobs for recording {recording_id}")
+
+    if private_purge:
+        db.session.delete(recording)
+        return
 
     # The one audit point of every deletion of a recording: web, bulk, API,
     # retention, account deletion. In the transaction of the deletion.
@@ -100,19 +104,6 @@ def delete_recording_completely(recording, storage=None, strict_media=False, rea
     finally:
         db.session.info.pop('tombstone_reason', None)
     current_app.logger.info(f"Deleted recording {recording_id}")
-
-    try:
-        from src.services.webhook_dispatch import emit_webhook_event
-        emit_webhook_event(user_id=user_id, event_type='recording.deleted',
-                           data={'recording_id': recording_id, 'title': title})
-    except Exception as e:
-        current_app.logger.warning(f"Webhook emit (recording.deleted) failed: {e}")
-
-    try:
-        from src.file_exporter import mark_export_as_deleted
-        mark_export_as_deleted(recording_id)
-    except Exception as e:
-        current_app.logger.warning(f"Marking export as deleted failed for recording {recording_id}: {e}")
 
 
 def forget_recording_sessions(recording_id):

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LABELS, createRecorderPhases, createRecorderPhasesComponent } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { LABELS, createRecorderPhases } from '../../../static/js/clinic/recorder-phases-ui.js';
 
 function recorder(upload) {
     return {
@@ -65,6 +65,30 @@ describe('recorder phases', () => {
         expect(m.getState().phase).toBe('sent');
     });
 
+    it('uploads the successfully started type across retries without changing VOX options', async () => {
+        const rec = recorder();
+        const m = createRecorderPhases({ recorder: rec, automaticTitle: true });
+        rec.startRecording.mockResolvedValueOnce(false);
+        expect((await m.start('bericht')).ok).toBe(false);
+        m.setTitle('Test');
+        expect((await m.start('sitzung', { voxEnabled: true })).ok).toBe(true);
+        expect(rec.startRecording).toHaveBeenLastCalledWith({ voxEnabled: true });
+        expect((await m.start('notiz')).ok).toBe(false);
+        await m.stop();
+        rec.uploadRecordedAudio.mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce({ dictation_id: 'synthetic-dictation', recording_type: 'sitzung' });
+        expect((await m.send()).ok).toBe(false);
+        expect((await m.send()).ok).toBe(true);
+        expect(rec.uploadRecordedAudio.mock.calls).toEqual([
+            [{ title: 'Test', recordingType: 'sitzung' }],
+            [{ title: 'Test', recordingType: 'sitzung' }],
+        ]);
+        m.reset();
+        await toReview(m);
+        await m.send();
+        expect(rec.uploadRecordedAudio).toHaveBeenLastCalledWith({ title: 'Bericht' });
+    });
+
     it('treats an upload without receipt as failed', async () => {
         const m = createRecorderPhases({ recorder: recorder(async () => undefined) });
         await toReview(m);
@@ -111,21 +135,5 @@ describe('recorder phases', () => {
         expect(m.surface().tokens.color).toMatch(/^--/);
         await toReview(m);
         expect(m.surface().status).toBe('pending');
-    });
-
-    it('exports a component with labelled, keyboard-native controls', () => {
-        const vue = {
-            h: (tag, props, children) => ({ tag, props, children }),
-            defineComponent: (def) => def,
-            shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }),
-        };
-        const component = createRecorderPhasesComponent(vue);
-        const tree = component.setup({ options: { recorder: recorder() } })();
-        const [label, input, group, status] = tree.children;
-        expect(label.props.for).toBe(input.props.id);
-        expect(input.props['aria-required']).toBe('true');
-        expect(group.children.every((b) => b.tag === 'button' && b.props.type === 'button')).toBe(true);
-        expect(status.props['aria-live']).toBe('polite');
     });
 });

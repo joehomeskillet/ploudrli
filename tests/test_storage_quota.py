@@ -2,9 +2,8 @@
 
 Storage is the size of a user's own recordings whose audio is kept. Uploads
 that would go over the quota are refused with 507 and a JSON body; a
-recording made in the app is checked when it starts and kept at the end; the
-watch folder leaves a file that does not fit where it is and tells the user
-once. Admins set the quota, with a default for new accounts.
+recording made in the app is checked when it starts and kept at the end.
+Admins set the quota, with a default for new accounts.
 
 SHARED-DB: users, tokens, recordings and notifications are removed afterwards.
 """
@@ -13,10 +12,8 @@ import io
 import os
 import secrets
 import sys
-import tempfile
 import uuid
 from datetime import datetime
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -24,9 +21,10 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import APIToken, Notification, Recording, SystemSetting, User
 from src.services import storage_quota as sq
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token, local_session
 from tests.test_cov_recordings_write import _do_upload, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -59,6 +57,7 @@ def world():
         yield made
         db.session.rollback()
         for uid in made["users"]:
+            ClinicAccountPolicy.query.filter_by(user_id=uid).delete()
             Notification.query.filter_by(user_id=uid).delete()
             APIToken.query.filter_by(user_id=uid).delete()
             Recording.query.filter_by(user_id=uid).delete()
@@ -208,13 +207,14 @@ def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
     u = world["user"](quota_mb=1)
     world["rec"](u, MB)
     plain = f"tok-{secrets.token_urlsafe(12)}"
-    db.session.add(APIToken(user_id=u.id, token_hash=hash_token(plain), name="t"))
+    db.session.add(APIToken(user_id=u.id, token_hash=hash_legacy_token(plain), name="t"))
     db.session.commit()
     with _upload_mocks(_staging()), app.test_client() as c:
-        resp = c.post("/api/v1/recordings/upload", headers={"Authorization": f"Bearer {plain}"},
+        resp = c.post("/upload", headers={"Authorization": f"Bearer {plain}"},
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
                       content_type="multipart/form-data")
-    assert resp.status_code == 507 and resp.get_json()["code"] == "storage_quota_exceeded"
+    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+    assert Recording.query.filter_by(user_id=u.id).count() == 1
 
 
 def test_a_session_cannot_open_at_the_quota(world):
@@ -245,18 +245,12 @@ def test_a_merge_that_keeps_the_originals_needs_room(world):
     assert resp.status_code == 507
 
 
-# ----------------------------------------------------------------- watch folder
-
-def test_the_watch_folder_leaves_a_file_that_does_not_fit(world):
-    from src.file_monitor import FileMonitor
+def test_a_quota_notice_resolves_when_there_is_room(world):
     u = world["user"](quota_mb=1)
     world["rec"](u, MB)
-    folder = Path(tempfile.mkdtemp())
-    locked = folder / "meeting.mp3.processing"
-    locked.write_bytes(b"\x00" * 4096)
-    monitor = FileMonitor(str(folder), check_interval=30)
-    monitor._process_file(locked, u.id)
-    assert (folder / "meeting.mp3").exists() and not locked.exists()
+    with pytest.raises(sq.StorageQuotaExceeded) as error:
+        sq.check_room(u, 4096)
+    sq.raise_notice(u, error.value, "meeting.mp3")
     assert Recording.query.filter_by(user_id=u.id).count() == 1
     notes = Notification.query.filter_by(user_id=u.id, kind=sq.KIND_STORAGE_QUOTA_REACHED).all()
     assert len(notes) == 1 and notes[0].params["filename"] == "meeting.mp3"
@@ -272,30 +266,35 @@ def test_the_watch_folder_leaves_a_file_that_does_not_fit(world):
 def test_admins_set_and_clear_the_quota(world):
     admin = world["user"](admin=True)
     target = world["user"]()
-    client = app.test_client()
-    _login(client, admin)
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": 500}).get_json()["storage_quota_mb"] == 500
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": -1}).status_code == 400
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": None}).get_json()["storage_quota_mb"] is None
+    db.session.add(ClinicAccountPolicy(user_id=target.id, status="active"))
+    client = local_session(admin, ClinicAccountPolicy(user_id=admin.id, status="active", is_identity_admin=True))
+    path = f"/admin/users/{target.id}"
+    saved = client.put(path, json={"storage_quota_mb": 500, "expected_version": 1})
+    assert saved.status_code == 200
+    assert db.session.get(User, target.id).storage_quota_mb == 500
+    version = saved.json["version"]
+    assert client.put(path, json={"storage_quota_mb": -1, "expected_version": version}).status_code == 400
+    assert db.session.get(User, target.id).storage_quota_mb == 500
+    assert client.put(path, json={"storage_quota_mb": None, "expected_version": version}).status_code == 200
+    assert db.session.get(User, target.id).storage_quota_mb is None
 
 
 def test_new_accounts_get_the_default_quota(world):
     admin = world["user"](admin=True)
-    client = app.test_client()
-    _login(client, admin)
+    client = local_session(admin, ClinicAccountPolicy(user_id=admin.id, status="active", is_identity_admin=True))
     old = SystemSetting.get_setting("default_storage_quota_mb", 0)
     SystemSetting.set_setting("default_storage_quota_mb", "250", setting_type="integer")
     try:
         s = secrets.token_hex(4)
-        made = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test", "password": "Passw0rd!x"})
+        made = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test"})
         assert made.status_code == 201, made.data
         world["users"].append(made.get_json()["id"])
-        assert made.get_json()["storage_quota_mb"] == 250
+        assert db.session.get(User, made.json["id"]).storage_quota_mb == 250
         s = secrets.token_hex(4)
-        own = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test",
-                                                "password": "Passw0rd!x", "storage_quota_mb": 40})
+        own = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test", "storage_quota_mb": 40})
+        assert own.status_code == 201, own.data
         world["users"].append(own.get_json()["id"])
-        assert own.get_json()["storage_quota_mb"] == 40
+        assert db.session.get(User, own.json["id"]).storage_quota_mb == 40
     finally:
         SystemSetting.set_setting("default_storage_quota_mb", str(old or 0), setting_type="integer")
 
@@ -309,11 +308,7 @@ def test_users_see_their_usage(world):
     assert body["used_bytes"] == 2 * MB and body["quota_bytes"] == 10 * MB
     page = client.get("/account")
     assert page.status_code == 200 and b'id="account-storage"' in page.data
-    plain = f"tok-{secrets.token_urlsafe(12)}"
-    db.session.add(APIToken(user_id=u.id, token_hash=hash_token(plain), name="t"))
-    db.session.commit()
-    with app.test_client() as c:
-        me = c.get("/api/v1/users/me", headers={"Authorization": f"Bearer {plain}"}).get_json()
+    me = client.get("/api/v1/users/me").get_json()
     assert me["storage"] == {"used_bytes": 2 * MB, "quota_bytes": 10 * MB, "available_bytes": 8 * MB}
 
 

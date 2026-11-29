@@ -14,7 +14,7 @@ from flask import Flask, jsonify
 from flask_login import LoginManager, UserMixin, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
-from src.clinic import policy, vocabulary
+from src.clinic import policy, pools, presets, vocabulary
 from src.clinic.asr_capabilities import (
     AsrCapability,
     AsrCapabilityRegistry,
@@ -68,6 +68,8 @@ def app(tmp_path, monkeypatch):
     CSRFProtect(flask_app)
 
     with flask_app.app_context():
+        pools.create_tables()
+        presets.create_tables()
         vocabulary.create_tables()
 
     @flask_app.get("/test-login")
@@ -138,15 +140,20 @@ def test_commands_resource_positive_etag_and_precedence(client_session, app):
     assert cached.status_code == 304
 
 
-def test_commands_resource_unauthorized_and_clinic_off(app, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_commands_resource_requires_a_session(app, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     client = app.test_client()
     unauth = client.get("/resources/commands")
     assert unauth.status_code == 401
     assert unauth.json["code"] == "UNAUTHORIZED"
 
-    monkeypatch.delenv("CLINIC_MODE")
-    off = client.get("/resources/commands")
-    assert off.status_code == 404
+    client.get("/test-login")
+    listed = client.get("/resources/commands")
+    assert (listed.status_code, listed.json["items"]) == (200, [])
 
 
 def test_pronunciations_resource_and_local_edit_before_provider_proven(client_session, app):

@@ -56,8 +56,7 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
         s['_user_id'] = str(uid)
         s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         return client.post('/upload', data={'file': (io.BytesIO(content), filename), **fields},
                            content_type='multipart/form-data')
 
@@ -79,6 +78,27 @@ def test_upload_creates_one_dictation_for_author_and_pool(clinic_on, originals, 
         assert entries[0].row['status'] == workflow.DRAFT and entries[0].pool_id == author['pool']
         original = ClinicOriginal.query.filter_by(dictation_id=rows[0].id).one()
         assert original.origin_ref.startswith('upload:recording:%d:' % response.get_json()['id'])
+
+
+@pytest.mark.parametrize(('kind', 'asr'), [('sitzung', True), ('patientengespraech', True), ('notiz', False)])
+def test_private_upload_without_author_pool_preserves_type_and_asr(clinic_on, originals, author, kind, asr):
+    client_upload_id = str(uuid.uuid4())
+    response = _post(author['nopool'], from_recorder='true', recording_type=kind,
+                     use_speech_recognition='false', client_upload_id=client_upload_id)
+    assert response.status_code == 202, response.get_data(as_text=True)
+    assert response.json['recording_type'] == kind
+    assert response.json['use_speech_recognition'] is asr
+    [row] = _dictations(author['nopool'])
+    assert row.recording_type == kind and row.pool_id is None
+    with app.app_context():
+        assert worklist_entries.load_entries(author['nopool']) == []
+        entries = worklist_entries.load_entries(author['nopool'], include_own_private=True)
+        listing = recordings_list.list_recordings(entries, policy.build_subject(author['nopool']))
+        assert [entry['dictation_id'] for entry in listing['items']] == [row.id]
+    other = 'sitzung' if kind == 'notiz' else 'notiz'
+    conflict = _post(author['nopool'], from_recorder='true', recording_type=other, client_upload_id=client_upload_id)
+    assert conflict.status_code == 409
+    assert _dictations(author['nopool'])[0].recording_type == kind
 
 
 def test_same_import_key_creates_no_second_dictation(clinic_on, originals, author):

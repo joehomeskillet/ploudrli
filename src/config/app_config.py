@@ -3,7 +3,6 @@ Application configuration and initialization.
 """
 
 import os
-import sys
 import httpx
 from openai import OpenAI
 
@@ -47,27 +46,19 @@ TRANSCRIPTION_MODEL_OPTIONS = [
     for i, m in enumerate(TRANSCRIPTION_MODELS_AVAILABLE)
 ]
 
-# Feature flag for new transcription architecture (default: enabled)
-USE_NEW_TRANSCRIPTION_ARCHITECTURE = os.environ.get(
-    'USE_NEW_TRANSCRIPTION_ARCHITECTURE', 'true'
-).lower() == 'true'
+# Compatibility for callers that still import the former architecture flag.
+USE_NEW_TRANSCRIPTION_ARCHITECTURE = True
 
-USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ASR_BASE_URL = os.environ.get('ASR_BASE_URL')
 if ASR_BASE_URL:
     ASR_BASE_URL = ASR_BASE_URL.split('#')[0].strip()
 
-# The ASR connector is active with ASR_BASE_URL alone, or by name; the
-# USE_ASR_ENDPOINT flag is deprecated. Reading these settings only behind the
-# flag dropped ASR_MIN_SPEAKERS / ASR_MAX_SPEAKERS for every installation set
-# up as documented (#415).
-_ASR_CONNECTOR_ACTIVE = (
-    USE_ASR_ENDPOINT
-    or bool(ASR_BASE_URL)
-    or os.environ.get('TRANSCRIPTION_CONNECTOR', '').strip().lower() == 'asr_endpoint'
+# Keep speaker-count defaults available when ASR_BASE_URL selects WhisperX (#415).
+USE_ASR_ENDPOINT = TRANSCRIPTION_CONNECTOR == 'asr_endpoint' or (
+    not TRANSCRIPTION_CONNECTOR and bool(ASR_BASE_URL)
 )
 
-if _ASR_CONNECTOR_ACTIVE:
+if USE_ASR_ENDPOINT:
     ASR_DIARIZE = os.environ.get('ASR_DIARIZE', 'true').lower() == 'true'
     ASR_MIN_SPEAKERS = os.environ.get('ASR_MIN_SPEAKERS')
     ASR_MAX_SPEAKERS = os.environ.get('ASR_MAX_SPEAKERS')
@@ -123,15 +114,12 @@ S3_PRESIGN_PUBLIC_TTL_SECONDS = int(os.environ.get('S3_PRESIGN_PUBLIC_TTL_SECOND
 _unsupported_codecs_str = os.environ.get('AUDIO_UNSUPPORTED_CODECS', '')
 AUDIO_UNSUPPORTED_CODECS = {c.strip().lower() for c in _unsupported_codecs_str.split(',') if c.strip()}
 
-# Email (SMTP) configuration for processing notifications
-SMTP_HOST = os.environ.get('SMTP_HOST', '')
-SMTP_PORT = int(os.environ.get('SMTP_PORT', '587'))
-SMTP_USERNAME = os.environ.get('SMTP_USERNAME', '')
-SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
-SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() == 'true'
-SMTP_USE_SSL = os.environ.get('SMTP_USE_SSL', 'false').lower() == 'true'
-SMTP_FROM_ADDRESS = os.environ.get('SMTP_FROM_ADDRESS', 'noreply@yourdomain.com')
-SMTP_FROM_NAME = os.environ.get('SMTP_FROM_NAME', 'Speakr')
+
+def get_app_base_url() -> str | None:
+    """Read the configured external base URL, if set."""
+    base = (os.environ.get('APP_BASE_URL') or '').split('#')[0].strip()
+    return base.rstrip('/') or None
+
 
 # Create chunking service at module level so it can be imported by processing.py
 # Always initialize the service - the needs_chunking() method will check ENABLE_CHUNKING
@@ -166,50 +154,24 @@ def initialize_config(app):
 
     app.logger.info(f"=== Speakr {version} Starting Up ===")
 
-    # Initialize transcription connector
-    if USE_NEW_TRANSCRIPTION_ARCHITECTURE:
-        try:
-            from src.services.transcription import get_registry
-            registry = get_registry()
-            connector = registry.initialize_from_env()
-            connector_name = registry.get_active_connector_name()
-            capabilities = [c.name for c in connector.get_capabilities()]
-            app.logger.info(f"Transcription connector initialized: {connector_name}")
-            app.logger.info(f"Connector capabilities: {capabilities}")
+    from src.services.transcription import get_registry
+    registry = get_registry()
+    connector = registry.initialize_from_env()
+    connector_name = registry.get_active_connector_name()
+    capabilities = [c.name for c in connector.get_capabilities()]
+    app.logger.info(f"Transcription connector initialized: {connector_name}")
+    app.logger.info(f"Connector capabilities: {capabilities}")
 
-            # Log diarization support prominently
-            diarize_default = getattr(connector, 'default_diarize', connector.supports_diarization)
-            if not connector.supports_diarization:
-                app.logger.info("Speaker diarization: NOT AVAILABLE (connector does not support it)")
-            elif not diarize_default:
-                app.logger.info("Speaker diarization: DISABLED (ASR_DIARIZE=false)")
-            else:
-                app.logger.info("Speaker diarization: ENABLED")
-
-        except Exception as e:
-            app.logger.error(f"Failed to initialize transcription connector: {e}")
-            app.logger.error("Falling back to legacy transcription configuration validation")
-            # Fall through to legacy validation
-            _validate_legacy_transcription_config(app)
+    # Log diarization support prominently
+    diarize_default = getattr(connector, 'default_diarize', connector.supports_diarization)
+    if not connector.supports_diarization:
+        app.logger.info("Speaker diarization: NOT AVAILABLE (connector does not support it)")
+    elif not diarize_default:
+        app.logger.info("Speaker diarization: DISABLED (ASR_DIARIZE=false)")
     else:
-        # Legacy configuration validation
-        _validate_legacy_transcription_config(app)
+        app.logger.info("Speaker diarization: ENABLED")
 
     return client, chunking_service, version
-
-
-def _validate_legacy_transcription_config(app):
-    """Validate legacy transcription configuration (backwards compatibility)."""
-    if USE_ASR_ENDPOINT:
-        if not ASR_BASE_URL:
-            app.logger.error("ERROR: ASR enabled but ASR_BASE_URL not configured!")
-            sys.exit(1)
-        app.logger.info(f"Using ASR endpoint: {ASR_BASE_URL}")
-    else:
-        if not transcription_base_url or not transcription_api_key:
-            app.logger.error("ERROR: No transcription service configured!")
-            sys.exit(1)
-        app.logger.info(f"Using Whisper API: {transcription_base_url}")
 
 
 # Hot-applied System Settings (high priority) with environment fallback.

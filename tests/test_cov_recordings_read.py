@@ -1201,132 +1201,6 @@ def test_generate_summary_non_owner_denied(owner, other):
 
 
 # =========================================================================== #
-# DELETE single recording
-# =========================================================================== #
-
-def test_delete_recording_removes_row_and_calls_storage(owner):
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, audio_path="local://covrec/del.mp3").id
-
-    storage = FakeStorage()
-    c = new_client()
-    login(c, owner)
-    with use_storage(storage):
-        resp = c.delete(f"/recording/{rid}")
-    assert resp.status_code == 200
-    assert resp.get_json()["success"] is True
-    assert "local://covrec/del.mp3" in storage.deleted
-    with _db():
-        assert db.session.get(Recording, rid) is None
-
-
-def test_delete_recording_non_owner_denied(owner, other):
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u).id
-
-    storage = FakeStorage()
-    c = new_client()
-    login(c, other)
-    with use_storage(storage):
-        resp = c.delete(f"/recording/{rid}")
-    assert resp.status_code == 404
-    assert storage.deleted == []
-    with _db():
-        assert db.session.get(Recording, rid) is not None
-
-
-def test_delete_recording_not_found(owner):
-    c = new_client()
-    login(c, owner)
-    storage = FakeStorage()
-    with use_storage(storage):
-        resp = c.delete("/recording/99999999")
-    assert resp.status_code == 404
-
-
-def test_delete_recording_requires_login(owner):
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u).id
-    c = new_client()
-    resp = c.delete(f"/recording/{rid}")
-    assert resp.status_code in (302, 401)
-    with _db():
-        assert db.session.get(Recording, rid) is not None
-
-
-# =========================================================================== #
-# BULK delete
-# =========================================================================== #
-
-def test_bulk_delete_owner(owner):
-    with _db():
-        u = db.session.get(User, owner)
-        a = make_recording(u, audio_path="local://covrec/a.mp3").id
-        b = make_recording(u, audio_path="local://covrec/b.mp3").id
-
-    storage = FakeStorage()
-    c = new_client()
-    login(c, owner)
-    with use_storage(storage):
-        resp = c.delete("/api/recordings/bulk", json={"recording_ids": [a, b]})
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert set(body["deleted_ids"]) == {a, b}
-    assert body["deleted_count"] == 2
-    with _db():
-        assert db.session.get(Recording, a) is None
-        assert db.session.get(Recording, b) is None
-
-
-def test_bulk_delete_skips_non_owned(owner, other):
-    with _db():
-        u = db.session.get(User, owner)
-        o = db.session.get(User, other)
-        mine = make_recording(u, audio_path="local://covrec/m.mp3").id
-        theirs = make_recording(o, audio_path="local://covrec/t.mp3").id
-
-    storage = FakeStorage()
-    c = new_client()
-    login(c, owner)
-    with use_storage(storage):
-        resp = c.delete("/api/recordings/bulk",
-                        json={"recording_ids": [mine, theirs]})
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert mine in body["deleted_ids"]
-    assert theirs not in body["deleted_ids"]
-    assert body["errors"]  # the non-owned one reports an error
-    with _db():
-        assert db.session.get(Recording, mine) is None
-        assert db.session.get(Recording, theirs) is not None  # untouched
-
-
-def test_bulk_delete_empty_list_400(owner):
-    c = new_client()
-    login(c, owner)
-    resp = c.delete("/api/recordings/bulk", json={"recording_ids": []})
-    assert resp.status_code == 400
-
-
-def test_bulk_delete_missing_key_400(owner):
-    c = new_client()
-    login(c, owner)
-    resp = c.delete("/api/recordings/bulk", json={})
-    assert resp.status_code == 400
-
-
-def test_bulk_delete_too_many_400(owner):
-    c = new_client()
-    login(c, owner)
-    resp = c.delete("/api/recordings/bulk",
-                    json={"recording_ids": list(range(101))})
-    assert resp.status_code == 400
-
-
-# =========================================================================== #
 # BULK reprocess
 # =========================================================================== #
 
@@ -1489,7 +1363,7 @@ def test_download_transcript_empty_transcription_400(owner):
     login(c, owner)
     resp = c.get(f"/recording/{rid}/download/transcript")
     assert resp.status_code == 400
-    assert "transcript" in resp.get_json()["error"].lower()
+    assert resp.get_json()["code"] == "no_transcription_for_recording"
 
 
 def test_download_transcript_present_returns_file_not_400(owner):
@@ -1679,7 +1553,7 @@ def test_download_summary_empty_400(owner):
     login(c, owner)
     resp = c.get(f"/recording/{rid}/download/summary")
     assert resp.status_code == 400
-    assert "summary" in resp.get_json()["error"].lower()
+    assert resp.get_json()["code"] == "no_summary"
 
 
 def test_download_summary_present_returns_docx(owner):
@@ -1751,77 +1625,3 @@ def test_absolutize_markdown_links_leaves_other_targets():
 
 
 # --- /download/chat : messages-presence guard (line 421) ------------------ #
-
-def test_download_chat_empty_messages_400(owner):
-    """An empty messages list -> 400 (guard at recordings.py:421, distinct from
-    the missing-key guard at 417).
-
-    MUTATION-VERIFIED: `if not messages` -> `if messages` lets the empty list build
-    an empty .docx and return 200; this test then FAILS.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u).id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.post(f"/recording/{rid}/download/chat", json={"messages": []})
-    assert resp.status_code == 400
-    assert "messages" in resp.get_json()["error"].lower()
-
-
-def test_download_chat_missing_key_400(owner):
-    """No 'messages' key at all -> 400 (guard at recordings.py:417)."""
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u).id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.post(f"/recording/{rid}/download/chat", json={})
-    assert resp.status_code == 400
-
-
-def test_download_chat_with_messages_returns_docx(owner):
-    """Messages present -> a 200 Word document (line 421 inverse).
-
-    Also pins recordings.py:507 `as_attachment=False` (same BytesIO/no-name
-    mechanism as the summary download): MUTATION-VERIFIED flipping it to True -> 500.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u).id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.post(
-        f"/recording/{rid}/download/chat",
-        json={"messages": [
-            {"role": "user", "content": "What was discussed?"},
-            {"role": "assistant", "content": "The **roadmap**."},
-        ]},
-    )
-    assert resp.status_code == 200
-    assert "wordprocessingml" in resp.headers["Content-Type"]
-    assert len(resp.data) > 0
-
-
-# --- ENABLE_INQUIRE_MODE gate on the async reindex helper (line 118) ------- #
-
-def test_reindex_chunks_noop_when_inquire_disabled(owner):
-    """reindex_recording_chunks_async is a no-op when Inquire mode is off
-    (guard at recordings.py:118).
-
-    MUTATION-VERIFIED: `if not ENABLE_INQUIRE_MODE` -> `if ENABLE_INQUIRE_MODE`
-    makes the disabled-mode call queue an index job; this test (asserting no
-    job / no process_recording_chunks call) then FAILS.
-    """
-    # Force the disabled state (the test image may have inquire enabled), so the
-    # gate is exercised regardless of environment.
-    with _db():
-        with patch.object(rec_module, "ENABLE_INQUIRE_MODE", False), \
-             patch.object(rec_module, "process_recording_chunks") as proc, \
-             patch.object(rec_module.job_queue, "enqueue") as enqueue:
-            rec_module.reindex_recording_chunks_async(987654321)
-            enqueue.assert_not_called()
-            proc.assert_not_called()

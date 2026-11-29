@@ -1,4 +1,4 @@
-"""Admin HTTP surface for ASR optimisation runs (V8 P15), CLINIC_MODE only.
+"""Admin HTTP surface for ASR optimisation runs (V8 P15).
 
 A thin layer over ``training_manifest``, ``training_schedule`` and ``job_cancel``;
 no rule is re-implemented. Active site admins only (403 otherwise). A run is one
@@ -21,8 +21,7 @@ none. Outside the window the answer is ``deferred`` and names the next start;
 too little material is ``insufficient_data``. Neither outcome queues a job.
 
 Mounting needs the route-policy rows in ``ENDPOINTS`` (admin) and one
-``register_blueprint(routes_training.blueprint)`` in clinic mode; both belong to the
-consumer package (see handover).
+``register_blueprint(routes_training.blueprint)`` call in the consumer package.
 """
 
 from __future__ import annotations
@@ -30,12 +29,11 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, ValidationError, validate_csrf
 
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.revisions import current_revision
 from src.clinic.training_manifest import TrainingManifestError, build_manifest
@@ -86,8 +84,6 @@ def _refuse(code: str):
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _reply({"error": "unauthenticated", "code": "unauthenticated"}, 401)
@@ -108,7 +104,7 @@ def _csrf_failed(_error):
 
 def _own_manifest(kind, scope, pool_id) -> dict:
     """Manifest of the calling admin's own dictations at their current heads."""
-    query = ClinicDictation.query.filter_by(author_user_id=current_user.id)
+    query = ClinicDictation.query.filter_by(author_user_id=current_user.id).filter(ClinicDictation.is_report)
     if scope == "pool":
         query = query.filter_by(pool_id=pool_id)
     candidates = []

@@ -1,0 +1,188 @@
+:root {
+  --error-canvas: var(--brand-canvas);
+  --error-text: var(--ui-text);
+  --error-muted: var(--ui-text-muted);
+  --error-border: var(--ui-border);
+  --error-focus: var(--ui-focus);
+  --error-action: var(--ui-primary);
+  --error-on-action: var(--ui-on-primary);
+  --error-panel: var(--brand-primary);
+  --error-stripe: color-mix(in srgb, var(--brand-cream) 12%, transparent);
+  --error-figure: color-mix(in srgb, var(--brand-cream) 45%, var(--error-panel));
+  --error-gutter: clamp(var(--ui-space-6), 6vw, 6rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --error-canvas: var(--brand-dark);
+    --error-text: var(--brand-cream);
+    --error-muted: color-mix(in srgb, var(--brand-cream) 76%, var(--brand-dark));
+    --error-border: color-mix(in srgb, var(--brand-cream) 24%, var(--brand-dark));
+    --error-focus: var(--brand-accent-darkmode);
+    --error-action: var(--brand-cream);
+    --error-on-action: var(--brand-primary);
+  }
+
+  /* Error pages follow the system theme without depending on JavaScript. */
+  .clinic-error .clinic-header {
+    --surface: var(--error-canvas);
+    --v8-text: var(--error-text);
+    --line: var(--error-border);
+  }
+
+  .clinic-error .clinic-header .dark\:hidden { display: none; }
+  .clinic-error .clinic-header .dark\:block { display: block; }
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+.clinic-error {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  background: var(--error-canvas);
+  color: var(--error-text);
+  font: 1rem/1.55 var(--ui-font-sans);
+}
+
+.clinic-error__panel {
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  min-block-size: 8rem;
+  padding: var(--ui-space-3) var(--error-gutter);
+  background: var(--error-panel) repeating-linear-gradient(
+    135deg,
+    var(--error-stripe) 0 1px,
+    transparent 1px 24px
+  );
+  color: var(--error-figure);
+}
+
+.clinic-error__figure {
+  font-size: clamp(4.5rem, 18vw, 7rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.clinic-error__content {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--ui-space-8);
+  min-width: 0;
+  padding: clamp(var(--ui-space-6), 5vh, 3rem) var(--error-gutter) var(--ui-space-6);
+  overflow-wrap: anywhere;
+}
+
+.clinic-error main {
+  align-self: center;
+  max-inline-size: 36rem;
+}
+
+.clinic-error h1 {
+  margin: 0 0 var(--ui-space-4);
+  font-size: clamp(2rem, 1.3rem + 2.5vw, 3.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.clinic-error__message,
+.clinic-error__note {
+  max-inline-size: 52ch;
+  margin: 0;
+}
+
+.clinic-error__message {
+  font-size: 1.125rem;
+}
+
+.clinic-error__note {
+  margin-block-start: var(--ui-space-3);
+  color: var(--error-muted);
+}
+
+.clinic-error__next {
+  margin-block-start: var(--ui-space-6);
+}
+
+.clinic-error__cue {
+  margin: 0 0 var(--ui-space-2);
+  color: var(--error-muted);
+  font-size: 0.875rem;
+}
+
+.clinic-error__action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3rem;
+  min-inline-size: 3rem;
+  max-inline-size: 100%;
+  padding: var(--ui-space-2) var(--ui-space-6);
+  border-radius: var(--ui-radius-sm);
+  background: var(--error-action);
+  color: var(--error-on-action);
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.clinic-error__action:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.clinic-error__action:focus-visible {
+  outline: 3px solid var(--error-focus);
+  outline-offset: 4px;
+}
+
+.clinic-error__reference {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ui-space-4);
+  row-gap: var(--ui-space-1);
+  padding-block-start: var(--ui-space-4);
+  border-block-start: 1px solid var(--error-border);
+  color: var(--error-muted);
+  font-size: 0.8125rem;
+}
+
+.clinic-error__reference code {
+  font-family: var(--ui-font-mono);
+  user-select: all;
+}
+
+@media (max-width: 30rem) {
+  .clinic-error__action {
+    inline-size: 100%;
+  }
+}
+
+@media (min-width: 56.25rem) {
+  .clinic-error {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .clinic-error .clinic-header { grid-column: 1 / -1; }
+
+  .clinic-error__panel {
+    justify-content: start;
+    padding: var(--ui-space-8) clamp(var(--ui-space-6), 4vw, 4rem);
+  }
+
+  .clinic-error__figure {
+    font-size: clamp(6rem, 16vw, 16rem);
+  }
+}

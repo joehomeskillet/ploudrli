@@ -3,6 +3,7 @@
  * Handles reprocessing transcription and summary
  */
 
+import { activeRepeatSession, repeatErrorMessage, REPEAT_TEXT } from '../../clinic/repeat-transcription-ui.js';
 import { readJsonResponse } from '../utils/response.js';
 import { buildRegenerateBody, normalizePrompt } from '../utils/regenerate-summary.js';
 
@@ -20,7 +21,6 @@ export function useReprocess(state, utils) {
 
     const { showToast, setGlobalError, onChatComplete } = utils;
     const t = (key, params) => (utils.t ? utils.t(key, params) : key);
-    const clinicMode = () => document.getElementById('app')?.dataset.clinicMode === 'True';
 
     // Store for active polling intervals
     const reprocessingPolls = new Map();
@@ -142,6 +142,7 @@ export function useReprocess(state, utils) {
             return;
         }
 
+        let response;
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
             const requestBody = {
@@ -153,14 +154,10 @@ export function useReprocess(state, utils) {
             if (initialPrompt && initialPrompt.trim()) requestBody.initial_prompt = initialPrompt.trim();
             if (transcriptionModel && transcriptionModel.trim()) requestBody.transcription_model = transcriptionModel.trim();
 
-            // Unlinked recordings retain the upstream route. The server decides
-            // whether this recording is mapped and requires an editor lease.
-            if (clinicMode()) {
-                const { activeRepeatSession } = await import('../../clinic/repeat-transcription-ui.js');
-                Object.assign(requestBody, activeRepeatSession(recordingId)?.proof());
-            }
+            // The server decides whether this recording requires an editor lease.
+            Object.assign(requestBody, activeRepeatSession(recordingId)?.proof());
 
-            const response = await fetch(`/recording/${recordingId}/reprocess_transcription`, {
+            response = await fetch(`/recording/${recordingId}/reprocess_transcription`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -169,15 +166,16 @@ export function useReprocess(state, utils) {
                 body: JSON.stringify(requestBody)
             });
 
-            if (clinicMode() && !response.ok) {
+            if (!response.ok) {
                 const error = await response.clone().json().catch(() => null);
-                if (['invalid_lease_generation', 'stale_generation', 'expired', 'foreign_holder'].includes(error?.code)) {
-                    const { REPEAT_TEXT } = await import('../../clinic/repeat-transcription-ui.js');
-                    setGlobalError(REPEAT_TEXT.leaseRequired);
+                const message = repeatErrorMessage(error?.code);
+                if (message) {
+                    setGlobalError(message);
                     return;
                 }
             }
             const data = await readJsonResponse(response, t, 'errors.reprocessTranscriptionFailed');
+            if (data?.success !== true) throw new Error(REPEAT_TEXT.unknown);
 
             // Update recording status in list
             const index = recordings.value.findIndex(r => r.id === recordingId);
@@ -194,7 +192,9 @@ export function useReprocess(state, utils) {
             // Start polling for progress
             startReprocessingPoll(recordingId);
         } catch (error) {
-            setGlobalError(t('errors.startTranscriptionReprocessingFailedDetail', { error: error.message }));
+            setGlobalError(response?.ok === false
+                ? t('errors.startTranscriptionReprocessingFailedDetail', { error: error.message })
+                : REPEAT_TEXT.unknown);
         }
     };
 

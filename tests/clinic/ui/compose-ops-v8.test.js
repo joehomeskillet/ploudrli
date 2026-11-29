@@ -15,12 +15,12 @@ const TEMPLATES = {
 
 describe('operations pages follow the V8 prototype structure', () => {
     for (const [name, template] of Object.entries(TEMPLATES)) {
-        it(name + ' has page head, eyebrow, panel and the page root class', () => {
+        it(name + ' has page head, panel and the page root class', () => {
             expect(template).toContain('v8-page');
             expect(template).toContain('class="pagehead"');
-            expect(template).toContain('class="eyebrow"');
             expect(template).toContain('<h1');
-            expect(template).toContain('class="subline"');
+            if (name === 'output') expect(template).toContain('class="subline"');
+            else expect(template).not.toContain('class="subline"');
             expect(template).toContain('class="panel"');
         });
         it(name + ' no longer uses the old utility button and heading classes', () => {
@@ -29,6 +29,13 @@ describe('operations pages follow the V8 prototype structure', () => {
             expect(template).not.toContain('pill-status');
         });
     }
+
+    it('keeps context for global jobs and dictation output', () => {
+        expect(JobsView.template).not.toContain('class="eyebrow"');
+        expect(OutputView.template).toContain('<div class="eyebrow">{{ TEXT.eyebrow }}</div>');
+        expect(IMPORT_TEMPLATE).not.toContain('class="eyebrow"');
+        expect(ACTIVITY_TEMPLATE).not.toContain('class="eyebrow"');
+    });
 
     it('the root class string carries the page marker and heading restore', () => {
         expect(V8_PAGE.split(' ')).toContain('v8-page');

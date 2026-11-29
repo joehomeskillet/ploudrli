@@ -31,7 +31,6 @@ _DOCUMENT_STYLES = (
     'List Paragraph', 'List Bullet', 'List Number', 'Table Grid',
 )
 
-ROLE_LABEL_STYLE = 'Conversation Role'
 HYPERLINK_STYLE = 'Hyperlink'
 HYPERLINK_COLOR = RGBColor(0x05, 0x63, 0xC1)  # Word's own hyperlink blue
 
@@ -82,7 +81,6 @@ def new_document():
     normal.space_after = Pt(6)
     normal.line_spacing = 1.15
 
-    _role_label_style(doc)
     _hyperlink_style(doc.styles)
     return doc
 
@@ -102,7 +100,7 @@ def _hyperlink_style(styles):
 
 def link_base_url():
     """The base for absolute links in a download: APP_BASE_URL when set, else this request's root."""
-    from src.services.email import get_app_base_url
+    from src.config.app_config import get_app_base_url
     return get_app_base_url() or request.url_root.rstrip('/')
 
 
@@ -184,38 +182,6 @@ def add_link(paragraph, text, url, base_url):
     return add_hyperlink(paragraph, text, target)
 
 
-def append_sources(doc, sources, base_url):
-    """A "Sources" label, then one numbered line per (number, title, url), each title a link."""
-    if not sources:
-        return
-    label = doc.add_paragraph()
-    label.add_run('Sources').bold = True
-    label.paragraph_format.space_before = Pt(6)
-    label.paragraph_format.space_after = Pt(2)
-    label.paragraph_format.keep_with_next = True
-    for number, title, url in sources:
-        line = doc.add_paragraph()
-        line.paragraph_format.left_indent = Pt(12)
-        line.paragraph_format.space_after = Pt(2)
-        line.add_run(f'{number}. ')
-        add_link(line, title, url, base_url)
-
-
-def _role_label_style(doc):
-    """The paragraph style of the "You:" and "Assistant:" labels, added on first use."""
-    try:
-        return doc.styles[ROLE_LABEL_STYLE]
-    except KeyError:
-        pass
-    role = doc.styles.add_style(ROLE_LABEL_STYLE, WD_STYLE_TYPE.PARAGRAPH)
-    role.base_style = doc.styles['Normal']
-    role.font.bold = True
-    role.paragraph_format.space_before = Pt(12)
-    role.paragraph_format.space_after = Pt(2)
-    role.paragraph_format.keep_with_next = True
-    return role
-
-
 def add_document_header(doc, title, lines):
     """The title, then one paragraph per metadata line, with a gap below the last."""
     doc.add_heading(title, 0)
@@ -253,32 +219,6 @@ def docx_attachment_response(doc, filename, fallback_filename):
             current_app.logger.error(f"RFC2231 encoding failed: {e}, using fallback")
             response.headers['Content-Disposition'] = f'attachment; filename="{fallback_filename}"'
     return response
-
-
-def append_conversation_turn(doc, role, content, thinking=None, base_url=None, sources=None):
-    """Add one chat turn: a bold role label, any assistant reasoning, the markdown content,
-    then the Sources list for an assistant turn that has one.
-
-    The label uses the Conversation Role style, whose space before separates
-    the turns, so no blank paragraph is needed. Links are made absolute against
-    base_url (see resolve_link_url).
-    """
-    if role == 'user':
-        label = 'You'
-    elif role == 'assistant':
-        label = 'Assistant'
-    else:
-        label = role.title()
-    doc.add_paragraph(style=_role_label_style(doc)).add_run(f'{label}:').bold = True
-
-    if thinking and role == 'assistant':
-        p = doc.add_paragraph()
-        p.add_run('[Model Reasoning]\n').italic = True
-        p.add_run(thinking).italic = True
-
-    process_markdown_to_docx(doc, content, base_url)
-    if role == 'assistant':
-        append_sources(doc, sources, base_url)
 
 
 def process_markdown_to_docx(doc, content, base_url=None):

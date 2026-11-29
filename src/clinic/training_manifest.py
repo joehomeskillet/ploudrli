@@ -19,7 +19,6 @@ import json
 
 from src.clinic.asr_capabilities import CAPABILITY_UNAVAILABLE, AsrCapability
 from src.clinic.asr_profiles import SCOPES, TRAINING_KINDS
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.correction import effective_links
 from src.clinic.models import (
     ClinicAudioRevision,
@@ -64,8 +63,6 @@ def build_manifest(
     (that subject's dictations in ``pool_id``). ``kind`` is one of
     ``TRAINING_KINDS``: ``language_model`` is text, ``acoustic`` is text+audio.
     """
-    if not clinic_mode_enabled():
-        raise TrainingManifestError("clinic_mode_required")
     if subject_role != _AUTHOR_ROLE:
         raise TrainingManifestError("patient_voice_forbidden")
     if scope not in SCOPES:
@@ -214,7 +211,7 @@ def _in_scope(dictation, scope, subject_user_id, pool_id) -> bool:
 
 
 def _visible(actor_id, dictation) -> bool:
-    return "view" in grants_for(actor_id, dictation)["allowed"]
+    return dictation.is_report and "view" in grants_for(actor_id, dictation)["allowed"]
 
 
 def _released_before(dictation_id: str, revision_id: str) -> bool:

@@ -11,10 +11,9 @@ from datetime import date, datetime, timedelta
 from src.services.llm_settings import get_temperature
 from src.services.job_queue import job_queue
 from src.services import audit
-from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file, Response, current_app, make_response
+from flask import Blueprint, render_template, request, redirect, jsonify, send_file, Response, current_app, make_response
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
-from werkzeug.exceptions import RequestEntityTooLarge
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from urllib.parse import quote
@@ -41,13 +40,11 @@ from src.services.speaker import (
 )
 
 from src.services.document import (
-    absolutize_markdown_links, add_document_header, append_conversation_turn,
+    absolutize_markdown_links, add_document_header,
     docx_attachment_response, link_base_url, markdown_attachment_response,
     new_document, process_markdown_to_docx,
 )
-from src.services.llm import client, chat_client, call_chat_completion, process_streaming_with_thinking, TokenBudgetExceeded
-from src.services.embeddings import process_recording_chunks
-from src.file_exporter import export_recording
+from src.services.llm import client
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -64,30 +61,8 @@ from src.utils.error_text import log_failure, user_error_text
 recordings_bp = Blueprint('recordings', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
-
-
-def reindex_recording_chunks_async(recording_id):
-    """Queue a rebuild of a recording's semantic-search (Inquire) chunks.
-
-    The Inquire/RAG chunks are a snapshot of recording.transcription. When the
-    transcription text changes (speaker names applied, transcript edited) the
-    chunks must be rebuilt or Inquire keeps answering from the stale text (e.g.
-    'SPEAKER_00' instead of the applied name). The rebuild is an index job on
-    the index workers, as after transcription (#541): it survives a restart, is
-    retried, and an edit made while it runs is picked up before it ends. No-op
-    when Inquire mode is off.
-    """
-    if not ENABLE_INQUIRE_MODE:
-        return
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if recording is not None:
-            job_queue.enqueue(recording.user_id, recording_id, 'index_chunks')
-    except Exception as e:
-        current_app.logger.error(f"Could not queue the Inquire chunks for recording {recording_id}: {e}", exc_info=True)
 
 
 # Global helpers (will be injected from app)
@@ -190,7 +165,7 @@ def download_transcript_with_template(recording_id):
             filename = f"{recording.title or 'transcript'}.{ext}"
         # Strip only what is illegal in a filename; keep non-ASCII titles intact
         # and advertise them through RFC 5987 filename* (same approach as the
-        # summary/chat/notes downloads below).
+        # summary and notes downloads below).
         filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', filename)
         filename = re.sub(r'\s+', ' ', filename).strip() or f'transcript-{recording_id}.{ext}'
         response.headers['Content-Type'] = content_type
@@ -267,63 +242,6 @@ def download_summary_word(recording_id):
 
 
 
-@recordings_bp.route('/recording/<int:recording_id>/download/chat', methods=['POST'])
-@login_required
-@audit.access('recording.downloaded', details={'part': 'chat', 'format': 'docx'})
-def download_chat_word(recording_id):
-    """Download chat conversation as a Word document."""
-    try:
-        import re
-
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Get chat messages from request
-        data = request.json
-        if not data or 'messages' not in data:
-            return jsonify(api_error('no_messages_provided')), 400
-
-        messages = data['messages']
-        if not messages:
-            return jsonify(api_error('no_messages_to_download')), 400
-
-        # Title and metadata
-        from src.utils.timezones import to_user_local, now_local, user_timezone  # owner's local time (#412)
-        doc = new_document()
-        add_document_header(doc, f'Chat Conversation: {recording.title or "Untitled Recording"}', [
-            f'Recording Date: {to_user_local(recording.meeting_date or recording.created_at, recording.owner).strftime("%Y-%m-%d %H:%M")}',
-            f'Chat Export Date: {now_local(user_timezone(current_user)).strftime("%Y-%m-%d %H:%M")}',
-        ])
-
-        # Add chat messages
-        base_url = link_base_url()
-        for message in messages:
-            append_conversation_turn(
-                doc,
-                message.get('role', 'unknown'),
-                message.get('content', ''),
-                message.get('thinking', ''),
-                base_url=base_url,
-            )
-
-        # Create safe filename; "scope": "response" (one answer and its
-        # question) adds -response. Any other value, a non-string included,
-        # names the whole chat.
-        scope = data.get('scope')
-        suffix = '-response' if isinstance(scope, str) and scope == 'response' else ''
-        safe_title = re.sub(r'[<>:"/\\|?*]', '', recording.title or 'Untitled')
-        safe_title = re.sub(r'[-\s]+', '-', safe_title).strip('-')
-        filename = f'chat-{safe_title}{suffix}.docx' if safe_title else f'chat-recording-{recording_id}{suffix}.docx'
-
-        return docx_attachment_response(doc, filename, f'download-{recording_id}{suffix}.docx')
-
-    except Exception as e:
-        current_app.logger.error(f"Error generating chat Word document: {e}")
-        return jsonify(api_error('word_document_failed')), 500
-
-
-
 @recordings_bp.route('/recording/<int:recording_id>/download/notes')
 @login_required
 @audit.access('recording.downloaded', details=lambda: {'part': 'notes', 'format': audit.code(request.args.get('format'), ('md',), 'docx')})
@@ -366,62 +284,6 @@ def download_notes_word(recording_id):
     except Exception as e:
         current_app.logger.error(f"Error generating notes Word document: {e}")
         return jsonify(api_error('word_document_failed')), 500
-
-
-
-@recordings_bp.route('/api/recordings/export-existing', methods=['POST'])
-@login_required
-def export_existing_recordings():
-    """Export the current user's already-processed recordings to disk.
-
-    Auto-export only fires when a recording finishes processing, so anything
-    transcribed before the feature was enabled never got written. This endpoint
-    lets a user backfill those files to the configured AUTO_EXPORT_DIR on demand.
-    It reuses the same writer as auto-export (`export_recording`), so the output
-    format, per-user directory, and template resolution are all identical.
-    """
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
-
-    if not ENABLE_AUTO_EXPORT:
-        return jsonify(api_error('auto_export_disabled')), 400
-
-    try:
-        # Candidate recordings: owned by the user and holding exportable content.
-        recordings = Recording.query.filter(
-            Recording.user_id == current_user.id,
-            Recording.status == 'COMPLETED'
-        ).filter(
-            (Recording.transcription.isnot(None)) | (Recording.summary.isnot(None))
-        ).all()
-
-        recording_ids = [r.id for r in recordings]
-        total = len(recording_ids)
-
-        exported = 0
-        failed = 0
-        # export_recording opens its own app context and re-fetches by id, so it
-        # is safe to call per-recording from within this request.
-        for rid in recording_ids:
-            try:
-                if export_recording(rid):
-                    exported += 1
-                else:
-                    failed += 1
-            except Exception as e:
-                current_app.logger.error(f"Bulk export failed for recording {rid}: {e}")
-                failed += 1
-
-        # The number of recordings written to the export folder, nothing else.
-        audit.record('recording.exported', details={'count': exported})
-        return jsonify({
-            'exported': exported,
-            'failed': failed,
-            'total': total,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error during bulk export: {e}")
-        return jsonify(api_error('recordings_export_failed')), 500
 
 
 @recordings_bp.route('/api/recordings/merge', methods=['POST'])
@@ -685,10 +547,6 @@ def update_transcript(recording_id):
         audit.edited(recording, ['transcript', 'speakers' if speaker_map else None])
         db.session.commit()
 
-        # The transcript text changed — rebuild Inquire chunks so semantic
-        # search reflects the edits (names, corrections). Background + best-effort.
-        reindex_recording_chunks_async(recording_id)
-
         summary_queued = False
         if regenerate_summary:
             current_app.logger.info(f"Queueing summary regeneration for recording {recording_id} after transcript update.")
@@ -699,10 +557,6 @@ def update_transcript(recording_id):
                 params={'user_id': current_user.id}
             )
             summary_queued = True
-            # Export will happen after summary regenerates
-        else:
-            # Re-export the recording if auto-export is enabled
-            export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -766,7 +620,6 @@ def auto_identify_speakers(recording_id):
         return jsonify(api_error('unexpected_error_detail',
                                  detail=user_error_text(e, db.session.get(Recording, recording_id)))), 500
 
-# --- Chat with Transcription ---
 
 
 @recordings_bp.route('/recording/<int:recording_id>/reprocess_transcription', methods=['POST'])
@@ -800,10 +653,9 @@ def reprocess_transcription(recording_id):
             return jsonify({'code': e.code, 'error': e.message}), e.status
         current_app.logger.info(f"Queued transcription reprocessing for recording {recording_id}")
 
-        # Get queue position for response
-        from src.clinic.config import clinic_mode_enabled
-        queued_job = db.session.get(ProcessingJob, job_id) if clinic_mode_enabled() else None
-        queue_position = job_queue.get_position_in_queue(queued_job.recording_id if queued_job else recording.id)
+        # A clinic repeat can queue against a different recording.
+        queued_job = db.session.get(ProcessingJob, job_id)
+        queue_position = job_queue.get_position_in_queue(queued_job.recording_id) if queued_job else None
         queue_status = job_queue.get_queue_status()
 
         # Return recording with per-user status and queue info
@@ -955,12 +807,6 @@ def regenerate_title(recording_id):
         recording.title_source = 'auto'
         audit.record_in_tx('recording.reprocessed', recording=recording, details={'kind': 'title'})
         db.session.commit()
-        # Keep the exported file in step with the new title, as /save does.
-        try:
-            export_recording(recording.id)
-        except Exception as export_error:
-            current_app.logger.warning(f"Export after title regeneration failed for {recording.id}: {export_error}")
-
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
         return jsonify({
@@ -1035,13 +881,6 @@ def reset_status(recording_id):
 # --- Authentication Routes ---
 
 
-def _assistant_library_tools():
-    """Whether the recording panel offers the library tools (Ambrose 2b):
-    Inquire and its agent both on."""
-    from src.services.inquire_agent import agent_enabled
-    return bool(ENABLE_INQUIRE_MODE and agent_enabled())
-
-
 def _text_model_configured():
     from src.services.llm import TEXT_MODEL_CONFIGURED
     return TEXT_MODEL_CONFIGURED
@@ -1064,7 +903,7 @@ def index(recording_id=None, label_name=None, case_view=False):
         role='admin'
     ).first() is not None
 
-    # Pass the ASR config, inquire mode config, and user language preference to the template
+    # Pass the ASR configuration and user language preference to the template.
     user_language = current_user.ui_language if current_user.is_authenticated and current_user.ui_language else default_language()
 
     # Default target language for the translation modal: the account's
@@ -1133,27 +972,15 @@ def index(recording_id=None, label_name=None, case_view=False):
         recording_chunk_seconds = 5
     recording_chunk_seconds = max(1, min(60, recording_chunk_seconds))
 
-    # Video bitrate cap (kbps) for the opt-in tab/window/screen video capture
-    # (#303). Screen content compresses well, so the 2500 kbps default keeps
-    # an hour of capture near 1 GB. Clamped to [100, 50000].
-    try:
-        recording_video_kbps = int(float(os.environ.get('RECORDING_VIDEO_KBPS', '2500')))
-    except (TypeError, ValueError):
-        recording_video_kbps = 2500
-    recording_video_kbps = max(100, min(50000, recording_video_kbps))
-
-    from src.clinic.config import clinic_mode_enabled
-    clinic_role = None
-    if clinic_mode_enabled():
-        from src.clinic.pools import ui_role
-        clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
+    from src.clinic.pools import ui_role
+    clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
     case_marker = None
     if case_view:
         from src.clinic.case_handoff import private_response, view_marker
         case_marker = view_marker()
 
     page = render_template('index.html',
-                         clinic_mode=clinic_mode_enabled(),
+                         clinic_mode=True,
                          clinic_case_marker=case_marker,
                          clinic_role=clinic_role,
                          use_asr_endpoint=USE_ASR_ENDPOINT,  # Backwards compat
@@ -1162,7 +989,6 @@ def index(recording_id=None, label_name=None, case_view=False):
                          connector_supports_exact_speaker_count=connector_supports_exact_speaker_count,
                          connector_supports_hotwords=connector_supports_hotwords,
                          connector_supports_initial_prompt=connector_supports_initial_prompt,
-                         inquire_mode_enabled=ENABLE_INQUIRE_MODE,
                          enable_audio_removed_filter=enable_audio_removed_filter,
                          user_language=user_language,
                          default_translation_language=default_translation_language,
@@ -1170,7 +996,6 @@ def index(recording_id=None, label_name=None, case_view=False):
                          server_recording_chunks_enabled=server_recording_chunks_enabled,
                          recording_max_hours=recording_max_hours,
                          recording_chunk_seconds=recording_chunk_seconds,
-                         recording_video_kbps=recording_video_kbps,
                          text_model_configured=_text_model_configured())
     return private_response(current_app.make_response(page)) if case_view else page
 
@@ -1632,10 +1457,6 @@ def save_metadata():
                      + (['notes'] if 'notes' in data else []))
         db.session.commit()
 
-        # Re-export the recording if auto-export is enabled and editable fields were changed
-        if requires_edit:
-            export_recording(recording_id)
-
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
@@ -1681,9 +1502,6 @@ def update_transcription(recording_id):
                                  'translation' if new_translation is not None else None])
         db.session.commit()
         current_app.logger.info(f"Transcription for recording {recording_id} was updated.")
-
-        # Re-export the recording if auto-export is enabled
-        export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -1871,134 +1689,6 @@ def toggle_archive(recording_id):
         return jsonify(api_error('unexpected_error')), 500
 
 
-@recordings_bp.route('/recording/<int:recording_id>/delete_audio', methods=['POST'])
-@login_required
-@audit.emits('recording.audio.deleted')
-def delete_recording_audio(recording_id):
-    """Delete a recording's media file and keep the transcript, summary and notes.
-
-    Same permission as deleting the recording. The recording then shows as
-    "Audio removed", exactly like audio-only retention leaves it.
-    """
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-        if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-            return jsonify(api_error('recording_delete_denied')), 403
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-        if recording.audio_deleted_at:
-            return jsonify(api_error('audio_already_removed')), 409
-        if recording.status not in ('COMPLETED', 'FAILED'):
-            return jsonify(api_error('audio_remove_while_processing')), 409
-
-        from src.services.retention import remove_recording_audio
-        remove_recording_audio(recording)
-        current_app.logger.info(f"User {current_user.id} removed the audio of recording {recording_id}")
-
-        recording_dict = recording.to_dict(viewer_user=current_user)
-        enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
-        return jsonify({'success': True, 'recording': recording_dict})
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error removing audio for recording {recording_id}: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error')), 500
-
-
-# Shares per signed-in user (#435): a forced share from another page cannot
-# fill an account or queue paid transcriptions without bound.
-try:
-    from limits import parse as _parse_limit
-    SHARE_TARGET_LIMIT = _parse_limit(os.environ.get('SHARE_TARGET_RATE_LIMIT', '20 per hour'))
-except Exception:
-    SHARE_TARGET_LIMIT = None
-
-
-def _share_target_allowed(user_id):
-    if SHARE_TARGET_LIMIT is None or limiter is None or not getattr(limiter, 'enabled', True):
-        return True
-    return limiter.limiter.hit(SHARE_TARGET_LIMIT, 'share_target', str(user_id))
-
-
-@recordings_bp.route('/share-target', methods=['POST', 'GET'])
-@login_required
-def share_target():
-    """PWA Web Share Target receiver (issue #285).
-
-    Android Chrome / iOS Safari 16.4+ POST a multipart/form-data body to
-    this endpoint when the user picks Speakr from the native share sheet.
-    The file arrives under the field name declared in the manifest
-    (``shared_audio``). Any text/title/url params the share sheet sent
-    become the recording's notes.
-
-    CSRF is exempted at app startup (the share sheet has no way to
-    round-trip a CSRF token). Authentication still happens via the
-    session cookie carried by the browser; unauthenticated visitors hit
-    @login_required and are bounced to the login page. A POST that a
-    browser marks as sent from another site (``Sec-Fetch-Site``) is
-    refused (#435): a share from the operating system's share sheet is
-    marked ``none``, and a page elsewhere could otherwise submit a forged
-    share with the signed-in user's cookies.
-
-    Implementation: save the file to ``UPLOAD_FOLDER``, create a Recording
-    row applying the same user / folder / tag defaults as ``upload_file``
-    where they are unambiguous (no tags / folder context in a share),
-    then enqueue a transcription job through the existing job queue.
-    Redirect the browser to the SPA so the user lands on the recordings
-    list with the new row visible.
-    """
-    if request.method == 'GET':
-        # Some platforms pre-flight with GET. Just land the user on the SPA.
-        return redirect(url_for('recordings.index'))
-
-    # Browsers without Fetch Metadata send no header and are let through.
-    if request.headers.get('Sec-Fetch-Site', '').lower() in ('cross-site', 'same-site'):
-        current_app.logger.warning(
-            f"share-target POST from another site refused for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=cross_site')
-
-    if not _share_target_allowed(current_user.id):
-        current_app.logger.warning(f"share-target rate limit reached for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=rate_limited')
-
-    shared = request.files.get('shared_audio') or request.files.get('file')
-    if not shared or not getattr(shared, 'filename', ''):
-        return redirect(url_for('recordings.index') + '?share_target_error=missing_file')
-
-    # The file goes through the same ingestion as every upload (#412 audit
-    # P13): storage backend (local or S3), file hash and duplicate check,
-    # meeting date, MIME type, title placeholder, recording.created and the
-    # transcription job. A share sheet carries no tag or folder; its title,
-    # text and url become the title and notes.
-    from werkzeug.datastructures import MultiDict
-    form = MultiDict()
-    share_title = (request.form.get('title') or '').strip()
-    if share_title:
-        form['title'] = share_title
-    notes_parts = [(request.form.get(k) or '').strip() for k in ('title', 'text', 'url')]
-    notes_parts = [v for v in notes_parts if v]
-    if notes_parts:
-        form['notes'] = '\n\n'.join(notes_parts)
-
-    try:
-        result = ingest_uploaded_recording(owner=current_user, uploaded_file=shared, form=form,
-                                           processing_source='share_target')
-    except RequestEntityTooLarge:
-        return redirect(url_for('recordings.index') + '?share_target_error=too_large')
-    resp, status = result if isinstance(result, tuple) else (result, result.status_code)
-    data = resp.get_json(silent=True) or {}
-    if status >= 400 or not data.get('id'):
-        current_app.logger.warning(f"share-target ingest failed ({status}): {data.get('error')}")
-        if data.get('code') in ('audio_decode_failed', 'empty_file'):
-            error = 'unreadable'
-        else:
-            error = {413: 'too_large', 507: 'storage_quota'}.get(status, 'save_failed')
-        return redirect(url_for('recordings.index') + f'?share_target_error={error}')
-
-    return redirect(url_for('recordings.index') + f"?share_target=ok&recording_id={data['id']}")
-
-
 @recordings_bp.route('/upload', methods=['POST'])
 @login_required
 def upload_file():
@@ -2078,8 +1768,6 @@ def _ingest_join_part(owner, join, filepath, storage, now, *, original_filename,
         owner, parts, title=title, notes=notes, folder=folder, tags=tags,
         prompt_variables=prompt_variables, transcribe_params=transcribe_params)
     current_app.logger.info(f"Joined {count} uploaded files into recording {recording.id}")
-    from src.services.webhook_dispatch import emit_recording_created
-    emit_recording_created(recording)
     response_data = recording.to_dict(viewer_user=owner)
     response_data['joined_parts'] = count
     if duplicate_warning:
@@ -2121,42 +1809,6 @@ def cancel_upload_route():
         return jsonify(api_error('unexpected_error')), 500
     return jsonify({'success': True, **result})
 
-
-# Status Endpoint
-
-
-@recordings_bp.route('/recording/<int:recording_id>', methods=['DELETE'])
-@login_required
-@audit.emits('recording.deleted')
-def delete_recording(recording_id):
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Check if the recording belongs to the current user
-        if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-            return jsonify(api_error('recording_delete_denied')), 403
-
-        # Check deletion permissions (admin-only if USERS_CAN_DELETE is false)
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-
-        # Log embeddings cleanup for Inquire Mode if enabled
-        if ENABLE_INQUIRE_MODE:
-            chunk_count = TranscriptChunk.query.filter_by(recording_id=recording_id).count()
-            if chunk_count > 0:
-                current_app.logger.info(f"Deleting {chunk_count} transcript chunks with embeddings for recording {recording_id}")
-
-        from src.services.recording_deletion import delete_recording_completely, cleanup_orphaned_speakers_quietly
-        delete_recording_completely(recording, storage=get_storage_service())
-        cleanup_orphaned_speakers_quietly()
-
-        return jsonify({'success': True})
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error deleting recording {recording_id}: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error_deleting')), 500
 
 
 # --- Inbox and Archive Endpoints ---
@@ -2335,10 +1987,10 @@ def get_job_queue_status():
 
         # Get all jobs for the user (active + recent completed/failed within last hour)
         cutoff_time = datetime.utcnow() - timedelta(hours=1)
-        # Inquire chunk jobs run unseen after a recording is completed.
+        # Historical index jobs never appear as processing activity.
         all_jobs = ProcessingJob.query.filter(
             ProcessingJob.user_id == current_user.id,
-            ProcessingJob.job_type.notin_(job_queue.jobs_for_queue('index')),
+            ProcessingJob.job_type != 'index_chunks',
             db.or_(
                 ProcessingJob.status.in_(['queued', 'processing']),
                 db.and_(
@@ -2424,6 +2076,9 @@ def retry_failed_job(job_id):
         if job.status != 'failed':
             return jsonify(api_error('job_retry_failed_only')), 400
 
+        if job.job_type == 'clinic_output':
+            return jsonify(error='KIS-Ausgabe kann nicht erneut gestartet werden', code='NOT_RETRYABLE'), 422
+
         # Only one job of a type may be queued or running per recording
         # (ux_processing_job_active_type), so a newer one blocks the retry.
         active = ProcessingJob.query.filter(
@@ -2439,6 +2094,8 @@ def retry_failed_job(job_id):
         job.error_message = None
         job.retry_count = 0
         job.started_at = None
+        job.claimed_by = None
+        job.heartbeat_at = None
         job.completed_at = None
         job.progress_done = None
         job.progress_total = None
@@ -2659,14 +2316,11 @@ def get_audio_peaks(recording_id):
             return jsonify(api_error('recording_or_audio_not_found')), 404
         if recording.audio_deleted_at:
             return '', 204
+        from src.clinic import dictation_playback
         from src.services.waveform_peaks import get_peaks
         storage = get_storage_service()
-        peaks_source = recording.audio_path
-        # Clinic: DS2/DSS peaks come from the playable MP3, like /audio/<id>.
-        from src.clinic.config import clinic_mode_enabled
-        if clinic_mode_enabled():
-            from src.clinic import dictation_playback
-            peaks_source = dictation_playback.playable_locator(storage, recording.audio_path)
+        # DS2/DSS peaks come from the same playable MP3 as /audio/<id>.
+        peaks_source = dictation_playback.playable_locator(storage, recording.audio_path)
         result = get_peaks(storage, current_app.config['UPLOAD_FOLDER'], recording.id,
                            peaks_source, log=current_app.logger)
         if result.status == 'pending':
@@ -2737,169 +2391,18 @@ def get_audio(recording_id):
                 conditional=True,
             ))
 
-        # Clinic: DS2/DSS are not browser-playable; play a derived MP3, the
-        # original stays untouched and is what a download returns.
-        from src.clinic.config import clinic_mode_enabled
-        if clinic_mode_enabled():
-            from src.clinic import dictation_playback
-            derived = dictation_playback.ensure_playback(delivery.local_path)
-            if derived:
-                return sandbox_media_response(send_file(
-                    derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True))
+        # DS2/DSS are not browser-playable; downloads still return the original.
+        from src.clinic import dictation_playback
+        derived = dictation_playback.ensure_playback(delivery.local_path)
+        if derived:
+            return sandbox_media_response(send_file(
+                derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True))
 
         return sandbox_media_response(send_file(delivery.local_path, mimetype=serve_mime, conditional=True))
     except Exception as e:
         current_app.logger.error(f"Error serving audio for recording {recording_id}: {loggable_error(e)}", exc_info=True)
         return jsonify(api_error('unexpected_error')), 500
 
-
-# --- Chat with Transcription ---
-
-@recordings_bp.route('/chat', methods=['POST'])
-@login_required
-def chat_with_transcription():
-    """Chat with a specific recording's transcription."""
-    try:
-        data = request.json
-        if not data:
-            return jsonify(api_error('no_data_provided')), 400
-
-        recording_id = data.get('recording_id')
-        user_message = data.get('message')
-        message_history = data.get('message_history', [])
-
-        if not recording_id:
-            return jsonify(api_error('no_recording_id')), 400
-        if not user_message:
-            return jsonify(api_error('no_message_provided')), 400
-
-        # Get the recording
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Check if transcription exists
-        if not recording.transcription or len(recording.transcription.strip()) < 10:
-            return jsonify(api_error('no_transcription_for_recording')), 400
-
-        # Check if transcription is an error message (not actual content)
-        if is_transcription_error(recording.transcription):
-            return jsonify(api_error('chat_blocked_transcription_failed')), 400
-
-        # Check if chat client is available
-        if chat_client is None:
-            return jsonify(api_error('chat_client_not_configured')), 503
-
-        # One prompt builder for every recording chat (web panel,
-        # API v1): the whole transcript with segment markers when it has
-        # segments, the participants, the notes this user can see, the
-        # output language and the assistant's name (Ambrose phase 2a). The
-        # history keeps the numbering the panel showed for earlier citations.
-        from src.services.assistant_events import (agent_user_context, panel_history, recording_events,
-                                                   tools_for_surface)
-        from src.services.inquire_agent import run_inquire_agent
-        from src.services.recording_chat import build_chat_messages, transcript_cut
-        from src.utils.localization import request_language
-        if not isinstance(message_history, list):
-            message_history = []
-        messages, segments = build_chat_messages(recording, current_user, user_message,
-                                                 panel_history(message_history), with_sources=True)
-
-        # Library tools on an open recording (Ambrose 2b): with the agent on,
-        # the model may also search the other recordings the user can access.
-        # The panel has no filters (they live on the Ask page), so any
-        # filter_* fields in the request are ignored. With the agent off, or
-        # when the endpoint rejects tool calls, the answer is the
-        # transcript-only one.
-        recording_scope = None
-        if _assistant_library_tools():
-            filters = {}
-            limit = SystemSetting.get_setting('transcript_length_limit', 30000)
-            recording_scope = {
-                'messages': messages,
-                'recording_id': recording.id,
-                'markers': bool(segments),
-                'cut': transcript_cut(recording, segments, limit),
-            }
-            user_ctx = agent_user_context(current_user, request_language())
-
-        # Capture context before generator starts (app context may not be available inside generator)
-        user_id = current_user.id
-        app = current_app._get_current_object()
-
-        # Resolved here, in the request context, before the response streams.
-        chat_temperature = get_temperature('chat')
-
-        def transcript_only():
-            """The single-call answer from the transcript in the prompt."""
-            stream = call_chat_completion(
-                messages=messages,
-                temperature=chat_temperature,
-                max_tokens=int(os.environ.get("CHAT_MAX_TOKENS", "2000")),
-                stream=True,
-                user_id=user_id,
-                operation_type='chat'
-            )
-            # Thinking tags split off; `source` events are added below.
-            yield from process_streaming_with_thinking(stream, user_id=user_id, operation_type='chat', app=app)
-
-        # Read here, in the request: the recording is not loaded while the
-        # answer streams.
-        _echo_sources = [value for value in (recording.transcription, recording.summary, recording.notes,
-                                             recording.title, recording.participants,
-                                             recording.original_filename, user_message)
-                         if isinstance(value, str)]
-
-        def chat_error_text(error):
-            return user_error_text(error, extra_sources=_echo_sources)
-
-        def generate():
-            # Push app context for entire generator execution
-            # This is needed because call_chat_completion checks budget which requires db access
-            ctx = app.app_context()
-            ctx.push()
-            try:
-                if recording_scope is None:
-                    raw = transcript_only()
-                else:
-                    raw = run_inquire_agent(
-                        app, user_id, user_ctx, user_message, [], None, filters,
-                        legacy_fallback=transcript_only, llm_call=call_chat_completion,
-                        tool_names=tools_for_surface('recording'), recording_scope=recording_scope,
-                        operation_type='chat')
-                # `source` events for the model's segment citations
-                # (src/services/assistant_events.py).
-                for event in recording_events(raw, segments):
-                    yield event
-
-            except TokenBudgetExceeded as e:
-                app.logger.warning(f"Token budget exceeded for user {user_id}: {e}")
-                yield f"data: {json.dumps({'error': str(e), 'budget_exceeded': True})}\n\n"
-            except Exception as e:
-                log_failure(app.logger, 'error',
-                            f"Error during chat stream generation for recording {recording_id}", e)
-                # Provide more helpful error message for connection issues
-                error_msg = str(e).lower()
-                if 'connection' in error_msg or 'connect' in error_msg or 'refused' in error_msg:
-                    yield f"data: {json.dumps(api_error('llm_connection_failed'))}\n\n"
-                else:
-                    # The provider's short message, without what it repeats
-                    # of the transcript or the question.
-                    yield f"data: {json.dumps({'error': chat_error_text(e)})}\n\n"
-            finally:
-                ctx.pop()
-
-        return Response(generate(), mimetype='text/event-stream')
-
-    except Exception as e:
-        log_failure(current_app.logger, 'error', "Error in chat endpoint", e)
-        error_msg = str(e).lower()
-        if 'connection' in error_msg or 'connect' in error_msg or 'refused' in error_msg:
-            return jsonify(api_error('llm_connection_failed')), 503
-        _data = request.get_json(silent=True) or {}
-        _recording = db.session.get(Recording, _data.get('recording_id')) if isinstance(_data.get('recording_id'), int) else None
-        return jsonify({'error': user_error_text(
-            e, _recording, extra_sources=[v for v in (_data.get('message'),) if isinstance(v, str)])}), 500
 
 
 # --- Tag Management for Recordings ---
@@ -3096,67 +2599,6 @@ def reorder_recording_tags(recording_id):
 
 
 # --- Bulk Operations ---
-
-@recordings_bp.route('/api/recordings/bulk', methods=['DELETE'])
-@login_required
-@audit.emits('recording.deleted')
-def bulk_delete_recordings():
-    """Delete multiple recordings at once."""
-    try:
-        data = request.get_json()
-        if not data or 'recording_ids' not in data:
-            return jsonify(api_error('missing_recording_ids')), 400
-
-        recording_ids = data.get('recording_ids', [])
-        if not isinstance(recording_ids, list) or len(recording_ids) == 0:
-            return jsonify(api_error('recording_ids_empty')), 400
-
-        # Limit bulk operations to prevent abuse
-        if len(recording_ids) > 100:
-            return jsonify(api_error('bulk_delete_limit')), 400
-
-        # Check deletion permissions
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-
-        deleted_ids = []
-        errors = []
-
-        for recording_id in recording_ids:
-            try:
-                recording = db.session.get(Recording, recording_id)
-                if not recording or not has_recording_access(recording, current_user):
-                    errors.append(f"Recording {recording_id} not found")
-                    continue
-
-                # Check ownership
-                if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-                    errors.append(f"No permission for recording {recording_id}")
-                    continue
-
-                delete_recording_completely(recording, storage=get_storage_service())
-                deleted_ids.append(recording_id)
-
-            except Exception as e:
-                db.session.rollback()
-                current_app.logger.error(f"Error deleting recording {recording_id}: {e}")
-                errors.append(f"Error with recording {recording_id}")
-
-        if deleted_ids:
-            cleanup_orphaned_speakers_quietly()
-
-        return jsonify({
-            'success': True,
-            'deleted_ids': deleted_ids,
-            'deleted_count': len(deleted_ids),
-            'errors': errors if errors else None
-        })
-
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error in bulk delete: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error')), 500
-
 
 @recordings_bp.route('/api/recordings/bulk-tags', methods=['POST'])
 @login_required
@@ -3431,30 +2873,6 @@ def toggle_deletion_exempt(recording_id):
         return jsonify({'error': str(e)}), 500
 
 
-@recordings_bp.route('/api/recording/<int:recording_id>/process_chunks', methods=['POST'])
-@login_required
-def process_recording_chunks_endpoint(recording_id):
-    """Process chunks for a specific recording."""
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        if recording.user_id != current_user.id:
-            return jsonify(api_error('permission_denied')), 403
-
-        success = process_recording_chunks(recording_id)
-        if success:
-            return jsonify({'message': translate('server.apiMessage.chunksProcessed')})
-        else:
-            return jsonify(api_error('chunk_processing_failed')), 500
-
-    except Exception as e:
-        current_app.logger.error(f"Error in process chunks endpoint: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-# --- Inquire Mode API Endpoints ---
 
 
 # Hot-applied System Settings (high priority) with environment fallback.

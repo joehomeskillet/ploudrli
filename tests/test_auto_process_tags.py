@@ -5,7 +5,7 @@ Tests for auto-process tag folders feature (Issue #242).
 Covers:
 - Model fields and database schema
 - Tag API create/update/delete with auto-process
-- File monitor tag subdirectory scanning
+- Recording associations and transcription defaults
 - Edge cases (sanitization, multiple tags, feature disabled)
 
 Run with: python tests/test_auto_process_tags.py
@@ -16,8 +16,7 @@ import sys
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch, MagicMock
-from datetime import datetime
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -104,7 +103,7 @@ class TestTagAutoProcessAPI(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        _drop_synthetic_users('autotest_user', 'autotest_nonadmin')
+        _drop_synthetic_users('autotest_user')
 
     def setUp(self):
         self.app_context = app.app_context()
@@ -224,7 +223,7 @@ class TestTagAutoProcessAPI(unittest.TestCase):
             }, content_type='application/json')
 
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('not available for group tags', resp.get_json()['error'])
+        self.assertIn('für Gruppen-Tags nicht verfügbar', resp.get_json()['error'])
 
         # Clean up
         db.session.delete(membership)
@@ -240,7 +239,7 @@ class TestTagAutoProcessAPI(unittest.TestCase):
             }, content_type='application/json')
 
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('not enabled', resp.get_json()['error'])
+        self.assertIn('nicht aktiviert', resp.get_json()['error'])
 
     def test_delete_tag_removes_auto_process_folder(self):
         """Deleting an auto-process tag should remove its empty folder."""
@@ -279,58 +278,21 @@ class TestTagAutoProcessAPI(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.get_json()['auto_process_folder_name'], original_folder)
 
-    def test_trigger_endpoint_requires_admin(self):
-        """Non-admin users should get 403 from trigger endpoint."""
-        non_admin = User.query.filter_by(username='autotest_nonadmin').first()
-        if not non_admin:
-            non_admin = User(
-                username='autotest_nonadmin',
-                email='autotest_nonadmin@test.com',
-                password='fakehash',
-                is_admin=False
-            )
-            db.session.add(non_admin)
-            db.session.commit()
-
-        with self.client.session_transaction() as sess:
-            sess['_user_id'] = str(non_admin.id)
-
-        resp = self.client.post('/admin/auto-process/trigger',
-                                content_type='application/json')
-        self.assertEqual(resp.status_code, 403)
-
-        db.session.delete(non_admin)
-        db.session.commit()
-
-    def test_trigger_endpoint_returns_400_when_not_running(self):
-        """Trigger should return 400 when file monitor is not running."""
-        from src import file_monitor as fm_module
-        original = fm_module.file_monitor
-        fm_module.file_monitor = None
-        try:
-            resp = self.client.post('/admin/auto-process/trigger',
-                                    content_type='application/json')
-            self.assertEqual(resp.status_code, 400)
-        finally:
-            fm_module.file_monitor = original
-
 
 # ---------------------------------------------------------------------------
-# Layer 3: File Monitor Integration
+# Layer 3: Recording Associations & Defaults
 # ---------------------------------------------------------------------------
 
-class TestFileMonitorTagSubdirs(unittest.TestCase):
+class TestAutoProcessTagPersistence(unittest.TestCase):
+    """Test recording associations and defaults for auto-process tags."""
+
     @classmethod
     def tearDownClass(cls):
         _drop_synthetic_users('autotest_monitor')
 
-
-    """Test file monitor tag subdirectory scanning."""
-
     def setUp(self):
         self.app_context = app.app_context()
         self.app_context.push()
-        self.temp_dir = tempfile.mkdtemp()
 
         self.user = User.query.filter_by(username='autotest_monitor').first()
         if not self.user:
@@ -346,7 +308,6 @@ class TestFileMonitorTagSubdirs(unittest.TestCase):
     def tearDown(self):
         Tag.query.filter_by(user_id=self.user.id).delete()
         db.session.commit()
-        shutil.rmtree(self.temp_dir, ignore_errors=True)
         self.app_context.pop()
 
     def _create_auto_process_tag(self, name, folder_name=None):
@@ -364,35 +325,8 @@ class TestFileMonitorTagSubdirs(unittest.TestCase):
         db.session.commit()
         return tag
 
-    def test_scan_detects_file_in_tag_subdirectory(self):
-        """Files in tag subdirectories should be detected by scanner."""
-        from src.file_monitor import FileMonitor
-
-        tag = self._create_auto_process_tag('Meetings')
-        tag_dir = os.path.join(self.temp_dir, tag.auto_process_folder_name)
-        os.makedirs(tag_dir)
-
-        test_file = os.path.join(tag_dir, 'test.mp3')
-        with open(test_file, 'wb') as f:
-            f.write(b'\x00' * 1024)
-
-        monitor = FileMonitor(self.temp_dir, check_interval=30, mode='admin_only')
-        monitor._admin_user_id = self.user.id
-        monitor._valid_users = {self.user.id: self.user.username}
-
-        processed = []
-        def mock_process(path, uid, tag_id=None):
-            processed.append({'path': str(path), 'user_id': uid, 'tag_id': tag_id})
-        monitor._process_file = mock_process
-        monitor._is_file_stable = lambda *a, **kw: True
-
-        monitor._scan_tag_subdirectories(monitor.base_watch_directory, self.user.id)
-
-        self.assertEqual(len(processed), 1)
-        self.assertEqual(processed[0]['tag_id'], tag.id)
-
-    def test_scan_applies_tag_to_recording(self):
-        """Files processed from tag dirs should get the tag applied."""
+    def test_auto_process_tag_can_be_associated_with_recording(self):
+        """An auto-process tag can be persisted on a recording."""
         tag = self._create_auto_process_tag('Interviews')
 
         recording = Recording(
@@ -417,8 +351,8 @@ class TestFileMonitorTagSubdirs(unittest.TestCase):
         db.session.delete(recording)
         db.session.commit()
 
-    def test_scan_passes_tag_settings_to_job_params(self):
-        """Tag settings (hotwords, prompt, language) should be passed to job params."""
+    def test_tag_defaults_can_populate_job_params(self):
+        """Tag defaults are available for transcription job parameters."""
         tag = self._create_auto_process_tag('Technical')
         tag.default_hotwords = 'Kubernetes, Docker'
         tag.default_initial_prompt = 'Technical discussion'
@@ -438,78 +372,6 @@ class TestFileMonitorTagSubdirs(unittest.TestCase):
         self.assertEqual(job_params['initial_prompt'], 'Technical discussion')
         self.assertEqual(job_params['language'], 'en')
         self.assertEqual(job_params['tag_id'], tag.id)
-
-    def test_root_directory_files_have_no_tag(self):
-        """Files in the root watch directory should not get a tag."""
-        from src.file_monitor import FileMonitor
-
-        monitor = FileMonitor(self.temp_dir, check_interval=30, mode='admin_only')
-        monitor._admin_user_id = self.user.id
-
-        test_file = os.path.join(self.temp_dir, 'root_test.mp3')
-        with open(test_file, 'wb') as f:
-            f.write(b'\x00' * 1024)
-
-        processed = []
-        def mock_process(path, uid, tag_id=None):
-            processed.append({'tag_id': tag_id})
-        monitor._process_file = mock_process
-        monitor._is_file_stable = lambda *a, **kw: True
-
-        monitor._scan_directory_for_user(monitor.base_watch_directory, self.user.id)
-
-        self.assertEqual(len(processed), 1)
-        self.assertIsNone(processed[0]['tag_id'])
-
-    def test_startup_ensures_tag_folders_exist(self):
-        """start_file_monitor should create folders for existing auto-process tags."""
-        tag = self._create_auto_process_tag('Startup Test')
-        folder_path = os.path.join(self.temp_dir, tag.auto_process_folder_name)
-        self.assertFalse(os.path.exists(folder_path))
-
-        from src.file_monitor import _ensure_tag_folders_on_startup
-        _ensure_tag_folders_on_startup(app, self.temp_dir, 'admin_only')
-
-        self.assertTrue(os.path.isdir(folder_path))
-
-    def test_folder_recreated_if_externally_deleted(self):
-        """If a tag folder is deleted externally, startup should recreate it."""
-        tag = self._create_auto_process_tag('Recreate Test')
-        folder_path = os.path.join(self.temp_dir, tag.auto_process_folder_name)
-        os.makedirs(folder_path, exist_ok=True)
-        self.assertTrue(os.path.isdir(folder_path))
-
-        os.rmdir(folder_path)
-        self.assertFalse(os.path.exists(folder_path))
-
-        from src.file_monitor import _ensure_tag_folders_on_startup
-        _ensure_tag_folders_on_startup(app, self.temp_dir, 'admin_only')
-
-        self.assertTrue(os.path.isdir(folder_path))
-
-    def test_unmatched_subdirectory_ignored(self):
-        """Subdirectories without matching tags should be skipped."""
-        from src.file_monitor import FileMonitor
-
-        random_dir = os.path.join(self.temp_dir, 'random-folder')
-        os.makedirs(random_dir)
-        test_file = os.path.join(random_dir, 'test.mp3')
-        with open(test_file, 'wb') as f:
-            f.write(b'\x00' * 1024)
-
-        monitor = FileMonitor(self.temp_dir, check_interval=30, mode='admin_only')
-        monitor._admin_user_id = self.user.id
-        monitor._valid_users = {self.user.id: self.user.username}
-
-        processed = []
-        def mock_process(path, uid, tag_id=None):
-            processed.append({'tag_id': tag_id})
-        monitor._process_file = mock_process
-        monitor._is_file_stable = lambda *a, **kw: True
-
-        monitor._scan_tag_subdirectories(monitor.base_watch_directory, self.user.id)
-
-        self.assertEqual(len(processed), 0)
 
 
 # ---------------------------------------------------------------------------

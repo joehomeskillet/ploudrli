@@ -27,9 +27,10 @@ synthetic staging. Optional counts come from successful browser actions.
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, Response, abort, current_app, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy.exc import SQLAlchemyError
@@ -38,30 +39,33 @@ from wtforms.validators import ValidationError
 
 from src.clinic import statistics_retention as retention
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import _problem
 from src.clinic.pools import ClinicAuthorPool
-from src.clinic.statistics import StatisticsError, StatisticsQuery
+from src.clinic.statistics import MAX_USER_ID, StatisticsError, StatisticsQuery
 from src.clinic.statistics_access import (
     StatisticsAccessError, grant_aggregate, read_aggregates, revoke_aggregate, version_of,
 )
-from src.clinic.statistics_export import StatisticsExportError, _parse_bound
+from src.clinic.statistics_export import StatisticsExportError, _parse_bound, parse_query, render_csv
 from src.clinic.statistics_grants import grants_for
 from src.database import db
 from src.models import User
 
 PREFIX = "/api/clinic/v1/statistics"
 PATH = PREFIX + "/aggregates"
+EXPORT_PATH = PREFIX + "/export.csv"
 GRANTS_PATH = PREFIX + "/users/<int:user_id>/grants"
 ROLE = "statistics"
-_ARGS = frozenset({"time_basis", "from", "to", "grain", "group_by", "expected_version"})
-_REFUSED = frozenset({"not_statistics", "no_grant", "capability_denied", "clinic_mode_off"})
+_ARGS = frozenset({
+    "time_basis", "from", "to", "grain", "group_by", "expected_version", "report",
+    "author_user_id", "typist_user_id",
+})
+_REFUSED = frozenset({"not_statistics", "no_grant", "capability_denied"})
 _GRANT_KEYS = frozenset({"expected_version", "scope", "author_ids", "pool_ids"})
-_MAX_USER_ID = 2**31 - 1
 _SAMPLE_ACTIONS = {
     ("GET", "clinic_recordings.list_recordings", 200): retention.USAGE,
     ("GET", "clinic_worklist.rows", 200): retention.USAGE,
+    ("GET", "clinic_history.review_lease", 200): retention.USAGE,
     ("GET", "clinic_history.get_history", 200): retention.HISTORY,
     ("POST", "clinic_workflow.release", 201): retention.HISTORY,
 }
@@ -87,27 +91,33 @@ def _versioned(response, version, status=200):
     return _reply(response, status)
 
 
-def _browser_session():
-    if not clinic_mode_enabled():
-        abort(404)
-    return _signed_in()
-
-
 def _signed_in():
     return (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id())
 
 
 def _synthetic_staging():
-    return clinic_mode_enabled() and os.environ.get("CLINIC_PROFILE", "").strip().lower() == "staging"
+    return os.environ.get("CLINIC_PROFILE", "").strip().lower() == "staging"
 
 
 def _now():
     return datetime.now(timezone.utc)
 
 
-def _query(args) -> tuple[StatisticsQuery, int | None]:
-    if args.keys() - _ARGS:
+def _user_filter(args, name):
+    value = args.get(name)
+    if value is not None:
+        if not (value.isascii() and value.isdecimal() and len(value) <= 10):
+            raise StatisticsError(name)
+        value = int(value)
+        if not 1 <= value <= MAX_USER_ID:
+            raise StatisticsError(name)
+    return value
+
+
+def _query(args, *, allow_reports: bool) -> tuple[StatisticsQuery, int | None]:
+    allowed = _ARGS if allow_reports else _ARGS - {"report", "author_user_id", "typist_user_id"}
+    if args.keys() - allowed or any(len(args.getlist(key)) != 1 for key in args):
         raise StatisticsError("arguments")
     expected = args.get("expected_version")
     if expected is not None:
@@ -115,25 +125,28 @@ def _query(args) -> tuple[StatisticsQuery, int | None]:
             expected = int(expected, 10)
         except ValueError:
             raise StatisticsError("version") from None
-    query = StatisticsQuery(
+        if expected < 0:
+            raise StatisticsError("version")
+    query = parse_query(
         time_basis=args.get("time_basis", "created"),
-        start=_parse_bound(args.get("from"), "start"),
-        end=_parse_bound(args.get("to"), "end"),
-        grain=args.get("grain") or None,
-        group_by=tuple(name for name in args.get("group_by", "").split(",") if name),
+        start=args.get("from"),
+        end=args.get("to"),
+        grain=args.get("grain"),
+        group_by=args.get("group_by", ""),
     )
-    return query, expected
+    return replace(query, now=_now(), report=args.get("report"),
+                   author_user_id=_user_filter(args, "author_user_id"),
+                   typist_user_id=_user_filter(args, "typist_user_id")), expected
 
 
-@blueprint.get(PATH)
-def aggregates():
-    if not _browser_session():
+def _aggregate_response(build_response, *, allow_reports=False):
+    if not _signed_in():
         return _fail("UNAUTHORIZED")
     account = db.session.get(ClinicAccountPolicy, current_user.id)
     if account is None or account.status != "active":
         return _fail("FORBIDDEN")
     try:
-        query, expected = _query(request.args)
+        query, expected = _query(request.args, allow_reports=allow_reports)
         # The scope wraps the session it is given; use the request's own session, not the shared proxy.
         db_session = db.session()
         if expected is None:
@@ -145,14 +158,29 @@ def aggregates():
         if error.code == "stale_version":
             return _fail("REVISION_CONFLICT")
         return _fail("FORBIDDEN" if error.code in _REFUSED else "INVALID_PAYLOAD")
+    response = build_response(result)
     # Avoid pairing an aggregate computed under an old scope with a newer version.
     if version_of(current_user.id, session=db_session) != expected:
         return _fail("REVISION_CONFLICT")
-    return _versioned(jsonify(result.as_dict()), expected)
+    return _versioned(response, expected)
+
+
+@blueprint.get(PATH)
+def aggregates():
+    return _aggregate_response(lambda result: jsonify(result.as_dict()), allow_reports=True)
+
+
+@blueprint.get(EXPORT_PATH)
+def export_csv():
+    def download(result):
+        return Response(render_csv(result), content_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="statistics.csv"'})
+
+    return _aggregate_response(download)
 
 
 def _grant_admin_refusal():
-    if not _browser_session():
+    if not _signed_in():
         return _fail("UNAUTHORIZED")
     if not _is_active_site_admin(db.session, current_user):
         return _fail("FORBIDDEN")
@@ -175,7 +203,7 @@ def list_grants(user_id):
     refusal = _grant_admin_refusal()
     if refusal is not None:
         return refusal
-    if not 0 < user_id <= _MAX_USER_ID or db.session.get(User, user_id) is None:
+    if not 0 < user_id <= MAX_USER_ID or db.session.get(User, user_id) is None:
         return _grant_not_found()
     version = version_of(user_id)
     items = [_grant_item(grant) for grant in grants_for(user_id)]
@@ -186,7 +214,7 @@ def list_grants(user_id):
 
 def _valid_grant_targets(author_ids, pool_ids):
     if not isinstance(author_ids, list) or any(
-        type(uid) is not int or not 0 < uid <= _MAX_USER_ID for uid in author_ids
+        type(uid) is not int or not 0 < uid <= MAX_USER_ID for uid in author_ids
     ):
         return False
     if not isinstance(pool_ids, list) or any(
@@ -219,7 +247,7 @@ def change_grant(user_id, grant_id=None):
     if not isinstance(body, dict) or type(body.get("expected_version")) is not int or body["expected_version"] < 0:
         return _fail("INVALID_PAYLOAD")
     expected = body["expected_version"]
-    if not 0 < user_id <= _MAX_USER_ID or db.session.get(User, user_id) is None:
+    if not 0 < user_id <= MAX_USER_ID or db.session.get(User, user_id) is None:
         return _grant_not_found()
     try:
         if grant_id is not None:
@@ -268,10 +296,11 @@ def require_collection_admin():
 def collect_browser_action(response):
     kind = _SAMPLE_ACTIONS.get((request.method, request.endpoint, response.status_code))
     if kind is not None and _synthetic_staging() and _signed_in():
+        dictation_id = str(request.view_args["dictation_id"]) if request.endpoint == "clinic_history.review_lease" else None
         try:
             with Session(db.engine) as store, store.begin():
                 retention.lock_collection(store)
-                retention.collect_sample(store, kind, _now())
+                retention.collect_sample(store, kind, _now(), dictation_id=dictation_id)
         except SQLAlchemyError:
             current_app.logger.warning("Clinic statistics sample could not be collected", exc_info=True)
     return response

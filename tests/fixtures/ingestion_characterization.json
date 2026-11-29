@@ -7,9 +7,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:api",
@@ -133,12 +150,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "API upload"
-   }
-  ]
+  "webhooks": []
  },
  "api/idempotency-key-replay": {
   "jobs": [
@@ -146,9 +158,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -161,9 +190,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -313,7 +359,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -360,7 +406,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -451,16 +497,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/ignored-and-strict-tags": {
   "jobs": [
@@ -468,9 +505,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -579,12 +633,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/inline/with-options": {
   "jobs": [
@@ -592,9 +641,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:api",
@@ -717,12 +783,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "API upload"
-   }
-  ]
+  "webhooks": []
  },
  "api/on-conflict-race": {
   "jobs": [
@@ -730,9 +791,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -877,12 +955,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/refusals": {
   "jobs": [],
@@ -931,9 +1004,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -949,9 +1039,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -967,9 +1074,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -1318,20 +1442,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - Voice_002.wav"
-   }
-  ]
+  "webhooks": []
  },
  "asr/inline/upload-and-reuse-duplicate": {
   "jobs": [
@@ -1339,9 +1450,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1354,9 +1482,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1369,9 +1514,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1719,20 +1881,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - Voice_002.wav"
-   }
-  ]
+  "webhooks": []
  },
  "asr/refusals": {
   "jobs": [],
@@ -1769,9 +1918,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1907,12 +2073,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_003.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/on-conflict/none": {
   "jobs": [
@@ -1920,9 +2081,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1972,6 +2150,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2015,18 +2194,13 @@
    {
     "json": {
      "code": "unexpected_error_upload",
-     "error": "Something went wrong while uploading."
+     "error": "Beim Hochladen ist etwas schiefgelaufen."
     },
     "status": 500
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - first.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/on-conflict/replay": {
   "jobs": [
@@ -2034,9 +2208,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2086,6 +2277,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2134,117 +2326,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - first.wav"
-   }
-  ]
- },
- "direct/path-source": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "on-disk.mp3",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [],
-    "title": "Recording - on-disk.mp3",
-    "title_source": null
-   }
-  ],
-  "responses": [
-   {
-    "json": {
-     "audio_available": true,
-     "audio_deleted_at": null,
-     "audio_duration": 2.0,
-     "completed_at": null,
-     "created_at": "<now>",
-     "deletion_exempt": false,
-     "duplicate_info": null,
-     "file_size": "<size>",
-     "folder": null,
-     "folder_id": null,
-     "id": "R1",
-     "is_archived": false,
-     "is_highlighted": false,
-     "is_inbox": true,
-     "keep_audio_only": true,
-     "meeting_date": "<now>",
-     "mime_type": "audio/mpeg",
-     "notes": null,
-     "notes_html": "",
-     "original_filename": "on-disk.mp3",
-     "participants": null,
-     "processing_time_seconds": null,
-     "prompt_variables": {},
-     "resolved_hotwords": null,
-     "resolved_initial_prompt": null,
-     "status": "PENDING",
-     "summarization_duration_seconds": null,
-     "summary": null,
-     "summary_html": "",
-     "tags": [],
-     "title": "Recording - on-disk.mp3",
-     "transcription": null,
-     "transcription_duration_seconds": null,
-     "transcription_language": null,
-     "transcription_requested_language": null,
-     "transcription_translation": null,
-     "transcription_translation_language": null,
-     "translation_duration_seconds": null,
-     "updated_at": "<now>",
-     "user_id": "<owner>"
-    },
-    "status": 202
-   }
-  ],
-  "source_left_in_place": true,
-  "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - on-disk.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "direct/prepare": {
   "jobs": [
@@ -2252,9 +2334,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2310,6 +2409,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2352,12 +2452,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Prepared title"
-   }
-  ]
+  "webhooks": []
  },
  "direct/reuse-duplicate-meeting-date": {
   "jobs": [
@@ -2365,9 +2460,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2380,9 +2492,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2395,9 +2524,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2502,6 +2648,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2548,6 +2695,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2571,7 +2719,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -2594,6 +2742,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2656,6 +2805,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2721,20 +2871,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - b.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/upload-limits/enforced": {
   "jobs": [],
@@ -2745,7 +2882,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -2755,7 +2892,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -2771,9 +2908,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2786,9 +2940,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2864,6 +3035,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2909,6 +3081,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 90.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2951,16 +3124,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - long.mkv"
-   }
-  ]
+  "webhooks": []
  },
  "duplicate/deferred/upload-route": {
   "jobs": [
@@ -2970,9 +3134,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -2988,9 +3169,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -3012,7 +3210,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "memo.wav",
     "participants": null,
@@ -3041,7 +3239,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "memo-again.wav",
     "participants": null,
@@ -3067,6 +3265,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3080,7 +3279,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "memo.wav",
@@ -3112,6 +3311,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3146,7 +3346,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "memo-again.wav",
@@ -3175,16 +3375,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - memo-again.wav"
-   }
-  ]
+  "webhooks": []
  },
  "duplicate/inline/upload-route": {
   "jobs": [
@@ -3192,9 +3383,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3207,9 +3415,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3285,6 +3510,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3330,6 +3556,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3393,16 +3620,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - memo-again.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/deferred/all-fields": {
   "jobs": [
@@ -3412,8 +3630,25 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
-      "hotwords": "Speakr, Murtaza",
-      "initial_prompt": "A planning meeting.",
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": null,
+       "language": "fr",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
+      "hotwords": null,
+      "initial_prompt": null,
       "language": "fr",
       "max_speakers": 3,
       "min_speakers": 2,
@@ -3467,6 +3702,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3588,12 +3824,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Weekly sync"
-   }
-  ]
+  "webhooks": []
  },
  "form/file-last-modified": {
   "jobs": [
@@ -3601,9 +3832,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3650,6 +3898,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3692,12 +3941,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/filename-date/off": {
   "jobs": [
@@ -3705,9 +3949,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3754,6 +4015,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3796,12 +4058,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - recording-2024-03-15T09-30-00.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/filename-date/on": {
   "jobs": [
@@ -3809,9 +4066,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3858,6 +4132,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3900,12 +4175,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - recording-2024-03-15T09-30-00.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/inline/all-fields": {
   "jobs": [
@@ -3913,8 +4183,25 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
-     "hotwords": "Speakr, Murtaza",
-     "initial_prompt": "A planning meeting.",
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": null,
+      "language": "fr",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
      "language": "fr",
      "max_speakers": 3,
      "min_speakers": 2,
@@ -3967,6 +4254,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4088,12 +4376,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Weekly sync"
-   }
-  ]
+  "webhooks": []
  },
  "form/legacy-tag-id-and-foreign-tag-folder": {
   "jobs": [
@@ -4101,9 +4384,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:mine",
@@ -4116,9 +4416,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -4196,6 +4513,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4268,6 +4586,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4310,16 +4629,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - legacy.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - foreign.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/tag-and-folder-defaults": {
   "jobs": [
@@ -4327,7 +4637,24 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
-     "hotwords": "Kaffee",
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
      "initial_prompt": null,
      "language": "de",
      "max_speakers": null,
@@ -4378,6 +4705,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4471,12 +4799,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - call.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "form/unparseable-values": {
   "jobs": [
@@ -4484,9 +4807,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -4533,6 +4873,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4575,12 +4916,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "join/deferred/two-parts": {
   "after_first_part": {
@@ -4599,9 +4935,26 @@
       "P1"
      ],
      "transcribe_params": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:joined",
@@ -4620,7 +4973,7 @@
     "duration": 2.0,
     "filename": "part-a.wav",
     "index": 0,
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "recording": "R1"
    },
    {
@@ -4676,6 +5029,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4749,6 +5103,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4819,12 +5174,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Two halves"
-   }
-  ]
+  "webhooks": []
  },
  "join/inline/two-parts": {
   "after_first_part": {
@@ -4843,9 +5193,26 @@
       "P1"
      ],
      "transcribe_params": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:joined",
@@ -4864,7 +5231,7 @@
     "duration": 2.0,
     "filename": "part-a.wav",
     "index": 0,
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "recording": "R1"
    },
    {
@@ -4920,6 +5287,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4993,6 +5361,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5063,12 +5432,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Two halves"
-   }
-  ]
+  "webhooks": []
  },
  "join/refused": {
   "jobs": [],
@@ -5089,680 +5453,13 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
   ],
   "staging_leftovers": 0,
   "webhooks": []
- },
- "monitor/deferred/video-over-max-small-audio": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "convert",
-    "params": {
-     "extracted_audio_limit_mb": null,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "video/mp4",
-    "notes": null,
-    "original_filename": "big.mp4",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
-     "size_is_file_size": true,
-     "streams": [
-      "video:h264",
-      "audio:aac"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - big.mp4",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - big.mp4"
-   }
-  ]
- },
- "monitor/deferred/video-with-large-extracted-audio": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "convert",
-    "params": {
-     "extracted_audio_limit_mb": null,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 90.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "video/x-matroska",
-    "notes": null,
-    "original_filename": "long.mkv",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mkv",
-     "size_is_file_size": true,
-     "streams": [
-      "video:h264",
-      "audio:pcm_s16le"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - long.mkv",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - long.mkv"
-   }
-  ]
- },
- "monitor/deferred/wav": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "convert",
-    "params": {
-     "extracted_audio_limit_mb": null,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
-    "notes": null,
-    "original_filename": "memo.wav",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".wav",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:pcm_s16le"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - memo.wav",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - memo.wav"
-   }
-  ]
- },
- "monitor/empty": {
-  "jobs": [],
-  "notifications": [
-   {
-    "kind": "auto_process.file_set_aside",
-    "message_key": "notifications.autoProcessRefused",
-    "params": [
-     "failed_name",
-     "filename",
-     "reason"
-    ]
-   }
-  ],
-  "recordings": [],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [
-   "empty.wav.failed"
-  ],
-  "webhooks": []
- },
- "monitor/mp3": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "memo.mp3",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - memo.mp3",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - memo.mp3"
-   }
-  ]
- },
- "monitor/mp4-with-audio/retention": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": false,
-    "meeting_date": "<now>",
-    "mime_type": "video/mp4",
-    "notes": null,
-    "original_filename": "clip.mp4",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
-     "size_is_file_size": true,
-     "streams": [
-      "video:h264",
-      "audio:aac"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - clip.mp4",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - clip.mp4"
-   }
-  ]
- },
- "monitor/over-quota": {
-  "jobs": [],
-  "notifications": [
-   {
-    "kind": "storage.quota_reached",
-    "message_key": "notifications.storageQuotaReached",
-    "params": [
-     "filename",
-     "quota_mb",
-     "used_mb"
-    ]
-   }
-  ],
-  "recordings": [],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [
-   "big.wav"
-  ],
-  "webhooks": []
- },
- "monitor/oversized": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 11.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "big.wav",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - big.wav",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - big.wav"
-   }
-  ]
- },
- "monitor/random-bytes": {
-  "jobs": [],
-  "notifications": [
-   {
-    "kind": "auto_process.file_set_aside",
-    "message_key": "notifications.autoProcessRefused",
-    "params": [
-     "failed_name",
-     "filename",
-     "reason"
-    ]
-   }
-  ],
-  "recordings": [],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [
-   "junk.mp3.failed"
-  ],
-  "webhooks": []
- },
- "monitor/tag-filename-date-duplicate": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": "nl",
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": "T:watched",
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   },
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": "nl",
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": "T:watched",
-     "transcription_model": null
-    },
-    "recording": "R2",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "2024-03-15T09:30:00",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "recording-2024-03-15T09-30-00.wav",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [
-     "watched"
-    ],
-    "title": "Auto-processed - recording-2024-03-15T09-30-00.wav",
-    "title_source": null
-   },
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R2",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "again.wav",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [
-     "watched"
-    ],
-    "title": "Auto-processed - again.wav",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - recording-2024-03-15T09-30-00.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Auto-processed - again.wav"
-   }
-  ]
- },
- "monitor/video-over-max-small-audio": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
-    "notes": null,
-    "original_filename": "big.mp4",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".m4a",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:aac"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - big.mp4",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - big.mp4"
-   }
-  ]
- },
- "monitor/video-with-large-extracted-audio": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "notifications": [],
-  "recordings": [
-   {
-    "audio_duration_seconds": 90.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": null,
-    "original_filename": "long.mkv",
-    "participants": null,
-    "processing_source": "auto_process",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [],
-    "title": "Auto-processed - long.mkv",
-    "title_source": null
-   }
-  ],
-  "responses": [],
-  "staging_leftovers": 0,
-  "watch_folder": [],
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Auto-processed - long.mkv"
-   }
-  ]
  },
  "quota/over": {
   "jobs": [],
@@ -5789,9 +5486,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5838,6 +5552,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5880,257 +5595,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
- },
- "share/deferred/webm": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "convert",
-    "params": {
-     "extracted_audio_limit_mb": null,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/webm",
-    "notes": null,
-    "original_filename": "shared.webm",
-    "participants": null,
-    "processing_source": "share_target",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".webm",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:opus"
-     ]
-    },
-    "tags": [],
-    "title": "Recording - shared.webm",
-    "title_source": null
-   }
-  ],
-  "responses": [
-   {
-    "location": "/?share_target=ok&recording_id=R1",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - shared.webm"
-   }
-  ]
- },
- "share/empty": {
-  "jobs": [],
-  "recordings": [],
-  "responses": [
-   {
-    "location": "/?share_target_error=unreadable",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
   "webhooks": []
- },
- "share/mp4-with-audio/retention": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": false,
-    "meeting_date": "<now>",
-    "mime_type": "video/mp4",
-    "notes": null,
-    "original_filename": "shared.mp4",
-    "participants": null,
-    "processing_source": "share_target",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
-     "size_is_file_size": true,
-     "streams": [
-      "video:h264",
-      "audio:aac"
-     ]
-    },
-    "tags": [],
-    "title": "Recording - shared.mp4",
-    "title_source": null
-   }
-  ],
-  "responses": [
-   {
-    "location": "/?share_target=ok&recording_id=R1",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - shared.mp4"
-   }
-  ]
- },
- "share/over-max": {
-  "jobs": [],
-  "recordings": [],
-  "responses": [
-   {
-    "location": "/?share_target_error=too_large",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": []
- },
- "share/quota-and-missing-file": {
-  "jobs": [],
-  "recordings": [],
-  "responses": [
-   {
-    "location": "/?share_target_error=storage_quota",
-    "status": 302
-   },
-   {
-    "location": "/?share_target_error=missing_file",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": []
- },
- "share/random-bytes": {
-  "jobs": [],
-  "recordings": [],
-  "responses": [
-   {
-    "location": "/?share_target_error=unreadable",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": []
- },
- "share/wav-with-title-text-url": {
-  "jobs": [
-   {
-    "is_new_upload": true,
-    "job_type": "transcribe",
-    "params": {
-     "hotwords": null,
-     "initial_prompt": null,
-     "language": null,
-     "max_speakers": null,
-     "min_speakers": null,
-     "tag_id": null,
-     "transcription_model": null
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
-    "notes": "From the phone\n\nCall notes\n\nhttps://example.com/x",
-    "original_filename": "shared.wav",
-    "participants": null,
-    "processing_source": "share_target",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "<converted>",
-     "ext": ".mp3",
-     "size_is_file_size": true,
-     "streams": [
-      "audio:mp3"
-     ]
-    },
-    "tags": [],
-    "title": "From the phone",
-    "title_source": "user"
-   }
-  ],
-  "responses": [
-   {
-    "location": "/?share_target=ok&recording_id=R1",
-    "status": 302
-   }
-  ],
-  "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "From the phone"
-   }
-  ]
  },
  "size/audio-named-mp4-over-max": {
   "jobs": [],
@@ -6141,7 +5606,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6156,9 +5621,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6179,7 +5661,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "big.mp4",
     "participants": null,
@@ -6205,6 +5687,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6218,7 +5701,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.mp4",
@@ -6247,12 +5730,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/inline": {
   "jobs": [
@@ -6260,9 +5738,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6283,7 +5778,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "big.mp4",
     "participants": null,
@@ -6309,6 +5804,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6322,7 +5818,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.mp4",
@@ -6351,12 +5847,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/over-video-limit": {
   "jobs": [],
@@ -6367,7 +5858,7 @@
      "audio_only_mode": true,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6382,9 +5873,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6474,12 +5982,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/retention-keep-audio-only": {
   "jobs": [
@@ -6487,9 +5990,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6578,12 +6098,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/extracted-audio-too-large/chunking-off": {
   "jobs": [],
@@ -6594,7 +6109,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6610,9 +6125,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6659,6 +6191,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 90.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6701,12 +6234,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - long.mkv"
-   }
-  ]
+  "webhooks": []
  },
  "size/extracted-audio-too-large/deferred": {
   "jobs": [],
@@ -6717,7 +6245,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6736,7 +6264,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6751,9 +6279,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -6800,6 +6345,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6842,12 +6388,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
+  "webhooks": []
  },
  "size/over-max/deferred/chunking-on": {
   "jobs": [
@@ -6857,9 +6398,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6881,7 +6439,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "big.wav",
     "participants": null,
@@ -6907,6 +6465,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6920,7 +6479,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.wav",
@@ -6949,12 +6508,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
+  "webhooks": []
  },
  "size/over-wsgi-ceiling/chunking-off": {
   "jobs": [],
@@ -6965,7 +6519,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6983,7 +6537,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7016,7 +6570,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7029,227 +6583,28 @@
   "jobs": [
    {
     "is_new_upload": true,
-    "job_type": "convert",
-    "params": {
-     "extracted_audio_limit_mb": 250,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": "T:sliced",
-      "transcription_model": null
-     }
-    },
-    "recording": "R1",
-    "status": "queued"
-   }
-  ],
-  "recordings": [
-   {
-    "audio_duration_seconds": 2.0,
-    "file_hash": "upload#1",
-    "file_size_present": true,
-    "folder": null,
-    "id": "R1",
-    "idempotency_key": null,
-    "is_inbox": true,
-    "keep_audio_only": true,
-    "meeting_date": "<now>",
-    "mime_type": "video/mp4",
-    "notes": null,
-    "original_filename": "talk.mp4",
-    "participants": null,
-    "processing_source": "upload",
-    "prompt_variables": null,
-    "status": "QUEUED",
-    "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
-     "size_is_file_size": true,
-     "streams": [
-      "video:h264",
-      "audio:aac"
-     ]
-    },
-    "tags": [
-     "sliced"
-    ],
-    "title": "Sliced talk",
-    "title_source": "user"
-   }
-  ],
-  "responses": [
-   {
-    "json": {
-     "audio_available": true,
-     "audio_deleted_at": null,
-     "audio_duration": 2.0,
-     "completed_at": null,
-     "created_at": "<now>",
-     "deletion_exempt": false,
-     "duplicate_info": null,
-     "file_size": "<size>",
-     "folder": null,
-     "folder_id": null,
-     "id": "R1",
-     "is_archived": false,
-     "is_highlighted": false,
-     "is_inbox": true,
-     "keep_audio_only": true,
-     "meeting_date": "<now>",
-     "mime_type": "video/mp4",
-     "notes": null,
-     "notes_html": "",
-     "original_filename": "talk.mp4",
-     "participants": null,
-     "processing_time_seconds": null,
-     "prompt_variables": {},
-     "resolved_hotwords": null,
-     "resolved_initial_prompt": null,
-     "status": "PENDING",
-     "summarization_duration_seconds": null,
-     "summary": null,
-     "summary_html": "",
-     "tags": [
-      {
-       "auto_process_folder_name": null,
-       "color": "#3B82F6",
-       "created_at": "<now>",
-       "custom_prompt": null,
-       "default_hotwords": null,
-       "default_initial_prompt": null,
-       "default_language": null,
-       "default_max_speakers": null,
-       "default_min_speakers": null,
-       "default_transcription_model": null,
-       "export_template_id": null,
-       "export_template_name": null,
-       "group_id": null,
-       "group_name": null,
-       "id": "T:sliced",
-       "is_auto_process": false,
-       "is_group_tag": false,
-       "name": "sliced",
-       "naming_template_id": null,
-       "naming_template_name": null,
-       "protect_from_deletion": false,
-       "recording_count": 1,
-       "retention_days": null,
-       "title_prompt": null
-      }
-     ],
-     "title": "Sliced talk",
-     "transcription": null,
-     "transcription_duration_seconds": null,
-     "transcription_language": null,
-     "transcription_requested_language": null,
-     "transcription_translation": null,
-     "transcription_translation_language": null,
-     "translation_duration_seconds": null,
-     "updated_at": "<now>",
-     "user_id": "<owner>"
-    },
-    "status": 202
-   },
-   {
-    "json": {
-     "audio_available": true,
-     "audio_deleted_at": null,
-     "audio_duration": 2.0,
-     "completed_at": null,
-     "created_at": "<now>",
-     "deletion_exempt": false,
-     "duplicate_info": null,
-     "file_size": "<size>",
-     "folder": null,
-     "folder_id": null,
-     "id": "R1",
-     "idempotent_replay": true,
-     "is_archived": false,
-     "is_highlighted": false,
-     "is_inbox": true,
-     "keep_audio_only": true,
-     "meeting_date": "<now>",
-     "mime_type": "video/mp4",
-     "notes": null,
-     "notes_html": "",
-     "original_filename": "talk.mp4",
-     "participants": null,
-     "processing_time_seconds": null,
-     "prompt_variables": {},
-     "resolved_hotwords": null,
-     "resolved_initial_prompt": null,
-     "status": "QUEUED",
-     "summarization_duration_seconds": null,
-     "summary": null,
-     "summary_html": "",
-     "tags": [
-      {
-       "auto_process_folder_name": null,
-       "color": "#3B82F6",
-       "created_at": "<now>",
-       "custom_prompt": null,
-       "default_hotwords": null,
-       "default_initial_prompt": null,
-       "default_language": null,
-       "default_max_speakers": null,
-       "default_min_speakers": null,
-       "default_transcription_model": null,
-       "export_template_id": null,
-       "export_template_name": null,
-       "group_id": null,
-       "group_name": null,
-       "id": "T:sliced",
-       "is_auto_process": false,
-       "is_group_tag": false,
-       "name": "sliced",
-       "naming_template_id": null,
-       "naming_template_name": null,
-       "protect_from_deletion": false,
-       "recording_count": 1,
-       "retention_days": null,
-       "title_prompt": null
-      }
-     ],
-     "title": "Sliced talk",
-     "transcription": null,
-     "transcription_duration_seconds": null,
-     "transcription_language": null,
-     "transcription_requested_language": null,
-     "transcription_translation": null,
-     "transcription_translation_language": null,
-     "translation_duration_seconds": null,
-     "updated_at": "<now>",
-     "user_id": "<owner>"
-    },
-    "status": 202
-   }
-  ],
-  "session": {
-   "error": null,
-   "finalized_recording": "R1",
-   "slices_dir_exists": false,
-   "status": "finalized"
-  },
-  "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Sliced talk"
-   }
-  ]
- },
- "sliced/inline/mp4-with-audio": {
-  "jobs": [
-   {
-    "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:sliced",
@@ -7270,7 +6625,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "talk.mp4",
     "participants": null,
@@ -7298,6 +6653,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7311,7 +6667,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -7370,6 +6726,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7384,7 +6741,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -7446,12 +6803,233 @@
    "status": "finalized"
   },
   "staging_leftovers": 0,
-  "webhooks": [
+  "webhooks": []
+ },
+ "sliced/inline/mp4-with-audio": {
+  "jobs": [
    {
+    "is_new_upload": true,
+    "job_type": "transcribe",
+    "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
+     "language": "de",
+     "max_speakers": null,
+     "min_speakers": null,
+     "tag_id": "T:sliced",
+     "transcription_model": null
+    },
     "recording": "R1",
-    "title": "Sliced talk"
+    "status": "queued"
    }
-  ]
+  ],
+  "recordings": [
+   {
+    "audio_duration_seconds": 2.0,
+    "file_hash": "upload#1",
+    "file_size_present": true,
+    "folder": null,
+    "id": "R1",
+    "idempotency_key": null,
+    "is_inbox": true,
+    "keep_audio_only": true,
+    "meeting_date": "<now>",
+    "mime_type": "audio/mp4",
+    "notes": null,
+    "original_filename": "talk.mp4",
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "QUEUED",
+    "stored": {
+     "content": "<converted>",
+     "ext": ".m4a",
+     "size_is_file_size": true,
+     "streams": [
+      "audio:aac"
+     ]
+    },
+    "tags": [
+     "sliced"
+    ],
+    "title": "Sliced talk",
+    "title_source": "user"
+   }
+  ],
+  "responses": [
+   {
+    "json": {
+     "audio_available": true,
+     "audio_deleted_at": null,
+     "audio_duration": 2.0,
+     "can_download_audio": false,
+     "completed_at": null,
+     "created_at": "<now>",
+     "deletion_exempt": false,
+     "duplicate_info": null,
+     "file_size": "<size>",
+     "folder": null,
+     "folder_id": null,
+     "id": "R1",
+     "is_archived": false,
+     "is_highlighted": false,
+     "is_inbox": true,
+     "keep_audio_only": true,
+     "meeting_date": "<now>",
+     "mime_type": "audio/mp4",
+     "notes": null,
+     "notes_html": "",
+     "original_filename": "talk.mp4",
+     "participants": null,
+     "processing_time_seconds": null,
+     "prompt_variables": {},
+     "resolved_hotwords": null,
+     "resolved_initial_prompt": null,
+     "status": "PENDING",
+     "summarization_duration_seconds": null,
+     "summary": null,
+     "summary_html": "",
+     "tags": [
+      {
+       "auto_process_folder_name": null,
+       "color": "#3B82F6",
+       "created_at": "<now>",
+       "custom_prompt": null,
+       "default_hotwords": null,
+       "default_initial_prompt": null,
+       "default_language": null,
+       "default_max_speakers": null,
+       "default_min_speakers": null,
+       "default_transcription_model": null,
+       "export_template_id": null,
+       "export_template_name": null,
+       "group_id": null,
+       "group_name": null,
+       "id": "T:sliced",
+       "is_auto_process": false,
+       "is_group_tag": false,
+       "name": "sliced",
+       "naming_template_id": null,
+       "naming_template_name": null,
+       "protect_from_deletion": false,
+       "recording_count": 1,
+       "retention_days": null,
+       "title_prompt": null
+      }
+     ],
+     "title": "Sliced talk",
+     "transcription": null,
+     "transcription_duration_seconds": null,
+     "transcription_language": null,
+     "transcription_requested_language": null,
+     "transcription_translation": null,
+     "transcription_translation_language": null,
+     "translation_duration_seconds": null,
+     "updated_at": "<now>",
+     "user_id": "<owner>"
+    },
+    "status": 202
+   },
+   {
+    "json": {
+     "audio_available": true,
+     "audio_deleted_at": null,
+     "audio_duration": 2.0,
+     "can_download_audio": false,
+     "completed_at": null,
+     "created_at": "<now>",
+     "deletion_exempt": false,
+     "duplicate_info": null,
+     "file_size": "<size>",
+     "folder": null,
+     "folder_id": null,
+     "id": "R1",
+     "idempotent_replay": true,
+     "is_archived": false,
+     "is_highlighted": false,
+     "is_inbox": true,
+     "keep_audio_only": true,
+     "meeting_date": "<now>",
+     "mime_type": "audio/mp4",
+     "notes": null,
+     "notes_html": "",
+     "original_filename": "talk.mp4",
+     "participants": null,
+     "processing_time_seconds": null,
+     "prompt_variables": {},
+     "resolved_hotwords": null,
+     "resolved_initial_prompt": null,
+     "status": "QUEUED",
+     "summarization_duration_seconds": null,
+     "summary": null,
+     "summary_html": "",
+     "tags": [
+      {
+       "auto_process_folder_name": null,
+       "color": "#3B82F6",
+       "created_at": "<now>",
+       "custom_prompt": null,
+       "default_hotwords": null,
+       "default_initial_prompt": null,
+       "default_language": null,
+       "default_max_speakers": null,
+       "default_min_speakers": null,
+       "default_transcription_model": null,
+       "export_template_id": null,
+       "export_template_name": null,
+       "group_id": null,
+       "group_name": null,
+       "id": "T:sliced",
+       "is_auto_process": false,
+       "is_group_tag": false,
+       "name": "sliced",
+       "naming_template_id": null,
+       "naming_template_name": null,
+       "protect_from_deletion": false,
+       "recording_count": 1,
+       "retention_days": null,
+       "title_prompt": null
+      }
+     ],
+     "title": "Sliced talk",
+     "transcription": null,
+     "transcription_duration_seconds": null,
+     "transcription_language": null,
+     "transcription_requested_language": null,
+     "transcription_translation": null,
+     "transcription_translation_language": null,
+     "translation_duration_seconds": null,
+     "updated_at": "<now>",
+     "user_id": "<owner>"
+    },
+    "status": 202
+   }
+  ],
+  "session": {
+   "error": null,
+   "finalized_recording": "R1",
+   "slices_dir_exists": false,
+   "status": "finalized"
+  },
+  "staging_leftovers": 0,
+  "webhooks": []
  },
  "sliced/refused/big_wav": {
   "jobs": [],
@@ -7462,7 +7040,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7484,7 +7062,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7505,7 +7083,7 @@
    {
     "json": {
      "code": "empty_file",
-     "error": "The uploaded file is empty."
+     "error": "Die hochgeladene Datei ist leer."
     },
     "status": 400
    }
@@ -7521,9 +7099,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -7571,6 +7166,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7613,12 +7209,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp3-named-mp4": {
   "jobs": [
@@ -7628,9 +7219,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -7652,7 +7260,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mpeg",
     "notes": null,
     "original_filename": "really-mp3.mp4",
     "participants": null,
@@ -7678,6 +7286,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7691,7 +7300,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mpeg",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-mp3.mp4",
@@ -7720,29 +7329,38 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-mp3.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp4-with-audio": {
   "jobs": [
    {
     "is_new_upload": true,
-    "job_type": "convert",
+    "job_type": "transcribe",
     "params": {
-     "extracted_audio_limit_mb": 250,
-     "transcribe": {
-      "hotwords": null,
-      "initial_prompt": null,
-      "language": null,
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
+     "language": "de",
+     "max_speakers": null,
+     "min_speakers": null,
+     "tag_id": null,
+     "transcription_model": null
     },
     "recording": "R1",
     "status": "queued"
@@ -7759,7 +7377,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "clip.mp4",
     "participants": null,
@@ -7767,11 +7385,10 @@
     "prompt_variables": null,
     "status": "QUEUED",
     "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
+     "content": "<converted>",
+     "ext": ".m4a",
      "size_is_file_size": true,
      "streams": [
-      "video:h264",
       "audio:aac"
      ]
     },
@@ -7786,6 +7403,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7799,7 +7417,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "clip.mp4",
@@ -7828,12 +7446,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp4-without-audio": {
   "jobs": [],
@@ -7842,7 +7455,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7857,7 +7470,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7872,7 +7485,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7888,9 +7501,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -7912,7 +7542,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "voice memo.wav",
     "participants": null,
@@ -7938,6 +7568,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7951,7 +7582,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "voice memo.wav",
@@ -7980,12 +7611,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - voice memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/wav-named-mp3": {
   "jobs": [
@@ -7995,9 +7621,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -8019,7 +7662,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "really-wav.mp3",
     "participants": null,
@@ -8045,6 +7688,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8058,7 +7702,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/mpeg",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-wav.mp3",
@@ -8087,12 +7731,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-wav.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/webm-opus": {
   "jobs": [
@@ -8102,9 +7741,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -8152,6 +7808,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8194,12 +7851,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/empty": {
   "jobs": [],
@@ -8208,7 +7860,7 @@
    {
     "json": {
      "code": "empty_file",
-     "error": "The uploaded file is empty."
+     "error": "Die hochgeladene Datei ist leer."
     },
     "status": 400
    }
@@ -8222,9 +7874,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8271,6 +7940,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8313,12 +7983,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp3-named-mp4": {
   "jobs": [
@@ -8326,9 +7991,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8349,7 +8031,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mpeg",
     "notes": null,
     "original_filename": "really-mp3.mp4",
     "participants": null,
@@ -8375,6 +8057,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8388,7 +8071,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mpeg",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-mp3.mp4",
@@ -8417,12 +8100,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-mp3.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp4-with-audio": {
   "jobs": [
@@ -8430,9 +8108,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8453,7 +8148,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "clip.mp4",
     "participants": null,
@@ -8479,6 +8174,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8492,7 +8188,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "clip.mp4",
@@ -8521,12 +8217,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp4-without-audio": {
   "jobs": [],
@@ -8535,7 +8226,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8550,7 +8241,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8565,7 +8256,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8579,9 +8270,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8628,6 +8336,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8670,12 +8379,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - voice memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/wav-named-mp3": {
   "jobs": [
@@ -8683,9 +8387,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8732,6 +8453,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8774,12 +8496,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-wav.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/webm-opus": {
   "jobs": [
@@ -8787,9 +8504,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8836,6 +8570,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8878,12 +8613,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "upload/no-file": {
   "jobs": [],
@@ -8892,14 +8622,14 @@
    {
     "json": {
      "code": "no_file_provided",
-     "error": "No file provided"
+     "error": "Keine Datei \u00fcbermittelt"
     },
     "status": 400
    },
    {
     "json": {
      "code": "no_file_selected",
-     "error": "No file selected"
+     "error": "Keine Datei ausgew\u00e4hlt"
     },
     "status": 400
    }
@@ -8913,9 +8643,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9005,12 +8752,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/passthrough/mp4-with-audio": {
   "jobs": [
@@ -9018,9 +8760,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9110,12 +8869,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/passthrough/mp4-without-audio": {
   "jobs": [],
@@ -9140,9 +8894,26 @@
     "params": {
      "extracted_audio_limit_mb": 250,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -9233,12 +9004,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/retention/mp4-with-audio": {
   "jobs": [
@@ -9246,9 +9012,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9338,12 +9121,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/retention/mp4-without-audio": {
   "jobs": [],
@@ -9383,9 +9161,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -9475,12 +9270,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/keep-audio-only": {
   "jobs": [
@@ -9488,9 +9278,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9580,12 +9387,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/mp4-with-audio": {
   "jobs": [
@@ -9593,9 +9395,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9685,12 +9504,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/mp4-without-audio": {
   "jobs": [],
@@ -9713,9 +9527,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9804,12 +9635,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/retention/mp4-with-audio": {
   "jobs": [
@@ -9817,9 +9643,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -9909,12 +9752,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/retention/mp4-without-audio": {
   "jobs": [],
@@ -9952,9 +9790,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -10043,11 +9898,6 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  }
 }

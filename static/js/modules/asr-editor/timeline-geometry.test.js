@@ -433,7 +433,10 @@ describe('a 10-hour recording (20,000 segments)', () => {
         for (let i = 0; i < 20000; i++) out.push({ speaker: `SPEAKER_0${i % 5}`, sentence: `Segment ${i}`, start_time: i * 1.8, end_time: i * 1.8 + 1.7 });
         return out;
     };
-    const ms = () => performance.now();
+    // CPU time, as the model's own timing tests measure it: performance.now()
+    // counts the stalls of a loaded gate run and fails a build that took a
+    // few milliseconds.
+    const ms = () => Number(process.hrtime.bigint()) / 1e6;
 
     it('builds the lanes and answers lookups well inside a frame', () => {
         const model = createAsrModel(big());

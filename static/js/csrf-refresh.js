@@ -30,6 +30,7 @@ class CSRFManager {
             const response = await originalFetch('/api/csrf-token', {
                 method: 'GET',
                 credentials: 'same-origin',
+                signal: AbortSignal.timeout(10_000),
                 headers: {
                     'Accept': 'application/json'
                 }
@@ -88,7 +89,7 @@ class CSRFManager {
             // Add CSRF token to headers for API requests
             const newOptions = { ...options };
             if (url.startsWith('/api/') || url.startsWith('/upload') || url.startsWith('/save') || 
-                url.startsWith('/recording/') || url.startsWith('/chat') || url.startsWith('/speakers')) {
+                url.startsWith('/recording/') || url.startsWith('/speakers')) {
                 
                 newOptions.headers = {
                     'X-CSRFToken': self.token,
@@ -102,7 +103,7 @@ class CSRFManager {
             // Check for CSRF token expiration
             if ((response.status === 400 || response.status === 403) && 
                 (url.startsWith('/api/') || url.startsWith('/upload') || url.startsWith('/save') || 
-                 url.startsWith('/recording/') || url.startsWith('/chat') || url.startsWith('/speakers'))) {
+                 url.startsWith('/recording/') || url.startsWith('/speakers'))) {
                 
                 try {
                     // Try to parse as JSON first

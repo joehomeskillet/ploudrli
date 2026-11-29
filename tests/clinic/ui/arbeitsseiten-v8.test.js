@@ -3,7 +3,7 @@ import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-a
 import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
-import { PHASES, createRecorderPhasesComponent } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { PHASES } from '../../../static/js/clinic/recorder-phases-ui.js';
 import { createLiveSessionComponent } from '../../../static/js/clinic/live-session-ui.js';
 
 const templates = {
@@ -22,13 +22,14 @@ describe('V8 work pages: prototype structure', () => {
                     expect(template).not.toContain(`class="${part}"`);
                 }
                 expect(template).not.toMatch(/class="(panel|editor-workspace)"/);
-                expect(template).toContain('data-testid="rec-start"');
-                expect(template).toContain('>oder Datei hochladen</a>');
+                expect(template).toContain('data-testid="rec-begin"');
+                expect(template).toMatch(/<a v-if="!recorderOnly"[^>]*data-testid="mode-file"[^>]*>[\s\S]*?\{\{ c.text.modeFile \}\}/);
             } else {
                 expect(template).toContain('class="breadcrumb"');
                 expect(template).toContain('class="pagehead"');
-                expect(template).toContain('class="eyebrow"');
-                expect(template).toContain('class="subline"');
+                expect(template).not.toContain('class="eyebrow"');
+                if (name === 'review') expect(template).not.toContain('class="subline"');
+                else expect(template).toContain('class="subline"');
                 expect(template).toContain('class="head-actions"');
                 expect(template).toMatch(/class="(panel|editor-workspace)"/);
             }
@@ -40,11 +41,12 @@ describe('V8 work pages: prototype structure', () => {
             for (const tag of buttons) expect(tag).toMatch(/\sclass="[^"]*\bbutton\b/);
         });
 
-        it(name + ' does not use the app field class on wrappers and restates the heading size', () => {
-            expect(template).not.toMatch(/class="field[ "]/);
+        it(name + ' uses the clinic heading and field styles', () => {
             if (name === 'recording') {
-                expect(template).toContain('<h1 id="crv-title" class="sr-only">{{ c.text.title }}</h1>');
+                expect(template).toContain('<h1 id="crv-title" :class="{ \'sr-only\': !recorderScreen }">{{ recorderTitle }}</h1>');
+                expect(template).toMatch(/<label for="crv-microphone">Mikrofon<\/label>\s*<select id="crv-microphone"/);
             } else {
+                expect(template).not.toMatch(/class="field[ "]/);
                 expect(template).toMatch(/<h1 id="[a-z-]+" style="font-size: clamp\(26px, 4vw, 30px\)/);
             }
             expect(template).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -58,9 +60,9 @@ describe('V8 work pages: prototype structure', () => {
         }
     });
 
-    it('keeps the archive open button in its own trailing column', () => {
+    it('keeps archive actions in the trailing column and gates reopening', () => {
         expect(templates.archive).toMatch(/<th scope="col"><span class="sr-only">Aktion<\/span><\/th>\s*<\/tr>/);
-        expect(templates.archive).toMatch(/<td><button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button><\/td>\s*<\/tr>/);
+        expect(templates.archive).toMatch(/<td>\s*<button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button>\s*<archive-resume-action v-if="canResume\(row\)"[^>]*><\/archive-resume-action>\s*<\/td>\s*<\/tr>/);
     });
 
     it('distinguishes playback from resuming a recording', () => {
@@ -77,13 +79,20 @@ describe('V8 work pages: prototype structure', () => {
     it('the recording page keeps recorder test ids without showing the author', () => {
         const t = templates.recording;
         expect(t).not.toContain('data-testid="author"');
-        for (const action of ['start', 'pause', 'resume', 'stop', 'send', 'cancel']) {
+        expect(t.match(/data-testid="rec-begin"/g)).toHaveLength(1);
+        expect(t).toMatch(/<input type="radio" name="crv-recording-purpose"[^>]*:checked="chosenType === type.id"[^>]*@change="chooseType\(type.id\)"/);
+        expect(t).toMatch(/<svg[^>]*aria-hidden="true" focusable="false">[\s\S]*?<path :d="purposeIcons\[type.id\]"/);
+        expect(t).toMatch(/<button[^>]*data-testid="rec-begin"[^>]*@click="beginRecording"/);
+        expect(t).toContain(`:data-testid="'file-type-' + type.id"`);
+        for (const action of ['pause', 'resume', 'stop', 'send', 'cancel']) {
             expect(t).toContain(`data-testid="rec-${action}"`);
         }
         for (const part of ['data-testid="file-upload"', 'data-testid="created"', 'data-testid="status"']) {
             expect(t).toContain(part);
         }
-        expect(t).not.toMatch(/<select|<input[^>]*readonly/);
+        const recipientSelect = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
+        expect(t.match(recipientSelect)).not.toBeNull();
+        expect(t).not.toMatch(/<input[^>]*readonly/);
     });
 });
 
@@ -109,20 +118,6 @@ describe('archive summary', () => {
 describe('recorder captions and panels', () => {
     it('names every recorder phase and every file phase', () => {
         for (const phase of [...PHASES, 'idle', 'selected']) expect(typeof PHASE_CAPTIONS[phase]).toBe('string');
-    });
-
-    it('the phases panel keeps its children and carries panel and button classes', () => {
-        const vue = {
-            h: (tag, props, children) => ({ tag, props, children }),
-            defineComponent: (def) => def,
-            shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }),
-        };
-        const component = createRecorderPhasesComponent(vue);
-        const tree = component.setup({ options: { recorder: { startRecording() {}, pauseRecording() {}, resumeRecording() {}, stopRecording() {}, discardRecording() {}, uploadRecordedAudio() {} } } })();
-        expect(tree.props.class).toContain('panel');
-        expect(tree.children).toHaveLength(4);
-        expect(tree.children[2].children.every((b) => b.props.class === 'button')).toBe(true);
     });
 
     it('the live session panel marks unsaved phrases with a tag class and uses button classes', () => {

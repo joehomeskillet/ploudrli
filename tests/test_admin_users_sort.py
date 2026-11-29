@@ -326,59 +326,14 @@ def test_a_user_with_several_recordings_is_listed_once(world):
 
 # --- Group admins ------------------------------------------------------------
 
-@pytest.mark.parametrize('key, order', [pair for pair in EVERY_SORT if pair[0] != 'last_active'])
-def test_a_group_admin_is_given_the_members_only_in_each_order(world, lead_client, key, order):
-    # No search: the scope alone must keep B, D, F and every other account out.
-    resp = lead_client.get(f'/admin/users?per_page=1000&sort={key}&order={order}')
-    assert resp.status_code == 200
-    body = resp.get_json()
-
-    assert {row['id'] for row in body['users']} == {world.users[name].id for name in 'ACEG'}
-    expected = ''.join(name for name in ORDERS[key][order == 'desc'] if name in 'ACEG')
-    assert world.letters(body['users']) == expected
-    assert (body['sort'], body['order']) == (key, order)
-    assert body['pagination']['total'] == 4
-    assert all('last_seen_at' not in row for row in body['users'])
-    shown = {world.names[row['id']]: (row['recordings_count'], row['storage_used'])
-             for row in body['users']}
-    assert shown == {name: DISPLAYED[name] for name in 'ACEG'}
-
-
-@pytest.mark.parametrize('key, order', [pair for pair in EVERY_SORT if pair[0] != 'last_active'])
-def test_the_pages_of_a_group_admin_follow_the_order(world, lead_client, key, order):
-    paged = []
-    for page in (1, 2):
-        body = lead_client.get(
-            f'/admin/users?per_page=2&page={page}&sort={key}&order={order}').get_json()
-        assert body['pagination']['total_pages'] == 2
-        paged.extend(body['users'])
-
-    expected = ''.join(name for name in ORDERS[key][order == 'desc'] if name in 'ACEG')
-    assert world.letters(paged) == expected
-
-
-@pytest.mark.parametrize('order', ['asc', 'desc'])
-def test_last_active_is_not_a_key_for_a_group_admin(world, lead_client, order):
-    resp = lead_client.get(f'/admin/users?per_page=1000&sort=last_active&order={order}')
-    assert resp.status_code == 200
-    body = resp.get_json()
-
-    # By last active A (an hour ago) and C (200 days ago) would not be in the
-    # order of their ids in either direction next to E and G (never, and G
-    # has just made this request): the order is by id, and it is reported so.
-    expected = ''.join(name for name in ORDERS['id'][order == 'desc'] if name in 'ACEG')
-    assert world.letters(body['users']) == expected
-    assert (body['sort'], body['order']) == ('id', order)
-    assert all('last_seen_at' not in row for row in body['users'])
-
-
-def test_a_search_of_a_group_admin_stays_in_the_scope(world, lead_client):
-    # "a<tag>" matches A, B and E; B is not a member of the group.
-    body = lead_client.get(
-        f'/admin/users?per_page=1000&search=a{world.tag}&sort=storage_used&order=desc').get_json()
-
-    assert world.letters(body['users']) == 'AE'
-    assert body['pagination']['total'] == 2
+@pytest.mark.parametrize('key, order', EVERY_SORT)
+def test_a_group_admin_cannot_read_account_inventory(world, lead_client, key, order):
+    # The same denial covers the full list, later pages, and a search
+    # matching both an own group member and a user outside the group.
+    for filters in ('per_page=1000', 'per_page=2&page=2', f'search=a{world.tag}'):
+        response = lead_client.get(f'/admin/users?{filters}&sort={key}&order={order}')
+        assert response.status_code == 403
+        assert 'users' not in response.json
 
 
 # --- Who is refused ----------------------------------------------------------

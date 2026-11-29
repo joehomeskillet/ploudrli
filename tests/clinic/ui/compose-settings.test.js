@@ -76,13 +76,40 @@ describe('settings view composition', () => {
             '/preferences/recipient-default', '/preferences/workstations/ws-1',
         ]);
         expect(view.rows()).toEqual([
-            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich (Arbeitsplatz)', locked: false },
+            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich', locked: false },
             { key: 'language', origin: 'central', label: 'Zentral festgelegt', locked: true },
             { key: 'theme', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
         ]);
         expect(child.view.value.settings.find((x) => x.key === 'language').locked).toBe(true);
         expect(view.state.forbidden).toBe(false);
         expect(view.state.denied).toBe(false);
+    });
+
+    it('opens settings with a server-issued workstation and inherited editable values', async () => {
+        const Vue = fakeVue();
+        const client = fakeClient((path) => {
+            if (path === '/preferences/workstations') return ok({ workstation_id: 'ws-1', defaults: { editor_autosave: false } });
+            return routes(path);
+        });
+        const view = SettingsView.setup({ client, currentUser: { id: 7 }, vue: Vue });
+        const child = view.preferences.setup();
+        await Vue.hooks.mounted[0]();
+        expect(client.request).toHaveBeenCalledWith('/preferences/workstations', { method: 'POST', body: { reuse: true } });
+        expect(client.request).toHaveBeenCalledWith('/preferences/workstations/ws-1', undefined);
+        expect(child.view.value.settings.find((field) => field.key === 'editor_autosave')).toMatchObject({
+            value: false, origin: 'Persönlich (Konto)', locked: false,
+        });
+    });
+
+    it('does not publish an origin response from the previous account', async () => {
+        let resolve;
+        const client = fakeClient(() => new Promise((done) => { resolve = done; }));
+        const ctrl = createSettingsController({ client, currentUser: { id: 7 } });
+        const pending = ctrl.client.request('/preferences/workstations/ws-1');
+        ctrl.setUser({ id: 8 });
+        resolve(ok(WORKSTATION));
+        expect(await pending).toMatchObject({ outcome: 'cancelled' });
+        expect(ctrl.originRows()).toEqual([]);
     });
 
     it('offers the correction mode preference without audio and keeps the saved mode', async () => {
@@ -94,6 +121,22 @@ describe('settings view composition', () => {
         await modes.load();
         expect(modes.mode.value).toBe('type_while_playing');
         expect(client.request).toHaveBeenCalledWith('/preferences/correction-mode', undefined);
+    });
+
+    it('mounts the per-account shortcuts panel with errors linked to the affected input', async () => {
+        const Vue = fakeVue();
+        const defaults = { play_pause: 'Alt+Shift+Space' };
+        const client = fakeClient((path) => path === '/preferences/key-bindings'
+            ? ok({ bindings: { play_pause: 'Alt+P' }, defaults, version: 1 }) : routes(path));
+        const view = SettingsView.setup({ client, currentUser: { id: 7 }, workstationId: 'ws-1', vue: Vue });
+        const child = view.keyBindings.setup();
+        await Vue.hooks.mounted[0]();
+        expect(child.state.bindings.play_pause).toBe('Alt+P');
+        expect(child.hasOverrides.value).toBe(true);
+        expect(view.fieldLabels.ui_theme.label).toBe('Ansicht');
+        expect(SETTINGS_TEMPLATE).toContain(`:is="keyBindings" :key="'keys:' + state.epoch"`);
+        expect(view.keyBindings.template).toMatch(/state\.errorAction === action[^\n]+role="alert"/);
+        expect(view.keyBindings.template).toMatch(/:aria-describedby="[^\n]+clinic-shortcut-error-/);
     });
 
     it('shows the 403 state and hides all content', async () => {
@@ -167,9 +210,9 @@ describe('settings view composition', () => {
 
     it('labels every known origin in german and flags unknown ones', () => {
         expect(Object.values(ORIGIN_LABELS)).toEqual([
-            'Persönlich (Arbeitsplatz)', 'Zentral festgelegt', 'Zentral begrenzt',
+            'Persönlich', 'Zentral festgelegt', 'Zentral begrenzt',
         ]);
-        expect(originLabel('workstation')).toBe('Persönlich (Arbeitsplatz)');
+        expect(originLabel('workstation')).toBe('Persönlich');
         expect(originLabel('workstation')).not.toBe('Unbekannte Herkunft');
         expect(originLabel('pool')).toBe('Unbekannte Herkunft');
         expect(originLabel('bogus')).toBe('Unbekannte Herkunft');

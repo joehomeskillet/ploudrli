@@ -11,7 +11,7 @@ from src.app import app, db
 from src.clinic import decoder, dictation_playback, policy
 from src.models import Recording, User
 
-from test_ds2_upload import DS2, stub_decoder  # noqa: F401  (fixture)
+from test_ds2_upload import DS2, DSS, stub_decoder  # noqa: F401  (fixture)
 
 
 @pytest.fixture
@@ -35,12 +35,12 @@ def _client(uid):
     return client
 
 
-def _ds2_recording(uid, tmp_path):
-    src = tmp_path / f'orig_{uuid.uuid4().hex[:6]}.ds2'
-    src.write_bytes(DS2)
+def _ds2_recording(uid, tmp_path, *, container='ds2', content=DS2):
+    src = tmp_path / f'orig_{uuid.uuid4().hex[:6]}.{container}'
+    src.write_bytes(content)
     with app.app_context():
-        rec = Recording(user_id=uid, title='Diktat', status='COMPLETED', original_filename='d.ds2',
-                        audio_path=str(src), mime_type='audio/x-ds2')
+        rec = Recording(user_id=uid, title='Diktat', status='COMPLETED', original_filename=src.name,
+                        audio_path=str(src), mime_type=f'audio/x-{container}')
         db.session.add(rec)
         db.session.commit()
         return rec.id, src
@@ -111,12 +111,20 @@ def test_decoder_failure_falls_back_to_original(clinic_on, owner, tmp_path, monk
     assert not (tmp_path / f'{src.stem}{dictation_playback.PLAYBACK_SUFFIX}').exists()
 
 
-def test_clinic_mode_off_keeps_upstream_behaviour(clinic_off, owner, tmp_path, stub_decoder):
+def test_dss_derivative_does_not_require_mode_flag(clinic_off, owner, tmp_path, stub_decoder):
     stub_decoder()
-    rec_id, src = _ds2_recording(owner, tmp_path)
-    response = _client(owner).get(f'/audio/{rec_id}')
-    assert response.get_data() == DS2
-    assert not (tmp_path / f'{src.stem}{dictation_playback.PLAYBACK_SUFFIX}').exists()
+    rec_id, src = _ds2_recording(owner, tmp_path, container='dss', content=DSS)
+    client = _client(owner)
+    response = client.get(f'/audio/{rec_id}')
+    derivative = tmp_path / f'{src.stem}{dictation_playback.PLAYBACK_SUFFIX}'
+    assert response.status_code == 200
+    assert response.mimetype == 'audio/mpeg'
+    assert response.headers['X-Content-Type-Options'] == 'nosniff'
+    assert response.get_data() == derivative.read_bytes()
+    part = client.get(f'/audio/{rec_id}', headers={'Range': 'bytes=0-9'})
+    assert part.status_code == 206
+    assert part.get_data() == response.get_data()[:10]
+    assert src.read_bytes() == DSS
 
 
 def test_peaks_are_computed_from_the_derivative(clinic_on, owner, tmp_path, stub_decoder, monkeypatch):
@@ -140,17 +148,23 @@ def test_peaks_are_computed_from_the_derivative(clinic_on, owner, tmp_path, stub
     assert src.read_bytes() == DS2
 
 
-def test_peaks_clinic_off_read_the_original(clinic_off, owner, tmp_path, stub_decoder, monkeypatch):
+def test_dss_peaks_use_derivative_without_mode_flag(clinic_off, owner, tmp_path, stub_decoder, monkeypatch):
     from src.services import waveform_peaks as peaks
     stub_decoder()
-    rec_id, src = _ds2_recording(owner, tmp_path)
+    rec_id, src = _ds2_recording(owner, tmp_path, container='dss', content=DSS)
+    compute_peaks = peaks.compute_peaks
     seen = []
-    monkeypatch.setattr(peaks, 'compute_peaks', lambda path: seen.append(path) or (_ for _ in ()).throw(
-        peaks.PeaksError('x')))
-    app.config['UPLOAD_FOLDER'], old = str(tmp_path / 'up'), app.config['UPLOAD_FOLDER']
-    try:
-        _client(owner).get(f'/audio/{rec_id}/peaks')
-    finally:
-        app.config['UPLOAD_FOLDER'] = old
-    assert seen == [str(src)]
-    assert not (tmp_path / f'{src.stem}{dictation_playback.PLAYBACK_SUFFIX}').exists()
+
+    def capture(path):
+        seen.append(path)
+        return compute_peaks(path)
+
+    monkeypatch.setattr(peaks, 'compute_peaks', capture)
+    monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path / 'up'))
+    response = _client(owner).get(f'/audio/{rec_id}/peaks')
+    derivative = tmp_path / f'{src.stem}{dictation_playback.PLAYBACK_SUFFIX}'
+    assert response.status_code == 200
+    assert response.mimetype == 'application/octet-stream'
+    assert seen == [str(derivative)]
+    assert derivative.is_file()
+    assert src.read_bytes() == DSS

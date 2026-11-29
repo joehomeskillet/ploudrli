@@ -35,7 +35,17 @@
 import { createClinicApiClient } from './api-client.js';
 import { createLeaseController, leaseActions } from './lease-ui.js';
 import { createTemplatesManager } from './templates-ui.js';
+import { sanitizePaste } from './richtext-editor-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
+
+export function insertDocumentChoiceRun(documentEditor, draft, text, caret) {
+    if (sanitizePaste(text).text !== text) return false;
+    const { nodeId, runId, start, end, direction } = draft;
+    return documentEditor.editRun(nodeId, runId, text, {
+        before: { runId, start, end, direction },
+        after: { runId, start: caret, end: caret },
+    });
+}
 
 export const LABELS = Object.freeze({
     title: 'Korrektur',
@@ -124,7 +134,7 @@ export function useCorrectionEditor(options) {
 
     client.switchContext({ accountId: user.id != null ? user.id : null, dictationId });
 
-    const manager = createTemplatesManager({ client, reactive: refs.reactive });
+    const manager = createTemplatesManager({ client, dictationId, reactive: refs.reactive });
     const lease = createLeaseController({ client, dictationId, mayTakeOver: user.mayTakeOver === true });
     const leaseState = refs.shallow(lease.getState());
 
@@ -146,8 +156,10 @@ export function useCorrectionEditor(options) {
     }
 
     async function loadTemplates() {
+        templatesError.value = '';
+        template.value = null;
         const res = await manager.load();
-        templatesError.value = res.ok ? '' : res.message;
+        if (res.code !== 'cancelled') templatesError.value = res.ok ? '' : LABELS.templateFailed;
         return res;
     }
 
@@ -155,30 +167,43 @@ export function useCorrectionEditor(options) {
     async function load(loadOptions) {
         if (disposed) return fail('failed');
         if (dirty.value && !(loadOptions && loadOptions.discard)) return fail('unsaved');
+        const preserve = loadOptions?.preserveOnFailure === true;
         const mine = ++seq;
         loading.value = true;
-        error.value = null;
-        audioSynced.value = null;
-        audio.value = { ...audio.value, status: 'loading', message: '' };
+        if (!preserve) {
+            error.value = null;
+            audioSynced.value = null;
+            audio.value = { ...audio.value, status: 'loading', message: '' };
+            say(LABELS.loading);
+        }
         recompute();
-        say(LABELS.loading);
         const [corr, aud] = await Promise.all([
             client.request(base + '/correction'),
             client.request(base + '/audio-revisions/current'),
         ]);
         if (mine !== seq || disposed) return { ok: false, code: 'cancelled', message: '' };
         loading.value = false;
-        if (corr.outcome === 'cancelled') return { ok: false, code: 'cancelled', message: '' };
+        recompute();
+        if (corr.outcome === 'cancelled' || (preserve && aud.outcome === 'cancelled')) {
+            return { ok: false, code: 'cancelled', message: '' };
+        }
+        const nextAudio = readAudioRevision(dictationId, aud);
         const data = corr.data;
         if (corr.outcome !== 'ok' || !data || typeof data.text !== 'string'
             || (data.text_revision_id !== null && typeof data.text_revision_id !== 'string')) {
             const problem = corr.outcome === 'ok' ? fail('failed') : errorFor(corr);
-            error.value = problem;
-            audio.value = { status: 'idle', revisionId: null, etag: null, src: null, message: '' };
-            recompute();
-            say(problem.message);
+            if (!preserve) {
+                error.value = problem;
+                audio.value = { status: 'idle', revisionId: null, etag: null, src: null, message: '' };
+                recompute();
+                say(problem.message);
+            }
             return problem;
         }
+        if (preserve && !['ready', 'unavailable'].includes(nextAudio.status)) {
+            return { ok: false, code: 'audio', message: nextAudio.message };
+        }
+        error.value = null;
         text.value = data.text;
         audioSynced.value = typeof data.audio_synced === 'boolean' ? data.audio_synced : null;
         recordingId.value = Number.isSafeInteger(data.recording_id) && data.recording_id > 0 ? data.recording_id : null;
@@ -189,11 +214,15 @@ export function useCorrectionEditor(options) {
             : (data.text_revision_id ? '"' + data.text_revision_id + '"' : null);
         manual.value = data.text === '';
         dirty.value = false;
-        audio.value = aud.outcome === 'cancelled' ? { ...audio.value, status: 'idle' } : readAudioRevision(dictationId, aud);
+        audio.value = aud.outcome === 'cancelled' ? { ...audio.value, status: 'idle' } : nextAudio;
         recompute();
-        await loadTemplates();
+        if (!preserve) await loadTemplates();
         say(manual.value ? LABELS.manual : LABELS.loaded);
-        return { ok: true };
+        return preserve ? { ok: true, correction: data } : { ok: true };
+    }
+
+    async function previewTemplate(templateId) {
+        return client.request(base + '/templates/' + encodeURIComponent(templateId) + '/preview');
     }
 
     /** Select a versioned template for this view; the server keeps the append-only history. */
@@ -236,7 +265,7 @@ export function useCorrectionEditor(options) {
     return {
         text, recordingId, textRevisionId, etag, dirty, manual, loading, error, audio, audioSynced, template,
         templates: manager.state, templatesError, lease: leaseState, canEdit, announcement,
-        load, applyTemplate, setText, dispose, audioSource,
+        load, loadTemplates, applyTemplate, previewTemplate, setText, dispose, audioSource,
         availableLeaseActions: () => leaseActions(leaseState.value),
         ...(opts.exposeLeaseController === true ? { leaseController: lease } : {}),
         acquire: lease.acquire, release: lease.release, takeOver: lease.takeOver,

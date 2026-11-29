@@ -20,7 +20,6 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 from src.app import app as real_app
 from src.clinic import routes_output as ro
 from src.clinic.export import render_docx, render_odt, render_rtf, render_text
-from src.clinic.kis import DisabledAdapter
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
@@ -60,7 +59,7 @@ def case(world, monkeypatch):
         yield dict(
             dictation=dictation, audio=audio, context=context, text=text,
             original=original, actor=actor, other=world['user_b'],
-            recording_id=world['rec_a'], adapter=DisabledAdapter(), jobs={},
+            recording_id=world['rec_a'], jobs={},
         )
         db.session.rollback()
 
@@ -93,7 +92,7 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == 'export' and user.id == d.author_user_id,
-        adapter_for=lambda: case['adapter'], jobs=case['jobs'],
+        jobs=case['jobs'],
     ))
 
     def client(uid):
@@ -122,12 +121,14 @@ def _post(http, c, csrf, fmt, key=None):
     )
 
 
-def test_clinic_mode_accepts_rtf_and_odt_without_listing_them(case):
+def test_rtf_and_odt_are_supported_without_listing_them_by_default(case, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     assert list(ro.file_formats()) == ['txt', 'docx', 'rtf', 'odt']
     assert list(ro.FILE_FORMATS) == ['txt', 'docx']
 
 
-def test_output_page_can_list_all_file_formats_with_ready_job(web):
+def test_output_page_can_list_all_file_formats_with_ready_job(web, monkeypatch):
+    monkeypatch.setenv('CLINIC_MODE', '0')
     client, c = web
     _release(c)
     http, csrf = client(c['actor'])
@@ -179,6 +180,35 @@ def test_download_matches_the_release_render(web, fmt):
         event='recording.content.read', actor_user_id=c['actor'], recording_id=c['recording_id'],
     ).filter(AuditEvent.id > baseline).all()
     assert [row.details for row in rows] == [{'part': 'export'}]
+
+
+@pytest.mark.parametrize(('name', 'expected'), [
+    ({'manual_name': 'Bericht 50%'}, 'Bericht 50%.txt'),
+    ({'filename_pattern': 'Bericht %%'}, 'Bericht %.txt'),
+    ({'manual_name': 'Ärztlicher Bericht'}, "filename*=UTF-8''%C3%84rztlicher%20Bericht.txt"),
+])
+def test_named_browser_download_keeps_the_release_bytes_and_binds_the_key(web, name, expected, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
+    client, c = web
+    release = _release(c)
+    http, csrf = client(c['actor'])
+    url = _base(c) + '/exports'
+    headers = {'Idempotency-Key': str(uuid.uuid4())} | csrf
+    body = {'revision_id': c['text'].id, 'format': 'txt', 'browser_download': True, **name}
+    created = http.post(url, headers=headers, json=body)
+    assert created.status_code == 201, created.json
+    assert 'destination' not in created.json
+    job_url = url + '/' + created.json['id']
+    downloaded = http.get(job_url + '/download')
+    assert downloaded.status_code == 200
+    assert expected in downloaded.headers['Content-Disposition']
+    assert downloaded.data == render_text(release).content
+    assert downloaded.headers['X-Content-SHA256'] == hashlib.sha256(downloaded.data).hexdigest()
+    targets = http.get(_base(c) + '/output-targets?file_formats=all').json['targets']
+    assert targets[0]['filename'] == created.json['filename']
+    assert http.post(url, headers=headers, json=body).json['id'] == created.json['id']
+    changed = http.post(url, headers=headers, json=body | {next(iter(name)): 'Anders'})
+    assert (changed.status_code, changed.json['code']) == (409, 'IDEMPOTENCY_CONFLICT')
 
 
 def test_docx_download_is_a_zip_and_odt_names_mimetype_first(web):

@@ -84,17 +84,20 @@ def _top_level_parts(selector):
     return parts
 
 
-# Every page header: the main app's (and the share page's), Ask Ambrose's, and
-# the account, admin and group pages' page-header.html.
-EVERY_PAGE_HEADER = ":is(#app > header, #inquire-app > header, #global-header)"
+# Covers the main app's header and the shared header on standalone pages.
+EVERY_PAGE_HEADER = ":is(#app > header, #global-header)"
+LEGACY_PAGE_HEADERS = ":is(#app > header, #global-header:where(:not(.clinic-header)))"
 
 
 @pytest.mark.parametrize("theme_id", SHIPPED)
 def test_the_header_controls_are_styled_on_every_page_header(theme_id):
     """A rule for the shared header controls (components/header-controls.html)
-    scoped to #app > header alone styles them on the recordings page only, and
-    Ask Ambrose and the account pages fall back to the unstyled buttons."""
+    scoped to #app > header alone would leave standalone pages unstyled.
+    Default and Cards scope these rules to legacy headers. The white clinic
+    header has shared styles in clinic-v8.css.
+    """
     name = "styles.css" if theme_id == "default" else f"themes/{theme_id}.css"
+    page_header_scope = LEGACY_PAGE_HEADERS if theme_id in {"default", "cards"} else EVERY_PAGE_HEADER
     css = open(os.path.join(STATIC_DIR, "css", name), encoding="utf-8").read()
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     for selector in re.findall(r"([^{}]+)\{", css):
@@ -102,25 +105,22 @@ def test_the_header_controls_are_styled_on_every_page_header(theme_id):
             part = part.strip()
             if "header-action" not in part and "data-user-menu-toggle" not in part:
                 continue
-            if "#app" not in part or EVERY_PAGE_HEADER in part:
+            if "#app" not in part or page_header_scope in part:
                 continue
             # The recordings page's own controls: the detail view's header and
             # the New button that classic moves into the rail.
             if "app-header--detail" in part or "btn--primary.header-action" in part:
                 continue
-            raise AssertionError(f"{name}: header controls styled on the recordings page only: {part!r}")
+            raise AssertionError(f"{name}: unexpected page-header scope for shared controls: {part!r}")
 
 
 def test_the_picker_offers_all_six(user):
     client = _client(user)
     account = client.get("/account").get_data(as_text=True)
     assert re.findall(r'data-ui-theme-choice="([^"]+)"', account) == SHIPPED
-    index = client.get("/").get_data(as_text=True)
-    for theme_id in SHIPPED:
-        assert f"@click=\"setUiTheme('{theme_id}')\"" in index
 
 
-@pytest.mark.parametrize("theme_id", SHIPPED[1:])
+@pytest.mark.parametrize("theme_id", SHIPPED)
 def test_a_saved_theme_is_returned_on_every_page(user, theme_id):
     client = _client(user)
     resp = client.post("/api/user/preferences", json={"ui_theme": theme_id})

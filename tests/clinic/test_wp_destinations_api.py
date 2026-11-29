@@ -19,7 +19,7 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
 from src.clinic import routes_output as ro
-from src.clinic.kis import DisabledAdapter
+from src.clinic.config import CLIENT_CAPABILITIES_FILE, DEV_DEFAULTS_FILE
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
@@ -51,8 +51,14 @@ def case(world, monkeypatch, tmp_path):
     root.mkdir()
     config = tmp_path / 'config'
     config.mkdir()
+    source_config = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
+    for name in ('client-capabilities.json', 'dev.defaults.json'):
+        (config / name).write_bytes((source_config / name).read_bytes())
     (config / 'output-destinations.json').write_text(
         json.dumps(_catalog(root)), encoding='utf-8')
+    defaults_dir = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
+    for name in (CLIENT_CAPABILITIES_FILE, DEV_DEFAULTS_FILE):
+        (config / name).write_bytes((defaults_dir / name).read_bytes())
     monkeypatch.setenv('CLINIC_CONFIG_DIR', str(config))
     with real_app.app_context():
         actor = world['user_a']
@@ -72,7 +78,7 @@ def case(world, monkeypatch, tmp_path):
         db.session.commit()
         yield dict(
             dictation=dictation, audio=audio, context=context, text=text, actor=actor,
-            other=world['user_b'], root=root, config=config, adapter=DisabledAdapter(), jobs={})
+            other=world['user_b'], root=root, config=config, jobs={})
         db.session.rollback()
 
 
@@ -102,7 +108,7 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == 'export' and user.id == d.author_user_id,
-        adapter_for=lambda: case['adapter'], jobs=case['jobs']))
+        jobs=case['jobs']))
 
     def client(uid):
         c = flask.test_client()
@@ -216,6 +222,25 @@ def test_fail_policy_collides_on_the_second_export(web):
     assert second.json['local_save_proven'] is False
     assert list(c['root'].iterdir()) == [created]
     assert db.session.query(ClinicOutputReceipt).filter_by(dictation_id=c['dictation'].id).count() == 1
+
+
+def test_replaying_a_placement_key_cannot_write_a_second_file(web):
+    client, c = web
+    _release(c)
+    cl, csrf = client(c['actor'])
+    headers = _key() | csrf
+    url = _base(c) + '/exports'
+    body = _place(c, collision_policy='version')
+    first = cl.post(url, headers=headers, json=body)
+    assert first.status_code == 201
+    repeated = cl.post(url, headers=headers, json=body)
+    assert (repeated.status_code, repeated.json['code']) == (409, 'DESTINATION_UNCONFIRMED')
+    changed = cl.post(url, headers=headers, json=body | {'collision_policy': 'unique_name'})
+    assert (changed.status_code, changed.json['code']) == (409, 'IDEMPOTENCY_CONFLICT')
+    assert [path.name for path in c['root'].iterdir()] == [first.json['destination']['filename']]
+    assert cl.get(url + f"/{first.json['id']}/download").status_code == 404
+    targets = cl.get(_base(c) + '/output-targets?file_formats=all').json['targets']
+    assert all('job_id' not in item for item in targets)
 
 
 @pytest.mark.parametrize('policy', ['version', 'unique_name'])

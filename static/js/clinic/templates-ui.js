@@ -20,19 +20,21 @@ const MAX_MARKER = 128;
 
 export const LABELS = Object.freeze({
     title: 'Vorlagen',
-    list: 'Vorlagen und Versionen',
-    history: 'Versionsverlauf',
+    list: 'Gespeicherte Vorlagen',
+    history: 'Frühere Versionen',
     marker: 'Einfügemarke',
-    preview: 'Vorschau der Einfügung',
+    preview: 'Textvorschau',
     assign: 'Zuweisen',
     save: 'Neue Version speichern',
     scope: 'Bereich',
 });
 
+const SCOPE_LABELS = Object.freeze({ user: 'Benutzerkonto', pool: 'Autorenpool', system: 'Für alle' });
+
 const REASONS = Object.freeze({
     empty_marker: 'Die Einfügemarke darf nicht leer sein.',
     invalid_marker: 'Die Einfügemarke ist ungültig.',
-    missing_marker: 'Keine Einfügemarke: Der Text wird am Ende angehängt.',
+    missing_marker: 'Ohne Einfügemarke wird der Text am Ende angehängt.',
     marker_not_found: 'Die Einfügemarke kommt im Beispieltext nicht vor.',
     unknown_placeholder: 'Unbekannter Platzhalter in der Vorschau.',
     unknown_template: 'Die Vorlage ist unbekannt.',
@@ -97,12 +99,20 @@ function scopeKey(row) {
     return row.scope + '|' + (row.scopeId == null ? '' : row.scopeId) + '|' + row.name;
 }
 
+function templateItemPath(id, scopeQuery, action = '') {
+    return TEMPLATES + '/' + encodeURIComponent(id) + action + scopeQuery;
+}
+
 /**
- * @param {{client?: object, reactive?: Function}} [options]
+ * @param {{client?: object, reactive?: Function, listQuery?: string, dictationId?: string}} [options]
  */
 export function createTemplatesManager(options) {
     const client = (options && options.client) || createClinicApiClient();
     const wrap = (options && options.reactive) || ((value) => value);
+    const scopeQuery = options?.dictationId != null
+        ? '?dictation_id=' + encodeURIComponent(options.dictationId)
+        : options?.listQuery || '';
+    const caseScoped = new URLSearchParams(scopeQuery).has('dictation_id');
     const state = wrap({
         loaded: false,
         items: [], // every known version: { id, name, scope, scopeId, version, mimeType, sha256, marker }
@@ -110,6 +120,7 @@ export function createTemplatesManager(options) {
         stale: false,
         status: 'normal',
     });
+    let listRequest = 0;
     let pending = null; // { digest, key } of the draft that is being (re)tried
 
     function setStatus(status) {
@@ -169,8 +180,15 @@ export function createTemplatesManager(options) {
     }
 
     async function load() {
+        const request = ++listRequest;
         setStatus('processing');
-        const row = await client.request(TEMPLATES);
+        if (caseScoped) {
+            state.items = [];
+            state.selectedId = null;
+            state.loaded = false;
+        }
+        const row = await client.request(TEMPLATES + scopeQuery);
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         if (row.outcome !== 'ok') return failure(row, 'permission');
         const rows = (row.data && row.data.items) || [];
         for (const item of state.items) if (!rows.some((next) => next.id === item.id)) item.active = false;
@@ -190,10 +208,15 @@ export function createTemplatesManager(options) {
 
     /** List summaries omit scope IDs and markers; the editor needs full metadata. */
     async function refresh() {
-        const loaded = await load();
+        const loading = load();
+        const request = listRequest;
+        const loaded = await loading;
         if (!loaded.ok) return loaded;
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         setStatus('processing');
-        const details = await Promise.all(state.items.filter((row) => row.active).map((row) => client.request(TEMPLATES + '/' + encodeURIComponent(row.id))));
+        const details = await Promise.all(state.items.filter((row) => row.active)
+            .map((row) => client.request(templateItemPath(row.id, scopeQuery))));
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         const failed = details.find((row) => row.outcome !== 'ok');
         if (failed) return failure(failed, 'permission');
         merge(details.map((row) => row.data));
@@ -206,7 +229,7 @@ export function createTemplatesManager(options) {
         const item = find(id);
         if (!item || !item.active) return refuse('unknown_template');
         setStatus('processing');
-        const row = await client.request(TEMPLATES + '/' + encodeURIComponent(id), { method: 'DELETE' });
+        const row = await client.request(templateItemPath(id, scopeQuery), { method: 'DELETE' });
         if (row.outcome !== 'ok') return failure(row, 'permission');
         item.active = false;
         setStatus('success');
@@ -295,7 +318,7 @@ export function createTemplatesManager(options) {
         const target = { scope: scope };
         if (scopeId != null) target.scope_id = scopeId;
         setStatus('processing');
-        const res = await client.request(TEMPLATES + '/' + encodeURIComponent(id) + '/assign', { method: 'POST', body: { scope: target } });
+        const res = await client.request(templateItemPath(id, scopeQuery, '/assign'), { method: 'POST', body: { scope: target } });
         if (res.outcome !== 'ok') return failure(res, 'scope_error');
         const data = res.data || {};
         merge([Object.assign({}, data, { scope_id: scopeId == null ? null : scopeId, insertion_mark: row.marker })]);
@@ -363,7 +386,7 @@ export function templatesComponent(vue, options) {
             }
             async function reload() {
                 form.ready = false;
-                const result = await run(() => manager.refresh(), 'Vorlagen geladen.');
+                const result = await run(() => manager.refresh(), '');
                 form.ready = !!result?.ok;
             }
             async function upload() {
@@ -392,81 +415,83 @@ export function templatesComponent(vue, options) {
                     const refreshed = await manager.refresh();
                     form.ready = refreshed.ok;
                     return refreshed;
-                }, 'Vorlage zugewiesen. Die Serverkopie bleibt erhalten.');
+                }, 'Vorlage zugewiesen.');
             }
             const preview = () => manager.previewInsertion(manager.state.selectedId, form.sample, form.text, { author: form.author, title: form.title });
             reload();
-            return { manager, form, selected, reload, upload, assign, preview, reasons: REASONS,
+            return { manager, form, selected, reload, upload, assign, preview, reasons: REASONS, scopeLabels: SCOPE_LABELS,
                 onKey: (event) => { if (manager.onKey(event).ok) event.preventDefault(); },
-                contentUrl: (id) => '/api/clinic/v1/templates/' + encodeURIComponent(id) + '/content',
+                contentUrl: (id) => '/api/clinic/v1' + templateItemPath(id, options?.listQuery || '', '/content'),
                 deactivate: () => run(() => manager.deactivate(manager.state.selectedId), 'Vorlage deaktiviert.') };
         },
         template: `
-<section role="region" aria-labelledby="clinic-tpl-title" :aria-busy="manager.state.status === 'processing'" class="space-y-4">
-  <header>
-    <h2 id="clinic-tpl-title" class="text-lg font-semibold text-[var(--text-primary)]">${LABELS.title}</h2>
-    <p class="mt-1 text-sm text-[var(--text-muted)]">Vorlagen mit Versionen und Einfügemarke. Jede Änderung legt eine neue Version an.</p>
-  </header>
+<section role="region" aria-label="${LABELS.title}" :aria-busy="manager.state.status === 'processing'" class="space-y-4">
   <div class="cadm-inline">
-    <button type="button" class="btn" :disabled="form.busy" @click="reload">Neu laden</button>
+    <button type="button" class="btn btn--ghost" :disabled="form.busy" @click="reload">Vorlagen neu laden</button>
     <p v-if="form.message" :role="form.error ? 'alert' : 'status'">{{ form.message }}</p>
   </div>
-  <form class="cadm-editor" aria-label="Vorlage hochladen" @submit.prevent="upload">
-    <h3 class="cadm-subtitle">DOCX-/ODT-Vorlage hochladen</h3>
-    <fieldset class="cadm-form" :disabled="form.busy || !form.ready">
-      <legend>Neue Version</legend>
-      <label class="cadm-field">Name<input class="field" v-model="form.name" required maxlength="128"></label>
-      <label class="cadm-field">Datei (DOCX/ODT, maximal 2 MiB)<input class="field" type="file" accept=".docx,.odt" required @change="form.file = $event.target.files[0] || null"></label>
-      <label class="cadm-field">Anmerkung<textarea class="field" v-model="form.notes" maxlength="4000" rows="2"></textarea></label>
-      <label class="cadm-field">Einfügemarke<input class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]"></label>
-      <div class="cadm-field"><label for="tpl-scope">Bereich</label><select id="tpl-scope" class="field" v-model="form.scope" @change="form.scopeId = ''"><option value="user">Benutzer</option><option value="pool">Autorenpool</option><option value="system">System</option></select></div>
-      <label v-if="form.scope !== 'system'" class="cadm-field">{{ form.scope === 'pool' ? 'Autorenpool-ID' : 'Benutzer-ID (leer = eigenes Konto)' }}<input class="field" v-model="form.scopeId" :required="form.scope === 'pool'"></label>
-      <p class="cadm-hint">Benutzer: eigenes Konto. Pool: eigener Autorenpool. System: nur Administratoren.</p>
-      <div class="cadm-form__actions"><button class="btn primary" type="submit">${LABELS.save}</button></div>
-    </fieldset>
-  </form>
-  <p v-if="manager.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">{{ manager.state.loaded ? 'Wird verarbeitet …' : 'Vorlagen werden geladen.' }}</p>
-  <p v-else-if="manager.state.loaded && !manager.state.items.length" role="status" class="rounded-lg border border-dashed border-[var(--border-primary)] p-4 text-sm text-[var(--text-muted)]">Keine Vorlagen vorhanden.</p>
+  <details class="border-b border-ui-border pb-3">
+    <summary class="cursor-pointer font-semibold">Vorlage hochladen</summary>
+    <form class="mt-3" aria-label="Vorlage hochladen" @submit.prevent="upload">
+      <fieldset class="cadm-form" :disabled="form.busy || !form.ready">
+        <label class="cadm-field">Name<input class="field" v-model="form.name" required maxlength="128"></label>
+        <label class="cadm-field">Datei (DOCX oder ODT, bis 2 MiB)<input class="field" type="file" accept=".docx,.odt" required @change="form.file = $event.target.files[0] || null"></label>
+        <div class="cadm-field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field" v-model="form.scope" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
+        <label v-if="form.scope !== 'system'" class="cadm-field">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.scopeId" :required="form.scope === 'pool'"></label>
+        <details class="cadm-field">
+          <summary class="cursor-pointer">Weitere Einstellungen</summary>
+          <label class="cadm-field">Anmerkung<textarea class="field" v-model="form.notes" maxlength="4000" rows="2"></textarea></label>
+          <label class="cadm-field">Einfügemarke<input class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]"></label>
+        </details>
+        <div class="cadm-form__actions"><button class="btn btn--primary" type="submit">${LABELS.save}</button></div>
+      </fieldset>
+    </form>
+  </details>
+  <p v-if="manager.state.status === 'processing'" role="status" class="text-sm text-ui-text-muted">{{ manager.state.loaded ? 'Bitte warten …' : 'Vorlagen werden geladen.' }}</p>
+  <p v-else-if="manager.state.loaded && !manager.state.items.length" role="status" class="text-sm text-ui-text-muted">Keine Vorlagen vorhanden.</p>
   <ul role="listbox" aria-label="${LABELS.list}" tabindex="0" :aria-activedescendant="manager.state.selectedId ? 'tpl-' + manager.state.selectedId : undefined" class="grid gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]" @keydown="onKey">
     <li v-for="row in manager.state.items" :key="row.id" :id="'tpl-' + row.id" role="option" :aria-selected="row.id === manager.state.selectedId"
-        class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-3 text-sm hover:bg-[var(--bg-tertiary)] aria-selected:border-[var(--border-focus)] aria-selected:bg-[var(--bg-tertiary)]"
+        class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-b border-ui-border px-2 py-3 text-sm hover:bg-ui-hover aria-selected:bg-ui-hover"
         @click="manager.select(row.id)">
       <span class="font-medium text-[var(--text-primary)]">{{ row.name }}</span>
-      <span class="inline-flex items-center rounded-full bg-[var(--bg-tertiary)] px-2.5 py-0.5 text-xs text-[var(--text-primary)]">v{{ row.version }}</span>
-      <span class="ml-auto text-xs text-[var(--text-muted)]">${LABELS.scope}: {{ row.scope }}</span>
+      <span class="text-sm text-ui-text-muted">Version {{ row.version }}</span>
+      <span class="ml-auto text-sm text-ui-text-muted">{{ scopeLabels[row.scope] || 'Unbekannter Bereich' }}</span>
       <span v-if="!row.active" class="cadm-muted">Deaktiviert</span>
     </li>
   </ul>
-  <div v-if="manager.state.selectedId" role="group" aria-label="${LABELS.history}" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-3">
+  <div v-if="manager.state.selectedId" role="group" :aria-label="selected().name" class="space-y-3 border-t border-ui-border pt-3">
     <h3 class="cadm-subtitle">{{ selected().name }}</h3>
-    <p>{{ selected().notes || 'Keine Anmerkung hinterlegt.' }}</p>
+    <p v-if="selected().notes" class="break-words">{{ selected().notes }}</p>
     <div class="cadm-inline">
-      <a v-if="selected().active" class="btn" :href="contentUrl(manager.state.selectedId)" download>Serverkopie herunterladen</a>
-      <button type="button" class="btn" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Löschen (deaktivieren)</button>
+      <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
+      <button type="button" class="btn btn--ghost" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
     </div>
-    <form class="cadm-inline" aria-label="Vorlage zuweisen" @submit.prevent="assign">
-      <div class="cadm-field"><label for="tpl-target">Zielbereich</label><select id="tpl-target" class="field" v-model="form.target" :disabled="form.busy" @change="form.targetId = ''"><option value="user">Benutzer</option><option value="pool">Autorenpool</option></select></div>
-      <label class="cadm-field">{{ form.target === 'pool' ? 'Ziel-Autorenpool-ID' : 'Ziel-Benutzer-ID (leer = eigenes Konto)' }}<input class="field" v-model="form.targetId" :required="form.target === 'pool'" :disabled="form.busy"></label>
-      <button type="submit" class="btn" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
-    </form>
-    <section class="cadm-editor" aria-labelledby="tpl-preview">
-      <h3 id="tpl-preview" class="cadm-subtitle">${LABELS.preview}</h3>
-      <p class="cadm-hint">Textbeispiel, keine Dokumentansicht. Einfügemarke: {{ selected().marker || 'keine' }}. Platzhalter: %A Autor, %T Titel, %% Prozent.</p>
-      <div class="cadm-form">
-        <label class="cadm-field">Beispieltext mit Einfügemarke<textarea class="field" v-model="form.sample" rows="3"></textarea></label>
+    <details>
+      <summary class="cursor-pointer font-semibold">Vorlage zuweisen</summary>
+      <form class="cadm-inline mt-2" aria-label="Vorlage zuweisen" @submit.prevent="assign">
+        <div class="cadm-field"><label for="tpl-target">Zuweisen an</label><select id="tpl-target" class="field" v-model="form.target" :disabled="form.busy" @change="form.targetId = ''"><option value="user">{{ scopeLabels.user }}</option><option value="pool">{{ scopeLabels.pool }}</option></select></div>
+        <label class="cadm-field">{{ form.target === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.targetId" :required="form.target === 'pool'" :disabled="form.busy"></label>
+        <button type="submit" class="btn" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
+      </form>
+    </details>
+    <details>
+      <summary class="cursor-pointer font-semibold">${LABELS.preview}</summary>
+      <div class="cadm-form mt-2">
+        <label class="cadm-field">Beispieltext <span v-if="selected().marker">mit Einfügemarke {{ selected().marker }}</span><textarea class="field" v-model="form.sample" rows="3"></textarea></label>
         <label class="cadm-field">Einzufügender Text<textarea class="field" v-model="form.text" rows="3"></textarea></label>
-        <label class="cadm-field">Autor für Vorschau<input class="field" v-model="form.author"></label>
-        <label class="cadm-field">Titel für Vorschau<input class="field" v-model="form.title"></label>
+        <label class="cadm-field">Autor (%A)<input class="field" v-model="form.author"></label>
+        <label class="cadm-field">Titel (%T)<input class="field" v-model="form.title"></label>
       </div>
+      <p class="cadm-hint">Mit %% fügen Sie ein Prozentzeichen ein.</p>
       <p v-if="!preview().ok || preview().warning" role="status">{{ preview().message || reasons[preview().warning] }}</p>
       <output class="whitespace-pre-wrap break-words" aria-live="polite">{{ preview().text || '' }}</output>
-    </section>
-    <h3 class="text-base font-semibold text-[var(--text-primary)]">${LABELS.history}</h3>
-    <div class="overflow-x-auto rounded-lg border border-[var(--border-primary)]">
-      <ul role="list" class="divide-y divide-[var(--border-primary)] text-sm">
-        <li v-for="row in manager.history(manager.state.selectedId)" :key="row.id" class="flex flex-wrap items-center gap-x-3 px-4 py-2 text-[var(--text-secondary)]"><span class="inline-flex items-center rounded-full bg-[var(--bg-tertiary)] px-2.5 py-0.5 text-xs text-[var(--text-primary)]">v{{ row.version }}</span><span>${LABELS.marker}:</span><code class="rounded bg-[var(--bg-tertiary)] px-1.5 text-[var(--text-primary)]">{{ row.marker || '-' }}</code></li>
+    </details>
+    <details>
+      <summary class="cursor-pointer font-semibold">${LABELS.history}</summary>
+      <ul role="list" class="mt-2 divide-y divide-ui-border text-sm">
+        <li v-for="row in manager.history(manager.state.selectedId)" :key="row.id" class="flex flex-wrap items-center gap-x-3 py-2 text-ui-text-muted"><span>Version {{ row.version }}</span><span>${LABELS.marker}:</span><code>{{ row.marker || '–' }}</code></li>
       </ul>
-    </div>
+    </details>
     <ul role="alert" aria-label="Hinweise" class="space-y-2 empty:hidden">
       <li v-for="issue in manager.issues(manager.state.selectedId)" :key="issue.code" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-3 text-sm text-[var(--text-secondary)]">{{ issue.message }}</li>
     </ul>

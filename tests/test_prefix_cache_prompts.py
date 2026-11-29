@@ -14,6 +14,7 @@ behavioural change). These tests assert both guarantees.
 """
 
 import pytest
+import os
 from unittest.mock import patch, MagicMock
 
 import src.tasks.processing as processing
@@ -99,8 +100,10 @@ def _run_both_calls(app, recording, user):
     """Run the title call then the summary call, returning (title_messages,
     summary_messages) as {role: content} dicts."""
     calls, fake_completion = _capture_messages()
-    with patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
-         patch("src.tasks.processing.client", new=MagicMock()):
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
+         patch("src.tasks.processing.client", new=MagicMock(base_url=url)):
         processing._generate_ai_title(recording)
         title_messages = dict((m["role"], m["content"]) for m in calls[-1])
 
@@ -181,18 +184,17 @@ def test_flag_on_with_summary_timestamps_keeps_shared_prefix(app_with_recording)
         db.session.commit()
 
 
-def test_flag_off_keeps_upstream_prompts(app_with_recording):
-    """With the flag OFF, the prompts are the original upstream prompts: distinct
-    system messages and the original transcript wrappers."""
+def test_flag_off_keeps_distinct_prompts_in_the_default_language(app_with_recording):
+    """Without prefix caching the title and summary use distinct prompt wrappers."""
     app, db, user, recording, created_user = app_with_recording
 
     with patch.object(processing, "PREFIX_CACHE_OPTIMIZED_PROMPTS", False):
         title_msgs, summary_msgs = _run_both_calls(app, recording, user)
 
-    # Upstream system messages are distinct and use the original wording.
+    # The title uses the default language and keeps its own system message.
     assert title_msgs["system"] == (
         "You are an AI assistant that generates concise titles for audio "
-        "transcriptions. Respond only with the title."
+        "transcriptions. Respond only with the title. Ensure your response is in German."
     )
     assert summary_msgs["system"].startswith(
         "You are an AI assistant that generates comprehensive summaries for "

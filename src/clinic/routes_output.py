@@ -1,8 +1,7 @@
 """Output routes: targets, export requests and export status (P16 backend reachability).
 
-Thin HTTP layer over `export` (DOCX/text render), `kis` (delivery ledger),
-`output_destinations` (server alias placement) and `release` (the active
-release). Nothing here renders, delivers or decides policy itself:
+Thin HTTP layer over `export` (file render), `output_destinations` (server
+alias placement) and `release` (the active release):
 
 * Only the active release of a dictation can be exported. The request names the
   transcript revision it expects; a different or unreleased revision is a 409.
@@ -14,8 +13,7 @@ release). Nothing here renders, delivers or decides policy itself:
   all four file formats with file_formats=all. GET .../exports/<job>/download
   returns those bytes again for the owning actor and audits
   recording.content.read. It does not prove a local save.
-* Existing KIS ledger entries remain readable. New KIS delivery is disabled
-  unless synthetic staging explicitly enables it and uses its mock adapter.
+* Historical KIS delivery entries are available through dictation history.
 * The actor is always `current_user`. The injected per-object policy allows
   viewers to list disabled targets. Exportable revisions and jobs require
   `export` permission.
@@ -31,27 +29,29 @@ release). Nothing here renders, delivers or decides policy itself:
 import hashlib
 import json
 from collections.abc import Callable, Mapping
-from datetime import datetime, timezone
+from datetime import timezone
 from pathlib import Path
+from urllib.parse import quote
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from flask import Blueprint, Flask, Response, abort, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
+from sqlalchemy import or_
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import docx_template, export as export_service, odt_output
-from src.clinic import kis, parity_receipts, presets, release
-from src.clinic import routes_templates
+from src.clinic import config, kis, parity_receipts, presets, release
+from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
-from src.clinic.config import FALLBACK_CLIENT_PROFILE, clinic_mode_enabled, config_dir, kis_delivery_enabled
+from src.clinic.config import FALLBACK_CLIENT_PROFILE, config_dir
 from src.clinic.models import (
-    ClinicAudioRevision, ClinicContextRevision, ClinicDelivery, ClinicDictation, ClinicRelease,
-    ClinicTranscriptRevision,
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
 from src.clinic.output import (
-    CHANNEL_TEXT, FORMAT_PLAIN, ClinicOutputReceipt, OutputNameContext, OutputReceiptError, record_output,
+    CHANNEL_TEXT, FORMAT_PLAIN, ClinicOutputReceipt, OutputNameContext, OutputNameError,
+    OutputReceiptError, expand_filename, record_output,
 )
 from src.clinic.output_attempts import OutputAttemptError, OutputSource, bind_output_source
 from src.clinic.output_destinations import (
@@ -63,16 +63,13 @@ from src.services import audit
 
 BASE = '/api/clinic/v1/dictations/<uuid:dictation_id>'
 # The default target list stays txt and docx for existing clients.
-# rtf and odt are accepted on POST /exports and on the download while clinic mode is on.
+# rtf and odt are also available for export and download.
 FILE_FORMATS = {'txt': export_service.render_text, 'docx': export_service.render_docx}
-_CLINIC_FILE_FORMATS = {
+_ADDITIONAL_FILE_FORMATS = {
     'rtf': export_service.render_rtf,
     'odt': export_service.render_odt,
 }
-KIS_FORMAT = 'kis'
-FORMATS = (*FILE_FORMATS, KIS_FORMAT)
 ACTION = 'export'
-_DELIVERY_STATUS = {'ACKNOWLEDGED': 'delivered', 'FAILED': 'rejected', 'UNKNOWN': 'unknown', 'PENDING': 'pending'}
 _PROBLEMS = {
     400: ('INVALID_PAYLOAD', 'Ungültige Anfrage'),
     401: ('UNAUTHORIZED', 'Anmeldung erforderlich'),
@@ -80,11 +77,10 @@ _PROBLEMS = {
     404: ('NOT_FOUND', 'Diktat nicht gefunden'),
     409: ('EXPORT_CONFLICT', 'Export nicht möglich'),
     422: ('TEMPLATE_MARK_ERROR', 'Vorlage ohne eindeutige Einfügemarke'),
-    503: ('KIS_UNAVAILABLE', 'KIS-Anbindung nicht verfügbar'),
 }
 _OPTIONAL_EXPORT_KEYS = frozenset({
     'filename_pattern', 'manual_name', 'destination_alias', 'collision_policy',
-    'client_path', 'path', 'destination_path',
+    'client_path', 'path', 'destination_path', 'browser_download',
 })
 _FORMAT_EXTENSION = {'txt': 'txt', 'rtf': 'rtf', 'docx': 'docx', 'odt': 'odt'}
 _ALIAS_ACTIONS = frozenset({'export'})
@@ -100,7 +96,7 @@ def _problem(status: int, code: str | None = None, *, title: str | None = None, 
 
 
 def configured_adapter(app: Flask) -> kis.KisAdapter:
-    """Same selection as finalisation: configured adapter, MockKIS on staging, else disabled."""
+    """Return the configured adapter for KIS context, with MockKIS on staging."""
     import os
 
     adapter = app.extensions.get('clinic_kis_adapter')
@@ -118,22 +114,43 @@ def _leaf(model, dictation: ClinicDictation):
 
 def output_source(dictation: ClinicDictation) -> OutputSource:
     """Server-resolved current binding of a dictation; fails closed without a single head."""
-    rows = (_leaf(ClinicAudioRevision, dictation), _leaf(ClinicTranscriptRevision, dictation),
+    audio_id = release.current_audio_id(dictation.id)
+    audio = db.session.get(ClinicAudioRevision, audio_id) if audio_id else None
+    rows = (audio, _leaf(ClinicTranscriptRevision, dictation),
             _leaf(ClinicContextRevision, dictation))
     if any(row is None for row in rows):
         raise OutputAttemptError('dictation has no single current revision')
     return bind_output_source(dictation, *rows)
 
 
+def _clipboard_target(dictation, can_export, active, *, include_binding):
+    item = {'id': 'clipboard', 'channel': 'clipboard', 'available': False, 'reason': 'forbidden'}
+    if not can_export:
+        return item
+    if not routes_clipboard.client_can_copy():
+        return dict(item, reason='profile')
+    try:
+        source = output_source(dictation)
+        revision = db.session.get(ClinicTranscriptRevision, source.text_revision_id)
+        binding = routes_clipboard.clipboard_binding(revision, source, active)
+    except OutputAttemptError:
+        return dict(item, reason='no_clipboard_revision')
+    item.update(available=True, reason=None)
+    if include_binding:
+        item.update(revision_id=revision.id, binding=binding)
+        if binding == routes_clipboard.WORKING_COPY:
+            item['label'] = routes_clipboard.WORKING_COPY_LABEL
+    return item
+
+
 def _job_view(job: dict) -> dict:
-    return {key: value for key, value in job.items() if key not in ('actor_id', 'request', 'stable_docx_zip')}
+    return {key: value for key, value in job.items()
+            if key not in ('actor_id', 'request', 'stable_docx_zip', 'renamed', 'placement_only')}
 
 
 def file_formats() -> dict:
-    """Renderers a POST or a download may use. rtf and odt need clinic mode."""
-    if not clinic_mode_enabled():
-        return dict(FILE_FORMATS)
-    return {**FILE_FORMATS, **_CLINIC_FILE_FORMATS}
+    """Renderers available for a file export or download."""
+    return {**FILE_FORMATS, **_ADDITIONAL_FILE_FORMATS}
 
 
 def destination_catalog() -> dict[str, ApprovedAlias]:
@@ -222,7 +239,8 @@ def _latest_file_results(actor_id: int, release_id: str) -> dict:
     digests = [f'{release_id}:{fmt}' for fmt in offered]
     rows = (
         db.session.query(parity_receipts.ClinicParityReceipt)
-        .filter(parity_receipts.ClinicParityReceipt.digest.in_(digests))
+        .filter(or_(parity_receipts.ClinicParityReceipt.digest.in_(digests),
+                    parity_receipts.ClinicParityReceipt.digest.startswith(f'{release_id}:download:')))
         .all()
     )
     rows.sort(key=lambda row: (row.created_at, row.scope_key))
@@ -369,10 +387,9 @@ def _odt_from_template(active: ClinicRelease, row, text: str, text_mode: str) ->
 
 def create_blueprint(
     *, authorize: Callable[[User, str, ClinicDictation], bool],
-    adapter_for: Callable[[], kis.KisAdapter],
     jobs: dict | None = None,
 ) -> Blueprint:
-    """Mount with the trusted per-object policy and the configured KIS adapter."""
+    """Mount with the trusted per-object policy."""
     bp = Blueprint('clinic_output', __name__)
 
     def dictation_of(dictation_id: UUID) -> ClinicDictation:
@@ -380,6 +397,17 @@ def create_blueprint(
         if dictation is None or not authorize(current_user, ACTION, dictation):
             abort(404)
         return dictation
+
+    def document_export_allowed() -> bool:
+        try:
+            profiles = config.client_capabilities().get('profiles') or {}
+        except FileNotFoundError:
+            return True
+        try:
+            profile = config.client_profile()
+        except config.UnknownClientProfileError:
+            return True
+        return profiles.get(profile, {}).get('document_export') is not False
 
     def request_id() -> str:
         value = request.headers.get('Idempotency-Key', '')
@@ -392,8 +420,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -430,12 +456,14 @@ def create_blueprint(
             gate = 'forbidden'
         elif active is None:
             gate = 'not_released'
-        known = _latest_file_results(current_user.id, active.id) if active is not None else {}
+        file_gate = 'profile' if can_export and not document_export_allowed() else gate
+        known = _latest_file_results(current_user.id, active.id) if active is not None and file_gate is None else {}
         listed = []
+        released_only = request.args.get('mode') == 'accepted'
         include_all = request.args.get('file_formats') == 'all'
         formats = file_formats() if include_all else FILE_FORMATS
         for fmt in formats:
-            item = {'id': fmt, 'channel': 'file', 'available': gate is None, 'reason': gate}
+            item = {'id': fmt, 'channel': 'file', 'available': file_gate is None, 'reason': file_gate}
             if fmt in known:
                 job = known[fmt]
                 status = job.get('status')
@@ -443,17 +471,21 @@ def create_blueprint(
                 if include_all and fmt == 'docx' and status == 'ready' and not job.get('stable_docx_zip'):
                     status = 'stale'
                 item.update(status=status, job_id=job.get('id'))
+                if job.get('template_id'):
+                    item.update(template_id=job['template_id'], text_mode=job['text_mode'])
+                if job.get('renamed') and status == 'ready':
+                    item['filename'] = job['filename']
             listed.append(item)
-        if kis_delivery_enabled():
-            adapter = adapter_for()
-            kis_reason = gate or (None if adapter.enabled and adapter.is_mock else 'kis_unavailable')
-            listed.append({'id': KIS_FORMAT, 'channel': 'kis', 'available': kis_reason is None,
-                           'reason': kis_reason})
-        listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': can_export,
-                       'reason': None if can_export else gate})
+        clipboard_gate = file_gate if released_only else None
+        if clipboard_gate is None:
+            listed.append(_clipboard_target(dictation, can_export, active, include_binding=include_all))
+        else:
+            listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': False,
+                           'reason': clipboard_gate})
+        binding = {'release_id': None if active is None else active.id} if released_only else {}
         return jsonify(dictation_id=dictation.id,
                        released_revision_id=None if active is None else active.transcript_revision_id,
-                       targets=listed)
+                       targets=listed, **binding)
 
     @bp.get(BASE + '/output-destinations')
     def destinations(dictation_id: UUID) -> Response:
@@ -472,19 +504,27 @@ def create_blueprint(
         dictation = dictation_of(dictation_id)
         key = request_id()
         body = request.get_json(silent=True)
-        offered = (*file_formats(), KIS_FORMAT)
         if not isinstance(body, dict) or not isinstance(body.get('revision_id'), str):
             abort(400)
         extra = set(body) - {'revision_id', 'format'}
+        offered = tuple(file_formats())
+        extra.discard('release_id')
         if extra - (_OPTIONAL_EXPORT_KEYS | _OPTIONAL_FIELDS) or body.get('format') not in offered:
             abort(400)
-        placing = bool(extra & _OPTIONAL_EXPORT_KEYS)
+        export_extra = extra & _OPTIONAL_EXPORT_KEYS
+        placing = 'destination_alias' in body
+        name = _name_choice(body) if export_extra else None
+        if export_extra and name is None:
+            abort(400)
         if placing:
             collision_policy = body.get('collision_policy', 'fail')
-            if (body['format'] == KIS_FORMAT or 'destination_alias' not in body
-                    or not isinstance(collision_policy, str) or collision_policy not in POLICIES
-                    or _name_choice(body) is None):
+            if not isinstance(collision_policy, str) or collision_policy not in POLICIES:
                 abort(400)
+        elif export_extra and (body.get('browser_download') is not True
+                               or export_extra - {'filename_pattern', 'manual_name', 'browser_download'}):
+            abort(400)
+        if placing and 'browser_download' in body:
+            abort(400)
         template = _optional_template(body)
         if isinstance(template, Response):
             return template
@@ -492,17 +532,28 @@ def create_blueprint(
         if revision is None or revision.dictation_id != dictation.id:
             abort(404)
         active = release.active_release(dictation)
-        if active is None or active.transcript_revision_id != revision.id:
+        if (active is None or active.transcript_revision_id != revision.id
+                or ('release_id' in body and body['release_id'] != active.id)):
             return _problem(409, 'NOT_RELEASED', detail='Nur die freigegebene Version kann ausgegeben werden')
-        if body['format'] == KIS_FORMAT:
-            return _kis_export(dictation, active)
-        placed = _file_export(dictation, active, body['format'], key, template)
-        if not placing or placed.status_code not in (200, 201):
-            return placed
-        return _place_file_export(dictation, active, body, placed)
+        if not document_export_allowed():
+            abort(403)
+        filename = None
+        if name is not None and not placing:
+            pattern, manual = name
+            try:
+                filename = expand_filename(
+                    pattern if pattern is not None else manual.replace('%', '%%'),
+                    _name_context(dictation, active), extension=_FORMAT_EXTENSION[body['format']],
+                )
+            except OutputNameError:
+                return _problem(400, 'INVALID_FILENAME')
+        rendered = _file_export(dictation, active, body['format'], key, body, filename, template)
+        if not placing or rendered.status_code not in (200, 201):
+            return rendered
+        return _place_file_export(dictation, active, body, rendered)
 
     def _file_export(dictation: ClinicDictation, active: ClinicRelease, fmt: str, key: str,
-                     template: dict | None = None) -> Response:
+                     body: dict, filename: str | None, template: dict | None = None) -> Response:
         actor_id = current_user.id
         dictation_id = dictation.id
         release_id = active.id
@@ -511,8 +562,16 @@ def create_blueprint(
         scope = (actor_id, 'file_export', dictation_id, job_id)
         # The template id and text mode belong to the idempotency digest: the same
         # key with another template is a conflict, not a silent second render.
-        digest = f'{release_id}:{fmt}' if template is None else (
+        base_digest = f'{release_id}:{fmt}' if template is None else (
             f'{release_id}:{fmt}:{template["id"]}:{template["text_mode"]}')
+        if 'destination_alias' in body:
+            digest = base_digest + ':placement:' + _options_digest(body)
+        elif filename is not None:
+            digest = f'{release_id}:download:{fmt}:' + _options_digest(body)
+            if template is not None:
+                digest += f':{template["id"]}:{template["text_mode"]}'
+        else:
+            digest = base_digest
 
         def render_job():
             # A renderer error used to roll back with no receipt, so the target vanished on reload.
@@ -534,10 +593,15 @@ def create_blueprint(
             job = {
                 'id': job_id, 'kind': 'file', 'status': 'ready', 'format': fmt,
                 'dictation_id': dictation_id, 'release_id': release_id,
-                'revision_id': rendered.transcript_revision_id, 'filename': rendered.filename,
+                'revision_id': rendered.transcript_revision_id, 'filename': filename or rendered.filename,
                 'mimetype': rendered.mimetype, 'sha256': rendered.sha256, 'actor_id': actor_id,
                 **_job_template(template),
             }
+            # Plain placements are not browser downloads; template placements stay downloadable for P-071.
+            if 'destination_alias' in body and template is None:
+                job['placement_only'] = True
+            if filename is not None:
+                job['renamed'] = True
             if fmt == 'docx':
                 job['stable_docx_zip'] = True
             return job
@@ -567,6 +631,8 @@ def create_blueprint(
         job = placed.get_json(silent=True) or {}
         if job.get('status') != 'ready' or job.get('sha256') is None:
             return placed
+        if job.get('replayed'):
+            return _problem(409, 'DESTINATION_UNCONFIRMED')
         pattern, manual = _name_choice(body)
         fmt = job['format']
         try:
@@ -599,30 +665,6 @@ def create_blueprint(
             _remember_placement(dictation, active, receipt)
         return _placement_response(placed, receipt)
 
-    def _kis_export(dictation: ClinicDictation, active: ClinicRelease) -> Response:
-        # The ledger key binds to the release, not the HTTP request: at most one send per
-        # release and target; a retry after UNKNOWN goes through kis.reconcile only.
-        if not kis_delivery_enabled():
-            return _problem(503, export_status='unavailable', detail='KIS-Ausgabe ist deaktiviert')
-        adapter = adapter_for()
-        if not adapter.enabled or not adapter.is_mock:
-            return _problem(503, export_status='unavailable', detail='Keine KIS-Anbindung konfiguriert')
-        context = db.session.get(ClinicContextRevision, active.context_revision_id)
-        result = kis.deliver(active, context, adapter, f'export:{active.id}',
-                             datetime.now(timezone.utc))
-        if result.outcome == kis.REFUSED:
-            return _problem(409, 'KIS_REFUSED', reason=result.reason)
-        response = jsonify({
-            'id': result.delivery_id, 'kind': 'kis', 'status': _status_of(result.outcome),
-            'format': KIS_FORMAT, 'dictation_id': dictation.id, 'release_id': active.id,
-            'revision_id': active.transcript_revision_id, 'replayed': result.replayed,
-        })
-        response.status_code = 200 if result.replayed else 201
-        return response
-
-    def _status_of(outcome: str) -> str:
-        return {kis.DELIVERED: 'delivered', kis.REJECTED: 'rejected'}.get(outcome, 'unknown')
-
     @bp.get(BASE + '/exports/<uuid:job_id>/download')
     def download_export(dictation_id: UUID, job_id: UUID) -> Response:
         """Bytes of one ready file export, for the actor who rendered it.
@@ -633,14 +675,16 @@ def create_blueprint(
         proof that the file was stored on the client.
         """
         dictation = dictation_of(dictation_id)
+        if not document_export_allowed():
+            abort(403)
         scope = (current_user.id, 'file_export', dictation.id, str(job_id))
         receipt = db.session.get(parity_receipts.ClinicParityReceipt, parity_receipts.scope_key(scope))
         job = receipt.result if receipt is not None and isinstance(receipt.result, dict) else None
-        if (job is None or job.get('kind') != 'file' or job.get('status') != 'ready'
+        if (job is None or job.get('kind') != 'file' or job.get('status') != 'ready' or job.get('placement_only')
                 or job.get('actor_id') != current_user.id or job.get('format') not in file_formats()):
             abort(404)
-        active = db.session.get(ClinicRelease, job.get('release_id'))
-        if (active is None or active.dictation_id != dictation.id
+        active = release.active_release(dictation)
+        if (active is None or active.id != job.get('release_id')
                 or active.transcript_revision_id != job.get('revision_id')):
             abort(404)
         try:
@@ -649,7 +693,8 @@ def create_blueprint(
                         else file_formats()[job['format']](active))
         except (_TemplateExportError, export_service.ExportRefused):
             abort(404)
-        if (rendered.sha256 != job.get('sha256') or rendered.filename != job.get('filename')
+        if (rendered.sha256 != job.get('sha256')
+                or (not job.get('renamed') and rendered.filename != job.get('filename'))
                 or hashlib.sha256(rendered.content).hexdigest() != job.get('sha256')):
             abort(409)
         export_service.download_started(rendered)
@@ -659,9 +704,14 @@ def create_blueprint(
         )
         response = Response(rendered.content, mimetype=rendered.mimetype.split(';')[0])
         response.headers['Content-Type'] = rendered.mimetype
-        response.headers['Content-Disposition'] = (
-            f'attachment; filename="{_attachment_name(rendered.filename)}"'
-        )
+        filename = _attachment_name(job['filename'])
+        if job.get('renamed') and not filename.isascii():
+            response.headers['Content-Disposition'] = (
+                f'attachment; filename="{_attachment_name(rendered.filename)}"; '
+                f"filename*=UTF-8''{quote(filename, safe='')}"
+            )
+        else:
+            response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
         response.headers['X-Content-SHA256'] = rendered.sha256
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response
@@ -671,17 +721,15 @@ def create_blueprint(
         dictation = dictation_of(dictation_id)
         scope = (current_user.id, 'file_export', dictation.id, str(job_id))
         receipt = db.session.get(parity_receipts.ClinicParityReceipt, parity_receipts.scope_key(scope))
-        if receipt is not None:
-            return jsonify(_job_view(receipt.result))
-        row = db.session.get(ClinicDelivery, str(job_id))
-        owner = None if row is None else db.session.get(ClinicRelease, row.release_id)
-        if owner is None or owner.dictation_id != dictation.id:
+        if receipt is None:
             abort(404)
-        return jsonify(id=row.id, kind='kis', status=_DELIVERY_STATUS.get(row.state, 'unknown'),
-                       format=KIS_FORMAT, dictation_id=dictation.id, release_id=owner.id,
-                       revision_id=owner.transcript_revision_id)
+        return jsonify(_job_view(receipt.result))
 
     return bp
+
+
+def _options_digest(body: Mapping) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
 def _name_choice(body: Mapping) -> tuple[str, None] | tuple[None, str] | None:

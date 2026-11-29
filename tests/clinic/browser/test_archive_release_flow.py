@@ -65,8 +65,13 @@ def test_grant_revoke_and_archive_real_release(browser, tmp_path, monkeypatch):
         def open_review():
             review.goto(base + "/#/aufnahmen")
             review.get_by_test_id("open-link").first.click()
-            review.get_by_test_id("clinic-dictation-link-review").click()
-            expect(review.get_by_text("Revisionsnachweis", exact=True)).to_be_visible()
+            with review.expect_response(lambda r: r.url == path + "/review" and r.request.method == "GET",
+                                        timeout=support.SHOW_TIMEOUT_MS) as loaded:
+                review.get_by_test_id("clinic-dictation-link-review").click()
+            assert loaded.value.status == 200
+            panel = review.get_by_test_id("clinic-review-view")
+            expect(panel).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
+            expect(review.get_by_text("Fassungen und bisherige Entscheidungen", exact=True)).to_be_visible()
 
         archive = review.get_by_role("button", name="Archivieren", exact=True)
         open_review()

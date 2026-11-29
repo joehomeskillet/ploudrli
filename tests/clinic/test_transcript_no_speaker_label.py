@@ -17,9 +17,9 @@ def _segments(speaker):
     ]
 
 
-def test_basic_format_is_upstream_unless_clinic_mode(monkeypatch):
+def test_basic_format_carries_timestamps_without_clinic_mode(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
-    assert basic_template_format() == BASIC_TEMPLATE_FORMAT == "[{{speaker}}]: {{text}}"
+    assert basic_template_format() == "[{{start_time}}] [{{speaker}}]: {{text}}"
     monkeypatch.setenv('CLINIC_MODE', '1')
     assert basic_template_format() == "[{{start_time}}] [{{speaker}}]: {{text}}"
 

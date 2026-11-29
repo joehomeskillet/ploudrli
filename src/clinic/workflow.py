@@ -24,12 +24,16 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import CheckConstraint, or_
 from sqlalchemy.orm import Session
 
 from src.database import db
+
+if TYPE_CHECKING:
+    from src.clinic.recipient_defaults import Assignment
 
 CLINIC_ZONE = "Europe/Zurich"
 _ZONE = ZoneInfo(CLINIC_ZONE)
@@ -418,6 +422,13 @@ def worklist(session: Session, *, role: str, user_id: int, pool_id: str) -> list
     user = _user_id(user_id)
     pool = _pool_id(pool_id)
     query = session.query(ClinicWorkflowDictation).filter(ClinicWorkflowDictation.pool_id == pool)
+    from src.clinic.config import clinic_mode_enabled
+
+    if clinic_mode_enabled():
+        from src.clinic.models import ClinicDictation
+
+        query = query.outerjoin(ClinicDictation, ClinicDictation.id == ClinicWorkflowDictation.id).filter(
+            ClinicDictation.is_report)
     if role == ROLE_AUTHOR:
         query = query.filter(ClinicWorkflowDictation.author_user_id == user)
     else:
@@ -526,7 +537,7 @@ def _flag(value: bool, code: str) -> bool:
 _ROUTING_MODES = frozenset(("all_eligible", "person", "staff_pool", "self_correction"))
 _ROUTING_LABELS = {
     "all_eligible": "Alle berechtigten", "person": "Person",
-    "staff_pool": "Pool", "self_correction": "Selbstkorrektur",
+    "staff_pool": "Schreibdienst", "self_correction": "Selbstkorrektur",
 }
 
 
@@ -578,7 +589,24 @@ def read_routing_target(row: ClinicWorkflowDictation) -> RoutingTarget | None:
     return RoutingTarget(mode, tuple(ids), tuple(recipients), version)
 
 
-def routing_public(row: ClinicWorkflowDictation | None) -> dict | None:
+def routing_target_label(target: RoutingTarget | Assignment) -> str:
+    """Name the recipients of a resolved target for its author."""
+    from src.clinic.dictation_roles import display_name
+    from src.clinic.pools import ClinicStaffPool
+    from src.models import User
+
+    if target.mode == "staff_pool":
+        team = db.session.get(ClinicStaffPool, target.target_ids[0]) if target.target_ids else None
+        return (team.name if team else None) or "Schreibteam nicht mehr verfügbar"
+    users = User.query.filter(User.id.in_(target.recipient_user_ids)).all()
+    names = sorted(filter(None, map(display_name, users)), key=str.casefold)
+    if target.mode == "person":
+        return names[0] if names else "Person nicht mehr verfügbar"
+    label = "Selbst korrigieren" if target.mode == "self_correction" else "Alle berechtigten Schreibkräfte"
+    return f"{label} ({', '.join(names)})" if names else label
+
+
+def routing_public(row: ClinicWorkflowDictation | None, *, named: bool = False) -> dict | None:
     target = None if row is None else read_routing_target(row)
     if target is None:
         return None
@@ -588,5 +616,5 @@ def routing_public(row: ClinicWorkflowDictation | None) -> dict | None:
     return {
         "mode": target.mode, "target_ids": list(target.target_ids),
         "recipient_user_ids": list(target.recipient_user_ids), "default_version": target.default_version,
-        "label": f"{name} (Default v{target.default_version})",
+        "label": routing_target_label(target) if named else f"{name} (Default v{target.default_version})",
     }

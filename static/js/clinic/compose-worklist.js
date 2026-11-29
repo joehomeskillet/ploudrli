@@ -10,7 +10,7 @@
  * The primary label uses the current authorized case reference when available (W16).
  * The dictation-properties-ui panel is not mounted: it is a validate-only form with
  * title and recipient inputs and is not bound to the selected dictation.
- * Role separation (V8 P02): "Diktiert von", "Schreibkräfte-Pool" and "Übernommen
+ * Role separation (V8 P02): "Diktiert von", "Schreibdienst" and "Übernommen
  * von" are three separate columns fed by the additive row fields dictated_by,
  * staff_pools and lease_holder (staff display names only). The detail panel is
  * rendered only while a row is selected; without a selection no column is reserved.
@@ -24,12 +24,15 @@ import { ROLE_AUTHOR, STATUS_LABELS, formatAudioDuration, formatDictationReferen
 import { useWorklistRefresh } from './worklist-refresh-ui.js';
 import { WorklistFiltersPanel, createWorklistFilters } from './worklist-filters-ui.js';
 import { WorklistLayoutControls, useWorklistLayout } from './worklist-layout-ui.js';
+import { DISPLAY_TYPES } from './columns-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { acceptancePolicyComponent } from './acceptance-policy-ui.js';
 import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
 import { AssignmentPanel } from './assign-ui.js';
+import { MetadataEdit } from './metadata-edit-ui.js';
+import { formatTime, groupByDay, zurichToday } from './recordings-ui.js';
 
 export const COMPOSE_WORKLIST_VERSION = 1;
 
@@ -52,8 +55,17 @@ export const HOSTED_CSS = [
     '.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-weight:600;min-height:34px}',
     '@media (min-width:641px){.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-size:12px}}',
     '.v8-ui .searchwrap input{font-weight:400}',
+    '.v8-ui .clinic-worklist-view :is(.page-actions > .icon-btn,.cl-load-action){min-width:48px;min-height:48px}',
+    '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:not(:disabled){cursor:pointer;color:var(--v8-text);border-color:var(--v8-muted)}',
+    '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:hover:not(:disabled){background:var(--v8-s1)}',
+    '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '.v8-ui .clinic-worklist-view [data-testid="load-error"]{color:var(--v8-text)}',
+    '.v8-ui .cl-empty-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-4);color:var(--v8-text);overflow-wrap:anywhere}',
+    '.v8-ui .cl-empty-notice h2{margin:0;font-size:var(--fs-body);font-weight:750}',
+    '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .cl-next-actor{display:block;margin-block-start:var(--sp-1);color:var(--v8-text-2);font-size:var(--fs-meta);overflow-wrap:anywhere}',
     '.v8-ui .clinic-worklist-view .worktable{table-layout:auto}',
     '.v8-ui .worktable .prio{max-width:100%;vertical-align:middle}',
     '.v8-ui .worktable .prio::before{flex-shrink:0}',
@@ -64,15 +76,44 @@ export const HOSTED_CSS = [
     '.v8-ui .v8-empty p{color:var(--v8-muted)}',
     '.v8-ui .worktable .titletext .cl-search-metadata{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}',
     '.v8-ui .cl-search-metadata mark{border-radius:2px;padding:0;font:inherit}',
-    // Leave the blank area clickable as part of the row when selection reflows the table.
-    '.v8-ui .clinic-worklist-view .worktable .cl-id-disclosure:not([open]){width:fit-content}',
+    '.v8-ui .worktable .cl-xml-column{white-space:normal;overflow-wrap:anywhere}',
+    '.v8-ui .worktable th.cl-xml-column{height:48px}',
+    '.v8-ui .worktable th.cl-xml-column:focus-visible{outline:2px solid var(--border-focus);outline-offset:-2px}',
+    '.v8-ui .cl-xml-option :is(label,button),.v8-ui .cl-layout-actions > button{min-height:48px}',
+    '.v8-ui .cl-xml-option button{min-width:48px}',
+    '@media (min-width:768px){.v8-ui .clinic-worklist-view .worktable{min-width:calc(1120px + var(--worklist-xml-width, 0px))}}',
+    '.v8-ui .clinic-worklist-view .worktable [data-row]{cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .worktable :is(.cl-open-title,.cl-preview,.cl-id-disclosure>summary){min-height:48px;min-width:48px}',
+    '.v8-ui .clinic-worklist-view .worktable :is(.cl-open-title,.cl-preview){border:0;background:none;cursor:pointer;text-align:start}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-open-title{display:block;width:100%;padding:0 var(--sp-1);color:var(--v8-text)}',
+    '.v8-ui .clinic-worklist-view .worktable :is(.cl-preview,.cl-id-disclosure>summary){color:var(--v8-text-2);font-size:var(--fs-meta);text-decoration:underline;text-underline-offset:2px}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-preview{padding:0 var(--sp-1)}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-row-actions{display:flex;align-items:flex-start;flex-wrap:wrap;column-gap:var(--sp-2)}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-row-actions summary{line-height:48px}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-row-actions .cl-id-disclosure[open]{flex-basis:100%}',
+    '.v8-ui .clinic-worklist-view .worktable :is([data-row],.cl-open-title,.cl-preview,.cl-id-disclosure>summary):focus-visible{outline:2px solid var(--v8-text);outline-offset:-2px}',
     '.v8-ui .clinic-worklist-view .worktable td.cl-scoped-metadata{white-space:pre-wrap;overflow-wrap:anywhere}',
-    '@container (min-width:1101px){',
-    '  .v8-ui .clinic-worklist-view .worktable{table-layout:auto;min-width:0}',
+    '@container (min-width:1201px){',
+    '  .v8-ui .clinic-worklist-view .worktable{table-layout:auto;min-width:var(--worklist-xml-width, 0px)}',
+    '  .v8-ui .clinic-worklist-view .worktable :is(th,td){padding-inline:var(--sp-1)}',
     '  .v8-ui .clinic-worklist-view .worktable th:not(.check){width:auto;white-space:normal}',
-    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:8rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:10rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:5.5rem}',
+    '  .v8-ui .clinic-worklist-view .worktable .cl-row-reference{white-space:normal;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable td[data-label]{white-space:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable td[data-label="Fällig bis"]{overflow-wrap:normal}',
     '}',
+    '.v8-ui .clinic-metadata-dialog{background:var(--surface)}',
+    '.v8-ui .clinic-metadata-dialog .field{min-width:0}',
+    '.v8-ui .clinic-metadata-edit button,.v8-ui .clinic-metadata-dialog .field :is(input,select,textarea){min-height:48px;font-size:1rem}',
+    '.v8-ui .clinic-metadata-dialog .field :is(input,select,textarea){border-color:var(--v8-text-2)}',
+    '.v8-ui .clinic-metadata-dialog .secondary{width:auto}',
+    '.v8-ui .clinic-metadata-edit :focus-visible{outline:2px solid var(--border-focus,var(--v8-text));outline-offset:2px}',
+    '.v8-ui .clinic-metadata-edit dd{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}',
+    '.v8-ui .clinic-metadata-edit p:not(:empty){margin-top:8px}',
+    '.v8-ui .clinic-assignment-followup{display:inline-flex;align-items:center;min-height:48px}',
+    '.v8-ui .clinic-assignment button,.v8-ui .clinic-assignment .pool-dialog :is(input,select){min-height:48px}',
+    '.v8-ui .clinic-assignment .pool-dialog :is(input,select){border-color:var(--v8-text-2)}',
 ].join('\n');
 
 /** Adds the stylesheet above once per document. */
@@ -90,22 +131,24 @@ export const TEXT = Object.freeze({
     title: 'Arbeitsliste',
     refresh: 'Aktualisieren',
     retry: 'Erneut versuchen',
-    loading: 'Laden …',
+    loading: 'Wird geladen …',
+    loadFailed: 'Laden fehlgeschlagen',
     empty: 'Keine Diktate vorhanden.',
+    emptyInTeams: 'Keine offenen Diktate in deinen Schreibteams',
+    recordings: 'Aufnahmen',
     noMatch: 'Keine Treffer für den gewählten Filter oder die Suche.',
     denied: 'Keine Berechtigung für diese Aktion.',
     prev: 'Vorherige Seite',
     next: 'Nächste Seite',
-    keys: 'Tastatur: F5 aktualisiert die Liste. Pfeil hoch und runter wählt ein Diktat, Eingabetaste öffnet es, Strg+I zeigt den Verlauf, Esc schliesst die Details.',
+    keys: 'Tastatur: Eingabetaste öffnet das Diktat. Pfeiltasten und Leertaste wählen die Vorschau. Strg+I zeigt den Verlauf, Esc schliesst die Vorschau, F5 aktualisiert die Liste.',
     open: 'Öffnen',
     detail: 'Diktat',
     protection: 'Schutz',
     acceptance: 'Pflichtfreigabe',
     history: 'Verlauf',
     close: 'Details schliessen',
-    noPool: 'Kein Pool zugewiesen',
-    eyebrow: 'Aufnahmenverwaltung',
-    subline: 'Diktate nach Schreibkräfte-Pool und diktierender Person bearbeiten.',
+    noPool: 'Kein Schreibdienst zugeordnet',
+    subline: 'Diktate nach Schreibdienst und diktierender Person bearbeiten.',
     kpiAll: 'Alle Diktate',
     kpiOpen: 'Offen',
     kpiWorking: 'In Bearbeitung',
@@ -122,7 +165,7 @@ export const TEXT = Object.freeze({
     selected: 'ausgewählt',
     clearSelection: 'Auswahl aufheben',
     pagerFor: 'Seite',
-    hintSelect: 'Eintrag auswählen, um Details anzuzeigen',
+    hintSelect: 'Ein Klick öffnet das Diktat. Vorschau zeigt die Angaben zur Zeile.',
     updated: 'Zuletzt aktualisiert:',
     refreshing: 'Aktualisiere …',
     chips: 'Statusfilter',
@@ -134,12 +177,12 @@ export const TEXT = Object.freeze({
 export const LIST_COLUMNS = Object.freeze([
     { key: 'status', label: 'Status' },
     { key: 'priority', label: 'Priorität' },
-    { key: 'staff_pools', label: 'Schreibkräfte-Pool' },
+    { key: 'staff_pools', label: 'Schreibdienst' },
     { key: 'dictated_by', label: 'Diktiert von' },
     { key: 'source_kind', label: 'Quelle' },
     { key: 'duration_seconds', label: 'Dauer' },
     { key: 'created_at', label: 'Erstellt' },
-    { key: 'deadline_at', label: 'Frist' },
+    { key: 'deadline_at', label: 'Fällig bis' },
     { key: 'lease_holder', label: 'Übernommen von' },
     { key: 'assignee_user_id', label: 'Zugewiesen an' },
     { key: 'assigned_at', label: 'Zugewiesen' },
@@ -152,6 +195,43 @@ const SCOPED_METADATA_COLUMNS = [
     { key: 'recipient', label: 'Empfänger' },
 ];
 
+const assigneeId = (row) => row.assignee_user_id ?? row.assignee?.id;
+const assigneeName = (row) => row.assignee?.display_name || row.recipient;
+
+// A staff team name does not identify the site.
+const siteName = (row) => row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
+
+const RESPONSIBILITY_COLUMNS = Object.freeze([
+    { key: 'assignee_name', label: 'Zuständig', text: (row) => assigneeName(row) || (assigneeId(row) == null ? 'Nicht zugewiesen' : 'Nicht angegeben') },
+    { key: 'site', label: 'Standort', text: (row) => String(siteName(row) || 'Nicht angegeben') },
+    { key: 'deadline_at', label: 'Fällig bis' },
+]);
+
+/** Next actor from the workflow state and the current assignment. */
+export function nextActorText(row, userId = null) {
+    const isViewer = (id) => userId != null && id != null && String(userId) === String(id);
+    const isAuthor = isViewer(row.author_user_id ?? row.dictated_by?.id);
+    if (row.status === 'abzunehmen') {
+        if (isAuthor) return 'Bitte nehmen Sie das Diktat ab';
+        const author = row.dictated_by?.display_name;
+        return author ? 'Abnahme durch ' + author : 'Abnahme durch diktierende Person';
+    }
+    if (row.status === 'abgenommen' || row.status === 'fertiggestellt') return 'Nichts mehr offen';
+    if (row.status === 'in_bearbeitung') {
+        const holder = row.lease_holder?.display_name;
+        return holder ? 'In Bearbeitung bei ' + holder : '';
+    }
+    const correcting = row.status === 'zu_korrigieren';
+    if (!correcting && row.status !== 'zu_schreiben') return '';
+    const assigned = assigneeId(row);
+    const name = assigneeName(row);
+    if (assigned == null && !name) return 'Noch nicht zugeteilt';
+    if (isViewer(assigned)) return correcting ? 'Ihnen zugeteilt – bitte korrigieren' : 'Ihnen zugeteilt – bitte schreiben';
+    if (isAuthor && correcting) return 'Schreibdienst korrigiert – Sie müssen nichts tun';
+    if (!name) return 'Dem Schreibdienst zugeteilt';
+    return (correcting ? 'Korrektur durch ' : 'Schreibt: ') + name;
+}
+
 // Column key to the width class of the V8 worklist table (clinic-v8.css).
 const COL_CLASS = Object.freeze({
     status: 'statuscol', priority: 'priocol', staff_pools: 'poolcol', dictated_by: 'dictatorcol',
@@ -160,6 +240,27 @@ const COL_CLASS = Object.freeze({
 
 // Columns shown by default (the V8 prototype table).
 const V8_COLUMNS = Object.freeze(['status', 'priority', 'staff_pools', 'dictated_by', 'source_kind', 'duration_seconds', 'created_at']);
+const STANDARD_LAYOUT = {
+    version: 1, sort: [['created_at', 'desc']], group_by: [],
+    columns: LIST_COLUMNS.map(({ key }) => ({ key, width: 140, visible: V8_COLUMNS.includes(key) })),
+};
+
+// Mirrors the worklist projection's reserved keys, including fields kept out of the V8 table.
+const RESERVED_XML_COLUMNS = new Set([...LIST_COLUMNS.map(({ key }) => key),
+    'dictation_id', 'title', 'author_user_id', 'notes', 'recipient', 'open_mode', 'revision',
+    'source_label', 'asr_state', 'assignee', 'case_display', 'metadata_xml', 'constructor', 'prototype']);
+
+async function loadXmlColumns(client) {
+    const res = await client.request('/metadata-fields');
+    if (res.outcome !== 'ok') return res;
+    const fields = Array.isArray(res.data?.fields) ? res.data.fields : [];
+    return { ...res, data: fields.filter((field) => field?.is_active && field.xml_path
+        && typeof field.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field.name)
+        && !RESERVED_XML_COLUMNS.has(field.name) && DISPLAY_TYPES.includes(field.field_type))
+        .map(({ name, label, field_type, display_format }) => ({
+            key: name, label, type: field_type, format: display_format, visible: false,
+        })) };
+}
 
 // Contract enum of the recording source (WorklistRow.source_kind) as German labels.
 export const SOURCE_LABELS = Object.freeze({
@@ -208,7 +309,7 @@ export const SORT_CHOICES = Object.freeze([
     { value: 'created_at:desc', label: 'Neueste zuerst' },
     { value: 'created_at:asc', label: 'Älteste zuerst' },
     { value: 'priority:asc', label: 'Priorität' },
-    { value: 'deadline_at:asc', label: 'Frist' },
+    { value: 'deadline_at:asc', label: 'Fälligkeit' },
     { value: 'duration_seconds:desc', label: 'Längste zuerst' },
 ]);
 
@@ -247,13 +348,13 @@ function groupLabel(key, value) {
 }
 
 /** Flattens layout groups into display items: group headings and rows in order. */
-export function flattenGroups(groups, groupBy) {
+export function flattenGroups(groups, groupBy, labelFor = groupLabel) {
     const items = [];
     const walk = (list) => {
         for (const group of list) {
             const level = group.path.length - 1;
             if (level >= 0) {
-                items.push({ kind: 'group', depth: level, key: 'g:' + JSON.stringify(group.path), label: groupLabel(groupBy[level], group.path[level]) });
+                items.push({ kind: 'group', depth: level, key: 'g:' + JSON.stringify(group.path), label: labelFor(groupBy[level], group.path[level]) });
             }
             if (group.children.length) walk(group.children);
             else for (const row of group.rows) items.push({ kind: 'row', key: 'r:' + rowKey(row), row });
@@ -282,6 +383,39 @@ const DATE_COLUMNS = Object.freeze(['deadline_at', 'created_at', 'assigned_at'])
 const dateTimeFormat = typeof Intl !== 'undefined'
     ? new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
+const xmlDateTimeFormat = new Intl.DateTimeFormat('de-CH', {
+    timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+function xmlCellText(value, { type, format }) {
+    if (value == null || value === '') return '';
+    const text = String(value);
+    if (!format) return text;
+    if (type === 'string' && (format === 'Nachname, Vorname' || format === 'Vorname Nachname')) {
+        const name = /^([^,]+),\s*([^,]+)$/.exec(text);
+        if (name) return format === 'Vorname Nachname' ? `${name[2].trim()} ${name[1].trim()}` : text;
+        const parts = /^([^\s,]+)\s+([^\s,]+)$/.exec(text);
+        return parts && format === 'Nachname, Vorname' ? `${parts[2]}, ${parts[1]}` : text;
+    }
+    if (type !== 'date' && type !== 'datetime') return text;
+    const calendar = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    const at = new Date(text);
+    if (!calendar || Number.isNaN(at.getTime())) return text;
+    const day = calendar[0];
+    const utcDay = new Date(day);
+    if (Number.isNaN(utcDay.getTime()) || !utcDay.toISOString().startsWith(day)) return text;
+    let parts = { year: calendar[1], month: calendar[2], day: calendar[3] };
+    if (type === 'datetime') {
+        if (!/^T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(text.slice(day.length))) return text;
+        parts = Object.fromEntries(xmlDateTimeFormat.formatToParts(at).map(({ type, value }) => [type, value]));
+    } else if (text !== day) return text;
+    const tokens = { YYYY: 'year', yyyy: 'year', MM: 'month', DD: 'day', dd: 'day', HH: 'hour', mm: 'minute', ss: 'second' };
+    const pattern = /YYYY|yyyy|MM|DD|dd|HH|mm|ss/g;
+    const requested = format.match(pattern);
+    if (!requested || requested.some((token) => !parts[tokens[token]])) return text;
+    return format.replace(pattern, (token) => parts[tokens[token]]);
+}
 
 /** UTC instant to "20.11.2026, 07:21" in Europe/Zurich; unparsable input is shown as received. */
 export function formatDateTime(value) {
@@ -291,7 +425,7 @@ export function formatDateTime(value) {
 }
 
 export function dictationLabel(row) {
-    if (row?.case_display) return 'Fall-ID ' + row.case_display;
+    if (row?.case_display) return 'Fallnummer ' + row.case_display;
     return row?.created_at ? 'Diktat vom ' + formatDateTime(row.created_at) : 'Diktat';
 }
 
@@ -351,17 +485,17 @@ export function cellText(row, key) {
 /**
  * Client for the detail modules. Context switches are ignored so a detail
  * module cannot abort the list requests that share the real client, and a
- * successful write is reported to `onWrite`.
+ * successful write is reported to `onWrite`, with its path for requests.
  */
 export function createDetailClient(client, onWrite) {
-    const after = (res, isWrite) => {
-        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res);
+    const after = (res, isWrite, path) => {
+        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res, path);
         return res;
     };
     return {
         async request(path, options) {
             const method = String((options && options.method) || 'GET').toUpperCase();
-            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD');
+            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD', path);
         },
         async command(body, options) {
             return after(await client.command(body, options), true);
@@ -391,23 +525,27 @@ export function createWorklistViewController(options) {
     const reactive = (V && V.reactive) || ((o) => o);
     const computed = (V && V.computed) || ((fn) => ({ get value() { return fn(); } }));
 
-    const view = reactive({ page: 1, filterId: null, search: '', total: null, chip: 'all', assignmentNotice: '' });
+    const view = reactive({ page: 1, filterId: null, search: '', total: null, chip: 'all', assignmentNotice: '', assignmentTarget: '', metadataNotice: '', openNotice: '' });
     const checked = reactive({}); // dictation id -> true; only the bulk-selection checkboxes, no clinical data
     const panels = reactive({ protection: false, acceptance: false, history: false });
     const historyVersion = ref(0);
-    const selectedId = ref(null);
+    const previewId = ref(null);
+    const activatedId = ref(null);
+    const selectedId = computed(() => activatedId.value ?? previewId.value);
     const leaseState = shallowRef(null);
-    let firstClickRowId = null;
+    const metadataAllowed = ref(false);
+    const assignmentVersion = ref(0);
     let started = false;
     let disposed = false;
     let detailId = null;
     let pendingDetail;
     let detailKey = null; // `${id}|${revision}|${etag}` of the loaded detail
-    let lease = null; // { ctrl, unsubscribe }
+    let lease = null; // { ctrl, unsubscribe, inspected }
     let loadedRevision = client.dictationChanges;
 
     // --- list modules -------------------------------------------------------
     function rowsPath() {
+        if (options.exactId) return '/worklist/rows?dictation_id=' + encodeURIComponent(options.exactId);
         if (view.page === 1 && !view.filterId && !view.search) return '/worklist/rows';
         const query = new URLSearchParams({ page: String(view.page), page_size: String(PAGE_SIZE) });
         if (view.filterId) query.set('filter_id', view.filterId);
@@ -442,23 +580,13 @@ export function createWorklistViewController(options) {
         ...(options.storage !== undefined ? { storage: options.storage } : {}),
         onApply: ({ filterId, query }) => applyFilter(filterId, query),
     });
-    const layout = useWorklistLayout({ client, columns: LIST_COLUMNS, reactive });
-
-    // V8 default arrangement: the server's stored default lists every column visible in its own order. As long as
-    // the layout is the untouched default (version 0: nothing stored yet, nothing edited), show the eight V8 columns in V8 order.
-    // Local only: nothing is saved until the user saves the Ansicht.
-    function applyV8Default() {
-        if (layout.state.version !== 0 || layout.state.dirty) return;
-        const byKey = new Map(layout.state.layout.columns.map((c) => [c.key, c]));
-        const cols = LIST_COLUMNS.map(({ key }) => ({ ...(byKey.get(key) || { key, width: 140 }), visible: V8_COLUMNS.includes(key) }));
-        layout.state.layout = { ...layout.state.layout, columns: cols };
-    }
-    // "Neu laden" in the Ansicht popover calls layout.load() too; keep the V8 set while nothing is saved.
-    const loadLayout = layout.load;
-    layout.load = async (...args) => {
-        const result = await loadLayout(...args);
-        applyV8Default();
-        return result;
+    const layout = useWorklistLayout({ client, columns: LIST_COLUMNS, reactive, defaults: STANDARD_LAYOUT,
+        loadColumns: () => loadXmlColumns(client),
+        onRestore: () => { view.page = 1; return reload(); },
+    });
+    const cell = (row, key) => {
+        const definition = layout.columnOf(key);
+        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key);
     };
 
     // --- loading ------------------------------------------------------------
@@ -496,6 +624,10 @@ export function createWorklistViewController(options) {
 
     // --- display ------------------------------------------------------------
     const counts = computed(() => countBuckets(worklist.rows.value));
+    const loadFailed = computed(() => !refresh.isRefreshing.value && !worklist.isPermissionLost.value
+        && Boolean(refresh.refreshError.value || worklist.errorMessage.value));
+    const emptyWorklist = computed(() => view.page === 1 && !view.filterId && !view.search
+        && !worklist.rows.value.length && !(view.total > 0));
     // The status chips narrow the loaded page of rows; the KPI cards always count all loaded rows.
     const chipRows = computed(() => (view.chip === 'all'
         ? worklist.rows.value
@@ -503,15 +635,20 @@ export function createWorklistViewController(options) {
     const displayed = computed(() => flattenGroups(
         layout.applyToRows(chipRows.value),
         layout.state.layout.group_by,
+        (key, value) => {
+            const definition = layout.columnOf(key);
+            return definition?.type
+                ? `${definition.label}: ${xmlCellText(value, definition) || 'keine Angabe'}` : groupLabel(key, value);
+        },
     ));
     const shownRows = () => displayed.value.filter((i) => i.kind === 'row').map((i) => i.row);
 
     function setChip(chip) {
         view.chip = ['open', 'working', 'done'].includes(chip) ? chip : 'all';
-        if (selectedId.value && !chipRows.value.some((row) => rowKey(row) === selectedId.value)) select(null);
+        if (previewId.value && !chipRows.value.some((row) => rowKey(row) === previewId.value)) select(null);
     }
 
-    // Bulk selection by checkbox. Independent of the detail selection (the row click).
+    // Bulk selection by checkbox is independent of the preview.
     const isChecked = (row) => Boolean(checked[rowKey(row)]);
     function toggleChecked(row) {
         const id = rowKey(row);
@@ -540,6 +677,7 @@ export function createWorklistViewController(options) {
         layout.setSort(key || null, dir);
     }
     const sortNote = () => {
+        if (layout.state.layout.sort[0]?.[0] === 'deadline_at') return 'Sortiert nach Fälligkeit';
         const choice = SORT_CHOICES.find((c) => c.value === sortValue());
         if (choice) return choice.value ? TEXT.sortBy + ': ' + choice.label : TEXT.sortNone;
         const first = layout.state.layout.sort[0];
@@ -573,11 +711,20 @@ export function createWorklistViewController(options) {
     // --- selection and detail ----------------------------------------------
     function assignmentDone(data) {
         view.assignmentNotice = 'Zugewiesen an: ' + data.display_name;
+        view.assignmentTarget = data.dictation_id ? '/?open=clinic-dictation&dictation=' + encodeURIComponent(data.dictation_id) : '';
         return reload();
     }
 
+    async function metadataDone(notice) {
+        assignmentVersion.value += 1;
+        await reload();
+        if (!previewId.value) view.metadataNotice = notice;
+    }
+
     function select(row) {
-        if (row) view.assignmentNotice = '';
+        activatedId.value = null;
+        view.openNotice = '';
+        if (row) view.assignmentNotice = view.assignmentTarget = view.metadataNotice = '';
         worklist.selectRow(row || null);
         syncDetail();
     }
@@ -590,17 +737,28 @@ export function createWorklistViewController(options) {
     };
     const canOpen = computed(() => Boolean(rowKey(worklist.selectedRow.value)) && !leaseBlocksOpen());
 
-    /** Activates a row (or the current selection) and reports it to the page; selection and lease are unchanged otherwise. */
+    const rowById = (id) => id ? worklist.rows.value.find((row) => rowKey(row) === id) : null;
+
+    function canActivateRow(row) {
+        return Boolean(rowKey(row)) && row.denied !== true && row.permitted !== false && getOpenMode(row, user.role) !== 'denied';
+    }
+
+    /** Direct activation leaves the preview selection alone. The shell checks current access. */
     function open(row) {
         if (disposed) return false;
-        if (row && rowKey(row) !== selectedId.value) select(row);
-        const target = worklist.selectedRow.value;
-        if (!rowKey(target) || leaseBlocksOpen()) return false;
+        const target = row ? rowById(rowKey(row)) : worklist.selectedRow.value;
+        if (!rowKey(target) || (!row && leaseBlocksOpen())) return false;
+        view.openNotice = '';
+        if (!canActivateRow(target)) {
+            view.openNotice = TEXT.denied;
+            return false;
+        }
+        activatedId.value = rowKey(target);
         if (typeof options.onOpen === 'function') {
             let mode = getOpenMode(target, user.role);
             if (mode === 'player' && target.source_kind === 'document') mode = 'correction';
-            const payload = { dictationId: rowKey(target), mode: listenOnly.value ? 'player' : mode };
-            if (payload.mode === 'author_case' && target.open_mode === 'author_case') {
+            const payload = { dictationId: activatedId.value, mode };
+            if (mode === 'author_case' && target.author_user_id != null) {
                 payload.author_user_id = target.author_user_id;
             }
             options.onOpen(payload);
@@ -608,23 +766,15 @@ export function createWorklistViewController(options) {
         return true;
     }
 
-    function rememberFirstClick(event) {
-        if (event.detail === 1) firstClickRowId = event.target.closest('[data-row]')?.dataset.id;
-    }
-
-    function keepDoubleClickOnRow(event) {
-        const id = firstClickRowId;
-        firstClickRowId = null;
-        if (!id || id === event.target.closest('[data-row]')?.dataset.id) return;
-        // Opening the preview on the first click can move the rows under the pointer.
-        event.stopPropagation();
-        const row = worklist.rows.value.find((item) => rowKey(item) === id);
-        if (row) open(row);
+    function showOpenDenied(id, foreign) {
+        const row = foreign && rowById(id);
+        if (row) select(row);
+        else view.openNotice = 'Das Diktat konnte nicht geöffnet werden.';
     }
 
     /** Same Verlauf section as the menu. Without a selection there is nothing to open. */
     function openHistory() {
-        if (disposed || !selectedId.value) return false;
+        if (disposed || !previewId.value) return false;
         historyVersion.value += 1;
         panels.history = true;
         return true;
@@ -636,7 +786,7 @@ export function createWorklistViewController(options) {
         return true;
     }
 
-    function onRowKey(event, row) {
+    function onRowKey(event, row, activate = open) {
         if (!event) return;
         if (onHistoryKey(event)) return;
         const list = displayed.value.filter((i) => i.kind === 'row').map((i) => i.row);
@@ -645,12 +795,12 @@ export function createWorklistViewController(options) {
         if (event.key === 'ArrowDown') target = neighborRow(list, row, 1) || row;
         else if (event.key === 'ArrowUp') target = neighborRow(list, row, -1) || row;
         else if (event.key === ' ') { stop(); select(row); return; }
-        else if (event.key === 'Enter') { stop(); open(row); return; }
+        else if (event.key === 'Enter') { stop(); if (!event.repeat) activate(row); return; }
         else if (event.key === 'Escape') { stop(); select(null); return; }
         else return;
         stop();
         select(target);
-        const body = event.currentTarget && event.currentTarget.parentElement;
+        const body = event.currentTarget?.closest?.('[data-testid=clinic-worklist-view]') || event.currentTarget?.parentElement;
         const node = body && typeof body.querySelectorAll === 'function'
             ? Array.from(body.querySelectorAll('[data-row]')).find((n) => n.getAttribute('data-id') === rowKey(target)) : null;
         if (node && typeof node.focus === 'function') node.focus();
@@ -664,6 +814,8 @@ export function createWorklistViewController(options) {
 
     function loadWorkflow(row) {
         // Only what the API supplies is shown; a row without capabilities offers no action.
+        const timeText = row.recording_time?.at ? formatDateTime(row.recording_time.at) : (row.created_at ? formatDateTime(row.created_at) : null);
+        const labelParts = [row.case_display ? 'Fallnummer ' + row.case_display : null, timeText ? 'Erstellt ' + timeText : null].filter(Boolean);
         workflow.load({
             dictationId: rowKey(row),
             etag: row.etag || null,
@@ -673,6 +825,9 @@ export function createWorklistViewController(options) {
             asrStatus: row.asr_status || null,
             workState: row.status || null,
             binding: row.binding || {},
+            deletionRequested: Boolean(row.deletion_requested),
+            deletionRequestedAt: row.deletion_requested_at || null,
+            dictationLabel: labelParts.join(' · ') || null,
         });
     }
 
@@ -680,6 +835,7 @@ export function createWorklistViewController(options) {
         pendingDetail = detailClient.request('/api/clinic/v1/dictations/' + encodeURIComponent(id) + '/detail');
         const result = await pendingDetail;
         if (disposed || detailId !== id || detailKey !== key) return;
+        metadataAllowed.value = result?.outcome === 'ok' && result.data?.can_edit_metadata === true;
         if (result?.outcome === 'ok' && Array.isArray(result.data?.allowed_actions)) {
             loadWorkflow({ ...result.data, dictation_id: id,
                 asr_status: result.data.status_axes?.processing, status: result.data.status_axes?.workflow });
@@ -687,14 +843,23 @@ export function createWorklistViewController(options) {
     }
 
     function openLease(id) {
+        let inspected;
         const ctrl = createLeaseController({
-            client: detailClient,
+            client: {
+                ...detailClient,
+                request(path, options) {
+                    const response = detailClient.request(path, options);
+                    if (!options?.method || options.method === 'GET') inspected = response;
+                    return response;
+                },
+            },
             dictationId: id,
             mayTakeOver: user.mayTakeOver === true,
             heartbeatMs: options.heartbeatMs,
         });
         leaseState.value = ctrl.getState();
-        lease = { ctrl, unsubscribe: ctrl.subscribe((snap) => { leaseState.value = snap; }) };
+        const unsubscribe = ctrl.subscribe((snap) => { leaseState.value = snap; });
+        lease = { ctrl, unsubscribe, inspected };
     }
 
     function closeLease() {
@@ -717,7 +882,8 @@ export function createWorklistViewController(options) {
             closeLease();
             workflow.cancel();
             detailId = id;
-            selectedId.value = id;
+            previewId.value = id;
+            metadataAllowed.value = false;
             detailKey = key;
             if (row) { loadWorkflow(row); openLease(id); loadWorkflowDetail(id, key); } else workflow.load(null);
         } else if (row && key !== detailKey) {
@@ -742,9 +908,57 @@ export function createWorklistViewController(options) {
         started = true;
         loadedRevision = client.dictationChanges;
         ensureHostedStyles();
-        await Promise.all([layout.load(), refresh.start()]);
-        applyV8Default();
+        const [, response] = await Promise.all([layout.load(), refresh.start()]);
         syncDetail();
+        return response;
+    }
+
+    async function restoreRows(snapshot, canRestore) {
+        if (!canRestore()) return null;
+        const { query, filterId, page, chip } = snapshot;
+        const search = String(query ?? '');
+        // Refresh the saved filters without reading or overwriting the user's preference.
+        const loaded = (!filterId && filters.state.loaded) || await filters.load({ restorePreference: false });
+        if (!canRestore()) return null;
+        const id = filterId && (!loaded || filters.state.filters.some((filter) => filter.id === filterId))
+            ? filterId : null;
+        filters.state.query = search;
+        void filters.select(id, true, { persist: false, apply: false });
+        setChip(chip);
+        if (snapshot.checkedIds) {
+            clearChecked();
+            for (const id of snapshot.checkedIds) checked[id] = true;
+        }
+        Object.assign(view, { filterId: id, search, page: Number.isSafeInteger(page) && page > 0 ? page : 1 });
+        layout.setFilters({ filter_id: id, search });
+        layout.setPage(view.page);
+
+        let response = await (started ? reload() : start());
+        if (!canRestore()) return null;
+        if (id && response?.status === 404) {
+            // The filter can disappear between loading the filter list and fetching rows.
+            filters.state.filters = filters.state.filters.filter((filter) => filter.id !== id);
+            await filters.select(null, true, { persist: false, apply: false });
+            if (!canRestore()) return null;
+            view.filterId = null;
+            layout.setFilters({ filter_id: null, search });
+            layout.setPage(view.page);
+            response = await reload();
+        }
+        if (!canRestore()) return null;
+        const lastPage = pages();
+        if (response?.outcome === 'ok' && lastPage !== null && view.page > lastPage) {
+            response = await goto(lastPage);
+        }
+        if (!canRestore() || response?.outcome === 'discarded') return null;
+        const preview = response?.outcome === 'ok' && shownRows().find((row) => rowKey(row) === snapshot.previewId);
+        if (!canActivateRow(preview)) {
+            if (previewId.value) select(null);
+        } else {
+            select(preview);
+            if (snapshot.source === 'preview') await lease?.inspected;
+        }
+        return response;
     }
 
     /** Releases timers, lease heartbeat, requests and all clinical data held in memory. */
@@ -755,8 +969,11 @@ export function createWorklistViewController(options) {
         workflow.cancel();
         refresh.logout();
         view.assignmentNotice = '';
+        view.assignmentTarget = '';
+        view.metadataNotice = '';
         clearChecked();
-        selectedId.value = null;
+        activatedId.value = null;
+        previewId.value = null;
         detailId = null;
     }
 
@@ -768,28 +985,47 @@ export function createWorklistViewController(options) {
     };
 
     return {
-        vue: V, view, panels, selectedId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
+        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
+        metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
-        scopedMetadataColumns: SCOPED_METADATA_COLUMNS,
+        // The fixed due-date column steps aside when the layout already shows deadline_at.
+        // Standort appears only when the loaded response carries a site (Q-41).
+        get scopedMetadataColumns() {
+            const hasDeadlineColumn = columns().some((col) => col.key === 'deadline_at');
+            const hasSite = worklist.rows.value.some(siteName);
+            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter(({ key }) =>
+                !(hasDeadlineColumn && key === 'deadline_at') && (hasSite || key !== 'site'))];
+        },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
         start, dispose, reload, onRefreshKey, assignmentDone, select, open, canOpen, listenOnly, onRowKey,
-        openHistory, onHistoryKey, historyVersion,
-        rememberFirstClick, keepDoubleClickOnRow, goto, pages, hasNext, applyFilter,
-        key: rowKey, cell: cellText, badge: statusBadge, dictationLabel, entryCount, text: TEXT,
+        openHistory, onHistoryKey, historyVersion, showOpenDenied, rowById,
+        goto, pages, hasNext, applyFilter, restoreRows, canActivateRow, checkedIds: () => Object.keys(checked),
+        key: rowKey, cell, badge: statusBadge, dictationLabel, entryCount, text: TEXT,
         searchMetadata: (row) => searchMetadata(row, view.search),
         searchMarkStyle: surfaceStyle('warning', () => ({})),
         referenceLabel: (row) => 'Diktat ' + formatDictationReference(rowKey(row)),
-        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && cellText(row, key) === '–',
+        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && cell(row, key) === '–',
+        nextActor: (row) => nextActorText(row, user.id),
+        xmlCellLabel: (row, col) => layout.columnOf(col.key)?.type && cell(row, col.key) === ''
+            ? `${col.label}: keine Angabe` : null,
         priorityTone: priorityToneOf,
         pageLabel: () => 'Seite ' + view.page + (pages() === null ? '' : ' von ' + pages()),
         errorStyle: surfaceStyle('error', (s) => ({ border: '1px solid ' + s.border })),
         selectedStyle: surfaceStyle('normal', () => ({ borderLeft: '4px solid var(--border-focus)' })),
-        counts, chipRows, setChip, isChecked, toggleChecked, allChecked, toggleAll, clearChecked, checkedCount,
+        counts, loadFailed, emptyWorklist, chipRows, setChip, isChecked, toggleChecked, allChecked, toggleAll, clearChecked, checkedCount,
         sortChoices: SORT_CHOICES, sortValue, setSort, sortNote, sortMark, shownRows,
-        colClass: (key) => COL_CLASS[key] || '',
+        colClass: (key) => layout.columnOf(key)?.type ? 'cl-xml-column' : COL_CLASS[key] || '',
+        tableStyle: () => {
+            const width = columns().reduce((sum, col) => sum + (layout.columnOf(col.key)?.type ? col.width : 0), 0);
+            return width ? { '--worklist-xml-width': `${width}px` } : null;
+        },
         // Columns the stylesheet has no width class for (Frist, Übernommen von, ...) keep the layout width.
-        colStyle: (col) => (COL_CLASS[col.key] ? null : { width: (Number(col.width) || 140) + 'px' }),
+        colStyle: (col) => {
+            if (Object.hasOwn(COL_CLASS, col.key)) return null;
+            const width = (Number(col.width) || 140) + 'px';
+            return layout.columnOf(col.key)?.type ? { width, minWidth: width } : { width };
+        },
         statusTone: (row) => statusTone(row.status),
         prioClass: (row) => ({ high: 'hoch', low: 'niedrig', normal: 'mittel' })[priorityToneOf(row)],
         sourceText: (row) => cellText(row, 'source_kind'),
@@ -808,6 +1044,7 @@ export function createWorklistViewController(options) {
 function buildParts(V, detailClient) {
     return {
         Assignment: AssignmentPanel,
+        Metadata: MetadataEdit,
         Layout: WorklistLayoutControls(V),
         Lease: createLeaseStatusComponent(V),
         Workflow: { name: 'ClinicWorkflowPanel', props: { wf: { type: Object, required: true } }, template: WORKFLOW_ACTIONS_TEMPLATE },
@@ -820,7 +1057,7 @@ function buildParts(V, detailClient) {
 export const WorklistView = {
     name: 'ClinicWorklistView',
     components: { WorklistFiltersPanel },
-    emits: ['open'],
+    emits: ['open', 'show-recordings', 'show-worklist'],
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -830,17 +1067,34 @@ export const WorklistView = {
         fetchChanges: { type: Function, default: null },
         intervalMs: { type: Number, default: undefined },
         autoStart: { type: Boolean, default: true },
+        returnContext: { type: Object, default: null },
+        exactTarget: { type: Object, default: null },
     },
     setup(props, ctx) {
-        const client = props.caseView ? {
+        const exact = props.exactTarget;
+        const client = props.caseView || exact ? {
             ...props.client,
             get dictationChanges() { return props.client.dictationChanges; },
-            request: (path, options) => props.client.request(path, /^\/worklist\/rows(?:\?|$)/.test(path)
-                ? { ...options, caseView: props.caseView } : options),
+            async request(path, options) {
+                if (!/^\/worklist\/rows(?:\?|$)/.test(path)) return props.client.request(path, options);
+                const response = await props.client.request(path, props.caseView ? { ...options, caseView: props.caseView } : options);
+                if (!exact) return response;
+                // A scoped miss clears the displayed row, including on refresh.
+                if (response.status === 404) return { outcome: 'ok', data: { items: [], total: 0 } };
+                if (response.outcome !== 'ok') return response;
+                const items = response.data.items.filter(row => rowKey(row) === exact.id);
+                return { ...response, data: { items, total: items.length } };
+            },
         } : props.client;
+        const snapshots = new WeakMap();
+        let opener = null;
         const c = createWorklistViewController({
-            onOpen: (payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit('open', payload); },
+            onOpen(payload) {
+                if (opener) snapshots.set(payload, snapshotFor(payload, opener));
+                ctx?.emit?.('open', payload);
+            },
             client,
+            exactId: exact?.id,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
             fetchChanges: props.fetchChanges || undefined,
@@ -849,12 +1103,74 @@ export const WorklistView = {
         const V = c.vue;
         if (!V) throw new Error('Vue is required to mount the worklist view');
         const parts = buildParts(V, c.detailClient);
+        const teamNames = V.ref('');
+        const showEmptyNotice = V.computed(() => !exact && !props.caseView && c.refresh.hasLoaded.value && !c.loadFailed.value
+            && c.emptyWorklist.value);
+        V.watch?.(showEmptyNotice,
+            async (showTeams, _previous, onCleanup) => {
+                teamNames.value = '';
+                if (!showTeams) return;
+                let active = true;
+                onCleanup(() => { active = false; });
+                const response = await client.request('/pools').catch(() => null);
+                if (!active || response?.outcome !== 'ok' || !Array.isArray(response.data?.staff_pools)) return;
+                teamNames.value = response.data.staff_pools
+                    .filter((pool) => pool.member_user_ids?.some((id) => String(id) === String(props.currentUser.id)))
+                    .map((pool) => pool.name).filter(Boolean).join(', ');
+            });
         const root = V.ref(null);
+        const tableScroll = V.ref(null);
+        const tableView = V.ref(Boolean(props.returnContext?.tableView));
+        const dateGroups = V.computed(() => {
+            const groups = groupByDay(c.shownRows().map(row => {
+                const instant = new Date(row.created_at);
+                const day = row.created_at && Number.isFinite(instant.getTime()) ? zurichToday(instant) : null;
+                return { day, row };
+            }));
+            const occurrences = new Map();
+            return groups.map((group) => {
+                const occurrence = (occurrences.get(group.day) ?? 0) + 1;
+                occurrences.set(group.day, occurrence);
+                return { ...group, key: group.day + ':' + occurrence };
+            });
+        });
+        const rowTitle = (row) => row.title || dictationLabel({ created_at: row.created_at });
+        const resultCount = () => c.view.chip === 'all' ? c.view.total ?? c.counts.value.all : c.chipRows.value.length;
+        const resetFilters = () => {
+            c.setChip('all');
+            c.filters.state.query = '';
+            return c.filters.select(null);
+        };
+        const shellScroll = () => root.value?.closest('[data-clinic-shell-view]');
+
+        const captureList = () => ({
+            page: c.view.page, filterId: c.view.filterId, query: c.view.search, chip: c.view.chip, checkedIds: c.checkedIds(),
+            tableView: tableView.value,
+            scrollTop: shellScroll()?.scrollTop ?? 0,
+            scrollLeft: tableScroll.value?.scrollLeft ?? 0,
+        });
+
+        function snapshotFor(payload, source) {
+            return {
+                ...captureList(), dictationId: payload.dictationId, source, previewId: c.previewId.value,
+            };
+        }
+
+        const captureReturn = (payload) => snapshots.get(payload) ?? null;
+        function openFrom(source, row) {
+            opener = source;
+            try { return c.open(row); } finally { opener = null; }
+        }
+        const openRow = (row) => openFrom('row', row);
+        const openTitle = (row) => openFrom('title', row);
+        const openPreview = () => openFrom('preview');
+        const onRowKey = (event, row) => c.onRowKey(event, row, openRow);
+
         const historySummary = V.ref(null);
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }
-        // Ctrl+I is a page shortcut. A row click does not focus the row, so the section keydown never sees it.
+        // Ctrl+I also works when the preview is open and focus is on the page body.
         const doc = typeof document !== 'undefined' ? document : null;
         const onDocKey = (event) => {
             if (!root.value?.isConnected) return;
@@ -862,16 +1178,88 @@ export const WorklistView = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
-        if (typeof V.onMounted === 'function' && props.autoStart) V.onMounted(() => c.start());
-        if (doc && typeof doc.addEventListener === 'function') {
-            doc.addEventListener('keydown', onDocKey);
-            if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => doc.removeEventListener('keydown', onDocKey));
+        let active = false;
+        let restoring = null;
+        const currentReturn = (snapshot) => active && props.returnContext === snapshot && snapshot?.canRestore?.();
+        const enabled = (node) => node?.isConnected && !node.matches(':disabled, [aria-disabled="true"]')
+            && node.getClientRects().length > 0;
+
+        function restorePosition(snapshot, restoredRows) {
+            const section = root.value;
+            if (!section?.isConnected) return;
+            const scroll = shellScroll();
+            if (scroll) scroll.scrollTop = snapshot.scrollTop ?? 0;
+            if (tableScroll.value) tableScroll.value.scrollLeft = snapshot.scrollLeft ?? 0;
+
+            const heading = section.querySelector('#cwv-title');
+            const focused = doc?.activeElement;
+            if (focused && ![doc.body, doc.documentElement, scroll, heading].includes(focused)) return;
+            const row = restoredRows && c.canActivateRow(c.rowById(snapshot.dictationId))
+                ? Array.from(section.querySelectorAll('[data-row]')).find((node) => node.dataset.id === snapshot.dictationId)
+                : null;
+            const exact = snapshot.source === 'preview' && row && c.previewId.value === snapshot.dictationId
+                ? section.querySelector('[data-testid="open-dictation"]')
+                : snapshot.source === 'title' ? row?.querySelector('[data-testid="open-row-title"]')
+                    : snapshot.source === 'row' ? row : null;
+            const fallback = snapshot.source === 'preview' ? row?.querySelector('[data-testid="preview-row"]') : row;
+            const target = [exact, fallback, heading].find(enabled);
+            target?.focus({ preventScroll: true });
+            if (target === heading) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
-        if (typeof V.onActivated === 'function' && props.autoStart) V.onActivated(() => c.refreshIfChanged());
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
+
+        function restoreReturn() {
+            const snapshot = props.returnContext;
+            if (!currentReturn(snapshot)) return null;
+            if (restoring?.snapshot === snapshot) return restoring.done;
+            const attempt = { snapshot, done: null };
+            restoring = attempt;
+            const canRestore = () => restoring === attempt && currentReturn(snapshot);
+            attempt.done = (async () => {
+                const response = await (exact ? c.start() : c.restoreRows(snapshot, canRestore));
+                await V.nextTick?.();
+                if (canRestore() && response) restorePosition(snapshot, response.outcome === 'ok');
+                // Input can invalidate a return before initial list loading has started.
+                if (active && restoring === attempt) await c.start();
+            })();
+            return attempt.done;
+        }
+
+        function activate() {
+            if (!active) doc?.addEventListener('keydown', onDocKey);
+            active = true;
+        }
+        function deactivate() {
+            active = false;
+            restoring = null;
+            doc?.removeEventListener('keydown', onDocKey);
+        }
+        V.onMounted?.(() => {
+            activate();
+            if (!props.autoStart) return;
+            const returning = restoreReturn();
+            if (returning) return returning;
+            const started = c.start();
+            if (!exact) return started;
+            return started.then(async () => {
+                await V.nextTick();
+                if (!active || !exact.canFocus()) return;
+                const row = Array.from(root.value?.querySelectorAll('[data-row]') || [])
+                    .find(node => node.dataset.id === exact.id);
+                row?.focus();
+            });
+        });
+        V.onActivated?.(() => {
+            activate();
+            if (props.autoStart) return restoreReturn() ?? c.refreshIfChanged();
+        });
+        V.onDeactivated?.(deactivate);
+        V.onBeforeUnmount?.(() => {
+            deactivate();
+            c.dispose();
+        });
         function rowContext(id) {
-            const row = c.worklist.selectedRow.value;
-            if (!row || rowKey(row) !== id) return null;
+            const row = c.rowById(id);
+            if (!row) return null;
             const visible = c.columns().map((col) => col.key);
             const context = V.reactive({
                 dictator: visible.includes('dictated_by') && row.dictated_by ? cellText(row, 'dictated_by') : null,
@@ -886,94 +1274,147 @@ export const WorklistView = {
             });
             return context;
         }
-        return { c, parts, rowContext, root, historySummary };
+        return { c, parts, rowContext, showOpenDenied: c.showOpenDenied, root, historySummary, showEmptyNotice, teamNames,
+            tableScroll, tableView, dateGroups, formatTime, rowTitle, resultCount, resetFilters,
+            captureList, captureReturn, openRow, openTitle, openPreview, onRowKey };
     },
     template: `
-<section ref="root" class="v8-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
+<section ref="root" class="v8-page clinic-list-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
          @keydown.f5.exact.capture="c.onRefreshKey" @keydown="c.onHistoryKey($event)">
   <div class="page-head">
     <div>
-      <div class="eyebrow">{{ c.text.eyebrow }}</div>
       <div class="hline">
         <h1 id="cwv-title" tabindex="-1">{{ caseView ? 'Diktate zum Fall' : c.text.title }}</h1>
-        <span class="count-pill" data-testid="result-count">{{ c.entryCount(c.view.total ?? c.counts.value.all) }}</span>
+        <span v-if="c.refresh.hasLoaded.value" role="status" class="count-pill" data-testid="result-count"
+              :aria-label="c.entryCount(resultCount())">{{ resultCount() }}</span>
       </div>
       <a v-if="caseView" class="subtitle underline" :href="worklistUrl">Alle Diktate</a>
-      <p v-else class="subtitle">{{ c.text.subline }}</p>
+      <p v-else-if="exactTarget" class="subtitle">Ausgewähltes Diktat</p>
     </div>
-    <div class="page-actions">
-      <span role="status" aria-live="polite" class="last-update" data-testid="last-update">{{ c.updatedLabel() }}</span>
-      <button type="button" class="icon-btn" data-testid="refresh-button" aria-keyshortcuts="F5"
-              :aria-label="c.text.refresh" :title="c.text.refresh"
-              :disabled="c.refresh.isRefreshing.value" :aria-busy="c.refresh.isRefreshing.value ? 'true' : 'false'"
-              @click="c.reload()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v5h5M4 13a8 8 0 0 0 14.6 4.5M20 20v-5h-5"/></svg>{{ c.text.refresh }}</button>
+    <div v-if="exactTarget" class="page-actions">
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">Zurück zu Aufnahmen</button>
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
+    <a v-else-if="!caseView" href="/#/neu" data-testid="start-recording" class="button primary">
+      <i class="fa-solid fa-microphone" aria-hidden="true"></i> Aufnahme starten
+    </a>
   </div>
-  <div v-if="c.refresh.refreshError.value || (c.worklist.errorMessage.value && !c.worklist.isPermissionLost.value)"
-       role="alert" class="note burgundy" data-testid="load-error" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px">
-    <span>{{ c.refresh.refreshError.value || c.worklist.errorMessage.value }}</span>
-    <button type="button" class="secondary" @click="c.reload()">{{ c.text.retry }}</button>
+  <div v-if="c.loadFailed.value" class="note burgundy" data-testid="load-error"
+       style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px">
+    <span role="alert">{{ c.text.loadFailed }}</span>
+    <button type="button" class="btn primary cl-load-action" @click="c.reload()">{{ c.text.retry }}</button>
   </div>
   <div v-if="c.worklist.isPermissionLost.value" role="alert" class="note burgundy" data-testid="permission-loss-state" style="margin: 0 0 16px">
     {{ c.worklist.errorMessage.value || c.text.denied }}
   </div>
   <template v-else>
-    <p v-if="c.view.assignmentNotice && !c.selectedId.value" role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
-    <section class="metrics" :aria-label="c.text.summary" data-testid="status-totals">
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiAll }}</div><div class="metric-number" data-kpi="all">{{ c.counts.value.all }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiOpen }}</div><div class="metric-number" data-kpi="open">{{ c.counts.value.open }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiWorking }}</div><div class="metric-number" data-kpi="working">{{ c.counts.value.working }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiDone }}</div><div class="metric-number" data-kpi="done">{{ c.counts.value.done }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div></div>
-    </section>
-    <section class="workspace" :aria-label="c.text.title" style="overflow: visible">
-      <WorklistFiltersPanel :controller="c.filters">
-        <template #start>
-          <span class="viewtitle">{{ c.text.listTitle }}</span>
-          <span class="viewhelp" data-testid="sort-note">{{ c.sortNote() }}</span>
-        </template>
-        <template #end>
-          <component :is="parts.Layout" :layout="c.layout" />
-        </template>
-        <template #toolbar>
-          <div class="chiprow" role="group" :aria-label="c.text.chips" style="display: contents">
-            <button type="button" class="filter-pill" :class="c.view.chip === 'all' ? 'active' : ''" data-chip="all" :aria-pressed="c.view.chip === 'all' ? 'true' : 'false'" @click="c.setChip('all')">Alle <span class="num-circle">{{ c.counts.value.all }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'open' ? 'active' : ''" data-chip="open" :aria-pressed="c.view.chip === 'open' ? 'true' : 'false'" @click="c.setChip('open')">{{ c.text.kpiOpen }} <span class="num-circle">{{ c.counts.value.open }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'working' ? 'active' : ''" data-chip="working" :aria-pressed="c.view.chip === 'working' ? 'true' : 'false'" @click="c.setChip('working')">{{ c.text.kpiWorking }} <span class="num-circle">{{ c.counts.value.working }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'done' ? 'active' : ''" data-chip="done" :aria-pressed="c.view.chip === 'done' ? 'true' : 'false'" @click="c.setChip('done')">{{ c.text.kpiDone }} <span class="num-circle">{{ c.counts.value.done }}</span></button>
-          </div>
-          <span class="toolbar-right">
-            <select class="select" style="width: auto; height: auto; min-height: 34px; appearance: auto" :aria-label="c.text.sortLabel" :disabled="!c.layout.state.canEdit" :value="c.sortValue()" @change="c.setSort($event.target.value)">
-              <option v-for="o in c.sortChoices" :key="o.value" :value="o.value">{{ o.label }}</option>
-              <option v-if="!c.sortChoices.some((o) => o.value === c.sortValue())" :value="c.sortValue()">{{ c.sortNote() }}</option>
+    <div v-if="c.view.assignmentNotice && !c.previewId.value">
+      <p role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
+      <a v-if="c.view.assignmentTarget" class="secondary clinic-assignment-followup" :href="c.view.assignmentTarget">Diktatdetails öffnen</a>
+    </div>
+    <p v-if="c.view.metadataNotice && !c.previewId.value" role="status">{{ c.view.metadataNotice }}</p>
+    <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
+    <section :aria-label="c.text.title">
+      <WorklistFiltersPanel v-if="!exactTarget" :controller="c.filters" :auto-load="!returnContext">
+        <template #status>
+          <label><span>Status</span>
+            <select class="record-select" data-testid="worklist-status-filter" :value="c.view.chip" @change="c.setChip($event.target.value)">
+              <option value="all">Alle Status</option>
+              <option value="open">{{ c.text.kpiOpen }}</option>
+              <option value="working">{{ c.text.kpiWorking }}</option>
+              <option value="done">{{ c.text.kpiDone }}</option>
             </select>
-          </span>
+          </label>
         </template>
       </WorklistFiltersPanel>
-      <div v-if="c.chipRows.value.length" class="listhead">
-        <strong data-testid="list-count">{{ c.shownRows().length }} von {{ c.counts.value.all }} auf dieser Seite ({{ c.worklist.totals.value.formattedTotalDuration }})</strong>
-        <span>{{ c.text.hintSelect }}</span>
+      <div class="record-list-actions">
+        <div class="record-filter-actions" v-if="!exactTarget">
+          <button v-if="c.view.filterId || c.view.search || c.view.chip !== 'all'" type="button" class="record-list-link"
+                  @click="resetFilters">Filter zurücksetzen</button>
+          <button type="button" class="record-list-link" :aria-pressed="tableView"
+                  data-testid="worklist-table-toggle" @click="tableView = !tableView">Tabellenansicht</button>
+          <component v-if="tableView" :is="parts.Layout" :layout="c.layout" />
+        </div>
+        <label v-if="!exactTarget" class="record-sort">
+          <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+          <span class="cl-sr-only">{{ c.text.sortLabel }}</span>
+          <select data-testid="worklist-sort" :disabled="!c.layout.state.canEdit || c.layout.busy()"
+                  :value="c.sortValue()" @change="c.setSort($event.target.value)">
+            <option v-for="o in c.sortChoices" :key="o.value" :value="o.value">{{ o.label }}</option>
+            <option v-if="!c.sortChoices.some((o) => o.value === c.sortValue())" :value="c.sortValue()">{{ c.sortNote() }}</option>
+          </select>
+        </label>
+        <span v-if="c.refresh.hasLoaded.value" role="status" aria-live="polite" class="cl-sr-only" data-testid="last-update">{{ c.updatedLabel() }}</span>
+        <button v-if="!c.loadFailed.value" type="button" class="record-refresh" data-testid="refresh-button" aria-keyshortcuts="F5"
+                :aria-label="c.text.refresh" :title="c.text.refresh" :disabled="c.refresh.isRefreshing.value" @click="c.reload()">
+          <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+        </button>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
-      <div class="cl-body" :class="c.selectedId.value ? 'lg:grid-cols-2' : ''" style="display: block">
-        <div class="listbody" :class="c.selectedId.value ? 'has-detail' : ''">
-          <div class="table-container">
-            <div v-if="c.worklist.isLoading.value" class="empty v8-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
+      <div class="cl-body" :class="c.previewId.value ? 'lg:grid-cols-2' : ''" style="display: block">
+        <div class="listbody" :class="c.previewId.value ? 'has-detail' : ''">
+          <div ref="tableScroll" class="table-container">
+            <div v-if="!tableView && c.refresh.hasLoaded.value" class="record-column-head record-row-grid" aria-hidden="true">
+              <span class="record-time">Zeit</span><span class="record-text">Aufnahme</span>
+              <span class="record-author">Diktiert von</span><span class="record-team">Schreibdienst</span>
+              <span class="record-workflow">Status</span><span class="record-duration">Dauer</span>
+            </div>
+            <div v-if="showEmptyNotice" class="record-empty" data-testid="empty-state">
+              <i class="fa-regular fa-folder-open record-empty-icon" aria-hidden="true"></i>
+              <div role="status">
+                <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
+                <p v-if="teamNames">{{ teamNames }}</p>
+              </div>
+              <a href="/#/aufnahmen" class="btn primary cl-load-action">{{ c.text.recordings }}</a>
+            </div>
+            <div v-else-if="!c.refresh.hasLoaded.value && !c.loadFailed.value" class="record-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
               <h2>{{ c.text.loading }}</h2>
             </div>
-            <div v-else-if="!c.chipRows.value.length" class="empty v8-empty" data-layout="cl-state" data-testid="empty-state">
+            <div v-else-if="c.refresh.hasLoaded.value && !c.chipRows.value.length && !c.loadFailed.value" class="record-empty" data-layout="cl-state" data-testid="empty-state">
               <div class="empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
-              <h2>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
+              <h2 v-if="exactTarget" role="status">Dieses Diktat ist in Ihrer Arbeitsliste nicht verfügbar.</h2>
+              <h2 v-else>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
+              <button v-if="!exactTarget && (c.view.filterId || c.view.search || c.view.chip !== 'all')" type="button"
+                      class="button" @click="resetFilters">Filter zurücksetzen</button>
             </div>
-            <table v-else class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys"
-                   @click.capture="c.rememberFirstClick($event)" @dblclick.capture="c.keepDoubleClickOnRow($event)">
+            <div v-else-if="c.chipRows.value.length && !tableView" class="record-timeline" data-testid="worklist-timeline">
+              <section v-for="(g, index) in dateGroups" :key="g.key" class="date-group" :aria-labelledby="'cwv-day-' + index">
+                <div class="date-heading">
+                  <h2 :id="'cwv-day-' + index">{{ g.title }}</h2>
+                  <span v-if="g.caption" class="date-caption">{{ g.caption }}</span>
+                  <span class="group-count">{{ g.countText }}</span>
+                </div>
+                <div class="record-group-list">
+                  <button v-for="{ row } in g.rows" :key="c.key(row)" type="button" class="recording-row record-row-grid"
+                          data-row :data-id="c.key(row)" aria-describedby="cwv-keys"
+                          @click="openRow(row)" @keydown="onRowKey($event, row)">
+                    <time class="record-time" :datetime="row.created_at || null"><span class="cl-sr-only">Zeit: </span>{{ formatTime(row.created_at) }}</time>
+                    <span class="record-text">
+                      <span class="record-title">{{ rowTitle(row) }}</span>
+                      <span class="record-subtitle">
+                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                        {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
+                        <span class="record-tablet-team"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                      </span>
+                    </span>
+                    <span class="record-author" data-cell="author"><span class="cl-sr-only">Diktiert von: </span>{{ c.cell(row, 'dictated_by') }}</span>
+                    <span class="record-team" data-cell="pool"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                    <span class="record-workflow">
+                      <span class="status record-status" :class="c.statusTone(row)">
+                        <i class="fa-regular" :class="c.statusTone(row) === 'erledigt' ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
+                        {{ c.badge(row).workflow }}
+                      </span>
+                    </span>
+                    <span class="record-duration"><span class="cl-sr-only">Dauer: </span>{{ c.cell(row, 'duration_seconds') }}</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+            <table v-else-if="c.chipRows.value.length" class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys" :style="c.tableStyle()">
               <thead>
                 <tr>
-                  <th class="check"><input type="checkbox" :checked="c.allChecked()" :aria-label="c.text.selectAll" @change="c.toggleAll()"></th>
+                  <th class="check"><label><input type="checkbox" :checked="c.allChecked()" :aria-label="c.text.selectAll" @change="c.toggleAll()"></label></th>
                   <th class="titlecol" scope="col">{{ c.text.dictation }}</th>
                   <th v-for="col in c.scopedMetadataColumns" :key="col.key" scope="col" class="cl-scoped-metadata">{{ col.label }}</th>
                   <th v-for="col in c.columns()" :key="col.key" scope="col" v-bind="c.headerAttrs(col.key)"
@@ -987,17 +1428,19 @@ export const WorklistView = {
                     <th scope="rowgroup" :colspan="c.columns().length + c.scopedMetadataColumns.length + 2" style="text-align: left; background: var(--v8-s1); color: var(--v8-text)"
                         :style="{ paddingLeft: (0.75 + item.depth) + 'rem' }">{{ item.label }}</th>
                   </tr>
-                  <tr v-else tabindex="0" :class="c.selectedId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
-                      :aria-selected="c.selectedId.value === c.key(item.row) ? 'true' : 'false'"
-                      @click="c.select(item.row)" @dblclick="c.open(item.row)" @keydown="c.onRowKey($event, item.row)">
-                    <td class="check" @click.stop><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></td>
+                  <tr v-else tabindex="0" :class="c.previewId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
+                      :aria-selected="c.previewId.value === c.key(item.row) ? 'true' : 'false'"
+                      @click="openRow(item.row)" @keydown.self="onRowKey($event, item.row)">
+                    <td class="check" @click.stop><label><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></label></td>
                     <td>
                       <div class="titlecell">
                         <span class="mini-rec" aria-hidden="true">
                           <svg v-if="item.row.source_kind === 'manual_file' || item.row.source_kind === 'document'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3h10l4 4v14H5zM15 3v6h5M9 12h6M9 16h6"/></svg>
                           <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
                         </span>
-                        <div class="titletext"><strong>{{ c.dictationLabel(item.row) }}</strong>
+                        <div class="titletext">
+                          <button type="button" class="cl-open-title" data-testid="open-row-title" :aria-label="c.dictationLabel(item.row) + ' öffnen'"
+                                  @click.stop="openTitle(item.row)"><strong>{{ c.dictationLabel(item.row) }}</strong></button>
                           <small class="cl-row-reference">{{ c.referenceLabel(item.row) }}</small>
                           <small v-for="field in c.searchMetadata(item.row)" :key="field.key" class="cl-search-metadata" :data-search-field="field.key">
                             {{ field.label }}: <template v-for="(part, index) in field.segments" :key="index"><mark v-if="part.match" :style="c.searchMarkStyle">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
@@ -1005,19 +1448,28 @@ export const WorklistView = {
                           <span v-if="c.badge(item.row).processing" class="cl-processing">Spracherkennung: {{ c.badge(item.row).processing }}</span>
                         </div>
                       </div>
-                      <details v-if="c.key(item.row)" class="cl-id-disclosure" @click.stop @dblclick.stop @keydown.stop
-                               @keydown.esc.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
-                        <summary :aria-label="'Kennung anzeigen: ' + c.referenceLabel(item.row)">Kennung</summary>
-                        <label class="cl-id-value">Vollständige Diktatkennung
-                          <textarea readonly rows="2" :value="c.key(item.row)" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung"></textarea>
-                          <span>Zum Kopieren markieren.</span>
-                        </label>
-                      </details>
+                      <div class="cl-row-actions">
+                        <button type="button" class="cl-preview" data-testid="preview-row" :aria-label="'Vorschau: ' + c.dictationLabel(item.row)"
+                                :aria-expanded="c.previewId.value === c.key(item.row)" @click.stop="c.select(item.row)">Vorschau</button>
+                        <details v-if="c.key(item.row)" class="cl-id-disclosure" @click.stop @keydown.stop
+                                 @keydown.esc.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
+                          <summary :aria-label="'Kennung anzeigen: ' + c.referenceLabel(item.row)">Kennung</summary>
+                          <label class="cl-id-value">Vollständige Diktatkennung
+                            <textarea readonly rows="2" :value="c.key(item.row)" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung"></textarea>
+                            <span>Zum Kopieren markieren.</span>
+                          </label>
+                        </details>
+                      </div>
                     </td>
                     <td v-for="col in c.scopedMetadataColumns" :key="col.key" :data-label="col.label" class="cl-scoped-metadata"
-                        :class="c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ c.cell(item.row, col.key) }}</td>
-                    <td v-for="col in c.columns()" :key="col.key" :data-label="col.label" :class="c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">
-                      <span v-if="col.key === 'status'" class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                        :class="!col.text && c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ col.text ? col.text(item.row) : c.cell(item.row, col.key) }}</td>
+                    <td v-for="col in c.columns()" :key="col.key" :data-label="col.label"
+                        :aria-label="c.xmlCellLabel(item.row, col)"
+                        :class="[{ 'cl-empty': c.emptyCell(item.row, col.key) }, c.layout.columnOf(col.key)?.type ? 'cl-xml-column' : '']">
+                      <div v-if="col.key === 'status'">
+                        <span class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                        <small v-if="c.nextActor(item.row)" class="cl-next-actor" data-testid="next-actor">{{ c.nextActor(item.row) }}</small>
+                      </div>
                       <span v-else-if="col.key === 'priority'" class="prio" :class="c.prioClass(item.row)" :title="c.cell(item.row, col.key)"><span>{{ c.cell(item.row, col.key) }}</span></span>
                       <span v-else-if="col.key === 'staff_pools'" class="pool-pill" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>
                       <span v-else-if="col.key === 'dictated_by'" class="entity-name" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>
@@ -1028,9 +1480,9 @@ export const WorklistView = {
               </tbody>
             </table>
           </div>
-          <aside v-if="c.selectedId.value" class="detail" aria-labelledby="cwv-detail-title" data-testid="detail-panel"
+          <aside v-if="c.previewId.value" class="detail" aria-labelledby="cwv-detail-title" data-testid="detail-panel"
                  @keydown.esc="c.select(null)">
-            <div :key="c.selectedId.value">
+            <div :key="c.previewId.value">
               <div class="detailhead">
                 <div><strong id="cwv-detail-title">{{ c.dictationLabel(c.selectedRow.value) }}</strong><small>{{ c.text.detailInfo }}</small></div>
                 <button type="button" class="icon-button closebtn" data-testid="close-detail" :aria-label="c.text.close" :title="c.text.close"
@@ -1043,7 +1495,7 @@ export const WorklistView = {
                 </div>
                 <div class="detail-info" v-if="c.selectedRow.value">
                   <div class="detail-line"><span>Diktiert von</span><span>{{ c.cell(c.selectedRow.value, 'dictated_by') }}</span></div>
-                  <div class="detail-line"><span>Schreibkräfte-Pool</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
+                  <div class="detail-line"><span>Schreibdienst</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
                   <div class="detail-line"><span>Übernommen von</span><span>{{ c.cell(c.selectedRow.value, 'lease_holder') }}</span></div>
                   <div class="detail-line"><span>Quelle</span><span>{{ c.cell(c.selectedRow.value, 'source_kind') }}</span></div>
                   <div class="detail-line"><span>Dauer</span><span>{{ c.cell(c.selectedRow.value, 'duration_seconds') }}</span></div>
@@ -1052,38 +1504,40 @@ export const WorklistView = {
                 <div class="v8-hosted" style="margin-top: 17px">
                   <div class="detail-bottom" style="margin-top: 0">
                     <button type="button" class="primary" data-testid="open-dictation"
-                            :disabled="!c.canOpen.value" @click="c.open()">{{ c.listenOnly.value ? 'Anhören' : c.text.open }}</button>
+                            :disabled="!c.canOpen.value" @click="openPreview()">{{ c.listenOnly.value ? 'Anhören' : c.text.open }}</button>
                   </div>
                   <component :is="parts.Lease" v-if="c.leaseState.value" :state="c.leaseState.value" :run="c.leaseRun" />
                   <component :is="parts.Workflow" :wf="c.workflow" />
-                  <component :is="parts.Assignment" :client="c.detailClient" :vue="c.vue" :current-user="currentUser"
-                    :dictation-id="c.selectedId.value" :label="c.dictationLabel(c.selectedRow.value)"
+                  <component :is="parts.Metadata" :client="c.detailClient" :vue="c.vue" :dictation-id="c.previewId.value"
+                    :allowed="c.metadataAllowed.value" :has-lease="c.hasMetadataLease" @saved="c.metadataDone" />
+                  <component :is="parts.Assignment" :key="c.assignmentVersion.value" :client="c.detailClient" :vue="c.vue" :current-user="currentUser"
+                    :dictation-id="c.previewId.value" :label="c.dictationLabel(c.selectedRow.value)"
                     :author="c.cell(c.selectedRow.value, 'dictated_by')" :assignee="c.selectedRow.value.assignee?.display_name"
                     @assigned="c.assignmentDone" />
                 </div>
                 <details :open="c.panels.protection" @toggle="c.panels.protection = $event.target.open" style="margin-top: 14px; border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.protection }}</summary>
-                  <component :is="parts.Protection" v-if="c.panels.protection" :client="c.detailClient" :dictation-id="c.selectedId.value" />
+                  <component :is="parts.Protection" v-if="c.panels.protection" :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
                 <details :open="c.panels.acceptance" @toggle="c.panels.acceptance = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.acceptance }}</summary>
-                  <component :is="parts.Acceptance" v-if="c.panels.acceptance" :dictation-id="c.selectedId.value" />
+                  <component :is="parts.Acceptance" v-if="c.panels.acceptance" :dictation-id="c.previewId.value" />
                 </details>
                 <details :open="c.panels.history" data-testid="history-panel" @toggle="c.panels.history = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary ref="historySummary" aria-keyshortcuts="Control+I Meta+I" style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.history }}</summary>
                   <component :is="parts.History" v-if="c.panels.history" :key="c.historyVersion.value"
-                    :client="c.detailClient" :dictation-id="c.selectedId.value" />
+                    :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
               </div>
             </div>
           </aside>
         </div>
       </div>
-      <div v-if="c.checkedCount()" class="quick-actions show" data-testid="bulk-bar">
+      <div v-if="tableView && c.checkedCount()" class="quick-actions show" data-testid="bulk-bar">
         <strong>{{ c.checkedCount() }} {{ c.text.selected }}</strong>
         <button type="button" class="secondary" @click="c.clearChecked()">{{ c.text.clearSelection }}</button>
       </div>
-      <nav class="tablefooter" data-layout="cl-pager" aria-label="Seiten">
+      <nav v-if="!exactTarget && c.refresh.hasLoaded.value" class="tablefooter" data-layout="cl-pager" aria-label="Seiten">
         <span aria-live="polite">{{ c.pagerInfo() }}</span>
         <div class="pagination">
           <button type="button" class="icon-button page-icon" :aria-label="c.text.prev" :title="c.text.prev" :disabled="c.view.page <= 1" @click="c.goto(c.view.page - 1)"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7"/></svg></button>

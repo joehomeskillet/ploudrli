@@ -56,7 +56,7 @@ describe('archive filter', () => {
         await c.setFilters({ from: '2026-01-01', to: '2026-12-31', authorId: '7', poolId: 'p1' });
         const q = params(client.calls[1]);
         expect(Object.fromEntries(q)).toEqual({
-            limit: '50', from: '2026-01-01', to: '2026-12-31', author_id: '7', pool_id: 'p1', status: 'zu_archivieren',
+            limit: '50', from: '2026-01-01', to: '2026-12-31', archive_month: 'all', author_id: '7', pool_id: 'p1', status: 'zu_archivieren',
         });
         expect(c.rows.value).toHaveLength(1);
     });
@@ -150,7 +150,7 @@ describe('retention labels', () => {
         await c.load();
         const row = c.rows.value[0];
         expect(c.retention(row)).toBe('Hold');
-        expect(c.pool(row)).toBe('Kein Pool zugewiesen');
+        expect(c.pool(row)).toBe('Kein Schreibdienst zugeordnet');
         expect(c.author(row)).toBe('Dr. Muster');
         expect(c.archived(row)).toBe(formatMoment('2026-08-01T10:00:00Z'));
         expect(c.archived(row)).toBe('01.08.2026 12:00');
@@ -172,9 +172,10 @@ describe('retention labels', () => {
     });
 });
 
-describe('read only', () => {
-    it('has no delete, reopen or restore control', () => {
-        expect(ArchiveView.template).not.toMatch(/Lösch|Loesch|delete|Reopen|zur Korrektur|zurücknehmen|wieder aktiv/i);
+describe('archive action boundaries', () => {
+    it('has no delete or restore control and guards reopening per row', () => {
+        expect(ArchiveView.template).not.toMatch(/Lösch|Loesch|delete|restore|zurücknehmen|wieder aktiv/i);
+        expect(ArchiveView.template).toContain('<archive-resume-action v-if="canResume(row)"');
         expect(source).not.toMatch(/method:\s*'(POST|PUT|PATCH|DELETE)'/);
         expect(source).not.toMatch(/c\.(delete|remove|reopen|restore)\(/);
         const labels = [...ArchiveView.template.matchAll(/<button[^>]*>\s*(?:\{\{ ([^}]+) \}\}|([^<]*))/g)].map((m) => (m[1] || m[2] || '').trim());

@@ -1,4 +1,4 @@
-"""A hung LLM must not block transcription workers (CLINIC_MODE).
+"""A hung LLM must not block transcription workers.
 
 Staging: the local LLM stopped answering while both transcription workers were
 inside title/summary calls, so no new recording was transcribed. Title and
@@ -18,6 +18,13 @@ from src.models import ProcessingJob, Recording
 import src.tasks.processing as proc
 from src.services.error_classification import SummaryStepFailed
 from src.services.job_queue import job_queue
+
+LOCAL_MODEL = 'http://127.0.0.1:1/v1'
+
+
+@pytest.fixture(autouse=True)
+def local_model(monkeypatch):
+    monkeypatch.setenv('TEXT_MODEL_BASE_URL', LOCAL_MODEL)
 
 
 @pytest.fixture
@@ -63,7 +70,6 @@ def _transcribe(recording_id, llm):
          patch.object(proc, 'convert_if_needed', return_value=conv), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'call_llm_completion', side_effect=llm), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
          patch.object(proc, 'chunking_service') as chunking:
         chunking.needs_chunking.return_value = False
         chunking.get_audio_duration.return_value = 60.0
@@ -86,7 +92,7 @@ def test_transcription_queues_title_and_summary_and_never_calls_the_llm(clinic_o
         assert db.session.get(Recording, world['rec_a']).transcription == 'Dictated words.'
 
 
-def test_upstream_still_calls_the_llm_inside_the_transcription_job(clinic_off, queue, world):
+def test_transcription_queues_follow_up_without_legacy_flag(clinic_off, queue, world):
     calls = []
 
     def llm(*args, **kwargs):
@@ -94,7 +100,8 @@ def test_upstream_still_calls_the_llm_inside_the_transcription_job(clinic_off, q
         raise RuntimeError('no llm in this test')
 
     _transcribe(world['rec_a'], llm)
-    assert calls and _follow_ups(world['rec_a']) == []
+    assert calls == []
+    assert _follow_ups(world['rec_a']) == [('summarize', {'follow_up': True, 'summarize': True})]
 
 
 def test_a_hung_llm_does_not_block_the_next_transcription(clinic_on, queue, world):
@@ -111,9 +118,8 @@ def test_a_hung_llm_does_not_block_the_next_transcription(clinic_on, queue, worl
     def follow_up_worker():  # the summary worker running the queued job
         try:
             from src.clinic.follow_up import run_follow_up
-            with patch.object(proc, 'client', MagicMock()), \
-                 patch.object(proc, 'call_llm_completion', side_effect=hung_llm), \
-                 patch.object(proc, 'ENABLE_INQUIRE_MODE', False):
+            with patch.object(proc, 'client', MagicMock(base_url=LOCAL_MODEL)), \
+                 patch.object(proc, 'call_llm_completion', side_effect=hung_llm):
                 run_follow_up(app.app_context(), world['rec_a'], {'follow_up': True, 'summarize': True})
         except SummaryStepFailed:
             pass
@@ -147,9 +153,8 @@ def test_a_failed_summary_keeps_the_transcript_and_shows_the_failure(clinic_on, 
     def down(*args, **kwargs):
         raise RuntimeError('LLM unreachable')
 
-    with patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'call_llm_completion', side_effect=down), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False):
+    with patch.object(proc, 'client', MagicMock(base_url=LOCAL_MODEL)), \
+         patch.object(proc, 'call_llm_completion', side_effect=down):
         with pytest.raises(SummaryStepFailed):
             run_follow_up(app.app_context(), world['rec_a'], {'follow_up': True, 'summarize': True})
 
@@ -175,7 +180,7 @@ def test_llm_calls_get_a_short_timeout_and_bounded_retries(clinic_on, monkeypatc
     assert llm_limits.call_options()['timeout'] == 120
 
 
-def test_upstream_llm_client_is_untouched_with_clinic_mode_off(clinic_off):
+def test_llm_client_keeps_call_limits_without_legacy_flag(clinic_off):
     client = MagicMock()
-    assert llm_limits.limited(client) is client
-    client.with_options.assert_not_called()
+    assert llm_limits.limited(client) is client.with_options.return_value
+    client.with_options.assert_called_once_with(**llm_limits.call_options())

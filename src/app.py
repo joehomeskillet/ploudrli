@@ -20,7 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, Response, make_response, session
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -59,24 +59,6 @@ import time
 from src.audio_chunking import AudioChunkingService, ChunkProcessingError, ChunkingNotSupportedError
 from src.utils.localization import api_error, format_number, translate
 
-# Optional imports for embedding functionality
-try:
-    import numpy as np
-    from sentence_transformers import SentenceTransformer
-    from sklearn.metrics.pairwise import cosine_similarity
-    EMBEDDINGS_AVAILABLE = True
-except ImportError as e:
-    EMBEDDINGS_AVAILABLE = False
-    # Create dummy classes to prevent import errors
-    class SentenceTransformer:
-        def __init__(self, *args, **kwargs):
-            pass
-        def encode(self, *args, **kwargs):
-            return []
-    
-    np = None
-    cosine_similarity = None
-
 # Load environment variables from .env file
 load_dotenv()
 
@@ -90,38 +72,6 @@ _SYSTEM_SETTING_MAP = {
     "VIDEO_RETENTION": ("video_retention", "VIDEO_RETENTION", False),
 }
 _self, __getattr__ = apply_hot_settings(__name__, _SYSTEM_SETTING_MAP)
-
-# Early check for Inquire Mode configuration (needed for startup message)
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
-
-# Auto-deletion and retention configuration
-
-# Permission-based deletion control
-
-# Video retention - when enabled, video files keep their video stream for playback
-
-# Log embedding status on startup. Two paths can power Inquire mode: a local
-# sentence-transformers model (full image) or an OpenAI-compatible HTTP
-# provider (works in the lite image too, as long as scikit-learn is present
-# for cosine similarity, which it is in both images).
-_inquire_uses_api = bool(os.environ.get('EMBEDDING_BASE_URL', '').strip())
-try:
-    from sklearn.metrics.pairwise import cosine_similarity as _has_sklearn  # noqa: F401
-    _SKLEARN_AVAILABLE = True
-except ImportError:
-    _SKLEARN_AVAILABLE = False
-
-if ENABLE_INQUIRE_MODE and EMBEDDINGS_AVAILABLE:
-    print("✅ Inquire Mode: Full semantic search enabled (local embedding model)")
-elif ENABLE_INQUIRE_MODE and _inquire_uses_api and _SKLEARN_AVAILABLE:
-    print("✅ Inquire Mode: Full semantic search enabled (API embedding provider)")
-elif ENABLE_INQUIRE_MODE and _inquire_uses_api and not _SKLEARN_AVAILABLE:
-    print("⚠️  Inquire Mode: Basic text search only (scikit-learn missing, cannot rank API embeddings)")
-elif ENABLE_INQUIRE_MODE and not EMBEDDINGS_AVAILABLE:
-    print("⚠️  Inquire Mode: Basic text search only (embedding dependencies not available)")
-    print("   To enable semantic search, install sentence-transformers locally OR set EMBEDDING_BASE_URL to use an OpenAI-compatible API.")
-elif not ENABLE_INQUIRE_MODE:
-    print("ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)")
 
 # Log auto-deletion status
 if _self.ENABLE_AUTO_DELETION:
@@ -172,20 +122,14 @@ markdown_logger.setLevel(logging.WARNING)
 # RATELIMIT_ENABLED (default true) lets the test suite and any deployment that
 # fronts its own rate limiting turn Flask-Limiter off. The per-endpoint auth
 # limits (login, password change) are applied via the rate_limit
-# decorator in src/api/auth.py and src/api/tokens.py.
+# decorator in src/api/auth.py.
 _RATELIMIT_ENABLED = os.environ.get('RATELIMIT_ENABLED', 'true').lower() != 'false'
-def _token_request_exempt():
-    # Token traffic has per-token limits (src/utils/token_auth.require_scope);
-    # the app-wide per-IP defaults apply to session traffic only (mailr spec G1).
-    from src.utils.token_auth import is_token_request
-    return is_token_request()
 
 
 limiter = Limiter(
     get_remote_address,
     app=None,  # Defer initialization
     default_limits=["5000 per day", "1000 per hour"],
-    default_limits_exempt_when=_token_request_exempt,
     enabled=_RATELIMIT_ENABLED,
 )
 
@@ -433,8 +377,8 @@ register_change_tracking()
 from src.models import (
     User, Speaker, Recording, TranscriptChunk,
     Group, GroupMembership, Tag, RecordingTag,
-    TranscriptTemplate, InquireSession, SystemSetting, PushSubscription,
-    APIToken, NamingTemplate, Folder, SpeakerSnippet,
+    TranscriptTemplate, SystemSetting,
+    NamingTemplate, Folder, SpeakerSnippet,
     ProcessingJob, TokenUsage, TranscriptionUsage
 )
 
@@ -446,12 +390,6 @@ from src.utils import (
 )
 
 # Import service layer functions
-from src.services.embeddings import (
-    get_embedding_model, generate_embeddings,
-    serialize_embedding, deserialize_embedding, get_accessible_recording_ids,
-    process_recording_chunks, basic_text_search_chunks, semantic_search_chunks
-)
-from src.transcript_chunking import chunk_transcription
 from src.services.llm import (
     is_gpt5_model, is_using_openai_api, call_llm_completion, format_api_error_message
 )
@@ -470,6 +408,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
+from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
 # Initialize Flask-Login and other extensions
@@ -513,18 +452,6 @@ def _rate_limit_exceeded(e):
             retry = int(e.limit.limit.get_expiry())
         except Exception:
             retry = 60
-    from src.utils.token_auth import is_token_request, user_rate_key
-    if is_token_request():
-        # API clients get JSON that says which budget ran out: the token's own
-        # or the one all tokens of the account share (#484).
-        from flask import jsonify
-        account = getattr(e.limit, 'key_func', None) is user_rate_key
-        resp = jsonify({
-            'error': e.description,
-            'code': 'account_rate_limit_exceeded' if account else 'token_rate_limit_exceeded',
-            'limit': str(e.limit.limit),
-        })
-        resp.status_code = 429
     resp.headers["Retry-After"] = str(retry)
     return resp
 
@@ -536,9 +463,6 @@ def exempt_status_endpoints():
     """Exempt status polling endpoints from rate limiting."""
     from flask import request
     # Exempt status endpoints that are polled frequently during processing.
-    # /api/v1/sso/status needs no authentication and keeps its per-IP limit.
-    if request.path == '/api/v1/sso/status':
-        return False
     if '/status' in request.path and request.method == 'GET':
         return True
     if request.path.endswith('/batch-status') and request.method == 'POST':
@@ -569,23 +493,6 @@ def exempt_status_endpoints():
             return True
     return False
 
-csrf = CSRFProtect(app)
-
-# Disable Flask-WTF's automatic CSRF check so we can run our own
-# token-aware version below. The replacement still calls csrf.protect()
-# for browser/session requests; the bypass only fires when a valid
-# API token is presented via header (never query string).
-#
-# GHSA-x4q4-3ww4-h329 (Irina Iarlykanova): the previous
-# ``csrf_exempt_for_api_tokens`` hook called ``csrf.exempt(view_func)``
-# from a request handler. That mutates Flask-WTF's process-global
-# ``_exempt_views`` set permanently, so any cross-origin request with
-# ``?token=anything`` would silently disable CSRF on the targeted
-# endpoint for the rest of the worker's lifetime, allowing follow-up
-# CSRF attacks. Replaced with a per-request decision below.
-app.config['WTF_CSRF_CHECK_DEFAULT'] = False
-
-
 # Clinic mode (CLINIC_MODE): central route policy. Registered first so that a
 # refused request does nothing else, not even a last-active write. Inert when
 # clinic mode is off.
@@ -597,14 +504,38 @@ install_clinic_guard(app)
 
 
 @app.before_request
+def serve_clinic_manifest() -> Response | None:
+    if (request.endpoint != 'static' or request.view_args != {'filename': 'manifest.json'}
+            or request.method not in ('GET', 'HEAD') or not _clinic_mode_enabled()):
+        return None
+
+    with app.open_resource('../static/manifest.json', 'r', encoding='utf-8') as source:
+        manifest = json.load(source)
+    manifest['lang'] = 'de'
+    manifest['description'] = 'Aufnahmen und Diktate erfassen, verschriftlichen und wiederfinden.'
+    manifest.pop('screenshots', None)
+    shortcut_icons = manifest['shortcuts'][0]['icons']
+    manifest['shortcuts'] = [
+        {'name': label, 'url': url, 'icons': shortcut_icons}
+        for label, url in (
+            ('Neue Aufnahme', '/#/neu'),
+            ('Aufnahmen', '/#/aufnahmen'),
+            ('Arbeitsliste', '/#/arbeitsliste'),
+        )
+    ]
+    response = jsonify(manifest)
+    response.mimetype = 'application/manifest+json'
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.before_request
 def record_last_active():
     """Note the time of this use of the signed-in account (admin user list).
 
-    A request of an account counts, from a browser session or with an API
-    token, unless its route is one that an open tab requests on a timer
-    (src/services/last_active.py holds the list). This runs before the checks
-    below, so a request that one of them refuses (a CSRF rejection, a token
-    scope the route does not allow) still counts. The write is made outside
+    A browser session request counts unless its route is one that an open
+    tab requests on a timer (src/services/last_active.py holds the list).
+    This runs before CSRF validation. The write is made outside
     the session of the request, waits a fraction of a second at most and
     swallows its errors, so it can neither delay nor fail the request.
     """
@@ -616,122 +547,8 @@ def record_last_active():
     record_activity(current_user)
 
 
-@app.before_request
-def refuse_query_token_writes():
-    """?token= is deprecated and read-only (#500).
-
-    resolve_request_token() ignores a token supplied only as ?token= on any
-    method other than GET and HEAD. Such a request is answered here with 401
-    and a clear error, before the CSRF check and before any view runs. A
-    browser session takes precedence over a token, as in Flask-Login.
-    """
-    if not request.endpoint or request.endpoint == 'static' or session.get('_user_id'):
-        return
-    from src.utils.token_auth import query_token_disabled, query_token_refused
-    if query_token_disabled():
-        # api_query_tokens_enabled is off (privacy review A4).
-        resp = jsonify(api_error('query_token_disabled'))
-        resp.status_code = 401
-        resp.headers['WWW-Authenticate'] = 'Bearer error="invalid_request"'
-        return resp
-    if query_token_refused():
-        resp = jsonify(api_error('query_token_read_only'))
-        resp.status_code = 401
-        resp.headers['WWW-Authenticate'] = 'Bearer error="invalid_request"'
-        return resp
-
-
-@app.before_request
-def csrf_token_aware_check():
-    """Per-request CSRF check that allows valid header-only API tokens
-    to bypass CSRF, without ever mutating Flask-WTF's exemption set.
-
-    The check honours all the registration-time exemptions Flask-WTF
-    already knows about (``csrf.exempt(blueprint)`` and
-    ``csrf.exempt(view_func)`` called at module load time), and only
-    skips CSRF for the specific request currently being handled.
-
-    Tokens are accepted only from the Authorization, X-API-Token, and
-    API-Token headers. The query-string token is intentionally NOT
-    honoured here because a Simple Cross-Origin Request can carry one
-    without triggering CORS preflight, which is exactly the attack
-    vector in GHSA-x4q4-3ww4-h329.
-    """
-    if not app.config.get('WTF_CSRF_ENABLED', True):
-        return
-    if request.method not in app.config.get(
-        'WTF_CSRF_METHODS', {'POST', 'PUT', 'PATCH', 'DELETE'}
-    ):
-        return
-    if not request.endpoint:
-        return
-
-    # Blueprint-level registration-time exemptions (e.g. api_v1_bp).
-    # Note that csrf._exempt_blueprints holds Blueprint OBJECTS, so we
-    # resolve the request's blueprint name through app.blueprints, the
-    # same way Flask-WTF's own protect() hook does.
-    #
-    # These exemptions exist for token clients. A request that carries a
-    # browser session or remember-me cookie is signed in by that cookie,
-    # so it still needs a CSRF token here, which the web UI sends (#478).
-    if app.blueprints.get(request.blueprint) in csrf._exempt_blueprints:
-        remember_cookie = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
-        if not session.get('_user_id') and remember_cookie not in request.cookies:
-            return
-
-    # View-level registration-time exemptions (e.g. share_target).
-    # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
-    # match that exactly so any view registered via csrf.exempt() at
-    # import time is honoured here.
-    view = app.view_functions.get(request.endpoint)
-    if view is not None:
-        dest = f"{view.__module__}.{view.__name__}"
-        if dest in csrf._exempt_views:
-            return
-
-    # If a valid header API token is presented, this request is from a
-    # programmatic client and CSRF does not apply. The token is validated
-    # against the DB by load_user_from_token_headers_only().
-    from src.utils.token_auth import load_user_from_token_headers_only
-    if load_user_from_token_headers_only() is not None:
-        return
-
-    # Otherwise, fall through to the standard CSRF check. If validation
-    # fails, csrf.protect() raises a CSRFError which Flask-WTF's error
-    # handler turns into a 400 response.
-    csrf.protect()
-
-
-@app.before_request
-def enforce_token_scopes():
-    """Scoped API tokens (mailr spec G1), checked before any view runs.
-
-    Sessions and full tokens (scopes NULL, every token made before scopes) pass
-    unchanged. A scoped token must come from a header, may only reach routes
-    marked with require_scope, and must hold every scope the route needs.
-    A refused request therefore has no side effect and fires no webhook.
-    """
-    if not request.endpoint or request.endpoint == 'static':
-        return
-    if session.get('_user_id'):
-        return  # a browser session takes precedence over a token, as in Flask-Login
-    from src.utils.token_auth import resolve_request_token, scope_error_response
-    api_token, via_query = resolve_request_token()
-    if api_token is None or api_token.scope_set is None:
-        return
-    if via_query:
-        resp = jsonify({'error': translate('server.apiError.scoped_token_header_only'),
-                        'code': 'invalid_token'})
-        resp.status_code = 401
-        return resp
-    view = app.view_functions.get(request.endpoint)
-    required = getattr(view, '_required_scopes', None)
-    if required is None:
-        return scope_error_response(None, api_token)
-    missing = required - api_token.scope_set
-    if missing:
-        return scope_error_response(missing, api_token)
-
+# Run CSRF after the clinic guard and session checks.
+csrf = CSRFProtect(app)
 
 
 def _csrf_rejection_message(reason):
@@ -755,15 +572,12 @@ def _csrf_rejection_message(reason):
 
 
 def _same_origin_request():
-    """True when the Origin header, or the Referer when there is no Origin,
-    names this host. Browsers send Origin on every cross-site POST."""
-    origin = request.headers.get('Origin')
-    if origin and origin != 'null':
-        return urlparse(origin).netloc == request.host
-    if origin == 'null':
+    """Compare the browser's Origin, falling back to Referer when it is absent."""
+    try:
+        source = urlparse(request.headers.get('Origin', request.referrer or ''))
+    except ValueError:
         return False
-    referrer = request.referrer
-    return bool(referrer) and urlparse(referrer).netloc == request.host
+    return source.scheme == request.scheme and source.netloc == request.host
 
 
 @app.errorhandler(CSRFError)
@@ -776,7 +590,6 @@ def handle_csrf_error(error):
     logs nothing. Browser form posts still get the HTML page.
     """
     reason = error.description or ''
-    retryable, message = _csrf_rejection_message(reason.lower())
     app.logger.warning(
         'CSRF validation failed for %s %s: %s (Referer host: %s, request host: %s, scheme: %s)',
         request.method, request.path, reason,
@@ -786,19 +599,19 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    if is_form_navigation:
-        same_origin = _same_origin_request()
-        # Sign out from a page whose token has expired. Only a request from
-        # Speakr's own pages is accepted, so a cross-site form still cannot
-        # sign anyone out.
-        if request.endpoint == 'auth.logout' and same_origin:
-            from flask_login import logout_user
-            from src.api.auth import signed_out_redirect
-            logout_user()
-            return signed_out_redirect()
+    clinic_mode = _clinic_mode_enabled()
+    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if is_form_navigation and request.endpoint == 'auth.logout' and _same_origin_request():
+        from src.api.auth import logout_session
+        return logout_session()
+    if clinic_mode and html_error:
+        g.clinic_csrf_error = True
+        return error
+    retryable, message = _csrf_rejection_message(reason.lower())
+    if not clinic_mode and is_form_navigation:
         # Any other form with an expired or missing token: back to the page
         # it was sent from, with a message, in place of a bare 400 page.
-        if retryable and same_origin and request.referrer:
+        if retryable and _same_origin_request() and request.referrer:
             flash(translate('server.flash.pageExpired'), 'warning')
             return redirect(request.referrer)
         return error
@@ -895,25 +708,6 @@ def inject_ui_themes():
 
 
 @app.context_processor
-def inject_assistant_name():
-    """The assistant's name (src/utils/assistant_name.py) for the templates,
-    and for scripts through includes/i18n_bootstrap.html
-    (window.speakrAssistantName). The default for a visitor."""
-    from flask import has_request_context
-    from flask_login import current_user
-    from src.utils.assistant_name import assistant_name_of, assistant_initial
-    user = current_user if has_request_context() and current_user.is_authenticated else None
-    name = assistant_name_of(user)
-    return {'assistant_name': name, 'assistant_initial': assistant_initial(name)}
-
-
-@app.context_processor
-def inject_inquire_mode_flag():
-    """The shared header shows the Inquire button on every page."""
-    return {'inquire_mode_enabled': ENABLE_INQUIRE_MODE}
-
-
-@app.context_processor
 def inject_help_center_link():
     """Optional custom help link in the user menu (#371).
 
@@ -934,21 +728,14 @@ def inject_output_languages():
 
 @app.context_processor
 def inject_group_admin_status():
-    """Inject is_group_admin flag and the admin-group list into all templates.
+    """Inject clinic team navigation and the organizer's admin-group list.
 
     user_admin_groups feeds the shared tag/folder modals (group assignment
     dropdown), which render on the account page AND the main app now that
     tags/folders can be created inline from the upload dialog.
     """
-    from flask_login import current_user
-    from src.models.organization import GroupMembership
-
     user_admin_groups = []
-    can_create_groups = False
     if current_user.is_authenticated:
-        # Users who may create groups reach the group management page (#576)
-        from src.api.groups import can_create_groups as _can_create_groups
-        can_create_groups = _can_create_groups(current_user)
         memberships = GroupMembership.query.filter_by(
             user_id=current_user.id,
             role='admin'
@@ -959,9 +746,8 @@ def inject_group_admin_status():
         ]
 
     return {
-        'is_group_admin': bool(user_admin_groups),
+        'can_manage_clinic_team': can_manage_clinic_team(current_user),
         'user_admin_groups': user_admin_groups,
-        'can_create_groups': can_create_groups,
     }
 
 # A temporary web worker shares the initialized deployment's upload directory.
@@ -989,44 +775,18 @@ def load_user(user_id):
     return user
 
 
-@login_manager.request_loader
-def load_user_from_request(request):
-    """
-    Load user from API token in the request.
-
-    This enables token-based authentication for API access
-    (e.g., from curl, n8n, Zapier, etc.).
-    """
-    from src.utils.token_auth import load_user_from_token
-    return load_user_from_token()
-
-
 @login_manager.unauthorized_handler
 def handle_unauthorized():
-    """API requests get a JSON 401; browser page loads keep the login redirect.
-
-    Flask-Login's default is a 302 to /login for everything. Nearly every
-    HTTP client follows redirects and treats the resulting 200 text/html
-    login page as success, so integrations with a missing/invalid/expired
-    token "pass" their connection checks and fail later with confusing
-    JSON parse errors — or worse, report an upload as successful after the
-    redirect silently dropped the multipart body (issue #333).
-
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
-    """
-    presented_token = bool(
-        request.headers.get('Authorization', '').startswith('Bearer ')
-        or request.headers.get('X-API-Token')
-        or request.headers.get('API-Token')
-        or request.args.get('token')
+    """Answer API requests with JSON and redirect browser navigation to login."""
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
     )
-    if request.path.startswith('/api/') or presented_token:
-        response = jsonify(api_error('authentication_required'))
-        response.status_code = 401
-        response.headers['WWW-Authenticate'] = 'Bearer'
-        return response
+    if request.path.startswith('/api/') or asks_for_json:
+        return jsonify(api_error('authentication_required')), 401
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
@@ -1037,27 +797,21 @@ def handle_unauthorized():
     return redirect(_login_url(url_for(login_manager.login_view), request.url))
 
 
-# --- Embedding and Chunking Utilities ---
 
 from src.api.auth import auth_bp, init_auth_extensions
-from src.api.tokens import tokens_bp, init_tokens_helpers
 from src.api.recordings import recordings_bp, init_recordings_helpers
 from src.api.tags import tags_bp, init_tags_helpers
 from src.api.folders import folders_bp, init_folders_helpers
-from src.api.groups import groups_bp, init_groups_helpers
-from src.api.admin import admin_bp, init_admin_helpers
+from src.api.admin import admin_bp, can_manage_clinic_team, init_admin_helpers
 from src.api.speakers import speakers_bp, init_speakers_helpers
-from src.api.inquire import inquire_bp, init_inquire_helpers
 from src.api.templates import templates_bp, init_templates_helpers
 from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
-from src.api.webhooks import webhooks_bp
 
 # Database initialization (extracted to src/init_db.py)
 from src.init_db import initialize_database
@@ -1077,39 +831,31 @@ client, chunking_service, version = initialize_config(app)
 
 # Initialize blueprint helpers (inject extensions and utility functions)
 init_auth_extensions(bcrypt, csrf, limiter)
-init_tokens_helpers(bcrypt, csrf, limiter)
 from src.services import audit as _audit_log
 _audit_log.init_access_check(has_recording_access)
 init_recordings_helpers(has_recording_access=has_recording_access, get_user_recording_status=get_user_recording_status, set_user_recording_status=set_user_recording_status, enrich_recording_dict_with_user_status=enrich_recording_dict_with_user_status, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
 init_tags_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_folders_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
-init_groups_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_admin_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_speakers_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
-init_inquire_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_templates_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_system_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
 init_api_v1_helpers(has_recording_access=has_recording_access, get_user_recording_status=get_user_recording_status, set_user_recording_status=set_user_recording_status, enrich_recording_dict_with_user_status=enrich_recording_dict_with_user_status, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
 
 # Register blueprints
 app.register_blueprint(auth_bp)
-app.register_blueprint(tokens_bp)
 app.register_blueprint(recordings_bp)
 app.register_blueprint(tags_bp)
 app.register_blueprint(folders_bp)
-app.register_blueprint(groups_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(speakers_bp)
-app.register_blueprint(inquire_bp)
 app.register_blueprint(templates_bp)
 app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
-csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
 
 # Recording sessions (#287 c/d): the streaming client POSTs binary chunk
 # bodies via fetch with the session cookie. CSRF tokens are easy to attach
@@ -1117,12 +863,6 @@ csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (
 # chunk request is a fetch call from our own SPA, which already carries
 # the token, so no exemption is needed here.
 app.register_blueprint(recording_sessions_bp)
-
-# Webhooks (#275): under /api/v1, CSRF-exempt so API-token clients can
-# manage their endpoints programmatically. SPA callers still attach the
-# X-CSRFToken header for cookie-auth requests.
-app.register_blueprint(webhooks_bp)
-csrf.exempt(webhooks_bp)
 
 
 def register_clinic_resources(flask_app):
@@ -1277,7 +1017,7 @@ def register_clinic_worklist(flask_app):
             raise CommandProblem('REVISION_CONFLICT') from error
         except ChangeError as error:
             db.session.rollback()
-            code = str(error)
+            code = error.code
             raise CommandProblem('POLICY_DENIED' if code == 'forbidden'
                                  else 'REVISION_CONFLICT' if code == 'stale_version' or code.startswith('lease_')
                                  else 'INVALID_PAYLOAD') from error
@@ -1324,7 +1064,8 @@ def register_clinic_worklist(flask_app):
     flask_app.register_blueprint(routes_dictation_detail.create_blueprint(
         authorize=lambda user, action, dictation: may(user.id, action, dictation),
         dictation_snapshot=worklist_entries.dictation_snapshot,
-        acceptance_policy=lambda row: ledger.current(SCOPE_DICTATION, row.id)))
+        acceptance_policy=lambda row: ledger.current(SCOPE_DICTATION, row.id),
+        include_delete_request=True))
     flask_app.register_blueprint(routes_templates.blueprint)
     flask_app.register_blueprint(routes_categories.blueprint)
     flask_app.register_blueprint(routes_regex.RegexApi(
@@ -1377,28 +1118,19 @@ def register_clinic_identity(flask_app):
 
     Called at startup only in clinic mode, right after register_clinic_resources. None of
     these modules registers a parity command, so the stored ParityDispatch is only checked
-    to be present (one dispatcher, mounted once). Identity providers stay disabled (default
-    EntraConfig, IWA off): their routes answer the inert 422 and the exchange never runs.
+    to be present (one dispatcher, mounted once). Prepared sign-in providers are not mounted.
     Directory comparison is disabled unless an approved provider is configured.
     The last selection persists in a clinic user-preset row per user. Workstation
     preferences, central locks and workflow presets use the shared clinic database.
     """
     from src.clinic import directory_provider
-    from src.clinic import (app_wiring, entra, pool_policy, routes_admin_dictations, routes_directory, routes_grants,
-                            routes_identity_providers, routes_pool_admin, routes_pools, routes_preferences)
+    from src.clinic import (app_wiring, pool_policy, routes_admin_dictations, routes_directory, routes_grants,
+                            routes_pool_admin, routes_pools, routes_preferences)
     from src.clinic.last_selection import Allowed, PresetUserPreferences, SelectionStore
     from src.clinic.routes_metadata_fields import create_metadata_fields_blueprint
     from src.clinic.workstation_preferences import WorkstationPreferences
 
     assert 'clinic_parity_dispatch' in flask_app.extensions, 'register_clinic_resources must run first'
-
-    def disabled_exchange(_pending, _code):
-        raise entra.EntraDisabled()
-
-    def author_pool_for(user_id):
-        # One author pool per user is the clinic rule; a user in none has no author recipient default.
-        # The model has no active-pool flag: first pool by name, then id (app_wiring.choose_author_pool).
-        return app_wiring.choose_author_pool(user_id)
 
     def allowed_for(user_id):
         # Current roles only: author = member of an author pool; typist = member of a staff pool linked
@@ -1418,8 +1150,6 @@ def register_clinic_identity(flask_app):
         return Allowed(roles=roles, author_ids=author_ids, pool_ids=frozenset(author_pools | linked),
                        own_author_id=user_id if author_pools else None)
 
-    flask_app.register_blueprint(
-        routes_identity_providers.IdentityProvidersApi(entra.EntraConfig(), disabled_exchange).blueprint)
     flask_app.extensions[directory_provider.PROVIDER_EXTENSION] = directory_provider.select_provider(
         os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"))
     flask_app.register_blueprint(routes_directory.blueprint)
@@ -1431,7 +1161,7 @@ def register_clinic_identity(flask_app):
     flask_app.register_blueprint(routes_grants.GrantsApi().blueprint)
     flask_app.register_blueprint(create_metadata_fields_blueprint())
     flask_app.register_blueprint(routes_preferences.PreferenceRoutes(
-        allowed_for=allowed_for, author_pool_for=author_pool_for,
+        allowed_for=allowed_for, author_pool_for=app_wiring.choose_author_pool,
         selections=SelectionStore(preferences=PresetUserPreferences()), workstations=WorkstationPreferences()).blueprint)
 
 
@@ -1443,7 +1173,7 @@ def register_clinic_audio(flask_app):
     Called at startup only in clinic mode, after register_clinic_worklist, and reuses the one
     ParityDispatch (start/stop live session are registered on it). Object decisions go through
     pool_policy.decide; an active site admin may open audio of any user (W12, audited by the
-    audio handler). TTS without a local engine or declared capability answers CAPABILITY_UNAVAILABLE.
+    audio handler). TTS without a verified local capability answers CAPABILITY_UNAVAILABLE.
     Derived rendering reads the stored originals (app_wiring.make_source_loader); the protection store is
     durable (clinic_dictation_protection). The mounted sdict export uses that same current
     revision. A source that cannot be read stays empty and is never replaced by synthetic audio.
@@ -1451,12 +1181,13 @@ def register_clinic_audio(flask_app):
     from src.clinic import (app_wiring, bundle_store, config, local_tts, policy, pool_policy,
                             revisions, routes_audio, routes_bundle, routes_clipboard, routes_correction,
                             routes_correction_documents, routes_dictation_properties, routes_live,
-                            routes_output, routes_tts, startup)
+                            routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
     from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
+    from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
     from src.clinic.models import ClinicDictation
-    from src.clinic import routes_live_drafts
     from src.clinic.richtext_graphics import GraphicStore
     from src.clinic.routes_richtext_graphics import create_blueprint as create_graphics_blueprint
 
@@ -1464,7 +1195,7 @@ def register_clinic_audio(flask_app):
     run_once = flask_app.extensions['clinic_run_once']
     # Handler action name -> central policy actions that must all be allowed.
     needs = {
-        'play': ('play',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
+        'play': ('play',), 'view': ('view',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
         'correction_read': ('view',), 'correction_edit': ('edit',), 'clipboard': ('export',),
         'audio_export': ('audio_export',),
     }
@@ -1483,15 +1214,21 @@ def register_clinic_audio(flask_app):
         return may(user.id, name, dictation)
 
     originals_root = startup.originals_root(flask_app)
+    graphic_store = GraphicStore(originals_root)
     load_sources = app_wiring.make_source_loader(originals_root)
     protection_store = app_wiring.DurableProtectionStore(
         lambda user_id, dictation_id: may(user_id, 'play', db.session.get(ClinicDictation, dictation_id)),
         lambda user_id, dictation_id: may(user_id, 'edit', db.session.get(ClinicDictation, dictation_id)),
         lambda dictation_id: db.session.get(ClinicDictation, dictation_id) is not None)
 
-    def bundle_load(_actor, dictation_id):
+    def bundle_load(_actor, dictation_id, include_audio):
         dictation = db.session.get(ClinicDictation, dictation_id)
-        return None if dictation is None else bundle_store.load(dictation, originals_root, load_sources)
+        return None if dictation is None else bundle_store.load(
+            dictation, originals_root, load_sources, include_audio=include_audio)
+
+    def bundle_graphic(actor, dictation_id, object_id):
+        _, data = graphic_store.get(dictation_id, object_id, actor_user_id=actor)
+        return data
 
     def bundle_persist(actor, dictation_id, doc, audio, expected):
         return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
@@ -1506,16 +1243,19 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
             document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
     drafts = DraftStore()
-    routes_live.register_live_commands(dispatch, may_edit_live)
+    routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)
     flask_app.register_blueprint(routes_audio.create_blueprint(
         authorize=authorize, run_once=run_once, load_sources=load_sources))
     protection = routes_dictation_properties.DictationPropertyRoutes(protection_store)
@@ -1524,29 +1264,32 @@ def register_clinic_audio(flask_app):
     flask_app.register_blueprint(routes_bundle.create_blueprint(
         bundle_load, lambda actor, dictation_id, action: may(actor, action, db.session.get(ClinicDictation, dictation_id)),
         bundle_persist, lambda scope, digest, operation: bundle_store.run_locked(scope, digest, operation, run_once, may),
-        managed_client))
+        managed_client, bundle_graphic))
     flask_app.register_blueprint(routes_live.create_blueprint(
-        may_edit_live, IngestService(originals_root), drafts=drafts))
+        may_edit_live, IngestService(originals_root), drafts=drafts,
+        stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
+        authorize_view=routes_live.recovery_authorizer(may, 'view'),
+        authorize_play=routes_live.recovery_authorizer(may, 'play')))
     flask_app.register_blueprint(routes_live_drafts.create_blueprint(drafts, may_edit_live))
     flask_app.register_blueprint(routes_correction.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         run_once=run_once, require_if_match=True))
     flask_app.register_blueprint(routes_correction_documents.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation)))
-    flask_app.register_blueprint(create_graphics_blueprint(GraphicStore(originals_root)))
+    flask_app.register_blueprint(create_graphics_blueprint(graphic_store))
     # V8 alignment (v8-86)
     from src.clinic import alignment_job, routes_alignment
     from src.services.job_queue import register_clinic_handler
     flask_app.register_blueprint(routes_alignment.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation), run_once=run_once))
     register_clinic_handler('clinic_alignment', alignment_job.handle)
-    flask_app.register_blueprint(routes_tts.TtsApi(tts_load, lambda: None, None).blueprint)
+    flask_app.register_blueprint(routes_tts.TtsApi.for_local_speaches(
+        tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):
@@ -1562,7 +1305,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1581,11 +1325,16 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
-    flask_app.register_blueprint(routes_recordings.create_blueprint(load_entries))
+    flask_app.register_blueprint(routes_recordings.create_blueprint(
+        lambda actor: load_entries(actor, include_own_private=True)))
     flask_app.register_blueprint(routes_jobs.create_blueprint(run_once=run_once))
     flask_app.register_blueprint(routes_statistics.blueprint)
     flask_app.register_blueprint(routes_training.blueprint)
@@ -1601,15 +1350,16 @@ def register_clinic_operations(flask_app):
 
 # --- v8-75: voice consent and voice enrollment routes ---
 def register_clinic_voice_consent(flask_app):
-    """Mount the own-user voice consent and voice enrollment blueprints.
+    """Mount own-user voice consent, enrollment and the admin voice purge.
 
     Called at startup only in clinic mode. Voice profiles are opt-in: enrollment is refused
     without active consent and again after revocation (enforced in voice_consent).
-    Both modules authenticate the browser session and check CSRF themselves.
+    The blueprints authenticate the browser session and check CSRF themselves.
     """
-    from src.clinic import routes_consent, routes_voice_enrollment
+    from src.clinic import routes_consent, routes_voice_enrollment, routes_voice_purge
     flask_app.register_blueprint(routes_consent.blueprint)
     flask_app.register_blueprint(routes_voice_enrollment.blueprint)
+    flask_app.register_blueprint(routes_voice_purge.blueprint)
 # --- end v8-75 ---
 
 
@@ -1626,20 +1376,12 @@ if _clinic_mode_enabled():
     register_clinic_voice_consent(app)  # v8-75
     # --- v8-152: managed offline capability ---
     from src.clinic import routes_offline
+    app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)
@@ -1669,15 +1411,6 @@ def add_no_crawl_headers(response):
     This provides defense-in-depth alongside robots.txt and meta tags.
     """
     response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive, nosnippet, noimageindex'
-    return response
-
-
-@app.after_request
-def add_query_token_deprecation_header(response):
-    """Mark responses to requests that sent an API token as ?token= (#500)."""
-    from src.utils.token_auth import query_token_used
-    if query_token_used():
-        response.headers['Deprecation'] = 'true'
     return response
 
 
@@ -1723,6 +1456,10 @@ def service_worker():
     response = send_file(os.path.join(app.static_folder, 'sw.js'), mimetype='text/javascript', max_age=0)
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+if _clinic_mode_enabled():
+    _clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):
