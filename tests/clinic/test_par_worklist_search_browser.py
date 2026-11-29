@@ -75,7 +75,7 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         page.goto(f'{base}/proof?user=7&theme={theme}')
                         expect(page.locator('[data-row]')).to_have_count(2)
                         expect(page.locator('[data-search-field]')).to_have_count(0)
-                        search = page.get_by_role('searchbox', name='Metadatensuche')
+                        search = page.get_by_role('searchbox', name='Suchen nach Name, Team oder Fallnummer', exact=True)
                         search.fill('Suchwort')
                         search.press('Enter')
                         rows = page.locator('[data-row]')
@@ -89,8 +89,13 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         mark = rows.locator('mark').first
                         assert mark.evaluate('(e) => getComputedStyle(e).backgroundColor') != 'rgba(0, 0, 0, 0)'
-                        page.screenshot(path=str(ARTIFACTS / f'search-{width}x{height}-{theme}-rows.png'),
-                                        full_page=True, animations='disabled')
+                        stem = f'search-{width}x{height}-{theme}'
+                        if width == 390:
+                            rows.evaluate("element => element.scrollIntoView({block: 'center'})")
+                            expect(rows).to_be_in_viewport()
+                        page.screenshot(path=ARTIFACTS / f'{stem}-rows.png', animations='disabled')
+                        (ARTIFACTS / f'{stem}-rows.html').write_text(
+                            page.content().replace('href="/static/', 'href="../../static/'), encoding='utf-8')
                         if width == 1440 and theme == 'light':
                             search.fill('Nord')
                             search.press('Enter')
@@ -120,8 +125,13 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         expect(page.locator('[data-row], mark')).to_have_count(0)
                         assert 'Synthetischer Suchwort Befund' not in page.content()
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                        page.screenshot(path=str(ARTIFACTS / f'search-{width}x{height}-{theme}-empty.png'),
-                                        full_page=True, animations='disabled')
+                        if width == 390:
+                            empty = page.get_by_test_id('empty-state')
+                            empty.evaluate("element => element.scrollIntoView({block: 'center'})")
+                            expect(empty).to_be_in_viewport()
+                        page.screenshot(path=ARTIFACTS / f'{stem}-empty.png', animations='disabled')
+                        (ARTIFACTS / f'{stem}-empty.html').write_text(
+                            page.content().replace('href="/static/', 'href="../../static/'), encoding='utf-8')
                         assert not errors, errors
                         context.close()
             finally:

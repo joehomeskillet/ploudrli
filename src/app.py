@@ -20,8 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import (Flask, Response, flash, g, jsonify, make_response, redirect, render_template,
-                   request, send_file, session, url_for)
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -1046,17 +1045,10 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    Use the same request negotiation as the clinic error pages, including
+    API token headers and clients that explicitly ask for JSON.
     """
-    presented_token = bool(
-        request.headers.get('Authorization', '').startswith('Bearer ')
-        or request.headers.get('X-API-Token')
-        or request.headers.get('API-Token')
-        or request.args.get('token')
-    )
-    if request.path.startswith('/api/') or presented_token:
+    if _clinic_errors.wants_json():
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
