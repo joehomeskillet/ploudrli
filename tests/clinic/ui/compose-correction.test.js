@@ -422,7 +422,7 @@ describe('compose-correction contract', () => {
     it('keeps the fixed finish command in the focused section alongside personal shortcuts', () => {
         const ref = (value) => ({ value });
         const vue = { ref, shallowRef: ref, reactive: (value) => value, computed: (fn) => ({ get value() { return fn(); } }) };
-        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue });
+        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue, active: true });
         const finish = vi.fn();
         view.finishOptions.value = { onKeydown: finish };
         const hasFocus = vi.fn(() => false);

@@ -114,6 +114,7 @@ def _check_view_only_correction(browser, app_base):
         assert response.ok
         [item] = response.json()['items']
         assert item['dictation_id'] == dictation
+        assert item.get('viewer_can_correct') is not True
         row = page.locator(f'[data-id="{item["dictation_id"]}"]')
         expect(row).to_be_visible()
         card = page.locator('.cl-reference-row').filter(has=row)

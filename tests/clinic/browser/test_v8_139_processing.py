@@ -84,7 +84,7 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
         support._wait_loading_overlay_gone(page)
         view = page.get_by_test_id('clinic-recordings-view')
         view.get_by_test_id('open-link').filter(has_text='Synthetic processing').click()
-        page.get_by_role('button', name='Verarbeitung', exact=True).click()
+        page.get_by_test_id('clinic-dictation-link-jobs').click()
         jobs = page.get_by_test_id('clinic-jobs-view')
         close = page.get_by_test_id('session-review-close')
         expect(jobs.or_(close)).to_be_visible()
