@@ -33,7 +33,7 @@ import { useCorrectionPlayerPosition } from './correction-player-position.js';
 import { formatDictationReference, STATUS_LABELS } from './worklist-ui.js';
 import { isPrivateRecordingType } from './recordings-ui.js';
 import { createClinicApiClient } from './api-client.js';
-import { SessionTransportNotice } from './compose-settings.js';
+import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { CorrectionAudioPanel, DictationSummary, createCorrectionToolbar, useCorrectionEditor, vTip, createRepeatTranscription, REPEAT_TEXT, insertDocumentChoiceRun } from './correction-editor-ui.js';
 import { LABELS as ALIGN_LABELS, createPlaybackHighlighter, useCorrectionAlignment } from './correction-alignment-ui.js';
@@ -126,7 +126,7 @@ export const TEXT = Object.freeze({
     playerSubline: 'Aufnahme anhören. Der Text bleibt sichtbar und wird hier nicht umgeschrieben.',
     subline: 'Diktat prüfen, Text korrigieren und mit der Aufnahme abgleichen.',
     toWorklist: 'Zur Arbeitsliste',
-    workspace: 'Editorarbeitsbereich',
+    workspace: 'Schreibplatz',
     dictatedBy: 'Diktiert von',
     pool: 'Schreibdienst',
     editing: 'Bearbeitung',
@@ -695,7 +695,7 @@ export function createCorrectionViewController(options) {
             const pendingAsr = axes?.processing === 'RUNNING' || (axes?.processing === 'PENDING'
                 && (data?.use_speech_recognition === true || ['sitzung', 'patientengespraech'].includes(data?.recording_type)));
             asrWait.value = data?.asr_wait_message ? data : isAuthor && pendingAsr
-                ? { asr_wait_message: 'Text wird erstellt …' } : null;
+                ? { asr_wait_message: 'Text wird erstellt …', status_axes: axes } : null;
             if (wasWaiting && !asrWait.value && ready.value && active && !editor.dirty.value) {
                 if (opts.openMode === 'correction') {
                     const lease = await client.request(dictationPath + '/leases');
@@ -2279,7 +2279,6 @@ export const CorrectionBody = {
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             onSectionKeydown, player, audioMarkers, markerMessage, undoKeys, redoKeys, KEY_BINDING_SCOPE,
             ...entryModal, entryListName: 'Eigene Liste', entryCanWrite: canAddPhrase, addSelectedPhrase, canAddPhrase,
-            SessionTransportNotice,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
             blocks, blocksBusy, blocksError, loadBlocks, pickBlock,
             repeatState: c.repeat.state, REPEAT_TEXT,
@@ -2325,7 +2324,6 @@ export const CorrectionBody = {
       </slot>
     </div>
   </div>
-  <component :is="SessionTransportNotice" :client="c.client" :vue="vue" />
   <clinic-report-send v-if="(ownReportDraft || reportSubmitted) && openMode !== 'player' && !openAudioEdits"
                       ref="reportSend" :client="c.client" :current-user="currentUser" :dictation-id="dictationId"
                       :active="active" :editor-busy="dirty || saveState === 'saving' || !!fileAction || reloadBusy || sessionReviewOpen"
@@ -2390,6 +2388,8 @@ export const CorrectionBody = {
 
     <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
       <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
+      <p v-if="!asrSkipStatus && ['PENDING', 'RUNNING'].includes(asrWait?.status_axes?.processing)"
+         class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"
               class="button" :class="{ primary: !ownReportDraft }" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
               @click="startManualWriting">Manuell schreiben</button>
