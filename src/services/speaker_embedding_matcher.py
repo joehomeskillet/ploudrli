@@ -89,65 +89,13 @@ def find_matching_speakers(target_embedding, user_id, threshold=0.70, space_id=N
 
 
 def update_speaker_embedding(speaker, new_embedding, recording_id):
+    """Kept for callers of the original API: writes nothing.
+
+    No voice embedding is stored from a recording; the only voice profile
+    path is the user's own consented enrolment (voice_consent.enrol).
+    Returns None.
     """
-    Update a speaker's average embedding and history with a new sample.
-
-    Uses weighted moving average to update the profile:
-    - New embeddings get 30% weight
-    - Existing average gets 70% weight
-
-    Args:
-        speaker: Speaker model instance
-        new_embedding: New voice embedding (256-dim array/list)
-        recording_id: ID of the recording this embedding came from
-
-    Returns:
-        float: Similarity between new embedding and previous average (None if first)
-    """
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        return None  # clinic mode: no voice embedding is written
-    new_emb_array = np.array(new_embedding, dtype=np.float32)
-    similarity_to_avg = None
-
-    if speaker.average_embedding is None:
-        # First embedding for this speaker
-        speaker.average_embedding = serialize_embedding(new_emb_array)
-        speaker.embedding_count = 1
-        speaker.embeddings_history = [{
-            'recording_id': recording_id,
-            'timestamp': datetime.utcnow().isoformat(),
-            'similarity': 100.0  # Perfect match to itself
-        }]
-    else:
-        # Update existing average
-        current_avg = deserialize_embedding(speaker.average_embedding)
-        similarity_to_avg = calculate_similarity(new_emb_array, current_avg)
-
-        # Weighted average: 30% new, 70% existing
-        # This prevents sudden shifts while still adapting to voice changes
-        weight = 0.3
-        updated_avg = (1 - weight) * current_avg + weight * new_emb_array
-
-        speaker.average_embedding = serialize_embedding(updated_avg)
-        speaker.embedding_count += 1
-
-        # Add to history (keep last 10 entries)
-        history = speaker.embeddings_history or []
-        history.append({
-            'recording_id': recording_id,
-            'timestamp': datetime.utcnow().isoformat(),
-            'similarity': round(similarity_to_avg * 100, 1)
-        })
-        speaker.embeddings_history = history[-10:]  # Keep most recent 10
-
-    # Recalculate confidence score
-    speaker.confidence_score = calculate_confidence(speaker)
-
-    # Commit changes
-    db.session.commit()
-
-    return similarity_to_avg
+    return None
 
 
 def calculate_confidence(speaker):
@@ -303,11 +251,9 @@ def apply_speaker_names_to_transcription(recording, speaker_map):
     from src.utils.speaker_labels import is_real_speaker_name
     speaker_map = {label: name for label, name in (speaker_map or {}).items() if is_real_speaker_name(name)}
 
-    # Clinic mode: only users with active own voice consent are named; every
-    # other label (patients, third parties) stays the neutral diarization label.
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        speaker_map = {label: name for label, name in speaker_map.items() if _name_has_active_consent(name)}
+    # Only users with active own voice consent are named; every other label
+    # (patients, third parties) stays the neutral diarization label.
+    speaker_map = {label: name for label, name in speaker_map.items() if _name_has_active_consent(name)}
 
     if not speaker_map or not recording.transcription:
         logger.warning(f"Auto-label: No speaker_map or transcription (map={bool(speaker_map)}, trans={bool(recording.transcription)})")

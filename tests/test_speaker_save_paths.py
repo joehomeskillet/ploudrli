@@ -96,7 +96,7 @@ def test_two_labels_with_one_name_merge_into_one_speaker(ctx):
 
 
 @pytest.mark.parametrize("route", ["update_speakers", "update_transcript"])
-def test_both_routes_update_voice_profiles_and_snippets(ctx, route):
+def test_both_routes_store_no_voice_and_refresh_snippets(ctx, route):
     from src.models import SpeakerVoiceSample
     user = _user()
     rec = _recording(user, SEGMENTS, embeddings={"SPEAKER_00": EMB, "SPEAKER_01": EMB})
@@ -114,9 +114,9 @@ def test_both_routes_update_voice_profiles_and_snippets(ctx, route):
 
     assert r.status_code == 200
     ana = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
-    samples = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()
-    assert [(s.speaker_id, s.label, s.source) for s in samples] == [(ana.id, "SPEAKER_00", "confirmed")]
-    assert ana.average_embedding is not None and ana.embedding_count == 1
+    # SA-25: a save stores no voice sample and no embedding.
+    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
+    assert ana.average_embedding is None and not ana.embedding_count
     snip.assert_called_once()
     assert snip.call_args.args[1] == {"SPEAKER_00": {"name": "Ana"}}
     saved = json.loads(db.session.get(Recording, rec.id).transcription)

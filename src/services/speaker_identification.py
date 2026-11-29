@@ -7,7 +7,6 @@ used by both the web UI (recordings.py) and REST API (api_v1.py).
 
 import os
 import re
-import json
 from flask import current_app
 
 # System message for the contextual path, used when prefix caching is off.
@@ -340,12 +339,7 @@ def identify_author_suggestions(wav_path, speech_seconds, actor_user_id):
     space). Returns a JSON-ready suggestion with scores and
     ``requires_confirmation`` True; it never assigns an author, never returns
     embedding data and never raises, so a failure cannot block import.
-    Outside clinic mode the upstream behaviour is unchanged: None.
     """
-    from src.clinic.config import clinic_mode_enabled
-    if not clinic_mode_enabled():
-        return None
-
     seconds = speech_seconds if isinstance(speech_seconds, (int, float)) and not isinstance(speech_seconds, bool) else 0.0
     if not isinstance(actor_user_id, int) or isinstance(actor_user_id, bool) or actor_user_id <= 0:
         return _no_suggestion("unauthorized", seconds)
@@ -362,85 +356,11 @@ def identify_author_suggestions(wav_path, speech_seconds, actor_user_id):
 
 
 def apply_contextual_auto_labels(recording, user):
-    """Opt-in contextual speaker labelling for recordings without embeddings.
+    """Contextual (LLM) speaker labelling is off: it could name patients.
 
-    Called from the transcription pipeline only when the recording has no voice
-    embeddings (so the embedding matcher cannot run) and the user has enabled
-    auto speaker labelling. Asks the LLM to map the diarized speaker labels to
-    the user's saved speaker profiles, constrained to those exact names, applies
-    the accepted matches to the transcription, and creates representative
-    snippets for the matched speakers. Returns the applied {SPEAKER_XX: name}
-    map (empty dict when nothing was applied). Never raises: any failure is
-    logged and swallowed so it cannot fail the transcription.
+    Kept for the transcription pipeline, which calls it for recordings
+    without voice embeddings. Always returns an empty map and never raises.
     """
-    if not user.auto_speaker_labelling or not recording.transcription:
-        return {}
+    return {}
 
-    # Clinic mode: contextual (LLM) naming is off; it could name patients.
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        return {}
 
-    from src.models import Speaker
-    from src.services.speaker_embedding_matcher import apply_speaker_names_to_transcription
-    from src.services.speaker_snippets import create_speaker_snippets
-
-    from src.utils.speaker_labels import is_real_speaker_name
-    candidates = [
-        speaker.name
-        for speaker in Speaker.query.filter_by(user_id=user.id).order_by(Speaker.name.asc()).all()
-        if is_real_speaker_name(speaker.name)
-    ]
-    if not candidates:
-        current_app.logger.info(
-            "[Auto-Identify] User %s has no saved speaker profiles; skipping contextual labelling",
-            user.id,
-        )
-        return {}
-
-    try:
-        transcription_data = json.loads(recording.transcription)
-    except (json.JSONDecodeError, TypeError):
-        current_app.logger.warning(
-            "[Auto-Identify] Recording %s transcription is not parseable JSON; skipping", recording.id
-        )
-        return {}
-    if not isinstance(transcription_data, list):
-        return {}
-
-    try:
-        speaker_map = identify_speakers_from_transcript(
-            transcription_data, user.id, candidate_names=candidates
-        )
-    except Exception as error:
-        from src.utils.error_text import log_failure
-        log_failure(current_app.logger, 'warning',
-                    f"[Auto-Identify] Contextual identification failed for recording {recording.id}", error)
-        return {}
-
-    speaker_map = {label: name for label, name in speaker_map.items() if name}
-    if not speaker_map:
-        current_app.logger.info(
-            "[Auto-Identify] No saved speaker matched recording %s contextually", recording.id
-        )
-        return {}
-
-    if not apply_speaker_names_to_transcription(recording, speaker_map):
-        return {}
-
-    try:
-        snippet_map = {label: {"name": name, "isMe": False} for label, name in speaker_map.items()}
-        create_speaker_snippets(recording.id, snippet_map)
-    except Exception as error:
-        # Snippets are a convenience; a failure here must not undo the labelling.
-        current_app.logger.warning(
-            "[Auto-Identify] Could not create snippets for recording %s: %s", recording.id, error
-        )
-
-    current_app.logger.info(
-        "[Auto-Identify] Applied %s contextual speaker matches to recording %s", len(speaker_map), recording.id
-    )
-    current_app.logger.debug(
-        "[Auto-Identify] Contextual speaker matches of recording %s: %s", recording.id, speaker_map
-    )
-    return speaker_map

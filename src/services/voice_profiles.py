@@ -136,12 +136,6 @@ def _disabled():
     return os.environ.get('DISABLE_VOICE_EMBEDDING_CHECK', 'false').lower() == 'true'
 
 
-def _clinic_mode():
-    """In clinic mode no upstream voice profile is written; see enrol_own_voice."""
-    from src.clinic.config import clinic_mode_enabled
-    return clinic_mode_enabled()
-
-
 def _setting_int(key):
     from src.models import SystemSetting
     value = SystemSetting.get_setting(key, None)
@@ -315,31 +309,19 @@ def score_against(vector, variants, total_samples):
 
 
 def _materialize_legacy(speaker):
-    """Write a speaker's pre-sample average out as a real sample, once."""
-    from src.models import SpeakerVoiceSample
-    if _clinic_mode() or SpeakerVoiceSample.query.filter_by(speaker_id=speaker.id).count():
-        return
-    legacy = _legacy_sample(speaker)
-    if legacy is None:
-        return
-    db.session.add(SpeakerVoiceSample(
-        user_id=speaker.user_id, speaker_id=speaker.id, recording_id=None, label=None,
-        embedding=to_bytes(legacy.vector), dimension=int(legacy.vector.shape[0]),
-        space_id=None, speech_seconds=None, source='legacy', weight=legacy.weight,
-        created_at=speaker.created_at or datetime.utcnow()))
-    db.session.flush()
+    """Kept for the merge path: no upstream voice sample is written, so a
+    speaker's pre-sample average never becomes a sample."""
+    return None
 
 
 def record_sample(speaker, recording, label, vector, speech_seconds=None, source='confirmed'):
-    """Assign one (recording, label) voice to a person.
+    """Assign one (recording, label) voice to a person: never stored.
 
-    Replaces whatever sample that (recording, label) had, so re-saving or
-    correcting a name never double-counts. Returns 'stored', 'rejected'
-    (outlier) or 'invalid'. Does not commit.
-
-    In clinic mode nothing is stored: returns 'blocked' and drops the stale
-    sample that (recording, label) had, so no profile is rebuilt after a purge
-    or a consent withdrawal.
+    No upstream voice sample is kept (the only voice profile path is
+    enrol_own_voice, with the user's own consent). Returns 'invalid' for an
+    unusable vector or a diarization label, else 'blocked', and drops the
+    stale sample that (recording, label) had, so no profile is rebuilt after
+    a purge or a consent withdrawal. Does not commit.
     """
     from src.models import SpeakerVoiceSample
     from src.utils.speaker_labels import is_generic_speaker_label
@@ -347,58 +329,12 @@ def record_sample(speaker, recording, label, vector, speech_seconds=None, source
     # A diarization label is not a person: it never gets a voice sample.
     if vec is None or is_generic_speaker_label(speaker.name):
         return 'invalid'
-    space = recording.speaker_embeddings_space_id
     existing = SpeakerVoiceSample.query.filter_by(
         user_id=speaker.user_id, recording_id=recording.id, label=label).first()
-    if _clinic_mode():
-        if existing is not None:
-            db.session.delete(existing)
-            db.session.flush()
-        return 'blocked'
-
-    _materialize_legacy(speaker)
-    others = [s for s in samples_for(speaker, space)
-              if not (existing is not None and s.row is not None and s.row.id == existing.id)]
-    if len(others) >= OUTLIER_MIN_SAMPLES:
-        best = max((float(np.dot(vec, s.vector)) for s in others if s.vector.shape == vec.shape), default=None)
-        if best is not None and best < OUTLIER_SIMILARITY:
-            logger.warning(
-                "Voice of %s in recording %s is unlike every sample of speaker %s (best similarity %.2f); "
-                "not adding it to the profile. The name may be wrong.",
-                label, recording.id, speaker.id, best)
-            if existing is not None:
-                db.session.delete(existing)
-            return 'rejected'
-
-    weight = AUTO_SAMPLE_WEIGHT if source == 'auto' else 1.0
-    if existing is None:
-        existing = SpeakerVoiceSample(user_id=speaker.user_id, recording_id=recording.id, label=label)
-        db.session.add(existing)
-    existing.speaker_id = speaker.id
-    existing.embedding = to_bytes(vec)
-    existing.dimension = int(vec.shape[0])
-    existing.space_id = space
-    existing.speech_seconds = speech_seconds
-    existing.source = source
-    existing.weight = weight
-    existing.updated_at = datetime.utcnow()
-    db.session.flush()
-    _trim(speaker, space)
-    _calibration_cache.clear()
-    return 'stored'
-
-
-def _trim(speaker, space):
-    from src.models import SpeakerVoiceSample
-    target = effective_space(space)
-    rows = [r for r in SpeakerVoiceSample.query.filter_by(speaker_id=speaker.id).all()
-            if effective_space(r.space_id) == target]
-    if len(rows) <= MAX_SAMPLES:
-        return
-    rows.sort(key=lambda r: r.created_at or datetime.min)
-    for r in rows[:len(rows) - MAX_SAMPLES]:
-        db.session.delete(r)
-    db.session.flush()
+    if existing is not None:
+        db.session.delete(existing)
+        db.session.flush()
+    return 'blocked'
 
 
 def enrol_own_voice(*, actor_user_id, user_id, vector, space_id=None, expected_consent_id=None):
@@ -708,7 +644,10 @@ def record_label_names(recording, key_to_name):
 
 
 def apply_names_to_profiles(recording, key_to_name, seconds_by_key, user, source='confirmed', shown_as=None):
-    """Train voice profiles from the names given in one save.
+    """Apply the names given in one save to the label map and the samples.
+
+    No sample is stored (record_sample keeps nothing); a stale sample of a
+    named, merged-away or too-short label is dropped.
 
     key_to_name maps the speaker values the transcript showed before the save
     (a diarization label, or a name given earlier) to the name now assigned.
