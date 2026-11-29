@@ -52,7 +52,7 @@ describe('Neue Aufnahme', () => {
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('bericht')).ok).toBe(true);
         await controller.stop();
-        expect((await controller.sendRecording()).ok).toBe(true);
+        expect((await controller.saveRecording()).ok).toBe(true);
         expect(request).not.toHaveBeenCalled();
         expect((await controller.prepareSubmit()).ok).toBe(true);
         expect((await controller.submit()).ok).toBe(false);

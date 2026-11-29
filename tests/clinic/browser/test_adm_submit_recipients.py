@@ -60,6 +60,7 @@ def audio(size, theme):
 
 
 def capture(page, view, stem, state):
+    support._wait_loading_overlay_gone(page)
     assert not support.horizontal_overflow(page)["document"]
     for control in view.locator("button:visible, a:visible, select:visible, input:visible").all():
         box = control.bounding_box()
@@ -71,14 +72,15 @@ def capture(page, view, stem, state):
         path.parent.mkdir(parents=True, exist_ok=True)
         if state.startswith("detail-"):
             view.scroll_into_view_if_needed()
-            expect(view).to_be_in_viewport()
+            expect(view).to_be_in_viewport(timeout=support.SHOW_TIMEOUT_MS)
         page.screenshot(path=path.with_suffix(".png"), full_page=True, animations="disabled")
-        html = page.evaluate(r"""() => {
+        static_root = os.path.relpath(support.ROOT / "static", path.parent)
+        html = page.evaluate(r"""staticRoot => {
             const snapshot = document.documentElement.cloneNode(true);
             snapshot.querySelectorAll('script, meta[name="csrf-token"], link[rel="preload"], link[rel="preconnect"]')
                 .forEach(node => node.remove());
             snapshot.querySelectorAll('link[href^="/static/"]').forEach(link => {
-                link.setAttribute('href', '../..' + link.getAttribute('href').split('?')[0]);
+                link.setAttribute('href', staticRoot + link.getAttribute('href').split('?')[0].slice(7));
             });
             const selects = document.querySelectorAll('select');
             snapshot.querySelectorAll('select').forEach((select, index) => {
@@ -87,7 +89,7 @@ def capture(page, view, stem, state):
                 }
             });
             return '<!DOCTYPE html>\n' + snapshot.outerHTML;
-        }""")
+        }""", static_root)
         path.with_suffix(".html").write_text(html, encoding="utf-8")
 
 
@@ -117,7 +119,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         page = context.new_page()
         support._open_shell_view(page, base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
             expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         else:
@@ -141,14 +143,17 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
-            draft_page.goto(base + "/#/aufnahmen")
+            support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
-            expect(target).to_have_text("Kein Versandziel")
+            expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
             capture(draft_page, target, stem, "detail-empty")
             draft_page.close()
         stage = view.get_by_test_id("submit-draft")
         expect(stage).to_be_disabled()
-        view.get_by_test_id("save-draft").click()
+        with page.expect_response(path + "/metadata") as saved:
+            view.get_by_test_id("save-draft").click()
+        assert saved.value.ok
+        metadata_etag = saved.value.json()["etag"]
         expect(stage).to_be_enabled()
         stage.click()
         preview = view.get_by_test_id("send-preview")
@@ -208,16 +213,17 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         }
         if scenario == "retry":
             assert len(sent) == 2 and sent[0] == sent[1]
+            assert sent[0][1] == metadata_etag
         expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + label)
         capture(page, view, stem, "receipt")
         if width < 768:
             page.set_viewport_size({"width": 1280, "height": 720})
         view.get_by_test_id("open-created").click()
         page.get_by_test_id("clinic-dictation-link-detail").click()
-        expect(page.get_by_test_id("routing-target")).to_have_text(label)
+        expect(page.get_by_test_id("routing-target")).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         page.reload()
         target = page.get_by_test_id("routing-target")
-        expect(target).to_have_text(label)
+        expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         capture(page, target, stem, "detail-filled")
         assert page.request.get(path + "/detail").json()["routing_target"] == receipt
     finally:
