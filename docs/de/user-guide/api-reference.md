@@ -13,7 +13,7 @@ Der Webclient nutzt die angemeldete Browsersitzung und prüft die Rechte am jewe
 
 Fachliche Änderungen sind eigene Schreibvorgänge. Beim Speichern einer Korrektur übermittelt der Schreibplatz die aktuelle Revision und die Bearbeitungssperre. Der Server prüft diese zusammen mit Sitzung, CSRF-Schutz und Fachrecht. Bei veraltetem Stand laden und vergleichen Sie die Fassungen. Die Sicht auf Metadaten erteilt kein Recht zur Wiedergabe oder zum Originalaudio-Export.
 
-Der registrierte Importer verwendet seinen eigenen Maschinenkanal unter `/api/clinic/v1/agent`. Die ursprüngliche Speakr-API unter `/api/v1` ist davon getrennt. Für bestehende Upstream-Integrationen enthält der Anhang die unveränderten technischen Scope-Bezeichnungen. Sie schalten keine Klinik-Benutzertokens frei. [Anmeldung und Importagenten](api-tokens.md).
+Der registrierte Importer verwendet seinen eigenen Maschinenkanal unter `/api/clinic/v1/agent`. Die ursprüngliche Speakr-API unter `/api/v1` ist davon getrennt. Für bestehende Upstream-Integrationen enthält der Anhang die unveränderten technischen Scope-Bezeichnungen. Sie schalten keine Klinik-Benutzertokens frei. Persönliche API-Tokens gehören nicht zum Klinikablauf; der zugelassene Geräteimport ist unter [Begleitanwendungen](companion-apps.md) beschrieben.
 
 <details markdown="1">
 <summary>Scope-Vertrag der ursprünglichen Speakr-API v1</summary>

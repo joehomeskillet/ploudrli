@@ -13,7 +13,7 @@ The clinic interface uses the signed-in browser session and object-specific perm
 
 Clinically significant changes are separate writes. The writing workspace supplies the current revision and lease when saving a correction. The server checks these along with the session, CSRF protection and the required action right. A stale revision requires reloading and comparing text. Seeing the details does not give permission to stream the audio or export the original file.
 
-The registered importer uses a dedicated machine-authenticated channel under `/api/clinic/v1/agent`. The public API of original Speakr at `/api/v1` is a different interface. Its scope contract is preserved below for maintainers of upstream integrations. Those entries do not enable tools or bearer tokens for clinic users. [Authentication](api-tokens.md).
+The registered importer uses a dedicated machine-authenticated channel under `/api/clinic/v1/agent`. The public API of original Speakr at `/api/v1` is a different interface. Its scope contract is preserved below for maintainers of upstream integrations. Those entries do not enable tools or bearer tokens for clinic users. Personal API tokens are not part of the clinic workflow; approved device import is described in [Companion apps](companion-apps.md).
 
 <details markdown="1">
 <summary>Original Speakr API v1 scope contract</summary>

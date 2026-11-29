@@ -52,7 +52,7 @@ Spracherkennung nutzt lokale Dienste. Der OpenAI-kompatible ASR-Pfad und das opt
 
 ## Entfernte Upstream-Funktionen
 
-Der Klinik-Fork bietet keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Webhooks](webhooks.md), [E-Mail und Benachrichtigungen](email-setup.md) sowie [Aufbewahrung](retention.md).
+Der Klinik-Fork bietet keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Interne Workflow-Hinweise](privacy.md#interne-workflow-hinweise) und [Aufbewahrung](retention.md).
 
 ## Status und Nachweisgrenzen
 
