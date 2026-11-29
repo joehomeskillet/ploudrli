@@ -3,8 +3,8 @@
 The two views read dictation content, so they must not sit on the upstream ``admin``
 blueprint (the upstream audit-coverage test forbids content reads under ``admin.*``).
 Same URLs and behaviour as before: active site admin only, audit row stored first,
-503 when it cannot be written, no-store. Mounted by ``register_clinic_identity`` in
-src/app.py in clinic mode only; with clinic mode off neither route exists.
+503 when it cannot be written, no-store. Mounted by ``register_clinic_identity``
+in src/app.py.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ import os
 from flask import Blueprint, current_app, jsonify, redirect, send_file
 from flask_login import current_user, login_required
 
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import AuditEvent, Recording
 from src.services import audit
@@ -68,8 +67,6 @@ def _open(dictation_id, part):
 @login_required
 def transcript(dictation_ref):
     """Transcript of any user's dictation for an active site admin; audit row first."""
-    if not clinic_mode_enabled():
-        return _refuse(404, 'not_found')
     row, refusal = _open(dictation_ref, 'transcript')
     if refusal is not None:
         return refusal
@@ -82,8 +79,6 @@ def audio(dictation_ref):
     """Audio of any user's dictation for an active site admin; audit row first."""
     from src.services.storage import get_storage_service
     from src.utils.mime import served_media_mime, sandbox_media_response
-    if not clinic_mode_enabled():
-        return _refuse(404, 'not_found')
     row, refusal = _open(dictation_ref, 'audio')
     if refusal is not None:
         return refusal

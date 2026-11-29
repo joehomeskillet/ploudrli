@@ -21,14 +21,13 @@ import json
 from collections import Counter
 from typing import Any
 
-from flask import Blueprint, abort, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import directory_diff as dd
 from src.clinic import identity, ldap_profile, pools
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.directory_provider import PROVIDER_EXTENSION, SnapshotProvider
 from src.clinic.directory_reconcile import Action, DirectoryReconcileError, LocalUser, normalise_directory_email
 from src.clinic.entra import ClinicExternalIdentity
@@ -249,8 +248,6 @@ blueprint = Blueprint("clinic_directory", __name__)
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active):
         return _problem("unauthenticated")
     try:
