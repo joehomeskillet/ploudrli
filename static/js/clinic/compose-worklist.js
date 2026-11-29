@@ -64,6 +64,7 @@ export const HOSTED_CSS = [
     '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .cl-next-actor{display:block;margin-block-start:var(--sp-1);color:var(--v8-text-2);font-size:var(--fs-meta);overflow-wrap:anywhere}',
     '.v8-ui .clinic-worklist-view .worktable{table-layout:auto}',
     '.v8-ui .worktable .prio{max-width:100%;vertical-align:middle}',
     '.v8-ui .worktable .prio::before{flex-shrink:0}',
@@ -83,11 +84,15 @@ export const HOSTED_CSS = [
     // Leave the blank area clickable as part of the row when selection reflows the table.
     '.v8-ui .clinic-worklist-view .worktable .cl-id-disclosure:not([open]){width:fit-content}',
     '.v8-ui .clinic-worklist-view .worktable td.cl-scoped-metadata{white-space:pre-wrap;overflow-wrap:anywhere}',
-    '@container (min-width:1101px){',
+    '@container (min-width:1201px){',
     '  .v8-ui .clinic-worklist-view .worktable{table-layout:auto;min-width:var(--worklist-xml-width, 0px)}',
+    '  .v8-ui .clinic-worklist-view .worktable :is(th,td){padding-inline:var(--sp-1)}',
     '  .v8-ui .clinic-worklist-view .worktable th:not(.check){width:auto;white-space:normal}',
-    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:8rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:10rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:5.5rem}',
+    '  .v8-ui .clinic-worklist-view .worktable .cl-row-reference{white-space:normal;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable td[data-label]{white-space:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable td[data-label="Fällig bis"]{overflow-wrap:normal}',
     '}',
     '.v8-ui .clinic-metadata-dialog{background:var(--surface)}',
     '.v8-ui .clinic-metadata-dialog .field{min-width:0}',
@@ -133,8 +138,8 @@ export const TEXT = Object.freeze({
     acceptance: 'Pflichtfreigabe',
     history: 'Verlauf',
     close: 'Details schliessen',
-    noPool: 'Kein Pool zugewiesen',
-    subline: 'Diktate nach Schreibkräfte-Pool und diktierender Person bearbeiten.',
+    noPool: 'Kein Schreibdienst zugeordnet',
+    subline: 'Diktate nach Schreibdienst und diktierender Person bearbeiten.',
     kpiAll: 'Alle Diktate',
     kpiOpen: 'Offen',
     kpiWorking: 'In Bearbeitung',
@@ -163,12 +168,12 @@ export const TEXT = Object.freeze({
 export const LIST_COLUMNS = Object.freeze([
     { key: 'status', label: 'Status' },
     { key: 'priority', label: 'Priorität' },
-    { key: 'staff_pools', label: 'Schreibkräfte-Pool' },
+    { key: 'staff_pools', label: 'Schreibdienst' },
     { key: 'dictated_by', label: 'Diktiert von' },
     { key: 'source_kind', label: 'Quelle' },
     { key: 'duration_seconds', label: 'Dauer' },
     { key: 'created_at', label: 'Erstellt' },
-    { key: 'deadline_at', label: 'Frist' },
+    { key: 'deadline_at', label: 'Fällig bis' },
     { key: 'lease_holder', label: 'Übernommen von' },
     { key: 'assignee_user_id', label: 'Zugewiesen an' },
     { key: 'assigned_at', label: 'Zugewiesen' },
@@ -180,6 +185,41 @@ const SCOPED_METADATA_COLUMNS = [
     { key: 'notes', label: 'Anmerkung' },
     { key: 'recipient', label: 'Empfänger' },
 ];
+
+const assigneeId = (row) => row.assignee_user_id ?? row.assignee?.id;
+const assigneeName = (row) => row.assignee?.display_name || row.recipient;
+
+// No site is projected by the worklist API. A staff team name does not identify the site.
+const RESPONSIBILITY_COLUMNS = Object.freeze([
+    { key: 'assignee_name', label: 'Zuständig', text: (row) => assigneeName(row) || (assigneeId(row) == null ? 'Nicht zugewiesen' : 'Nicht angegeben') },
+    { key: 'site', label: 'Standort', text: () => 'Nicht angegeben' },
+    { key: 'deadline_at', label: 'Fällig bis' },
+]);
+
+/** Next actor from the workflow state and the current assignment. */
+export function nextActorText(row, userId = null) {
+    const isViewer = (id) => userId != null && id != null && String(userId) === String(id);
+    const isAuthor = isViewer(row.author_user_id ?? row.dictated_by?.id);
+    if (row.status === 'abzunehmen') {
+        if (isAuthor) return 'Bitte nehmen Sie das Diktat ab';
+        const author = row.dictated_by?.display_name;
+        return author ? 'Abnahme durch ' + author : 'Abnahme durch diktierende Person';
+    }
+    if (row.status === 'abgenommen' || row.status === 'fertiggestellt') return 'Nichts mehr offen';
+    if (row.status === 'in_bearbeitung') {
+        const holder = row.lease_holder?.display_name;
+        return holder ? 'In Bearbeitung bei ' + holder : '';
+    }
+    const correcting = row.status === 'zu_korrigieren';
+    if (!correcting && row.status !== 'zu_schreiben') return '';
+    const assigned = assigneeId(row);
+    const name = assigneeName(row);
+    if (assigned == null && !name) return 'Noch nicht zugeteilt';
+    if (isViewer(assigned)) return correcting ? 'Ihnen zugeteilt – bitte korrigieren' : 'Ihnen zugeteilt – bitte schreiben';
+    if (isAuthor && correcting) return 'Schreibdienst korrigiert – Sie müssen nichts tun';
+    if (!name) return 'Dem Schreibdienst zugeteilt';
+    return (correcting ? 'Korrektur durch ' : 'Schreibt: ') + name;
+}
 
 // Column key to the width class of the V8 worklist table (clinic-v8.css).
 const COL_CLASS = Object.freeze({
@@ -258,7 +298,7 @@ export const SORT_CHOICES = Object.freeze([
     { value: 'created_at:desc', label: 'Neueste zuerst' },
     { value: 'created_at:asc', label: 'Älteste zuerst' },
     { value: 'priority:asc', label: 'Priorität' },
-    { value: 'deadline_at:asc', label: 'Frist' },
+    { value: 'deadline_at:asc', label: 'Fälligkeit' },
     { value: 'duration_seconds:desc', label: 'Längste zuerst' },
 ]);
 
@@ -374,7 +414,7 @@ export function formatDateTime(value) {
 }
 
 export function dictationLabel(row) {
-    if (row?.case_display) return 'Fall-ID ' + row.case_display;
+    if (row?.case_display) return 'Fallnummer ' + row.case_display;
     return row?.created_at ? 'Diktat vom ' + formatDateTime(row.created_at) : 'Diktat';
 }
 
@@ -434,17 +474,17 @@ export function cellText(row, key) {
 /**
  * Client for the detail modules. Context switches are ignored so a detail
  * module cannot abort the list requests that share the real client, and a
- * successful write is reported to `onWrite`.
+ * successful write is reported to `onWrite`, with its path for requests.
  */
 export function createDetailClient(client, onWrite) {
-    const after = (res, isWrite) => {
-        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res);
+    const after = (res, isWrite, path) => {
+        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res, path);
         return res;
     };
     return {
         async request(path, options) {
             const method = String((options && options.method) || 'GET').toUpperCase();
-            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD');
+            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD', path);
         },
         async command(body, options) {
             return after(await client.command(body, options), true);
@@ -624,6 +664,7 @@ export function createWorklistViewController(options) {
         layout.setSort(key || null, dir);
     }
     const sortNote = () => {
+        if (layout.state.layout.sort[0]?.[0] === 'deadline_at') return 'Sortiert nach Fälligkeit';
         const choice = SORT_CHOICES.find((c) => c.value === sortValue());
         if (choice) return choice.value ? TEXT.sortBy + ': ' + choice.label : TEXT.sortNone;
         const first = layout.state.layout.sort[0];
@@ -865,7 +906,11 @@ export function createWorklistViewController(options) {
         vue: V, view, panels, selectedId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
-        scopedMetadataColumns: SCOPED_METADATA_COLUMNS,
+        // The fixed due-date column steps aside when the layout already shows deadline_at.
+        get scopedMetadataColumns() {
+            const shown = columns().some((col) => col.key === 'deadline_at');
+            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter((col) => !(shown && col.key === 'deadline_at'))];
+        },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
         start, dispose, reload, onRefreshKey, assignmentDone, select, open, canOpen, listenOnly, onRowKey,
@@ -876,6 +921,7 @@ export function createWorklistViewController(options) {
         searchMarkStyle: surfaceStyle('warning', () => ({})),
         referenceLabel: (row) => 'Diktat ' + formatDictationReference(rowKey(row)),
         emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && cell(row, key) === '–',
+        nextActor: (row) => nextActorText(row, user.id),
         xmlCellLabel: (row, col) => layout.columnOf(col.key)?.type && cell(row, col.key) === ''
             ? `${col.label}: keine Angabe` : null,
         priorityTone: priorityToneOf,
@@ -1146,11 +1192,14 @@ export const WorklistView = {
                       </details>
                     </td>
                     <td v-for="col in c.scopedMetadataColumns" :key="col.key" :data-label="col.label" class="cl-scoped-metadata"
-                        :class="c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ c.cell(item.row, col.key) }}</td>
+                        :class="!col.text && c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ col.text ? col.text(item.row) : c.cell(item.row, col.key) }}</td>
                     <td v-for="col in c.columns()" :key="col.key" :data-label="col.label"
                         :aria-label="c.xmlCellLabel(item.row, col)"
                         :class="[{ 'cl-empty': c.emptyCell(item.row, col.key) }, c.layout.columnOf(col.key)?.type ? 'cl-xml-column' : '']">
-                      <span v-if="col.key === 'status'" class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                      <div v-if="col.key === 'status'">
+                        <span class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                        <small v-if="c.nextActor(item.row)" class="cl-next-actor" data-testid="next-actor">{{ c.nextActor(item.row) }}</small>
+                      </div>
                       <span v-else-if="col.key === 'priority'" class="prio" :class="c.prioClass(item.row)" :title="c.cell(item.row, col.key)"><span>{{ c.cell(item.row, col.key) }}</span></span>
                       <span v-else-if="col.key === 'staff_pools'" class="pool-pill" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>
                       <span v-else-if="col.key === 'dictated_by'" class="entity-name" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>
@@ -1176,7 +1225,7 @@ export const WorklistView = {
                 </div>
                 <div class="detail-info" v-if="c.selectedRow.value">
                   <div class="detail-line"><span>Diktiert von</span><span>{{ c.cell(c.selectedRow.value, 'dictated_by') }}</span></div>
-                  <div class="detail-line"><span>Schreibkräfte-Pool</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
+                  <div class="detail-line"><span>Schreibdienst</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
                   <div class="detail-line"><span>Übernommen von</span><span>{{ c.cell(c.selectedRow.value, 'lease_holder') }}</span></div>
                   <div class="detail-line"><span>Quelle</span><span>{{ c.cell(c.selectedRow.value, 'source_kind') }}</span></div>
                   <div class="detail-line"><span>Dauer</span><span>{{ c.cell(c.selectedRow.value, 'duration_seconds') }}</span></div>

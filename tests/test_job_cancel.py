@@ -40,8 +40,7 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_webhook', '_emit_failure_email', '_emit_completion_webhook',
-           '_emit_completion_email', '_emit_started_webhook')
+NOTICES = ('_emit_failure_webhook', '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -84,8 +83,7 @@ def notices():
 
 
 def _assert_no_notice(notices):
-    for name in ('_emit_failure_webhook', '_emit_failure_email', '_emit_completion_webhook',
-                 '_emit_completion_email'):
+    for name in ('_emit_failure_webhook', '_emit_completion_webhook'):
         assert not notices[name].called, name
     sent = [call.kwargs.get('event_type') for call in notices['raw'].call_args_list]
     assert not [e for e in sent if e and ('failed' in e or 'completed' in e or 'cancel' in e)], sent

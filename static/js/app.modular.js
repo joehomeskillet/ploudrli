@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const [{ registerRecordingView }, { registerLiveView }, { registerArchiveView }, { registerImportView },
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
-                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder },
+                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder, postClinicUpload },
                 { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
@@ -353,6 +353,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 createTooltip,
                 getUploadCsrfToken,
                 createClinicRecorder,
+                postClinicUpload,
                 createManagedRecorderDrafts,
             };
         } catch (error) {
@@ -3187,10 +3188,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (takeId) body.append('clinic_take_id', takeId);
                 if (recording_type) body.append('recording_type', recording_type);
-                const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
-                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
-                if (!response.ok) throw new Error('upload_failed');
-                return response.json();
+                // XHR reports the bytes sent, so the view shows progress instead of a spinner.
+                const receipt = await clinicMenu.postClinicUpload(body, file.size);
+                if (receipt?.dictation_id) clinicWorklist?.client.markDictationChanged();
+                return receipt;
             };
             const clinicOffline = shallowRef(null);
             if (clinicMenu) {
@@ -3210,7 +3211,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicOffline.value?.dispose();
                 });
             }
-            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
+            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicMicrophone = clinicRecorder ? {
                 get inputs() { return inputAudioDevices.value; },
                 get deviceId() { return selectedMicDeviceId.value; },

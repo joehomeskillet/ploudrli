@@ -21,6 +21,7 @@ import sys
 import time
 
 import pytest
+from flask import Flask
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -243,6 +244,21 @@ def test_startup_warning_for_an_https_base_url_without_a_secure_cookie():
     assert warn({'SESSION_COOKIE_SECURE': True}, 'https://speakr.example.com') is None
     assert warn({'SESSION_COOKIE_SECURE': False}, 'http://speakr.lan') is None
     assert warn({'SESSION_COOKIE_SECURE': False}, None) is None
+
+
+@pytest.mark.parametrize('base_url,secure,expected', [
+    (' https://example.test/prefix/// # Kommentar', False, True),
+    (' https://example.test/prefix/// # Kommentar', True, False),
+    ('http://example.test', False, False),
+    ('  # Kommentar', False, False),
+])
+def test_session_init_uses_configured_base_url(monkeypatch, caplog, base_url, secure, expected):
+    probe = Flask(__name__)
+    probe.config['SESSION_COOKIE_SECURE'] = secure
+    monkeypatch.setenv('APP_BASE_URL', base_url)
+    session_policy.init_app(probe)
+    warnings = [record for record in caplog.records if 'APP_BASE_URL' in record.getMessage()]
+    assert len(warnings) == int(expected)
 
 
 def test_first_https_request_without_a_secure_cookie_is_warned_once(world, caplog, monkeypatch):

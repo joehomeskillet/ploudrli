@@ -38,7 +38,7 @@ export const LABELS = Object.freeze({
     field: 'Feld',
     op: 'Operator',
     value: 'Wert',
-    search: 'Metadatensuche',
+    search: 'Suchen nach Name, Team oder Fallnummer',
     filter: 'Erweiterte Filter',
     editor: 'Filter bearbeiten',
     activeCount: 'Aktive Bedingungen',
@@ -57,7 +57,7 @@ export const LABELS = Object.freeze({
     },
     fields: {
         status: 'Status', priority: 'Priorität', author: 'Diktiert von (ID)', staff_pool: 'Schreibkräfte-Pool (ID)',
-        lease_holder: 'Übernommen von (ID)', pool: 'Autorenpool', title: 'Titel',
+        lease_holder: 'Übernommen von (ID)', pool: 'Gruppe der Diktierenden', title: 'Titel',
         created: 'Erstellt', deadline: 'Frist', assignee: 'Zugewiesen an', audio_seconds: 'Audiodauer',
     },
     errors: {

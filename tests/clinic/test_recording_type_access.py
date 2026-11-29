@@ -132,6 +132,14 @@ def _exercise():
         listed = items(client, API + '/recordings')
         assert listed & private_ids == ({rows[kind][0] for kind in PRIVATE} if client is browser else set())
         assert not items(client, API + '/recordings?pool_id=' + pool) & private_ids
+    pending = browser.get(API + '/recordings?pending_first=1')
+    assert pending.status_code == 200
+    private_rows = {row['dictation_id']: row for row in pending.json['items'] if row['dictation_id'] in private_ids}
+    assert {did: row['recording_type'] for did, row in private_rows.items()} == {
+        rows[kind][0]: kind for kind in PRIVATE
+    }
+    assert all('send_attention' not in row for row in private_rows.values())
+    assert pending.json['pending_count'] == pending.json['unsent_count'] == 0
     assert report in items(browser, API + '/worklist/rows')
     assert report in items(admin_browser, API + '/worklist/rows')
 

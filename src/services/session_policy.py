@@ -26,7 +26,9 @@ request. The default is not changed.
 import logging
 import time
 
-from flask import g, request, session
+from flask import current_app, g, request, session
+from flask_login import current_user
+from flask_login.utils import decode_cookie
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,42 @@ PASSIVE_PATHS = frozenset({
 })
 
 _https_cookie_warned = False
+
+
+def enforce_clinic_session():
+    """Reject obsolete browser credentials before the guard resolves an actor."""
+    if not request.endpoint or request.endpoint == 'static':
+        return None
+    user_id = session.get('_user_id')
+    remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
+    remember = request.cookies.get(remember_name)
+    if remember is not None:
+        # Prevent Flask-Login from falling back to this cookie in this request.
+        session['_remember'] = 'clear'
+    signed_in_by_clinic = 'clinic_reauth_at' in session
+    if signed_in_by_clinic or 'clinic_provider' in session or 'clinic_security_version' in session:
+        from src.api.auth import clinic_session_matches
+        from src.clinic.identity import ClinicAccountPolicy
+        from src.database import db
+
+        if current_user.is_authenticated and user_id == current_user.get_id():
+            policy = db.session.get(ClinicAccountPolicy, current_user.id)
+            # A direct login can carry provider/version metadata without an
+            # enrolled policy. A clinic sign-in always records the auth time.
+            if policy is None and not signed_in_by_clinic:
+                return None
+            if policy and clinic_session_matches(policy):
+                return None
+    else:
+        # Flask-Login restores _user_id and _fresh from a remember cookie but
+        # only a direct login sets _id. Leave ordinary sessions and CSRF alone.
+        if user_id and ('_id' in session or session.get('_fresh') is not False):
+            return None
+        if remember is None or decode_cookie(remember) is None:
+            return None
+
+    from src.api.auth import expire_clinic_session
+    return expire_clinic_session()
 
 
 def idle_timeout_minutes():
@@ -120,7 +158,7 @@ def init_app(app):
         hooks.insert(0, _enforce_idle_timeout)
     if _warn_https_without_secure_cookie not in hooks:
         hooks.append(_warn_https_without_secure_cookie)
-    from src.services.email import get_app_base_url
+    from src.config.app_config import get_app_base_url
     warning = secure_cookie_startup_warning(app.config, get_app_base_url())
     if warning:
         app.logger.warning(warning)
