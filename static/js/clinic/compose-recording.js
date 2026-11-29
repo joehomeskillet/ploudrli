@@ -1131,7 +1131,7 @@ export function createRecordingViewController(options) {
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
         let recordActionLabel = s.phase === 'review' ? 'Entwurf sichern' : TEXT.retrySave;
         if (created()) recordActionLabel = TEXT.submit;
-        if (isPrivate()) recordActionLabel = s.phase === 'failed' ? 'Erneut speichern' : 'Speichern';
+        if (isPrivate()) recordActionLabel = s.phase === 'failed' ? 'Erneut speichern' : 'Aufnahme speichern';
         return {
             mode: state.mode,
             phase: retryTimer !== null ? 'retryPending' : submission || phase(),
@@ -1553,7 +1553,7 @@ export const RECORDING_TEMPLATE = `
           <button v-if="m.canContinueRecovered" type="button" class="button" style="${TOUCH}"
                   :disabled="m.starting || !!m.routing" @click="c.start(m.recordingType)">Weiter aufnehmen</button>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
-            {{ recorderOnly && m.isPrivate && m.phase === 'review' ? 'Aufnahme speichern' : m.recordActionLabel }}
+            {{ m.recordActionLabel }}
           </button>
           <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
                   data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>

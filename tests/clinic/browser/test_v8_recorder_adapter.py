@@ -179,7 +179,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
         with page.expect_response(app_base + "/upload") as upload:
-            view.get_by_role("button", name="Speichern", exact=True).click()
+            view.get_by_role("button", name="Aufnahme speichern", exact=True).click()
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
@@ -1091,7 +1091,8 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         expect(target).not_to_be_empty()
         label = target.inner_text()
         view.get_by_role('button', name='Jetzt einreichen').click()
-        expect(status).to_have_text(f'Eingereicht. Ziel: {label}')
+        expect(status).to_have_text('Eingereicht.')
+        expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         assert page.evaluate('window.__heldUploads.length') == 1
     finally:

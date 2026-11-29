@@ -134,7 +134,7 @@ describe('recording view controller', () => {
         await c.checkRouting();
         await toReview(c, type);
         expect(c.model()).toMatchObject({ phase: 'review', recordingType: type, isPrivate, privateSaved: false,
-            recordActionLabel: isPrivate ? 'Speichern' : 'Entwurf sichern',
+            recordActionLabel: isPrivate ? 'Aufnahme speichern' : 'Entwurf sichern',
             plannedDestination: isPrivate ? '' : 'Für diesen Bericht verfügbar: Schreibdienst Süd',
             localVisibility: TEXT.localVisibility, submittedVisibility: '' });
         expect((await c.submit()).ok).toBe(false);
