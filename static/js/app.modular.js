@@ -279,13 +279,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (clinicMode) {
         await window.SpeakrServiceWorker?.ready;
         try {
-            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView, createRecordingsMemory }, { createDictationChoices }, { readStartSelection }, recorderOnlyModule] = await Promise.all([
+            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView, createRecordingsMemory }, { readStartSelection }, recorderOnlyModule] = await Promise.all([
                 import('./clinic/api-client.js'),
                 import('./clinic/compose-worklist.js'),
                 import('./clinic/compose-resources.js'),
                 import('./clinic/compose-correction.js'),
                 import('./clinic/compose-recordings.js'),
-                import('./clinic/dictation-choices.js'),
                 import('./clinic/selection-ui.js'),
                 import('./clinic/recorder-only.js'),
             ]);
@@ -297,7 +296,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 resolveClinicOpenTarget,
                 registerRecordingsView,
                 createRecordingsMemory,
-                createDictationChoices,
                 recorderOnlyModule,
                 client,
                 openRecordingsClient: createClinicApiClient(),
@@ -334,7 +332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
                 { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder },
-                { createManagedRecorderDrafts }] = await Promise.all([
+                { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
                 import('./clinic/compose-archive.js'),
@@ -352,9 +350,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/compose-asr-profiles.js'),
                 import('./clinic/recorder-phases-ui.js'),
                 import('./clinic/managed-recorder-drafts.js'),
+                import('./clinic/live-drafts-ui.js'),
             ]);
             clinicMenu = {
-                register: [registerRecordingView, registerLiveView, registerArchiveView, registerImportView, registerSettingsView, registerOfflineView,
+                register: [registerRecordingView, registerLiveView, registerLiveDraftPicker, registerArchiveView, registerImportView, registerSettingsView, registerOfflineView,
                     registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView, registerAsrProfilesView],
                 createTooltip,
                 getUploadCsrfToken,
@@ -555,6 +554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 pool: 'Nicht angegeben',
             });
             const clinicViewMount = ref(null);
+            const clinicLiveMount = ref(null);
             const clinicOrigin = ref(initialClinicRoute.origin || defaultClinicView);
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || isClinicDictationView(currentView.value)
                 ? clinicOrigin.value : currentView.value));
@@ -719,9 +719,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 applyClinicRoute(route, previousEntry);
             };
-            const needsClinicDeparture = (route) => !recorderOnly.value && clinicCorrectionId.value
-                && !isEditorDetails(route) && (route.view !== 'clinic-correction' || route.id !== clinicCorrectionId.value
-                    || (route.mode || 'correction') !== clinicOpenMode.value);
+            const needsLiveDeparture = (route) => currentView.value === 'clinic-live' && route.view !== 'clinic-live'
+                && clinicLiveMount.value?.needsLeave();
+            const needsClinicDeparture = (route) => !recorderOnly.value && (needsLiveDeparture(route)
+                || (clinicCorrectionId.value && !isEditorDetails(route) && (route.view !== 'clinic-correction'
+                    || route.id !== clinicCorrectionId.value || (route.mode || 'correction') !== clinicOpenMode.value)));
             const chooseClinicDeparture = () => new Promise((resolve) => {
                 const dialog = clinicDepartureDialog.value;
                 dialog.returnValue = 'cancel';
@@ -760,9 +762,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const editor = clinicCorrectionAdapter;
                 attempt.resume = editor?.pauseAutosave();
                 try {
-                    const action = editor?.hasDraft() ? await chooseClinicDeparture() : 'save';
-                    attempt.result = !recorderOnly.value && action !== 'cancel'
-                        && Boolean(await editor?.depart(action, clinicDetailsOverEditor.value));
+                    if (needsLiveDeparture(attempt.route)) {
+                        attempt.result = await clinicLiveMount.value.leave();
+                    } else {
+                        const action = editor?.hasDraft() ? await chooseClinicDeparture() : 'save';
+                        attempt.result = !recorderOnly.value && action !== 'cancel'
+                            && Boolean(await editor?.depart(action, clinicDetailsOverEditor.value));
+                    }
                 } catch {
                     attempt.result = false;
                 } finally {
@@ -797,7 +803,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener } });
             };
             const guardClinicHeaderLink = (event) => {
-                if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value) || event.defaultPrevented || event.button !== 0
+                if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value && !needsLiveDeparture({})) || event.defaultPrevented || event.button !== 0
                     || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 const link = event.target.closest('a[href]');
                 if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
@@ -3655,27 +3661,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (!mimeType || clinicFormats.some(format => format.mimeType === mimeType)) clinicRecordingMime.value = mimeType;
                 },
             } : null;
-            // Live-Diktat runs on an existing dictation: ?dictation=<id> or the id typed into the picker.
-            const clinicLiveChoices = clinicWorklist ? clinicWorklist.createDictationChoices({ client: clinicWorklist.client, makeState: reactive, authorId: clinicWorklist.user.id }) : null;
-            const clinicInitialLiveId = new URLSearchParams(window.location.search).get('dictation');
-            const clinicLiveId = ref(clinicLiveChoices?.resolve(clinicInitialLiveId) || null);
-            const clinicLiveDraft = ref('');
-            watch(currentView, (view) => {
-                clinicLiveChoices?.clear();
-                if (view === 'clinic-live' && !clinicLiveId.value) clinicLiveChoices?.load();
-            }, { immediate: true });
-            onUnmounted(() => clinicLiveChoices?.clear());
-            const openClinicLive = () => {
-                const id = clinicLiveChoices?.resolve(clinicLiveDraft.value);
-                if (!id) return;
-                const url = new URL(window.location.href);
-                url.searchParams.set('dictation', id);
-                window.history.replaceState(window.history.state, '', url);
-                clinicLiveId.value = id;
-            };
+            // The live draft picker hands a stopped draft's dictation to the existing correction editor.
             const openClinicLiveCorrection = (id) => {
-                if (currentView.value !== 'clinic-live' || id !== clinicLiveId.value) return;
-                navigateClinic({ view: 'clinic-correction', id, origin: 'clinic-live', context: null });
+                if (currentView.value !== 'clinic-live' || !dictationUuid.test(id)) return;
+                navigateClinic({ view: 'clinic-correction', id, origin: 'clinic-live', context: null }, true);
             };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
@@ -5632,7 +5621,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         return;
                     }
                     // Check for unsaved recording
-                    if (audioComposable.hasUnsavedRecording()) {
+                    if (audioComposable.hasUnsavedRecording() || clinicLiveMount.value?.isDirty()) {
                         e.preventDefault();
                         e.returnValue = ''; // Chrome requires this
                         return 'You have an unsaved recording. Are you sure you want to leave?';
@@ -6107,7 +6096,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
-                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicLiveCorrection, openClinicMenuDictation,
+                clinicLiveMount, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps
