@@ -70,7 +70,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
     <!-- What is removed from the browser after a sign-out (no service worker is registered here) -->
-    <script src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"{% if clinic_login %} data-clinic-login{% endif %}></script>
+    <script data-clinic-login src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"></script>
 </head>
 <body class="v8-ui">
     <header class="topbar" role="banner">

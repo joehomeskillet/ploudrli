@@ -4,6 +4,10 @@
 
 Auf dem Desktop öffnet `#/diktat/<ID>` den Schreibplatz für das bezeichnete Diktat. Beim Verlassen schützen die bestehende Speicherung, die bestätigte Freigabe der Bearbeitung und der Browser-Verlauf den lokalen Entwurf. Die Staging-Abnahme steht aus.
 
+## FX-1dacb7 – Skripteinbindung auf der Anmeldeseite
+
+Das Klinik-Attribut steht vor der URL des versionsgebundenen Skripts. Das Skript bereinigt nach der Abmeldung weiterhin den Browserspeicher. Die Anmeldeseite registriert keinen Service Worker.
+
 ## P-234 – Sicherer Benutzerwechsel (PAR-ADM-011)
 
 Der Klinik-Webclient schützt ungespeicherten Text und Ton beim Benutzerwechsel. Lokale synthetische Browserprüfungen decken Abbruch, bestätigtes Verwerfen, Speicherquittung vor der Abmeldung und getrennte Konten ab. Staging und der Referenzvergleich BT-ADM-011 stehen aus.
@@ -31,10 +35,6 @@ Beim Öffnen des Schreibplatzes werden vorhandene Wortzuordnungen gelesen. Nach 
 ## BR-02 – Ploudrli
 
 Anmeldung, Kopfzeilen, Seitentitel und Installationsmetadaten verwenden die Ploudrli-Markenidentität. Die Anmeldung und die Markenvarianten wurden lokal in Chromium geprüft. Der Staging-Nachweis ist nach der Integration vorgesehen.
-
-## Implementierung P-086
-
-Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
 ## P-254 – Web-Alternative für PAR-OPS-004
 

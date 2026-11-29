@@ -1146,7 +1146,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false } = {}) {
+    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false, reviewVocabulary = true } = {}) {
         if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value || reloadBusy.value) return false;
         closing = true;
         try {
@@ -1175,7 +1175,7 @@ export function createCorrectionViewController(options) {
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose && !allowSuspended) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && !allowSuspended && reviewVocabulary) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             } else if (editor.lease.value.status === 'held') {
                 await editor.release();
@@ -1190,7 +1190,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    const close = () => endSession(true);
+    const close = (reviewVocabulary = true) => endSession(true, { reviewVocabulary });
     async function saveBeforeClose(allowSuspended) {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
         // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
@@ -1466,7 +1466,8 @@ export const CorrectionBody = {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            finish?.();
+            if (!finish) return;
+            finish();
             if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const registerSwitch = V.inject?.('clinicUserSwitch', null);
@@ -2256,7 +2257,7 @@ export const CorrectionBody = {
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)" :active="active"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
-                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close()" />
+                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close(false)" />
       </div>
       <p class="subline">{{ openMode === 'player' ? TEXT.playerSubline : TEXT.subline }}</p>
     </div>

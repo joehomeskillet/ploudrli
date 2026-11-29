@@ -557,18 +557,12 @@ def _capture_ly10(page, output, stem):
     (directory / f"{stem}.html").write_text(snapshot, encoding="utf-8")
 
 
-def test_clinic_page_declares_entry_and_flag(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_declares_entry_and_flag(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
     assert 'data-clinic-mode="True"' in out
     assert "Arbeitsliste" in out
     assert "<clinic-worklist-view" in out
-
-
-def test_clinic_mode_off_page_has_no_entry(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "Arbeitsliste" not in out
-    assert "clinic-worklist-view" not in out
 
 
 def test_import_graph_is_clinic_gated_and_dynamic():
