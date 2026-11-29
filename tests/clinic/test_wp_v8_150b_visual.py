@@ -60,7 +60,7 @@ def test_g7_asr_consent_desktop_and_denied(tmp_path):
             expect(page.get_by_role('heading', name='Profilkonfiguration')).to_be_visible()
             expect(page.get_by_role('cell', name='Negativlexikon', exact=True)).to_be_visible()
             expect(page.get_by_role('cell', name='Lokale Sprachausgabe', exact=True)).to_be_visible()
-            expect(page.get_by_text('Ausweichlösung aktiv: CPU statt GPU.', exact=True)).to_be_visible()
+            expect(page.get_by_text('Die Spracherkennung läuft ohne Grafikbeschleunigung.', exact=True)).to_be_visible()
             page.screenshot(path=str(proofs / 'asr-consent-desktop.png'), full_page=True)
             page.get_by_role('radio', name='Headset').focus()
             page.keyboard.press('ArrowRight')

@@ -271,7 +271,7 @@ def _show_admin_accounts(page, base: str) -> None:
     page.locator("#acc-title").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     _expand_admin_nav(page)
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
-        "button", name="Benutzer und Rollen", exact=True).click()
+        "button", name="Benutzer", exact=True).click()
     view = page.get_by_test_id("clinic-users-view")
     expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
     expect(view.get_by_role("table")).to_contain_text("author-v860")
@@ -281,7 +281,7 @@ def _show_admin_pools(page, base: str) -> None:
     _open_admin(page, base)
     _expand_admin_nav(page)
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
-    pools = nav.get_by_role("button", name="Schreibkräfte-Pools", exact=True)
+    pools = nav.get_by_role("button", name="Schreibpools", exact=True)
     pools.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     assert pools.count() == 1
     pools.click()
