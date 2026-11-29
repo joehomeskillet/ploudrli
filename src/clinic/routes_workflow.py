@@ -104,7 +104,7 @@ def _recipient_facts(dictation: ClinicDictation, recipient_ids=None) -> dict:
     teams = {}
     for team in pools.routable_staff_pools(dictation.pool_id):
         if team.name:
-            for uid in recipient_defaults._member_ids(team.id):
+            for uid in rd._member_ids(team.id):
                 teams.setdefault(uid, {})[team.id] = team.name
     candidates = {*teams, dictation.author_user_id}
     if recipient_ids is not None:
