@@ -254,7 +254,7 @@ def test_api_error_follows_the_users_language_with_a_stable_code(make_user, lang
     assert resp.get_json() == {'error': text, 'code': 'recording_not_found'}
 
 
-def test_api_v1_token_error_keeps_its_existing_code(make_user):
+def test_api_v1_recording_detail_token_error_is_localized(make_user):
     import secrets
     from src.models import APIToken
     from src.utils.token_auth import hash_token
@@ -263,10 +263,10 @@ def test_api_v1_token_error_keeps_its_existing_code(make_user):
     with app.app_context():
         db.session.add(APIToken(user_id=uid, token_hash=hash_token(plain), name='i18n'))
         db.session.commit()
-    resp = app.test_client().get('/api/v1/recordings/999999999/external-refs',
+    resp = app.test_client().get('/api/v1/recordings/999999999',
                                  headers={'Authorization': f'Bearer {plain}'})
     assert resp.status_code == 404
-    assert resp.get_json() == {'error': 'Aufnahme nicht gefunden', 'code': 'not_found'}
+    assert resp.get_json() == {'error': 'Aufnahme nicht gefunden', 'code': 'recording_not_found'}
     with app.app_context():
         APIToken.query.filter_by(user_id=uid).delete()
         db.session.commit()

@@ -1,4 +1,4 @@
-"""V8 P20 login page: password show/hide toggle, no remember checkbox (CLINIC_MODE only).
+"""V8 P20 login page: password show/hide toggle, no remember checkbox.
 
 Render cases use the real app and the real template; the behaviour case drives the
 shipped script in headless Chromium (Playwright from requirements-dev.lock; set
@@ -11,6 +11,7 @@ import os
 import re
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import sync_playwright
 
 from src.app import app
@@ -29,8 +30,9 @@ def login_page(monkeypatch, clinic: bool) -> str:
     return response.get_data(as_text=True)
 
 
-def test_clinic_login_has_toggle_and_no_remember(monkeypatch):
-    html = login_page(monkeypatch, True)
+@pytest.mark.parametrize("clinic", [False, True])
+def test_clinic_login_has_toggle_and_no_remember(monkeypatch, clinic):
+    html = login_page(monkeypatch, clinic)
     button = re.search(r"<button[^>]*data-password-toggle[^>]*>", html)
     assert button, "password toggle missing"
     assert 'type="button"' in button[0]
@@ -39,13 +41,6 @@ def test_clinic_login_has_toggle_and_no_remember(monkeypatch):
     assert 'name="remember"' not in html
     assert "login-ui.js" in html
     assert re.search(r'<input[^>]*id="password"[^>]*type="password"|<input[^>]*type="password"[^>]*id="password"', html)
-
-
-def test_non_clinic_login_unchanged(monkeypatch):
-    html = login_page(monkeypatch, False)
-    assert "data-password-toggle" not in html
-    assert "login-ui.js" not in html
-    assert 'name="remember"' in html
 
 
 def test_toggle_switches_type_and_keeps_focus(monkeypatch):

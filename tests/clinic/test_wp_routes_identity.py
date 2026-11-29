@@ -23,10 +23,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 EXPECTED = {
-    "clinic_identity_providers.discovery", "clinic_identity_providers.entra_login",
-    "clinic_identity_providers.entra_callback", "clinic_identity_providers.iwa_login",
-    "clinic_identity_providers.entra_link_start", "clinic_identity_providers.link_request",
-    "clinic_identity_providers.unlink",
     "clinic_directory.capability", "clinic_directory.preview", "clinic_directory.apply",
     "clinic_pools.list_pools", "clinic_pools.put_pool",
     "clinic_grants.read", "clinic_grants.change",
@@ -81,12 +77,6 @@ IDP, DIR = "/api/clinic/v1/identity/providers", "/api/clinic/v1/directory"
 for name, path in (("pools", P), ("grants", f"{G}/{ids['a']}/grants"), ("prefs", PREF + "/recipient-default"),
                    ("directory", DIR + "/capability")):
     out["anon_" + name] = anon.get(path).status_code
-out["anon_discovery"] = [anon.get(IDP).status_code, anon.get(IDP).json]
-anon_h = {"X-CSRF-Token": anon.get("/api/csrf-token").json["csrf_token"]}
-out["anon_entra_login"] = [anon.post(IDP + "/entra/login", headers=anon_h, json={}).status_code,
-                           anon.post(IDP + "/entra/login", json={}).status_code]
-out["anon_iwa_login"] = anon.post(IDP + "/iwa/login", headers=anon_h, json={}).status_code
-
 ca, ha = login(ids["a"]); cb, hb = login(ids["b"]); cs, hs = login(ids["admin"])
 A_GRANTS, B_GRANTS = f"{G}/{ids['a']}/grants", f"{G}/{ids['b']}/grants"
 out["grants_read"] = [ca.get(A_GRANTS).status_code, ca.get(B_GRANTS).status_code, cs.get(B_GRANTS).status_code]
@@ -116,10 +106,15 @@ out["directory_admin_no_csrf"] = cs.post(DIR + "/preview", json={}).status_code
 out["directory_admin_preview"] = cs.post(DIR + "/preview", headers=hs, json={}).status_code
 out["directory_admin_apply"] = cs.post(DIR + "/apply", headers=hs, json={"version": "v", "hash": "h"}).status_code
 
-out["idp_link_start"] = [ca.post(IDP + "/entra/link/start", headers=ha, json={}).status_code,
-                         ca.post(IDP + "/entra/link/start", json={}).status_code]
-out["idp_unlink_no_csrf"] = ca.post(f"{G}/{ids['a']}/entra-links/1/unlink", json={"expected_version": 1}).status_code
-out["idp_link_request"] = ca.post(f"{G}/{ids['a']}/entra-link-requests", headers=ha, json={}).status_code
+out["provider_statuses"] = [
+    anon.get(IDP).status_code,
+    anon.post(IDP + "/entra/login").status_code,
+    anon.get(IDP + "/entra/callback").status_code,
+    anon.post(IDP + "/iwa/login").status_code,
+    ca.post(IDP + "/entra/link/start", headers=ha, json={}).status_code,
+    ca.post(f"{G}/{ids['a']}/entra-links/1/unlink", headers=ha, json={}).status_code,
+    ca.post(f"{G}/{ids['a']}/entra-link-requests", headers=ha, json={}).status_code,
+]
 
 R = PREF + "/recipient-default"
 out["pref_default"] = [ca.get(R).status_code, ca.get(R).json["version"]]
@@ -165,12 +160,11 @@ def test_clinic_mode_off_registers_nothing(tmp_path):
 def test_real_url_map_lists_every_handler_with_its_scope(on):
     assert EXPECTED <= set(on["identity_endpoints"])
     kinds = on["kinds"]
-    public = {"clinic_identity_providers." + n for n in ("discovery", "entra_login", "entra_callback", "iwa_login")}
+    assert not {e for e in on["identity_endpoints"] if kinds[e] == "public"}
     admin = {"clinic_directory.capability", "clinic_directory.preview", "clinic_directory.apply",
              "clinic_grants.change"}
-    assert {e for e in EXPECTED if kinds[e] == "public"} == public
     assert {e for e in EXPECTED if kinds[e] == "admin"} == admin
-    assert {kinds[e] for e in EXPECTED - public - admin} == {"auth"}
+    assert {kinds[e] for e in EXPECTED - admin} == {"auth"}
     assert on["unclassified"] == []
 
 
@@ -179,17 +173,9 @@ def test_anonymous_is_refused_before_any_handler(on):
         assert on["anon_" + name] in (302, 401), name
 
 
-def test_disabled_providers_stay_inert_and_csrf_is_kept(on):
-    assert on["anon_discovery"][0] == 200
-    assert on["anon_discovery"][1]["providers"] == [
-        {"provider": "entra", "enabled": False}, {"provider": "iwa", "enabled": False},
-        {"provider": "ldap", "enabled": False}]
-    assert on["anon_entra_login"][0] == 422  # inert answer, no authorization URL
-    assert on["anon_entra_login"][1] == 403  # browser CSRF is kept on the public sign-in POST
-    assert on["anon_iwa_login"] == 422
-    assert on["idp_link_start"] == [422, 403]  # inert with CSRF; without the token the global CSRF refuses first
-    assert on["idp_unlink_no_csrf"] in (400, 403)
-    assert on["idp_link_request"] == 422
+def test_prepared_provider_routes_are_unmounted(on):
+    assert not any(e.startswith("clinic_identity_providers.") for e in on["identity_endpoints"])
+    assert on["provider_statuses"] == [404] * 7
 
 
 def test_grants_read_is_own_or_admin_and_change_is_site_admin_only(on):

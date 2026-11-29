@@ -9,6 +9,7 @@ import pytest
 from playwright.sync_api import expect
 
 import v8_browser_support as support
+from tests.clinic.clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_recordings_pending import _save_rendered_dom
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone
 
@@ -148,15 +149,17 @@ def _expect_rt04_mobile_layout(page, type_filter):
 
 
 @pytest.mark.parametrize("scenario", ["rows", "empty"])
-@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, theme):
-    width, height = support.VIEWPORTS[size]
+    width, height = support.RECORDER_VIEWPORTS[size]
     with browser.new_context(
         storage_state=rt04_states[scenario], viewport={"width": width, "height": height},
         **support.theme_context_options(theme),
     ) as context:
         context.add_init_script(support.theme_init_script(theme))
+        if width == 390:
+            context.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
         page = context.new_page()
         support._open_shell_view(page, rt04_base, "#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")
