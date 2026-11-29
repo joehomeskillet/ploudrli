@@ -1,10 +1,15 @@
 """P01 desktop filters and recorder-only routing against the real local app."""
 
 import json
+import os
+import re
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import expect
 
+import v8_browser_support as support
+from test_recordings_pending import _save_rendered_dom
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone
 
 
@@ -50,7 +55,7 @@ def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, 
             assert roles["y"] >= toolbar["y"] + toolbar["height"]
             first = result["first_row"]
             assert first["y"] >= 0 and first["y"] + first["height"] <= page.viewport_size["height"]
-            expect(toggle).to_have_count(0)
+            expect(toggle).to_be_hidden()
     finally:
         context.close()
 
@@ -64,9 +69,185 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
             expect(listing.locator("#crv-role-filters")).to_be_visible()
-            expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+            expect(listing.get_by_test_id("filters-toggle")).to_be_hidden()
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
         expect(listing).to_have_count(0)
         page.set_viewport_size({"width": 1280, "height": 720})
         expect(listing.locator("#crv-role-filters")).to_be_visible()
+
+
+def test_desktop_filters_preserve_values_and_server_apply(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900})
+    try:
+        page = context.new_page()
+        requests = []
+        page.on("request", lambda request: requests.append(request.url) if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
+        page.goto(app_base + "/#/aufnahmen")
+        _wait_loading_overlay_gone(page)
+        listing = page.get_by_test_id("clinic-recordings-view")
+        row = listing.locator("[data-row]").first
+        expect(row).to_be_visible()
+        original_id = row.get_attribute("data-id")
+        source = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
+        count = len(requests)
+        listing.get_by_test_id("filter-search").fill("author-v860")
+        listing.get_by_test_id("filter-author").fill(source["dictated_by"]["display_name"])
+        pool = source["staff_pools"][0]
+        listing.get_by_test_id("filter-pool").fill(pool["name"])
+        listing.get_by_test_id("filter-period").select_option("custom")
+        listing.get_by_test_id("filter-from").fill("2020-01-01")
+        listing.get_by_test_id("filter-to").fill("2099-12-31")
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+        expect(listing).to_have_count(0)
+        page.set_viewport_size({"width": 1280, "height": 720})
+        for control, value in [("filter-search", "author-v860"), ("filter-author", source["dictated_by"]["display_name"]), ("filter-pool", pool["name"]), ("filter-from", "2020-01-01"), ("filter-to", "2099-12-31")]:
+            expect(listing.get_by_test_id(control)).to_have_value(value)
+        assert len(requests) == count  # Draft edits and resizing do not apply filters.
+        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+            listing.get_by_test_id("apply").click()
+        assert response.value.ok
+        assert parse_qs(urlsplit(response.value.url).query).items() >= {
+            "author_id": [str(source["dictated_by"]["id"])], "pool_id": [str(pool["id"])],
+            "from": ["2020-01-01"], "to": ["2099-12-31"],
+        }.items()
+        assert original_id in {item["dictation_id"] for item in response.value.json()["items"]}
+        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+            listing.get_by_test_id("filter-status").select_option(source["workflow_status"])
+        assert parse_qs(urlsplit(response.value.url).query)["status"] == [source["workflow_status"]]
+        # Same real row remains keyboard-operable over repeated open/return cycles.
+        for key in ["Enter", "Space"]:
+            row.focus()
+            row.press(key)
+            expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
+            page.get_by_test_id("clinic-correction-back").click()
+            expect(row).to_be_visible()
+            expect(row).to_have_attribute("data-id", original_id)
+        filter_keys = {"author_id", "pool_id", "status", "from", "to"}
+        with page.expect_response(lambda response: (
+            urlsplit(response.url).path == "/api/clinic/v1/recordings"
+            and not (filter_keys & parse_qs(urlsplit(response.url).query).keys())
+        )) as response:
+            listing.get_by_test_id("reset").click()
+        assert response.value.ok
+        assert not (filter_keys & parse_qs(urlsplit(response.value.url).query).keys())
+        expect(listing.get_by_test_id("filter-search")).to_have_value("")
+    finally:
+        context.close()
+
+
+RT04_TYPES = {
+    "sitzung": "Sitzung",
+    "patientengespraech": "Patientengespräch",
+    "bericht": "Bericht",
+    "notiz": "Persönliche Notiz",
+}
+RT04_SEED = """
+    empty = user("rt04-empty", "rt04-empty@local.test")
+    pools.add_author_member(pool.id, empty.id, actor_id=admin.id)
+    report = db.session.get(workflow.ClinicWorkflowDictation, dic.id)
+    report.status = workflow.DRAFT
+    report.assignee_user_id = None
+    for kind in ("sitzung", "patientengespraech", "notiz"):
+        take = Recording(user_id=author.id, title=f"RT04 {kind}", status="COMPLETED",
+                         original_filename="synthetic.wav")
+        db.session.add(take)
+        db.session.flush()
+        private = ClinicDictation(recording_id=take.id, author_user_id=author.id, pool_id=pool.id,
+                                  configured_recording_type=kind)
+        db.session.add(private)
+        db.session.flush()
+        db.session.add(workflow.ClinicWorkflowDictation(
+            id=private.id, author_user_id=author.id, pool_id=pool.id,
+            status=workflow.DRAFT, audio_seconds=4))
+    db.session.commit()
+"""
+
+
+@pytest.fixture(scope="module")
+def rt04_base(tmp_path_factory):
+    # Keep the original report (including its legacy type default) and add three private drafts.
+    source = support.SERVER.replace("server = make_server", RT04_SEED + "\nserver = make_server", 1)
+    with support.serve_app(tmp_path_factory.mktemp("rt04"), source) as base:
+        yield base
+
+
+@pytest.fixture(scope="module")
+def rt04_states(browser, rt04_base):
+    return {
+        "rows": support.login(browser, rt04_base, support.ROLES["author"]),
+        "empty": support.login(browser, rt04_base, "rt04-empty@local.test"),
+    }
+
+
+def _expect_rt04_rows(listing, kinds):
+    rows = listing.locator("[data-row]")
+    expect(rows).to_have_count(len(kinds))
+    for kind in kinds:
+        badge = listing.page.get_by_test_id("recording-type").filter(has_text=RT04_TYPES[kind])
+        row = rows.filter(has=badge)
+        expect(row.get_by_test_id("recording-type")).to_be_visible()
+        expect(row.get_by_test_id("recording-type")).to_have_text(RT04_TYPES[kind])
+        expect(row).to_have_accessible_description(re.compile(RT04_TYPES[kind]))
+        step = row.get_by_test_id("recording-next-step")
+        if kind == "bericht":
+            expect(step).not_to_have_text("Nur für Sie")
+        else:
+            expect(step).to_be_visible()
+            expect(step).to_have_text("Nur für Sie")
+    for marker in ("pending-heading", "pending-shortcut"):
+        if "bericht" in kinds:
+            expect(listing.get_by_test_id(marker)).to_be_visible()
+        else:
+            expect(listing.get_by_test_id(marker)).to_have_count(0)
+
+
+@pytest.mark.parametrize("scenario", ["rows", "empty"])
+@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, theme):
+    width, height = support.VIEWPORTS[size]
+    with browser.new_context(
+        storage_state=rt04_states[scenario], viewport={"width": width, "height": height},
+        **support.theme_context_options(theme),
+    ) as context:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        support._open_shell_view(page, rt04_base, "#/aufnahmen")
+        listing = page.get_by_test_id("clinic-recordings-view")
+        if width <= 390:
+            expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            expect(listing).to_have_count(0)
+            assert not support.horizontal_overflow(page)["document"]
+            page.set_viewport_size({"width": 1280, "height": 720})
+        control = listing.locator('select[data-testid="filter-type"]')
+        expect(control).to_be_visible()
+        expect(control).to_have_value("")
+        expect(control.locator('option[value=""]')).to_have_text("Alle")
+        assert set(control.locator("option").evaluate_all("options => options.map(option => option.value)")) == {
+            "", *RT04_TYPES,
+        }
+        expect(control.locator("option")).to_have_count(5)
+        if scenario == "rows":
+            _expect_rt04_rows(listing, RT04_TYPES)
+        else:
+            expect(listing.get_by_test_id("empty-state")).to_be_visible()
+            _expect_rt04_rows(listing, ())
+        assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
+        if os.environ.get("V8_BROWSER_OUT"):
+            OUT_DIR.mkdir(parents=True, exist_ok=True)
+            stem = OUT_DIR / f"rt04-p01-{scenario}-{size}-{theme}"
+            page.screenshot(path=str(stem.with_suffix(".png")), full_page=True, animations="disabled")
+            _save_rendered_dom(page, stem.with_suffix(".html"))
+        if scenario == "rows":
+            for kind in (*RT04_TYPES, ""):
+                with page.expect_response(
+                    lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings"
+                ) as response:
+                    control.select_option(kind)
+                assert response.value.ok
+                params = parse_qs(urlsplit(response.value.url).query, keep_blank_values=True)
+                assert params.get("recording_type") == ([kind] if kind else None)
+                expect(control).to_have_value(kind)
+                _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)

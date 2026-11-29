@@ -15,7 +15,6 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 from src.app import app as real_app
 from src.clinic import config, release, richtext, routes_output
 from src.clinic.clipboard_ledger import AuditClipboardLedger
-from src.clinic.kis import DisabledAdapter
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicRelease,
 )
@@ -151,7 +150,7 @@ def web(case, world, monkeypatch):
 
     flask.register_blueprint(rc.create_blueprint(
         authorize=allowed, source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
-    flask.register_blueprint(routes_output.create_blueprint(authorize=allowed, adapter_for=DisabledAdapter))
+    flask.register_blueprint(routes_output.create_blueprint(authorize=allowed))
 
     def client(uid):
         c = flask.test_client()
