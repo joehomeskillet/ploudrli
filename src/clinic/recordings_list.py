@@ -203,12 +203,6 @@ def list_recordings(
             parse_day(f"{archive_month}-01", "archive_month")
     pending_cursor = bool(pending_first and cursor and cursor.startswith("p."))
     after = None if cursor is None else (pending_cursor, *decode_cursor(cursor[2:] if pending_cursor else cursor))
-    if archive_month is not None:
-        if status != workflow.TO_ARCHIVE or date_from is not None or date_to is not None:
-            raise RecordingsQueryError("archive_month")
-        if archive_month != "all":
-            parse_day(f"{archive_month}-01", "archive_month")
-    after = decode_cursor(cursor) if cursor is not None else None
 
     by_id = {entry.row["dictation_id"]: entry for entry in entries}
     entry_ids = list(by_id)
@@ -381,6 +375,7 @@ def list_recordings(
             items[-1].update(archive_author_id=str(dictation.author_user_id), archive_month=month)
             if (pool_policy.decide(subject, 'reopen', dictation).allowed
                     and pool_policy.decide(subject, 'view', dictation).allowed
+                    and pool_policy.decide(subject, 'history', dictation).allowed
                     and workflow_actions.archived_reopen_available(dictation, archived)):
                 version = dictation.version_counter
                 items[-1]['archive_reopen'] = {'revision': version, 'etag': f'"{dictation_id}:{version}"'}
