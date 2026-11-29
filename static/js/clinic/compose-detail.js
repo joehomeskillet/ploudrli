@@ -465,6 +465,11 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }
@@ -476,11 +481,6 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
-        const assignmentVersion = V.ref(0);
-        function metadataDone() {
-            assignmentVersion.value += 1;
-            return c.load();
-        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;

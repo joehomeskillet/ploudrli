@@ -1589,12 +1589,12 @@ export const RECORDING_TEMPLATE = `
         <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
         <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
-      <div v-else-if="m.created" data-testid="created">
-        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status">{{ m.message }}</p>
+      <div v-else-if="m.created && !m.isPrivate" data-testid="created">
+        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ m.message }}</p>
         <p v-if="m.draft && !m.sendPreview && m.phase === 'sent' && m.plannedDestination"
            data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
-        <draft-send-fields v-if="!m.privateTake && m.draft && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
-        <required-categories v-if="!m.privateTake && !m.sendPreview && m.categories.length && (m.canSubmit || m.phase === 'checkingTarget')"
+        <draft-send-fields v-if="m.draft && !m.sendPreview && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
+        <required-categories v-if="!m.sendPreview && m.categories.length && (m.canSubmit || m.phase === 'checkingTarget')"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
         <details v-if="m.canSubmit && !m.sendPreview" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
           <summary style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>

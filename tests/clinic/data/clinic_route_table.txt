@@ -206,7 +206,6 @@ off recordings.reset_status {"action":"edit","arg":"recording_id","batch_all":fa
 off recordings.retry_failed_job {"action":"edit","arg":"job_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.save_metadata {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["id"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.save_summary_prompt_route {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
-off recordings.share_target {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recordings.toggle_archive {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.toggle_deletion_exempt {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.toggle_highlight {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
@@ -689,7 +688,6 @@ on recordings.reset_status {"action":"edit","arg":"recording_id","batch_all":fal
 on recordings.retry_failed_job {"action":"edit","arg":"job_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.save_metadata {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["id"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.save_summary_prompt_route {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
-on recordings.share_target {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recordings.toggle_archive {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.toggle_deletion_exempt {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.toggle_highlight {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
