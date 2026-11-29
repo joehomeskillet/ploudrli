@@ -36,8 +36,6 @@ def test_import_assignment(env, monkeypatch, request):
     admin, author, lead = (env[key] for key in ('admin', 'author', 'other'))
     typist, inactive = _user('typ'), _user('ina')
     admin.is_admin = True
-    # The shared import fixture makes author and other site admins; these routes need plain accounts.
-    author.is_admin = lead.is_admin = False
     db.session.add_all(ClinicAccountPolicy(user_id=u.id, status='active') for u in (admin, author, lead, typist))
     db.session.add(ClinicAccountPolicy(user_id=inactive.id, status='disabled'))
     db.session.commit()
