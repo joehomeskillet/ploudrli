@@ -60,7 +60,10 @@ def _exercise() -> None:
                             json={**SELF, 'choice': 'default_only', 'expected_version': 0})
     assert preference.status_code == 200, preference.json
     assert client.get(preflight).json == {'routable': True}
-    assert client.get(take_preflight).json == {'routable': True, 'direct_destination': 'Eigene Korrektur'}
+    assert client.get(take_preflight).json == {
+        'routable': True, 'direct_destination': 'Eigene Korrektur',
+        'file_target': {'mode': 'self_correction', 'label': 'Selbst korrigieren (Author)'},
+    }
     assert send(default, {'override': SELF}).json['code'] == 'CHOICE_DISABLED'
     assert send(default, {'expected_version': 0}).json['code'] == 'STALE_VERSION'
     with app.app_context():

@@ -82,10 +82,12 @@ describe('clinic api client', () => {
         expect(writes).toEqual([]);
     });
 
-    it('uses multipart and CSRF for audio segments and tracks only writes', async () => {
+    it('keeps preview read-only and tracks multipart audio and other dictation writes', async () => {
+        fetchMock.mockResolvedValueOnce(http({ status: 200, body: { text: 'Vorschau' } }));
         fetchMock.mockResolvedValue(http({ status: 200, body: { segment_id: 'segment' } }));
         const client = createClinicApiClient();
-        await client.request('/dictations/d1/templates/t1/preview');
+        const preview = await client.request('/dictations/d1/templates/t1/preview');
+        expect(preview).toMatchObject({ outcome: 'ok', data: { text: 'Vorschau' } });
         expect(client.dictationChanges).toBe(0);
         const formData = new FormData();
         formData.append('file', new Blob(['synthetic audio'], { type: 'audio/wav' }), 'synthetic.wav');
