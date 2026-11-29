@@ -263,7 +263,7 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
-                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" @locate-worklist="locateClinicWorklist"></clinic-recordings-view>
+                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
                     <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :key="clinicExactTarget?.id || 'normal'" :exact-target="clinicExactTarget" :client="clinicClient" :current-user="clinicUser" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" @show-recordings="goClinicView('clinic-recordings')" @show-worklist="goClinicView('clinic-worklist')" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
                     <keep-alive>
                         <clinic-resources-view v-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
