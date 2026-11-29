@@ -14,7 +14,10 @@ from src.clinic.guard import clinic_guard
 from src.clinic.route_policy import DISABLED, RECORDING, ROUTE_POLICY
 from src.models import SystemSetting, User
 
+from werkzeug.routing import AnyConverter, UUIDConverter
+
 _STRING_ARGS = {'session_id', 'group', 'label_name', 'token', 'filename'}
+_SYNTHETIC_UUID = '00000000-0000-4000-8000-000000000001'
 
 
 def _rule_for(endpoint, arg=None):
@@ -32,12 +35,19 @@ def _url(endpoint, world, rec_key='rec_b'):
     rule = _rule_for(endpoint, 'recording_id' if arg is None else arg)
     values = {}
     for name in rule.arguments:
-        if name == 'recording_id':
+        if name in (rule.defaults or {}):
+            values[name] = rule.defaults[name]
+        elif isinstance(rule._converters.get(name), UUIDConverter):
+            # Clinic routes (mounted at every start since SA-29) take uuid ids.
+            values[name] = _SYNTHETIC_UUID
+        elif name == 'recording_id':
             values[name] = world[rec_key]
         elif name == 'job_id':
             values[name] = world['job_' + rec_key[-1]]
         elif name in _STRING_ARGS:
             values[name] = 'x'
+        elif isinstance(rule._converters.get(name), AnyConverter):
+            values[name] = sorted(rule._converters[name].items)[0]
         else:
             values[name] = 1
     return app.url_map.bind('localhost').build(endpoint, values), _method(rule)

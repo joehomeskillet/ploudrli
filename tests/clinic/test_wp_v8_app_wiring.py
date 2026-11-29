@@ -142,6 +142,45 @@ def test_protection_state_survives_an_app_restart(result):
     assert result["two"]["cleared"]["protected"] is False
 
 
+WIRING = r'''
+import json
+from src.app import app
+from src.clinic import case_handoff
+from src.clinic.guard import clinic_guard
+from src.services.session_policy import _enforce_idle_timeout
+hooks = app.before_request_funcs[None]
+print("RESULT" + json.dumps({
+    "blueprints": sorted(name for name in app.blueprints if name in ("clinic_case", "clinic_offline")),
+    "order": [hooks.index(clinic_guard), hooks.index(_enforce_idle_timeout), hooks.index(case_handoff.capture)],
+    "manifest_lang": app.test_client().get("/static/manifest.json").json["lang"],
+}))
+'''
+
+
+def _startup_env(tmp_path, **extra):
+    env = {key: value for key, value in os.environ.items() if key not in ("CLINIC_MODE", "CLINIC_WEB_ONLY")}
+    env.update({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'sa29.db'}",
+                "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false",
+                "CLINIC_ORIGINALS_ROOT": str(tmp_path / "originals"), **extra})
+    return env
+
+
+def test_clinic_wiring_mounts_without_the_legacy_flag(tmp_path):
+    """SA-29: routes, case handoff and manifest mount at every start, in guard, idle, handoff order."""
+    wired = _run(WIRING, _startup_env(tmp_path))
+    assert wired["blueprints"] == ["clinic_case", "clinic_offline"]
+    assert wired["order"] == [0, 1, 2]
+    assert wired["manifest_lang"] == "de"
+
+
+def test_an_invalid_web_only_value_stops_the_start(tmp_path):
+    done = subprocess.run([sys.executable, "-c", "from src.app import app"], cwd=ROOT,
+                          env=_startup_env(tmp_path, CLINIC_WEB_ONLY="yes"),
+                          capture_output=True, text=True, timeout=300)
+    assert done.returncode != 0
+    assert "CLINIC_WEB_ONLY=1 requires enabled clinic mode" in done.stderr
+
+
 def test_author_pool_choice_is_deterministic_and_by_name(result):
     pools = result["setup"]["pools"]
     assert result["setup"]["chosen"] == [pools["Alpha"], pools["Alpha"]]

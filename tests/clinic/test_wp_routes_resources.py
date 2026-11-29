@@ -132,10 +132,11 @@ def on(tmp_path_factory):
     return _run("on", tmp_path_factory.mktemp("w200_on"))
 
 
-def test_clinic_mode_off_registers_nothing(tmp_path):
+def test_routes_mount_and_refuse_anonymous_without_the_legacy_flag(tmp_path):
+    """SA-29: the clinic routes mount at every start; anonymous callers are still refused."""
     result = _run("off", tmp_path)
-    assert result["clinic_endpoints"] == []
-    assert result["off_status"] == 404
+    assert EXPECTED <= set(result["clinic_endpoints"])
+    assert result["off_status"] in (302, 401, 403)
 
 
 def test_real_url_map_lists_every_handler_classified_as_auth(on):

@@ -216,10 +216,11 @@ def production(tmp_path_factory):
     return _run("production", tmp_path_factory.mktemp("x29_production"))
 
 
-def test_clinic_mode_off_leaves_the_url_map_unchanged(tmp_path):
+def test_url_map_is_the_same_without_the_legacy_flag(tmp_path, staging):
+    """SA-29: the clinic routes mount at every start."""
     result = _run("off", tmp_path)
-    assert result["clinic_endpoints"] == []
-    assert result["fields_rule_mounted"] is False
+    assert set(staging["clinic_endpoints"]) <= set(result["clinic_endpoints"])
+    assert result["fields_rule_mounted"] is True
 
 
 def test_metadata_field_routes_are_classified_auth_and_admin(staging):

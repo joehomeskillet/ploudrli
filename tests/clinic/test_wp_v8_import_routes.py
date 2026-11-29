@@ -133,8 +133,9 @@ def test_pool_lead_only_reads_its_configured_source_and_loses_access_on_demotion
 
 @stock_routes
 @pytest.mark.parametrize("path", PATHS)
-def test_import_routes_are_absent_with_clinic_mode_off(path):
-    assert app.test_client().get(PREFIX + path).status_code == 404
+def test_import_routes_refuse_anonymous_without_the_legacy_flag(path):
+    """SA-29: the import routes mount at every start; anonymous callers are refused."""
+    assert app.test_client().get(PREFIX + path).status_code == 401
 
 
 @stock_routes

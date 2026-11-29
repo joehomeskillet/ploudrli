@@ -183,9 +183,10 @@ def test_two_app_instances_share_one_receipt(tmp_path):
     assert first["conflict"] == second["conflict"] == "IDEMPOTENCY_CONFLICT"
 
 
-def test_clinic_mode_off_does_not_use_receipts(tmp_path):
+def test_receipts_are_wired_without_the_legacy_flag(tmp_path):
+    """SA-29: the receipt store is mounted at every start; a plain start writes no receipt."""
     result = _run("off", tmp_path)
-    assert result["has_run_once"] is False
+    assert result["has_run_once"] is True
     assert result["receipt_rows"] == 0
 
 

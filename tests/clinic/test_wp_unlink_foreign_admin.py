@@ -87,5 +87,6 @@ def test_csrf_unauthenticated_and_clinic_mode_off_unchanged(app_and_actor):
     anon, anon_headers = anonymous(app)
     assert anon.post(url(target, link_id), headers=anon_headers, json={"expected_version": 1}).status_code == 401
     assert link_status(link_id) == "active"
+    # Standalone (SA-29): the legacy flag no longer unmounts the route, and it opens nothing either.
     monkeypatch.setenv("CLINIC_MODE", "0")
-    assert client.post(url(target, link_id), headers=headers, json={"expected_version": 1}).status_code == 404
+    assert client.post(url(target, link_id), headers=headers, json={"expected_version": 1}).status_code == 403

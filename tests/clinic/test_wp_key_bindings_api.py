@@ -161,6 +161,6 @@ def test_session_csrf_and_clinic_mode(world, monkeypatch):
     assert c.get(URL).status_code == 200
     assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
     assert anon.get(URL).status_code == 401
-    # The stock app process mounts the clinic preferences only from SA-29 on.
+    # From SA-29 on the app process mounts the clinic preferences at every start.
     rules = {rule.rule for rule in real_app.url_map.iter_rules()}
-    assert URL not in rules
+    assert URL in rules

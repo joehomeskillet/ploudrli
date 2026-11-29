@@ -86,6 +86,6 @@ def test_clinic_mode_off_hides_route_and_url_map(world, monkeypatch):
     # The retired mode flag no longer switches the route off.
     monkeypatch.delenv("CLINIC_MODE")
     assert c.get(URL).status_code == 200
-    # The stock app process mounts the clinic preferences only from SA-29 on.
+    # From SA-29 on the app process mounts the clinic preferences at every start.
     rules = {rule.rule for rule in real_app.url_map.iter_rules()}
-    assert URL not in rules
+    assert URL in rules
