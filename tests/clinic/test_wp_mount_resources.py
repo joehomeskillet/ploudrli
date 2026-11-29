@@ -57,15 +57,13 @@ import sys
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import User
-from tests.clinic.clinic_support import browser_session
 with app.app_context():
     initialize_database(app)
     u = User(username="r217", email="r217@local.test", password="x", is_admin=False)
     db.session.add(u); db.session.commit(); uid = u.id
 c = app.test_client()
 with c.session_transaction() as s:
-    s.update(browser_session(uid))
-    s["_fresh"] = True
+    s["_user_id"] = str(uid); s["_fresh"] = True
 sys.stdout.write("BODY:" + c.get("/").get_data(as_text=True))
 '''
 

@@ -38,7 +38,6 @@ import io, json, struct, sys, wave
 from src.app import app
 from src.clinic import speaker_client
 from src.clinic.route_policy import ROUTE_POLICY
-from tests.clinic.clinic_support import browser_session
 from src.database import db
 from src.init_db import initialize_database
 from src.models import User
@@ -50,7 +49,7 @@ with app.app_context():
     user = User(username="v875", email="v875@example.invalid", password="x")
     db.session.add(user)
     db.session.commit()
-    uid = user.id
+    uid = str(user.id)
 
 endpoints = {rule.endpoint: sorted(rule.methods - {"HEAD", "OPTIONS"}) for rule in app.url_map.iter_rules()}
 out = {
@@ -80,7 +79,7 @@ speaker_client.embed_with_space = lambda path, timeout=0: speaker_client.Embeddi
 
 client = app.test_client()
 with client.session_transaction() as sess:
-    sess.update(browser_session(uid))
+    sess["_user_id"] = uid
     sess["_fresh"] = True
 token = client.get("/api/csrf-token").get_json()["csrf_token"]
 n = [0]

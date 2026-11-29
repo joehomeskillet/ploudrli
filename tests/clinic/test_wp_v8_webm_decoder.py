@@ -40,12 +40,11 @@ from pathlib import Path
 from unittest.mock import patch
 from src.app import app
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
-from tests.clinic.clinic_support import browser_session
 
 uid, media = int(sys.argv[1]), Path(sys.argv[2])
 client = app.test_client()
 with client.session_transaction() as session:
-    session.update(browser_session(uid))
+    session['_user_id'] = str(uid)
     session['_fresh'] = True
 headers = {'X-CSRF-Token': client.get('/api/csrf-token').json['csrf_token']}
 # Exercise deferred conversion while pytest's background queue workers stay stopped.

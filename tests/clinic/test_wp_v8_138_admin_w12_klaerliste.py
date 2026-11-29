@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import policy, pool_policy, pools, revisions
 from src.clinic.models import ClinicDictation, ClinicOriginal
@@ -24,8 +23,7 @@ from test_wp_worklist_entries import _dictation, _user
 def _client(user):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(user.id))
-        session['_fresh'] = True
+        session.update(_user_id=user.get_id(), _fresh=True)
     return client
 
 

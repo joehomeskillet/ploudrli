@@ -26,11 +26,6 @@ from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, Clinic
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
 from src.models import Group, GroupMembership, Recording, User
 
-if __name__ == '<run_path>':
-    from tests.clinic.clinic_support import browser_session
-else:
-    from clinic_support import browser_session
-
 COMMANDS = "/api/clinic/v1/parity/commands"
 NOW = datetime(2026, 11, 27, 9, 0, tzinfo=timezone.utc)
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,7 +123,7 @@ def _case(scene):
 def _client(user_id):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(user_id))
+        session["_user_id"] = str(user_id)
         session["_fresh"] = True
     token = client.get("/api/csrf-token").json["csrf_token"]
     return client, token

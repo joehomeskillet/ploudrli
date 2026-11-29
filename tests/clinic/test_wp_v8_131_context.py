@@ -29,7 +29,6 @@ def test_context_route(profile, tmp_path):
 def exercise(profile):
     from src.app import app, db
     from src.clinic import finalize_gates, lease, policy
-    from tests.clinic.clinic_support import browser_session
     from src.clinic.context_grants import ClinicContextGrantUse
     from src.clinic.kis import DisabledAdapter, MockKisAdapter
     from src.clinic.models import ClinicContextRevision, ClinicDictation
@@ -55,8 +54,7 @@ def exercise(profile):
     def login(uid):
         client = app.test_client()
         with client.session_transaction() as state:
-            state.update(browser_session(uid))
-            state['_fresh'] = True
+            state.update(_user_id=str(uid), _fresh=True)
         token = client.get('/api/csrf-token').json['csrf_token']
         return client, {'X-CSRF-Token': token}
 

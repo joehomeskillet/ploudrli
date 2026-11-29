@@ -15,7 +15,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.models import Recording, User
 
@@ -50,7 +49,7 @@ def world():
 def _client(user_id):
     client = app.test_client()
     with client.session_transaction() as sess:
-        sess.update(browser_session(user_id))
+        sess['_user_id'] = str(user_id)
         sess['_fresh'] = True
     return client
 

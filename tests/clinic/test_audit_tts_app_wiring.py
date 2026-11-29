@@ -50,7 +50,6 @@ with httpx.Client(transport=httpx.MockTransport(speaches)) as upstream:
         from src.app import app, db
         from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
         from src.clinic.revisions import add_asr_revision, add_human_revision, current_revision
-        from tests.clinic.clinic_support import browser_session
         from src.init_db import initialize_database
         from src.models import Recording, User
 
@@ -80,7 +79,7 @@ with httpx.Client(transport=httpx.MockTransport(speaches)) as upstream:
         def login(user_id):
             client = app.test_client()
             with client.session_transaction() as session:
-                session.update(browser_session(user_id))
+                session["_user_id"] = str(user_id)
                 session["_fresh"] = True
             token = client.get("/api/csrf-token").json["csrf_token"]
             return client, {"X-CSRF-Token": token}

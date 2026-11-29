@@ -7,12 +7,11 @@ import v8_browser_support as support
 
 
 def test_upstream_header_has_no_v8_markup(clinic_off, world):
-    from clinic_support import browser_session
     from src.app import app
 
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(world["user_admin"]))
+        session["_user_id"] = str(world["user_admin"])
         session["_fresh"] = True
     for path in ("/", "/account", "/admin"):
         response = client.get(path)

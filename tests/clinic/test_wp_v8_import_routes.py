@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import agent_channel, import_centre, import_source_config, policy, pools
 from src.clinic.config import clinic_mode_enabled
@@ -28,8 +27,10 @@ stock_routes = pytest.mark.skipif(CLINIC_AT_STARTUP, reason="run with CLINIC_MOD
 def _client(user):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(user.id))
+        session["_user_id"] = user.get_id()
         session["_fresh"] = True
+        session["clinic_provider"] = "local"
+        session["clinic_security_version"] = db.session.get(ClinicAccountPolicy, user.id).security_version
     return client
 
 

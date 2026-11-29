@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import sync_playwright
 
-from clinic_support import browser_session
 from src.app import app
 from test_wp_v8_shell_nav import _launch, _login, live_server  # noqa: F401
 
@@ -57,7 +56,7 @@ def test_shortcut_requires_sign_in_after_idle_expiry(clinic_on, monkeypatch, wor
     monkeypatch.setattr('src.services.session_policy.idle_timeout_minutes', lambda: 1)
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(world['user_a']))
+        session['_user_id'] = str(world['user_a'])
         session['_fresh'] = True
         session['_last_activity'] = time.time() - 120
 

@@ -24,7 +24,6 @@ from datetime import datetime, timezone
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import Recording, User
-from tests.clinic.clinic_support import browser_session
 from src.models.audit import AuditEvent
 from src.clinic import policy, revisions, workflow
 from src.clinic.context_grants import ClinicContextGrantUse
@@ -89,8 +88,7 @@ class Browser:
         self.c = app.test_client()
         if uid is not None:
             with self.c.session_transaction() as s:
-                s.update(browser_session(uid))
-                s["_fresh"] = True
+                s["_user_id"] = str(uid); s["_fresh"] = True
         self.token = self.c.get("/api/csrf-token").json["csrf_token"]
 
     def h(self, **more):

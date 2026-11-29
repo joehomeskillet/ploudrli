@@ -18,7 +18,6 @@ def check_capability():
     from src.clinic.config import dev_defaults
     from src.init_db import initialize_database
     from src.models import User
-    from tests.clinic.clinic_support import browser_session
 
     with app.app_context():
         initialize_database(app)
@@ -26,17 +25,15 @@ def check_capability():
         other = User(username='other', email='other@example.invalid', password='x')
         db.session.add_all([owner, other])
         db.session.commit()
-        account_version = owner.get_id()
-        owner_id, other_id = owner.id, other.id
+        account_version, other_version = owner.get_id(), other.get_id()
 
-    def signed_in(user_id):
+    def signed_in(version):
         client = app.test_client()
         with client.session_transaction() as session:
-            session.update(browser_session(user_id))
-            session['_fresh'] = True
+            session.update(_user_id=version, _fresh=True)
         return client
 
-    owner, other = signed_in(owner_id), signed_in(other_id)
+    owner, other = signed_in(account_version), signed_in(other_version)
     policy = dev_defaults()['web_client']
     expires_at = int(time()) + 300
     approval = dict(browser_id=BROWSER, account_version=account_version, version=5,
