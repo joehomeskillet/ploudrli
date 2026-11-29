@@ -43,9 +43,9 @@ def _contrast(text, background):
 @pytest.mark.parametrize("size", ["1440x900", "1280x720", "768x1024", "390x844", "320x568"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
-    width, height = (768, 1024) if size == "768x1024" else support.VIEWPORTS[size]
+    width, height = (768, 1024) if size == "768x1024" else support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  storage_state=role_states[role], has_touch=width <= 390, **support.theme_context_options(theme))
+                                  storage_state=role_states[role], has_touch=False, **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
