@@ -1,8 +1,10 @@
 import { getUploadCsrfToken } from '../modules/csrf.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { createLeaseController } from './lease-ui.js';
+import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICONS } from './recordings-ui.js';
 import { postTranscription } from './repeat-transcription-ui.js';
 import { formatAudioDuration } from './worklist-ui.js';
@@ -10,6 +12,7 @@ import { formatAudioDuration } from './worklist-ui.js';
 const LOAD_FAILED = 'Die Aufnahme konnte nicht geladen werden.';
 const UNAVAILABLE = 'Diese Aufnahme ist nicht verfügbar.';
 const START_FAILED = 'Der Text konnte nicht erstellt werden. Bitte versuchen Sie es erneut.';
+const TRASH_FAILED = 'Die Aufnahme konnte nicht in den Papierkorb verschoben werden.';
 
 export function isOwnPrivateRecording(detail, dictationId, userId) {
     return detail?.dictation_id === dictationId && userId != null
@@ -17,7 +20,7 @@ export function isOwnPrivateRecording(detail, dictationId, userId) {
 }
 
 export function createPrivateRecordingController({ client, dictationId, userId, state,
-    csrf = getUploadCsrfToken, post = postTranscription, newLease = createLeaseController }) {
+    csrf = getUploadCsrfToken, post = postTranscription, newLease = createLeaseController, confirmTrash = confirmDialog }) {
     const path = '/dictations/' + encodeURIComponent(dictationId);
     let disposed = false;
     let timer;
@@ -111,22 +114,35 @@ export function createPrivateRecordingController({ client, dictationId, userId, 
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    async function moveToTrash() {
+    async function trash() {
         if (disposed || !state.detail || state.starting || state.trashing) return false;
         state.trashing = true;
         state.trashError = '';
         try {
+            const confirmed = await confirmTrash({
+                title: 'Aufnahme löschen?',
+                message: 'Ton und Text werden in den Papierkorb verschoben.',
+                confirmLabel: 'In den Papierkorb', cancelLabel: 'Abbrechen', danger: true,
+            });
+            if (!confirmed || disposed || !state.detail) return false;
             const result = await client.request('/recordings/' + encodeURIComponent(dictationId) + '/trash', { method: 'POST' });
             if (disposed) return false;
-            if (result.outcome === 'ok') return true;
-            state.trashError = 'Die Aufnahme konnte nicht in den Papierkorb verschoben werden.';
-            return false;
+            if (result?.outcome === 'ok') {
+                dispose();
+                unavailable('');
+                return true;
+            }
+            state.trashError = TRASH_FAILED;
+        } catch {
+            if (!disposed) state.trashError = TRASH_FAILED;
         } finally {
             state.trashing = false;
         }
+        return false;
     }
 
-    return { load, canCreate, createText, download, moveToTrash, dispose() { disposed = true; clearTimeout(timer); } };
+    function dispose() { disposed = true; clearTimeout(timer); }
+    return { load, canCreate, createText, download, trash, dispose };
 }
 
 export const PrivateRecordingView = {
@@ -149,10 +165,10 @@ export const PrivateRecordingView = {
         });
         V.onMounted(controller.load);
         V.onBeforeUnmount(controller.dispose);
-        async function moveToTrash() {
-            if (await controller.moveToTrash()) emit('back');
+        async function trash() {
+            if (await controller.trash()) emit('back');
         }
-        return { state, controller, type, title, icon, date, duration, moveToTrash, Protection: DictationProtectionComponent(V) };
+        return { state, controller, type, title, icon, date, duration, trash, Protection: DictationProtectionComponent(V) };
     },
     template: `
       <section class="v8-page mx-auto max-w-3xl space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
@@ -166,6 +182,10 @@ export const PrivateRecordingView = {
               {{ type }}
             </span>
             <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Nur für mich</span>
+            <details>
+              <summary>Wer hat Zugriff?</summary>
+              <p>In Ploudrli können nur Sie diese Aufnahme anhören und den Text lesen. Das Sekretariat erhält keinen Zugriff.</p>
+            </details>
             <span>{{ date }}<template v-if="duration"> · {{ duration }}</template></span>
           </div>
         </header>
@@ -190,14 +210,15 @@ export const PrivateRecordingView = {
               <button v-if="controller.canCreate()" class="button !min-h-12" type="button"
                       @click="controller.createText()">Text jetzt erstellen</button>
             </template>
+            <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
             <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
             <button class="button primary !min-h-12" type="button" :disabled="!state.text"
-                    :aria-describedby="state.text ? null : 'private-download-hint'"
+                    aria-describedby="private-download-hint"
                     @click="controller.download()">Text herunterladen</button>
-            <p v-if="!state.text" id="private-download-hint" class="hint">Der Download wird verfügbar, sobald Text vorliegt.</p>
+            <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
           </section>
-          <button class="button quiet !min-h-12" type="button" :disabled="state.trashing || state.starting"
-                  @click="moveToTrash">In den Papierkorb</button>
+          <button class="button quiet !min-h-12" type="button" :disabled="state.starting || state.trashing"
+                  @click="trash">Aufnahme löschen</button>
           <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>
         </template>
       </section>`,
