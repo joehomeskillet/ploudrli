@@ -266,7 +266,7 @@ export const RecordingsView = {
       </li>
     </ul>
   </section>
-  <!-- The server filters by author, pool, status and period; the search runs over the loaded rows. -->
+  <!-- The server filters by author, pool, status, period and type; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
     <div id="crv-role-filters" class="record-filter-grid">
@@ -374,6 +374,19 @@ export const RecordingsView = {
               <span class="record-text">
                 <span class="record-title" :data-testid="r.ownTitle ? 'own-title' : null">{{ recordingLabel(r) }}</span>
                 <span class="record-subtitle" :id="'crv-processing-' + r.key">
+                  <template v-if="r.typeLabel">
+                    <span class="record-subtitle-item" data-testid="recording-type">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path :d="r.typeIcon" />
+                      </svg>
+                      {{ r.typeLabel }}
+                    </span>
+                    <span class="record-subtitle-item" data-testid="recording-routing">
+                      <i :class="r.isReport ? 'fa-regular fa-envelope' : 'fa-solid fa-lock'" aria-hidden="true"></i>
+                      {{ r.routingLabel }}
+                    </span>
+                  </template>
                   <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                   <span class="cl-sr-only">Spracherkennung: </span>
                   <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
