@@ -1014,6 +1014,21 @@ describe('managed take files', () => {
         expect(rec.openRecordedFile).not.toHaveBeenCalled();
     });
 
+    it('blocks local file actions after switching to recorder-only even with a managed grant', async () => {
+        let recorderOnly = false;
+        const rec = { ...recorder(), canUseLocalFiles: () => true, recordedFile: vi.fn(), openRecordedFile: vi.fn() };
+        const { c } = make({ recorder: rec, options: { recorderOnly: () => recorderOnly } });
+        await toReview(c);
+        expect(c.model()).toMatchObject({ canOpenLocal: true, canSaveLocal: true });
+
+        recorderOnly = true;
+        expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false });
+        expect(c.openLocal(audio()).code).toBe('local_denied');
+        expect(c.saveLocal().code).toBe('local_denied');
+        expect(rec.openRecordedFile).not.toHaveBeenCalled();
+        expect(rec.recordedFile).not.toHaveBeenCalled();
+    });
+
     it('replaces only the in-memory preview and retries the actual reopened bytes', async () => {
         const state = { audioBlobURL: { value: 'blob:original' }, audioChunks: { value: [] } };
         const createObjectURL = vi.fn(() => 'blob:reopened');
@@ -1112,7 +1127,7 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('<template v-if="m.mode === \'record\' && !m.created">');
         expect(RECORDING_TEMPLATE).toContain('<div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)"');
         expect(RECORDING_TEMPLATE).toMatch(/:data-testid="'file-type-' \+ type\.id" :disabled="!m\.canSelectFile \|\| \(type\.id === 'bericht' && !!m\.routing\)"/);
-        expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!m\.canUpload"/);
+        expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!selectedType \|\| !m\.canUpload"/);
     });
 
     it('samples the injected recorder level only while recording and stops on unmount', async () => {
