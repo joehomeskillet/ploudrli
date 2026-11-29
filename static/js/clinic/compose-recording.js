@@ -167,7 +167,7 @@ export const RECORDING_TYPES = Object.freeze([
     Object.freeze({ id: 'sitzung', label: 'Sitzung', description: 'mehrere Personen', hint: '' }),
     Object.freeze({
         id: 'patientengespraech', label: 'Patientengespräch', description: 'meist 2 Personen',
-        hint: 'Bitte informieren Sie die Patientin oder den Patienten und holen Sie das Einverständnis ein.',
+        hint: 'Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.',
     }),
     Object.freeze({ id: 'bericht', label: 'Bericht', description: 'Sie diktieren allein', hint: '' }),
     Object.freeze({
@@ -639,7 +639,7 @@ export function createRecordingViewController(options) {
     }
 
     async function loadCategories() {
-        if (isPrivate() || !client?.request || !allowed() || state.disposed || categoryLoad === 'loading' || pendingSend) return false;
+        if (privateTake() || !client?.request || !allowed() || state.disposed || categoryLoad === 'loading' || pendingSend) return false;
         categoryLoad = 'loading';
         categorySets = [];
         categoryValues = {};
@@ -940,6 +940,15 @@ export function createRecordingViewController(options) {
         return result;
     }
 
+    function restoreTake(take) {
+        const result = machine.restoreTake(take);
+        if (result.ok) {
+            recordingType = REPORT;
+            notify();
+        }
+        return result;
+    }
+
     /** Opens the created dictation in the page; false when none was created. */
     function openCreated() {
         const done = created();
@@ -1193,7 +1202,7 @@ export function createRecordingViewController(options) {
         return {
             mode: state.mode,
             phase: retryTimer !== null ? 'retryPending' : submission || phase(),
-            routing,
+            routing: state.mode === 'file' || !privateTake() ? routing : null,
             privateTake: privateTake(),
             recordingType: state.mode === 'file' ? recordingType : s.recordingType ?? startingType,
             isPrivate: privateTake(),
@@ -1409,7 +1418,7 @@ export function createRecordingViewController(options) {
         pause: whileActive(pause), resume: whileActive(resume), stop: whileActive(stop),
         rewind: whileActive(machine.rewind), play: whileActive(play),
         beginning: machine.beginning, end: machine.end,
-        send: whileActive(send), cancel: whileActive(cancelRecording), toggleSpeechRecognition: whileActive(toggleSpeechRecognition),
+        send: whileActive(send), cancel: whileActive(cancelRecording), restoreTake: whileActive(restoreTake), toggleSpeechRecognition: whileActive(toggleSpeechRecognition),
         canOpenLocal, saveLocal: whileActive(saveLocal), openLocal: whileActive(openLocal),
         selectFileType: whileActive(selectFileType), selectFile: whileActive(selectFile),
         sendFile: whileActive(sendFile), cancelFile: whileActive(cancelFile),
@@ -1751,8 +1760,8 @@ export const RECORDING_TEMPLATE = `
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
-        <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
-        <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
+        <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
+        <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
         <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ m.message }}</p>
@@ -1900,7 +1909,7 @@ export const RecordingView = {
             resumeTake: (send) => {
                 if (c.machine.getState().phase === 'paused') return send ? c.stop() : c.resume();
             },
-            restoreTake: c.machine.restoreTake,
+            restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
         V.watch?.(authorized, () => c.handmic.sync());

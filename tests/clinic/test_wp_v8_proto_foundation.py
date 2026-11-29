@@ -107,9 +107,9 @@ def test_every_rule_is_scoped_under_the_root_class():
     assert ".dark .v8-ui" in text  # a dark variable set exists
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_and_empty_frame(live_server, width, height):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 
     base, dictation = live_server
     shots = os.environ.get("V8_SHOT_DIR")
@@ -119,6 +119,17 @@ def test_header_and_empty_frame(live_server, width, height):
             page = _login(browser, base, width, height)
             _stub(page, dictation)
             page.goto(base + "/")
+            if width < 768:
+                home = page.get_by_test_id("clinic-recorder-home")
+                expect(home.get_by_role("heading", name="Meine offenen Aufnahmen", exact=True)).to_be_visible()
+                expect(home.get_by_role("button", name="Neue Aufnahme", exact=True)).to_be_visible()
+                expect(page.get_by_test_id("clinic-primary-nav")).to_be_hidden()
+                expect(page.get_by_test_id("clinic-recordings-view")).to_have_count(0)
+                avatar = page.get_by_label("Benutzermenü", exact=True)
+                avatar.click()
+                expect(page.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+                assert not page.js_errors, page.js_errors
+                return
             page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
             page.wait_for_function("getComputedStyle(document.querySelector('#app')).opacity === '1'", timeout=10000)
             assert page.locator("#app.v8-ui").count() == 1

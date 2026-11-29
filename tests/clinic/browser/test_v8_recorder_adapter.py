@@ -510,7 +510,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         context.close()
 
 
-def test_only_attested_managed_browser_retains_take_when_network_drops(tmp_path, browser):
+def test_only_attested_managed_browser_retains_take_when_network_drops(browser, tmp_path):
+    # Reuse the module's sync Playwright instance; a second sync_playwright() in the same process fails.
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
     with support.serve_app(tmp_path, source) as base:
         session = support.login(browser, base, support.ROLES['author'])
@@ -764,8 +765,13 @@ def _prepare_draft(page, base, view, wav, mobile):
         page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
         return receipt
     view.get_by_test_id('mode-file').click()
-    view.locator('input[type=file]').set_input_files(wav)
-    with page.expect_response(base + '/upload') as upload:
+    tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
+    expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
+    expect(view.locator('#crv-file')).to_be_disabled()
+    tiles.get_by_test_id('file-type-bericht').click()
+    expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
+    view.locator('#crv-file').set_input_files(wav)
+    with page.expect_response(lambda res: res.url == base + '/upload' and res.request.method == 'POST') as upload:
         view.get_by_test_id('file-upload').click()
     assert upload.value.status == 202, upload.value.text()
     return upload.value.json()

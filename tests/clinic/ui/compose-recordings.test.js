@@ -14,12 +14,12 @@ describe('recordings view component', () => {
         expect(tpl).toContain('@click.prevent="c.open(r)"');
     });
 
-    it('renders the three role cells separately and the fallback marker in table and cards', () => {
+    it('renders three separate role cells and the fallback marker in a single responsive list', () => {
         for (const cell of ['data-cell="author"', 'data-cell="pool"', 'data-cell="lease"']) expect(tpl).toContain(cell);
         expect(tpl.match(/data-testid="fallback"/g)).toHaveLength(2);
         expect(tpl).toContain('r.fallbackTip');
-        expect(tpl).toContain('md:hidden');
-        expect(tpl).toContain('hidden md:table');
+        expect(tpl.match(/data-testid="open-link"/g)).toHaveLength(1);
+        expect(tpl).toContain('class="record-filter-grid"');
     });
 
     it('uses no hard colours, patient fields, storage or URL state', () => {

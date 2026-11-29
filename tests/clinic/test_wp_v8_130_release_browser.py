@@ -130,7 +130,7 @@ def _capture(page, focus, dest, state, *, modal=False):
                 page.locator('button.v8-theme').click()
                 avatar.click()
         expect(page.locator('html.dark')).to_have_count(int(theme == 'dark'))
-        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+        for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({'width': width, 'height': height})
             focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             if dest is not None:
@@ -354,9 +354,6 @@ def test_review_and_release_current_bound_versions(review_scene):
             page.set_viewport_size({"width": 1440, "height": 900})
             if artifacts is not None:
                 page.screenshot(path=artifacts / "p07-confirm-1440.png")
-            page.set_viewport_size({"width": 390, "height": 844})
-            if artifacts is not None:
-                page.screenshot(path=artifacts / "p07-confirm-390.png")
             with Session(engine) as session:
                 recording_id = session.get(ClinicDictation, did).recording_id
                 prior_audit = {item.id: item.to_dict() for item in

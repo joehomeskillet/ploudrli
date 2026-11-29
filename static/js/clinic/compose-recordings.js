@@ -167,18 +167,15 @@ export const RecordingsView = {
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
   <div class="page-head recordings-head">
-    <div>
-      <div class="hline"><h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1><span v-if="c.state.loaded" class="count-pill" data-testid="total-count">{{ c.totalLabel() }}</span></div>
-      <p class="subtitle break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice || t.subtitle }}</p>
+    <div class="hline">
+      <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
+      <span role="status" class="count-pill" data-testid="total-count">{{ c.state.loaded && !c.state.loading && !c.state.error && !c.state.denied ? c.countLabel() : '' }}</span>
     </div>
-    <div class="page-actions">
-      <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
-              aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
-              @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
-              :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
-    </div>
+    <a href="/#/neu" data-testid="start-recording" class="button primary">
+      <i class="fa-solid fa-microphone" aria-hidden="true"></i>{{ t.startRecording }}
+    </a>
   </div>
+  <p v-if="c.state.startNotice" class="break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice }}</p>
   <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
           style="min-height: 48px; margin-bottom: var(--ui-space-4); white-space: normal"
           data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
@@ -196,76 +193,68 @@ export const RecordingsView = {
       </li>
     </ul>
   </section>
-  <!-- Filter card (prototype record-toolbar). The server filters by author, pool, status and period; the search runs over the loaded rows. -->
+  <!-- The server filters by author, pool, status and period; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
-    <div class="record-toolbar">
-      <label class="record-search" :title="t.loadedOnly">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-        <input type="search" style="border: 0; padding: 0; min-height: 0; height: auto; background: transparent; box-shadow: none; font-size: 13px" data-testid="filter-search" :aria-label="t.searchLabel" :placeholder="t.searchPlaceholder" autocomplete="off" v-model="c.state.query">
+    <div id="crv-role-filters" class="record-filter-grid">
+      <label><span>{{ t.searchLabel }}</span>
+        <input type="search" class="record-select" data-testid="filter-search" :placeholder="t.searchPlaceholder"
+               autocomplete="off" v-model="c.state.query">
       </label>
-      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px"
-              data-testid="filter-scope" disabled :aria-label="t.scopeLabel" :title="t.scopeHint">
-        <option value="">{{ t.scopeAll }}</option>
-      </select>
-      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px" data-testid="filter-status" :aria-label="t.statusLabel" v-model="c.state.draft.status" @change="c.applyFilters()">
-        <option value="">{{ t.statusAny }}</option>
-        <option v-for="(label, key) in c.statusOptions" :key="key" :value="key">{{ label }}</option>
-      </select>
-      <div class="record-period-and-type">
-        <select class="record-select" style="appearance: auto; width: auto; font-size: 12px" data-testid="filter-period" :aria-label="t.periodLabel" :value="c.picker.period"
+      <label><span>{{ t.statusLabel }}</span>
+        <select class="record-select" data-testid="filter-status" v-model="c.state.draft.status" @change="c.applyFilters()">
+          <option value="">{{ t.statusAny }}</option>
+          <option v-for="(label, key) in c.statusOptions" :key="key" :value="key">{{ label }}</option>
+        </select>
+      </label>
+      <label><span>{{ t.periodLabel }}</span>
+        <select class="record-select" data-testid="filter-period" :value="c.picker.period"
                 @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
           <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
         </select>
-        <label>
-          {{ t.typeLabel }}
-          <select class="record-select" style="appearance: auto; min-height: 48px; padding-inline-end: var(--ui-space-2)"
-                  data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
-            <option value="">{{ t.typeAll }}</option>
-            <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
-          </select>
-        </label>
-      </div>
-    </div>
-    <div id="crv-role-filters" class="record-role-filters">
-      <label style="position: relative"><span>{{ t.poolId }}</span>
-        <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-pool" list="crv-pools" autocomplete="off"
+      </label>
+      <label><span>{{ t.poolId }}</span>
+        <input type="text" class="record-select" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
-        <svg style="position: absolute; right: 11px; bottom: 14px; pointer-events: none" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         <datalist id="crv-pools"><option v-for="o in c.options.pools" :key="o.value" :value="o.label"></option></datalist>
       </label>
-      <label style="position: relative"><span>{{ t.authorId }}</span>
-        <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-author" list="crv-authors" autocomplete="off"
+      <label><span>{{ t.authorId }}</span>
+        <input type="text" class="record-select" data-testid="filter-author" list="crv-authors" autocomplete="off"
                :placeholder="t.authorAny" :value="c.picker.author" @input="c.pick('author', $event.target.value)">
-        <svg style="position: absolute; right: 11px; bottom: 14px; pointer-events: none" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         <datalist id="crv-authors"><option v-for="o in c.options.authors" :key="o.value" :value="o.label"></option></datalist>
       </label>
+      <label><span>{{ t.typeLabel }}</span>
+        <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
+          <option value="">{{ t.typeAll }}</option>
+          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+        </select>
+      </label>
     </div>
-    <div v-if="c.canReset() || c.hasDraftChanges()" class="record-role-filters">
-      <template v-if="c.picker.period === 'custom'">
-        <label><span>{{ t.from }}</span>
-          <input type="date" class="record-select" style="font-size: 12px" data-testid="filter-from" v-model="c.state.draft.from">
-        </label>
-        <label><span>{{ t.to }}</span>
-          <input type="date" class="record-select" style="font-size: 12px" data-testid="filter-to" v-model="c.state.draft.to">
-        </label>
-      </template>
-      <div class="page-actions">
-        <button v-if="c.hasDraftChanges()" type="submit" class="btn btn--primary primary" style="font-size: 12px; min-height: 40px" data-testid="apply">{{ t.apply }}</button>
-        <button v-if="c.canReset()" type="button" class="btn btn--ghost !min-h-12" style="font-size: 12px" data-testid="reset" @click="c.resetFilters()">{{ t.reset }}</button>
-      </div>
+    <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
+      <label><span>{{ t.from }}</span>
+        <input type="date" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
+      </label>
+      <label><span>{{ t.to }}</span>
+        <input type="date" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
+      </label>
+    </div>
+    <div v-if="c.canReset() || c.hasDraftChanges()" class="page-actions record-filter-actions">
+      <button v-if="c.hasDraftChanges()" type="submit" class="button" data-testid="apply">{{ t.apply }}</button>
+      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
   </form>
+  <div class="page-actions record-list-actions">
+    <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
+            aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
+            @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
+            :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
+  </div>
   <div v-if="c.state.denied" role="alert" class="cl-alert" data-testid="denied-state">{{ t.denied }}</div>
   <template v-else>
     <div v-if="c.state.error" role="alert" class="cl-alert" :style="c.errorStyle" data-testid="load-error">
       <span><span v-if="c.state.stale">{{ t.stale }} </span>{{ c.state.error }}</span>
       <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" @click="c.load()">{{ t.retry }}</button>
-    </div>
-    <div v-if="c.state.loaded && !c.state.error" class="record-list-meta">
-      <p role="status" aria-live="polite" data-testid="result-count">{{ c.countLabel() }}</p>
-      <div class="record-order"><span class="sort-label">{{ t.sortLabel }}</span>
-        <select class="record-select sort-select" style="appearance: auto; width: auto" data-testid="sort-select" disabled :aria-label="t.sortSelect" :title="t.sortHint"><option value="newest">{{ t.sortNewest }}</option></select></div>
     </div>
     <p v-if="c.searchPartial()" class="sort-label" role="status" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
     <div v-if="c.state.loading" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
@@ -276,8 +265,9 @@ export const RecordingsView = {
       <div class="empty-icon" aria-hidden="true">◉</div>
       <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
       <p>{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
-      <button v-if="c.hasFilters() || c.hasQuery()" type="button" class="primary !min-h-12" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
+    <!-- One responsive list: the grid of .recording-row changes at the prototype breakpoints.
+         The former copies (table "hidden md:table" and cards) are gone; the role cells keep their data-cell markers. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
       <section v-for="g in c.groups()" :key="g.key || 'd:' + g.day" class="date-group"
                :id="g.pending ? 'crv-pending' : null" :aria-labelledby="g.pending ? 'crv-pending-title' : null"

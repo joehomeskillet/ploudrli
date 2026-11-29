@@ -30,31 +30,24 @@ const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
 
 export const TEXT = Object.freeze({
     title: 'Aufnahmen',
-    subtitle: 'Alle Aufnahmen an einem Ort, nach Aufnahmezeit geordnet.',
+    startRecording: 'Aufnahme starten',
+    searchLabel: 'Suche',
+    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
+    periodAny: 'Gesamter Zeitraum',
     pending: 'Noch nicht beim Schreibdienst',
     pendingSaved: 'Diese Aufnahmen sind gespeichert.',
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
-    searchLabel: 'Aufnahmen durchsuchen',
-    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
-    periodAny: 'Alle Zeiten',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
     periodCustom: 'Eigener Zeitraum',
-    periodLabel: 'Zeitraum der Aufnahme',
-    statusLabel: 'Status der Aufnahme',
+    periodLabel: 'Zeitraum',
+    statusLabel: 'Status',
     typeLabel: 'Art',
     typeAll: 'Alle',
     privateRecording: 'Nur für Sie',
     checkText: 'Text prüfen',
     openDetails: 'Details öffnen',
-    sortLabel: 'Aufnahmedatum',
-    sortNewest: 'Neueste zuerst',
-    sortSelect: 'Aufnahmen chronologisch sortieren',
-    scopeLabel: 'Aufnahmen oder Archiv',
-    sortHint: 'Die neuesten Aufnahmen stehen immer zuerst.',
-    scopeHint: 'Diese Ansicht zeigt alle Aufnahmen, für die du berechtigt bist.',
-    scopeAll: 'Alle Aufnahmen',
     noMatchLoaded: 'Keine Treffer in den geladenen Aufnahmen.',
     searchLoadedHint: 'Die Suche durchsucht nur die bereits geladenen Aufnahmen. Lade weitere Aufnahmen, um mehr zu finden.',
     resultOf: '{n} von {m} Aufnahmen',
@@ -84,7 +77,7 @@ export const TEXT = Object.freeze({
     noPool: 'Kein Schreibdienst zugeordnet',
     noAuthor: 'Unbekannt',
     none: '–',
-    apply: 'Anwenden',
+    apply: 'Filter anwenden',
     reset: 'Zurücksetzen',
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
@@ -284,6 +277,7 @@ export function toViewRow(item, userId) {
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
+    const ownTitle = typeof item.own_title === 'string' ? item.own_title.trim() : '';
     const reference = formatDictationReference(item.dictation_id);
     const authorName = nameOf(item.dictated_by) || TEXT.noAuthor;
     const poolText = pools.length ? pools.join(', ') : TEXT.noPool;
@@ -318,13 +312,14 @@ export function toViewRow(item, userId) {
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),
         caseDisplay: item.case_display || '',
-        ownTitle: typeof item.own_title === 'string' ? item.own_title.trim() : '',
+        ownTitle,
         workflowStatus: item.workflow_status || null,
         heading,
         captureLabel: item.capture_label || '',
         hasLease: isReport && nameOf(item.lease_holder) !== null,
         fallbackText: source === 'imported' ? TEXT.fallbackImportedText : (source === 'created' ? TEXT.fallbackCreatedText : ''),
-        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
+        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display,
+            !item.case_display && item.capture_label, ownTitle, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
     };
 }
 
@@ -340,7 +335,7 @@ export function groupByDay(rows, today) {
     return groups;
 }
 
-/** Client-side text search over the loaded rows: every word must occur in author, pool, Fall-ID or ID. */
+/** Every word must occur in a visible search field of the loaded row. */
 export function matchesQuery(row, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     return words.every((w) => row.searchText.includes(w));
@@ -440,10 +435,10 @@ export function createRecordingsController(options) {
     const fieldOf = (kind) => (kind === 'pool' ? 'pool_id' : 'author_id');
     // Text shown in a name field: the name of a known ID, else the ID as typed.
     const textOf = (kind, id) => (id ? (registryOf(kind).get(String(id)) || String(id)) : '');
-    const refreshPickers = () => {
+    const refreshPickers = (keepCustom = false) => {
         picker.author = textOf('author', state.draft.author_id);
         picker.pool = textOf('pool', state.draft.pool_id);
-        picker.period = periodOf(state.draft.from, state.draft.to);
+        picker.period = keepCustom ? 'custom' : periodOf(state.draft.from, state.draft.to);
     };
     const refreshOptions = () => {
         optionState.authors = optionList(registry.authors, state.filters.author_id);
@@ -478,7 +473,7 @@ export function createRecordingsController(options) {
     function persist() {
         memory.snapshot = {
             rows: state.rows.slice(), nextCursor: state.nextCursor, loadedRevision, loadedPages,
-            filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, scrollTop,
+            filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, period: picker.period, scrollTop,
             options: { authors: [...registry.authors], pools: [...registry.pools] },
             accountId, pendingCount: state.pendingCount, unsentCount: state.unsentCount,
             denied: state.denied, error: state.error,
@@ -561,7 +556,7 @@ export function createRecordingsController(options) {
     function applyFilters() {
         state.startNotice = '';
         state.filters = { ...state.draft };
-        refreshPickers();
+        refreshPickers(picker.period === 'custom');
         state.nextCursor = null;
         state.rows = [];
         return load();
@@ -628,7 +623,7 @@ export function createRecordingsController(options) {
                 registry.pools = new Map(snap.options.pools);
             }
             refreshOptions();
-            refreshPickers();
+            refreshPickers(snap.period === 'custom');
             loadedRevision = snap.loadedRevision;
             loadedPages = snap.loadedPages || 1;
             return refreshIfChanged();

@@ -7,7 +7,6 @@ import { savedColorScheme } from '../utils/theme-defaults.js';
 import { filenameFromContentDisposition } from '../utils/content-disposition.js';
 import { confirmDialog } from '../utils/dialogs.js';
 import { hasSpeakerLabels, realSpeakers } from '../utils/speaker-labels.js';
-import { watchRecorderOnly } from '../../clinic/recorder-only.js';
 
 /**
  * Decide whether the sidebar should start collapsed.
@@ -42,9 +41,9 @@ const syncEditorFullscreen = () => {
 };
 
 // Shared with the route guard, which needs the flag before useUI is created.
-export function useRecorderOnly(enabled) {
+export function useRecorderOnly(watchRecorderOnly) {
     const recorderOnly = Vue.ref(false);
-    if (enabled && window.matchMedia) {
+    if (watchRecorderOnly && window.matchMedia) {
         Vue.onUnmounted(watchRecorderOnly(window.matchMedia.bind(window), matches => { recorderOnly.value = matches; }));
     }
     return recorderOnly;
