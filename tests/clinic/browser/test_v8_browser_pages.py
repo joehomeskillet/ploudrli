@@ -269,20 +269,26 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
         label = page.get_by_test_id("vox-status") if page_id == "P04" else page.locator(".v8-page h1:visible").first
         label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
-        menu = page.get_by_test_id("clinic-pages-menu")
-        trigger = menu.locator("summary")
+        # LY-01: the page entries live in the profile menu; the header has no pages menu any more.
+        trigger = page.locator("[data-user-menu-toggle]:visible").first
+        menu = page.locator("[data-user-menu-dropdown]")
         for opened in (False, True):
             if opened:
                 trigger.click()
+                expect(menu).to_be_visible()
             overflow = support.horizontal_overflow(page)
             assert not (overflow["document"] or overflow["body"]), (page_id, opened, overflow)
-            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
+            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary,[data-user-menu-toggle]):visible')
             for control in [label, *controls.all()]:
                 bounds = control.bounding_box()
                 assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
             assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
             if opened:
-                menu.get_by_role("link").last.click(trial=True)
+                entries = menu.locator("a:visible")
+                for entry in entries.all():
+                    bounds = entry.bounding_box()
+                    assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+                entries.last.click(trial=True)
             else:
                 for control in controls.all():
                     control.click(trial=True)
