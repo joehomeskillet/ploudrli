@@ -44,3 +44,5 @@ Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit un
 
 ## FX-rel64 – Gebundene Abnahmeregel im Diktatdetail
 Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Stand. Die Verlängerung derselben Sperre ersetzt die gebundenen Versionen nicht. Nach einem Revisionskonflikt kann die Schreibkraft den aktuellen Stand ausdrücklich laden und erneut einreichen.
+## FX-063517 – Zugängliche Schreibweise im Wortschatz
+Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Auswahlkästchen behält seine eigene Beschriftung.
