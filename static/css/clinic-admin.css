@@ -790,6 +790,11 @@
     .v8-ui .asr-admin-layout .asr-wait input { max-width: none; }
     .v8-ui .asr-admin-layout .asr-save-actions .primary { width: 100%; }
 }
+@media (max-width: 530px) {
+    .v8-ui .asr-admin-layout [aria-labelledby="asr-config-title"] { gap: var(--sp-2); }
+    .v8-ui .asr-admin-layout .field-grid { row-gap: var(--sp-1); }
+    .v8-ui .asr-admin-layout .asr-save-actions { margin-top: var(--sp-1); }
+}
 
 .cadm .clinic-vocabulary-view .vocabulary-ui > .filterbar { margin-block: 0; }
 .cadm .clinic-vocabulary-view .vocabulary-ui .filterbar label { margin: 0; }
@@ -912,7 +917,9 @@
     .v8-ui .voc-proposal-table th:last-child { width: 36%; }
     .v8-ui .voc-proposal-table :is(.small, .tag) { max-width: 100%; white-space: normal; }
     .cadm .clinic-vocabulary-view > .tabs { flex-wrap: wrap; }
-    .cadm .clinic-vocabulary-view > .tabs > button { flex-shrink: 0; }
+    /* Narrow side padding keeps the four 48 px tabs on one row on phones so the word list stays in view;
+       wrapping remains the fallback for wider labels. */
+    .cadm .clinic-vocabulary-view > .tabs > button { flex: 1 0 auto; padding-inline: var(--sp-1); }
     .v8-ui .vocabulary-ui .voc-filters {
         grid-template-columns: repeat(6, minmax(0, 1fr));
         row-gap: var(--sp-1);
