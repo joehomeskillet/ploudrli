@@ -34,6 +34,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
+import { LiveTransfer } from './live-transfer-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
 import { ReadAloud } from './read-aloud-ui.js';
@@ -166,6 +167,8 @@ export function createLiveViewController(options) {
     let lost = false; // the last request ended without an answer
     let disposed = false;
     let recovering = false;
+    // The last resume request; a named draft's holder may only be released or switched once it has answered.
+    let adopting = Promise.resolve();
 
     const client = {
         async request(path, o) {
@@ -242,7 +245,13 @@ export function createLiveViewController(options) {
         captureModule.releaseLiveHolder(position, { client_id: clientId, generation: position.generation });
     }
 
-    async function adoptSession(autoContinue = false) {
+    function adoptSession(autoContinue = false) {
+        const pending = resumeSession(autoContinue);
+        adopting = pending.catch(() => {});
+        return pending;
+    }
+
+    async function resumeSession(autoContinue) {
         recovering = true;
         // The draft picker owns and releases a named draft's holder.
         const onHolder = captureModule && !draftSession ? (position) => {
@@ -542,6 +551,9 @@ export function createLiveViewController(options) {
 
         saveUnsaved,
 
+        /** Resolves when the last resume request has answered (a late resume would reclaim a released holder). */
+        settled: () => adopting,
+
         dispose() {
             if (disposed) return;
             disposed = true;
@@ -570,8 +582,8 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
-    components: { ReadAloud },
     props: BODY_PROPS,
+    components: { LiveTransfer, ReadAloud },
     emits: ['correct'],
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
@@ -675,6 +687,7 @@ const LiveBody = {
         :ready="handoffReady && !draftBusy" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
+  <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue" />
   <section class="editor-workspace" :aria-label="TEXT.transcript">
     <div class="editor-heading" style="flex-wrap: wrap; gap: 8px 16px">
       <div class="document-title" style="flex-wrap: wrap; gap: 4px 12px">

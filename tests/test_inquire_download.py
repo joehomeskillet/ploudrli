@@ -247,16 +247,23 @@ def _sources_turn(sources):
     ]}
 
 
-@pytest.mark.parametrize('env, base', [
-    ({'APP_BASE_URL': 'https://speakr.example.com/'}, 'https://speakr.example.com'),
-    ({'APP_BASE_URL': ''}, 'http://localhost'),
+@pytest.mark.parametrize('env, base, request_kwargs', [
+    ({'APP_BASE_URL': 'https://speakr.example.com/'}, 'https://speakr.example.com', {}),
+    ({'APP_BASE_URL': ' https://speakr.example.com/clinic/// # Kommentar'}, 'https://speakr.example.com/clinic', {}),
+    ({'APP_BASE_URL': ''}, 'http://localhost', {}),
+    (
+        {'APP_BASE_URL': '  # Kommentar', 'TRUSTED_PROXIES': '10.0.0.1', 'TRUSTED_PROXY_HOPS': '1'},
+        'https://clinic.example.test',
+        {'headers': {'X-Forwarded-Host': 'clinic.example.test', 'X-Forwarded-Proto': 'https'},
+         'environ_overrides': {'REMOTE_ADDR': '10.0.0.1'}},
+    ),
 ])
-def test_citations_and_sources_are_absolute_hyperlinks(user_id, env, base):
+def test_citations_and_sources_are_absolute_hyperlinks(user_id, env, base, request_kwargs):
     with patch.dict(os.environ, env):
         resp = _post(user_id, _sources_turn([
             {'title': 'Budget review', 'url': '/recordings/5'},
             {'title': 'Standup', 'url': '/recordings/9?t=30'},
-        ]))
+        ]), **request_kwargs)
     assert resp.status_code == 200
     assert _paragraphs(resp)[2:] == [
         'You:', 'What is on the roadmap?',
