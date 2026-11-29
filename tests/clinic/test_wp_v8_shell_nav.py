@@ -161,7 +161,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zu Aufnahmen"
             back.click()
@@ -174,9 +174,9 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             worklist.wait_for(state="visible", timeout=30000)
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
-            author = row.locator('[data-label="Diktiert von"]').inner_text()
-            pool = row.locator('[data-label="Schreibdienst"]').inner_text()
-            row.get_by_test_id("open-row-title").click()
+            author = row.locator('[data-cell="author"]').inner_text().removeprefix("Diktiert von: ").strip()
+            pool = row.locator('[data-cell="pool"]').text_content().removeprefix("Schreibdienst: ").strip()
+            row.click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"

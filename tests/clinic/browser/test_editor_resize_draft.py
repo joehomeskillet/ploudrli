@@ -33,12 +33,13 @@ with app.app_context():
 """
 POINTER = """
 const nativeMatch = window.matchMedia.bind(window);
-const pointer = new EventTarget();
-pointer.matches = false;
-window.matchMedia = query => query === '(pointer: coarse)' ? pointer : nativeMatch(query);
-window.setCoarsePointer = active => {
-    pointer.matches = active;
-    pointer.dispatchEvent(new Event('change'));
+const shortTouch = new EventTarget();
+shortTouch.matches = false;
+window.matchMedia = query => query === '(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+    ? shortTouch : nativeMatch(query);
+window.setShortTouch = active => {
+    shortTouch.matches = active;
+    shortTouch.dispatchEvent(new Event('change'));
 };
 localStorage.setItem('clinic.pedal.keyboard.v1', JSON.stringify({mapping: {F9: 'playPause'}}));
 """
@@ -71,7 +72,7 @@ def _open_editor(page, editable=True, expected_text=None, worklist=False):
     expect(row).to_have_count(1)
     dictation = row.get_attribute("data-id")
     assert dictation
-    (row.get_by_test_id("open-row-title") if worklist else row).click()
+    row.click()
     text = page.get_by_test_id("text")
     if expected_text is None:
         expect(text).not_to_have_value("")
@@ -136,14 +137,14 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
             else:
                 expect(text).to_be_visible()
                 expect(text).to_have_value(DRAFT)
-        page.evaluate("setCoarsePointer(true)")
+        page.evaluate("setShortTouch(true)")
         _expect_suspended(page)
         page.evaluate("history.back()")
         expect(page).to_have_url(f"{app_base}/#/arbeitsliste")
         expect(text).to_be_hidden()
         page.evaluate("history.forward()")
         expect(page).to_have_url(f"{app_base}/#/diktat/{dictation}")
-        page.evaluate("setCoarsePointer(false)")
+        page.evaluate("setShortTouch(false)")
         expect(text).to_be_visible()
         expect(text).to_have_value(DRAFT)
         expect(text).to_be_editable()

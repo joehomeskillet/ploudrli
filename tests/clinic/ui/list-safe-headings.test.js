@@ -35,21 +35,20 @@ describe('safe primary list headings', () => {
         expect(recordingLabel(toViewRow({ dictation_id: '1' }))).toBe('Diktat · Ohne Datum');
     });
 
-    it('renders safe headings, references and the status information for each list', () => {
+    it('renders safe headings and keeps processing separate from workflow status', () => {
         expect(RecordingsView.template).toMatch(/class="record-title"[^>]*>{{ recordingLabel\(r\) }}/);
-        expect(RecordingsView.template).toContain('{{ t.recordingNumber }} {{ r.reference }}');
+        expect(RecordingsView.template).not.toContain('r.reference');
         expect(WorklistView.template).toContain('<strong>{{ c.dictationLabel(item.row) }}</strong>');
         expect(WorklistView.template).toContain('class="cl-row-reference">{{ c.referenceLabel(item.row) }}');
         expect(WorklistView.template).toContain('Arbeitsstand:');
         expect(WorklistView.template).toContain('Spracherkennung:');
         expect(WorklistView.template).toContain('Vollständige Diktatkennung');
         expect(RecordingsView.template).not.toContain('Vollständige Diktatkennung');
-        expect(RecordingsView.template.match(/data-testid="recording-next-step"/g)).toHaveLength(1);
-        expect(RecordingsView.template).toContain(`:id="'crv-next-' + r.key"`);
-        expect(RecordingsView.template).toContain('{{ r.nextStep }}');
-        expect(RecordingsView.template).toContain('data-testid="recording-text-state">{{ r.processing }}</span>');
+        expect(RecordingsView.template).not.toContain('recording-next-step');
+        expect(RecordingsView.template).toContain('data-testid="recording-status"');
+        expect(RecordingsView.template).toContain('data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>');
         expect(RecordingsView.template.match(/Arbeitsstand:/g)).toHaveLength(1);
-        expect(RecordingsView.template).toContain(`class="cl-sr-only">Arbeitsstand:</span>`);
+        expect(RecordingsView.template).toContain(`class="cl-sr-only">Arbeitsstand: </span>`);
         expect(RecordingsView.template.match(/Spracherkennung:/g)).toHaveLength(1);
         expect(RecordingsView.template).toContain(`class="cl-sr-only">Spracherkennung: </span>`);
         expect(RecordingsView.template).toContain(':aria-describedby=');

@@ -130,11 +130,14 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
             send.click()
-            expect(page.get_by_test_id("send-default")).to_be_visible()
+            target = page.get_by_test_id("send-default")
+            expect(target).to_be_visible()
+            target_name = target.inner_text()
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
                 page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("status")).to_contain_text("Eingereicht.")
+            expect(page.get_by_test_id("send-receipt")).to_have_text(f"Ziel: {target_name}")
             expect(page.get_by_test_id("receipt-saved")).to_be_visible()
             expect(page.get_by_test_id("open-created")).to_have_count(0)
 

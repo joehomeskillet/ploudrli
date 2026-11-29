@@ -48,34 +48,32 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
         page = context.new_page()
         support._show_recordings(page, app_base)
         records = page.get_by_test_id('clinic-recordings-view')
-        buttons = records.get_by_role('button', name='Text prüfen', exact=True)
-        expect(buttons).to_have_count(2)
-        for title in ('Text wird geschrieben', 'Persönliche Testnotiz'):
-            other = records.locator('.cl-reference-row').filter(has_text=title)
-            expect(other.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
+        expect(records.locator('[data-row-action="correction"], [data-row-action="details"]')).to_have_count(0)
         card = records.locator('.cl-reference-row').filter(has_text='Text wartet auf Prüfung')
         row = card.get_by_test_id('open-link')
         dictation = row.get_attribute('data-id')
         row.focus()
         page.keyboard.press('Tab')
-        action = card.get_by_role('button', name='Text prüfen', exact=True)
-        expect(action).to_be_focused()
-        assert action.evaluate(
+        page.keyboard.press('Shift+Tab')
+        expect(row).to_be_focused()
+        assert row.evaluate(
             "button => button.matches(':focus-visible') && getComputedStyle(button).outlineStyle !== 'none'"
         )
-        assert action.evaluate('(button) => button.getBoundingClientRect().height') >= 48
+        assert row.evaluate('(button) => button.getBoundingClientRect().height') >= 48
         page.keyboard.press('Enter')
         expect(page).to_have_url(app_base + f'/#/diktat/{dictation}')
         expect(page.get_by_test_id('clinic-correction-view')).to_have_attribute('data-open-mode', 'correction')
         assert page.evaluate('history.state.dictationId') == dictation
         correction = page.request.get(app_base + f'/api/clinic/v1/dictations/{dictation}/correction')
         assert correction.ok and correction.json()['text'] == 'Synthetischer Text zur Prüfung.'
-        page.get_by_test_id('clinic-correction-back').click()
-        card.get_by_role('button', name='Details öffnen', exact=True).click()
+        page.get_by_test_id('clinic-dictation-link-detail').click()
         expect(page).to_have_url(app_base + '/#/diktat/details')
         expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
         assert page.evaluate('history.state.dictationId') == dictation
         expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+        page.get_by_test_id('clinic-dictation-back').click()
+        page.get_by_test_id('clinic-correction-back').click()
+        expect(records).to_be_visible()
     finally:
         context.close()
 
@@ -92,7 +90,8 @@ def test_view_only_user_has_no_correction_button(browser, app_base, role_states)
         expect(row).to_be_visible()
         card = page.locator('.cl-reference-row').filter(has=row)
         expect(card.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
-        expect(card.get_by_role('button', name='Details öffnen', exact=True)).to_be_visible()
+        assert item['viewer_can_correct'] is False
+        expect(card.get_by_role('button')).to_have_count(1)
     finally:
         context.close()
 

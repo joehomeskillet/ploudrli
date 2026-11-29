@@ -199,6 +199,9 @@ def test_browser_login_worklist_row_and_open(live_server):
 
             # W16: no patient name or ID in the worklist.
             assert "patient" not in view.inner_text().lower()
+            table = view.get_by_test_id("worklist-table-toggle")
+            table.press("Enter")
+            expect(table).to_have_attribute("aria-pressed", "true")
             rows = view.locator("[data-row]")
             expect(rows).to_have_count(2)
             first = rows.first

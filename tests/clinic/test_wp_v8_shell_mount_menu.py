@@ -148,7 +148,7 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(recorder_start).to_be_enabled()
             expect(new).to_have_count(0)
             if mobile:
-                page.get_by_role("button", name="Zu meinen offenen Aufnahmen", exact=True).click()
+                page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True).click()
                 expect(start).to_be_visible()
             else:
                 page.get_by_test_id("nav-recordings").click()
