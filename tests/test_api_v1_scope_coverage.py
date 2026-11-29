@@ -14,7 +14,7 @@ EXPECTED = {
     "replace_notes", "replace_summary", "assign_speakers", "batch_update_recordings",
     "api_regenerate_title", "start_transcription", "start_summarization",
     "batch_transcribe_recordings", "delete_recording", "delete_recording_audio",
-    "batch_delete_recordings", "get_capabilities",
+    "batch_delete_recordings", "get_capabilities", "list_recording_changes",
 }
 
 

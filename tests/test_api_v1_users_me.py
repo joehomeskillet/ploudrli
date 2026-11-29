@@ -113,9 +113,9 @@ def test_users_me_reports_unset_auto_summarization_as_enabled():
 
 
 def test_openapi_documents_users_me():
+    assert app.test_client().get("/api/v1/openapi.json").status_code == 401
     with app.app_context():
         client = app.test_client()
-        assert client.get("/api/v1/openapi.json").status_code == 401
         user = _setup_user("me_schema")
         try:
             _login(client, user)
