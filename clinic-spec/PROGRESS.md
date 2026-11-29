@@ -137,3 +137,8 @@ Die mobile Startseite verwendet gemäss Q-MOBILE den Titel «Meine offenen Aufna
 ## WAVE-TESTS – Abgleich mit dem aktuellen Klinikstand
 
 Die Aufnahmenliste zeigt bei laufender Texterstellung auch, ob die Transkription wartet oder läuft. Der Schreibplatz fordert fehlende Wortzeiten erst an, wenn die aktuelle Audiofassung geladen ist. Die Browser-Fixture für die Live-Übergabe legt die Autorenpool-Mitgliedschaft einmal an. Paketentscheide und Prüfausgaben stehen in `.wp/REPORT.md`.
+## WAVE-ARCH – Archiv, Import und Live-Diktat
+
+P-110 gruppiert das Archiv nach Monat und diktierender Person. Berechtigte Personen können freigegebene Berichte mit Begründung erneut zur Bearbeitung öffnen. P-125 erfasst einen Löschantrag mit Auditnachweis. Aufnahmen, Revisionen und Archivstatus bleiben dabei erhalten.
+
+P-140 ergänzt das vorhandene Importformular um die Sicherungseinstellungen für Administratoren. P-248 bindet Live-Diktate an den gewählten Entwurf und das Browserfenster. P-253 ergänzt eine optionale Bindungsregel und anheftbare Aufnahmebedienelemente. Die lokalen Prüfergebnisse stehen im Arbeitspaketbericht.
