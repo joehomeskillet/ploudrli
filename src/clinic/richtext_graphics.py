@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.clinic import policy
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.rich_text_doc import RichTextError
 from src.database import db
@@ -101,8 +100,6 @@ def _dimensions(data: bytes) -> tuple[int, int]:
 
 
 def _authorize(dictation_id: str, actor_user_id: int, action: str) -> None:
-    if not clinic_mode_enabled():
-        raise RichTextError("clinic_mode_disabled")
     if not isinstance(dictation_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", dictation_id):
         raise RichTextError("forbidden")
     actor = db.session.get(User, actor_user_id) if type(actor_user_id) is int else None
