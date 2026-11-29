@@ -113,10 +113,8 @@ def run_daily_maintenance(app):
 
     try:
         with app.app_context():
-            from src.clinic.config import clinic_mode_enabled
-            if clinic_mode_enabled():
-                from src.clinic.private_recording_trash import purge_expired
-                purge_expired()
+            from src.clinic.private_recording_trash import purge_expired
+            purge_expired()
     except Exception as error:
         app.logger.error("Private recording trash maintenance failed: %s", type(error).__name__)
 

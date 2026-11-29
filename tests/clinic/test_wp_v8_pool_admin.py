@@ -407,6 +407,7 @@ def test_routes_are_mounted_classified_and_reachable_in_clinic_mode(tmp_path):
     assert (result["admin_list"], result["admin_create"], result["admin_usage"]) == (200, 201, 200)
 
 
-def test_routes_are_absent_with_clinic_mode_off(tmp_path):
+def test_routes_are_present_without_the_legacy_flag(tmp_path):
+    """SA-29: the pool administration mounts at every start; anonymous callers are still refused."""
     result = _reach("off", tmp_path)
-    assert result["endpoints"] == [] and result["status"] == 404
+    assert result["endpoints"] != [] and result["status"] in (302, 401, 403)

@@ -162,3 +162,6 @@ def test_session_and_csrf_without_legacy_flag(world, monkeypatch):
     # CSRF and sign-in still apply without the flag.
     assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
     assert anon.get(URL).status_code == 401
+    # From SA-29 on the app process mounts the clinic preferences at every start.
+    rules = {rule.rule for rule in real_app.url_map.iter_rules()}
+    assert URL in rules

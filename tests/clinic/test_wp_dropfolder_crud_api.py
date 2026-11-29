@@ -24,11 +24,12 @@ clinic_routes = pytest.mark.skipif(not CLINIC_AT_STARTUP, reason="clinic app reg
 
 
 @pytest.mark.skipif(CLINIC_AT_STARTUP, reason="requires stock app startup")
-def test_stock_app_keeps_dropfolder_routes_disabled():
+def test_app_without_the_legacy_flag_mounts_dropfolder_routes_closed():
+    """SA-29: the routes mount at every start; requests without a token or session change nothing."""
     stock = app.test_client()
-    assert stock.post(URL, json={}).status_code == 404
-    assert stock.delete(URL).status_code == 404
-    assert stock.delete(f"{URL}/{uuid4()}").status_code == 404
+    assert stock.post(URL, json={}).status_code in (400, 401, 403)
+    assert stock.delete(URL).status_code in (400, 401, 403, 405)
+    assert stock.delete(f"{URL}/{uuid4()}").status_code in (400, 401, 403)
     result = subprocess.run(
         [sys.executable, "-m", "pytest", __file__, "-q", "-p", "no:cacheprovider", "--timeout=120"],
         env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
