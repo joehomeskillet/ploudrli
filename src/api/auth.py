@@ -37,7 +37,6 @@ from src.auth.sso import (
     resolve_userinfo,
     update_user_profile_from_claims,
 )
-from src.services.email import can_email_user
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
@@ -152,16 +151,6 @@ class ClinicLoginForm(LoginForm):
 
 
 # --- Helper Functions ---
-
-def _email_notifications_available(user) -> bool:
-    """Whether to offer this user the completion-email toggle (#386).
-
-    Offering a switch that cannot do anything is worse than hiding it, so the
-    account page asks the same question the sender will ask: is SMTP set up,
-    and is this user's address one we can actually deliver to.
-    """
-    return can_email_user(user)
-
 
 def _admin_disabled_setting(key, default=False):
     """Whether a global admin switch is on, normalising the strings
@@ -696,12 +685,6 @@ def account():
                     'auto_translation' in request.form
                     and not _admin_disabled_setting('disable_auto_translation', True)
                 )
-            # Only honour the notification toggle when the form actually
-            # rendered it. The checkbox is hidden when Speakr cannot mail this
-            # user, and an absent checkbox must not silently clear a
-            # preference they set while SMTP was working.
-            if 'email_notifications_shown' in request.form:
-                current_user.notify_email_on_completion = 'notify_email_on_completion' in request.form
             # Audio player position — only update if the field is
             # actually present in the submission. The Preferences tab
             # (which doesn't expose the radio) submits without this
@@ -961,7 +944,7 @@ def account():
                            has_password=bool(current_user.password),
                            password_login_disabled=password_login_disabled,
                            speaker_embeddings_enabled=connector_supports_speaker_embeddings,
-                           email_notifications_available=_email_notifications_available(current_user),
+                           email_notifications_available=False,
                            contextual_labelling_available=contextual_labelling_available,
                            auto_speaker_labelling=current_user.auto_speaker_labelling,
                            auto_speaker_labelling_threshold=current_user.auto_speaker_labelling_threshold or 'medium',
