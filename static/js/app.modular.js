@@ -3356,6 +3356,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicRecorderMount = ref(null);
             const clinicRecorderTake = ref(false);
+            const clinicRecorderCanSend = ref(false);
             const clinicRecorderBusy = ref(false);
             const clinicRecorderKey = ref(0);
             const clinicRecorderTarget = ref(null);
@@ -3408,9 +3409,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const offline = clinicOffline.value;
                 return offline?.controller.unlock(offline.getWrapped);
             };
-            const updateClinicTake = ({ open, busy }) => {
+            const updateClinicTake = ({ open, busy, privateTake }) => {
                 if (open && recorderOnly.value) clinicRecorderTake.value = true;
                 if (!open) clinicRecorderTake.value = false;
+                clinicRecorderCanSend.value = open && !privateTake;
                 clinicRecorderBusy.value = busy && recorderOnly.value;
             };
             const clinicMicrophone = clinicRecorder ? {
@@ -5818,7 +5820,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
-                clinicRecorderMount, clinicRecorderTake, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
+                clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveMount, openClinicLiveCorrection, openClinicMenuDictation,

@@ -1395,22 +1395,6 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .correction-backstep input{width:7ch;min-height:44px;padding:6px 8px;border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface)}
 .v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:14px;font-weight:700;letter-spacing:-.1px;color:var(--v8-text)}
 .v8-ui .editor-page .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-@media(max-width:767px){.v8-ui .editor-page .document-id{min-width:0;white-space:normal;overflow-wrap:anywhere}.v8-ui .editor-page .document-title h2{flex-shrink:0}}
-@media(max-width:700px){
-  .v8-ui .editor-page .context-tools .tooltip{max-width:160px}
-  .v8-ui .editor-page .context-tools>.tool-wrap:nth-child(-n+2) .tooltip{left:0;right:auto}
-  .v8-ui .editor-page .symbol-toolbar .tooltip:not([data-visible=true]){display:none}
-  .v8-ui .editor-page .symbol-toolbar :is(.document-tools,.font-group)>.tool-wrap:last-child .tooltip{left:auto;right:0;transform:none}
-  .v8-ui .editor-page .editor-popover{position:static;width:auto;max-height:none;margin:8px 12px}
-  .v8-ui .editor-page .find-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto)}
-  .v8-ui .editor-page .find-row>input{min-width:0;width:100%}
-  .v8-ui .editor-page .find-count{grid-column:2 / -1;min-width:0}
-  .v8-ui .editor-page .review-hits button{min-height:44px}
-}
-@media(max-width:700px),(pointer:coarse){
-  .v8-ui .editor-page .editor-heading{flex-wrap:wrap}
-  .v8-ui .editor-page :is(.context-tools .icon-button,.context-drawer .dialoghead .icon-button,.live-inline-status .button,.alignment-panel .panel-header>button){min-width:48px;min-height:48px}
-}
 .v8-ui .editor-page[data-open-mode="player"] .compact-player{border:1px solid var(--line);background:var(--v8-s2);border-radius:8px;padding:8px 10px}
 .v8-ui .editor-page .player-dock .compact-player{box-sizing:border-box;flex-wrap:wrap}
 .v8-ui .editor-page .player-dock[data-player-moved] .compact-player{position:relative;z-index:30;width:min(100%, 640px);transform:translate(var(--player-x, 0px),var(--player-y, 0px));border:1px solid var(--line);border-radius:var(--ui-radius-sm);box-shadow:var(--shadow)}
@@ -1419,10 +1403,6 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .player-placement{display:flex;gap:2px;align-items:center;flex:none}
 .v8-ui .editor-page .player-move{cursor:grab;touch-action:none;user-select:none}
 .v8-ui .editor-page .player-move:active{cursor:grabbing}
-@media(max-width:700px){
-  .v8-ui .editor-page .player-dock .tempo-controls>input[type=range]{flex-basis:100%;min-width:0}
-  .v8-ui .editor-page .player-placement .icon-button{width:44px;height:44px;min-height:44px}
-}
 `;
 const LOCAL_CSS_ID = 'clinic-v8-schreibplatz-local';
 
