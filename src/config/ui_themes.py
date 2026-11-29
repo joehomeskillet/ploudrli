@@ -46,9 +46,8 @@ NEW_USER_AUDIO_PLAYER_POSITION = 'top'
 # templates/themes/<id>/ holds only the slots it overrides.
 # The slots sidebar-nav, sidebar-row, header-actions and detail-meta were
 # retired with the stock organizer shell (SA-18): the sidebar, header and
-# detail view that placed them are gone, so no page renders them. Their
-# theme overrides are removed; templates/themes/default/ still holds their
-# partials, which tests of the retired views read.
+# detail view that placed them are gone, along with their default partials
+# and theme overrides.
 SLOTS = (
     'transcript-turn',        # one speaker turn of the simple transcript (desktop)
     'transcript-turn-mobile',  # one speaker turn of the simple transcript (phones)

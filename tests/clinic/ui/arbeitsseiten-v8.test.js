@@ -3,7 +3,7 @@ import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-a
 import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
-import { PHASES, createRecorderPhasesComponent } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { PHASES } from '../../../static/js/clinic/recorder-phases-ui.js';
 import { createLiveSessionComponent } from '../../../static/js/clinic/live-session-ui.js';
 
 const templates = {
@@ -118,20 +118,6 @@ describe('archive summary', () => {
 describe('recorder captions and panels', () => {
     it('names every recorder phase and every file phase', () => {
         for (const phase of [...PHASES, 'idle', 'selected']) expect(typeof PHASE_CAPTIONS[phase]).toBe('string');
-    });
-
-    it('the phases panel keeps its children and carries panel and button classes', () => {
-        const vue = {
-            h: (tag, props, children) => ({ tag, props, children }),
-            defineComponent: (def) => def,
-            shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }),
-        };
-        const component = createRecorderPhasesComponent(vue);
-        const tree = component.setup({ options: { recorder: { startRecording() {}, pauseRecording() {}, resumeRecording() {}, stopRecording() {}, discardRecording() {}, uploadRecordedAudio() {} } } })();
-        expect(tree.props.class).toContain('panel');
-        expect(tree.children).toHaveLength(4);
-        expect(tree.children[2].children.every((b) => b.props.class === 'button')).toBe(true);
     });
 
     it('the live session panel marks unsaved phrases with a tag class and uses button classes', () => {

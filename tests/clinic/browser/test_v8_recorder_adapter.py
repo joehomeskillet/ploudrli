@@ -628,6 +628,16 @@ def _check_offline_take(context, base, managed):
                 errors = []
                 recovery.on('pageerror', lambda error: errors.append(str(error)))
                 attest(recovery)
+                if support.MOBILE_VIEWPORTS[size][0] >= 768:
+                    recovery.goto(base + '/#/offline')
+                    unlock(recovery)
+                    row = recovery.get_by_test_id('draft')
+                    expect(row).to_be_visible()
+                    with recovery.expect_download() as restored:
+                        row.get_by_test_id('restore').click()
+                    assert restored.value.path().read_bytes().startswith(b'\x1a\x45\xdf\xa3')
+                    assert not errors, errors
+                    continue
                 recovery.goto(base)
                 support._wait_loading_overlay_gone(recovery)
                 assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")

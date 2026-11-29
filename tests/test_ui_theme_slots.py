@@ -258,15 +258,10 @@ def test_allowed_differences_and_moved_markup_are_accepted():
 
 
 def test_the_default_partials_are_parsed():
-    found = behaviours(_read(THEMES_DIR, 'default', 'sidebar-row.html'))
-    assert 'handleRecordingClick(recording, $event, visibleRecordingIds) || selectRecording(recording)' in found['handlers']
-    assert 'toggleHighlight(recording)' in found['handlers']
-    assert 'sidebar.removeFromHighlighted' in found['label_keys']
     found = behaviours(_read(THEMES_DIR, 'default', 'transcript-turn.html'))
     assert {'data-start-time', 'data-segment-index'} <= found['data']
-    found = behaviours(_read(THEMES_DIR, 'default', 'header-actions.html'))
-    assert {'data-header-folder-toggle', 'data-header-more-menu', 'data-header-reprocess-menu'} <= found['data']
-    assert 'data-i18n=headerActions.deleteRecording' in found['data']
+    found = behaviours(_read(THEMES_DIR, 'default', 'status-area.html'))
+    assert {'data-queue-float', 'data-queue-panel'} <= found['data']
     found = behaviours(_read(THEMES_DIR, 'default', 'inquire-filters.html'))
     assert 'inquireFilters.selectedTags' in found['models']
 
