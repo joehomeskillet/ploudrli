@@ -113,9 +113,10 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
         tiles.get_by_role("radio", name="Patientengespräch Nur für mich · wird nicht gesendet", exact=True).check()
-        expect(view.locator("#crv-purpose-note")).to_contain_text("holen Sie die Einwilligung ein")
+        expect(view.locator("#crv-purpose-note")).to_have_text(
+            "Informieren Sie die Patientin oder den Patienten vor der Aufnahme und holen Sie die Einwilligung ein.")
         tiles.get_by_role("radio", name="Persönliche Notizen Nur für mich · wird nicht gesendet", exact=True).check()
-        expect(view.locator("#crv-purpose-note")).to_contain_text("Nur für Sie sichtbar. Bitte keine Patientendaten.")
+        expect(view.locator("#crv-purpose-note")).to_have_text("Für Ihre eigenen Gedanken. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
         capture("empty")

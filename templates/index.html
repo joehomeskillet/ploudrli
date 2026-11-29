@@ -365,6 +365,7 @@
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @take="updateClinicTake"
+                                           @overview="goClinicView('clinic-recordings')"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     </div>
                     <clinic-live-draft-picker v-if="currentView === 'clinic-live'" ref="clinicLiveMount" :client="clinicClient"
