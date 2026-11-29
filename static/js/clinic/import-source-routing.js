@@ -211,6 +211,9 @@ export const ImportSourceRouting = {
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
                 }
+                if (item.can_set_source_delete && allowDelete.value !== (item.allow_source_delete === true)) {
+                    body.allow_source_delete = allowDelete.value;
+                }
                 if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
                     return;
@@ -280,7 +283,7 @@ export const ImportSourceRouting = {
     <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
       <div class="panel-header flex-wrap">
         <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary"
+        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
                 :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
           Ordner hinzufügen
         </button>
@@ -372,7 +375,7 @@ export const ImportSourceRouting = {
           </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
