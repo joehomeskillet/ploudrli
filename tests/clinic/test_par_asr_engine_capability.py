@@ -46,7 +46,6 @@ def _transcribe(user, connector, plan, monkeypatch, tmp_path):
     monkeypatch.setattr("src.services.transcription.get_connector", lambda: connector)
     monkeypatch.setattr("src.clinic.follow_up.enqueue_follow_up", lambda *args, **kwargs: None)
     monkeypatch.setattr(job_queue, "_app", app)
-    monkeypatch.setattr(job_queue, "_emit_completion_email", lambda *args: None)
     job_queue._process_job(job)
     db.session.refresh(job)
     assert job.status == "completed"
