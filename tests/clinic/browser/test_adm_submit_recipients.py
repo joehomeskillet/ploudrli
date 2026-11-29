@@ -372,6 +372,7 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
         page.on("request", lambda req: writes.append(req.url) if req.method in ("PUT", "POST") else None)
         if touch:
             assert page.evaluate("matchMedia('(pointer: coarse)').matches")
+        if width < 768 or touch:
             expect(view.get_by_test_id("recipient-audience")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:

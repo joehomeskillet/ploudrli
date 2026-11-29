@@ -269,6 +269,29 @@ def test_no_title_notes_or_patient_value_in_the_response(api):
     assert not [k for k in json.loads(text) if 'patient' in k or k in ('title', 'notes')]
 
 
+def test_editable_metadata_respects_field_grants_and_content_protection(api, monkeypatch):
+    login_as, allowed, _ = api
+    ids = _scene()
+    allowed.add(ids['typist'])
+    client = login_as(ids['typist'])
+    url = URL.format(ids['dictation'])
+    path = f'{url}/metadata'
+
+    DENIED.add('rename')
+    response = client.get(path)
+    assert response.status_code == 200 and response.headers['Cache-Control'] == 'no-store'
+    assert response.json['fields'] == dict(priority=1, deadline_date=None, deadline_time=None)
+
+    DENIED.remove('rename')
+    DENIED.add('priority')
+    assert client.get(path).json['fields'] == dict(title=TITLE_MARKER, notes=TITLE_MARKER)
+
+    protection = SimpleNamespace(is_unlocked=lambda *_: False)
+    monkeypatch.setitem(client.application.extensions, 'clinic_dictation_protection', protection)
+    assert client.get(url).json['protection_required'] is True
+    assert client.get(path).status_code == 404
+
+
 def test_draft_metadata_is_only_returned_to_an_author_with_edit_access(api):
     login_as, allowed, _ = api
     ids = _scene()

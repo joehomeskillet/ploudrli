@@ -76,7 +76,7 @@ _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
-    'no_staff_pool': 'Kein Schreibkräfte-Pool zugeordnet.',
+    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404, 'clinic_disabled': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
@@ -648,14 +648,16 @@ def create_blueprint(
         pool_id = web_ingest.author_pool_for(author_id)
         if not pool_id:
             return jsonify(routable=False)
-        staff_pools = pools.routable_staff_pools(pool_id)
         try:
             target = rd.submit(author_id, pool_id, actor_id=author_id)
         except rd.RecipientDefaultError:
-            return jsonify(routable=bool(staff_pools))
-        routable = bool(staff_pools) or target.mode == 'self_correction'
-        if not routable:
+            target = None
+        self_correction = target is not None and target.mode == 'self_correction'
+        staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
+        if not (self_correction or staff_pools):
             return jsonify(routable=False)
+        if target is None:
+            return jsonify(routable=True)
         destination = take_destination(target, staff_pools)
         if target.recipient_user_ids:
             destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
@@ -673,8 +675,9 @@ def create_blueprint(
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {'categories', 'override', 'expected_version', 'take_id',
-                                                        'live_revision'}:
+        if not isinstance(body, dict) or body.keys() - {
+            'categories', 'override', 'expected_version', 'live_revision', 'take_id',
+        }:
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')
@@ -738,8 +741,11 @@ def create_blueprint(
                 db.session(), row.id, actor_id=current_user.id,
                 override=override, expected_version=default_version,
             )
-            if target.mode != 'self_correction' and not pools.routable_staff_pool_ids(row.pool_id, now):
-                raise workflow.WorkflowError('no_staff_pool')
+            staff_pools = []
+            if target.mode != 'self_correction':
+                staff_pools = pools.routable_staff_pools(row.pool_id, now)
+                if not staff_pools:
+                    raise workflow.WorkflowError('no_staff_pool')
             check_submission(current_user.id, selections)
             note = selection_notes(current_user.id, selections)
             fields = ['workflow_status', 'workflow_send']
@@ -765,7 +771,6 @@ def create_blueprint(
                 result['routing_target'] = workflow.routing_public(item, named=True)
                 # Access confirmed at submission. A replay returns the same facts; the detail view rechecks.
                 result['audience'] = recipient_audience(row, item)
-            staff_pools = pools.routable_staff_pools(row.pool_id, now)
             if 'take_id' in body:
                 result.update(take_destination(target, staff_pools))
             else:

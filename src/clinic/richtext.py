@@ -9,7 +9,6 @@ from datetime import datetime
 from sqlalchemy import event, select
 
 from src.clinic import lease, policy, revisions
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.correction import effective_links
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
 from src.clinic.rich_text_doc import (
@@ -181,13 +180,17 @@ def load_document(revision_id: str, version: int) -> CanonicalDocument | None:
     return None if row is None else CanonicalDocument.from_payload(row.payload)
 
 
+def load_latest_document(revision_id: str) -> tuple[int, CanonicalDocument | None]:
+    """Read the latest version and document together for an already authorized revision."""
+    row = _latest_snapshot(revision_id)
+    return (0, None) if row is None else (row.version, CanonicalDocument.from_payload(row.payload))
+
+
 def save_document(
     dictation: ClinicDictation, revision: ClinicTranscriptRevision, document: CanonicalDocument,
     *, expected_version: int, actor_user_id: int, lease_generation: int, now: datetime,
 ) -> int:
     """Save against the current revision under its edit lease. The caller commits."""
-    if not clinic_mode_enabled():
-        raise RichTextError("clinic_mode_disabled")
     actor = db.session.get(User, actor_user_id) if type(actor_user_id) is int else None
     recording = db.session.get(Recording, dictation.recording_id)
     if actor is None or recording is None or not policy.decide(

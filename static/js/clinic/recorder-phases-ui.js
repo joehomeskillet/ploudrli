@@ -10,8 +10,53 @@
  * Colours come from tokens.js.
  */
 
+import { fetchFreshCsrfToken, getUploadCsrfToken, isCsrfRejection } from '../modules/csrf.js';
+import { computeUploadTimeout } from '../modules/utils/upload-timeout.js';
 import { surfaceFor } from './tokens.js';
 import { gateAudioBlob } from './vox-gate.js';
+
+/**
+ * Upload events of the running clinic upload (`loadstart`, `progress`, `load`;
+ * detail: loaded, total, lengthComputable). The view listens only while its own
+ * upload runs, so the upload call signature stays unchanged.
+ */
+export const UPLOAD_PROGRESS = new EventTarget();
+
+function reportUpload(event) {
+    UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(event.type, {
+        detail: { loaded: event.loaded, total: event.total, lengthComputable: event.lengthComputable },
+    }));
+}
+
+/**
+ * POST a clinic upload form with XMLHttpRequest so the bytes sent can be shown.
+ * Retries once with a fresh token when the server rejects the CSRF token, like
+ * the fetch interceptor does. Resolves with the parsed JSON receipt.
+ */
+export async function postClinicUpload(body, size) {
+    const post = (token) => new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
+        xhr.open('POST', '/upload');
+        xhr.timeout = computeUploadTimeout(size);
+        if (token) xhr.setRequestHeader('X-CSRFToken', token);
+        xhr.onload = () => resolve(xhr);
+        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
+        xhr.send(body);
+    });
+    let xhr = await post(await getUploadCsrfToken());
+    if (isCsrfRejection(xhr.status, xhr.responseText)) xhr = await post(await fetchFreshCsrfToken());
+    const ok = xhr.status >= 200 && xhr.status < 300;
+    try {
+        const url = xhr.responseURL || '';
+        globalThis.window?.sessionHint?.inspect('/upload', {
+            status: xhr.status, ok, url, redirected: Boolean(url) && new URL(url).pathname !== '/upload',
+            headers: { get: (name) => xhr.getResponseHeader?.(name) ?? null },
+        });
+    } catch (e) { /* the hint never breaks an upload */ }
+    if (!ok) throw new Error('upload_failed');
+    return JSON.parse(xhr.responseText);
+}
 
 export const PHASES = Object.freeze(['title', 'ready', 'recording', 'paused', 'review', 'sending', 'sent', 'failed']);
 
@@ -69,10 +114,10 @@ export function formatRecordingDuration(seconds) {
 }
 
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
-export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
+export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null, recordingFormats = []) {
     let samples;
-    const retained = new WeakMap();
     const takes = new WeakMap();
+    const retained = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
 
@@ -111,7 +156,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         const gated = gatedTake?.chunks === chunks ? gatedTake.blob : null;
         if (gated) return new File([gated], 'aufnahme.wav', { type: gated.type });
         const type = state.mediaRecorder.value.mimeType.split(';')[0];
-        return new File(chunks, 'aufnahme.webm', { type });
+        const extension = recordingFormats.find(({ mimeType }) => mimeType.split(';')[0] === type)?.extension ?? 'webm';
+        return new File(chunks, `aufnahme.${extension}`, { type });
     }
 
     return {
@@ -146,28 +192,28 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             gatedTake = null;
             await audio.clearRecording();
         },
-        async uploadRecordedAudio({ title, ...uploadOptions }) {
+        async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
             const file = recordedFile();
-            // The managed draft format only supports the report flow.
             const previous = takes.get(chunks);
-            const take = previous || { title, uploadOptions };
-            const { recordingType, clientUploadId: takeId } = take.uploadOptions;
-            if (takeId) takes.set(chunks, take);
-            const drafts = !recordingType || recordingType === 'bericht' ? offlineDrafts() : null;
+            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || { id, title, recordingType, useSpeechRecognition };
+            takes.set(chunks, take);
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
+            if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
+            if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
+            // The managed draft format only supports the report flow.
+            const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
-                receipt = takeId ? await uploadFile(file, take.title, { ...take.uploadOptions, id: takeId, retry: Boolean(previous) })
-                    : Object.keys(uploadOptions).length
-                    ? await uploadFile(file, title, uploadOptions)
-                    : await uploadFile(file, title);
-                if (!hasUploadReceipt(receipt, recordingType)) throw new Error('no_receipt');
+                receipt = await uploadFile(file, take.title, metadata);
+                if (!hasUploadReceipt(receipt, take.recordingType)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
                         binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, title)) retained.set(chunks, binding);
+                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -236,7 +282,7 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(type = null, recordingOptions) {
+    async function start(type, recordingOptions) {
         const blocked = guard(automaticTitle ? ['title', 'ready'] : ['ready']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
@@ -246,7 +292,7 @@ export function createRecorderPhases(options) {
         capturePending = true;
         set({ error: null });
         try {
-            if (await recorder.startRecording(typed ? recordingOptions : recordingOptions ?? type) === false) return denied('start_cancelled');
+            if (await recorder.startRecording(typed ? recordingOptions : type ?? recordingOptions) === false) return denied('start_cancelled');
             if (mine !== generation) {
                 await recorder.discardRecording();
                 return denied('stale');
@@ -264,13 +310,13 @@ export function createRecorderPhases(options) {
         }
     }
 
-    function openFile(file) {
+    function openFile(file, recordingType = null) {
         const blocked = guard(['title', 'ready', 'review', 'failed']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
         media?.pause?.();
         recorder.openRecordedFile(file);
-        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null });
+        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType });
         return { ok: true };
     }
 
@@ -374,15 +420,16 @@ export function createRecorderPhases(options) {
         set({ phase: 'sending', error: null });
         let receipt = null;
         let error = 'no_receipt';
+        const recordingType = state.recordingType ?? uploadOptions?.recording_type ?? uploadOptions?.recordingType;
         try {
             const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
-            if (state.recordingType) metadata.recordingType = state.recordingType;
+            if (recordingType != null) metadata.recordingType = recordingType;
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (!hasUploadReceipt(receipt, state.recordingType)) {
+        if (!hasUploadReceipt(receipt, recordingType)) {
             set({ phase: 'failed', error });
             return denied(error);
         }
