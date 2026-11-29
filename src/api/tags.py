@@ -162,14 +162,16 @@ def _tag_read_dicts(tags: list[Tag]) -> list[dict]:
             .join(RecordingTag.recording)
             .filter(RecordingTag.tag_id.in_([tag.id for tag in tags]),
                     Recording.user_id.is_not(None)))
+    rows = rows.all()
     counts: dict[int, int] = {}
     can_view: dict[int, bool] = {}
-    for tag_id, recording_id, owner_id in rows:
-        if recording_id not in can_view:
-            facts = policy.build_facts(recording_id, owner_id)
-            can_view[recording_id] = policy.decide(subject, 'view', facts).allowed
-        if can_view[recording_id]:
-            counts[tag_id] = counts.get(tag_id, 0) + 1
+    with policy.preloaded_dictations(recording_id for _, recording_id, _ in rows):
+        for tag_id, recording_id, owner_id in rows:
+            if recording_id not in can_view:
+                facts = policy.build_facts(recording_id, owner_id)
+                can_view[recording_id] = policy.decide(subject, 'view', facts).allowed
+            if can_view[recording_id]:
+                counts[tag_id] = counts.get(tag_id, 0) + 1
     return [tag.to_dict(recording_count=counts.get(tag.id, 0)) for tag in tags]
 
 
