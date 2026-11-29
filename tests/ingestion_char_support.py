@@ -424,7 +424,8 @@ def world():
             w.webhooks.append((recording.id, recording.title))
             return real(recording)
 
-        with patch("src.services.webhook_dispatch.emit_recording_created", side_effect=_emit):
+        # A mock's call history holds the ORM object and can hide the queued status on replay.
+        with patch("src.services.webhook_dispatch.emit_recording_created", new=_emit):
             try:
                 yield w
             finally:

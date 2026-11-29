@@ -1,4 +1,9 @@
 # Fortschritt V4
+## SA-09 – Webhook-Auslöser im Aufnahme-Lebenszyklus stilllegen
+Aufnahme, Bearbeitung, Löschung und Verarbeitung erzeugen keine Webhook-Aufträge mehr. Lokale Tests prüfen Cursor, Löschmarkierungen, Queue-Abschluss und In-App-Meldungen. Chromium bestätigt mit synthetischen Daten die Statusaktualisierung in der Aufnahmeliste und die Navigation aus In-App-Meldungen. Die Staging-Prüfung steht aus.
+
+## SA-14 – Automatischen Dateiexport stilllegen
+Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionierte Datei. Chromium hat einen synthetischen Bericht freigegeben und als TXT, DOCX, RTF und ODT heruntergeladen. Die lokalen API-Tests prüfen zusätzlich Originalaudio, Revisionsbindung und Zielberechtigungen. Staging-Prüfung und Referenzabnahme stehen aus.
 ## FX-116b0b – Pausenhinweis auf schmalen Bildschirmen
 Ein Hinweis, der unter einem ruhenden Mauszeiger erscheint, läuft automatisch ab. Gezieltes Hover und Tastaturfokus halten den Hinweis offen.
 

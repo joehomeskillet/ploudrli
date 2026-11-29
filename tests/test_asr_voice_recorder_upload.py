@@ -224,7 +224,7 @@ def test_valid_secret_controls_owner_and_maps_asr_fields(tmp_path, caplog):
             assert payload["idempotent_replay"] is False
             assert len(storage.uploaded) == 1
             assert enqueue.call_count == 1
-            assert webhook.call_count == 1
+            webhook.assert_not_called()
             db.session.refresh(token_record)
             assert token_record.last_used_at is not None
             assert token not in response.get_data(as_text=True)
@@ -268,7 +268,7 @@ def test_identical_retry_reuses_recording_without_new_job_or_event(tmp_path):
             assert Recording.query.filter_by(user_id=user.id).count() == 1
             assert len(storage.uploaded) == 1
             assert enqueue.call_count == 1
-            assert webhook.call_count == 1
+            webhook.assert_not_called()
         finally:
             _cleanup_user(user)
 

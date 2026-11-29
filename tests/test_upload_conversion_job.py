@@ -175,7 +175,7 @@ def _fail_conversion(user, tmp_path, error):
     rid = _upload(user, _webm(tmp_path), "meeting.webm").get_json()["id"]
     original_path = _local_path(db.session.get(Recording, rid).audio_path)
     with patch("src.utils.audio_conversion.convert_if_needed", side_effect=error), \
-         patch.object(job_queue, "_emit_failure_webhook") as webhook:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook:
         job = _run_convert_job()
     return rid, original_path, job, webhook
 
@@ -193,8 +193,7 @@ def test_a_failed_conversion_fails_the_recording_without_retries(user, tmp_path)
         assert _jobs(rid) == [("convert", "failed")]
         # The upload is kept, so the recording can be reprocessed.
         assert os.path.exists(original_path)
-        webhook.assert_called_once()
-        assert webhook.call_args[0][:2] == ("convert", rid)
+        webhook.assert_not_called()
 
 
 def test_a_conversion_that_times_out_says_so(user, tmp_path):
