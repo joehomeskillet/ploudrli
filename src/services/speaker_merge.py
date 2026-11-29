@@ -5,7 +5,7 @@ This service handles merging multiple speaker profiles into one.
 Useful when users accidentally create duplicate speakers for the same person.
 
 When speakers are merged:
-- Voice embeddings are combined using weighted average
+- Voice embeddings are not combined (no averaged voice embedding is written)
 - All snippets are transferred to the target speaker
 - Usage statistics are combined
 - Every recording that shows a source speaker's name shows the target's name
@@ -15,15 +15,8 @@ When speakers are merged:
 
 import json
 
-import numpy as np
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import Speaker, SpeakerSnippet
-from src.services.speaker_embedding_matcher import (
-    serialize_embedding,
-    deserialize_embedding,
-    calculate_confidence
-)
 
 
 def merge_speakers(target_id, source_ids, user_id):
@@ -234,46 +227,9 @@ def _merge_voice_samples(target, sources):
 
 
 def _combine_embeddings(target, sources):
-    """
-    Combine embeddings from multiple speakers using weighted average.
-
-    Weight is based on embedding_count (more samples = more weight).
-
-    Args:
-        target: Target Speaker instance
-        sources: List of source Speaker instances
-    """
-    # Clinic mode: embeddings come only from the user's own consented enrolment.
-    if clinic_mode_enabled():
-        return
-
-    all_embeddings = []
-    all_counts = []
-
-    # Add target's embedding if it exists
-    if target.average_embedding:
-        all_embeddings.append(deserialize_embedding(target.average_embedding))
-        all_counts.append(target.embedding_count or 1)
-
-    # Add all source embeddings
-    for source in sources:
-        if source.average_embedding:
-            all_embeddings.append(deserialize_embedding(source.average_embedding))
-            all_counts.append(source.embedding_count or 1)
-
-    if not all_embeddings:
-        # No embeddings to combine
-        return
-
-    # Calculate weighted average
-    total_count = sum(all_counts)
-    weights = [c / total_count for c in all_counts]
-
-    combined_emb = np.average(all_embeddings, axis=0, weights=weights)
-
-    # Update target
-    target.average_embedding = serialize_embedding(combined_emb)
-    target.embedding_count = total_count
+    """Leave the target's embedding alone: no averaged voice embedding is
+    written; embeddings come only from the user's own consented enrolment."""
+    return None
 
 
 def preview_merge(target_id, source_ids, user_id):

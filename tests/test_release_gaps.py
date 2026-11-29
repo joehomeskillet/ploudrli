@@ -92,6 +92,17 @@ def _rec(user, embeddings=None, status="COMPLETED", seconds=60.0, transcription=
     return r
 
 
+def _stored_sample(sp, rec, label, vector):
+    """A voice sample stored before SA-25 (saves no longer store one)."""
+    vec = vp.normalize(vector)
+    row = SpeakerVoiceSample(user_id=sp.user_id, speaker_id=sp.id, recording_id=rec.id, label=label,
+                             embedding=vp.to_bytes(vec), dimension=int(vec.shape[0]), source="confirmed",
+                             weight=1.0)
+    db.session.add(row)
+    db.session.commit()
+    return row
+
+
 def _client(user):
     c = _Client(app, app.response_class)
     with c.session_transaction() as sess:
@@ -156,8 +167,7 @@ def test_resave_with_too_little_speech_removes_the_sample(ctx):
     sp = Speaker(user_id=user.id, name="Ana")
     db.session.add(sp)
     db.session.commit()
-    stats = vp.apply_names_to_profiles(rec, {"SPEAKER_00": "Ana"}, {"SPEAKER_00": 60.0}, user)
-    assert stats["stored"] == 1
+    _stored_sample(sp, rec, "SPEAKER_00", person())
     # Line edits moved most of the speech away; the label now has 4 seconds.
     stats = vp.apply_names_to_profiles(rec, {"SPEAKER_00": "Ana"}, {"SPEAKER_00": 4.0}, user)
     db.session.commit()
@@ -189,18 +199,16 @@ def test_invalid_vectors_and_stored_forms(ctx):
     assert vp.load_embeddings(rec) == {}
 
 
-def test_outlier_replacing_an_existing_sample_removes_it(ctx):
+def test_a_new_sample_is_never_stored_and_replaces_the_old_one(ctx):
+    # SA-25: record_sample stores nothing; the stale (recording, label) sample goes.
     user = _user()
     ana = person()
     sp = Speaker(user_id=user.id, name="Ana")
     db.session.add(sp)
     db.session.commit()
-    for _ in range(3):
-        r = _rec(user, {"SPEAKER_00": near(ana)})
-        vp.record_sample(sp, r, "SPEAKER_00", near(ana))
     target = _rec(user, {"SPEAKER_00": near(ana)})
-    assert vp.record_sample(sp, target, "SPEAKER_00", near(ana)) == "stored"
-    assert vp.record_sample(sp, target, "SPEAKER_00", -ana) == "rejected"
+    _stored_sample(sp, target, "SPEAKER_00", near(ana))
+    assert vp.record_sample(sp, target, "SPEAKER_00", near(ana)) == "blocked"
     db.session.commit()
     assert SpeakerVoiceSample.query.filter_by(recording_id=target.id).count() == 0
 
@@ -289,8 +297,7 @@ def test_speaker_endpoints_refuse_other_users_and_bulk_delete_takes_samples(ctx)
     db.session.add(sp)
     db.session.commit()
     rec = _rec(owner, {"SPEAKER_00": person()})
-    vp.record_sample(sp, rec, "SPEAKER_00", person())
-    db.session.commit()
+    _stored_sample(sp, rec, "SPEAKER_00", person())
     sample_id = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).one().id
     assert _client(other).get(f'/speakers/{sp.id}/voice_samples').status_code == 404
     assert _client(owner).delete(f'/speakers/{sp.id}/voice_samples/99999999').status_code == 404

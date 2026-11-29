@@ -94,17 +94,27 @@ def test_purge_preserves_dictation_audio_and_opt_in(saved):
     assert 'Synthetic Name' not in str([e.details for e in events])
 
 
-@pytest.mark.parametrize('reason', ['regular_user', 'disabled_admin', 'upstream_mode'])
+@pytest.mark.parametrize('reason', ['regular_user', 'disabled_admin', 'regular_user_without_clinic_mode'])
 def test_non_operator_cannot_purge(saved, monkeypatch, reason):
     admin, author, _, sample, _ = saved
     if reason == 'disabled_admin':
         db.session.get(ClinicAccountPolicy, admin).status = 'disabled'
         db.session.commit()
-    if reason == 'upstream_mode':
+    if reason == 'regular_user_without_clinic_mode':
+        # SA-25: the purge no longer depends on the retired switch; the role check stays.
         monkeypatch.delenv('CLINIC_MODE')
     with pytest.raises(PermissionError):
-        purge.purge_upstream_voice(actor_user_id=author if reason == 'regular_user' else admin,
+        purge.purge_upstream_voice(actor_user_id=admin if reason == 'disabled_admin' else author,
                                    sample_store=sample.parent, dry_run=False)
+    assert sample.exists() and Speaker.query.count() == 1 and AuditEvent.query.count() == 0
+
+
+def test_admin_preview_works_without_clinic_mode(saved, monkeypatch):
+    # SA-25: the purge is clinic behaviour, available whatever the retired switch says.
+    admin, _, _, sample, _ = saved
+    monkeypatch.delenv('CLINIC_MODE')
+    inventory = purge.purge_upstream_voice(actor_user_id=admin, sample_store=sample.parent)
+    assert inventory.counts['speaker_voice_sample'] == 1 and inventory.counts['sample_files'] == 1
     assert sample.exists() and Speaker.query.count() == 1 and AuditEvent.query.count() == 0
 
 
