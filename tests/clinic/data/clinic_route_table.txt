@@ -5,7 +5,6 @@ off admin.admin_audit_log_export {"action":null,"arg":"recording_id","batch_all"
 off admin.admin_clinic_dictations {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_delete_user {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 off admin.admin_discover_transcription_models {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"cloud_provider_selection","forbid_args":[],"kind":"disabled"}
-off admin.admin_get_auto_process_status {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_get_daily_token_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_get_daily_transcription_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_get_llm_temperatures {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
@@ -24,11 +23,7 @@ off admin.admin_inquire_status {"action":"edit","arg":"recording_id","batch_all"
 off admin.admin_process_recordings_for_inquire {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"inquire","forbid_args":[],"kind":"disabled"}
 off admin.admin_save_visible_models {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"cloud_provider_selection","forbid_args":[],"kind":"disabled"}
 off admin.admin_set_llm_temperatures {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-off admin.admin_start_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
-off admin.admin_stop_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
 off admin.admin_toggle_admin {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-off admin.admin_trigger_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
-off admin.admin_update_auto_process_config {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
 off admin.admin_update_setting {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_update_user {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_voice_embedding_check {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
@@ -270,7 +265,6 @@ on admin.admin_audit_log_export {"action":null,"arg":"recording_id","batch_all":
 on admin.admin_clinic_dictations {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_delete_user {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 on admin.admin_discover_transcription_models {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"cloud_provider_selection","forbid_args":[],"kind":"disabled"}
-on admin.admin_get_auto_process_status {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_get_daily_token_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_get_daily_transcription_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_get_llm_temperatures {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
@@ -289,11 +283,7 @@ on admin.admin_inquire_status {"action":"edit","arg":"recording_id","batch_all":
 on admin.admin_process_recordings_for_inquire {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"inquire","forbid_args":[],"kind":"disabled"}
 on admin.admin_save_visible_models {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"cloud_provider_selection","forbid_args":[],"kind":"disabled"}
 on admin.admin_set_llm_temperatures {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-on admin.admin_start_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
-on admin.admin_stop_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
 on admin.admin_toggle_admin {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-on admin.admin_trigger_auto_process {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
-on admin.admin_update_auto_process_config {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"auto_process","forbid_args":[],"kind":"disabled"}
 on admin.admin_update_setting {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_update_user {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_voice_embedding_check {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}

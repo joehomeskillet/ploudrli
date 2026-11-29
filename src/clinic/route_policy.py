@@ -120,7 +120,7 @@ _AUTH = _split("""
 
 _ADMIN = _split("""
     admin.admin admin.admin_add_user admin.admin_audit_log admin.admin_audit_log_export
-    admin.admin_get_auto_process_status admin.admin_get_daily_token_stats
+    admin.admin_get_daily_token_stats
     admin.admin_get_daily_transcription_stats admin.admin_get_llm_temperatures
     admin.admin_get_monthly_token_stats admin.admin_get_monthly_transcription_stats
     admin.admin_get_settings admin.admin_get_stats admin.admin_get_stats_overview
@@ -175,9 +175,6 @@ _DISABLED = {
         recordings.delete_recording recordings.delete_recording_audio
         recordings.bulk_delete_recordings api_v1.delete_recording
         api_v1.delete_recording_audio api_v1.batch_delete_recordings admin.admin_delete_user""",
-    'auto_process': """
-        admin.admin_start_auto_process admin.admin_stop_auto_process
-        admin.admin_trigger_auto_process admin.admin_update_auto_process_config""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
     'generic_admin_content_access': """
