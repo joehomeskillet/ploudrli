@@ -448,7 +448,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                     else:
                         controls_fit = (
                             """files => {
-                                files.scrollIntoView({ block: 'start', behavior: 'instant' });
+                                files.scrollIntoView({ block: innerWidth <= 768 ? 'center' : 'start', behavior: 'instant' });
                                 return [...files.querySelectorAll('summary, button')].every(control => {
                                     const r = control.getBoundingClientRect();
                                     return r.height >= 48 && r.left >= 0 && r.right <= innerWidth
