@@ -49,7 +49,7 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
         assert page.goto(app_base + path).ok
         root = page.locator("#app" if path == "/" else "#global-header")
         expect(root).to_have_attribute("data-v-app", "", timeout=support.SHOW_TIMEOUT_MS)

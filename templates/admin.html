@@ -500,77 +500,35 @@
                          transcription_default_model) are filtered out
                          of the settings list below — managed here. -->
                     <div class="mb-6 border-t border-[var(--border-primary)]">
-                        <!-- Section header -->
-                        <div class="flex flex-wrap items-center justify-between gap-3 py-3">
-                            <div class="min-w-0">
-                                <h2 class="text-base font-semibold">Modelle für die Aufnahme</h2>
-                                <p class="t-meta">Die Standardwahl gilt für den Prozessor, bis Sie unter «Modellwahl» ein anderes Modell festlegen.</p>
-                            </div>
-                            <button @click="discoverTranscriptionModels" :disabled="discoveringModels"
-                                    class="btn btn--ghost flex-shrink-0 whitespace-nowrap">
-                                <span>${ discoveringModels ? 'Modelle werden gesucht …' : 'Modelle suchen' }</span>
-                            </button>
+                        <!-- Read-only transcription model catalogue. -->
+                    <div class="mb-6 border-t border-[var(--border-primary)]">
+                        <div class="min-w-0 py-3">
+                            <h2 class="text-base font-semibold">Modelle für die Aufnahme</h2>
+                            <p class="t-meta">Die Standardwahl gilt für den Prozessor, bis Sie unter «Modellwahl» ein anderes Modell festlegen.</p>
                         </div>
-
-                        <!-- Connector info / error banners -->
-                        <div v-if="modelDiscoveryError" class="banner banner--danger mx-4 mt-3">
-                            <span>${ modelDiscoveryError }</span>
-                        </div>
-                        <div v-if="modelDiscoveryResult" class="px-4 pt-3 text-xs text-[var(--text-muted)]">
-                            Dienst: ${ modelDiscoveryResult.connector }
-                            <span v-if="!modelDiscoveryResult.supported"> · Fügen Sie Modelle von Hand hinzu.</span>
-                        </div>
-
-                        <!-- Models table -->
-                        <div v-if="transcriptionModelRows.length"
-                             class="overflow-x-auto py-2">
+                        <div v-if="visibleTranscriptionModels.length" class="overflow-x-auto py-2">
                             <table class="w-full text-sm">
                                 <thead>
                                     <tr class="text-left t-label">
-                                        <th class="py-2 px-3 w-16">${ t('adminDashboard.modelVisible') }</th>
                                         <th class="py-2 px-3 w-16">${ t('transcriptTemplates.default') }</th>
                                         <th class="py-2 px-3">Modell</th>
                                         <th class="py-2 px-3">${ t('adminDashboard.friendlyLabel') }</th>
-                                        <th class="py-2 px-3 w-24">${ t('adminDashboard.modelSource') }</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-for="row in visibleTranscriptionModels" :key="row.value"
-                                        class="border-t border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-colors">
-                                        <td class="py-2 px-3 text-center"><input type="checkbox" v-model="row.visible" class="h-4 w-4" :aria-label="t('adminDashboard.modelVisible') + ': ' + row.value"></td>
-                                        <td class="py-2 px-3 text-center"><input type="radio" :value="row.value" v-model="transcriptionDefaultModel" :disabled="!row.visible" class="h-4 w-4" :aria-label="t('transcriptTemplates.default') + ': ' + row.value"></td>
+                                        class="border-t border-[var(--border-primary)]">
+                                        <td class="py-2 px-3 text-center">${ row.value === transcriptionDefaultModel ? 'Ja' : '—' }</td>
                                         <td class="py-2 px-3 font-mono text-xs text-[var(--text-primary)]">${ row.value }</td>
-                                        <td class="py-2 px-3"><input type="text" v-model="row.label" class="field field--sm" :placeholder="t('adminDashboard.friendlyLabel')" :aria-label="t('adminDashboard.friendlyLabel') + ': ' + row.value"></td>
-                                        <td class="py-2 px-3 text-xs text-[var(--text-muted)]">${ row.source === 'manual' ? 'Manuell' : (row.source === 'saved' || row.source === 'saved + discovered' ? 'Gespeichert' : 'Gefunden') }</td>
+                                        <td class="py-2 px-3">${ row.label }</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
-
                         <p v-else class="py-3 text-sm text-[var(--text-muted)]">Keine Modelle eingerichtet.</p>
-
-                        <!-- Action row -->
-                        <div class="flex flex-wrap items-center gap-2 py-3 border-t border-[var(--border-primary)]">
-                            <button @click="addManualTranscriptionModel" class="btn btn--ghost btn--sm">
-                                Modell hinzufügen
-                            </button>
-                            <span v-if="modelSaveMessage" class="text-sm" role="status"
-                                  :class="modelSaveError ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-success-strong)]'">
-                                ${ modelSaveError ? 'Die Auswahl konnte nicht gespeichert werden.' : modelSaveMessage }
-                            </span>
-                            <button @click="saveVisibleTranscriptionModels" :disabled="savingModels"
-                                    class="btn btn--primary btn--sm ml-auto">
-                                <span>${ savingModels ? t('adminDashboard.saving') : t('adminDashboard.saveSelection') }</span>
-                            </button>
-                        </div>
                     </div>
 
-                    <!-- Settings List. We exclude the two settings that
-                         are managed by the Transcription Models panel
-                         above (transcription_models_visible_json,
-                         transcription_default_model) so the admin
-                         can't accidentally edit the raw JSON / model
-                         string here and put them out of sync. -->
+                    <!-- Model catalogue settings stay read-only here and in the API. -->
                     <details class="border-t border-[var(--border-primary)] pt-4">
                         <summary class="cursor-pointer text-base font-semibold">Weitere Einstellungen</summary>
                         <div v-for='setting in displayedSettings.filter(s => !{{ clinic_hidden_settings | tojson }}.includes(s.key))'
@@ -686,7 +644,7 @@
                     'audit.pruned': 'Alte Protokolleinträge entfernt',
                     'audit.write_failed': 'Protokollierung fehlgeschlagen',
                 } %}
-                <div class="tab-content" :class="{ hidden: activeTab !== 'audit' }" v-if="!isTeamAdminOnly" data-audit-log>
+                <div class="tab-content" :class="{ hidden: activeTab !== 'audit' }" data-audit-log>
                   <div class="tab-scroll">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
                         <header class="pagehead"><h1>Systemprotokoll</h1></header>
