@@ -133,6 +133,7 @@ def test_collection_staging_guard_does_not_gate_grant_management(api, monkeypatc
     assert owner.post(_url(stats), headers=admin_csrf, json=_grant(author)).status_code == 201
 
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
+    monkeypatch.setenv('CLINIC_MODE', '0')
     assert owner.get(_url(stats)).json['version'] == 1
     assert owner.get(collection_url).status_code == 200
     assert owner.put(collection_url, json=switch).status_code == 403
@@ -162,8 +163,10 @@ def test_only_active_site_admin_with_csrf_can_change_explicit_grants(api, monkey
         assert (invalid.status_code, invalid.json['code']) == (400, 'INVALID_PAYLOAD'), body
     assert client.get(url).json['version'] == 0
     monkeypatch.setenv('CLINIC_MODE', '0')
-    assert client.get(url).status_code == 404
-    assert client.post(url, headers=headers, json=_grant(author)).status_code == 404
+    listed = client.get(url)
+    assert (listed.status_code, listed.json['version']) == (200, 0)
+    created = client.post(url, headers=headers, json=_grant(author))
+    assert (created.status_code, created.json['version']) == (201, 1)
 
 
 def test_aggregate_rejects_scope_that_changes_before_the_response(api, monkeypatch):

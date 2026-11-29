@@ -21,14 +21,12 @@ from contextlib import contextmanager
 logger = logging.getLogger(__name__)
 
 from src.clinic.asr_capabilities import CAPABILITY_UNAVAILABLE
-from src.clinic.config import clinic_mode_enabled
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
 
 # Configuration
 TRANSCRIPTION_WORKERS = int(os.environ.get('JOB_QUEUE_WORKERS', '2'))
 SUMMARY_WORKERS = int(os.environ.get('SUMMARY_QUEUE_WORKERS', '2'))
-INDEX_WORKERS = int(os.environ.get('INDEX_QUEUE_WORKERS', '1'))
 CONVERT_WORKERS = int(os.environ.get('CONVERT_QUEUE_WORKERS', '2'))
 MAX_RETRIES = int(os.environ.get('JOB_MAX_RETRIES', '3'))
 POLL_INTERVAL = 1.0  # seconds between checking for new jobs
@@ -53,14 +51,12 @@ RETIRED_KIS_OUTPUT_JOB = 'clinic_output'
 ASR_TRAINING_JOB = 'asr_training'
 DICTATION_SUMMARY_JOB = "clinic_dictation_summary"
 SUMMARY_JOBS += [*CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB]
-# Building a recording's Inquire chunks (embeddings) has its own workers, so a
-# slow embedding model never holds up a transcription or a summary (#541).
-INDEX_JOBS = ['index_chunks']
+RETIRED_INDEX_JOB = 'index_chunks'
 # Converting an upload after the upload is answered (#543). FFmpeg uses
 # several cores, so this queue has its own, small pool of workers.
 CONVERT_JOBS = ['convert']
 
-QUEUES = {'transcription': TRANSCRIPTION_JOBS, 'summary': SUMMARY_JOBS, 'index': INDEX_JOBS,
+QUEUES = {'transcription': TRANSCRIPTION_JOBS, 'summary': SUMMARY_JOBS,
           'convert': CONVERT_JOBS}
 
 # Dispatch table: job type -> name of the FairJobQueue method that runs it.
@@ -76,7 +72,6 @@ JOB_RUNNERS = {
     'stitch': '_run_stitch',
     'merge': '_run_merge',
     'translate_transcription': '_run_translation',
-    'index_chunks': '_run_index_chunks',
     'convert': '_run_convert',
     'clinic_finalize': '_run_clinic_job',
     'clinic_notify': '_run_clinic_job',
@@ -87,7 +82,7 @@ JOB_RUNNERS = {
 # Jobs that run beside a recording's processing: they leave recording.status
 # alone and send no emails. Retired KIS rows stay in this set so a refusal
 # cannot mark the recording failed or replace its transcript.
-BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
+BACKGROUND_JOBS = ('translate_transcription', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
                    ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
@@ -209,8 +204,8 @@ def job_progress_writer(job_id, kind='chunks'):
 def is_background(job_type: str) -> bool:
     """Whether ``job_type`` runs beside a recording's processing.
 
-    Background jobs (translation, Inquire chunks) leave the recording's
-    status untouched and send no emails. Centralising this
+    Background jobs leave the recording's
+    status untouched. Centralising this
     predicate keeps the "is this a background job" decision in one place
     instead of scattered ``in``/``not in`` membership checks.
     """
@@ -260,7 +255,6 @@ class FairJobQueue:
 
         self._transcription_workers = []
         self._summary_workers = []
-        self._index_workers = []
         self._convert_workers = []
         self._running = False
         self._app = None
@@ -330,16 +324,6 @@ class FairJobQueue:
             worker.start()
             self._summary_workers.append(worker)
 
-        for i in range(INDEX_WORKERS):
-            worker = threading.Thread(
-                target=self._worker_loop,
-                args=(INDEX_JOBS, 'index'),
-                name=f"IndexWorker-{i}",
-                daemon=True
-            )
-            worker.start()
-            self._index_workers.append(worker)
-
         for i in range(CONVERT_WORKERS):
             worker = threading.Thread(
                 target=self._worker_loop,
@@ -351,11 +335,10 @@ class FairJobQueue:
             self._convert_workers.append(worker)
 
         logger.info(f"Started {TRANSCRIPTION_WORKERS} transcription workers, {SUMMARY_WORKERS} summary workers, "
-                    f"{INDEX_WORKERS} index workers and {CONVERT_WORKERS} convert workers")
+                    f"and {CONVERT_WORKERS} convert workers")
 
-        if clinic_mode_enabled():
-            from src.clinic.job_lease import start_lease_keeper
-            start_lease_keeper(self)
+        from src.clinic.job_lease import start_lease_keeper
+        start_lease_keeper(self)
 
     def stop(self):
         """Stop the worker threads gracefully."""
@@ -406,8 +389,6 @@ class FairJobQueue:
                     # A clinic follow-up without a registered handler stays
                     # queued (not failed) until register_clinic_handler runs.
                     job_types = [t for t in job_types if t not in CLINIC_JOBS or t in _CLINIC_HANDLERS]
-                    if ASR_TRAINING_JOB in job_types and not clinic_mode_enabled():
-                        job_types.remove(ASR_TRAINING_JOB)
                     order = self.turn_order(job_types)
                     candidate_job = order[0] if order else None
 
@@ -422,11 +403,11 @@ class FairJobQueue:
                         values = dict(status='processing', started_at=claim_time,
                                       progress_done=None, progress_total=None,
                                       progress_kind=None, stage=None, stage_detail=None)
-                        if clinic_mode_enabled():
-                            # Lease: no second process can claim a row that is held.
-                            from src.clinic.job_lease import claim_values
-                            conditions.append(ProcessingJob.claimed_by.is_(None))
-                            values.update(claim_values(claim_time))
+                        # Historical retries may have left an old heartbeat
+                        # on a queued row. An unexpired or unknown lease stays protected.
+                        from src.clinic.job_lease import claimable, claim_values
+                        conditions.append(claimable(claim_time))
+                        values.update(claim_values(claim_time))
                         result = db.session.execute(
                             update(ProcessingJob).where(*conditions).values(**values)
                         )
@@ -478,9 +459,12 @@ class FairJobQueue:
         from src.database import db
         from src.models import ProcessingJob
 
+        from src.clinic.job_lease import claimable
+
         queued = ProcessingJob.query.filter(
             ProcessingJob.status == 'queued',
-            ProcessingJob.job_type.in_(job_types)
+            ProcessingJob.job_type.in_(job_types),
+            claimable(datetime.utcnow()),
         ).order_by(ProcessingJob.created_at, ProcessingJob.id).all()
         if not queued:
             return []
@@ -607,7 +591,7 @@ class FairJobQueue:
                 if job is None:
                     # Deleting a recording deletes its jobs: the id may now
                     # be a new upload's, so nothing is reported (#597).
-                    logger.info(f"Job {job_id} is no longer current; no notices sent")
+                    logger.info(f"Job {job_id} is no longer current; skipping finalization")
                     return
                 # A transcription that ended FAILED without raising (no text,
                 # budget used up) must not end as a successful job: the job
@@ -618,9 +602,7 @@ class FairJobQueue:
                         terminal_error = self._terminal_failure_error(job_type, recording_id, runner_outcome)
                     except Exception as e:
                         logger.warning(f"Outcome check on job {job_id} failed: {e}")
-                # Clinic mode only; upstream keeps the job 'completed'.
-                from src.clinic.config import clinic_mode_enabled
-                job_fails = bool(terminal_error) and clinic_mode_enabled()
+                job_fails = bool(terminal_error)
                 # A read/check alone races with recovery on another connection.
                 # Hold the matching row through all finalization writes/commit.
                 job = self._current_attempt(job_id, attempt, lock=True)
@@ -644,20 +626,9 @@ class FairJobQueue:
                 else:
                     logger.info(f"Job {job_id} completed successfully")
 
-                if terminal_error:
-                    try:
-                        self._emit_failure_email(job_type, recording_id, terminal_error)
-                    except Exception as e:
-                        logger.warning(f"Failure email for job {job_id} failed: {e}")
-                elif not is_background(job_type):
-                    try:
-                        self._emit_completion_email(job_type, recording_id)
-                    except Exception as e:
-                        logger.warning(f"Completion email for job {job_id} failed: {e}")
-
             except job_control.JobCanceled:
                 # The owner canceled the job and its code stopped at a safe
-                # point. Not a failure: no retry, no email.
+                # point. Not a failure: no retry.
                 self._finish_canceled(job_id, recording_id, loaded_created_at)
 
             except Exception as e:
@@ -718,8 +689,8 @@ class FairJobQueue:
                 # Check if this is a permanent error that shouldn't be retried
                 is_permanent_error = getattr(e, 'permanent', False) or self._is_permanent_error(error_str)
 
-                # From here on error_str is what is stored, shown, and sent by
-                # email: the provider's short message, without
+                # From here on error_str is what is stored and shown:
+                # the provider's short message, without
                 # what it repeats of the request (src/utils/error_text.py).
                 try:
                     _params = params if isinstance(locals().get('params'), dict) else {}
@@ -745,6 +716,8 @@ class FairJobQueue:
                         # Re-queue for retry
                         job.status = 'queued'
                         job.started_at = None
+                        job.claimed_by = None
+                        job.heartbeat_at = None
                         logger.info(f"Job {job_id} re-queued for retry ({job.retry_count}/{MAX_RETRIES})")
                         if isinstance(e, SummaryStepFailed):
                             # The summary step set FAILED before the queue
@@ -795,12 +768,6 @@ class FairJobQueue:
                             logger.error(f"Job {job_id} failed permanently (non-retryable error)")
                         else:
                             logger.error(f"Job {job_id} failed permanently after {MAX_RETRIES} retries")
-
-                        if not is_background(job_type):
-                            try:
-                                self._emit_failure_email(job_type, recording_id, error_str)
-                            except Exception as e:
-                                logger.warning(f"Failure email for job {job_id} failed: {e}")
 
                     db.session.commit()
 
@@ -1046,8 +1013,6 @@ class FairJobQueue:
         Failures carry a correlation id (operation key and job id).
         """
         correlation_id = f"{(clinic_operation_key(params) or ('', 'none'))[1]}:{job.id}"
-        if not clinic_mode_enabled():
-            raise ClinicJobRefused(f"[{correlation_id}] clinic mode is off")
         handler = _CLINIC_HANDLERS.get(job_type)
         if handler is None:
             raise ClinicJobRefused(f"[{correlation_id}] no handler for {job_type}")
@@ -1065,38 +1030,6 @@ class FairJobQueue:
 
         convert_uploaded_recording(recording.id, params or {})
 
-    # Builds in a row for one job while the transcript keeps changing.
-    MAX_INDEX_PASSES = 10
-
-    def _run_index_chunks(self, job, recording, params, job_type=None):
-        """Rebuild the recording's Inquire chunks (index worker pool).
-
-        An edit queued while this job runs is merged into it (one active job
-        per recording and type), so the chunks are built again when the
-        transcript changed during a build.
-        """
-        from src.database import db
-        from src.models import Recording
-        from src.services.embeddings import process_recording_chunks
-
-        recording_id = recording.id
-        for _ in range(self.MAX_INDEX_PASSES):
-            db.session.expire_all()
-            recording = db.session.get(Recording, recording_id)
-            if recording is None:
-                return
-            text = recording.transcription
-            if not (text or '').strip():
-                return
-            # A failure keeps the old chunks; raising lets the job be retried.
-            if not process_recording_chunks(recording_id):
-                raise RuntimeError(f"Could not build the Inquire chunks for recording {recording_id}")
-            db.session.expire_all()
-            recording = db.session.get(Recording, recording_id)
-            if recording is None or recording.transcription == text:
-                return
-            logger.info(f"Transcript of recording {recording_id} changed while its chunks were built; building again")
-        logger.warning(f"Transcript of recording {recording_id} kept changing; its chunks may be behind the last edit")
 
     def enqueue(
         self,
@@ -1124,6 +1057,8 @@ class FairJobQueue:
         """
         if job_type == RETIRED_KIS_OUTPUT_JOB:
             raise ClinicJobRefused("KIS delivery is retired; nothing was sent")
+        if job_type == RETIRED_INDEX_JOB:
+            raise ClinicJobRefused("Semantic indexing is retired")
         with self._app_context():
             from src.database import db
             from src.models import ProcessingJob, Recording
@@ -1136,7 +1071,7 @@ class FairJobQueue:
             db.session.connection()
 
             with self._enqueue_lock:
-                operation = clinic_operation_key(params) if clinic_mode_enabled() else None
+                operation = clinic_operation_key(params)
                 transition_id = _notify_transition_id(params) if job_type == 'clinic_notify' and operation else None
                 jobs = ProcessingJob.query.filter_by(recording_id=recording_id, job_type=job_type)
                 if transition_id:
@@ -1169,7 +1104,7 @@ class FairJobQueue:
                     logger.warning(f"Job of type {job_type} already exists for recording {recording_id}: {existing.id}")
                     return existing.id
 
-                if (job_type in ('transcribe', 'reprocess_transcription') and clinic_mode_enabled()
+                if (job_type in ('transcribe', 'reprocess_transcription')
                         and (params or {}).get('diarize') is None):
                     from src.clinic import recording_type, web_ingest
 
@@ -1245,37 +1180,20 @@ class FairJobQueue:
         Recover jobs that were processing when the app crashed.
         Call this on startup to reset orphaned jobs back to queued.
         """
-        if clinic_mode_enabled():
-            from src.clinic.job_lease import recover_stale_jobs
-            recover_stale_jobs(self)
-            return
+        from src.database import db
+        from src.models import ProcessingJob
 
         with self._app_context():
-            from src.database import db
-            from src.models import ProcessingJob
+            # Keep historical chunks and the owning recording intact.
+            ProcessingJob.query.filter(
+                ProcessingJob.job_type == RETIRED_INDEX_JOB,
+                ProcessingJob.status.in_(['queued', 'processing']),
+            ).update({'status': 'canceled', 'completed_at': datetime.utcnow(),
+                      'claimed_by': None, 'heartbeat_at': None})
+            db.session.commit()
 
-            # Canceled, and the worker stopped with the process before its
-            # next safe point: the cancel is finished here, not run again.
-            canceled = [(job.id, job.recording_id) for job in ProcessingJob.query.filter(
-                ProcessingJob.status == 'processing',
-                ProcessingJob.cancel_requested_at.isnot(None)
-            ).all()]
-            for job_id, recording_id in canceled:
-                self._finish_canceled(job_id, recording_id)
-
-            orphaned = ProcessingJob.query.filter(
-                ProcessingJob.status == 'processing'
-            ).all()
-
-            for job in orphaned:
-                job.status = 'queued'
-                job.started_at = None
-                queue_name = queue_name_for(job.job_type)
-                logger.info(f"Recovered orphaned {queue_name} job {job.id} for recording {job.recording_id}")
-
-            if orphaned:
-                db.session.commit()
-                logger.info(f"Recovered {len(orphaned)} orphaned jobs")
+        from src.clinic.job_lease import recover_stale_jobs
+        recover_stale_jobs(self)
 
     def get_queue_status(self) -> Dict[str, Any]:
         """Get the current status of each queue."""
@@ -1322,24 +1240,13 @@ class FairJobQueue:
                     ).count(),
                     "workers": CONVERT_WORKERS
                 },
-                "index_queue": {
-                    "queued": ProcessingJob.query.filter(
-                        ProcessingJob.status == 'queued',
-                        ProcessingJob.job_type.in_(jobs_for_queue('index'))
-                    ).count(),
-                    "processing": ProcessingJob.query.filter(
-                        ProcessingJob.status == 'processing',
-                        ProcessingJob.job_type.in_(jobs_for_queue('index'))
-                    ).count(),
-                    "workers": INDEX_WORKERS
-                },
                 "is_running": self._running
             }
 
     def get_position_in_queue(self, recording_id: int) -> Optional[int]:
         """Place of a recording's queued job among the queued jobs of its queue (1 = next).
 
-        Background jobs (translation, Inquire chunks) are not counted as the
+        Background jobs are not counted as the
         recording's job.
         """
         with self._app_context():
@@ -1364,7 +1271,7 @@ class FairJobQueue:
         """The stage of a recording's waiting or running job: 'conversion',
         'transcription' or 'summary'; None when it has none.
 
-        Background jobs (translation, Inquire chunks) are not the recording's
+        Background jobs are not the recording's
         stage.
         """
         job = self.get_active_job(recording_id)
@@ -1372,8 +1279,7 @@ class FairJobQueue:
 
     def get_active_job(self, recording_id: int):
         """The recording's waiting or running job, the newest when it has
-        several; None when it has none. Background jobs (translation,
-        Inquire chunks) are not counted."""
+        several; None when it has none. Background jobs are not counted."""
         with self._app_context():
             from src.models import ProcessingJob
 
@@ -1427,9 +1333,8 @@ class FairJobQueue:
         message, without raising, when a retry cannot change the outcome: the
         service returned no text (#406, EMPTY_TRANSCRIPT_MESSAGE) or the
         transcription budget was used up (the translated budget message,
-        returned as runner_outcome). The job completes. A recording that is
-        FAILED for another reason (its automatic summary failed, #595) keeps
-        its own notices.
+        returned as runner_outcome). Other recording failures, such as a
+        failed automatic summary (#595), do not count as transcription failures.
         """
         if job_type not in ('transcribe', 'reprocess_transcription'):
             return None
@@ -1446,47 +1351,6 @@ class FairJobQueue:
             if recording.error_message in terminal:
                 return recording.error_message
             return None
-
-    # Only transcription reaches the inbox. A summary finishing is not an
-    # event a user waits on the way they wait on a transcript, and mailing
-    # both would double the volume for no extra signal.
-    _EMAIL_JOB_TYPES = ('transcribe', 'reprocess_transcription')
-
-    def _load_recording_and_owner(self, recording_id: int):
-        from src.database import db
-        from src.models import Recording, User
-        recording = db.session.get(Recording, recording_id)
-        if not recording:
-            return None, None
-        return recording, db.session.get(User, recording.user_id)
-
-    def _emit_completion_email(self, job_type: str, recording_id: int):
-        if job_type not in self._EMAIL_JOB_TYPES:
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_complete_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if getattr(recording, 'status', None) == 'FAILED':
-                # "Transcription ready" would contradict the library (#595).
-                return
-            if send_transcription_complete_email(owner, recording):
-                logger.info(f"Sent completion email for recording {recording_id} to user {owner.id}")
-
-    def _emit_failure_email(self, job_type: str, recording_id: int, error: str):
-        # A failed conversion (#543) or merge (#592) means the transcript
-        # will never come.
-        if job_type not in self._EMAIL_JOB_TYPES + ('convert', 'merge'):
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_failed_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if send_transcription_failed_email(owner, recording, error):
-                logger.info(f"Sent failure email for recording {recording_id} to user {owner.id}")
-
 
 
 # Global job queue instance

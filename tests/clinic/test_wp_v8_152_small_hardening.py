@@ -1,6 +1,7 @@
 """Synthetic checks against the production clinic route registrations and shell."""
 
 import hashlib
+import io
 import os
 import subprocess
 import sys
@@ -41,7 +42,7 @@ def _run(tmp_path, check, *, clinic=True):
     assert result.returncode == 0, result.stderr[-6000:]
 
 
-def _scene(tmp):
+def _scene(tmp, media=None):
     from src.app import app, db
     from src.clinic import audio_revisions, workflow
     from src.clinic.models import ClinicDictation, ClinicOriginal
@@ -50,12 +51,15 @@ def _scene(tmp):
     from src.models import Recording, User
 
     storage_key = "clinic/originals/v1/synthetic"
-    wav = Path(tmp, "originals", storage_key)
-    wav.parent.mkdir(parents=True)
-    with wave.open(str(wav), "wb") as writer:
-        writer.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-        writer.writeframes(b"\x01\x00\x02\x00" * 8000)
-    audio = wav.read_bytes()
+    original_path = Path(tmp, "originals", storage_key)
+    original_path.parent.mkdir(parents=True)
+    if media is None:
+        with wave.open(str(original_path), "wb") as writer:
+            writer.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            writer.writeframes(b"\x01\x00\x02\x00" * 8000)
+    else:
+        original_path.write_bytes(media.read_bytes())
+    audio = original_path.read_bytes()
 
     with app.app_context():
         initialize_database(app)
@@ -123,6 +127,39 @@ def _check_audio(tmp):
     assert "Content-Range" not in denied.headers
 
 
+def _check_legacy_container(tmp):
+    from src.app import app, db
+    from src.clinic.audio_revisions import current_audio_revision
+    from src.clinic.models import ClinicDictation, ClinicOriginal
+
+    media, = Path(tmp).glob('legacy.*')
+    owner, stranger, active, _archived = _scene(tmp, media)
+    with app.app_context():
+        revision_id = current_audio_revision(db.session.get(ClinicDictation, active)).id
+        original = ClinicOriginal.query.filter_by(dictation_id=active).one()
+        stored = Path(tmp, 'originals', original.storage_key)
+        original_hash = original.content_hash
+
+    url = f'{PREFIX}/dictations/{active}/audio/derived?audio_revision_id={revision_id}'
+    full = owner.get(url)
+    assert full.status_code == 200
+    assert full.mimetype == 'audio/wav'
+    assert full.headers['X-Audio-Revision'] == revision_id
+    with wave.open(io.BytesIO(full.data), 'rb') as audio:
+        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (1, 2, 16000)
+        assert audio.getnframes() == 16000
+        assert any(audio.readframes(16000))
+
+    partial = owner.get(url, headers={'Range': 'bytes=44-87', 'If-Range': full.headers['ETag']})
+    assert partial.status_code == 206
+    assert partial.data == full.data[44:88]
+    assert partial.headers['X-Audio-Revision'] == revision_id
+    denied = stranger.get(url, headers={'Range': 'bytes=44-87'})
+    assert denied.status_code == 404
+    assert 'Content-Range' not in denied.headers
+    assert hashlib.sha256(stored.read_bytes()).hexdigest() == original_hash
+
+
 def _check_archive(tmp):
     owner, stranger, active, archived = _scene(tmp)
     recordings = PREFIX + "/recordings"
@@ -178,6 +215,19 @@ def test_derived_audio_byte_ranges(tmp_path):
     _run(tmp_path, "_check_audio")
 
 
+@pytest.mark.parametrize(('ext', 'video_codec', 'audio_codec'), [
+    ('mp4', 'mpeg4', 'aac'), ('webm', 'libvpx', 'libopus'),
+])
+def test_legacy_video_container_plays_as_revision_audio(tmp_path, ext, video_codec, audio_codec):
+    subprocess.run([
+        'ffmpeg', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=32x32:d=1.2',
+        '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=1.2',
+        '-map', '0:v:0', '-map', '1:a:0', '-c:v', video_codec, '-c:a', audio_codec,
+        str(tmp_path / f'legacy.{ext}'),
+    ], check=True, timeout=30)
+    _run(tmp_path, '_check_legacy_container')
+
+
 def test_archive_is_excluded_before_active_list_pagination(tmp_path):
     _run(tmp_path, "_check_archive")
 
@@ -190,7 +240,7 @@ def test_offline_capability_is_not_registered_upstream(tmp_path):
     _run(tmp_path, "_check_upstream", clinic=False)
 
 
-@pytest.mark.parametrize("width,height", [(1280, 720), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1280, 720)])
 def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, height):
     from playwright.sync_api import expect, sync_playwright
 
@@ -204,10 +254,16 @@ def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, 
             status = page.get_by_test_id("filter-status")
             expect(status.locator('option[value="neu_angelegt"]')).to_have_count(1)
             expect(status.locator('option[value="zu_archivieren"]')).to_have_count(0)
+            page.locator("[data-user-menu-toggle]").first.click()
             page.get_by_test_id("nav-clinic-offline").click()
             offline = page.locator(".clinic-offline")
-            expect(offline.get_by_test_id("notice")).to_contain_text("nicht freigegeben")
-            expect(offline.get_by_role("heading", name="Lokale Entwürfe")).to_have_count(0)
+            expect(offline.get_by_test_id("notice")).to_have_text(
+                "Für dieses Gerät sind lokale Entwürfe gesperrt. Gespeicherte Diktate finden Sie in der Arbeitsliste."
+            )
+            drafts = offline.get_by_role("region", name="Lokale Entwürfe", exact=True)
+            expect(drafts.get_by_test_id("drafts-unavailable")).to_be_visible()
+            expect(drafts.get_by_role("table")).to_have_count(0)
+            expect(offline.get_by_test_id("unlock")).to_have_count(0)
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

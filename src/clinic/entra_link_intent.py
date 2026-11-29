@@ -13,7 +13,6 @@ from time import time
 from sqlalchemy import select, update
 
 from src.clinic import entra, identity
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import User
 
@@ -41,12 +40,6 @@ def create_tables(bind=None) -> None:
     ClinicIdentityLinkRequest.__table__.create(bind=bind or db.engine, checkfirst=True)
 
 
-def _enabled(config: entra.EntraConfig) -> None:
-    if not clinic_mode_enabled():
-        raise entra.EntraDisabled()
-    entra._require_enabled(config)
-
-
 def _hash(value: str) -> str:
     if not isinstance(value, str) or not 1 <= len(value) <= 256 or not value.isascii():
         raise entra.EntraStateError("intent_invalid")
@@ -63,7 +56,7 @@ def _claim(statement):
 def approve_link(config: entra.EntraConfig, *, user_id: int, requested_by: int,
                  object_id: str, expected_version: int) -> int:
     """Record the object ID verified by a recently reauthenticated identity admin."""
-    _enabled(config)
+    entra._require_enabled(config)
     entra._identity_admin(requested_by)
     policy = identity._policy(user_id)
     oid = entra._norm_guid(object_id)
@@ -87,7 +80,7 @@ def begin(config: entra.EntraConfig, *, browser_session: str, current_user_id: i
           purpose: str, request_id: int | None = None,
           fresh_local_auth: identity.AuthResult | None = None) -> str:
     """Return the authorization URL; keep the pending PKCE verifier server-side."""
-    _enabled(config)
+    entra._require_enabled(config)
     browser_hash = _hash(browser_session)
     authorization = entra.begin_authorization(config)
     pending = authorization.pending
@@ -157,7 +150,7 @@ def complete(config: entra.EntraConfig, *, purpose: str, browser_session: str,
              current_user_id: int | None, returned_state: str, redirect_uri: str,
              exchange: Callable[[entra.PendingLogin], tuple[str, dict]]) -> entra.EntraLogin:
     """Exchange and validate once; a failed callback rolls back the intent claim."""
-    _enabled(config)
+    entra._require_enabled(config)
     entra.check_redirect_uri(config, redirect_uri)
     now = int(time())
     intent = ClinicIdentityLinkRequest
@@ -190,8 +183,6 @@ def complete(config: entra.EntraConfig, *, purpose: str, browser_session: str,
 def unlink(link_id: int, *, user_id: int, revoked_by: int,
            expected_version: int) -> entra.ClinicExternalIdentity:
     """Keep history and login policy, even when the provider is unavailable."""
-    if not clinic_mode_enabled():
-        raise entra.EntraDisabled()
     try:
         entra._identity_admin(revoked_by)
         policy = db.session.get(identity.ClinicAccountPolicy, user_id, with_for_update=True,

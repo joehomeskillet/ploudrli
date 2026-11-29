@@ -31,10 +31,19 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# V8-GATE-21 sizes plus the narrow phone case from HM-20.
-VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720), "390x844": (390, 844), "320x568": (320, 568)}
+# The full clinic app has desktop cases. Login and recording are also exercised with touch,
+# including the narrow phone case from HM-20.
+VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
+MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
+RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
 THEMES = ("light", "dark")
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+
+
+def recorder_context_options(size: str) -> dict:
+    width, height = RECORDER_VIEWPORTS[size]
+    touch = size in MOBILE_VIEWPORTS
+    return {"viewport": {"width": width, "height": height}, "has_touch": touch, "is_mobile": touch}
 
 # Synthetic roles. "lead" is an administrator of the typists' staff pool group (a team admin who
 # is not a site admin); "typist" holds the pool grant play/edit/release, so the correction view opens.
@@ -202,7 +211,7 @@ def _show_recordings(page, base: str) -> None:
 def _show_worklist(page, base: str) -> None:
     _open_shell_view(page, base, "#/arbeitsliste")
     page.locator("[data-testid=clinic-worklist-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
-    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("status-totals")).to_be_visible()
+    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("result-count")).to_be_visible()
 
 
 def _click_noting(page, locator, label: str) -> None:
@@ -221,8 +230,6 @@ def _show_correction(page, base: str) -> None:
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
     _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -264,7 +271,7 @@ def _show_admin_accounts(page, base: str) -> None:
     page.locator("#acc-title").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     _expand_admin_nav(page)
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
-        "button", name="Benutzer und Rollen", exact=True).click()
+        "button", name="Benutzer", exact=True).click()
     view = page.get_by_test_id("clinic-users-view")
     expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
     expect(view.get_by_role("table")).to_contain_text("author-v860")
@@ -274,7 +281,7 @@ def _show_admin_pools(page, base: str) -> None:
     _open_admin(page, base)
     _expand_admin_nav(page)
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
-    pools = nav.get_by_role("button", name="Schreibkräfte-Pools", exact=True)
+    pools = nav.get_by_role("button", name="Schreibpools", exact=True)
     pools.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     assert pools.count() == 1
     pools.click()
@@ -421,8 +428,59 @@ def horizontal_overflow(page) -> dict:
         " scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth})")
 
 
+def save_rendered_dom(page, path: Path) -> None:
+    # Preserve the rendered styles when Hallmark opens the snapshot without the app server.
+    html = page.evaluate(r"""repo => {
+        const root = document.documentElement.cloneNode(true);
+        for (const node of root.querySelectorAll('script, link[rel=stylesheet], style, meta[name=csrf-token], input[name=csrf_token]')) node.remove();
+        for (const link of root.querySelectorAll('link[href^="/static/"]')) {
+            link.setAttribute('href', repo + link.getAttribute('href'));
+        }
+        const style = document.createElement('style');
+        style.textContent = Array.from(document.styleSheets).map(sheet => {
+            try {
+                const css = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n');
+                return css.replaceAll(/url\("([^"]+)"\)/g, (match, src) => {
+                    const url = new URL(src, sheet.href || document.baseURI);
+                    return url.origin === location.origin && url.pathname.startsWith('/static/')
+                        ? 'url("' + repo + url.pathname + '")' : match;
+                });
+            }
+            catch { return ''; }
+        }).join('\n');
+        root.querySelector('head').append(style);
+        return '<!doctype html>\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, path.parent))
+    path.write_text(html, encoding="utf-8")
+
+
 def write_result(stem: str, payload: dict) -> Path:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"{stem}.json"
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
+
+
+def capture_recorder_only(page, key):
+    root = os.environ.get("MB01_ARTIFACTS")
+    if not root:
+        return
+    stem = Path(root) / key
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("!document.documentElement.classList.contains('app-loading')")
+    page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
+    rendered = page.evaluate("""root => {
+        const snapshot = document.documentElement.cloneNode(true);
+        snapshot.querySelectorAll('script, meta[http-equiv], meta[name="csrf-token"], input[name="csrf_token"]')
+            .forEach(node => node.remove());
+        snapshot.querySelectorAll('link[href], img[src]').forEach(node => {
+            const attr = node.matches('link') ? 'href' : 'src';
+            const url = new URL(node.getAttribute(attr), location.href);
+            if (url.origin === location.origin && url.pathname.startsWith('/static/')) {
+                node.setAttribute(attr, root + url.pathname);
+                node.removeAttribute('srcset');
+            } else if (node.matches('link[rel="stylesheet"]')) node.remove();
+        });
+        return '<!doctype html>' + snapshot.outerHTML;
+    }""", ROOT.as_uri())
+    stem.with_suffix(".html").write_text(rendered, encoding="utf-8")

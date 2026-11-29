@@ -23,7 +23,7 @@ def vocabulary_base(tmp_path_factory):
         yield base
 
 
-@pytest.mark.parametrize('width,height', [(390, 844), (1440, 900)])
+@pytest.mark.parametrize('width,height', [(1440, 900)])
 def test_p13_compact_filters_and_accessible_scope_feedback(browser, vocabulary_base, width, height):
     state = support.login(browser, vocabulary_base, support.ROLES['admin'])
     context = browser.new_context(storage_state=state, viewport={'width': width, 'height': height})
@@ -48,8 +48,8 @@ def test_p13_compact_filters_and_accessible_scope_feedback(browser, vocabulary_b
         expect(feedback).to_have_attribute('aria-live', 'polite')
         expect(feedback).to_have_attribute('aria-atomic', 'true')
         expect(feedback).to_contain_text('Autoren V860')
-        assert feedback.bounding_box()['height'] <= 1
-        expect(view.locator('.voc-result-count')).to_have_text('2 Einträge')
+        assert feedback.locator('.voc-scope').bounding_box()['height'] <= 1
+        expect(view.locator('.voc-result-count')).to_have_text('Aktueller Bereich: Autoren V860 · 2 Einträge')
         page.get_by_label('Status', exact=True).select_option('all')
         page.get_by_role('button', name='Suchen', exact=True).click()
         expect(rows).to_have_count(3)
@@ -65,7 +65,7 @@ def test_p13_compact_filters_and_accessible_scope_feedback(browser, vocabulary_b
         page.route('**/api/clinic/v1/vocabulary/search?**', lambda route: route.abort('failed'))
         picker.select_option(label='Autoren V860')
         expect(rows).to_have_count(0)
-        expect(feedback).not_to_have_class('note voc-feedback voc-quiet')
+        expect(feedback).to_have_class('voc-feedback note')
         assert feedback.bounding_box()['height'] > 1
         assert feedback.inner_text().strip()
         page.unroute('**/api/clinic/v1/vocabulary/search?**')

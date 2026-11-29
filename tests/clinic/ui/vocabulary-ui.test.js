@@ -113,6 +113,15 @@ describe('vocabulary ui', () => {
         expect(writes()).toHaveLength(0);
     });
 
+    it('blocks direct suppression when the pool write permission is withdrawn', async () => {
+        const entries = [ENTRY('v1')];
+        const { store, writes } = setup([], [ok({ entries, can_write: true }), ok({ entries, can_write: false })]);
+        await store.setScope('pool', 'p1');
+        await store.suppress('e1');
+        expect(writes()).toHaveLength(0);
+        expect(store.state.canWrite).toBe(false);
+    });
+
     it('submits read-only pool additions and suppressions for review without editing the list', async () => {
         const { client, store, writes } = setup([], [ok({ entries: [ENTRY('v1')], can_write: false })]);
         client.command = vi.fn().mockResolvedValue(ok({ status: 'committed' }));
@@ -277,10 +286,9 @@ describe('vocabulary ui', () => {
         await store.search({ filter: 'active' });
         expect(store.state.entries).toEqual([reactivated]);
         expect(VOCABULARY_TEMPLATE).toContain('<p id="voc-asr-suppression" class="note">');
-        expect(VOCABULARY_TEMPLATE).toContain("label('clinic.vocabulary.asrSuppressionUnavailable')");
+        expect(VOCABULARY_TEMPLATE).not.toContain("label('clinic.vocabulary.asrSuppressionUnavailable')");
         expect(VOCABULARY_TEMPLATE).toContain("label('clinic.vocabulary.asrSuppressionDetail')");
-        expect(label('clinic.vocabulary.asrSuppressionUnavailable')).toBe('ASR-Wortunterdrückung nicht verfügbar');
-        expect(label('clinic.vocabulary.asrSuppressionDetail')).toContain('weiterhin erkennen');
+        expect(label('clinic.vocabulary.asrSuppressionDetail')).toBe('Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.');
     });
 
     it('stale version keeps the newer server state and does not retry', async () => {

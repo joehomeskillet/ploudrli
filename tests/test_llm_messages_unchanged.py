@@ -135,8 +135,10 @@ def recording():
 
 def _title_and_summary(app, row, user):
     calls, fake = _recorder('Launch date locked')
-    with patch('src.tasks.processing.call_llm_completion', side_effect=fake), \
-         patch('src.tasks.processing.client', new=MagicMock()), \
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {'TEXT_MODEL_BASE_URL': url}), \
+         patch('src.tasks.processing.call_llm_completion', side_effect=fake), \
+         patch('src.tasks.processing.client', new=MagicMock(base_url=url)), \
          patch('src.tasks.processing.resolve_title_instructions',
                return_value=('- Keep it under eight words', 'test')), \
          patch('src.utils.timezones.now_local', return_value=FIXED_NOW):

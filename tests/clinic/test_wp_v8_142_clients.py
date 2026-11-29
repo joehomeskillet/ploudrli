@@ -60,7 +60,7 @@ def test_real_clients_names_and_lead_toggle(live_server, browser):
 
     proof = Path(os.environ.get("V8_BROWSER_OUT") or Path(__file__).resolve().parents[2] / "artifacts" / "v8-142")
     proof.mkdir(parents=True, exist_ok=True)
-    for width in (1440, 390):
+    for width in (1440,):
         page.set_viewport_size({"width": width, "height": 1000})
         view.get_by_test_id("member-list").locator("..").screenshot(path=str(proof / f"p10-members-{width}.png"))
         page.evaluate("document.querySelectorAll('*').forEach(element => { if (element.scrollTop) element.scrollTop = 0; })")
@@ -68,7 +68,7 @@ def test_real_clients_names_and_lead_toggle(live_server, browser):
     page.goto(base + "/#/verwaltung/diktierende")
     authors = page.get_by_test_id("clinic-authors-view")
     expect(authors.get_by_role("rowheader", name="w226typist", exact=False).first).to_be_visible()
-    for width in (1440, 390):
+    for width in (1440,):
         page.set_viewport_size({"width": width, "height": 1000})
         page.evaluate("document.querySelectorAll('*').forEach(element => { if (element.scrollTop) element.scrollTop = 0; })")
         page.screenshot(path=str(proof / f"p11-{width}.png"), full_page=True)

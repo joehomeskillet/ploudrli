@@ -48,7 +48,6 @@ AUDITED = {
     'speakers.get_snippet_audio': {'recording.media.played'},
     'recordings.download_transcript_with_template': DOWNLOADED,
     'recordings.download_summary_word': DOWNLOADED,
-    'recordings.download_chat_word': DOWNLOADED,
     'recordings.download_notes_word': DOWNLOADED,
     'recordings.update_speakers': EDITED,
     'recordings.update_transcript': EDITED,
@@ -59,8 +58,6 @@ AUDITED = {
     'recordings.reprocess_summary': REPROCESSED,
     'recordings.regenerate_title': REPROCESSED,
     'recordings.translate_transcription': REPROCESSED,
-    'recordings.delete_recording': {'recording.deleted'},
-    'recordings.delete_recording_audio': {'recording.audio.deleted'},
     # API v1
     'api_v1.get_recording': VIEWED,
     'api_v1.get_transcript': READ,
@@ -91,28 +88,17 @@ NOT_AUDITED = {
     'recordings.add_tag_to_recording': 'tag assignment',
     'recordings.remove_tag_from_recording': 'tag assignment',
     'recordings.reorder_recording_tags': 'tag order',
-    'api_v1.add_tags_to_recording': 'tag assignment',
-    'api_v1.replace_recording_tags': 'tag assignment',
-    'api_v1.remove_tag_from_recording': 'tag assignment',
     'folders.assign_recording_folder': 'folder assignment',
-    'folders.remove_recording_folder': 'folder assignment',
     'recordings.toggle_inbox': 'personal state of the viewer',
     'recordings.toggle_highlight': 'personal state of the viewer',
     'recordings.toggle_archive': 'personal state of the viewer',
-    'api_v1.list_external_refs': 'ids of an integration, no content',
-    'api_v1.add_external_ref': 'ids of an integration, no content',
-    'api_v1.replace_external_refs': 'ids of an integration, no content',
-    'api_v1.delete_external_ref': 'ids of an integration, no content',
     # Processing helpers that store no content of their own
     'recordings.get_summary_prompt': 'the prompt of the owner, not the recording',
     'recordings.save_summary_prompt_route': 'the prompt of the owner, not the recording',
     'recordings.reset_status': 'resets a stuck status',
-    'recordings.process_recording_chunks_endpoint': 'rebuilds the search index',
     'speakers.get_speaker_suggestions': 'names of saved speakers for the dialog',
     # Later phase: questions to a model about a recording
     'recordings.auto_identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
-    'api_v1.identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
-    'api_v1.chat_with_recording': 'phase 2: chat events',
 }
 
 
@@ -172,22 +158,16 @@ def test_every_reason_is_stated():
 
 ADMIN_AUDITED = {
     'admin.run_auto_deletion': {'admin.retention.run'},
-    'admin.admin_process_recordings_for_inquire': {'admin.inquire.processed'},
-    'admin.migrate_existing_recordings_api': {'admin.inquire.processed'},
-    'admin.admin_delete_user': {'admin.user.deleted', 'recording.deleted'},
-    'recordings.bulk_delete_recordings': {'recording.deleted'},
     'api_v1.batch_delete_recordings': {'recording.deleted'},
     'recordings.delete_job': {'recording.job.canceled'},
 }
 
 ADMIN_NOT_AUDITED = {
     'admin.admin_get_users': 'number and size of the recordings per account, no id or title',
-    'admin.admin_update_user': 'number and size of the recordings of the account (admin.user.changed is recorded)',
     'admin.admin_get_stats': 'counts and sizes of the instance and per account, no id or title',
     'admin.admin_get_stats_overview': 'counts per day and account; the five latest failed recordings by id, '
                                       'account, time and stored error text, no title or file name',
     'admin.get_auto_deletion_stats': 'counts of the retention rules, no id or title',
-    'admin.admin_inquire_status': 'counts of the search index, no id or title',
     'api_v1.get_stats': 'counts; with scope=all the totals of the instance, no id or title',
     'recordings.get_recordings_paginated': 'the own list; is_admin only sets can_delete on own recordings',
 }
@@ -236,11 +216,7 @@ def test_every_admin_route_that_reaches_recordings_is_audited_or_listed():
 
 
 def test_no_view_under_admin_reads_a_title_a_file_name_or_content():
-    """A view under /admin is answered from counts and ids. The two requests
-    that returned titles of recordings of other users (the preview of
-    automatic deletion, and the failed recordings of the Ask Ambrose
-    processing) did so through recording.title, and the list of the latest
-    failed recordings on the statistics page through r.title."""
+    """Generic admin views must not read recording content, even for a count."""
     import inspect
     reading = []
     for rule in app.url_map.iter_rules():
@@ -253,27 +229,29 @@ def test_no_view_under_admin_reads_a_title_a_file_name_or_content():
     import src.services.admin_stats as admin_stats
     if _RECORDING_CONTENT.search(inspect.getsource(admin_stats)):
         reading.append('src.services.admin_stats')
-    # The older Ask Ambrose route tests `recording.transcription` for presence and returns counts.
-    assert sorted(set(reading)) == ['admin.migrate_existing_recordings_api'], sorted(set(reading))
+    assert not reading, sorted(set(reading))
 
 
 def test_the_auto_deletion_preview_is_gone():
     assert not [rule.rule for rule in app.url_map.iter_rules() if 'auto-deletion/preview' in rule.rule]
 
 
-def test_every_event_of_the_registry_is_recorded_somewhere():
-    """An event that no code records is a promise the documentation makes
-    and the application does not keep."""
+def test_every_current_event_of_the_registry_is_recorded_somewhere():
+    """Historical event names remain readable, but current ones need an emitter."""
+    historical = {
+        'admin.user.deleted',        # account hard-delete is refused
+        'admin.user.password_set',  # direct password edits use recovery instead
+    }
     sources = '\n'.join(path.read_text(encoding='utf-8') for path in (ROOT / 'src').rglob('*.py')
                         if path.name != 'audit.py' or path.parent.name != 'services')
     service = (ROOT / 'src' / 'services' / 'audit.py').read_text(encoding='utf-8')
     registry_end = service.index('EVENT_GROUPS = ')
     after_registry = service[registry_end:]
     missing = []
-    for name in audit.EVENTS:
+    for name in audit.EVENTS.keys() - audit.HISTORICAL_EVENTS.keys():
         if f"'{name}'" not in sources and f"'{name}'" not in after_registry:
             missing.append(name)
-    assert not missing, f"events that nothing records: {missing}"
+    assert set(missing) == historical, f"events that nothing records: {missing}"
 
 
 def test_every_event_is_documented():
@@ -315,29 +293,35 @@ def _wav(tmp_path):
 
 
 def _tour(owner, reader, recording, token):
+    from tests.clinic.clinic_support import csrf_header
     """Reads and changes that carry the marker wherever a user can type."""
     client = client_for(owner)
     base = f'/api/v1/recordings/{recording.id}'
-    headers = bearer(token)
     client.get(f'/api/recordings/{recording.id}')
     client.get(f'/audio/{recording.id}').close()
     client.get(f'/audio/{recording.id}?download=true&name={MARK}').close()
     client.get(f'/recording/{recording.id}/download/transcript?format={MARK}')
     client.get(f'/recording/{recording.id}/download/summary?format={MARK}')
-    client.post('/save', json={'id': recording.id, 'title': f'{MARK} title', 'notes': f'{MARK} notes',
+    headers = csrf_header(client)
+    client.post('/save', headers=headers, json={'id': recording.id, 'title': f'{MARK} title', 'notes': f'{MARK} notes',
                                'summary': f'{MARK} summary', 'participants': f'{MARK} person'})
-    client.post(f'/recording/{recording.id}/update_transcription', json={'transcription': f'{MARK} text'})
-    client.post('/api/tokens', json={'name': f'{MARK} token'})
-    client.post('/admin/settings', json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
-    client.post('/admin/settings', json={'key': 'help_center_label', 'value': f'{MARK} label'})
-    client.post('/api/admin/groups', json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    client.post(f'/recording/{recording.id}/update_transcription', headers=headers, json={'transcription': f'{MARK} text'})
+    client.post('/admin/settings', headers=headers, json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
+    client.post('/admin/settings', headers=headers, json={'key': 'help_center_label', 'value': f'{MARK} label'})
+    retired = client.post('/api/admin/groups', headers=headers,
+                          json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    assert retired.status_code == 404
     client.get(f'/admin/audit-log?user={MARK}')
-    anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=headers)
-    anonymous_client().patch(base, json={'title': f'{MARK} api title'}, headers=headers)
-    anonymous_client().put(f'{base}/notes', json={'notes': f'{MARK} api notes'}, headers=headers)
+    denied = anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=bearer(token))
+    assert denied.status_code == 401
+    client = client_for(owner)
+    client.get(f'{base}/transcript?format=text&q={MARK}')
+    headers = csrf_header(client)
+    client.patch(base, headers=headers, json={'title': f'{MARK} api title'})
+    client.put(f'{base}/notes', headers=headers, json={'notes': f'{MARK} api notes'})
     stranger = anonymous_client()
-    stranger.post('/login', data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!'})
-    stranger.post('/login', data={'email': owner.email, 'password': f'{MARK}-Passw0rd!'})
+    stranger.post('/login', headers=csrf_header(stranger), data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!'})
+    stranger.post('/login', headers=csrf_header(stranger), data={'email': owner.email, 'password': f'{MARK}-Passw0rd!'})
     client_for(reader).get(f'/recording/{recording.id}/download/notes?x={MARK}')
 
 
@@ -382,14 +366,16 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     recording.title = f'{MARK} title'
     db.session.commit()
     _tour(owner, reader, recording, token)
-    client_for(owner).delete(f'/recording/{recording.id}')
+    from tests.clinic.clinic_support import csrf_header
+    client = client_for(owner)
+    client.delete(f'/api/v1/recordings/{recording.id}', headers=csrf_header(client))
 
     rows = rows_after(start)
     names = {row.event for row in rows}
     assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded', 'recording.downloaded',
             'recording.edited', 'recording.content.read', 'recording.deleted',
-            'token.created', 'admin.setting.changed',
-            'group.created', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+            'admin.setting.changed', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+    assert names.isdisjoint(audit.HISTORICAL_EVENTS)
     dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
     for secret in secrets:
         assert secret not in dump, f'{secret!r} in an audit row'

@@ -14,38 +14,27 @@
  */
 
 import { surfaceFor } from './tokens.js';
-import { ACTION_TABLE, V8_PAGE } from './compose-import.js';
+import { V8_PAGE } from './compose-import.js';
 import { LABELS as JOB_LABELS, TRAY_AUTOSTART_PARITY, jobTypeLabel, useJobs } from './jobs-ui.js';
 
 export { TRAY_AUTOSTART_PARITY };
-
-const ICON_REFRESH = '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>';
 
 export const COMPOSE_JOBS_VERSION = 1;
 export const FILTER_ALL = 'all';
 
 const REFRESH_BUTTON = `<button type="button" :disabled="c.state.value.loading" :aria-busy="c.state.value.loading ? 'true' : 'false'"
-              data-testid="reload" @click="c.load()">${ICON_REFRESH}<span>{{ c.text.refresh }}</span></button>`;
+              data-testid="reload" @click="c.load()">{{ c.text.refresh }}</button>`;
 
 export const TEXT = Object.freeze({
     title: 'Verarbeitung',
-    eyebrow: 'Verwaltung',
-    subline: 'Aufträge, Fehler und unklare Ausgabestände nachvollziehen. Nur bereinigte Auftragsdaten werden angezeigt.',
-    sublineScoped: 'Aufträge dieses Diktats und ihr aktueller Zustand.',
     statDone: 'Abgeschlossen',
-    statDoneNote: 'Aufträge insgesamt',
-    statFailedNote: 'Manueller Versuch möglich',
-    statFailedNoteReadOnly: 'Nur Anzeige',
-    statStuckNote: 'Ohne Fortschritt',
-    oldestQueued: 'Längste Wartezeit in der Warteschlange',
+    oldestQueued: 'Längste Wartezeit',
     causeHidden: 'Fehlerdetails ausgeblendet',
     statFailed: 'Fehlgeschlagen',
-    statShown: 'Angezeigt',
-    statShownNote: 'Nach Filter',
-    rulesTitle: 'Wiederholungsregeln',
-    rulesCorrected: 'Bereits korrigierte Textrevisionen dürfen durch eine erneute Spracherkennung nicht still ersetzt werden.',
-    rulesUnknown: 'Ein unklarer Zustand ist kein gewöhnlicher Fehler und erlaubt keinen blinden Neuversand. Zuerst abgleichen.',
-    health: 'Zustand der Verarbeitung',
+    rulesTitle: 'Vor dem Wiederholen',
+    rulesCorrected: 'Eine erneute Spracherkennung darf korrigierten Text nicht ohne Bestätigung ersetzen.',
+    rulesUnknown: 'Gleichen Sie unklare Ausgaben ab, bevor Sie sie erneut senden.',
+    health: 'Übersicht',
     refresh: JOB_LABELS.reload,
     retry: JOB_LABELS.retry,
     reconcile: JOB_LABELS.reconcile,
@@ -53,18 +42,18 @@ export const TEXT = Object.freeze({
     list: JOB_LABELS.failures,
     empty: JOB_LABELS.none,
     emptyFiltered: 'Keine Aufträge in diesem Zustand.',
-    filter: 'Zustand',
+    filter: 'Status',
     filterAll: 'Alle',
     unknown: 'Unbekannt',
     denied: 'Keine Berechtigung für die Verarbeitungsübersicht oder diese Aktion.',
     failed: 'Der Verarbeitungsstatus konnte nicht geladen werden.',
     reference: JOB_LABELS.correlation,
-    stuckIds: 'Hängende Aufträge',
-    scopedTitle: 'Verarbeitung dieses Diktats',
+    stuckIds: 'Ohne Fortschritt',
+    scopedTitle: 'Aufträge dieses Diktats',
     scopedEmpty: 'Für dieses Diktat liegen keine Aufträge vor.',
-    colJob: 'Auftrag',
+    colJob: 'Referenz',
     colType: 'Art',
-    colState: 'Zustand',
+    colState: 'Status',
     colAction: 'Aktion',
 });
 
@@ -86,7 +75,7 @@ export function filterOptions(failures) {
 
 const FAILURE_CAUSES = new Map([
     ['storage_unavailable', 'Ablage nicht verfügbar'],
-    ['engine_unavailable', 'Erkennungsengine nicht verfügbar'],
+    ['engine_unavailable', 'Spracherkennung nicht verfügbar'],
     ['missing_author_pool', 'Autor oder Autorenpool fehlt'],
     ['corrupt_audio', 'Audiodatei beschädigt'],
     ['CAPABILITY_UNAVAILABLE', 'Training nicht verfügbar'],
@@ -104,7 +93,7 @@ export function filterLabel(key) {
     if (key === 'queued') return JOB_LABELS.queued;
     if (key === 'running' || key === 'processing') return JOB_LABELS.running;
     if (key === 'completed') return TEXT.statDone;
-    return key;
+    return TEXT.unknown;
 }
 
 /**
@@ -248,11 +237,7 @@ export const JobsView = {
 <section class="${V8_PAGE} clinic-jobs-view" data-testid="clinic-jobs-view" aria-labelledby="cjv-title"
          :data-scoped="c.scoped() ? 'true' : 'false'">
   <div class="pagehead">
-    <div>
-      <div v-if="!c.scoped()" class="eyebrow">{{ c.text.eyebrow }}</div>
-      <h1 id="cjv-title">{{ c.scoped() ? c.text.scopedTitle : c.text.title }}&nbsp;<span class="count-pill align-middle" data-testid="job-count">{{ c.rows.value.length }}</span></h1>
-      <p class="subline">{{ c.scoped() ? c.text.sublineScoped : c.text.subline }}</p>
-    </div>
+    <h1 id="cjv-title">{{ c.scoped() ? c.text.scopedTitle : c.text.title }}</h1>
     <div v-if="!adminLayout || c.denied.value" class="head-actions">
       ${REFRESH_BUTTON}
     </div>
@@ -261,18 +246,18 @@ export const JobsView = {
   <div v-if="c.state.value.error" role="alert" class="note burgundy" data-testid="load-error"
        :data-denied="c.denied.value ? 'true' : 'false'">{{ c.errorText() }}</div>
   <template v-if="!c.denied.value">
-    <div v-if="!c.scoped()" class="stats" data-testid="health" role="region" :aria-label="c.text.health">
-      <div class="stat"><span>{{ c.text.statDone }}</span><strong>{{ c.state.value.progress.completed }}/{{ c.state.value.progress.total }}</strong><small>{{ c.text.statDoneNote }}: {{ c.state.value.progress.total }}</small></div>
-      <div class="stat"><span>{{ c.text.statFailed }}</span><strong>{{ c.state.value.progress.failed }}</strong><small>{{ c.canRetry ? c.text.statFailedNote : c.text.statFailedNoteReadOnly }}</small></div>
-      <div class="stat"><span>{{ c.text.stuckIds }}</span><strong>{{ c.state.value.stuckIds.length }}</strong><small>{{ c.text.statStuckNote }}</small></div>
-      <div class="stat"><span>{{ c.text.statShown }}</span><strong>{{ c.rows.value.length }}</strong><small>{{ c.text.statShownNote }}</small></div>
-    </div>
-    <div v-if="!c.scoped() && (c.state.value.stuckIds.length || c.oldestQueuedAge.value)" class="note mb-5">
+    <dl v-if="!c.scoped()" class="metadata mb-4" data-testid="health" :aria-label="c.text.health">
+      <div><dt>{{ c.text.statDone }}</dt><dd>{{ c.state.value.progress.completed }} von {{ c.state.value.progress.total }}</dd></div>
+      <div><dt>{{ c.text.statFailed }}</dt><dd>{{ c.state.value.progress.failed }}</dd></div>
+      <div><dt>{{ c.text.stuckIds }}</dt><dd>{{ c.state.value.stuckIds.length }}</dd></div>
+    </dl>
+    <details v-if="!c.scoped() && (c.state.value.stuckIds.length || c.oldestQueuedAge.value)" class="mb-4">
+      <summary class="cursor-pointer py-3 font-semibold">Details zur Verarbeitung</summary>
       <p v-if="c.state.value.stuckIds.length" data-testid="stuck-ids">{{ c.text.stuckIds }}: {{ c.state.value.stuckIds.join(', ') }}</p>
       <p v-if="c.oldestQueuedAge.value" data-testid="oldest-queued-age">{{ c.text.oldestQueued }}: {{ c.oldestQueuedAge.value }}&nbsp;s</p>
-    </div>
-    <section class="panel" aria-labelledby="cjv-list">
-      <h2 id="cjv-list">{{ c.scoped() ? 'Aufträge dieses Diktats' : c.text.list }}</h2>
+    </details>
+    <section class="panel" :aria-label="c.scoped() ? c.text.scopedTitle : c.text.list">
+      <h2 v-if="!c.scoped()" id="cjv-list">{{ c.text.list }}</h2>
       <div class="filterbar" :class="{ 'cadm-jobs-filter': adminLayout }">
         <div class="field">
           <label for="cjv-filter">{{ c.text.filter }}</label>
@@ -282,13 +267,14 @@ export const JobsView = {
         </div>
         <template v-if="adminLayout">${REFRESH_BUTTON}</template>
       </div>
+      <p v-if="c.rows.value.length" class="result-count"><span data-testid="job-count">{{ c.rows.value.length }}</span> {{ c.rows.value.length === 1 ? 'Auftrag' : 'Aufträge' }}</p>
       <p v-if="!c.rows.value.length" class="empty" data-testid="empty-state">{{ c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty) }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE}" :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
+        <table :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
           <thead>
             <tr>
               <th scope="col">{{ c.text.colJob }}</th>
-              <th scope="col" class="max-md:hidden">{{ c.text.colType }}</th>
+              <th scope="col">{{ c.text.colType }}</th>
               <th scope="col">{{ c.text.colState }}</th>
               <th scope="col">{{ c.text.colAction }}</th>
             </tr>
@@ -296,9 +282,9 @@ export const JobsView = {
           <tbody>
             <tr v-for="f in c.rows.value" :key="f.id" :data-id="f.id">
               <td><strong>{{ f.id }}</strong></td>
-              <td class="max-md:hidden">{{ c.jobTypeLabel(f.jobType) }}</td>
+              <td>{{ c.jobTypeLabel(f.jobType) }}</td>
               <td>
-                <span class="tag dot" :class="f.unknown ? 'wait' : (c.stateKey(f) === 'failed' ? 'error' : '')">{{ c.filterLabel(c.stateKey(f)) }}</span>
+                <span class="tag" :class="f.unknown ? 'wait' : (c.stateKey(f) === 'failed' ? 'error' : '')">{{ c.filterLabel(c.stateKey(f)) }}</span>
                 <div v-if="c.stateKey(f) === 'failed'" data-testid="failure-cause" class="hint">{{ c.failureCause(f) }}</div>
               </td>
               <td>
@@ -312,11 +298,11 @@ export const JobsView = {
         </table>
       </div>
     </section>
-    <section v-if="!c.scoped()" class="panel" aria-labelledby="cjv-rules" style="margin-top: 20px">
-      <h2 id="cjv-rules">{{ c.text.rulesTitle }}</h2>
+    <details v-if="!c.scoped()" class="mt-4">
+      <summary class="cursor-pointer py-3 font-semibold">{{ c.text.rulesTitle }}</summary>
       <p class="hint">{{ c.text.rulesCorrected }}</p>
       <p class="hint">{{ c.text.rulesUnknown }}</p>
-    </section>
+    </details>
   </template>
 </section>`,
 };

@@ -89,8 +89,6 @@ ENV_BACKED_SETTINGS: Dict[str, Tuple[str, Any, str, str]] = {
     'global_retention_days': ('GLOBAL_RETENTION_DAYS', 0, 'integer', 'Days before automatic archival. 0 uses tag policies only.'),
     'deletion_mode': ('DELETION_MODE', 'archive', 'string', 'Archival preserves all files and data. Legacy mode values also archive.'),
     'recording_tombstone_days': ('RECORDING_TOMBSTONE_DAYS', 90, 'integer', 'Days to keep changes-feed tombstones.'),
-    'webhook_delivery_retention_days': ('WEBHOOK_DELIVERY_RETENTION_DAYS', 30, 'integer', 'Days to keep webhook delivery records (with their payloads) after they were created. 0 keeps them without limit.'),
-    'webhook_omit_titles': ('WEBHOOK_OMIT_TITLES', False, 'boolean', 'Whether the recording title and the original filename are left out of webhook payloads.'),
     'video_retention': ('VIDEO_RETENTION', False, 'boolean', 'Whether to keep the original video stream.'),
     'video_passthrough_asr': ('VIDEO_PASSTHROUGH_ASR', False, 'boolean', 'Whether to send original video to ASR.'),
     'asr_async_jobs': ('ASR_ASYNC_JOBS', True, 'boolean', 'Whether the asynchronous jobs API of the WhisperX ASR service is used when the service advertises it. Off: every transcription is sent to the synchronous /asr endpoint.'),

@@ -276,9 +276,7 @@ server.serve_forever()
 def _open_from_worklist(page, base):
     page.goto(base + "/")
     page.get_by_test_id("nav-clinic-worklist").click()
-    page.get_by_test_id("clinic-worklist-view").locator("[data-row]").first.dblclick()
-    details = page.get_by_test_id("clinic-detail-view")
-    details.get_by_role("button", name="Im Schreibplatz öffnen", exact=True).click()
+    page.get_by_test_id("clinic-worklist-view").locator("[data-row]").first.click()
     page.get_by_test_id("clinic-correction-view").wait_for(state="visible", timeout=30000)
 
 
@@ -302,6 +300,8 @@ def test_signed_in_owner_types_saves_and_reopens(manual_server):
             saved = response.value.json()
             expect(page.locator('[data-testid=save-state]')).to_have_attribute('data-state', 'saved')
             page.locator('[data-testid=clinic-correction-back]').click()
+            expect(page.get_by_test_id('clinic-worklist-view')).to_be_visible()
+            expect(page.get_by_test_id('session-vocabulary-review')).to_have_count(0)
             _open_from_worklist(page, base)
             expect(page.locator('[data-testid=text]')).to_have_value(TEXT)
             stored = page.request.get(f'{base}/api/clinic/v1/dictations/{did}/correction').json()
@@ -361,6 +361,8 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             with page.expect_response(lambda r: r.url.endswith('/leases/release')) as released:
                 page.get_by_test_id('clinic-correction-back').click()
             assert released.value.status == 200, released.value.text()
+            expect(page.get_by_test_id('clinic-worklist-view')).to_be_visible()
+            expect(page.get_by_test_id('session-vocabulary-review')).to_have_count(0)
             detail = page.request.get(f'{base}/api/clinic/v1/dictations/{did}/detail').json()
             assert detail['status_axes']['workflow'] == 'zu_schreiben'
             _open_from_worklist(page, base)
@@ -378,7 +380,7 @@ def _asr_wait_artifacts(page, state):
     out = Path(output)
     initial_size = page.viewport_size
     initial_dark = page.evaluate("document.documentElement.classList.contains('dark')")
-    sizes = ((390, 844),) if state == 'baseline' else ((1440, 900), (1280, 720), (390, 844))
+    sizes = ((1440, 900),) if state == 'baseline' else ((1440, 900), (1280, 720))
     page.mouse.move(0, 0)
     for width, height in sizes:
         page.set_viewport_size({'width': width, 'height': height})

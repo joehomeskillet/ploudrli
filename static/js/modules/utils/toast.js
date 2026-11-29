@@ -385,7 +385,18 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
         }, FADE_MS);
     };
     state.timer = new PausableTimer(life, dismissToast);
-    const hold = () => { state.timer.pause(); toast.classList.add('toast-paused'); };
+    let hoverHeld = false;
+    const hold = (event) => {
+        if (event.type !== 'focusin') {
+            if (hoverHeld) return;
+            // A toast can slide under a stationary pointer as it appears.
+            if (event.type === 'mouseenter' &&
+                (!toast.classList.contains('toast-show') || toast.getAnimations?.().length)) return;
+            hoverHeld = true;
+        }
+        state.timer.pause();
+        toast.classList.add('toast-paused');
+    };
     const release = () => { state.timer.resume(); toast.classList.remove('toast-paused'); };
 
     // A click on the toast runs its action (if any) and closes it.
@@ -413,10 +424,14 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
 
     // Hover and keyboard focus hold the toast open.
     toast.addEventListener('mouseenter', hold);
-    toast.addEventListener('mouseleave', () => { if (!toast.contains(document.activeElement)) release(); });
+    toast.addEventListener('mousemove', hold);
+    toast.addEventListener('mouseleave', () => {
+        hoverHeld = false;
+        if (!toast.contains(document.activeElement)) release();
+    });
     toast.addEventListener('focusin', hold);
     toast.addEventListener('focusout', (event) => {
-        if (!toast.contains(event.relatedTarget) && !toast.matches(':hover')) release();
+        if (!toast.contains(event.relatedTarget) && !hoverHeld) release();
     });
     toast.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') { event.stopPropagation(); dismissToast(); }
@@ -425,5 +440,8 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
     container.appendChild(toast);
     placeContainer(container);
     followLayout(container);
-    requestAnimationFrame(() => toast.classList.add('toast-show'));
+    // Give the browser a frame to lay out the toast before starting its entrance.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!state.leaving) toast.classList.add('toast-show');
+    }));
 };

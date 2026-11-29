@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # id -> (label in the navigation row, heading text the module root renders)
 V8_PAGES = {
-    "users": ("Benutzer und Rollen", "Benutzer und Rollen"),
-    "admin-pools": ("Schreibkräfte-Pools", "Schreibkräfte-Pools"),
-    "authors": ("Diktierende und Autorenpools", "Diktierende und Autorenpools"),
+    "users": ("Benutzer", "Benutzer und Rollen"),
+    "admin-pools": ("Schreibpools", "Schreibkräfte-Pools"),
+    "authors": ("Diktierende", "Diktierende und Autorenpools"),
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
-    "import": ("Import", "Dateien und Geräteimport"),
+    "import": ("Import", "Import"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
-    "activity": ("Aktivität und Audit", "Aktivität und Audit"),
+    "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
 
 
@@ -51,6 +51,9 @@ def test_site_admin_sees_every_v8_page_and_its_module_root_renders(live_server, 
     page.locator("[data-testid=clinic-admin]").wait_for(state="visible", timeout=20000)
 
     # Both module families share one navigation; every granted route is reachable once.
+    nav = page.get_by_test_id("clinic-v8-nav")
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="Protokolle").click()
     assert _panel_names(page) == PANELS
     assert _v8_names(page) == [label for label, _ in V8_PAGES.values()]
 
@@ -116,15 +119,14 @@ def test_non_admin_account_never_reaches_the_admin_pages(live_server, browser):
     assert page.locator("[data-testid^=clinic-v8-panel-]").count() == 0
 
 
-def test_render_carries_the_v8_modules_only_in_clinic_mode(tmp_path):
-    on = _render(tmp_path, True)["/admin"]
+@pytest.mark.parametrize("clinic", (True, False))
+def test_render_always_carries_the_v8_modules(tmp_path, clinic):
+    html = _render(tmp_path, clinic)["/admin"]
+    assert 'id="clinic-admin-root"' in html
     for module in ("compose-admin-pools", "compose-authors", "compose-users", "compose-vocabulary",
                    "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-jobs",
                    "compose-activity"):
-        assert f"/static/js/clinic/{module}.js" in on, module
-    (tmp_path / "off").mkdir()
-    off = _render(tmp_path / "off", False)["/admin"]
-    assert "clinic-admin-root" not in off and "/static/js/clinic/" not in off and "clinic-v8" not in off
+        assert f"/static/js/clinic/{module}.js" in html, module
 
 
 def test_admin_template_stays_one_module_block_with_one_client():

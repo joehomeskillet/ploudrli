@@ -19,6 +19,7 @@ def _completion(content="ok"):
 def _client(monkeypatch, *names, **kwargs):
     create = MagicMock(return_value=_completion(), **kwargs)
     fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    fake.with_options = MagicMock(return_value=fake)
     for name in names:
         monkeypatch.setattr(llm, name, fake)
     return create
@@ -29,9 +30,6 @@ def text_model(monkeypatch):
     monkeypatch.setattr(llm, "TEXT_MODEL_NAME", "qwen3")
     monkeypatch.setattr(llm, "TEXT_MODEL_BASE_URL", "http://vllm:8000/v1")
     monkeypatch.setattr(llm, "TEXT_MODEL_API_KEY", None)
-    monkeypatch.setattr(llm, "CHAT_MODEL_NAME", None)
-    monkeypatch.setattr(llm, "CHAT_MODEL_API_KEY", None)
-    monkeypatch.setattr(llm, "CHAT_MODEL_BASE_URL", None)
     monkeypatch.delenv("GPT5_FORCE_MODE", raising=False)
 
 
@@ -94,28 +92,6 @@ def test_invalid_setting_fails_the_request(monkeypatch, text_model):
     create.assert_not_called()
 
 
-def test_chat_on_the_text_model_uses_its_parameters(monkeypatch, text_model):
-    create = _client(monkeypatch, "client", "chat_client")
-    monkeypatch.setattr(llm, "TEXT_MODEL_EXTRA_BODY", {"reasoning": {"enabled": False}})
-    monkeypatch.setattr(llm, "CHAT_MODEL_EXTRA_BODY", {"ignored": True})
-    llm.call_chat_completion([{"role": "user", "content": "q"}])
-    assert create.call_args.kwargs["extra_body"] == {"reasoning": {"enabled": False}}
-
-
-def test_a_separate_chat_model_does_not_inherit_them(monkeypatch, text_model):
-    create = _client(monkeypatch, "client", "chat_client")
-    monkeypatch.setattr(llm, "CHAT_MODEL_NAME", "openai/gpt-4o")
-    monkeypatch.setattr(llm, "CHAT_MODEL_BASE_URL", "https://openrouter.ai/api/v1")
-    monkeypatch.setattr(llm, "TEXT_MODEL_EXTRA_BODY", {"chat_template_kwargs": {"enable_thinking": False}})
-    monkeypatch.setattr(llm, "CHAT_MODEL_EXTRA_BODY", {})
-    llm.call_chat_completion([{"role": "user", "content": "q"}])
-    assert "extra_body" not in create.call_args.kwargs
-
-    monkeypatch.setattr(llm, "CHAT_MODEL_EXTRA_BODY", {"reasoning": {"effort": "low"}})
-    llm.call_chat_completion([{"role": "user", "content": "q"}])
-    assert create.call_args.kwargs["extra_body"] == {"reasoning": {"effort": "low"}}
-
-
 def test_a_rejected_request_names_the_setting(monkeypatch, text_model, caplog):
     response = httpx.Response(400, request=httpx.Request("POST", "http://vllm:8000/v1/chat/completions"))
     error = openai.BadRequestError("unknown field", response=response, body=None)
@@ -127,8 +103,7 @@ def test_a_rejected_request_names_the_setting(monkeypatch, text_model, caplog):
 
 
 def test_all_requests_use_the_shared_helpers():
-    """Title, summary and chat go through call_llm_completion and
-    call_chat_completion, so they get the GPT-5 handling and these settings."""
+    """Title and summary go through call_llm_completion for GPT-5 parameters and settings."""
     import ast, os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for path in ("src/tasks/processing.py", "src/api/recordings.py"):

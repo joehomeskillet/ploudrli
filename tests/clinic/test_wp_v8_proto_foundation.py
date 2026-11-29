@@ -58,19 +58,25 @@ def test_clinic_pages_link_the_stylesheet_and_set_the_root_class(tmp_path):
     index = _render(tmp_path, True)
     assert index.count("css/clinic-v8.css") == 1  # the header controls do not link it a second time
     assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
-    assert 'class="topbar v8-chrome"' in index and 'data-testid="clinic-primary-nav"' in index
+    assert '<header class="topbar v8-chrome clinic-header" data-testid="clinic-header"' in index
+    assert 'data-testid="clinic-primary-nav"' in index
     admin = _render_admin(tmp_path, True)
     assert admin.count("css/clinic-v8.css") == 1
     assert re.search(r'<body class="[^"]*\bv8-ui\b', admin)
 
 
-def test_upstream_pages_have_no_stylesheet_and_no_root_class(tmp_path):
+def test_index_links_clinic_stylesheet_without_requiring_the_legacy_flag(tmp_path):
     index = _render(tmp_path, False)
+    assert index.count("css/clinic-v8.css") == 1
+    assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
+    assert '@click="switchToUploadView"' not in index
+
+
+def test_admin_links_clinic_assets_without_requiring_the_legacy_flag(tmp_path):
+    # Q-STANDALONE / SA-21: the admin page is the clinic page with or without the old flag.
     admin = _render_admin(tmp_path, False)
-    for out in (index, admin):
-        assert "clinic-v8" not in out
-        assert "v8-ui" not in out
-    assert "switchToUploadView" in index
+    assert admin.count("css/clinic-v8.css") == 1
+    assert re.search(r'<body class="[^"]*\bv8-ui\b', admin)
 
 
 def test_every_rule_is_scoped_under_the_root_class():
@@ -107,9 +113,9 @@ def test_every_rule_is_scoped_under_the_root_class():
     assert ".dark .v8-ui" in text  # a dark variable set exists
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_and_empty_frame(live_server, width, height):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 
     base, dictation = live_server
     shots = os.environ.get("V8_SHOT_DIR")
@@ -119,6 +125,17 @@ def test_header_and_empty_frame(live_server, width, height):
             page = _login(browser, base, width, height)
             _stub(page, dictation)
             page.goto(base + "/")
+            if width < 768:
+                home = page.get_by_test_id("clinic-recorder-home")
+                expect(home.get_by_role("heading", name="Meine offenen Aufnahmen", exact=True)).to_be_visible()
+                expect(home.get_by_role("button", name="Neue Aufnahme", exact=True)).to_be_visible()
+                expect(page.get_by_test_id("clinic-primary-nav")).to_be_hidden()
+                expect(page.get_by_test_id("clinic-recordings-view")).to_have_count(0)
+                avatar = page.get_by_label("Benutzermenü", exact=True)
+                avatar.click()
+                expect(page.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+                assert not page.js_errors, page.js_errors
+                return
             page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
             page.wait_for_function("getComputedStyle(document.querySelector('#app')).opacity === '1'", timeout=10000)
             assert page.locator("#app.v8-ui").count() == 1
@@ -130,11 +147,10 @@ def test_header_and_empty_frame(live_server, width, height):
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert page.locator("[data-testid=nav-recordings]").get_attribute("aria-current") == "page"
             # The menu lists the pages of the app; the separate action row above Aufnahmen is gone (no visible buttons).
-            page.locator("details.v6-admin summary").click()
-            menu = page.locator(".v6-menu")
+            page.locator("[data-user-menu-toggle]").first.click()
+            menu = page.locator("[data-testid=clinic-pages-menu]")
             menu.wait_for(state="visible", timeout=10000)
-            for label in ("Neue Aufnahme", "Live-Diktat", "Archiv", "Dateien und Geräteimport", "Einstellungen",
-                          "Offline und Wiederherstellung"):
+            for label in ("Neue Aufnahme", "Live-Diktat", "Archiv", "Dateien und Geräteimport"):
                 assert menu.get_by_text(label, exact=True).count() == 1, label
             if shots:
                 page.screenshot(path=f"{shots}/header-menu-{width}.png")
@@ -149,7 +165,7 @@ def test_header_and_empty_frame(live_server, width, height):
             avatar.click()
             account = page.locator("[data-user-menu-dropdown]")
             account.wait_for(state="visible", timeout=10000)
-            for label in ("Einstellungen", "Konto", "Abmelden"):
+            for label in ("Einstellungen", "Konto", "Benutzer wechseln"):
                 assert account.get_by_text(label, exact=True).count() == 1, label
             if shots:
                 page.screenshot(path=f"{shots}/account-menu-{width}.png")

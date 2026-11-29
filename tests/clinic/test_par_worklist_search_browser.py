@@ -40,7 +40,7 @@ Vue.createApp(WorklistView, {
 </script></html>'''
 
 
-def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
+def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  # noqa: F811
     app, entries, _, _ = endpoint
     entries[0].row.update(title='Synthetischer Suchwort Befund',
                           notes='Suchwort morgen <img src=x onerror=alert(1)>',
@@ -65,7 +65,7 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
         with sync_playwright() as playwright:
             browser = _launch(playwright)
             try:
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720), (820, 1180)):
                     for theme in ('light', 'dark'):
                         context = browser.new_context(viewport={'width': width, 'height': height})
                         page = context.new_page()
@@ -73,9 +73,20 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         page.on('pageerror', lambda error: errors.append(str(error)))
                         assert page.request.get(base + '/synthetic-login/7').ok
                         page.goto(f'{base}/proof?user=7&theme={theme}')
+                        page.get_by_test_id('worklist-table-toggle').click()
                         expect(page.locator('[data-row]')).to_have_count(2)
                         expect(page.locator('[data-search-field]')).to_have_count(0)
-                        search = page.get_by_role('searchbox', name='Metadatensuche')
+                        search = page.get_by_role('searchbox', name='Suche', exact=True)
+                        stem = f'search-{width}x{height}-{theme}'
+                        if width == 820:
+                            assert search.evaluate("""field => {
+                                const style = getComputedStyle(field, '::placeholder');
+                                const ctx = document.createElement('canvas').getContext('2d');
+                                ctx.font = `${style.fontSize} ${style.fontFamily}`;
+                                return ctx.measureText(field.placeholder).width <= field.clientWidth
+                                    && field.getBoundingClientRect().height >= 48;
+                            }""")
+                            page.screenshot(path=ARTIFACTS / f'{stem}-controls-top.png', animations='disabled')
                         search.fill('Suchwort')
                         search.press('Enter')
                         rows = page.locator('[data-row]')
@@ -89,8 +100,12 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         mark = rows.locator('mark').first
                         assert mark.evaluate('(e) => getComputedStyle(e).backgroundColor') != 'rgba(0, 0, 0, 0)'
-                        page.screenshot(path=str(ARTIFACTS / f'search-{width}x{height}-{theme}-rows.png'),
-                                        full_page=True, animations='disabled')
+                        if width == 820:
+                            rows.evaluate("element => element.scrollIntoView({block: 'center'})")
+                            expect(rows).to_be_in_viewport()
+                        page.screenshot(path=ARTIFACTS / f'{stem}-rows.png', animations='disabled')
+                        (ARTIFACTS / f'{stem}-rows.html').write_text(
+                            page.content().replace('href="/static/', 'href="../../static/'), encoding='utf-8')
                         if width == 1440 and theme == 'light':
                             search.fill('Nord')
                             search.press('Enter')
@@ -120,8 +135,13 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):
                         expect(page.locator('[data-row], mark')).to_have_count(0)
                         assert 'Synthetischer Suchwort Befund' not in page.content()
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                        page.screenshot(path=str(ARTIFACTS / f'search-{width}x{height}-{theme}-empty.png'),
-                                        full_page=True, animations='disabled')
+                        if width == 390:
+                            empty = page.get_by_test_id('empty-state')
+                            empty.evaluate("element => element.scrollIntoView({block: 'center'})")
+                            expect(empty).to_be_in_viewport()
+                        page.screenshot(path=ARTIFACTS / f'{stem}-empty.png', animations='disabled')
+                        (ARTIFACTS / f'{stem}-empty.html').write_text(
+                            page.content().replace('href="/static/', 'href="../../static/'), encoding='utf-8')
                         assert not errors, errors
                         context.close()
             finally:

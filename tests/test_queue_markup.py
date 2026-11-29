@@ -30,9 +30,6 @@ QUEUE = _read('templates', 'components', 'queue', '_queue.html')
 
 def test_every_place_uses_the_shared_macros():
     places = {
-        ('templates', 'components', 'sidebar.html'): ("queue_indicator('strip')", "queue_indicator('foot')", "queue_panel('dock')"),
-        ('templates', 'components', 'header.html'): ("queue_indicator('pill')",),
-        ('templates', 'components', 'detail-view.html'): ("queue_indicator('strip')",),
         ('templates', 'themes', 'default', 'status-area.html'): ("queue_panel('float')", 'queue_rows()', "phone_sheet('queue'"),
         ('templates', 'themes', 'desk', 'status-area.html'): ("queue_indicator('status')", "queue_panel('float')", 'queue_rows()',
                                                               "phone_sheet('queue'"),

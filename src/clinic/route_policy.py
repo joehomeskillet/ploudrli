@@ -72,20 +72,17 @@ def _split(text: str) -> tuple[str, ...]:
 
 
 _PUBLIC = _split("""
-    static robots_txt service_worker auth.login auth.sso_login auth.sso_callback
-    api_v1.get_sso_status system.get_csrf_token
+    static robots_txt service_worker auth.login
+    system.get_csrf_token
 """)
 
 _AUTH = _split("""
+    admin.group_management
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
-    auth.sso_link auth.sso_unlink
     auth.update_auto_speaker_labelling auth.update_auto_summarization
-    api_v1.create_folder api_v1.create_tag api_v1.delete_folder api_v1.delete_tag
-    api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs api_v1.get_folder
-    api_v1.get_openapi_spec api_v1.get_stats api_v1.get_transcription_info api_v1.list_folders
-    api_v1.list_recording_changes api_v1.list_recordings api_v1.list_tags
-    api_v1.search_recordings_v1 api_v1.update_auto_summarization api_v1.update_folder
-    api_v1.update_tag api_v1.upload_recording
+    api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
+    api_v1.get_openapi_spec api_v1.get_stats
+    api_v1.list_recording_changes api_v1.list_recordings api_v1.search_recordings_v1
     export_templates.create_default_export_templates
     export_templates.create_export_template export_templates.delete_export_template
     export_templates.get_export_templates export_templates.update_export_template
@@ -110,7 +107,7 @@ _AUTH = _split("""
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
     recordings.get_recordings_paginated
     recordings.upload_file
-    system.check_deletion_permission system.get_config system.get_system_info
+    system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences
     tags.create_tag tags.delete_tag tags.get_tags tags.update_tag
     templates.create_default_templates templates.create_transcript_template
@@ -134,36 +131,13 @@ _ADMIN = _split("""
 """)
 
 _DISABLED = {
-    'internal_sharing': """
-        groups.add_team_member groups.create_team
-        groups.delete_team groups.get_team groups.get_teams groups.remove_team_member
-        groups.update_team groups.update_team_member
-        tags.create_group_tag tags.get_group_tags folders.create_group_folder
-        folders.get_group_folders admin.group_management""",
-    'chat': """
-        recordings.chat_with_transcription recordings.download_chat_word
-        api_v1.chat_with_recording""",
-    'inquire': """
-        inquire.create_inquire_session inquire.download_inquire_conversation
-        inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
-        inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
-        admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
-    'user_webhooks': """
-        webhooks.create_webhook webhooks.delete_webhook webhooks.get_delivery
-        webhooks.get_webhook webhooks.list_deliveries webhooks.list_webhooks
-        webhooks.replay_delivery webhooks.rotate_secret webhooks.test_fire
-        webhooks.update_webhook""",
-    'personal_api_tokens': """
-        tokens.create_token tokens.list_tokens tokens.revoke_token tokens.update_token
-        api_v1.exchange_sso_token api_v1.get_current_token api_v1.revoke_current_token""",
     'speaker_identification': """
         speakers.clear_speaker_embeddings speakers.create_speaker
         speakers.delete_all_speakers speakers.delete_speaker speakers.delete_voice_sample
         speakers.get_snippet_audio speakers.get_snippets speakers.get_speaker_recordings
         speakers.get_speaker_suggestions speakers.get_speakers speakers.list_voice_samples
         speakers.merge_speaker_profiles speakers.search_speakers speakers.update_speaker
-        recordings.auto_identify_speakers api_v1.identify_speakers api_v1.create_speaker
-        api_v1.delete_speaker api_v1.list_speakers api_v1.update_speaker""",
+        recordings.auto_identify_speakers""",
     'generative_summary': """
         recordings.generate_summary_endpoint recordings.reprocess_summary
         recordings.regenerate_title recordings.translate_transcription
@@ -172,15 +146,10 @@ _DISABLED = {
         recordings.download_notes_word recordings.download_summary_word
         recordings.download_transcript_with_template""",
     'clinical_user_hard_delete': """
-        recordings.delete_recording recordings.delete_recording_audio
-        recordings.bulk_delete_recordings api_v1.delete_recording
-        api_v1.delete_recording_audio api_v1.batch_delete_recordings admin.admin_delete_user""",
+        api_v1.delete_recording api_v1.delete_recording_audio
+        api_v1.batch_delete_recordings admin.admin_delete_user""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
-    'generic_admin_content_access': """
-        admin.migrate_existing_recordings_api""",
-    'external_ingest': """
-        api_v1.upload_from_asr_voice_recorder""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.
@@ -188,7 +157,7 @@ _RECORDING = {
     'view': """
         api_v1.get_recording api_v1.get_notes
         api_v1.get_recording_speakers api_v1.get_recording_status api_v1.get_summary
-        api_v1.get_transcript api_v1.list_external_refs
+        api_v1.get_transcript
         recordings.get_recording_detail recordings.get_recording_status_only
         recordings.get_status recordings.get_summary_prompt recordings.index""",
     'play': """
@@ -197,13 +166,11 @@ _RECORDING = {
     'audio_export': """
         api_v1.download_audio""",
     'edit': """
-        api_v1.add_external_ref api_v1.add_tags_to_recording api_v1.assign_speakers
-        api_v1.delete_external_ref api_v1.remove_tag_from_recording
-        api_v1.replace_external_refs api_v1.replace_notes api_v1.replace_recording_tags
+        api_v1.assign_speakers api_v1.replace_notes
         api_v1.replace_summary api_v1.start_transcription api_v1.update_recording
-        folders.assign_recording_folder folders.remove_recording_folder
+        folders.assign_recording_folder
         recordings.add_tag_to_recording recordings.remove_tag_from_recording
-        recordings.reorder_recording_tags recordings.process_recording_chunks_endpoint
+        recordings.reorder_recording_tags
         recordings.reprocess_transcription recordings.reset_status
         recordings.save_summary_prompt_route recordings.toggle_archive
         recordings.toggle_deletion_exempt recordings.toggle_highlight

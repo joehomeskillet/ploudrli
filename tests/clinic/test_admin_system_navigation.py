@@ -3,29 +3,20 @@
 import pytest
 from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, _login, _render, browser, live_server  # noqa: F401
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_system_navigation_and_user_audit(live_server, browser, width, height):
     base, _ = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": width, "height": height})
     page.goto(base + "/admin")
     nav = page.get_by_test_id("clinic-v8-nav")
-    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-
-    def open_navigation():
-        if width == 390:
-            toggle.click()
-
-    open_navigation()
-    user_link = nav.get_by_role("button", name="Benutzer und Rollen", exact=True)
+    user_link = nav.get_by_role("button", name="Benutzer", exact=True)
     user_link.wait_for()
     assert nav.get_by_role("button", name="Klinik", exact=True).count() == 0
     assert page.locator("[data-user-sort-compact]").count() == 0
     account = page.get_by_test_id("clinic-users-view")
     account.locator("tbody tr").first.wait_for()
     assert len(nav.locator('[aria-current="page"]').all()) == 1
-    if width == 390:
-        toggle.click()
     picker = account.locator("#usr-login-account")
     picker.select_option(index=1)
     account.get_by_role("button", name="Anmelderichtlinie öffnen").click()
@@ -36,24 +27,20 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     audit = page.locator("[data-audit-log]")
     audit.wait_for()
     assert audit.locator('[data-audit-filter="user"]').input_value() == user_id
-    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["System-Auditprotokoll"]
+    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemprotokoll"]
     assert not account.is_visible()
-    if width == 390:
-        assert toggle.inner_text() == "Bereich: System-Auditprotokoll"
-    open_navigation()
     nav.get_by_role("link", name="Systemstatistik").click()
-    open_navigation()
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     page.go_back()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemstatistik"]
     page.reload()
-    open_navigation()
     nav.get_by_role("link", name="Systemstatistik").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemstatistik"]
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
-    open_navigation()
     expect_in_nav = """() => {
         const nav = document.querySelector('[data-testid="clinic-v8-nav"]');
         const active = nav.querySelector('[aria-current="page"]').getBoundingClientRect();
@@ -61,17 +48,15 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
         return active.left >= bounds.left - 1 && active.right <= bounds.right + 1;
     }"""
     page.wait_for_function(expect_in_nav)
-    if width == 390:
-        toggle.click()
-    menu = page.get_by_test_id("clinic-pages-menu")
-    menu.locator("summary").click()
-    menu.get_by_role("link", name="Schreibkräfte-Pools").click()
+    page.locator("[data-user-menu-toggle]").first.click()
+    menu = page.locator("[data-user-menu-dropdown]")
+    menu.locator('a[href="/admin"]').click()
+    nav.get_by_role("button", name="Schreibpools", exact=True).click()
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
-    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibkräfte-Pools"]
+    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibpools"]
     page.goto(base + "/admin")
     account.locator("tbody tr").first.wait_for()
-    open_navigation()
-    nav.get_by_role("button", name="Schreibkräfte-Pools").click()
+    nav.get_by_role("button", name="Schreibpools").click()
     page.go_back()
     account.locator("tbody tr").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -87,13 +72,35 @@ def test_team_admin_cannot_open_native_system_hash(live_server, browser):
     assert page.request.get(base + "/admin/audit-log").status == 403
 
 
-def test_standard_admin_retains_its_existing_tab_and_user_inventory(tmp_path):
-    html = _render(tmp_path, clinic=False)["/admin"]
-    assert "clinic-admin-system-nav" not in html
-    assert "data-user-sort-compact" in html
-    assert "activeTab = 'users'" in html
+def test_system_hash_changed_while_capabilities_are_loading(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    held = []
+    path = "**/api/clinic/v1/categories"
+    page.route(path, lambda route: held.append(route))
+    with page.expect_request(path):
+        page.goto(base + "/admin")
+    assert page.locator("#clinic-admin-system-nav").count() == 0
 
-@pytest.mark.parametrize("width,height", [(320, 700), (390, 844), (1440, 900)])
+    page.evaluate("""() => new Promise(resolve => {
+        window.addEventListener('hashchange', () => setTimeout(resolve, 0), { once: true });
+        window.location.hash = '#/system/einstellungen';
+    })""")
+    assert not errors, errors
+
+    held[0].continue_()
+    page.get_by_role("heading", name="Systemeinstellungen").wait_for()
+    assert page.get_by_role("link", name="Systemeinstellungen").get_attribute("aria-current") == "page"
+    assert not errors, errors
+
+
+def test_admin_retains_clinic_navigation_and_user_inventory_without_mode_flag(tmp_path):
+    html = _render(tmp_path, clinic=False)["/admin"]
+    assert "clinic-admin-system-nav" in html
+    assert "data-user-sort-compact" not in html
+    assert "clinic-users-view" in html
+
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_account_actions_and_active_pool_group_have_clear_context(live_server, browser, width, height):
     base, _ = live_server
     page, _ = _login(browser, base, ADMIN_EMAIL)
@@ -103,26 +110,17 @@ def test_account_actions_and_active_pool_group_have_clear_context(live_server, b
     user_region = users.get_by_role("region", name="Konten", exact=True)
     user_region.get_by_label("Anmelderichtlinie für").wait_for()
     assert user_region.get_by_role("button", name="Anmelderichtlinie öffnen").is_visible()
-    role_note = users.get_by_text("Eine Identitätsrolle gibt keinen Diktatzugriff.", exact=False)
+    role_note = users.get_by_text("Administrationsrollen geben keinen Zugriff auf Diktate.", exact=True)
     assert not role_note.is_visible()
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     assert role_note.is_visible()
     assert not users.get_by_label("Anmelderichtlinie für").is_visible()
 
     nav = page.get_by_test_id("clinic-v8-nav")
-    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-    if width < 640:
-        toggle.press("Enter")
-    pool = nav.get_by_role("button", name="Schreibkräfte-Pools", exact=True)
+    pool = nav.get_by_role("button", name="Schreibpools", exact=True)
     pool.focus()
     pool.press("Enter")
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
-    if width < 640:
-        toggle.wait_for()
-        assert toggle.inner_text() == "Bereich: Schreibkräfte-Pools"
-        assert toggle.get_attribute("aria-expanded") == "false"
-        assert toggle.evaluate("el => el === document.activeElement")
-        toggle.press("Enter")
     page.wait_for_function("""() => {
       const nav = document.querySelector('[data-testid="clinic-v8-nav"]');
       const item = nav.querySelector('[aria-current="page"]');
@@ -134,5 +132,4 @@ def test_account_actions_and_active_pool_group_have_clear_context(live_server, b
       });
     }""")
     assert pool.get_attribute("aria-current") == "page"
-    if width >= 640:
-        assert pool.evaluate("el => el === document.activeElement")
+    assert pool.evaluate("el => el === document.activeElement")

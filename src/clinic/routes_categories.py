@@ -18,14 +18,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy import or_
 from wtforms.validators import ValidationError
 
 from src.clinic import pool_policy, presets
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 
 PREFIX = "/api/clinic/v1/categories"
@@ -229,8 +228,6 @@ blueprint = Blueprint("clinic_categories", __name__)
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("unauthenticated")

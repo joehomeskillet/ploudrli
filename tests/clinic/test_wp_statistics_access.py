@@ -223,13 +223,25 @@ def test_stale_version_keeps_access_until_a_current_revoke(stats_db):
     assert version_of(stats_id, session=stats_db) == current
 
 
-def test_operations_are_inert_outside_clinic_mode(monkeypatch, stats_db):
-    monkeypatch.delenv("CLINIC_MODE", raising=False)
+@pytest.mark.parametrize("clinic_mode", [None, "false"], ids=["unset", "false"])
+def test_statistics_access_ignores_legacy_mode_flag(monkeypatch, stats_db, clinic_mode):
+    if clinic_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", clinic_mode)
+    people = _world(stats_db)
+    stats_id = people["stats"].id
+    author_id = people["a"].id
+
+    assert version_of(stats_id, session=stats_db) == 0
+    grant = grant_aggregate(stats_id, "author", author_ids=[author_id], session=stats_db)
+    scoped = _only(_read(stats_db, stats_id, expected_version=grant.version))
+    assert (scoped.count, scoped.total_seconds) == (1, 10.0)
+    decision = recording_access(stats_id, "export", RecordingFacts(1, author_id))
+    assert decision.allowed is False and decision.reason == "no_grant"
+
+    current = revoke_aggregate(stats_id, grant.id, expected_version=grant.version, session=stats_db)
+    assert version_of(stats_id, session=stats_db) == current
     with pytest.raises(StatisticsAccessError) as caught:
-        grant_aggregate(4, "author", author_ids=[4])
-    assert caught.value.code == "clinic_mode_off"
-    with pytest.raises(StatisticsAccessError) as caught:
-        recording_access(4, "export", RecordingFacts(1, 9))
-    assert caught.value.code == "clinic_mode_off"
-    monkeypatch.setenv("CLINIC_MODE", "1")
-    assert version_of(4, session=stats_db) == 0
+        _read(stats_db, stats_id, expected_version=current)
+    assert caught.value.code == "no_grant"

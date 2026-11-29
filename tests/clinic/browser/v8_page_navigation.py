@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Only the matrix needs a completed job, its ASR alignment and a persisted live draft.
+# Only the matrix needs completed and queued jobs, ASR alignment and a persisted live draft.
 # Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
@@ -25,6 +25,9 @@ with app.app_context():
     assert result.row is not None and result.row.state == "succeeded"
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
+    # Opening correction no longer queues word alignment as a side effect.
+    db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
+                                job_type="clinic_alignment", status="queued"))
     db.session.commit()
     DraftStore().create(rec.user_id, dictation.id, "Synthetischer Live-Entwurf", datetime.now(timezone.utc))
 '''
@@ -64,7 +67,10 @@ def show_review(page, base):
     view = page.get_by_test_id("clinic-review-view")
     expect(view.get_by_test_id("dictation-id")).to_contain_text(page.v8_dictation_id)
     expect(view.get_by_test_id("review-text")).to_contain_text("Anamnese Husten seit drei Tagen.")
-    expect(view.get_by_test_id("reviewed")).to_contain_text(data["binding"]["text_revision_id"])
+    revision = data["binding"]["text_revision_id"]
+    reviewed = view.get_by_test_id("reviewed")
+    expect(reviewed).to_have_attribute("title", revision)
+    expect(reviewed).to_have_text(f"Text {revision[:8]}…")
 
 
 def show_output(page, base):
@@ -82,9 +88,19 @@ def show_jobs(page, base):
     support._click_noting(page, page.get_by_test_id("clinic-dictation-link-jobs"), "Verarbeitung")
     view = page.get_by_test_id("clinic-jobs-view")
     expect(view.get_by_role("heading", name="Aufträge dieses Diktats", exact=True)).to_be_visible()
-    expect(view.get_by_test_id("job-count")).to_have_text("1")
-    expect(view.get_by_test_id("job-list").locator("tbody tr")).to_have_count(1)
-    expect(view.get_by_test_id("job-list")).to_contain_text("Abgeschlossen")
+    count = view.get_by_test_id("job-count")
+    jobs = view.get_by_test_id("job-list")
+    state_filter = view.get_by_test_id("state-filter")
+    expect(count).to_have_text("2")
+    expect(jobs.locator("tbody tr")).to_have_count(2)
+    expect(jobs).to_contain_text("Wartend")
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option("completed")
+    expect(count).to_have_text("1")
+    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option(index=0)
+    expect(count).to_have_text("2")
 
 
 def show_activity(page, base):
@@ -92,18 +108,24 @@ def show_activity(page, base):
     show_dictation_tab(page, "activity", "history")
     history = page.get_by_test_id("history-section").locator(".clinic-history")
     expect(history.locator(".clinic-history-item").first).to_be_visible()
-    expect(history).to_contain_text("Automatische Transkription")
+    expect(history).to_contain_text("Text automatisch erstellt")
 
 
-def show_recording(page, base):
+def show_recording(page, base, *, recorder_only=False):
     support._open_shell_view(page, base, "#/neu")
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
+    expect(view.get_by_test_id("status")).to_have_text("Bereit zur Aufnahme")
     expect(view.get_by_test_id("author")).to_have_count(0)
-    expect(view.get_by_role("link", name="oder Datei hochladen", exact=True)).to_be_visible()
-    expect(view.get_by_test_id("rec-start")).to_be_visible()
+    upload = view.get_by_role("link", name="Datei hochladen", exact=True)
+    if recorder_only:
+        expect(upload).to_be_hidden()
+    else:
+        expect(upload).to_be_visible()
+    expect(view.get_by_test_id("rec-begin")).to_be_visible()
+    expect(view.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
     for kind in ("sitzung", "patientengespraech", "notiz"):
-        expect(view.get_by_test_id(f"rec-start-{kind}")).to_be_visible()
+        expect(view.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_visible()
 
 
 def show_live(page, base):
@@ -143,7 +165,7 @@ def show_archive(page, base):
 def show_import(page, base):
     support._open_shell_view(page, base, "#/import")
     view = page.get_by_test_id("clinic-import-view")
-    expect(view.get_by_role("heading", name="Dateien und Geräteimport", exact=False)).to_be_visible()
+    expect(view.get_by_role("heading", name="Import", exact=True)).to_be_visible()
     expect(view.get_by_test_id("intents-empty")).to_be_visible()
     expect(view.get_by_test_id("inventory-empty")).to_be_visible()
 
@@ -167,7 +189,7 @@ def show_vocabulary(page, base):
 def show_commands(page, base):
     support._open_shell_view(page, base, "#/verwaltung/befehle-vorlagen")
     view = page.get_by_test_id("clinic-commands-templates-view")
-    expect(view.get_by_role("heading", name="Befehlsübersicht", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Gespeicherte Befehle", exact=True)).to_be_visible()
     expect(view.get_by_role("status")).to_have_text("Noch keine Sprachbefehle vorhanden.")
 
 

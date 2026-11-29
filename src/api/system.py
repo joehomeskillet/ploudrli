@@ -25,7 +25,6 @@ from src.services.transcription import TranscriptionCapability
 system_bp = Blueprint('system', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
 
@@ -90,23 +89,12 @@ def save_user_preferences():
         if value is not None and not ui_themes.is_available(value):
             return jsonify(api_error('invalid_ui_theme')), 400
         current_user.ui_theme = value
-    # The assistant's name (src/utils/assistant_name.py): a short plain
-    # name; empty or null goes back to the default.
-    if 'assistant_name' in data:
-        from src.utils.assistant_name import clean_assistant_name
-        try:
-            current_user.assistant_name = clean_assistant_name(data['assistant_name'])
-        except ValueError:
-            return jsonify(api_error('invalid_assistant_name')), 400
-
     db.session.commit()
 
-    from src.utils.assistant_name import assistant_name_of
     return jsonify({
         'success': True,
         'message': translate('server.apiMessage.preferencesSaved'),
         'ui_language': current_user.ui_language,
-        'assistant_name': assistant_name_of(current_user),
     })
 
 
@@ -264,20 +252,24 @@ def get_config():
     carries the administrator's default summary prompt.
     """
     if request.args.get('recording_preflight') == '1':
-        from src.clinic.config import clinic_mode_enabled
+        from flask_login import current_user as actor
+        from src.clinic import pools, recipient_defaults, web_ingest
 
-        if clinic_mode_enabled():
-            from flask_login import current_user as actor
-            from src.clinic import pools, web_ingest
-
-            pool_id = web_ingest.author_pool_for(actor.id)
-            staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
-            if staff_pools:
-                response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
-            else:
-                response = jsonify(routable=False)
-            response.headers['Cache-Control'] = 'no-store'
-            return response
+        pool_id = web_ingest.author_pool_for(actor.id)
+        target = None
+        if pool_id:
+            try:
+                target = recipient_defaults.submit(actor.id, pool_id, actor_id=actor.id)
+            except recipient_defaults.RecipientDefaultError:
+                target = None
+        self_correction = target is not None and target.mode == 'self_correction'
+        staff_pools = pools.routable_staff_pools(pool_id) if pool_id and not self_correction else []
+        if staff_pools:
+            response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
+        else:
+            response = jsonify(routable=self_correction)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
 
     try:
         # Get configurable file size limit
@@ -410,25 +402,6 @@ def get_csrf_token():
     except Exception as e:
         current_app.logger.error(f"Error generating CSRF token: {e}")
         return jsonify({'error': str(e)}), 500
-
-# --- Flask Routes ---
-
-
-@system_bp.route('/api/permissions/can-delete', methods=['GET'])
-@login_required
-def check_deletion_permission():
-    """Check if the current user can delete recordings."""
-    try:
-        can_delete = _self.USERS_CAN_DELETE or current_user.is_admin
-        return jsonify({
-            'can_delete': can_delete,
-            'is_admin': current_user.is_admin,
-            'users_can_delete_enabled': _self.USERS_CAN_DELETE
-        })
-    except Exception as e:
-        current_app.logger.error(f"Error checking deletion permissions: {e}")
-        return jsonify({'error': str(e)}), 500
-
 
 # Hot-applied System Settings (high priority) with environment fallback.
 from src.utils.system_settings import apply_hot_settings

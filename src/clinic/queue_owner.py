@@ -1,4 +1,4 @@
-"""Queue-owner re-election (CLINIC_MODE only).
+"""Queue-owner re-election.
 
 Upstream elects the job-queue owner once at process start, with a file lock that
 lives as long as the holder. A process that lost the election never asks again,

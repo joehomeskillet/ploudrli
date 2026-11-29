@@ -42,10 +42,10 @@ from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import docx_template, export as export_service, odt_output
-from src.clinic import kis, parity_receipts, presets, release
+from src.clinic import config, kis, parity_receipts, presets, release
 from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
-from src.clinic.config import FALLBACK_CLIENT_PROFILE, clinic_mode_enabled, config_dir
+from src.clinic.config import FALLBACK_CLIENT_PROFILE, config_dir
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
@@ -63,9 +63,9 @@ from src.services import audit
 
 BASE = '/api/clinic/v1/dictations/<uuid:dictation_id>'
 # The default target list stays txt and docx for existing clients.
-# rtf and odt are accepted on POST /exports and on the download while clinic mode is on.
+# rtf and odt are also available for export and download.
 FILE_FORMATS = {'txt': export_service.render_text, 'docx': export_service.render_docx}
-_CLINIC_FILE_FORMATS = {
+_ADDITIONAL_FILE_FORMATS = {
     'rtf': export_service.render_rtf,
     'odt': export_service.render_odt,
 }
@@ -115,7 +115,7 @@ def _leaf(model, dictation: ClinicDictation):
 def output_source(dictation: ClinicDictation) -> OutputSource:
     """Server-resolved current binding of a dictation; fails closed without a single head."""
     audio_id = release.current_audio_id(dictation.id)
-    audio = db.session.get(ClinicAudioRevision, audio_id) if audio_id is not None else None
+    audio = db.session.get(ClinicAudioRevision, audio_id) if audio_id else None
     rows = (audio, _leaf(ClinicTranscriptRevision, dictation),
             _leaf(ClinicContextRevision, dictation))
     if any(row is None for row in rows):
@@ -125,8 +125,10 @@ def output_source(dictation: ClinicDictation) -> OutputSource:
 
 def _clipboard_target(dictation, can_export, active, *, include_binding):
     item = {'id': 'clipboard', 'channel': 'clipboard', 'available': False, 'reason': 'forbidden'}
-    if not can_export or not routes_clipboard.client_can_copy():
+    if not can_export:
         return item
+    if not routes_clipboard.client_can_copy():
+        return dict(item, reason='profile')
     try:
         source = output_source(dictation)
         revision = db.session.get(ClinicTranscriptRevision, source.text_revision_id)
@@ -147,10 +149,8 @@ def _job_view(job: dict) -> dict:
 
 
 def file_formats() -> dict:
-    """Renderers a POST or a download may use. rtf and odt need clinic mode."""
-    if not clinic_mode_enabled():
-        return dict(FILE_FORMATS)
-    return {**FILE_FORMATS, **_CLINIC_FILE_FORMATS}
+    """Renderers available for a file export or download."""
+    return {**FILE_FORMATS, **_ADDITIONAL_FILE_FORMATS}
 
 
 def destination_catalog() -> dict[str, ApprovedAlias]:
@@ -398,6 +398,17 @@ def create_blueprint(
             abort(404)
         return dictation
 
+    def document_export_allowed() -> bool:
+        try:
+            profiles = config.client_capabilities().get('profiles') or {}
+        except FileNotFoundError:
+            return True
+        try:
+            profile = config.client_profile()
+        except config.UnknownClientProfileError:
+            return True
+        return profiles.get(profile, {}).get('document_export') is not False
+
     def request_id() -> str:
         value = request.headers.get('Idempotency-Key', '')
         try:
@@ -409,8 +420,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -447,12 +456,14 @@ def create_blueprint(
             gate = 'forbidden'
         elif active is None:
             gate = 'not_released'
-        known = _latest_file_results(current_user.id, active.id) if active is not None else {}
+        file_gate = 'profile' if can_export and not document_export_allowed() else gate
+        known = _latest_file_results(current_user.id, active.id) if active is not None and file_gate is None else {}
         listed = []
+        released_only = request.args.get('mode') == 'accepted'
         include_all = request.args.get('file_formats') == 'all'
         formats = file_formats() if include_all else FILE_FORMATS
         for fmt in formats:
-            item = {'id': fmt, 'channel': 'file', 'available': gate is None, 'reason': gate}
+            item = {'id': fmt, 'channel': 'file', 'available': file_gate is None, 'reason': file_gate}
             if fmt in known:
                 job = known[fmt]
                 status = job.get('status')
@@ -465,10 +476,16 @@ def create_blueprint(
                 if job.get('renamed') and status == 'ready':
                     item['filename'] = job['filename']
             listed.append(item)
-        listed.append(_clipboard_target(dictation, can_export, active, include_binding=include_all))
+        clipboard_gate = file_gate if released_only else None
+        if clipboard_gate is None:
+            listed.append(_clipboard_target(dictation, can_export, active, include_binding=include_all))
+        else:
+            listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': False,
+                           'reason': clipboard_gate})
+        binding = {'release_id': None if active is None else active.id} if released_only else {}
         return jsonify(dictation_id=dictation.id,
                        released_revision_id=None if active is None else active.transcript_revision_id,
-                       targets=listed)
+                       targets=listed, **binding)
 
     @bp.get(BASE + '/output-destinations')
     def destinations(dictation_id: UUID) -> Response:
@@ -491,12 +508,13 @@ def create_blueprint(
             abort(400)
         extra = set(body) - {'revision_id', 'format'}
         offered = tuple(file_formats())
+        extra.discard('release_id')
         if extra - (_OPTIONAL_EXPORT_KEYS | _OPTIONAL_FIELDS) or body.get('format') not in offered:
             abort(400)
         export_extra = extra & _OPTIONAL_EXPORT_KEYS
         placing = 'destination_alias' in body
         name = _name_choice(body) if export_extra else None
-        if export_extra and (not clinic_mode_enabled() or name is None):
+        if export_extra and name is None:
             abort(400)
         if placing:
             collision_policy = body.get('collision_policy', 'fail')
@@ -514,8 +532,11 @@ def create_blueprint(
         if revision is None or revision.dictation_id != dictation.id:
             abort(404)
         active = release.active_release(dictation)
-        if active is None or active.transcript_revision_id != revision.id:
+        if (active is None or active.transcript_revision_id != revision.id
+                or ('release_id' in body and body['release_id'] != active.id)):
             return _problem(409, 'NOT_RELEASED', detail='Nur die freigegebene Version kann ausgegeben werden')
+        if not document_export_allowed():
+            abort(403)
         filename = None
         if name is not None and not placing:
             pattern, manual = name
@@ -654,14 +675,16 @@ def create_blueprint(
         proof that the file was stored on the client.
         """
         dictation = dictation_of(dictation_id)
+        if not document_export_allowed():
+            abort(403)
         scope = (current_user.id, 'file_export', dictation.id, str(job_id))
         receipt = db.session.get(parity_receipts.ClinicParityReceipt, parity_receipts.scope_key(scope))
         job = receipt.result if receipt is not None and isinstance(receipt.result, dict) else None
         if (job is None or job.get('kind') != 'file' or job.get('status') != 'ready' or job.get('placement_only')
                 or job.get('actor_id') != current_user.id or job.get('format') not in file_formats()):
             abort(404)
-        active = db.session.get(ClinicRelease, job.get('release_id'))
-        if (active is None or active.dictation_id != dictation.id
+        active = release.active_release(dictation)
+        if (active is None or active.id != job.get('release_id')
                 or active.transcript_revision_id != job.get('revision_id')):
             abort(404)
         try:

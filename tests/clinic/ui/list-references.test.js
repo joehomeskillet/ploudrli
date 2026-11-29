@@ -18,11 +18,11 @@ describe('display-only list references', () => {
 
     it('retains verified case display and ignores title and notes', () => {
         const row = toViewRow({ ...items[0], case_display: 'F-77', title: 'Hidden title', notes: 'Hidden note' });
-        expect(row.heading).toBe('Fall-ID F-77');
+        expect(row.caseDisplay).toBe('F-77');
         expect(row.reference).toBe('#12345678…9abc');
         expect(JSON.stringify(row)).not.toMatch(/Hidden title|Hidden note/);
         expect(row.dictationId).toBe(ids[0]);
-        expect(toViewRow(items[0]).ariaLabel).toContain('Diktat #12345678…9abc');
+        expect(toViewRow(items[0]).ariaLabel).not.toContain('12345678');
     });
 
     it('opens both recordings by complete ID despite a display collision and rejects absent IDs', async () => {
@@ -50,10 +50,12 @@ describe('display-only list references', () => {
         await c.start();
         expect(c.referenceLabel(items[0])).toBe(c.referenceLabel(items[1]));
         c.toggleChecked(items[0]);
+        expect(c.isChecked(items[0])).toBe(true);
         expect(c.isChecked(items[1])).toBe(false);
         for (const row of items) {
             expect(c.open(row)).toBe(true);
             expect(c.selectedId.value).toBe(row.dictation_id);
+            expect(c.previewId.value).toBeNull();
         }
         expect(onOpen.mock.calls.map(([payload]) => payload.dictationId)).toEqual(ids);
         c.select(null);

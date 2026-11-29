@@ -70,7 +70,6 @@ const STAGE_KEYS = {
     titling: 'progressQueue.stage.titling',
     summarizing: 'status.summarizing',
     translating: 'progressQueue.translating',
-    indexing: 'progressQueue.stage.indexing',
     processing: 'status.processing',
 };
 

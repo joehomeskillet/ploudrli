@@ -51,14 +51,16 @@ export const TEXT = Object.freeze({
     open: 'Öffnen',
     apply: 'Filter anwenden',
     reset: 'Filter zurücksetzen',
+    from: 'Von',
+    to: 'Bis',
     month: 'Archivmonat',
     unknownMonth: 'Archivmonat nicht bekannt',
     author: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Schreibdienst',
     recorded: 'Aufnahmezeit',
     archived: 'Archiviert am',
     retention: 'Aufbewahrung',
-    noPool: 'Kein Pool zugewiesen',
+    noPool: 'Kein Schreibdienst zugeordnet',
     noAuthor: 'Nicht angegeben',
     noValue: '–',
     createdMark: 'erfasst',
@@ -73,8 +75,8 @@ export const TEXT = Object.freeze({
     statArchivedNote: 'Nach Archivmonat gruppiert',
     statAuthors: 'Diktierende',
     statAuthorsNote: 'Als eigene Metadaten sichtbar',
-    statPools: 'Schreibkräfte-Pools',
-    statPoolsNote: 'Gruppenzuständigkeit bleibt erhalten',
+    statPools: 'Schreibdienste',
+    statPoolsNote: 'Zuordnung bleibt erhalten',
     statOldest: 'Ältestes Archivdatum',
     statOldestNote: 'Unter den geladenen Einträgen',
     historyNote: 'Bereits bestätigte Ausgaben bleiben unverändert.',
@@ -181,7 +183,7 @@ export function buildQuery(filters, cursor, limit) {
     const f = filters || {};
     if (f.from) params.set('from', f.from);
     if (f.to) params.set('to', f.to);
-    if (!f.from && !f.to) params.set('archive_month', MONTH.test(f.archiveMonth) ? f.archiveMonth : 'all');
+    params.set('archive_month', MONTH.test(f.archiveMonth) ? f.archiveMonth : 'all');
     if (f.authorId) params.set('author_id', String(f.authorId));
     if (f.poolId) params.set('pool_id', String(f.poolId));
     params.set('status', ARCHIVE_STATUS);
@@ -287,13 +289,12 @@ export function createArchiveController(options) {
 
     function setFilters(next) {
         const n = next || {};
-        if (n.archiveMonth !== undefined) Object.assign(filters, { from: '', to: '' });
         for (const key of ['archiveMonth', 'from', 'to', 'authorId', 'poolId']) {
             if (n[key] !== undefined) filters[key] = n[key] === null ? '' : String(n[key]);
         }
         return load();
     }
-    const resetFilters = () => setFilters({ archiveMonth: '', authorId: '', poolId: '' });
+    const resetFilters = () => setFilters({ archiveMonth: '', from: '', to: '', authorId: '', poolId: '' });
 
     /** Opens the dictation in the existing detail view; the archive mark travels with the event. */
     function open(row) {
@@ -446,7 +447,7 @@ export const ArchiveView = {
     },
     template: `
 <section class="clinic-archive-view v8-page" data-testid="clinic-archive-view" aria-labelledby="cav-title">
-  <nav class="breadcrumb" aria-label="Pfad"><span>Speakr</span><span aria-hidden="true">›</span><span>{{ c.text.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ c.text.title }}</span></nav>
+  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>{{ c.text.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ c.text.title }}</span></nav>
   <div class="pagehead">
     <div>
       <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px">
@@ -471,12 +472,14 @@ export const ArchiveView = {
     <p v-if="resumed" ref="status" tabindex="-1" role="status" class="note" data-testid="archive-resumed">{{ c.text.resumed }}</p>
     <form class="filterbar" role="search" :aria-label="c.text.filters" data-testid="archive-filters" @submit.prevent="c.load()">
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-month">{{ c.text.month }}</label><input style="${INPUT}" id="cav-month" type="month" v-model="c.filters.archiveMonth" aria-describedby="cav-month-hint" pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="JJJJ-MM" data-testid="filter-archive-month"></div>
+      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-from">{{ c.text.from }}</label><input style="${INPUT}" id="cav-from" type="date" v-model="c.filters.from" data-testid="filter-from"></div>
+      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-to">{{ c.text.to }}</label><input style="${INPUT}" id="cav-to" type="date" v-model="c.filters.to" data-testid="filter-to"></div>
       <div style="${FIELD}; flex: 1 1 12rem; margin: 0"><label style="${LABEL}" for="cav-author">{{ c.text.author }}</label><select style="${INPUT}" id="cav-author" v-model="c.filters.authorId" data-testid="filter-author"><option value="">Alle Diktierenden</option><option v-for="o in c.choices.authors" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
-      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Pools</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
-      <p id="cav-month-hint" class="hint">Ohne Monat sehen Sie alle Monate. Die Auswahl der Personen stammt aus den geladenen Aufnahmen.</p>
+      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Schreibdienste</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
+      <p id="cav-month-hint" class="hint">Ohne Monat sehen Sie alle Monate. Die Auswahl stammt aus den geladenen Archivaufnahmen.</p>
       <div class="actions text-sm">
-        <button type="submit" class="button primary" style="${TARGET}">{{ c.text.apply }}</button>
-        <button type="button" class="button" style="${TARGET}" @click="c.resetFilters()">{{ c.text.reset }}</button>
+        <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: var(--v8-on-ink)">{{ c.text.apply }}</button>
+        <button type="button" class="button" @click="c.resetFilters()">{{ c.text.reset }}</button>
       </div>
     </form>
     <div v-if="c.denied.value" role="alert" class="note warning" data-testid="archive-denied">{{ c.text.denied }}</div>
@@ -496,9 +499,9 @@ export const ArchiveView = {
               <tr>
                 <th scope="col">{{ c.text.recorded }}</th>
                 <th scope="col">{{ c.text.author }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.pool }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.archived }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.retention }}</th>
+                <th scope="col">{{ c.text.pool }}</th>
+                <th scope="col">{{ c.text.archived }}</th>
+                <th scope="col">{{ c.text.retention }}</th>
                 <th scope="col"><span class="sr-only">Aktion</span></th>
               </tr>
             </thead>
@@ -509,18 +512,14 @@ export const ArchiveView = {
                   <strong>{{ c.recorded(row).text }}</strong>
                   <small v-if="c.recorded(row).mark" :title="c.recorded(row).hint" :aria-label="c.recorded(row).mark + ': ' + c.recorded(row).hint">({{ c.recorded(row).mark }})</small>
                 </td>
-                <td data-cell="author" style="overflow-wrap: anywhere">
-                  <span class="hidden md:inline">{{ person.label }}</span>
-                  <div class="md:hidden">
-                    <small>{{ c.pool(row) }}</small>
-                    <div><small style="overflow-wrap: normal">{{ c.retention(row) }}</small></div>
-                  </div>
+                <td data-cell="author" style="overflow-wrap: anywhere">{{ c.author(row) }}</td>
+                <td data-cell="pool" style="overflow-wrap: anywhere">{{ c.pool(row) }}</td>
+                <td data-cell="archived">{{ c.archived(row) }}</td>
+                <td data-cell="retention"><span class="tag" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span></td>
+                <td>
+                  <button type="button" class="button small" data-testid="archive-open" @click="c.open(row)">{{ c.text.open }}</button>
                   <archive-resume-action v-if="canResume(row)" :key="canResume(row).etag" :row="row" :client="client" :vue="c.vue" :disabled="c.loading.value || !!c.error.value" @resumed="onResumed" @refresh="c.load()"></archive-resume-action>
                 </td>
-                <td data-cell="pool" class="hidden md:table-cell" style="overflow-wrap: anywhere">{{ c.pool(row) }}</td>
-                <td data-cell="archived" class="hidden md:table-cell">{{ c.archived(row) }}</td>
-                <td data-cell="retention" class="hidden md:table-cell"><span class="tag" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span></td>
-                <td><button type="button" class="button small" style="${TARGET}" data-testid="archive-open" @click="c.open(row)">{{ c.text.open }}</button></td>
               </tr>
             </tbody>
           </table>

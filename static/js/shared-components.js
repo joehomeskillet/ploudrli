@@ -1,6 +1,6 @@
 // Shared UI Components and Functionality
 // This file contains reusable Vue composition functions and utilities
-// that can be used across multiple pages (index, inquire, admin, etc.)
+// that can be used across multiple pages (index, account, admin)
 
 // Translate with an English fallback (i18n may not be ready yet).
 function sharedT(key, fallback, params) {

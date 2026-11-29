@@ -30,11 +30,11 @@ Der Klinik-Fork bietet weder Cloud-ASR-Konnektoren noch Cloud-Fallback. Es bleib
 
 **KI-Zusammenfassung** gehört zur aktuellen Klinikoberfläche. Sie liest eine gespeicherte Textrevision, lässt den Diktattext unverändert und bindet ihr Ergebnis an diese Revision. Spätere Korrekturen können die Zusammenfassung veralten lassen. Die Erzeugung benötigt ein lokales Textmodell und die entsprechenden Lese-/Bearbeitungsrechte; für diese revisionsgebundene Zusammenfassung gibt es keinen gehosteten Fallback. **Modellwahl** speichert Modellkennungen, keine Dienst-URLs oder Zugangsdaten.
 
-Für Textmodellfunktionen muss `TEXT_MODEL_BASE_URL` lokal sein; jede konfigurierte `CHAT_MODEL_BASE_URL`, `TRANSLATION_MODEL_BASE_URL` und `EMBEDDING_BASE_URL` muss ebenfalls lokal sein. Die Positivliste ist `CLINIC_LOCAL_MODEL_HOSTS`, standardmässig `speaches,host.docker.internal,localhost`; Loopback- und private IP-Adressen werden ebenfalls akzeptiert. Andere Dienstnamen benötigen einen ausdrücklichen Eintrag. Siehe [Modellwahl](model-configuration.md).
+Für Textmodellfunktionen muss `TEXT_MODEL_BASE_URL` lokal sein; jede konfigurierte `TRANSLATION_MODEL_BASE_URL` muss ebenfalls lokal sein. Die Positivliste ist `CLINIC_LOCAL_MODEL_HOSTS`, standardmässig `speaches,host.docker.internal,localhost`; Loopback- und private IP-Adressen werden ebenfalls akzeptiert. Andere Dienstnamen benötigen einen ausdrücklichen Eintrag. Siehe [Modellwahl](model-configuration.md).
 
 Diese Prüfung schützt nicht jeden übernommenen Hintergrundpfad. Der automatische Titelschritt und Zusammenfassungen für Aufnahmen ohne verknüpftes Klinikdiktat verwenden weiterhin den übernommenen Textmodellclient. `TEXT_MODEL_API_KEY` ohne lokale `TEXT_MODEL_BASE_URL` wählt einen gehosteten Standard. Konfigurieren Sie einen lokalen Textendpunkt oder lassen Sie beide Werte offen. `disable_auto_summarization` stoppt automatische Zusammenfassungen, nicht automatische Titel.
 
-Lassen Sie `ENABLE_INQUIRE_MODE=false`: Die übernommene Transkriptindizierung wird nicht durch die Klinik-Routensperre geschützt. Ein konfigurierter Embedding-Endpunkt erhält Transkriptpassagen. Die Klinikoberfläche bietet weder Ambrose-Chat noch eine diktatübergreifende Ask-Ansicht. Auch dem optionalen Sprecherdienst unter `CLINIC_SPEAKER_SERVICE_URL` fehlt eine Lokalitätsprüfung; lassen Sie den Wert offen oder verwenden Sie einen geprüften lokalen Dienst.
+Dem optionalen Sprecherdienst unter `CLINIC_SPEAKER_SERVICE_URL` fehlt eine Lokalitätsprüfung; lassen Sie den Wert offen oder verwenden Sie einen geprüften lokalen Dienst.
 
 Lokal bedeutet nicht transportverschlüsselt. Ein `http://`-Endpunkt überträgt Daten auf seinem Netzwerkpfad ohne TLS. Prüfen Sie tatsächliche Endpunkte, Netzwerkgrenzen und Zertifikate. Hotwords und Wortschatzeinstellungen sind Decoderhinweise, kein Nachweis für akustisches Training oder gemessene Erkennungsqualität.
 
@@ -66,12 +66,27 @@ Der Klinik-Fork bietet keine automatische endgültige Löschung. Der Aufbewahrun
 
 Öffentliche Freigabelinks, interne Freigaben, Webhooks, Ordner, Inkognitomodus, Ereignis-/Kalenderextraktion und das What's-New-Popup werden vom Klinik-Fork nicht angeboten. Sie sind keine alternativen Wege zur Zustellung oder zum Schutz eines Diktats.
 
-Workflowhinweise innerhalb der Anwendung bleiben dort. Der Klinik-Fork versendet keinerlei E-Mail; kein Aufnahmetitel verlässt die Anwendung über einen Mailserver. Siehe [E-Mail und Benachrichtigungen](email-setup.md). Ein S3-Backend und konfigurierte Modelldienste sind ebenfalls Datenziele, nicht bloss technische Einstellungen. Die KIS-Anbindung ist rein lesend (Fall-ID als URL-Kontext); nichts wird an das KIS geliefert oder zurückgeschrieben. Die Klinik arbeitet ausschliesslich lokal: keine Citrix-, RDP- oder ICA-Sitzungen, keine Cloud-Spracherkennung und keine PDF- oder Bildanhänge. Vorbereitete Identitätsprovider-Anbindungen belegen keine Freigabe für ein reales Fremdsystem.
+Workflowhinweise innerhalb der Anwendung bleiben dort. Der Klinik-Fork versendet keinerlei E-Mail; kein Aufnahmetitel verlässt die Anwendung über einen Mailserver. Es gibt keine SMTP-Konfiguration, keine Benachrichtigungsmails, keinen EML-Download und keinen Mailadapter; `SMTP_*`-Variablen haben keine unterstützte Funktion. Siehe [Interne Workflow-Hinweise](#interne-workflow-hinweise). Ein S3-Backend und konfigurierte Modelldienste sind ebenfalls Datenziele, nicht bloss technische Einstellungen. Die KIS-Anbindung ist rein lesend (Fall-ID als URL-Kontext); nichts wird an das KIS geliefert oder zurückgeschrieben. Die Klinik arbeitet ausschliesslich lokal: keine Citrix-, RDP- oder ICA-Sitzungen, keine Cloud-Spracherkennung und keine PDF- oder Bildanhänge. Vorbereitete Identitätsprovider-Anbindungen belegen keine Freigabe für ein reales Fremdsystem.
 
 Halten Sie `LOG_LEVEL` beim Umgang mit schützenswerten Daten auf `INFO` oder höher. Debugprotokollierung kann Prompts, Modellantworten, Namen und Providerfehlerdetails offenlegen. Die Positivlisten der Auditdetails bereinigen nicht jedes Anwendungs-, Proxy- oder Containerprotokoll. Schützen Sie diese Protokolle und exportierte Auditdateien, beschränken Sie den Zugriff und definieren Sie ihre Aufbewahrung ausserhalb der Anwendung.
 
+## Interne Workflow-Hinweise
+
+Benachrichtigungen erscheinen ausschliesslich in der Anwendung. **Benachrichtigungen** werden im Benutzermenü geöffnet. Ihre festen Texte enthalten kein Diktattranskript, und kein Hinweis wird an ein externes System gesendet. Die vier Ereignisse und vorgesehenen Empfänger sind:
+
+| Hinweis | Empfänger |
+|---|---|
+| **Abnahme angefordert** | Konfigurierte Freigebende |
+| **Abnahme abgelehnt** | Zugewiesene Schreibkraft, falls vorhanden |
+| **Diktat abgenommen** | Autor und zugewiesene Schreibkraft |
+| **Diktat fertiggestellt** | Autor |
+
+Die handelnde Person wird ausgeschlossen. Die Zustellung prüft aktuelle Zuordnung und Sichtbarkeit erneut; Wiederholungen derselben Transition erzeugen keine doppelten Hinweise. Bei einem fehlenden Hinweis sind Workflow-Transition und Empfänger zu prüfen. Siehe [Pools und Rechte](group-management.md) und [Auditprotokoll](audit-log.md).
+
+Der Fork bietet keine Selbstregistrierung, E-Mail-Verifizierung oder Passwort-Reset-Links per E-Mail. Wenden Sie sich zur Kontowiederherstellung an eine berechtigte lokale Identitätsadministration; [Benutzerverwaltung](user-management.md) beschreibt lokale Einmalcodes und die Wiederherstellung von Administratorkonten.
+
 ## Betriebliche Prüfung
 
-Prüfen Sie vor einem lokal freigegebenen Deployment lokale Modellendpunkte und TLS, enge Rollen und Poolrechte, sichere Cookies und Sitzungsgrenzen, Speichermounts und Verschlüsselung, unabhängigen Auditschutz und eine vollständige Wiederherstellung. Lassen Sie `ENABLE_INQUIRE_MODE`, `ENABLE_AUTO_PROCESSING` und `ENABLE_AUTO_EXPORT` aus sowie `PRESERVE_TEMP_AUDIO` ungesetzt. Diese übernommenen Hintergrundmechanismen sind kein Klinik-Freigabeverfahren.
+Prüfen Sie vor einem lokal freigegebenen Deployment lokale Modellendpunkte und TLS, enge Rollen und Poolrechte, sichere Cookies und Sitzungsgrenzen, Speichermounts und Verschlüsselung, unabhängigen Auditschutz und eine vollständige Wiederherstellung. Lassen Sie `ENABLE_AUTO_PROCESSING` und `ENABLE_AUTO_EXPORT` aus sowie `PRESERVE_TEMP_AUDIO` ungesetzt. Diese übernommenen Hintergrundmechanismen sind kein Klinik-Freigabeverfahren.
 
 Halten Sie offene Nachweise ausdrücklich fest. Lücken der Lokalitätsprüfung, Browserprofilzuordnung, deaktivierter verwalteter Offlinespeicher, produktive Aufbewahrungs-/Wiederherstellungsfreigabe und das offene Web-Paritätsregister bleiben Grenzen. Ein grüner synthetischer Test schliesst sie nicht.

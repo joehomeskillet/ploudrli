@@ -22,7 +22,7 @@
  * Persistence: none in the browser. Phrases, partial text and audio references
  * stay in memory and are cleared on dispose. Durable draft state is server-side
  * (src/clinic/live_drafts.py LiveDrafts, live_phrases) and comes back through the
- * resume call. Draft switching (POST live/drafts/<id>/switch) is not wired here.
+ * resume call. The draft picker owns the tab's acknowledged binding.
  * Switching "dictationId" re-keys the body, which disposes the previous one.
  * No patient data is shown: the view shows the dictation id only.
  *
@@ -34,6 +34,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
+import { LiveTransfer } from './live-transfer-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
 import { ReadAloud } from './read-aloud-ui.js';
@@ -165,7 +166,11 @@ export function createLiveViewController(options) {
     let note = '';
     let lost = false; // the last request ended without an answer
     let disposed = false;
+    let switchingUser = false;
+    let pending = 0;
     let recovering = false;
+    // The last resume request; a named draft's holder may only be released or switched once it has answered.
+    let adopting = Promise.resolve();
 
     const client = {
         async request(path, o) {
@@ -181,17 +186,17 @@ export function createLiveViewController(options) {
     const session = createLiveSessionController({
         client, dictationId, newKey, fullRecovery: true,
         clientId: draftSession?.tabId,
-        canWrite: () => (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
+        canWrite: () => !disposed && (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
     });
 
     function snapshot() {
         const s = session.getState();
-        return { phase, announcement, note: pendingNote || note, dictationId, session: s, actions: [] };
+        return { phase, announcement, note: pendingNote || note, dictationId, session: s, busy, actions: [] };
     }
 
     function state() {
         const snap = snapshot();
-        snap.actions = liveViewActions(snap).map((action) => busy ? { ...action, disabled: true } : action);
+        snap.actions = liveViewActions(snap).map((action) => busy || switchingUser ? { ...action, disabled: true } : action);
         return snap;
     }
 
@@ -213,7 +218,7 @@ export function createLiveViewController(options) {
         holder = null;
         draftSession?.ended(s.sessionId);
         setPhase('stopped');
-        if (!disposed) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
+        if (!disposed && !switchingUser) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
     session.subscribe(() => { if (!disposed) emit(); });
@@ -242,18 +247,31 @@ export function createLiveViewController(options) {
         captureModule.releaseLiveHolder(position, { client_id: clientId, generation: position.generation });
     }
 
-    async function adoptSession(autoContinue = false) {
+    function adoptSession(autoContinue = false) {
+        const pending = resumeSession(autoContinue);
+        adopting = pending.catch(() => {});
+        return pending;
+    }
+
+    async function resumeSession(autoContinue) {
+        const position = draftSession?.position;
+        if (draftSession && (!position || draftSession.uncertain)) return state();
         recovering = true;
         // The draft picker owns and releases a named draft's holder.
         const onHolder = captureModule && !draftSession ? (position) => {
             if (disposed) releaseHolder(position);
             else holder = position;
         } : undefined;
-        const generation = holder?.generation ?? draftSession?.position?.generation ?? session.getState().generation;
+        const generation = holder?.generation ?? position?.generation ?? session.getState().generation;
         const snap = await session.resume(clientId, clientId ? generation : undefined, onHolder);
         recovering = false;
         if (disposed) return state();
         if (snap.recovery === 'failed') setPhase('reconnecting', captureModule ? NOTES.checkSaved : NOTES.recoveryFailed);
+        else if (position && (snap.sessionId !== position.session_id || snap.generation !== position.generation
+                || snap.status !== 'paused')) {
+            session.holderLost();
+            setPhase('stale');
+        }
         else if (snap.status === 'stale') setPhase('stale', snap.message);
         else if (!(autoContinue && snap.status === 'paused')) {
             const next = captureModule && snap.status === 'live' ? 'error' : snap.status;
@@ -335,18 +353,75 @@ export function createLiveViewController(options) {
         return state();
     }
 
-    return {
+    const hasPartialOrStale = (s) => !!s.partial || s.phrases.some((p) => p.state === 'stale');
+    const canStop = (s) => (phase === 'live' || phase === 'paused') && s.status !== 'stale';
+    const hasDraft = () => {
+        const s = session.getState();
+        return pending > 0 || !!capture || s.hasUnsaved || hasPartialOrStale(s)
+            || (!!s.sessionId && !['stopped', 'read_only'].includes(phase) && !canStop(s));
+    };
+
+    async function prepare(action) {
+        if (disposed || switchingUser || pending || !['save', 'discard', 'leave'].includes(action)) return false;
+        if (action === 'leave' && hasDraft()) return false;
+        const snap = session.getState();
+        if (action === 'save' && (phase === 'stale' || snap.status === 'stale'
+            || (!capture && hasPartialOrStale(snap)))) return false;
+        switchingUser = true;
+        try {
+            if (canStop(snap) && (action === 'save' || !hasDraft())) {
+                if ((await controller.stop(true)).phase !== 'stopped') return false;
+            } else if (action !== 'discard' && hasDraft()) {
+                return false;
+            }
+            if (disposed) return false;
+            // Discard never uploads local phrases; a session we cannot stop stays owned by this account.
+            dispose(true);
+            client.switchContext({ accountId: 'signed-out' });
+            return true;
+        } catch {
+            return false;
+        } finally {
+            switchingUser = false;
+        }
+    }
+
+    function dispose(forSwitch = false) {
+        if (disposed) return;
+        disposed = true;
+        closeCapture();
+        if (holder) releaseHolder(holder);
+        holder = null;
+        session.dispose(); // clears phrases, partial and session id from memory
+        if (forSwitch) setPhase('idle');
+        listeners.clear();
+    }
+
+    const controller = {
         getState: state,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
         session,
 
         async restore() {
             if (disposed || recovering || phase !== 'idle') return state();
+            if (draftSession && (!draftSession.position || draftSession.uncertain)) return state();
+            setPhase('recovering');
+            return adoptSession();
+        },
+
+        async adoptDraftBinding() {
+            if (!draftSession?.position || draftSession.uncertain || disposed || recovering || busy) return state();
             setPhase('recovering');
             return adoptSession();
         },
 
         async start() {
+            if (draftSession && ['idle', 'stopped', 'error', 'stale'].includes(phase)) {
+                setPhase('starting');
+                if (await draftSession.claim()) return adoptSession();
+                if (!disposed) setPhase('error');
+                return state();
+            }
             if (phase !== 'idle' && phase !== 'stopped' && phase !== 'error') return state();
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return setPhase('error', NOTES.denied);
@@ -354,19 +429,6 @@ export function createLiveViewController(options) {
                 holder = null;
                 setPhase('starting');
                 if (!await prepareCapture() || disposed || !capture) return;
-                if (draftSession) {
-                    // A named draft starts through its switch claim, which hands back a paused session.
-                    const prepared = capture;
-                    if (!await draftSession.claim() || disposed) {
-                        closeCapture();
-                        if (!disposed) setPhase('error');
-                        return;
-                    }
-                    await adoptSession(true);
-                    if (!disposed && phase === 'starting' && capture && capture === prepared) await continueWithCapture();
-                    else closeCapture();
-                    return;
-                }
                 const res = await client.command({
                     command: 'start_live_session', request_id: newKey(), expected_revision: 0,
                     payload: { dictation_id: dictationId, profile_revision_id: DEFAULT_PROFILE_REVISION, capture_mime: 'audio/pcm' },
@@ -385,11 +447,6 @@ export function createLiveViewController(options) {
                 else closeCapture();
             });
             setPhase('starting');
-            if (draftSession) {
-                if (await draftSession.claim()) return adoptSession();
-                if (!disposed) setPhase('error');
-                return state();
-            }
             const res = await client.command({
                 command: 'start_live_session', request_id: newKey(), expected_revision: 0,
                 payload: { dictation_id: dictationId },
@@ -429,7 +486,7 @@ export function createLiveViewController(options) {
         },
 
         async continueRecording() {
-            if (phase !== 'paused') return state();
+            if (phase !== 'paused' || draftSession?.uncertain) return state();
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return captureFailed('POLICY_DENIED');
                 if (await prepareCapture() && !disposed && capture) await continueWithCapture();
@@ -454,7 +511,7 @@ export function createLiveViewController(options) {
         },
 
         /** Stop needs every final phrase saved; otherwise the stop would drop text. */
-        async stop() {
+        async stop(forSwitch = false) {
             if (disposed || stopPending || (phase !== 'live' && phase !== 'paused')) return state();
             if (captureModule) return exclusive(async () => {
                 if (!await drainCapture()) return;
@@ -477,7 +534,8 @@ export function createLiveViewController(options) {
                 if (disposed) return state();
                 phase = back;
                 const s = session.getState();
-                if (s.hasUnsaved || s.status === 'stale') {
+                if (s.hasUnsaved || s.status === 'stale' || (forSwitch && hasPartialOrStale(s))) {
+                    // A conflict or a failed save keeps the phrase text and does not end the session.
                     if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
                     else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
                     return state();
@@ -503,6 +561,7 @@ export function createLiveViewController(options) {
 
         /** Resume from the durable checkpoint, then retry the unsaved phrases of the adopted generation. */
         async reconnect() {
+            if (draftSession && (!draftSession.position || draftSession.uncertain || phase === 'stale')) return state();
             if (disposed || recovering || !['reconnecting', 'stale', 'live', 'paused'].includes(phase)) return state();
             if (captureModule) return exclusive(async () => {
                 closeCapture();
@@ -542,15 +601,35 @@ export function createLiveViewController(options) {
 
         saveUnsaved,
 
-        dispose() {
-            if (disposed) return;
-            disposed = true;
-            closeCapture();
-            if (holder) releaseHolder(holder);
-            holder = null;
-            listeners.clear();
-            session.dispose(); // clears phrases, partial and session id from memory
+        async prepareRelease({ allowUnconfirmed = false } = {}) {
+            await adopting;
+            if (disposed || switchingUser || busy || phase === 'starting' || phase === 'stopping') return false;
+            if (phase === 'reconnecting' && !draftSession?.uncertain && (!allowUnconfirmed || capture)) return false;
+            if (phase !== 'live') return true;
+            await controller.pause();
+            return phase === 'paused';
         },
+
+        released() { setPhase('idle'); },
+
+        dispose, hasDraft, prepare,
+    };
+
+    // Block new transport and UI mutations while stop/save is being confirmed.
+    const active = (fn, fallback) => async (...args) => {
+        if (disposed || switchingUser) return fallback();
+        pending += 1;
+        try { return await fn(...args); } finally { pending -= 1; }
+    };
+    return {
+        ...controller,
+        restore: active(controller.restore, state),
+        start: active(controller.start, state), pause: active(controller.pause, state),
+        continueRecording: active(controller.continueRecording, state),
+        stop: active(() => controller.stop(), state), reconnect: active(controller.reconnect, state),
+        saveUnsaved: active(saveUnsaved, state), finalizePhrase: active(controller.finalizePhrase, () => null),
+        partial: (text) => !disposed && !switchingUser && controller.partial(text),
+        markDisconnected: () => { if (!disposed && !switchingUser) controller.markDisconnected(); },
     };
 }
 
@@ -565,17 +644,21 @@ const BODY_PROPS = {
     draftTitle: { type: String, default: '' },
     draftSession: { type: Object, default: null },
     draftBusy: Boolean,
+    draftDirty: Boolean,
+    draftText: { type: String, default: '' },
 };
 
 /** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
-    components: { ReadAloud },
     props: BODY_PROPS,
-    emits: ['correct'],
+    components: { LiveTransfer, ReadAloud },
+    emits: ['correct', 'close'],
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
+        const registerSwitch = V.inject?.('clinicUserSwitch', null);
+        let unregisterSwitch;
         const LiveHandoff = V.defineAsyncComponent?.(() => import('./live-handoff-ui.js').then((mod) => mod.LiveHandoff));
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
@@ -615,6 +698,7 @@ const LiveBody = {
         const leave = () => {
             active = false;
             reviewOpen.value = false;
+            unregisterSwitch?.();
             stop();
             c.dispose();
         };
@@ -623,14 +707,23 @@ const LiveBody = {
             await V.nextTick();
             if (active) controls.value?.querySelector('button[data-action="start"]:enabled')?.focus();
         }
-        if (typeof V.onMounted === 'function') V.onMounted(() => {
+        V.onMounted?.(() => {
+            unregisterSwitch = registerSwitch?.({
+                hasDraft: c.hasDraft,
+                prepare: async (action) => {
+                    if (handoffLocked.value && !submitted.value) return false;
+                    const prepared = await c.prepare(action);
+                    if (prepared) reviewOpen.value = false;
+                    return prepared;
+                },
+            });
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
             if (loading) void loading.then(() => c.restore());
             else void c.restore();
             if (props.onReady) props.onReady(c);
         });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
+        V.onBeforeUnmount?.(() => {
             globalThis.removeEventListener('pagehide', leave);
             globalThis.removeEventListener('offline', c.markDisconnected);
             leave();
@@ -646,7 +739,52 @@ const LiveBody = {
         function openCorrection() {
             if (handoffReady.value && !submitted.value && !handoffLocked.value) emit('correct', props.dictationId);
         }
-        return { c, state, pending, confirmed, local, handoffLocked, submitted, openCorrection,
+        const cleared = V.ref(false);
+        const restoreButton = V.ref(null);
+        const workspaceTitle = V.ref(null);
+        const transferSafe = V.computed(() => ['idle', 'stopped', 'read_only'].includes(state.value.phase)
+            && !pending.value && !reviewOpen.value && !handoffLocked.value && !submitted.value
+            && !props.draftBusy && !props.draftDirty
+            && !state.value.session.hasUnsaved && !state.value.session.partial);
+        let transferVersion = 0;
+        V.watch([
+            transferSafe, () => state.value.phase, () => state.value.session.sessionId,
+            () => state.value.session.checkpoint, () => state.value.session.generation,
+            () => props.draftText,
+        ], () => { transferVersion += 1; }, { flush: 'sync' });
+        const transferContext = () => active && transferSafe.value && !cleared.value ? transferVersion : null;
+        function finishTransfer({ action, context }) {
+            if (context === null || context !== transferContext()) return;
+            transferVersion += 1;
+            if (action === 'close') emit('close', props.dictationId);
+            if (action === 'clear') {
+                cleared.value = true;
+                V.nextTick(() => restoreButton.value?.focus());
+            }
+        }
+        function restoreWorkspace() {
+            cleared.value = false;
+            V.nextTick(() => workspaceTitle.value?.focus());
+        }
+        const controlsPinned = V.ref(false);
+        async function toggleControlsPin(event) {
+            const button = event.currentTarget;
+            controlsPinned.value = !controlsPinned.value;
+            if (controlsPinned.value) return;
+            await V.nextTick();
+            if (button === button.ownerDocument.activeElement) button.scrollIntoView({ block: 'nearest' });
+        }
+        const actions = V.computed(() => {
+            const { actions, phase } = state.value;
+            if (!props.draftSession) return actions;
+            if (props.draftSession.uncertain && props.draftSession.position) return [];
+            if (phase === 'stale' || (!props.draftSession.position && ['idle', 'stopped', 'error'].includes(phase))) {
+                return [{ id: 'start', label: 'Zum Diktieren binden' }];
+            }
+            return actions;
+        });
+        return { c, state, actions, pending, confirmed, local, controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
+            cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
             showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
             client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff };
     },
@@ -659,9 +797,9 @@ const LiveBody = {
       <p class="subline">{{ TEXT.subline }}</p>
     </div>
     <div class="head-actions">
-      <button v-if="showHandoff && !submitted && !handoffLocked" type="button" class="button"
+      <button v-if="!cleared && showHandoff && !submitted && !handoffLocked" type="button" class="button"
               style="min-height:48px" :disabled="!handoffReady" @click="openCorrection">Text korrigieren</button>
-      <component :is="LiveHandoff" v-if="showHandoff || submitted" :client="client" :dictation-id="state.dictationId"
+      <component :is="LiveHandoff" v-if="!cleared && (showHandoff || submitted)" :client="client" :dictation-id="state.dictationId"
         :ready="handoffReady" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
@@ -669,24 +807,34 @@ const LiveBody = {
     <h2 id="clv-title" tabindex="-1" style="overflow-wrap: anywhere; min-width: 0; margin: 0">{{ draftTitle }}</h2>
     <div class="actions">
       <slot name="draft-actions" />
-      <button v-if="showHandoff && !submitted && !handoffLocked" type="button" class="button"
+      <button v-if="!cleared && showHandoff && !submitted && !handoffLocked" type="button" class="button"
               style="min-height:48px" :disabled="!handoffReady || draftBusy" @click="openCorrection">Text korrigieren</button>
-      <component :is="LiveHandoff" v-if="showHandoff || submitted" :client="client" :dictation-id="state.dictationId"
+      <component :is="LiveHandoff" v-if="!cleared && (showHandoff || submitted)" :client="client" :dictation-id="state.dictationId"
         :ready="handoffReady && !draftBusy" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
-  <section class="editor-workspace" :aria-label="TEXT.transcript">
+  <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue"
+    :transfer-context="transferContext" @confirmed="finishTransfer" />
+  <section v-if="cleared" class="panel">
+    <p role="status">Die Ansicht ist leer. Das gespeicherte Diktat bleibt erhalten.</p>
+    <button ref="restoreButton" type="button" class="button" style="min-width:48px; min-height:48px"
+      @click="restoreWorkspace">Diktat wieder anzeigen</button>
+  </section>
+  <section v-show="!cleared" class="editor-workspace" :aria-label="TEXT.transcript">
     <div class="editor-heading" style="flex-wrap: wrap; gap: 8px 16px">
       <div class="document-title" style="flex-wrap: wrap; gap: 4px 12px">
-        <h2 style="${H2}; margin: 0; white-space: normal">{{ TEXT.transcript }}</h2>
+        <h2 ref="workspaceTitle" tabindex="-1" style="${H2}; margin: 0; white-space: normal">{{ TEXT.transcript }}</h2>
         <span v-if="!draftTitle" class="document-id" style="white-space: normal; overflow-wrap: anywhere">{{ TEXT.dictation }} {{ state.dictationId }}</span>
       </div>
       <span class="tag neutral dot">{{ TEXT.count(confirmed.length) }} · {{ TEXT.saved }}</span>
     </div>
-    <div class="recorder compact-recorder" :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }">
+    <slot name="binding" :phase="state.phase" :busy="state.busy" />
+    <div class="recorder compact-recorder" data-testid="live-recorder"
+         :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }"
+         :style="draftSession && controlsPinned ? { position: 'sticky', top: 0, zIndex: 2 } : null">
       <div ref="controls" class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
         <span v-if="!submitted && state.phase === 'read_only'">Nur ansehen</span>
-        <template v-for="a in submitted ? [] : state.actions" :key="a.id">
+        <template v-for="a in submitted ? [] : actions" :key="a.id">
           <button type="button" class="button" style="min-width: 48px; min-height: 48px"
                   :class="{ primary: (a.id === 'start' && !showHandoff) || a.id === 'continueRecording' || a.id === 'reconnect' }"
                   :style="[FOCUS, (a.disabled || pending || handoffLocked || reviewOpen || draftBusy) ? DISABLED : null]"
@@ -695,6 +843,11 @@ const LiveBody = {
             {{ a.label }}
           </button>
         </template>
+        <button v-if="draftSession" type="button" class="button" data-testid="live-pin-controls"
+                style="min-width: 48px; min-height: 48px" :style="FOCUS"
+                :aria-pressed="controlsPinned" @click="toggleControlsPin">
+          Bedienung anheften <span class="tag neutral" aria-hidden="true">{{ controlsPinned ? 'An' : 'Aus' }}</span>
+        </button>
       </div>
       <div class="recorder-caption" data-testid="live-caption">
         <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
@@ -716,8 +869,8 @@ const LiveBody = {
                    style="width: 100%; max-width: 300px; height: 54px; color-scheme: light dark"></audio>
           </li>
         </ol>
-        <p v-if="!confirmed.length && !local.length && !state.session.partial && (state.phase === 'idle' || state.phase === 'read_only' || state.phase === 'stopped')"
-           role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
+        <p v-if="!confirmed.length && !local.length && !state.session.partial && (draftSession || ['idle', 'read_only', 'stopped'].includes(state.phase))"
+           role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ !draftSession && state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
         <section v-if="local.length || state.session.partial" aria-labelledby="clv-local" style="padding: 12px 28px">
           <h3 id="clv-local" style="${H2}">{{ TEXT.unsaved }}</h3>
           <ul style="list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere">
@@ -750,10 +903,12 @@ export const LiveView = {
         V.onBeforeUnmount(() => globalThis.removeEventListener('pageshow', restore));
         return { visit };
     },
-    emits: ['correct'],
+    emits: ['correct', 'close'],
     template: `<LiveBody :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
       :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" @correct="$emit('correct', $event)"
-      :draft-title="draftTitle" :draft-session="draftSession" :draft-busy="draftBusy">
+      :draft-title="draftTitle" :draft-session="draftSession" :draft-busy="draftBusy"
+      :draft-dirty="draftDirty" :draft-text="draftText" @close="$emit('close', $event)">
+      <template #binding="status"><slot name="binding" v-bind="status" /></template>
       <template #draft-actions><slot name="draft-actions" /></template>
       <template #draft-text><slot name="draft-text" /></template>
     </LiveBody>`,

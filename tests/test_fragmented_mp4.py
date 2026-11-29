@@ -1,30 +1,16 @@
-"""Fragmented MP4 videos kept for playback are remuxed into regular MP4s (#539).
-
-A fragmented MP4 (OBS writes these) makes a browser seek through many small
-range requests. The box structure is read without decoding to detect one, and
-a stream copy with +faststart rewrites it. Anything that does not parse is
-left alone, and a failed or doubtful remux keeps the original.
-
-The media files are made with the real ffmpeg of the image.
-"""
+"""Detect ISO BMFF fragmentation without modifying media bytes."""
 
 import os
 import shutil
-import stat
 import struct
 import subprocess
 import sys
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from src.app import app, db
-from src.utils import ffmpeg_utils
-from src.utils.ffmpeg_utils import FFmpegError, remux_fragmented_mp4_in_place
-from src.utils.ffprobe import get_codec_info, get_duration
 from src.utils.mp4_boxes import is_fragmented_mp4
 
 pytestmark = pytest.mark.skipif(shutil.which('ffmpeg') is None, reason='needs ffmpeg')
@@ -54,12 +40,6 @@ def media(tmp_path_factory):
         'fragmented_m4v': _make(d / 'obs.m4v', movflags='frag_keyframe+empty_moov', fmt='mp4'),
         'matroska': _make(d / 'clip.mkv', movflags=None),
     }
-
-
-@pytest.fixture
-def ctx():
-    with app.app_context():
-        yield
 
 
 def _copy(src, tmp_path, name=None):
@@ -145,137 +125,3 @@ def test_scan_is_capped(tmp_path):
     with patch('src.utils.mp4_boxes.MAX_TOP_LEVEL_BOXES', 10):
         assert is_fragmented_mp4(str(many)) is None
     assert is_fragmented_mp4(str(many)) is True
-
-
-# --- conversion ------------------------------------------------------------
-
-def _assert_same_content(original, converted):
-    a, b = get_codec_info(original, timeout=30), get_codec_info(converted, timeout=30)
-    assert a['has_video'] and b['has_video'] and a['has_audio'] and b['has_audio']
-    assert abs(get_duration(original, timeout=30) - get_duration(converted, timeout=30)) <= 0.5
-
-
-@pytest.mark.parametrize('key, format_name', [
-    ('fragmented', 'mp4'), ('fragmented_mov', 'mov'), ('fragmented_m4v', 'mp4')])
-def test_fragmented_file_is_remuxed_in_place(ctx, media, tmp_path, key, format_name):
-    path = _copy(media[key], tmp_path)
-    os.chmod(path, 0o644)
-    assert remux_fragmented_mp4_in_place(path) is True
-    assert os.path.basename(path) == os.path.basename(media[key])
-    assert is_fragmented_mp4(path) is False
-    assert format_name in get_codec_info(path, timeout=30)['format_name']
-    _assert_same_content(media[key], path)
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o644
-    assert sorted(os.listdir(tmp_path)) == [os.path.basename(path)]  # no temp file left
-
-    # The moov index is at the front now.
-    with open(path, 'rb') as fh:
-        head = fh.read(4096)
-    assert head.find(b'moov') != -1 and (head.find(b'mdat') == -1 or head.find(b'moov') < head.find(b'mdat'))
-
-
-def test_regular_and_unknown_files_are_left_alone(ctx, media, tmp_path):
-    garbage = tmp_path / 'garbage.mp4'
-    garbage.write_bytes(os.urandom(2048))
-    for path in (_copy(media['faststart'], tmp_path), _copy(media['regular'], tmp_path),
-                 _copy(media['matroska'], tmp_path), str(garbage)):
-        before = open(path, 'rb').read()
-        with patch.object(ffmpeg_utils, '_run_ffmpeg_command') as run:
-            assert remux_fragmented_mp4_in_place(path) is False
-        run.assert_not_called()
-        assert open(path, 'rb').read() == before
-
-
-def test_ffmpeg_failure_keeps_the_original(ctx, media, tmp_path):
-    path = _copy(media['fragmented'], tmp_path)
-    before = open(path, 'rb').read()
-    with patch.object(ffmpeg_utils, '_run_ffmpeg_command', side_effect=FFmpegError('boom')):
-        assert remux_fragmented_mp4_in_place(path) is False
-    assert open(path, 'rb').read() == before
-    assert sorted(os.listdir(tmp_path)) == ['obs.mp4']
-
-
-def test_output_still_fragmented_or_empty_keeps_the_original(ctx, media, tmp_path):
-    path = _copy(media['fragmented'], tmp_path)
-    before = open(path, 'rb').read()
-
-    def still_fragmented(cmd, description):
-        shutil.copyfile(media['fragmented'], cmd[-1])
-
-    def empty(cmd, description):
-        open(cmd[-1], 'wb').close()
-
-    for fake in (still_fragmented, empty):
-        with patch.object(ffmpeg_utils, '_run_ffmpeg_command', side_effect=fake):
-            assert remux_fragmented_mp4_in_place(path) is False
-        assert open(path, 'rb').read() == before
-        assert sorted(os.listdir(tmp_path)) == ['obs.mp4']
-
-
-def test_duration_mismatch_keeps_the_original(ctx, media, tmp_path):
-    path = _copy(media['fragmented'], tmp_path)
-    before = open(path, 'rb').read()
-    durations = iter([30.0, 10.0])
-    with patch('src.utils.ffprobe.get_duration', side_effect=lambda *a, **k: next(durations)):
-        assert remux_fragmented_mp4_in_place(path) is False
-    assert open(path, 'rb').read() == before
-    assert sorted(os.listdir(tmp_path)) == ['obs.mp4']
-
-
-def test_lost_audio_stream_keeps_the_original(ctx, media, tmp_path):
-    path = _copy(media['fragmented'], tmp_path)
-    before = open(path, 'rb').read()
-
-    def video_only(cmd, description):
-        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', media['fragmented'], '-an', '-c', 'copy',
-                        '-movflags', '+faststart', '-f', 'mp4', cmd[-1]], check=True, capture_output=True)
-
-    with patch.object(ffmpeg_utils, '_run_ffmpeg_command', side_effect=video_only):
-        assert remux_fragmented_mp4_in_place(path) is False
-    assert open(path, 'rb').read() == before
-
-
-# --- the step in the transcription job -------------------------------------
-
-def _recording(path):
-    return SimpleNamespace(id=1, audio_path='local://recordings/x/obs.mp4', file_size=os.path.getsize(path))
-
-
-def test_stored_local_file_is_rewritten_and_size_updated(ctx, media, tmp_path):
-    from src.tasks import processing
-    path = _copy(media['fragmented'], tmp_path)
-    rec = _recording(path)
-    storage = SimpleNamespace(resolve_local_filesystem_path=lambda loc: path)
-    with patch('src.services.storage.get_storage_service', return_value=storage), \
-            patch.object(db.session, 'commit') as commit:
-        assert processing.make_retained_video_seekable(rec, path) is True
-    commit.assert_called_once()
-    assert rec.file_size == os.path.getsize(path)
-    assert is_fragmented_mp4(path) is False
-
-
-def test_downloaded_copy_or_s3_object_is_not_rewritten(ctx, media, tmp_path):
-    from src.tasks import processing
-    path = _copy(media['fragmented'], tmp_path)
-    rec = _recording(path)
-
-    def s3(loc):
-        raise ValueError('Locator is not local')
-
-    for storage in (SimpleNamespace(resolve_local_filesystem_path=s3),
-                    SimpleNamespace(resolve_local_filesystem_path=lambda loc: str(tmp_path / 'other.mp4'))):
-        with patch('src.services.storage.get_storage_service', return_value=storage):
-            assert processing.make_retained_video_seekable(rec, path) is False
-        assert is_fragmented_mp4(path) is True
-
-
-def test_transcription_remuxes_only_retained_videos():
-    """The call sits behind is_video and effective_video_retention, before the
-    passthrough and extraction branches read the file."""
-    import inspect
-    from src.tasks import processing
-    source = inspect.getsource(processing)
-    call = source.index('\n                make_retained_video_seekable(recording, filepath)')
-    assert 'if is_video and effective_video_retention:' in source[call - 300:call]
-    assert call < source.index('Video passthrough: sending original video to ASR (no audio extraction)')
-    assert call < source.index('extract_audio_from_video(filepath, cleanup_original=False)')

@@ -63,10 +63,17 @@ def _dictation(author, when, seconds=None):
     return row
 
 
-def test_anonymous_gets_401_and_clinic_off_gets_404(stats_app, monkeypatch):
-    assert stats_app.test_client().get(PATH).status_code == 401
-    monkeypatch.delenv('CLINIC_MODE')
-    assert stats_app.test_client().get(PATH).status_code == 404
+@pytest.fixture(params=[None, '0', '1'], ids=['unset', 'old-false', 'old-true'])
+def report_app(stats_app, monkeypatch, request):
+    if request.param is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', request.param)
+    return stats_app
+
+
+def test_anonymous_gets_401(report_app):
+    assert report_app.test_client().get(PATH).status_code == 401
 
 
 def test_account_without_grant_or_with_inactive_account_gets_403(stats_app):
@@ -81,13 +88,13 @@ def test_account_without_grant_or_with_inactive_account_gets_403(stats_app):
     assert _login(stats_app, admin).get(PATH).status_code == 403
 
 
-def test_authorised_user_gets_service_shape_inside_grant_only(stats_app):
+def test_authorised_user_gets_service_shape_inside_grant_only(report_app):
     stats, author, other = _account(), _user(), _user()
     when = datetime(2026, 3, 2, 8, tzinfo=timezone.utc)
     _dictation(author, when, 10)
     _dictation(other, when, 99)
     grant = statistics_access.grant_aggregate(stats.id, 'author', author_ids=[author.id])
-    reply = _login(stats_app, stats).get(PATH)
+    reply = _login(report_app, stats).get(PATH)
     assert reply.status_code == 200
     assert reply.headers['X-Grant-Version'] == str(grant.version)
     body = reply.json
@@ -96,7 +103,7 @@ def test_authorised_user_gets_service_shape_inside_grant_only(stats_app):
     assert body['zone'] == 'Europe/Zurich'
     assert body['buckets'] == [{'count': 1, 'total_seconds': 10.0, 'average_seconds': 10.0,
                                 'known_duration_count': 1, 'incomplete': False}]
-    grouped = _login(stats_app, stats).get(PATH + '?group_by=author').json['buckets']
+    grouped = _login(report_app, stats).get(PATH + '?group_by=author').json['buckets']
     assert [b['author_user_id'] for b in grouped] == [author.id]
 
 

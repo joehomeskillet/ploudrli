@@ -52,25 +52,24 @@ export const TEXT = Object.freeze({
     createName: 'Name des neuen Schreibkräfte-Pools',
     nameLabel: 'Name',
     rename: 'Umbenennen',
-    detail: 'Details',
     noSelection: 'Wählen Sie einen Schreibkräfte-Pool aus der Liste.',
     statusActive: 'Aktiv',
     statusInactive: 'Deaktiviert',
-    statusOutside: 'Aktiv, aktuell ausserhalb der Gültigkeit',
+    statusOutside: 'Aktiv, derzeit nicht zuweisbar',
     validity: 'Gültigkeit',
     validFrom: 'Gültig ab',
     validTo: 'Gültig bis',
     saveValidity: 'Gültigkeit speichern',
     members: 'Mitglieder',
-    noMembers: 'Keine Mitglieder. Der Pool ist nicht besetzt; neue Diktate an diesen Pool können nicht bearbeitet werden.',
+    noMembers: 'Der Pool ist nicht besetzt und kann keine Diktate bearbeiten.',
     unknownMember: 'Unbekanntes Konto',
     memberSearch: 'Benutzer nach Name suchen',
     searchNone: 'Kein passendes aktives Konto gefunden.',
-    searchUnavailable: 'Die Kontensuche ist nicht verfügbar. Mitglieder können jetzt nicht hinzugefügt werden.',
+    searchUnavailable: 'Die Kontensuche ist nicht verfügbar.',
     addMember: 'Hinzufügen',
     removeMember: 'Mitglied entfernen',
     lead: 'Leitung',
-    roleUnavailable: 'Rolleninformation nicht verfügbar.',
+    roleUnavailable: 'Rolle nicht verfügbar',
     roleFailed: 'Die Leitungsrolle konnte nicht gespeichert werden. Aktuellen Stand laden und erneut versuchen.',
     confirmRemove: 'Mitgliedschaft wirklich entfernen?',
     confirmRemoveYes: 'Ja, entfernen',
@@ -83,43 +82,26 @@ export const TEXT = Object.freeze({
     deactivate: 'Deaktivieren',
     reactivate: 'Reaktivieren',
     confirmDeactivate: 'Schreibkräfte-Pool deaktivieren?',
-    deactivateNote: 'Neue Zuweisungen an diesen Pool werden abgelehnt. Vorhandene Diktate und der Verlauf bleiben erhalten, offene Diktate werden nicht automatisch umverteilt. Diktiert von bleibt unverändert.',
+    deactivateNote: 'Der Pool erhält keine neuen Diktate. Offene Diktate werden nicht automatisch umverteilt. Diktiert von bleibt unverändert.',
     deactivateYes: 'Ja, deaktivieren',
     nameRequired: 'Bitte einen Namen eingeben.',
     validityOrder: 'Das Ende der Gültigkeit muss nach dem Beginn liegen.',
     keys: 'Tastatur: Esc bricht eine offene Rückfrage ab.',
-    subline: 'Zuständige Gruppen und ihre Mitglieder verwalten. Die Zuweisung eines Diktats bezieht sich auf einen Schreibkräfte-Pool.',
-    addPool: 'Gruppe hinzufügen',
-    listTitle: 'Pools und Mitglieder',
     search: 'Suche',
     searchPlaceholder: 'Pool oder Mitglied …',
     resetFilter: 'Filter zurücksetzen',
-    filterEmpty: 'Keine Einträge für diese Auswahl. Filter zurücksetzen oder Suche anpassen.',
+    filterEmpty: 'Keine passenden Pools.',
     colPool: 'Schreibkräfte-Pool',
     colStatus: 'Status',
     colAction: 'Aktion',
-    groupNote: 'Verantwortliche Gruppe',
     noMembersShort: 'Keine Mitglieder',
     edit: 'Schreibkräfte-Pool bearbeiten',
     openDetails: 'Details öffnen',
     statPools: 'Schreibkräfte-Pools',
-    statPoolsNote: 'Gruppenzuständigkeit',
     statActive: 'Aktive Pools',
-    statActiveNote: 'Nehmen neue Diktate an',
     statMembers: 'Schreibkräfte',
-    statMembersNote: 'Mitglieder in Pools',
     statEmpty: 'Ohne Mitglieder',
-    statEmptyNote: 'Nicht besetzt',
-    howTitle: 'Zugriff und Bearbeitung',
-    steps: Object.freeze([
-        Object.freeze({ title: 'Diktat dem Pool zuweisen', text: 'Die Gruppe trägt die Zuständigkeit und erhält den erlaubten Zugriff.' }),
-        Object.freeze({ title: 'Schreibkraft übernimmt', text: 'Die einzelne Bearbeitung wird zusätzlich angezeigt; der Pool bleibt sichtbar.' }),
-        Object.freeze({ title: 'Zurückgeben oder umverteilen', text: 'Poolwechsel werden protokolliert. Die diktierende Person wird nicht geändert.' }),
-    ]),
-    delimitTitle: 'Abgrenzung zu Autorenpools',
-    delimitText: 'Autorenpools organisieren diktierende Personen und ihre Ressourcen. Schreibkräfte-Pools organisieren die Zuständigkeit für die Bearbeitung.',
     delimitLink: 'Diktierende und Autorenpools',
-    delimitNote: 'Berechtigungen werden serverseitig geprüft. Eine persönliche Arbeitsübernahme bleibt ein separates Merkmal am Diktat.',
 });
 
 const ERROR_TEXT = Object.freeze({
@@ -519,21 +501,16 @@ export function createAdminPoolsController(options) {
 // Line icons of the V8 prototype (03_Prototyp/assets/ui.css icon set); decorative, the buttons carry the labels.
 const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
 const ICONS = Object.freeze({
-    plus: ICON('M12 4v16M4 12h16'),
     edit: ICON('m15 4 5 5M4 20l4-1L21 6l-4-4L4 15z'),
     restart: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
-    arrow: ICON('M4 12h16m-6-6 6 6-6 6'),
 });
 
 export const ADMIN_POOLS_TEMPLATE = `
 <section class="clinic-admin-pools-view v8-page v8-admin-page" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
   <div class="pagehead">
-    <div>
-      <h1 id="cap-title">{{ c.text.title }}</h1>
-      <p class="subline">{{ c.text.subline }}</p>
-    </div>
+    <h1 id="cap-title">{{ c.text.title }}</h1>
     <div v-if="c.state.status === 'ready'" class="head-actions">
-      <button type="button" class="primary" data-testid="create-open" :aria-expanded="c.state.createOpen ? 'true' : 'false'" @click="c.state.createOpen = !c.state.createOpen">${ICONS.plus}<span>{{ c.text.addPool }}</span></button>
+      <button type="button" :class="{ primary: !c.state.createOpen }" data-testid="create-open" :aria-expanded="c.state.createOpen ? 'true' : 'false'" @click="c.state.createOpen = !c.state.createOpen">{{ c.text.create }}</button>
     </div>
   </div>
   <p v-if="c.state.status === 'loading' || c.state.status === 'idle'" role="status" aria-live="polite" class="hint" data-testid="loading-state">{{ c.text.loading }}</p>
@@ -548,14 +525,7 @@ export const ADMIN_POOLS_TEMPLATE = `
       {{ c.state.message }}
       <button type="button" class="small" @click="c.load()">{{ c.text.reload }}</button>
     </div>
-    <div class="stats" data-testid="pool-stats">
-      <div class="stat"><span>{{ c.text.statPools }}</span><strong>{{ c.rows().length }}</strong><small>{{ c.text.statPoolsNote }}</small></div>
-      <div class="stat"><span>{{ c.text.statActive }}</span><strong>{{ c.stats().active }}</strong><small>{{ c.text.statActiveNote }}</small></div>
-      <div class="stat"><span>{{ c.text.statMembers }}</span><strong>{{ c.stats().members }}</strong><small>{{ c.text.statMembersNote }}</small></div>
-      <div class="stat"><span>{{ c.text.statEmpty }}</span><strong>{{ c.stats().empty }}</strong><small>{{ c.text.statEmptyNote }}</small></div>
-    </div>
-    <section v-if="c.state.createOpen" class="panel" style="margin-bottom: 20px" aria-labelledby="cap-create-title" data-testid="create-panel">
-      <h2 id="cap-create-title">{{ c.text.create }}</h2>
+    <section v-if="c.state.createOpen" class="cadm-section mb-4" :aria-label="c.text.create" data-testid="create-panel">
       <form @submit.prevent="c.create()">
         <div class="field">
           <label for="cap-create-name">{{ c.text.createName }}</label>
@@ -567,8 +537,7 @@ export const ADMIN_POOLS_TEMPLATE = `
         </div>
       </form>
     </section>
-    <section class="panel" aria-labelledby="cap-list-title">
-      <h2 id="cap-list-title">{{ c.text.listTitle }}</h2>
+    <section class="cadm-section" :aria-label="c.text.listLabel">
       <div class="filterbar">
         <div class="field search">
           <label for="cap-filter">{{ c.text.search }}</label>
@@ -588,33 +557,28 @@ export const ADMIN_POOLS_TEMPLATE = `
           </tr></thead>
           <tbody role="rowgroup">
             <tr v-for="p in c.visibleRows()" :key="p.id" role="row" :data-id="p.id" :class="{ 'is-selected': c.state.selectedId === p.id }">
-              <td role="cell" class="cap-identity"><strong>{{ p.name }}</strong><small>{{ c.text.groupNote }}</small></td>
+              <td role="cell" class="cap-identity"><strong>{{ p.name }}</strong></td>
               <td role="cell" class="wrap cap-members">
-                <span class="cap-phone-label" aria-hidden="true">{{ c.text.members }}: </span>
                 <span v-if="p.memberUserIds.length">{{ c.memberNames(p.id).join(', ') }}</span>
                 <span v-else class="muted">{{ c.text.noMembersShort }}</span>
               </td>
-              <td role="cell"><span class="tag dot" :class="p.status.key === 'active' ? 'neutral' : 'wait'">{{ p.status.label }}</span></td>
+              <td role="cell"><span class="tag" :class="p.status.key === 'active' ? 'neutral' : 'wait'">{{ p.status.label }}</span></td>
               <td role="cell" class="cap-action">
                 <button type="button" class="icon-button cap-open" :title="c.text.openDetails"
-                        :aria-labelledby="'cap-open-label-' + p.id"
+                        :aria-label="c.text.edit + ': ' + p.name"
                         :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
                         @click="c.select(p.id); $nextTick(() => $refs.details?.focus())">
-                  ${ICONS.edit}<span class="cap-phone-label" aria-hidden="true">{{ c.text.openDetails }}</span>
+                   ${ICONS.edit}
                 </button>
-                <span :id="'cap-open-label-' + p.id" class="visually-hidden">
-                  <span class="cap-desktop-label">{{ c.text.edit }}: {{ p.name }}</span>
-                  <span class="cap-phone-label">{{ c.text.openDetails }} für {{ p.name }}</span>
-                </span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
-    <aside v-if="c.selected()" class="grid equal" aria-labelledby="cap-detail-title" data-testid="detail-panel">
-      <section class="panel" :key="c.state.selectedId">
-        <h2 id="cap-detail-title" ref="details" tabindex="-1">{{ c.text.detail }}: {{ c.selected().name }}</h2>
+    <aside v-if="c.selected()" class="grid equal mt-4" aria-labelledby="cap-detail-title" data-testid="detail-panel">
+      <section class="cadm-section" :key="c.state.selectedId">
+        <h2 id="cap-detail-title" ref="details" tabindex="-1">{{ c.selected().name }}</h2>
         <form class="field-grid" @submit.prevent="c.rename()">
           <div class="field full">
             <label for="cap-rename">{{ c.text.nameLabel }}</label>
@@ -622,30 +586,33 @@ export const ADMIN_POOLS_TEMPLATE = `
           </div>
           <div class="actions full"><button type="submit" :disabled="c.state.busy">{{ c.text.rename }}</button></div>
         </form>
-        <fieldset style="border: 0; padding: 0; margin: 18px 0 0">
-          <legend><h3>{{ c.text.validity }}</h3></legend>
-          <div class="field-grid">
-            <div class="field">
-              <label for="cap-valid-from">{{ c.text.validFrom }}</label>
-              <input id="cap-valid-from" type="datetime-local" v-model="c.state.validFrom">
+        <details>
+          <summary>Weitere Einstellungen</summary>
+          <fieldset class="cadm-fieldset mt-3">
+            <legend>{{ c.text.validity }}</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="cap-valid-from">{{ c.text.validFrom }}</label>
+                <input id="cap-valid-from" type="datetime-local" v-model="c.state.validFrom">
+              </div>
+              <div class="field">
+                <label for="cap-valid-to">{{ c.text.validTo }}</label>
+                <input id="cap-valid-to" type="datetime-local" v-model="c.state.validTo">
+              </div>
             </div>
-            <div class="field">
-              <label for="cap-valid-to">{{ c.text.validTo }}</label>
-              <input id="cap-valid-to" type="datetime-local" v-model="c.state.validTo">
-            </div>
-          </div>
-          <div class="actions"><button type="button" :disabled="c.state.busy" @click="c.saveValidity()">{{ c.text.saveValidity }}</button></div>
-        </fieldset>
-        <section style="margin-top: 18px" aria-labelledby="cap-usage-title" data-testid="usage">
-          <h3 id="cap-usage-title">{{ c.text.usage }}</h3>
-          <p v-if="c.state.usageFailed" class="hint">{{ c.text.usageUnavailable }}</p>
-          <dl v-else-if="c.state.usage" class="keyvalues">
-            <div><dt>{{ c.text.usageOpen }}</dt><dd>{{ c.state.usage.openDictations }}</dd></div>
-            <div><dt>{{ c.text.usageMembers }}</dt><dd>{{ c.state.usage.members }}</dd></div>
-            <div><dt>{{ c.text.usageLinks }}</dt><dd>{{ c.state.usage.links }}</dd></div>
-          </dl>
-        </section>
-        <div class="actions" style="margin-top: 14px">
+            <div class="actions"><button type="button" :disabled="c.state.busy" @click="c.saveValidity()">{{ c.text.saveValidity }}</button></div>
+          </fieldset>
+          <section class="mt-3" aria-labelledby="cap-usage-title" data-testid="usage">
+            <h3 id="cap-usage-title">{{ c.text.usage }}</h3>
+            <p v-if="c.state.usageFailed" class="hint">{{ c.text.usageUnavailable }}</p>
+            <dl v-else-if="c.state.usage" class="keyvalues">
+              <div><dt>{{ c.text.usageOpen }}</dt><dd>{{ c.state.usage.openDictations }}</dd></div>
+              <div><dt>{{ c.text.usageMembers }}</dt><dd>{{ c.state.usage.members }}</dd></div>
+              <div><dt>{{ c.text.usageLinks }}</dt><dd>{{ c.state.usage.links }}</dd></div>
+            </dl>
+          </section>
+        </details>
+        <div class="actions">
           <button v-if="c.selected().active" type="button" class="danger" :disabled="c.state.busy" data-testid="deactivate" @click="c.requestDeactivate()">{{ c.text.deactivate }}</button>
           <button v-else type="button" :disabled="c.state.busy" data-testid="reactivate" @click="c.reactivate()">{{ c.text.reactivate }}</button>
         </div>
@@ -659,7 +626,7 @@ export const ADMIN_POOLS_TEMPLATE = `
           </div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="cap-members-title">
+      <section class="cadm-section" aria-labelledby="cap-members-title">
         <h2 id="cap-members-title">{{ c.text.members }}</h2>
         <ul :aria-label="c.text.members" data-testid="member-list" style="list-style: none; margin: 0; padding: 0">
           <li v-if="!c.members().length" class="hint">{{ c.text.noMembers }}</li>
@@ -673,7 +640,7 @@ export const ADMIN_POOLS_TEMPLATE = `
               {{ c.text.lead }}
               <small v-if="!['lead', 'member'].includes(c.memberRole(m.id))">{{ c.text.roleUnavailable }}</small>
             </label>
-            <span v-else-if="c.memberRole(m.id) === 'lead'" class="tag neutral">{{ c.text.lead }}</span>
+            <span v-else-if="c.memberRole(m.id) === 'lead'">{{ c.text.lead }}</span>
             <button type="button" class="small" :disabled="c.state.busy" :aria-label="c.text.removeMember + ': ' + m.name" :title="c.text.removeMember" @click="c.requestRemoval(m.id)">&times;</button>
           </li>
         </ul>
@@ -698,18 +665,13 @@ export const ADMIN_POOLS_TEMPLATE = `
         </div>
       </section>
     </aside>
-    <div class="grid equal" style="margin-top: 20px">
-      <section class="panel" aria-labelledby="cap-how-title">
-        <h2 id="cap-how-title">{{ c.text.howTitle }}</h2>
-        <div v-for="(s, i) in c.text.steps" :key="i" class="step"><span>{{ i + 1 }}</span><div><strong>{{ s.title }}</strong><p>{{ s.text }}</p></div></div>
-      </section>
-      <section class="panel" aria-labelledby="cap-delimit-title">
-        <h2 id="cap-delimit-title">{{ c.text.delimitTitle }}</h2>
-        <p class="hint">{{ c.text.delimitText }}</p>
-        <a class="button" href="/#/verwaltung/diktierende">${ICONS.arrow}<span>{{ c.text.delimitLink }}</span></a>
-        <div class="note">{{ c.text.delimitNote }}</div>
-      </section>
+    <div class="stats cadm-account-summary" data-testid="pool-stats">
+      <div class="stat"><span>{{ c.text.statPools }}</span><strong>{{ c.rows().length }}</strong></div>
+      <div class="stat"><span>{{ c.text.statActive }}</span><strong>{{ c.stats().active }}</strong></div>
+      <div class="stat"><span>{{ c.text.statMembers }}</span><strong>{{ c.stats().members }}</strong></div>
+      <div class="stat"><span>{{ c.text.statEmpty }}</span><strong>{{ c.stats().empty }}</strong></div>
     </div>
+    <a class="button mt-4" href="/#/verwaltung/diktierende">{{ c.text.delimitLink }}</a>
   </template>
 </section>`;
 

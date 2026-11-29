@@ -110,11 +110,9 @@ def test_batch_refusal_leaves_even_the_uncontested_first_target_unchanged(clinic
         held = live_session.start(dictation_id, other, now).id
         db.session.commit()
 
+    # SA-56 retired the semantic-index route /api/recording/<id>/process_chunks.
     client = login(owner)
-    response = client.post(f'/api/recording/{world["rec_a"]}/process_chunks',
-                           data={'lease_generation': str(generation)})
-    assert (response.status_code, response.json['code']) == (409, 'speech_lock_held')
-    edit = {'recording_ids': recording_ids, 'field': 'inbox', 'value': True, 'lease_generation': generation}
+    edit ={'recording_ids': recording_ids, 'field': 'inbox', 'value': True, 'lease_generation': generation}
     response = client.post('/api/recordings/bulk-toggle', json=edit)
     assert (response.status_code, response.json['code']) == (409, 'speech_lock_held')
     with app.app_context():

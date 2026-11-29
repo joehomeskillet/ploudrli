@@ -18,7 +18,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_browser_smoke import (  # noqa: E402,F401
     browser_page,
-    test_inquire_page,
     test_main_view,
     test_settings_pages,
 )

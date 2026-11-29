@@ -14,12 +14,12 @@ import { createShortcuts } from './keyboard-shortcuts.js';
 export const PHONE_QUERY = '(max-width: 767px)';
 
 /** The headings of the help, in order. */
-export const HELP_GROUPS = ['general', 'navigation', 'list', 'recording', 'player', 'assistant', 'editor', 'video'];
+export const HELP_GROUPS = ['general', 'navigation', 'list', 'recording', 'player', 'editor', 'video'];
 
 /** What the server says about the account (includes/i18n_bootstrap.html). */
 export function shortcutSettings(win = window) {
     const given = (win && win.speakrShortcuts) || {};
-    return { enabled: given.enabled !== false, admin: !!given.admin, inquire: !!given.inquire };
+    return { enabled: given.enabled !== false, admin: !!given.admin };
 }
 
 const shown = (el) => !!(el && el.getClientRects && el.getClientRects().length);
@@ -205,10 +205,6 @@ export function globalBindings({ openHelp, home, win = window, doc = document } 
             when: () => !!overlayCloseButton(doc), run: () => { const button = overlayCloseButton(doc); if (button) button.click(); } },
         { keys: ['g r'], scope: 'global', group: 'navigation', label: 'shortcuts.goRecordings', run: home || go('/') },
     ];
-    if (settings.inquire) {
-        list.push({ keys: ['g a'], scope: 'global', group: 'navigation', label: 'shortcuts.goAssistant',
-            params: { name: win.speakrAssistantName || 'Ambrose' }, run: go('/inquire') });
-    }
     list.push({ keys: ['g s'], scope: 'global', group: 'navigation', label: 'shortcuts.goSettings', run: go('/account') });
     if (settings.admin) list.push({ keys: ['g d'], scope: 'global', group: 'navigation', label: 'shortcuts.goAdmin', run: go('/admin') });
     return list;
@@ -216,7 +212,7 @@ export function globalBindings({ openHelp, home, win = window, doc = document } 
 
 /**
  * The keys of a page outside the main app (account, admin, group
- * management, Ask Ambrose): the keys of every page and the page's own.
+ * management): the keys of every page and the page's own.
  * Returns { registry, openHelp }.
  */
 export function installPageShortcuts({ t, extra = [], win = window, doc = document } = {}) {

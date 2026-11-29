@@ -47,7 +47,7 @@ export function formatWhen(value) {
  * .primary (burgundy, 11px) wins over the page button. These variants restore the prototype values at the
  * view root; they can go once the stylesheet outranks the reset.
  */
-export const V8_PAGE = 'v8-page text-sm [&_.stack]:grid-cols-[minmax(0,1fr)] [&_.field]:border-0 [&_.field]:bg-transparent [&_.field]:rounded-none [&_.field]:p-0 [&_h1]:text-[30px] [&_h1]:leading-[1.2] [&_h1]:font-bold [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] max-[760px]:[&_h1]:text-[26px] [&_h2]:text-base [&_h2]:leading-[1.35] [&_h2]:font-bold [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mb-[10px] [&_button]:text-sm [&_button]:font-semibold [&_button]:px-[13px] [&_button]:py-[9px] [&_p]:mb-3 [&_.subline]:mb-0 [&_.subline]:text-[var(--muted)] [&_.panel_.empty]:min-h-0 [&_.panel_.empty]:block max-[760px]:[&_table]:whitespace-normal max-[760px]:[&_.tag]:whitespace-normal max-[760px]:[&_.small]:min-h-[44px] [&_.primary]:bg-[var(--ink)] [&_.primary]:border-[var(--ink)] [&_.primary]:text-white [&_.primary]:text-sm [&_.primary]:font-semibold [&_.primary]:px-[13px] [&_.primary]:py-[9px] [&_.small]:text-xs [&_.small]:px-[9px] [&_.small]:py-[5px]';
+export const V8_PAGE = 'v8-page text-sm [&_.stack]:grid-cols-[minmax(0,1fr)] [&_.field]:border-0 [&_.field]:bg-transparent [&_.field]:rounded-none [&_.field]:p-0 [&_h1]:text-[30px] [&_h1]:leading-[1.2] [&_h1]:font-bold [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h2]:text-base [&_h2]:leading-[1.35] [&_h2]:font-bold [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mb-[10px] [&_button]:text-sm [&_button]:font-semibold [&_button]:px-[13px] [&_button]:py-[9px] [&_p]:mb-3 [&_.subline]:mb-0 [&_.subline]:text-[var(--muted)] [&_.panel_.empty]:min-h-0 [&_.panel_.empty]:block [&_.primary]:bg-[var(--ink)] [&_.primary]:border-[var(--ink)] [&_.primary]:text-white [&_.primary]:text-sm [&_.primary]:font-semibold [&_.primary]:px-[13px] [&_.primary]:py-[9px] [&_.small]:text-xs [&_.small]:px-[9px] [&_.small]:py-[5px]';
 
 export const ENDPOINTS = Object.freeze({
     intents: '/imports/intents',
@@ -59,14 +59,13 @@ export const ENDPOINTS = Object.freeze({
     assign: (id) => '/imports/unassigned/' + encodeURIComponent(id) + '/assign',
     suggestion: (id) => '/imports/unassigned/' + encodeURIComponent(id) + '/suggestion',
     retry: (id) => '/imports/intents/' + encodeURIComponent(id) + '/retry',
+    cleanup: '/imports/source-cleanup',
 });
 
 // Keep the action column readable on narrow screens, even with long source IDs or error codes.
-export const ACTION_TABLE = 'max-md:[&_th]:px-1.5 max-md:[&_td]:px-1.5 max-md:[&_td:first-child]:[overflow-wrap:anywhere]';
 
 export const TEXT = Object.freeze({
-    title: 'Dateien und Geräteimport',
-    subline: 'Hier sehen Sie den Stand Ihrer Importaufträge und die gemeldeten Gerätedateien. Nicht zugeordnete Dateien bleiben sichtbar, bis Sie die verantwortliche Person und den passenden Pool auswählen.',
+    title: 'Import',
     colSource: 'Quelle',
     colFiles: 'Dateien',
     colStatus: 'Status',
@@ -78,21 +77,20 @@ export const TEXT = Object.freeze({
     list: 'Importaufträge',
     listEmpty: 'Keine Importaufträge vorhanden.',
     listFailed: 'Die Importaufträge konnten nicht geladen werden.',
-    inventory: 'Geräteinventar',
-    inventoryEmpty: 'Es liegt keine Meldung eines Importagenten vor. Es wird keine Geräteerkennung angezeigt.',
-    inventoryFailed: 'Das Geräteinventar konnte nicht geladen werden.',
-    inventoryNote: 'Markieren Sie die Dateien, die Sie senden möchten.',
+    inventory: 'Dateien auf Geräten',
+    inventoryEmpty: 'Es wurden keine Gerätedateien gemeldet.',
+    inventoryFailed: 'Die Gerätedateien konnten nicht geladen werden.',
     sendQueued: 'Zur Übernahme vorgemerkt.',
     sendFailed: 'Vormerkung nicht bestätigt. Sie können es erneut versuchen.',
-    firmware: 'Firmware am Gerät',
-    firmwareBlocked: 'Firmware-Flash gesperrt (WG-IMP-010)',
-    firmwareFailed: 'Der Firmwarekatalog und der Versionsvergleich konnten nicht geladen werden.',
-    firmwareCatalog: 'Firmwarekatalog',
-    firmwareCatalogEmpty: 'Im Katalog sind keine Firmwareversionen hinterlegt.',
+    firmware: 'Gerätesoftware',
+    firmwareBlocked: 'Die Gerätesoftware kann hier nicht aktualisiert werden.',
+    firmwareFailed: 'Die Angaben zur Gerätesoftware konnten nicht geladen werden.',
+    firmwareCatalog: 'Vorgesehene Versionen',
+    firmwareCatalogEmpty: 'Keine Versionen hinterlegt.',
     firmwareReports: 'Gemeldete Versionen',
-    firmwareReportsEmpty: 'Es liegen keine Meldungen für den Firmwarevergleich vor.',
+    firmwareReportsEmpty: 'Keine Versionen gemeldet.',
     deviceType: 'Gerätetyp',
-    catalogVersion: 'Im Katalog',
+    catalogVersion: 'Vorgesehen',
     reportedVersion: 'Gemeldet',
     firmwareVersions: 'Versionen',
     firmwareComparison: 'Vergleich',
@@ -101,7 +99,6 @@ export const TEXT = Object.freeze({
     clarification: 'Klärliste',
     clarificationEmpty: 'Keine Dateien in Klärung.',
     clarificationFailed: 'Die Klärliste konnte nicht geladen werden.',
-    clarificationHint: 'Ordnen Sie die Datei einer Person und einem Team zu.',
     assign: 'Zuweisen',
     closePicker: 'Schliessen',
     confirm: 'Zuweisung bestätigen',
@@ -110,14 +107,21 @@ export const TEXT = Object.freeze({
     denied: 'Keine Berechtigung für diese Aktion.',
     assigned: 'Die Datei wurde zugewiesen.',
     assignFailed: 'Die Zuweisung ist fehlgeschlagen.',
-    retryFailed: 'Der Versuch ist fehlgeschlagen. Ein erneuter Versuch verwendet denselben Schlüssel.',
+    retryFailed: 'Der Import konnte nicht wiederholt werden. Bitte versuchen Sie es erneut.',
     assignmentTarget: 'Person und Team',
     chooseTarget: 'Bitte auswählen',
     noTargets: 'Keine verfügbaren Zuordnungen',
+    cleanup: 'Von Quelle löschen',
+    cleanupTitle: 'Löschen von der Quelle bestätigen?',
+    cleanupHint: 'Sie geben das Löschen auf dem Gerät frei. Die Kopie in Ploudrli bleibt erhalten.',
+    cleanupConfirm: 'Löschen bestätigen',
+    cleanupAccepted: 'Freigabe gespeichert. Auf dem Gerät wurde noch nichts gelöscht.',
+    cleanupFailed: 'Die Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    cleanupChanged: 'Die Datei oder die Freigabe hat sich geändert. Bitte aktualisieren Sie die Liste.',
     candidatesFailed: 'Die verfügbaren Personen konnten nicht geladen werden. Schliessen Sie die Auswahl und versuchen Sie es erneut.',
     requestHint: 'Stimmhinweis anzeigen',
     hintLoading: 'Stimmhinweis wird gesucht …',
-    hintNone: 'Kein Stimmhinweis verfügbar. Sie können die Person selbst auswählen.',
+    hintNone: 'Kein Stimmhinweis verfügbar.',
     hintFound: 'Mögliche Person laut Stimme (bitte prüfen):',
     hintAmbiguous: 'Stimme nicht eindeutig. Mögliche Personen:',
 });
@@ -143,7 +147,7 @@ const FIRMWARE_UNKNOWN = { label: 'Unbekannt', surface: 'normal' };
 
 export function statusView(status) {
     const known = STATUS[String(status || '').toUpperCase()];
-    const entry = known || { label: status ? String(status) : '–', surface: 'normal' };
+    const entry = known || { label: status ? 'Unbekannt' : '–', surface: 'normal' };
     return badgeView(entry);
 }
 
@@ -152,8 +156,8 @@ function firmwareStatusView(status) {
 }
 
 export function completionView(source) {
-    if (source === 'philips_eol') return badgeView({ label: 'EOL', surface: 'success' });
-    const label = source === 'file_stability' ? 'EOL nicht belegt' : 'EOL unbekannt';
+    if (source === 'philips_eol') return badgeView({ label: 'Bestätigt', surface: 'success' });
+    const label = source === 'file_stability' ? 'Nicht bestätigt' : 'Unbekannt';
     return badgeView({ label, surface: 'normal' });
 }
 
@@ -168,8 +172,11 @@ function badgeView({ label, surface }) {
 
 /** W13: only active admins and pool leads see the clarification list. */
 export function mayClarify(user) {
-    const u = user || {};
-    return u.role === 'admin' || u.isAdmin === true || u.is_admin === true || u.isPoolLead === true;
+    return isImportAdmin(user) || user?.isPoolLead === true;
+}
+
+function isImportAdmin(user) {
+    return user?.role === 'admin' || user?.isAdmin === true || user?.is_admin === true;
 }
 
 const idOf = (user) => (user && user.id != null && String(user.id) !== '' ? String(user.id) : null);
@@ -217,6 +224,8 @@ export function createImportController(deps) {
         pending: null, // delivery id awaiting confirmation
         busy: {}, // item id -> true while a write is in flight
         notice: null,
+        cleanupTarget: null,
+        cleanupNotice: null,
     });
     const keys = new Map(); // item id -> Idempotency-Key reused until the write succeeds
     let disposed = false;
@@ -460,12 +469,60 @@ export function createImportController(deps) {
         return res;
     }
 
+    function canClean(row) {
+        return !state.inventoryError && Boolean(row?.agent_id && row.snapshot_id && row.cleanup?.receipt_id
+            && Number.isInteger(row.cleanup.policy_version) && row.cleanup.policy_version > 0);
+    }
+
+    function askCleanup(row) {
+        if (disposed || state.cleanupTarget || !canClean(row) || !state.inventory.includes(row)) return false;
+        state.cleanupTarget = row;
+        state.cleanupNotice = null;
+        return true;
+    }
+
+    function cancelCleanup() {
+        if (state.busy.cleanup) return false;
+        state.cleanupTarget = null;
+        return true;
+    }
+
+    async function confirmCleanup() {
+        const row = state.cleanupTarget;
+        if (disposed || !row || state.busy.cleanup) return false;
+        if (!state.inventory.includes(row) || !canClean(row)) {
+            cancelCleanup();
+            state.cleanupNotice = TEXT.cleanupChanged;
+            return true;
+        }
+        const body = { agent_id: row.agent_id, source_snapshot_id: row.snapshot_id,
+            receipt_id: row.cleanup.receipt_id, expected_revision: row.cleanup.policy_version, confirmation: true };
+        const binding = JSON.stringify(body);
+        state.busy.cleanup = true;
+        try {
+            const res = await write('cleanup', binding, ENDPOINTS.cleanup, body);
+            if (!res || disposed) return false;
+            const accepted = res.outcome === 'ok' && res.data?.status === 'ACCEPTED';
+            if (accepted || res.outcome === 'conflict' || res.outcome === 'permission') {
+                state.inventory = state.inventory.map((item) => item === row ? { ...item, cleanup: null } : item);
+            }
+            state.cleanupTarget = null;
+            state.cleanupNotice = accepted ? TEXT.cleanupAccepted : res.outcome === 'conflict' ? TEXT.cleanupChanged
+                : res.outcome === 'permission' ? TEXT.denied : TEXT.cleanupFailed;
+            return true;
+        } finally {
+            delete state.busy.cleanup;
+        }
+    }
+
     function dispose() {
         if (disposed) return;
         disposed = true;
         keys.clear();
         state.intents = []; state.inventory = []; state.unassigned = [];
         resetPicker();
+        state.cleanupTarget = null;
+        state.cleanupNotice = null;
         state.recipients = []; state.selectedSnapshots = []; state.deviceForm = deviceForm();
         state.deviceResults = {}; state.deviceNotice = '';
         state.firmware = null;
@@ -476,6 +533,7 @@ export function createImportController(deps) {
         state, get canClarify() { return state.canClarify; }, load, loadIntents, loadInventory, loadUnassigned,
         askAssign, loadCandidates, loadSuggestion, cancelAssign, confirmAssign, isAssigning, retry, dispose,
         canSendDevice, selectDevice, sendSelected,
+        canClean, askCleanup, cancelCleanup, confirmCleanup,
         get sharedRecipients() { return sharedRecipients(); },
         isBusy: (action, id) => Boolean(state.busy[action + ':' + id]),
         retryable: (row) => RETRYABLE.has(String(row && row.status).toUpperCase()),
@@ -483,17 +541,12 @@ export function createImportController(deps) {
     };
 }
 
-const ICON_REFRESH = '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>';
-
 export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
   <div class="pagehead">
-    <div>
-      <h1 id="civ-title">{{ c.text.title }}&nbsp;<span class="count-pill align-middle" data-testid="intent-count">{{ c.state.intents.length }}</span></h1>
-      <p class="subline">{{ c.text.subline }}</p>
-    </div>
+    <h1 id="civ-title">{{ c.text.title }}</h1>
     <div class="head-actions">
-      <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.isAssigning()" @click="c.load()">${ICON_REFRESH}<span>{{ c.text.refresh }}</span></button>
+      <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
     </div>
   </div>
   <p v-if="c.state.notice === c.text.retryFailed" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
@@ -501,18 +554,18 @@ export const IMPORT_TEMPLATE = `
 
   <div class="stack">
     <section class="panel" aria-labelledby="civ-list">
-      <h2 id="civ-list">{{ c.text.list }}</h2>
+      <h2 id="civ-list">{{ c.text.list }} (<span data-testid="intent-count">{{ c.state.intents.length }}</span>)</h2>
       <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
       <p v-else-if="!c.state.intents.length" class="empty" data-testid="intents-empty">{{ c.text.listEmpty }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE}" aria-label="Importaufträge" data-testid="intent-list">
-          <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col" class="max-md:hidden">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col" class="max-md:hidden">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
+        <table aria-label="Importaufträge" data-testid="intent-list">
+          <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
           <tbody>
             <tr v-for="row in c.state.intents" :key="row.id" data-intent :data-id="row.id">
               <td><strong>{{ row.source_ref }}</strong></td>
-              <td class="max-md:hidden">{{ (row.expected_files || []).length }}</td>
-              <td><span class="tag dot" :class="c.statusView(row.status).tag">{{ c.statusView(row.status).label }}</span></td>
-              <td class="max-md:hidden" :title="row.created_at">{{ c.when(row.created_at) }}</td>
+              <td>{{ (row.expected_files || []).length }}</td>
+              <td><span class="tag" :class="c.statusView(row.status).tag">{{ c.statusView(row.status).label }}</span></td>
+              <td :title="row.created_at">{{ c.when(row.created_at) }}</td>
               <td>
                 <button v-if="c.retryable(row)" type="button" class="small" data-testid="retry"
                         :disabled="c.isBusy('retry', row.id)" @click="c.retry(row.id)">{{ c.text.retry }}</button>
@@ -525,13 +578,14 @@ export const IMPORT_TEMPLATE = `
 
     <section class="panel" aria-labelledby="civ-inv">
       <h2 id="civ-inv">{{ c.text.inventory }}</h2>
+      <p v-if="c.state.cleanupNotice" class="note" role="status" aria-live="polite"
+         data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
-      <p v-if="c.state.inventory.some(c.canSendDevice)" class="hint">{{ c.text.inventoryNote }}</p>
       <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
-        <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Geräteinventar" data-testid="inventory-list">
-          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:w-1/3">EOL</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
+        <table aria-labelledby="civ-inv" data-testid="inventory-list">
+          <thead><tr><th scope="col">Datei</th><th scope="col">Aufnahmeende</th><th scope="col">Quelle</th><th scope="col">Grösse</th><th scope="col">Aufnahmedatum</th><th scope="col">Dateistand</th></tr></thead>
           <tbody>
             <tr v-for="(item, i) in c.state.inventory" :key="item.snapshot_id || (item.source_id + '|' + item.snapshot_version + '|' + i)">
               <td class="whitespace-normal break-words">
@@ -542,23 +596,23 @@ export const IMPORT_TEMPLATE = `
                   <strong class="min-w-0">{{ item.relative_path }}</strong>
                 </label>
                 <strong v-else>{{ item.relative_path }}</strong>
-                <div class="md:hidden">
-                  <small>{{ item.source_id }}</small>
-                  <small>{{ c.size(item.size) }}, {{ c.when(item.mtime_utc) }}, Stand {{ item.snapshot_version }}</small>
-                </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
+                <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-ui-text"
+                        aria-haspopup="dialog" aria-controls="civ-cleanup" @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
-              <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
-              <td class="max-md:hidden">{{ item.source_id }}</td><td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
-              <td class="max-md:hidden">{{ c.when(item.mtime_utc) }}</td><td class="max-md:hidden">{{ item.snapshot_version }}</td>
+              <td><span class="tag" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
+              <td>{{ item.source_id }}</td><td :title="item.size">{{ c.size(item.size) }}</td>
+              <td>{{ c.when(item.mtime_utc) }}</td><td>{{ item.snapshot_version }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <form v-if="c.state.inventory.some(c.canSendDevice)" class="mt-4" @submit.prevent="c.sendSelected()">
         <fieldset :disabled="c.state.loading || c.state.sending || !c.state.selectedSnapshots.length">
-          <legend class="mb-3 font-semibold">Angaben für ausgewählte Dateien</legend>
-          <div class="grid gap-x-4 sm:grid-cols-2">
+          <legend class="sr-only">Ausgewählte Dateien senden</legend>
+          <details class="mb-3">
+            <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+          <div class="grid gap-x-4 grid-cols-2">
             <label class="field"><span>Gemeinsamer Titel</span>
               <input v-model="c.state.deviceForm.title" class="!min-h-12 !border-ui-text-muted placeholder:text-ui-text-muted focus-visible:outline-ui-text" maxlength="200" placeholder="Beibehalten">
             </label>
@@ -577,12 +631,13 @@ export const IMPORT_TEMPLATE = `
             </label>
             <label class="field"><span>Automatische Texterstellung</span>
               <select v-model="c.state.deviceForm.asr" class="!min-h-12 !border-ui-text-muted focus-visible:outline-ui-text">
-                <option value="keep">Beibehalten</option><option value="enable">Benutzen</option>
-                <option value="disable">Nicht benutzen</option>
+                <option value="keep">Beibehalten</option><option value="enable">Ein</option>
+                <option value="disable">Aus</option>
               </select>
             </label>
           </div>
-          <button type="submit" class="primary !min-h-12 w-full focus-visible:outline-ui-text disabled:!bg-ui-surface disabled:!border-ui-border disabled:!text-ui-text-muted disabled:!opacity-100 sm:w-auto">Ausgewählte senden</button>
+          </details>
+          <button type="submit" class="primary !min-h-12 w-auto focus-visible:outline-ui-text disabled:!bg-ui-surface disabled:!border-ui-border disabled:!text-ui-text-muted disabled:!opacity-100">Ausgewählte senden</button>
         </fieldset>
         <div class="mt-2" role="status">
           {{ c.state.sending ? 'Dateien werden vorgemerkt …' : c.state.deviceNotice || c.state.selectedSnapshots.length + ' ausgewählt' }}
@@ -591,7 +646,18 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <section class="panel" aria-labelledby="civ-firmware" data-testid="firmware-panel">
+    <dialog id="civ-cleanup" ref="cleanupDialog" class="panel pool-dialog m-auto" aria-labelledby="civ-cleanup-title"
+            aria-describedby="civ-cleanup-hint" @cancel.prevent="closeCleanup">
+      <h2 id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2>
+      <p v-if="c.state.cleanupTarget" class="my-3 break-words"><strong>{{ c.state.cleanupTarget.relative_path }}</strong><br>{{ c.state.cleanupTarget.source_id }}</p>
+      <p id="civ-cleanup-hint" class="my-3">{{ c.text.cleanupHint }}</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="min-h-12 focus-visible:outline-brand-accent" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
+        <button type="button" class="primary min-h-12 !text-ui-surface focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
+      </div>
+    </dialog>
+
+    <section class="border-t border-ui-border pt-4" aria-labelledby="civ-firmware" data-testid="firmware-panel">
       <h2 id="civ-firmware">{{ c.text.firmware }}</h2>
       <p class="note warning" data-testid="firmware-blocked">{{ c.text.firmwareBlocked }}</p>
       <p v-if="c.state.loading" class="hint">{{ c.text.loading }}</p>
@@ -600,7 +666,7 @@ export const IMPORT_TEMPLATE = `
         <h3 id="civ-firmware-catalog" class="mt-4">{{ c.text.firmwareCatalog }}</h3>
         <p v-if="!c.state.firmware.catalog.length" class="empty" data-testid="firmware-catalog-empty">{{ c.text.firmwareCatalogEmpty }}</p>
         <div v-else class="table-wrap">
-          <table class="${ACTION_TABLE} table-fixed whitespace-normal" aria-labelledby="civ-firmware-catalog" data-testid="firmware-catalog">
+          <table class="table-fixed whitespace-normal" aria-labelledby="civ-firmware-catalog" data-testid="firmware-catalog">
             <thead><tr><th scope="col">{{ c.text.deviceType }}</th><th scope="col">{{ c.text.catalogVersion }}</th></tr></thead>
             <tbody>
               <tr v-for="entry in c.state.firmware.catalog" :key="entry.device_type">
@@ -613,7 +679,7 @@ export const IMPORT_TEMPLATE = `
         <h3 id="civ-firmware-reports" class="mt-4">{{ c.text.firmwareReports }}</h3>
         <p v-if="!c.state.firmware.reports.length" class="empty" data-testid="firmware-reports-empty">{{ c.text.firmwareReportsEmpty }}</p>
         <div v-else class="table-wrap">
-          <table class="${ACTION_TABLE} table-fixed whitespace-normal" aria-labelledby="civ-firmware-reports" data-testid="firmware-comparison">
+          <table class="table-fixed whitespace-normal" aria-labelledby="civ-firmware-reports" data-testid="firmware-comparison">
             <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.firmwareVersions }}</th><th scope="col">{{ c.text.firmwareComparison }}</th></tr></thead>
             <tbody>
               <tr v-for="(item, i) in c.state.firmware.reports" :key="i">
@@ -630,24 +696,22 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <import-source-routing :client="client"></import-source-routing>
+    <import-source-routing :client="client" :can-configure-backup="canConfigureBackup"></import-source-routing>
     <details class="panel">
       <summary>Geräteautor am Philips LFH9600 oder LFH9620</summary>
-      <p>Für ein neues Diktat wählen Sie am Recorder unter „KEYWORD“ das Feld „Author“.
-        Die verfügbaren Namen richten Sie mit Philips SpeechExec ein.
-        Der Importautor bestimmt die Zuordnung in Speakr.</p>
+      <p>Wählen Sie am Aufnahmegerät unter «KEYWORD» den Namen im Feld «Author», damit Ploudrli das Diktat zuordnen kann.</p>
+      <p>Die Namen richten Sie in Philips SpeechExec ein.</p>
       <a href="https://www.dictation.philips.com/fileadmin/Products/lfh9600/ifu/lfh96x0_ifu_en.pdf#page=22"
          target="_blank" rel="noopener noreferrer">Philips-Handbuch, Seite 22 (PDF, Englisch)</a>
     </details>
     <section v-if="c.canClarify" class="panel" aria-labelledby="civ-clar" data-testid="clarification">
       <h2 id="civ-clar">{{ c.text.clarification }}</h2>
       <p v-if="c.state.notice === c.text.assigned" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
-      <p v-if="c.state.unassigned.length && !c.state.clarificationDenied" class="hint">{{ c.text.clarificationHint }}</p>
       <p v-if="c.state.clarificationDenied" class="note warning" role="alert" data-testid="clarification-denied">{{ c.text.denied }}</p>
       <p v-else-if="c.state.unassignedError" class="note warning" role="alert">{{ c.state.unassignedError }}</p>
       <p v-else-if="!c.state.unassigned.length" class="empty" data-testid="clarification-empty">{{ c.text.clarificationEmpty }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Klärliste">
+        <table aria-label="Klärliste">
           <thead><tr><th scope="col">{{ c.text.colFile }}</th><th scope="col">{{ c.text.colAction }}</th></tr></thead>
           <tbody>
             <template v-for="item in c.state.unassigned" :key="item.id">
@@ -707,7 +771,18 @@ export const ImportView = {
         const c = createImportController({ client: props.client, currentUser: props.currentUser, makeState: V.reactive });
         if (typeof V.onMounted === 'function') V.onMounted(() => c.load());
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
-        return { c };
+        const cleanupDialog = V.ref(null);
+        function openCleanup(row) {
+            if (c.askCleanup(row)) cleanupDialog.value.showModal();
+        }
+        function closeCleanup() {
+            if (c.cancelCleanup()) cleanupDialog.value.close();
+        }
+        async function submitCleanup() {
+            if (await c.confirmCleanup()) cleanupDialog.value.close();
+        }
+        const canConfigureBackup = V.computed(() => isImportAdmin(props.currentUser));
+        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
     },
     template: IMPORT_TEMPLATE,
 };

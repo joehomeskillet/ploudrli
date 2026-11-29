@@ -1,7 +1,7 @@
 """The startup cleanup of diarization labels (run_once 0008).
 
 Earlier releases could store a label such as SPEAKER_00 as a saved speaker,
-a participant, the speaker name of an Inquire chunk or a stored Ask filter.
+a participant, the speaker name of a historical transcript chunk.
 src/utils/generic_speaker_cleanup.py removes those once. The tests run
 against the database of the suite: SQLite by default, PostgreSQL when
 PYTEST_DATABASE_URI points at one.
@@ -25,7 +25,7 @@ from sqlalchemy import text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import InquireSession, Recording, Speaker, SpeakerVoiceSample, TranscriptChunk, User
+from src.models import Recording, Speaker, SpeakerVoiceSample, TranscriptChunk, User
 from src.models.speaker_snippet import SpeakerSnippet
 from src.utils.database import migration_lock, run_once
 from src.utils.generic_speaker_cleanup import apply, plan, remove_generic_speakers, summary_lines
@@ -87,11 +87,7 @@ def world():
                             speaker_name='UNKNOWN_SPEAKER'),
             TranscriptChunk(recording_id=rec.id, user_id=user.id, chunk_index=3, content='no speaker'),
         ])
-        session = InquireSession(user_id=user.id, filter_speakers=json.dumps(['SPEAKER_00', 'Dana Lee']))
-        keep = InquireSession(user_id=user.id, filter_speakers=json.dumps(['Dana Lee']))
-        db.session.add_all([session, keep])
         db.session.commit()
-        ids['session'], ids['keep_session'] = session.id, keep.id
         ids['updated_at'] = db.session.get(Recording, rec.id).updated_at
         ids['untouched_updated_at'] = db.session.get(Recording, untouched.id).updated_at
         db.session.remove()
@@ -102,7 +98,6 @@ def world():
         SpeakerSnippet.query.filter(SpeakerSnippet.recording_id.in_(recs)).delete(synchronize_session=False)
         SpeakerVoiceSample.query.filter_by(user_id=ids['user']).delete(synchronize_session=False)
         Speaker.query.filter_by(user_id=ids['user']).delete(synchronize_session=False)
-        InquireSession.query.filter_by(user_id=ids['user']).delete(synchronize_session=False)
         Recording.query.filter(Recording.id.in_(recs)).delete(synchronize_session=False)
         User.query.filter_by(id=ids['user']).delete(synchronize_session=False)
         db.session.commit()
@@ -119,7 +114,6 @@ def _mine(planned, ids):
         'kept': sorted(i for i in planned['kept_speaker_ids'] if i in (ids['contact'], ids['aliases'])),
         'transcripts': [i for i in planned['transcripts'] if i in (ids['rec'], ids['plain'], ids['untouched'])],
         'participants': [p['id'] for p in planned['participants'] if p['id'] in (ids['rec'], ids['plain'], ids['untouched'])],
-        'sessions': [s['id'] for s in planned['sessions'] if s['id'] in (ids['session'], ids['keep_session'])],
     }
 
 
@@ -158,13 +152,11 @@ def _check_cleaned(ids):
     untouched = db.session.get(Recording, ids['untouched'])
     assert untouched.participants == 'Dana Lee, Kim' and untouched.updated_at == ids['untouched_updated_at']
 
-    # Inquire chunks: the speaker name is cleared, the text keeps the label.
+    # Historical transcript chunks: the speaker name is cleared, the text keeps the label.
     chunks = TranscriptChunk.query.filter_by(recording_id=ids['rec']).order_by(TranscriptChunk.chunk_index).all()
     assert [c.speaker_name for c in chunks] == [None, 'Dana Lee', None, None]
     assert chunks[0].content == 'SPEAKER_00: one'
 
-    assert json.loads(db.session.get(InquireSession, ids['session']).filter_speakers) == ['Dana Lee']
-    assert json.loads(db.session.get(InquireSession, ids['keep_session']).filter_speakers) == ['Dana Lee']
 
 
 def test_the_plan_reports_and_changes_nothing(world):
@@ -176,7 +168,6 @@ def test_the_plan_reports_and_changes_nothing(world):
         assert mine['kept'] == sorted([world['contact'], world['aliases']])
         assert mine['transcripts'] == [world['rec']]
         assert mine['participants'] == [world['rec']]
-        assert mine['sessions'] == [world['session']]
         counts = planned['counts']
         assert counts['speakers_removed'] >= 3 and counts['speakers_with_voice_profile'] >= 1
         assert counts['voice_samples_removed'] >= 3 and counts['snippets_removed'] >= 2
@@ -222,7 +213,6 @@ def test_cleanup_removes_labels_and_keeps_people(world):
         assert done['speakers_removed'] >= 3 and done['voice_samples_removed'] >= 3
         assert done['snippets_removed'] >= 2 and done['segments_unlinked'] >= 2
         assert done['recordings_participants_cleaned'] >= 1 and done['chunks_cleared'] >= 2
-        assert done['inquire_sessions_cleaned'] >= 1
         _check_cleaned(world)
 
 
@@ -236,7 +226,7 @@ def test_cleanup_is_idempotent(world):
 
         again = plan(db.engine)
         assert _mine(again, world) == {'speakers': [], 'kept': sorted([world['contact'], world['aliases']]),
-                                       'transcripts': [], 'participants': [], 'sessions': []}
+                                       'transcripts': [], 'participants': []}
         done = remove_generic_speakers(db.engine)
         _check_cleaned(world)
         assert (db.session.get(Recording, world['rec']).transcription,
@@ -247,7 +237,7 @@ def test_cleanup_is_idempotent(world):
 
 def _others_present(planned, ids):
     """True when the shared database holds label rows of other tests."""
-    return bool(planned['speakers'] or planned['participants'] or planned['chunk_names'] or planned['sessions'])
+    return bool(planned['speakers'] or planned['participants'] or planned['chunk_names'])
 
 
 def test_two_workers_with_the_same_plan_change_each_row_once(world):
@@ -263,7 +253,7 @@ def test_two_workers_with_the_same_plan_change_each_row_once(world):
         assert done_second['voice_samples_removed'] == 0 and done_second['snippets_removed'] == 0
         assert done_second['recordings_unlinked'] == 0 and done_second['segments_unlinked'] == 0
         assert done_second['recordings_participants_cleaned'] == 0
-        assert done_second['chunks_cleared'] == 0 and done_second['inquire_sessions_cleaned'] == 0
+        assert done_second['chunks_cleared'] == 0
         _check_cleaned(world)
 
 

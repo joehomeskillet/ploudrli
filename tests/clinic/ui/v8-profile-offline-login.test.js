@@ -77,7 +77,7 @@ describe('v8-118 offline page structure', () => {
         expect(tpl).toContain('class="pagehead"');
         expect(tpl).not.toContain('class="eyebrow"');
         expect(tpl).toContain('<h1 id="clinic-offline-title">');
-        expect(tpl).toContain('class="subline"');
+        expect(tpl).not.toContain('class="subline"');
         expect(tpl.match(/<section class="panel"/g)).toHaveLength(2);
         expect(tpl).toContain('class="table-wrap"');
         expect(tpl).toContain('class="keyvalues"');
@@ -96,32 +96,30 @@ describe('v8-118 offline page structure', () => {
     });
 });
 
-describe('v8-118 login page (clinic branch)', () => {
+describe('v8-118 standalone login page', () => {
     const html = read('templates/login.html');
-    const [, clinicBranch, upstreamBranch] = html.split(/\{% if clinic_login %\}\n|\{% else %\}\n(?=<body)/);
-
-    it('links clinic-v8.css and the v8-ui root only for the clinic form', () => {
-        expect(html).toMatch(/\{% if clinic_login %\}<link rel="stylesheet" href="\{\{ url_for\('static', filename='css\/clinic-v8.css'/);
-        expect(clinicBranch).toContain('<body class="v8-ui">');
-        expect(upstreamBranch).not.toContain('v8-ui');
-        expect(upstreamBranch).not.toContain('clinic');
+    it('links clinic-v8.css and uses the v8-ui root unconditionally', () => {
+        expect(html).toContain("filename='css/clinic-v8.css'");
+        expect(html).toContain('<body class="v8-ui">');
+        expect(html).not.toContain('clinic_login');
+        expect(html.match(/<body\b/g)).toHaveLength(1);
     });
 
     it('has the page head, the two panels, the password toggle and no remember checkbox', () => {
-        expect(clinicBranch).toContain('class="pagehead"');
-        expect(clinicBranch).not.toContain('class="eyebrow"');
-        expect(clinicBranch).toContain('<span>Zugriff</span>');
-        expect(clinicBranch).toContain('Der Zugriff richtet sich nach Ihrer Rolle und Ihren Berechtigungen.');
-        expect(clinicBranch.match(/<section class="panel"/g)).toHaveLength(2);
-        expect(clinicBranch).toContain('data-password-toggle="password"');
-        expect(clinicBranch).toContain('js/clinic/login-ui.js');
-        expect(clinicBranch).not.toContain('remember');
-        expect(clinicBranch).not.toMatch(/Gestaltungsvorschau|Beispieldaten|Demo/);
+        expect(html).toContain('class="pagehead"');
+        expect(html).not.toContain('class="eyebrow"');
+        expect(html).toContain('<span>Zugriff</span>');
+        expect(html).toContain('Der Zugriff richtet sich nach Ihrer Rolle und Ihren Berechtigungen.');
+        expect(html.match(/<section class="panel"/g)).toHaveLength(2);
+        expect(html).toContain('data-password-toggle="password"');
+        expect(html).toContain('js/clinic/login-ui.js');
+        expect(html).not.toContain('remember');
+        expect(html).not.toMatch(/Gestaltungsvorschau|Beispieldaten|Demo/);
     });
 
-    it('keeps the CSRF token, the SSO form and the admin login of the upstream page', () => {
-        expect(clinicBranch.match(/form\.hidden_tag\(\)/g).length).toBeGreaterThanOrEqual(2);
-        expect(clinicBranch).toContain("url_for('auth.sso_login')");
-        expect(clinicBranch).toContain('id="admin-login-form"');
+    it('keeps one CSRF-protected local form and drops the stock provider controls', () => {
+        expect(html.match(/form\.hidden_tag\(\)/g)).toHaveLength(1);
+        expect(html).not.toContain("url_for('auth.sso_login')");
+        expect(html).not.toContain('id="admin-login-form"');
     });
 });

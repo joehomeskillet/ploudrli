@@ -23,9 +23,7 @@ def main() -> int:
         # Disable external services identically to conftest.py
         for var in (
             "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
-            "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
             "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
-            "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD",
             "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
         ):
             os.environ[var] = ""
@@ -33,14 +31,12 @@ def main() -> int:
         os.environ["USE_ASR_ENDPOINT"] = "false"
         os.environ["TEXT_MODEL_API_KEY"] = "test-key"
         os.environ["TRANSCRIPTION_API_KEY"] = "test-key"
-        os.environ["TRANSCRIPTION_BASE_URL"] = "https://api.openai.com/v1"
+        os.environ["TRANSCRIPTION_BASE_URL"] = "http://127.0.0.1:9/v1"
         os.environ.setdefault("SECRET_KEY", "pytest-secret-key")
         os.environ.setdefault("ENABLE_AUTO_PROCESSING", "false")
         os.environ["JOB_QUEUE_WORKERS"] = "0"
         os.environ["SUMMARY_QUEUE_WORKERS"] = "0"
-        os.environ["INDEX_QUEUE_WORKERS"] = "0"
         os.environ["CONVERT_QUEUE_WORKERS"] = "0"
-        os.environ["ENABLE_INQUIRE_AGENT"] = "false"
         os.environ["DISABLE_VOICE_EMBEDDING_CHECK"] = "true"
         os.environ.setdefault("RATELIMIT_ENABLED", "false")
 

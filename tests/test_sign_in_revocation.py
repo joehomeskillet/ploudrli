@@ -2,8 +2,8 @@
 
 The remember-me cookie had Flask-Login's defaults (365 days, no Secure flag,
 no SameSite), and neither it nor the session was ended when the password
-changed. A password change, a reset by email or a password set by an
-administrator now signs the account out of every other browser. Sign-ins made
+changed. A password change or the issue of a local recovery code by an
+identity administrator signs the account out of every other browser. Sign-ins made
 before the change keep working until the password is next set.
 """
 
@@ -12,13 +12,15 @@ from datetime import timedelta
 
 import pytest
 
+from tests.clinic.clinic_support import csrf_header, local_session
 from src.app import app, bcrypt, db, load_user
 from src.models import User
+from src.clinic.identity import ClinicAccountPolicy, ClinicLocalRecovery
 
 app.config["WTF_CSRF_ENABLED"] = False
 
 OLD = "Old-passw0rd!x"
-NEW = "New-passw0rd!y"
+NEW = "Synthetic-new-passw0rd!y"
 
 
 @pytest.fixture
@@ -34,6 +36,7 @@ def user_id():
     with app.app_context():
         u = db.session.get(User, uid)
         if u:
+            ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
             db.session.commit()
 
@@ -73,8 +76,15 @@ def test_existing_plain_id_sign_in_stays_valid(user_id):
 
 
 def test_password_change_signs_out_other_browsers(user_id):
-    this, other = _client(str(user_id)), _client(str(user_id))
-    resp = this.post("/change_password", data={
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        email = user.email
+        db.session.add(ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only'))
+        db.session.commit()
+    this, other = app.test_client(), app.test_client()
+    for client in (this, other):
+        assert client.post('/login', headers=csrf_header(client), data={'email': email, 'password': OLD}).status_code == 302
+    resp = this.post("/change_password", headers=csrf_header(this), data={
         "current_password": OLD, "new_password": NEW, "confirm_password": NEW})
     assert resp.status_code == 302
     with app.app_context():
@@ -83,21 +93,29 @@ def test_password_change_signs_out_other_browsers(user_id):
     assert not _signed_in(other)
 
 
-def test_admin_setting_the_password_signs_the_user_out(user_id):
+def test_admin_issuing_recovery_signs_the_user_out(user_id):
     with app.app_context():
         suffix = uuid.uuid4().hex[:8]
         admin = User(username=f"reva_{suffix}", email=f"reva_{suffix}@local.test",
                      password="x", is_admin=True)
         db.session.add(admin)
-        db.session.commit()
+        db.session.flush()
         admin_id = admin.id
-    victim = _client(str(user_id))
-    resp = _client(str(admin_id)).put(f"/admin/users/{user_id}", json={"password": NEW})
-    assert resp.status_code == 200, resp.data
-    assert not _signed_in(victim)
-    with app.app_context():
-        db.session.delete(db.session.get(User, admin_id))
-        db.session.commit()
+        account = db.session.get(User, user_id)
+        victim = local_session(account, ClinicAccountPolicy(user_id=user_id, status="active"))
+        client = local_session(admin, ClinicAccountPolicy(user_id=admin_id, status="active", is_identity_admin=True))
+    try:
+        assert _signed_in(victim)
+        resp = client.put(f"/admin/users/{user_id}", json={"issue_recovery": True, "expected_version": 1})
+        assert resp.status_code == 201, resp.data
+        assert resp.json["purpose"] == "reset_local"
+        assert not _signed_in(victim)
+    finally:
+        with app.app_context():
+            ClinicLocalRecovery.query.filter_by(user_id=user_id, issued_by=admin_id).delete()
+            ClinicAccountPolicy.query.filter_by(user_id=admin_id).delete()
+            db.session.delete(db.session.get(User, admin_id))
+            db.session.commit()
 
 
 @pytest.mark.parametrize("login_id", ["abc", "1:x", ""])

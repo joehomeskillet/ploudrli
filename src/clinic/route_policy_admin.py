@@ -1,25 +1,13 @@
 """Data-only clinic route catalog: identity, pools, grants, metadata, jobs, stats, training and voice consent."""
 
-# Provider sign-in endpoints run before a session exists (disabled providers answer 422;
-# handlers check CSRF, state and browser binding themselves).
-PUBLIC: tuple[str, ...] = (
-    # Identity, directory, pool, grant and preference handlers, mounted by
-    # register_clinic_identity in src/app.py only in clinic mode. The provider sign-in
-    # endpoints run before a session exists, so they are PUBLIC (disabled providers answer
-    # an inert 422; the handlers check CSRF, state and browser binding themselves). Pool
-    # writes are AUTH: the handler admits an active site admin or a manage_pools holder,
-    # who need not be a stock admin. The pool-admin handlers (v8-29) are AUTH too: each admits a
-    # site admin or manage_pools holder, and the usage preview also a pool lead (not a site admin). Directory and grant changes need an active site admin.
-    'clinic_identity_providers.discovery',
-    'clinic_identity_providers.entra_login',
-    'clinic_identity_providers.entra_callback',
-    'clinic_identity_providers.iwa_login',
+PUBLIC: tuple[str, ...] = ()
+
+TEXT_BLOCK_WRITES: tuple[str, ...] = (
+    'clinic_commands.create_text_block',
+    'clinic_commands.update_text_block',
 )
 
 AUTH: tuple[str, ...] = (
-    'clinic_identity_providers.entra_link_start',
-    'clinic_identity_providers.link_request',
-    'clinic_identity_providers.unlink',
     'clinic_pools.list_pools',
     'clinic_pools.put_pool',
     'clinic_pool_admin.list_pools',
@@ -34,6 +22,11 @@ AUTH: tuple[str, ...] = (
     # Versioned command export/import (PAR-VOC-008). Handlers check scope ownership and CSRF.
     'clinic_commands.export_commands',
     'clinic_commands.import_commands',
+    'clinic_commands.list_text_blocks',
+    'clinic_commands.get_text_block',
+    'clinic_commands.get_text_block_graphic',
+    'clinic_commands.create_text_block',
+    'clinic_commands.update_text_block',
     'clinic_preferences.recipient_default',
     'clinic_preferences.recipient_resolve',
     'clinic_preferences.active_pool',

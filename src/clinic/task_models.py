@@ -11,7 +11,6 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from src.clinic import config
 from src.database import db
 from src.models import SystemSetting
 
@@ -59,7 +58,7 @@ def stored():
 
 
 def override(task):
-    if not config.clinic_mode_enabled() or not has_app_context():
+    if not has_app_context():
         return None
     # ASR deliberately releases its session before an external request. Model
     # resolution must not reopen a transaction that lasts throughout inference.

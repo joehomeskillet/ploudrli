@@ -24,7 +24,7 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app, db
-from src.clinic import docx_template, odt_export, pools, presets, release, revisions
+from src.clinic import config, docx_template, odt_export, pools, presets, release, revisions
 from src.clinic import routes_output
 from src.clinic.models import (
     ClinicAudioRevision,
@@ -206,6 +206,8 @@ def test_plain_export_without_template_is_unchanged(world):
 def test_docx_template_can_be_placed_in_an_approved_alias(world, monkeypatch, tmp_path):
     root = tmp_path / 'alias'
     root.mkdir()
+    for name in (config.CLIENT_CAPABILITIES_FILE, config.DEV_DEFAULTS_FILE):
+        (tmp_path / name).write_bytes((config.config_dir() / name).read_bytes())
     (tmp_path / 'output-destinations.json').write_text(json.dumps({'aliases': [{
         'name': 'workflow', 'root': str(root), 'kind': 'workflow', 'label': 'Workflow', 'version': 1,
     }]}), encoding='utf-8')

@@ -66,6 +66,19 @@ def test_claim_refuses_a_row_that_is_still_held(clinic_on, owner, one_job):
     assert _row(one_job)[0] == 'queued'
 
 
+def test_historical_retry_with_expired_lease_can_be_claimed(owner, one_job):
+    expired = datetime.utcnow() - timedelta(seconds=job_lease.LEASE_SECONDS + 60)
+    _set(one_job, claimed_by='other-host:1:expired', heartbeat_at=expired)
+    assert owner._claim_next_job(TRANSCRIPTION_JOBS, 'transcription').id == one_job
+    assert _row(one_job)[:2] == ('processing', job_lease.PROCESS_ID)
+
+
+def test_leased_queued_row_does_not_block_next_claim(owner, world):
+    _set(world['job_a'], claimed_by='other-host:1:active', heartbeat_at=datetime.utcnow())
+    assert owner._claim_next_job(TRANSCRIPTION_JOBS, 'transcription').id == world['job_b']
+    assert _row(world['job_a'])[0] == 'queued'
+
+
 def test_two_concurrent_sweeps_recover_a_stale_job_once(clinic_on, owner, one_job):
     _stale(one_job)
     barrier = threading.Barrier(2)

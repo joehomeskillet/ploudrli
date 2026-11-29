@@ -78,7 +78,8 @@ def _state(path):
 def _open(page, base):
     page.goto(base + "/admin#/verzeichnis")
     view = page.get_by_test_id("clinic-view-directory")
-    expect(view.get_by_text("WG-ADM-009 offen", exact=False)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+    expect(view.get_by_text("Lokale Windows-Konten sind im Browser nicht verfügbar.")).to_be_visible(
+        timeout=support.SHOW_TIMEOUT_MS)
     return view
 
 

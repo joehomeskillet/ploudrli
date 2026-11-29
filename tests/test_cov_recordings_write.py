@@ -29,10 +29,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import User, Recording, Tag, Folder, RecordingTag, SystemSetting
-from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE
 from src.utils.ffprobe import FFProbeError
 
 app.config["WTF_CSRF_ENABLED"] = False
+
+# SA-27: German is the default interface language.
+AUDIO_DECODE_FAILED_TEXT = ("Die hochgeladene Datei konnte nicht als Audio gelesen werden. "
+                            "Sie ist möglicherweise beschädigt oder hat ein nicht unterstütztes Format.")
 
 
 # --------------------------------------------------------------------------- #
@@ -142,9 +145,11 @@ def _upload_mocks(staging_dir, has_video=False, audio_codec="mp3"):
         return result
 
     with patch("src.api.recordings.get_storage_service", return_value=fake_storage), \
-         patch("src.services.recording_ingestion.get_codec_info",
-               return_value={"has_video": has_video, "audio_codec": audio_codec,
-                             "video_codec": "h264" if has_video else None, "duration": 12.0}), \
+         patch("src.services.recording_ingestion.get_codec_info", side_effect=lambda path, timeout: {
+             "has_video": has_video and timeout != 30,
+             "audio_codec": audio_codec if timeout != 30 else "mp3",
+             "format_name": "mp4" if has_video and timeout != 30 else "mp3",
+         }), \
          patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert), \
          patch("src.services.recording_ingestion.get_duration", return_value=12.0), \
          patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
@@ -217,7 +222,7 @@ def test_upload_with_html_extension_is_not_stored_as_html():
             resp = _do_upload(client, filename="song.mp3.html")
         assert resp.status_code == 202, resp.data
         rec = _latest_rec(user)
-        assert rec.mime_type == "application/octet-stream"
+        assert rec.mime_type == "audio/mpeg"
         _cleanup(rec, user)
 
 
@@ -301,8 +306,8 @@ def test_upload_keep_audio_only_flag_persisted():
         _cleanup(rec, user)
 
 
-def test_upload_keep_audio_only_default_when_video_retention_off():
-    with app.app_context(), patch("src.services.recording_ingestion.VIDEO_RETENTION", False):
+def test_upload_keep_audio_only_without_form_flag():
+    with app.app_context():
         user = _mk_user("up_vroff")
         client = app.test_client()
         _login(client, user)
@@ -311,7 +316,6 @@ def test_upload_keep_audio_only_default_when_video_retention_off():
             resp = _do_upload(client, filename="movie.mp4")
         assert resp.status_code == 202
         rec = _latest_rec(user)
-        # VIDEO_RETENTION off => effective_audio_only True even without flag
         assert rec.keep_audio_only is True
         _cleanup(rec, user)
 
@@ -559,7 +563,7 @@ def test_upload_missing_file_returns_400():
         resp = client.post("/upload", data={"title": "x"},
                            content_type="multipart/form-data")
         assert resp.status_code == 400
-        assert "No file provided" in resp.get_json()["error"]
+        assert "Keine Datei übermittelt" in resp.get_json()["error"]
         _cleanup(user)
 
 
@@ -571,7 +575,7 @@ def test_upload_empty_filename_returns_400():
         data = {"file": (io.BytesIO(b"abc"), "")}
         resp = client.post("/upload", data=data, content_type="multipart/form-data")
         assert resp.status_code == 400
-        assert "No file selected" in resp.get_json()["error"]
+        assert "Keine Datei ausgewählt" in resp.get_json()["error"]
         _cleanup(user)
 
 
@@ -651,7 +655,7 @@ def test_upload_ffmpeg_error_returns_400_without_ffmpeg_details():
         assert resp.status_code == 400
         body = resp.get_json()
         assert body["code"] == "audio_decode_failed"
-        assert body["error"] == AUDIO_DECODE_FAILED_MESSAGE
+        assert body["error"] == AUDIO_DECODE_FAILED_TEXT
         text = resp.get_data(as_text=True).lower()
         assert "ffmpeg" not in text
         assert "/data/uploads" not in text and "_staging" not in text and staging.lower() not in text
@@ -672,7 +676,7 @@ def test_upload_empty_file_is_rejected_before_conversion():
              patch("src.services.recording_ingestion.convert_if_needed") as convert:
             resp = _do_upload(client, filename="empty.mp3", payload=b"")
         assert resp.status_code == 400
-        assert resp.get_json() == {"error": "The uploaded file is empty.", "code": "empty_file"}
+        assert resp.get_json() == {"error": "Die hochgeladene Datei ist leer.", "code": "empty_file"}
         assert probe.call_count == 0
         assert convert.call_count == 0
         assert os.listdir(staging) == []
@@ -692,7 +696,7 @@ def test_upload_conversion_timeout_is_a_server_error():
                    side_effect=FFmpegTimeoutError("Compression of x.flac to mp3 timed out after 3600s")):
             resp = _do_upload(client, filename="long.flac")
         assert resp.status_code == 500
-        assert resp.get_json() == {"error": "Audio conversion timed out.", "code": "audio_conversion_timeout"}
+        assert resp.get_json() == {"error": "Zeitüberschreitung bei der Audiokonvertierung.", "code": "audio_conversion_timeout"}
         assert os.listdir(staging) == []
         _cleanup(user)
 
@@ -708,7 +712,7 @@ def test_upload_ffmpeg_missing_stays_500_and_removes_staging_copy():
              patch("src.services.recording_ingestion.convert_if_needed", side_effect=FFmpegNotFoundError("no ffmpeg")):
             resp = _do_upload(client, filename="a.flac")
         assert resp.status_code == 500
-        assert resp.get_json() == {"error": "Audio conversion tool (FFmpeg) not found on server.",
+        assert resp.get_json() == {"error": "Das Audiokonvertierungstool (FFmpeg) wurde auf dem Server nicht gefunden.",
                                    "code": "audio_converter_missing"}
         assert os.listdir(staging) == []
         _cleanup(user)
@@ -725,7 +729,7 @@ def test_upload_unexpected_error_removes_staging_copy():
                    side_effect=RuntimeError("secret internal detail")):
             resp = _do_upload(client)
         assert resp.status_code == 500
-        assert resp.get_json() == {"error": "Something went wrong while uploading.",
+        assert resp.get_json() == {"error": "Beim Hochladen ist etwas schiefgelaufen.",
                                    "code": "unexpected_error_upload"}
         assert os.listdir(staging) == []
         _cleanup(user)

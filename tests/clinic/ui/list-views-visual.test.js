@@ -29,7 +29,7 @@ describe('worklist list visuals', () => {
             expect(view).toContain(part);
         }
         const panel = WorklistFiltersPanel.template;
-        for (const part of ['data-testid="filter-toggle"', 'data-testid="filter-count"', 'v-show="open"', '<slot name="start">', '<slot name="end">', 'class="field']) {
+        for (const part of ['data-testid="filter-toggle"', 'data-testid="filter-count"', 'v-show="open"', 'record-filter-grid', '<slot name="status">', 'class="field']) {
             expect(panel).toContain(part);
         }
         const layout = WorklistLayoutControls({ defineComponent: (o) => o, ref: (v) => ({ value: v }) }).template;
@@ -92,7 +92,7 @@ describe('recordings filter options by name', () => {
         expect(again.options.pools.map((o) => o.label)).toEqual(['Allgemein', 'Radiologie']);
     });
 
-    it('offers names through a datalist, maps a name to its ID and keeps one primary and one secondary button', async () => {
+    it('offers names through a datalist, maps a name to its ID and keeps both filter actions', async () => {
         const tpl = RecordingsView.template;
         expect(tpl).toMatch(/<input[^>]*data-testid="filter-author"[^>]*list="crv-authors"/);
         expect(tpl).toMatch(/<input[^>]*data-testid="filter-pool"[^>]*list="crv-pools"/);
@@ -112,7 +112,8 @@ describe('recordings filter options by name', () => {
         expect(c.state.draft.author_id).toBe('');
         await c.resetFilters();
         expect(c.picker).toMatchObject({ author: '', pool: '' });
-        expect(tpl).toContain('btn btn--primary');
-        expect(tpl).toContain('data-testid="filters-toggle"');
+        expect(tpl).toMatch(/class="button" data-testid="apply"/);
+        expect(tpl).toMatch(/class="button quiet" data-testid="reset"/);
+        expect(tpl).not.toContain('data-testid="filters-toggle"');
     });
 });

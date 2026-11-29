@@ -35,18 +35,16 @@ os.environ["UPLOAD_FOLDER"] = os.path.join(_TEST_DIR, "uploads")
 
 # --- No real external services ----------------------------------------------
 # A developer's container or .env points at real services (an LLM, an
-# embeddings API, an ASR server, a mail server). The suite must not call them:
-# they bill, send mail, and make results depend on the host (with an
+# embeddings API, an ASR server). The suite must not call them:
+# they bill and make results depend on the host (with an
 # embeddings API configured, the tests expecting embeddings to be unavailable
 # fail). Every such setting is forced to what a clean CI checkout has. An
 # empty value, not a removed one, because load_dotenv() never overrides a
 # variable that is already set, but would fill a removed one from .env.
 for _var in (
     "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
-    "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
     "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
     "CLINIC_GPU_ASR_BASE_URL", "CLINIC_LIVE_ASR_BASE_URL", "CLINIC_ASR_PROMPTS_ENABLED",
-    "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD",
     "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
 ):
     os.environ[_var] = ""
@@ -71,13 +69,7 @@ os.environ.setdefault("ENABLE_AUTO_PROCESSING", "false")   # no black-hole file 
 # exercise claiming drive _claim_next_job themselves.
 os.environ["JOB_QUEUE_WORKERS"] = "0"
 os.environ["SUMMARY_QUEUE_WORKERS"] = "0"
-os.environ["INDEX_QUEUE_WORKERS"] = "0"
 os.environ["CONVERT_QUEUE_WORKERS"] = "0"
-# Force the agentic Inquire flag OFF for the suite: the legacy-pipeline tests
-# (test_cov_inquire) patch the single-shot pipeline's internals and would
-# silently route to the agent if the host .env enables the beta. The agent's
-# own tests call run_inquire_agent directly and manage their env explicitly.
-os.environ["ENABLE_INQUIRE_AGENT"] = "false"
 # The voice-embedding canary sends a real clip to the configured transcription
 # backend to check it still produces compatible embeddings. Left on, importing
 # src.app in a test run POSTs audio to whatever ASR endpoint the host .env
@@ -85,16 +77,8 @@ os.environ["ENABLE_INQUIRE_AGENT"] = "false"
 # nobody asked for. The check has its own tests, which drive it explicitly.
 os.environ["DISABLE_VOICE_EMBEDDING_CHECK"] = "true"
 
-# The webhook dispatcher thread starts with the application and posts every
-# due delivery on its interval (5 seconds by default). In a test process it
-# would run beside the tests that seed a due delivery and call
-# run_dispatcher_pass themselves: a pass of the thread that reads the same row
-# posts it for real, fails without a network and counts a failure on the
-# webhook. The interval is read once when the thread starts, so a day keeps
-# the thread asleep for the whole run.
-os.environ["WEBHOOK_DISPATCHER_INTERVAL_SECONDS"] = "86400"
-# NB: do NOT force WEBHOOK_GLOBAL_ENABLED=false here — the webhook suite needs
-# delivery enabled (it mocks the actual HTTP POST), so leave the default (true).
+# The webhook dispatcher is retired. Tests do not start one and do not read
+# WEBHOOK_GLOBAL_ENABLED. Historical webhook rows stay in the database.
 
 # Disable per-endpoint rate limiting under test: several auth tests POST
 # /login many times from the same client IP within one run, which the real

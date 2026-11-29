@@ -27,13 +27,12 @@ export const LABELS = Object.freeze({
     reload: 'Aktualisieren',
     retry: 'Erneut versuchen',
     loading: 'Diktierende werden geladen.',
-    denied: 'Keine Berechtigung. Autorenverzeichnisse sind nur im zulässigen Bereich sichtbar.',
-    empty: 'Keine Diktierenden vorhanden. Eine Person wird Diktierende, indem sie einem Autorenpool zugeordnet wird.',
+    denied: 'Dieses Konto hat keinen Zugriff auf die Diktierenden.',
+    empty: 'Keine Diktierenden. Ordnen Sie ein Konto einem Autorenpool zu.',
     error: 'Die Diktierenden konnten nicht geladen werden.',
     list: 'Diktierende',
     columns: Object.freeze({
         name: 'Anzeigename',
-        id: 'Benutzer-ID',
         status: 'Kontostatus',
         authorPools: 'Autorenpools',
         staffPools: 'Schreibkräfte-Pools',
@@ -42,38 +41,27 @@ export const LABELS = Object.freeze({
     roleAuthor: 'Diktierend',
     roleAlsoTypist: 'Diktierend und Schreibkraft',
     noStaffPool: 'Kein Pool zugewiesen',
-    multiMembership: 'Mehrere Autorenpools. Die Ressourcen und Sichtregeln aller dieser Pools gelten zusammen.',
     statuses: Object.freeze({ active: 'Aktiv', disabled: 'Deaktiviert', pending_activation: 'Aktivierung ausstehend' }),
-    pools: 'Autorenpools und Schreibkräfte-Pools',
-    poolsHelp: 'Autorenpools teilen Ressourcen und Sichtregeln. Schreibkräfte-Pools sind Zuständigkeitsgruppen. Beide Listen sind getrennt.',
-    rules: 'Hinweise',
     ruleOnePool: 'Ein Benutzer gehört höchstens einem Autorenpool an. Gleichnamige Pools werden nicht zusammengeschlossen.',
-    ruleMultiPool: 'Ein Benutzer kann mehreren Autorenpools angehören. Ressourcen und Sichtregeln gelten dann zusammen. Für Empfänger-Vorgaben zählt der erste Pool nach Name. Gleichnamige Pools werden nicht zusammengeschlossen.',
-    ruleNoPerson: 'Diktierende sind bestehende Benutzer. Es gibt keine eigene Personenverwaltung.',
-    subline: 'Diktierende Personen eindeutig ausweisen und ihre Autorenressourcen organisieren.',
+    ruleMultiPool: 'Bei mehreren Autorenpools gelten die Ressourcen und Sichtregeln aller Pools, für die Empfängervorgabe zählt der alphabetisch erste.',
     search: 'Suche',
-    searchPlaceholder: 'Name, Benutzer-ID oder Pool …',
+    searchPlaceholder: 'Name, Kontonummer oder Pool',
     allPools: 'Alle Autorenpools',
     resetFilter: 'Filter zurücksetzen',
-    filterEmpty: 'Keine Einträge für diese Auswahl. Filter zurücksetzen oder Suche anpassen.',
-    statAuthors: 'Diktierende Personen',
-    statAuthorsNote: 'Mit Autorenpool',
-    statPools: 'Autorenpools',
-    statPoolsNote: 'Mit Mitgliedern',
+    filterEmpty: 'Keine passenden Diktierenden.',
+    statAuthors: 'Diktierende',
+    statPools: 'Autorenpools mit Mitgliedern',
     statNoStaff: 'Ohne Schreibkräfte-Pool',
-    statNoStaffNote: 'Kein Pool zugewiesen',
     statDisabled: 'Deaktivierte Konten',
-    statDisabledNote: 'Nicht anmeldefähig',
     cardMembers: 'Mitglieder',
     openPool: 'Zum Autorenpool:',
     createTitle: 'Autorenpool anlegen',
-    createHelp: 'Der Name muss eindeutig sein. Die Mitglieder werden danach in der Karte des Pools zugeordnet; ein Benutzer kann in mehreren Pools stehen.',
     createName: 'Name des neuen Autorenpools',
     createAction: 'Anlegen',
     nameRequired: 'Bitte einen Namen eingeben.',
     created: 'Autorenpool angelegt:',
-    nameTaken: 'Konflikt (Server): Dieser Name ist bereits vergeben. Bitte einen anderen Namen wählen.',
-    stale: 'Der Stand ist veraltet. Die Ansicht wurde neu geladen; bitte die Änderung wiederholen.',
+    nameTaken: 'Dieser Name ist bereits vergeben.',
+    stale: 'Die Ansicht wurde aktualisiert. Wiederholen Sie die Änderung.',
     createFailed: 'Der Autorenpool konnte nicht angelegt werden.',
     assignFailed: 'Die Zuordnung konnte nicht gespeichert werden.',
     assignUser: 'Benutzer zuordnen',
@@ -311,7 +299,8 @@ export function createAuthorsController(deps) {
         }
     }
 
-    return { state, load, retry: load, visible, poolOptions, resetFilter, stats, candidates, createPool, assign, linkCandidates, linkStaff };
+    const accountName = (id) => accounts.state.accounts.find((account) => account.id === id)?.username;
+    return { state, load, retry: load, visible, poolOptions, resetFilter, stats, candidates, createPool, assign, linkCandidates, linkStaff, accountName };
 }
 
 export function statusStyle(kind) {
@@ -322,18 +311,14 @@ export function statusStyle(kind) {
 const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
 const ICONS = Object.freeze({
     restart: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
-    reload: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
 });
 
 export const AUTHORS_TEMPLATE = `
 <section class="clinic-authors-view v8-page v8-admin-page" data-testid="clinic-authors-view" aria-labelledby="authors-title">
   <div class="pagehead">
-    <div>
-      <h1 id="authors-title">{{ labels.title }}</h1>
-      <p class="subline">{{ labels.subline }}</p>
-    </div>
+    <h1 id="authors-title">{{ labels.title }}</h1>
     <div class="head-actions">
-      <button type="button" :disabled="state.status === 'loading'" @click="controller.load()">${ICONS.reload}<span>{{ labels.reload }}</span></button>
+      <button type="button" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
     </div>
   </div>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>
@@ -341,20 +326,17 @@ export const AUTHORS_TEMPLATE = `
   <p v-if="state.status === 'error'" role="alert" class="note burgundy">{{ state.message }}
     <button type="button" class="small" @click="controller.retry()">{{ labels.retry }}</button></p>
   <template v-if="state.status === 'ready'">
-    <section class="panel" data-testid="author-pool-create" :aria-label="labels.createTitle" style="margin-bottom: 20px">
-      <h2>{{ labels.createTitle }}</h2>
-      <p class="hint">{{ labels.createHelp }}</p>
+    <section class="cadm-section mb-4" data-testid="author-pool-create" :aria-label="labels.createTitle">
       <form class="filterbar" @submit.prevent="controller.createPool()">
         <div class="field search">
           <label for="authors-create-name">{{ labels.createName }}</label>
           <input id="authors-create-name" type="text" autocomplete="off" v-model="state.createName" :aria-invalid="state.createFailed && !!state.createMessage ? 'true' : 'false'" aria-describedby="authors-create-message">
         </div>
-        <button type="submit" :disabled="state.createBusy">{{ labels.createAction }}</button>
+        <button type="submit" class="primary" :disabled="state.createBusy">{{ labels.createAction }}</button>
       </form>
       <p id="authors-create-message" data-testid="author-pool-create-message" :role="state.createFailed ? 'alert' : 'status'" aria-live="polite" :class="state.createFailed ? 'note burgundy' : 'hint'" v-if="state.createMessage">{{ state.createMessage }}</p>
     </section>
-    <section class="panel" :aria-label="labels.list">
-      <h2>{{ labels.list }}</h2>
+    <section class="cadm-section" :aria-label="labels.list">
       <p v-if="!state.rows.length" role="status" aria-live="polite" class="empty">{{ labels.empty }}</p>
       <template v-else>
         <div class="filterbar">
@@ -382,26 +364,22 @@ export const AUTHORS_TEMPLATE = `
             </tr></thead>
             <tbody role="rowgroup">
               <tr v-for="r in controller.visible()" :key="r.id" :data-user-id="r.id" role="row">
-                <th scope="row" role="rowheader"><strong>{{ r.name }}</strong><small>{{ labels.columns.id }}: {{ r.id }}</small></th>
+                <th scope="row" role="rowheader"><strong>{{ r.name }}</strong></th>
                 <td class="wrap authors-memberships" role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.authorPools }}</span>
                   <div>
                     <button v-for="p in r.authorPools" :key="p.id" type="button" class="authors-pool-action"
                             :aria-label="labels.openPool + ' ' + p.name" :aria-controls="'authors-pool-card-' + p.id"
                             @click="openPoolCard($event)">{{ p.name }}</button>
-                    <div v-if="r.multiAuthorPool" role="note" class="hint" style="margin-top: 6px">{{ labels.multiMembership }}</div>
                   </div>
                 </td>
                 <td class="wrap" role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.staffPools }}</span>
                   <div>
                     <div v-for="p in r.staffPools" :key="p.id">{{ p.name }}</div>
                     <span v-if="r.noStaffPool" class="muted">{{ labels.noStaffPool }}</span>
                   </div>
                 </td>
-                <td role="cell"><span class="authors-cell-label" aria-hidden="true">{{ labels.columns.role }}</span><span>{{ r.roleLabel }}</span></td>
+                <td role="cell"><span>{{ r.roleLabel }}</span></td>
                 <td role="cell">
-                  <span class="authors-cell-label" aria-hidden="true">{{ labels.columns.status }}</span>
                   <span class="tag" :class="r.surface === 'success' ? 'neutral' : (r.surface === 'error' ? 'error' : 'wait')">{{ r.statusLabel }}</span>
                 </td>
               </tr>
@@ -410,11 +388,11 @@ export const AUTHORS_TEMPLATE = `
         </div>
       </template>
     </section>
-    <div class="stats" data-testid="author-stats">
-      <div class="stat"><span>{{ labels.statAuthors }}</span><strong>{{ controller.stats().authors }}</strong><small>{{ labels.statAuthorsNote }}</small></div>
-      <div class="stat"><span>{{ labels.statPools }}</span><strong>{{ controller.stats().pools }}</strong><small>{{ labels.statPoolsNote }}</small></div>
-      <div class="stat"><span>{{ labels.statNoStaff }}</span><strong>{{ controller.stats().noStaffPool }}</strong><small>{{ labels.statNoStaffNote }}</small></div>
-      <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ controller.stats().disabled }}</strong><small>{{ labels.statDisabledNote }}</small></div>
+    <div class="stats cadm-account-summary" data-testid="author-stats">
+      <div class="stat"><span>{{ labels.statAuthors }}</span><strong>{{ controller.stats().authors }}</strong></div>
+      <div class="stat"><span>{{ labels.statPools }}</span><strong>{{ controller.stats().pools }}</strong></div>
+      <div class="stat"><span>{{ labels.statNoStaff }}</span><strong>{{ controller.stats().noStaffPool }}</strong></div>
+      <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ controller.stats().disabled }}</strong></div>
     </div>
     <div v-if="state.poolCards.length" class="grid three" style="margin-top: 20px" data-testid="author-pool-cards">
       <section v-for="p in state.poolCards" :key="p.id" class="panel" :aria-label="p.name">
@@ -447,16 +425,11 @@ export const AUTHORS_TEMPLATE = `
     </div>
     <p v-if="state.assignMessage" data-testid="author-pool-assign-message" :role="state.assignFailed ? 'alert' : 'status'" aria-live="polite" :class="state.assignFailed ? 'note burgundy' : 'hint'">{{ state.assignMessage }}</p>
     <p v-if="state.linkMessage" data-testid="author-pool-link-message" :role="state.linkFailed ? 'alert' : 'status'" aria-live="polite" :class="state.linkFailed ? 'note burgundy' : 'hint'">{{ state.linkMessage }}</p>
-    <details class="panel" style="margin-top: 20px" aria-labelledby="authors-pools">
-      <summary id="authors-pools" style="cursor: pointer; font-weight: 700">{{ labels.pools }}</summary>
-      <p class="hint" style="margin-top: 12px">{{ labels.poolsHelp }}</p>
+    <details class="mt-4" aria-labelledby="authors-pools">
+      <summary id="authors-pools">Weitere Einstellungen</summary>
+      <p class="hint">{{ labels.ruleMultiPool }}</p>
       <component :is="poolsComponent" :key="state.epoch"></component>
     </details>
-    <div class="note" aria-labelledby="authors-rules" role="group">
-      <strong id="authors-rules">{{ labels.rules }}</strong>
-      <p class="hint">{{ labels.ruleMultiPool }}</p>
-      <p class="hint">{{ labels.ruleNoPerson }}</p>
-    </div>
   </template>
 </section>`;
 
@@ -471,7 +444,7 @@ export const AuthorsView = {
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
         const controller = createAuthorsController({ client: props.client, reactive: (o) => Vue.reactive(o) });
-        const poolsComponent = Vue.markRaw(createPoolsComponent(Vue, props.client));
+        const poolsComponent = Vue.markRaw(createPoolsComponent(Vue, props.client, { accountName: controller.accountName }));
         const surfaceStyle = (kind) => style(kind);
         function openPoolCard({ currentTarget }) {
             const heading = currentTarget.ownerDocument.getElementById(currentTarget.getAttribute('aria-controls'));

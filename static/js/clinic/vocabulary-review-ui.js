@@ -42,7 +42,7 @@ const LABELS = Object.freeze({
     'clinic.vocabularyReview.undo': 'Rückgängig',
     'clinic.vocabularyReview.retry': 'Erneut versuchen',
     'clinic.vocabularyReview.reload': 'Neu laden',
-    'clinic.vocabularyReview.history': 'Verlauf der Prüfungen',
+    'clinic.vocabularyReview.history': 'Bisherige Entscheidungen',
     'clinic.vocabularyReview.loading': 'Vorschläge werden geladen …',
     'clinic.vocabularyReview.unknown': 'Unbekannter Status',
     'clinic.vocabularyReview.action.user': 'Für mich übernommen',
@@ -52,7 +52,7 @@ const LABELS = Object.freeze({
     'clinic.vocabularyReview.action.defer': 'Zurückgestellt',
     'clinic.vocabularyReview.action.undo': 'Rückgängig gemacht',
     'clinic.vocabularyReview.empty': 'Keine Vorschläge zu prüfen.',
-    'clinic.vocabularyReview.stale': 'Der Stand ist veraltet. Bitte neu laden.',
+    'clinic.vocabularyReview.stale': 'Ein Vorschlag hat sich geändert. Laden Sie die Liste neu.',
     'clinic.vocabularyReview.poolDenied': 'Keine Berechtigung, für den Pool zu übernehmen.',
     'clinic.vocabularyReview.status.PENDING': 'Ausstehend',
     'clinic.vocabularyReview.status.DEFERRED': 'Zurückgestellt',
@@ -377,9 +377,8 @@ export function useVocabularyReview(deps) {
 
 export const REVIEW_TEMPLATE = `
 <section class="v8-page stack" :aria-busy="view.loading || view.busy" role="region" :aria-label="view.title" @keydown="onKey">
-  <h2 >{{ view.title }}</h2>
   <div v-if="reviewPools.length" class="field">
-    <label for="voc-review-scope">Prüfbereich</label>
+    <label for="voc-review-scope">Liste</label>
     <select id="voc-review-scope" class="select" style="appearance:auto" :value="selectedPool" :disabled="view.loading || view.busy"
       @change="selectReviewPool($event.target.value)">
       <option value="">Persönlich</option>
@@ -389,7 +388,7 @@ export const REVIEW_TEMPLATE = `
     </select>
   </div>
   <div v-else-if="reviewPoolsFailed" class="note" role="status">
-    Prüfbare Autorenpools konnten nicht geladen werden.
+    Autorenpools konnten nicht geladen werden.
     <button type="button" class="small" @click="loadReviewPools">Autorenpools erneut laden</button>
   </div>
   <p v-if="view.loading" role="status">{{ view.labels.loading }}</p>
@@ -400,12 +399,12 @@ export const REVIEW_TEMPLATE = `
   <p v-else-if="view.empty" class="empty" role="status">{{ view.empty }}</p>
   <button class="small" type="button" v-if="view.stale" @click="controller.load()">{{ view.labels.reload }}</button>
   <ul v-if="view.items.length" class="stack" role="list" :aria-label="view.title">
-    <li v-for="i in view.items" :key="i.id" :data-id="i.id" tabindex="0" class="panel stack">
+    <li v-for="i in view.items" :key="i.id" :data-id="i.id" tabindex="0" class="stack border-b border-ui-border pb-3">
       <div class="actions">
         <strong>{{ i.writtenForm }}</strong> <span v-if="i.spokenForm">({{ i.spokenForm }})</span>
-        <span v-if="i.operation === 'DELETE'" class="tag">Unterdrückung</span>
-        <span v-else-if="i.operation === 'ADD'" class="tag">Aufnahme</span>
-        <span class="tag" :style="surfaceStyle(i.surface)">{{ i.statusLabel }}</span>
+        <span v-if="i.operation === 'DELETE'" class="muted">Zum Entfernen vorgeschlagen</span>
+        <span v-else-if="i.operation === 'ADD'" class="muted">Neuer Eintrag</span>
+        <span class="muted">{{ i.statusLabel }}</span>
       </div>
       <p v-if="i.notice" role="status">{{ i.notice }}</p>
       <div class="actions">
@@ -417,9 +416,9 @@ export const REVIEW_TEMPLATE = `
       </div>
     </li>
   </ul>
-  <h3>{{ view.labels.history }}</h3>
+  <h3 v-if="view.history.length">{{ view.labels.history }}</h3>
   <ol class="timeline" role="log" :aria-label="view.labels.history">
-    <li v-for="(h, n) in view.history" :key="n" class="break-words">{{ h.writtenForm }} · {{ h.actionLabel }} · {{ h.statusLabel }}</li>
+    <li v-for="(h, n) in view.history" :key="n" class="break-words">{{ h.writtenForm }} · {{ h.actionLabel }}<span v-if="h.statusLabel !== h.actionLabel"> · {{ h.statusLabel }}</span></li>
   </ol>
 </section>`;
 
@@ -436,6 +435,7 @@ export const SessionVocabularyReview = {
         userId: { type: [Number, String], required: true },
         vue: { type: Object, default: null },
         skipEmpty: Boolean,
+        active: { type: Boolean, default: true },
     },
     emits: ['close'],
     setup(props, { emit }) {
@@ -455,6 +455,20 @@ export const SessionVocabularyReview = {
         const retryingWrite = vue.computed(() => Boolean(view.value.error?.retryable && view.value.error.itemId));
         const firstOpen = vue.computed(() => view.value.items.find((item) => !results.value.has(item.id))?.id);
 
+        let readyToShow = false;
+        let suspendedCloses = 0;
+        function syncDialog(active) {
+            const modal = dialog.value;
+            if (!modal) return;
+            if (active === false && modal.open) {
+                suspendedCloses += 1;
+                modal.close();
+            } else if (active !== false && readyToShow && !modal.open) {
+                modal.showModal();
+                title.value?.focus();
+            }
+        }
+        vue.watch?.(() => props.active, syncDialog, { flush: 'post' });
         vue.onMounted(async () => {
             const loading = controller.load();
             if (props.skipEmpty) {
@@ -465,14 +479,19 @@ export const SessionVocabularyReview = {
                     return true;
                 }
             }
-            dialog.value.showModal();
-            title.value?.focus();
+            readyToShow = true;
+            syncDialog(props.active);
             return loading;
         });
         vue.onBeforeUnmount(() => { mounted = false; unsubscribe(); });
 
         function dismiss() {
             if (!controller.state.busy && dialog.value?.open) dialog.value.close();
+        }
+
+        function onClose() {
+            if (suspendedCloses > 0) suspendedCloses -= 1;
+            else emit('close');
         }
 
         async function run(action, id) {
@@ -497,9 +516,8 @@ export const SessionVocabularyReview = {
         }
 
         return {
-            dialog, title, view, results, retryingWrite, firstOpen, dismiss, run, errorText,
+            dialog, title, view, results, retryingWrite, firstOpen, dismiss, onClose, run, errorText,
             changeLabel: (operation) => CHANGE_LABELS[operation?.toUpperCase()],
-            onClose: () => emit('close'),
         };
     },
     template: `

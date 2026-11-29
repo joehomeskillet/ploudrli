@@ -20,14 +20,13 @@ import zipfile
 from dataclasses import replace
 from typing import Any
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import policy, pool_policy, presets
 from src.clinic.app_wiring import active_author_pool, choose_author_pool
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.workflow import ClinicWorkflowDictation
 from src.database import db
@@ -374,8 +373,6 @@ blueprint = Blueprint("clinic_templates", __name__)
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("unauthenticated", 401)

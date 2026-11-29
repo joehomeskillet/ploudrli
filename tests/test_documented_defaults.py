@@ -10,7 +10,7 @@ service by tests/contract/test_whisperx_contract.py).
 
 Every path that sends audio to the service runs for real: the voice
 embedding check (startup, Check now, re-baseline), upload, reprocess, bulk
-reprocess, API v1 upload and transcribe and joining two uploads.
+reprocess, API v1 transcribe and joining two uploads.
 
 The matrix, and the outcome expected in each cell:
 
@@ -52,7 +52,7 @@ sys.path.insert(0, ROOT)
 from src.app import app, db
 from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import voice_embedding_check as vec
-from src.services.job_queue import TRANSCRIPTION_JOBS, job_queue
+from src.services.job_queue import SUMMARY_JOBS, TRANSCRIPTION_JOBS, job_queue
 from src.services.transcription import get_registry
 from tests.contract.fake_asr_server import FakeASRServer
 from tests.contract.whisperx_model_rules import ServiceModelRules
@@ -201,12 +201,12 @@ def _wav_bytes(seconds=4, freq=330):
 
 
 def _drain(recording_ids):
-    """Run the queued transcription-side jobs of these recordings, in order."""
+    """Run the transcription and follow-up jobs of these recordings, in order."""
     for _ in range(12):
         jobs = (ProcessingJob.query
                 .filter(ProcessingJob.recording_id.in_(recording_ids),
                         ProcessingJob.status == "queued",
-                        ProcessingJob.job_type.in_(TRANSCRIPTION_JOBS))
+                        ProcessingJob.job_type.in_(TRANSCRIPTION_JOBS + SUMMARY_JOBS))
                 .order_by(ProcessingJob.id).all())
         if not jobs:
             return
@@ -334,8 +334,7 @@ def test_every_recording_path(service, admin_default):
             _assert_requests(asr, "upload", works, admin_default)
             _assert_outcome(recording, "upload", works)
             if works:
-                embeddings = db.session.get(Recording, recording.id).speaker_embeddings or {}
-                assert "SPEAKER_00" in embeddings, "speaker embeddings were not stored"
+                assert db.session.get(Recording, recording.id).speaker_embeddings is None
 
             # Reprocess the transcription.
             asr.reset()
@@ -361,19 +360,6 @@ def test_every_recording_path(service, admin_default):
             _drain([recording.id])
             _assert_requests(asr, "API v1 transcribe", works, admin_default)
             _assert_outcome(recording, "API v1 transcribe", works)
-
-            # API v1 upload.
-            asr.reset()
-            r = client.post("/api/v1/recordings/upload",
-                            data={"file": (io.BytesIO(_wav_bytes()), "api.wav")},
-                            content_type="multipart/form-data")
-            assert r.status_code < 300, r.get_data(as_text=True)
-            body = r.get_json()
-            api_rec = db.session.get(Recording, body.get("id") or body.get("recording_id")
-                                     or (body.get("recording") or {}).get("id"))
-            _drain([api_rec.id])
-            _assert_requests(asr, "API v1 upload", works, admin_default)
-            _assert_outcome(api_rec, "API v1 upload", works)
 
             # Two files joined into one recording.
             asr.reset()
