@@ -279,6 +279,9 @@ def list_recordings(
                          .filter(ClinicArchiveEntry.dictation_id.in_(page_ids))) if page else {}
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
+    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
+    resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
+        flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     routed = {row.id: row for row in db.session.query(flow).filter(
         flow.id.in_(page_ids), flow.routing_target_json.is_not(None),
     )} if page else {}
@@ -289,9 +292,6 @@ def list_recordings(
             GroupMembership, GroupMembership.group_id == ClinicStaffPool.group_id,
         ).filter(ClinicStaffPool.id.in_(staff_ids)):
             members_by_pool[pool_id].add(uid)
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
-    resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
-        flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     items = []
     for (_, moment, dictation_id), source, dictation, entry, attention in page:
         recording = entry.recording
@@ -321,8 +321,6 @@ def list_recordings(
             "case_display": contexts.get(dictation_id),
             "own_title": (recording.title or None) if dictation.author_user_id == subject.user_id else None,
         })
-        if not dictation.is_report:
-            items[-1]["recording_type"] = dictation.recording_type
         if dictation_id in stored:
             items[-1]["original_stored"] = True
         shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],

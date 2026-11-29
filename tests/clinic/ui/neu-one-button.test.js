@@ -25,7 +25,7 @@ describe('Neue Aufnahme', () => {
         await controller.checkRouting();
         expect(fetchPreflight).toHaveBeenCalledWith('/api/config?recording_preflight=1', { cache: 'no-store' });
         expect(controller.model().routing).toBe('routingMissing');
-        expect(controller.model().message).toBe('Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.');
+        expect(controller.model().message).toBe('Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.');
         expect(controller.text[controller.model().routing]).toBe(controller.model().message);
         expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
         expect((await controller.start()).ok).toBe(false);
@@ -61,7 +61,7 @@ describe('Neue Aufnahme', () => {
         expect(controller.model().phase).toBe('submitted');
         expect(recorder.uploadRecordedAudio.mock.calls).toEqual([[{
             title: 'Diktat 27.11.2026 09:03',
-            recording_type: 'bericht',
+            recordingType: 'bericht',
             useSpeechRecognition: true,
             clientUploadId: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i),
         }]]);

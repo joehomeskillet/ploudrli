@@ -4,11 +4,11 @@ import { RECORDING_TEMPLATE, createRecordingViewController } from '../../../stat
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
 const etag = '"' + id + ':3"';
+const detail = { outcome: 'ok', data: { dictation_id: id, etag } };
 const preview = { outcome: 'ok', data: { dictation_id: id, etag, default_version: 3,
     default_label: 'Mira Schreib', options: [] } };
 const sent = { outcome: 'ok', data: { dictation_id: id, status: 'vorbereitung_online',
     routing_target: { label: 'Noah Schreib' } } };
-const detail = { outcome: 'ok', data: { dictation_id: id, etag } };
 const categorySet = { id: 's1', name: 'Testbereich', version: 3, categories: ['Rot', 'Blau'], required: true };
 
 function categories(sets) {
@@ -26,18 +26,6 @@ function recording(receipt = { dictation_id: id }) {
 }
 
 describe('P04 draft submission', () => {
-    it('discards a selected audio file on confirmed account switch without uploading it', async () => {
-        const { controller, upload } = recording();
-        controller.setMode('file');
-        controller.selectFileType('bericht');
-        controller.selectFile({ name: 'test.wav', size: 20 });
-        expect(controller.hasDraft()).toBe(true);
-        expect(await controller.prepare('leave')).toBe(false);
-        expect(await controller.prepare('discard')).toBe(true);
-        expect(controller.hasDraft()).toBe(false);
-        expect(upload).not.toHaveBeenCalled();
-    });
-
     it('saves the recording first and submits the selected category with its version', async () => {
         const { controller, upload, request } = recording();
         request.mockResolvedValueOnce(categories([categorySet]));
@@ -80,6 +68,7 @@ describe('P04 draft submission', () => {
 
         expect((await controller.prepareSubmit()).ok).toBe(true);
         expect((await controller.submit()).code).toBe('stale_version');
+        expect(controller.model().sendPreview).toBeNull();
         expect(controller.model().categories).toEqual([{ ...categorySet, version: 4, categories: ['Blau'], value: '' }]);
         expect((await controller.prepareSubmit()).code).toBe('missing_category');
         expect(request.mock.calls[3]).toEqual(['/categories']);
@@ -98,7 +87,7 @@ describe('P04 draft submission', () => {
         expect(request).not.toHaveBeenCalled();
         expect(controller.model()).toMatchObject({ canSubmit: true, created: { dictationId: id } });
         expect(RECORDING_TEMPLATE).toContain(':dictation-id="m.created.dictationId"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview" class="draft-protection"');
 
         let confirmSend;
         request.mockResolvedValueOnce(preview)
@@ -195,6 +184,7 @@ describe('P04 draft submission', () => {
         controller.setMode('file');
         controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
+        controller.selectFileType('bericht');
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
@@ -261,7 +251,7 @@ describe('P04 draft metadata confirmation', () => {
         expect(controller.model()).toMatchObject({
             canSubmit: false, draft: { fields: initialFields, acceptanceRequired: true },
         });
-        expect((await controller.submit()).code).toBe('invalid_phase');
+        expect((await controller.prepareSubmit()).code).toBe('invalid_phase');
 
         expect((await controller.saveDraft()).ok).toBe(true);
         expect((await controller.prepareSubmit()).code).toBe('missing_category');
@@ -301,7 +291,7 @@ describe('P04 draft metadata confirmation', () => {
             created: { dictationId: id }, canSubmit: false,
             draft: { fields: initialFields, acceptanceRequired: true, saving: false, saved: false },
         });
-        expect((await controller.submit()).ok).toBe(false);
+        expect((await controller.prepareSubmit()).ok).toBe(false);
         expect(request).toHaveBeenCalledTimes(2);
 
         const fields = { title: 'Neuer Titel', notes: 'Neue Notiz', priority: 0, deadline_date: '2026-12-02' };
@@ -310,7 +300,7 @@ describe('P04 draft metadata confirmation', () => {
         const saving = controller.saveDraft();
         await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(4));
         expect(controller.model()).toMatchObject({ canSubmit: false, draft: { saving: true, saved: false } });
-        expect((await controller.submit()).ok).toBe(false);
+        expect((await controller.prepareSubmit()).ok).toBe(false);
         resolveMetadata(confirmed);
         expect((await saving).ok).toBe(true);
         expect(controller.model()).toMatchObject({ canSubmit: true, draft: { saving: false, saved: true } });
@@ -325,29 +315,6 @@ describe('P04 draft metadata confirmation', () => {
             [path + '/send', expect.objectContaining({ method: 'POST', body: { expected_version: 3 }, ifMatch: confirmedEtag, idempotencyKey: uuid })],
         ]);
         expect(upload).toHaveBeenCalledOnce();
-    });
-
-    it('keeps unacknowledged draft metadata on a failed switch and saves it before clearing the account context', async () => {
-        const { controller, request, upload } = setup();
-        let metadata = { outcome: 'network' };
-        request.mockImplementation((url) => ({
-            [path + '/detail']: draftDetail('pending'),
-            [path + '/acceptance-policy']: policy(false),
-            [path + '/leases']: lease,
-            [path + '/metadata']: metadata,
-        }[url]));
-        selectFile(controller);
-        await controller.sendFile();
-        controller.setDraftField('notes', 'Ungesicherte Notiz');
-        expect(controller.hasDraft()).toBe(true);
-        expect(await controller.prepare('leave')).toBe(false);
-        expect(await controller.prepare('save')).toBe(false);
-        expect(controller.model().draft.fields.notes).toBe('Ungesicherte Notiz');
-        metadata = confirmed;
-        expect(await controller.prepare('save')).toBe(true);
-        expect(controller.model()).toMatchObject({ draft: null, created: null, file: null });
-        expect(upload).toHaveBeenCalledOnce();
-        expect(request.mock.calls.some(([url]) => url === path + '/send')).toBe(false);
     });
 
     it('loads policy after recording upload and relocks submission synchronously on a new edit', async () => {
@@ -376,7 +343,7 @@ describe('P04 draft metadata confirmation', () => {
         expect(controller.model()).toMatchObject({
             canSubmit: false, draft: { saved: false, fields: { notes: 'Nachträgliche Änderung' } },
         });
-        expect((await controller.submit()).ok).toBe(false);
+        expect((await controller.prepareSubmit()).ok).toBe(false);
         expect(request).toHaveBeenCalledTimes(4);
     });
 

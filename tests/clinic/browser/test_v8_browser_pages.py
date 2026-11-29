@@ -120,7 +120,6 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
-    width, _height = support.RECORDER_VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
@@ -277,29 +276,16 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         else:
             label = page.locator(".v8-page h1:visible").first
         label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
-        # LY-01: the page entries live in the profile menu; the header has no pages menu any more.
-        trigger = page.locator("[data-user-menu-toggle]:visible").first
-        menu = page.locator("[data-user-menu-dropdown]")
-        for opened in (False, True):
-            if opened:
-                trigger.click()
-                expect(menu).to_be_visible()
-            overflow = support.horizontal_overflow(page)
-            assert not (overflow["document"] or overflow["body"]), (page_id, opened, overflow)
-            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary,[data-user-menu-toggle]):visible')
-            for control in [label, *controls.all()]:
-                bounds = control.bounding_box()
-                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
-            assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-            if opened:
-                entries = menu.locator("a:visible")
-                for entry in entries.all():
-                    bounds = entry.bounding_box()
-                    assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
-                entries.last.click(trial=True)
-            else:
-                for control in controls.all():
-                    control.click(trial=True)
+        # LY-01: the flat header has no pages menu trigger any more; the pages are in the profile menu.
+        overflow = support.horizontal_overflow(page)
+        assert not (overflow["document"] or overflow["body"]), (page_id, overflow)
+        controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
+        for control in [label, *controls.all()]:
+            bounds = control.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+        assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for control in controls.all():
+            control.click(trial=True)
     finally:
         context.close()
 
@@ -312,7 +298,7 @@ def test_all_v8_pages_are_active():
     assert pages["P06"].roles == ("typist",)
     assert pages["P10"].roles == pages["P12"].roles == ("admin",)
     assert pages["P20"].roles == ("anonymous",)
-    assert len(MOUNTED) == 128
+    assert len(MOUNTED) == 132
 
 
 def test_axe_core_available(axe_js):

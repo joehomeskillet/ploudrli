@@ -110,6 +110,7 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
             GroupMembership(group_id=group.id, user_id=typist, role='member'),
             pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
             pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=author),
+            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
         ])
 
         def draft(title: str) -> str:
@@ -123,6 +124,7 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
         empty, populated = draft('Leeres Live-Diktat'), draft('Live-Diktat zur Übergabe')
         db.session.commit()
+        pools.add_author_member(pool.id, author, actor_id=admin)
         pools.allow(typist, 'pool', actor_id=admin, pool_id=pool.id, actions=('play',))
 
     server = make_server('127.0.0.1', 0, app, threaded=True)

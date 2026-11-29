@@ -90,7 +90,7 @@ describe('v8-141 server-scoped worklist', () => {
             apiClient: { request }, role: 'typist', userId: 1, initialCursor: 'cursor',
         });
         await worklist.pollChanges();
-        expect(request).toHaveBeenCalledWith('/worklist/rows');
+        expect(request).toHaveBeenCalledWith('/worklist/rows', { timeoutMs: 15000 });
         expect(worklist.rows.value).toEqual([ownAssignedElsewhere]);
     });
 

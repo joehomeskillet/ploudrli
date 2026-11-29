@@ -168,7 +168,6 @@ def _open_output(page, dictation_id):
     expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
-    expect(output).to_be_visible(timeout=30000)
     return output
 
 

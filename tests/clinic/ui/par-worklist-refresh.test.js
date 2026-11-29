@@ -13,6 +13,7 @@ afterEach(() => vi.useRealTimers());
 it('polls and refreshes the same filtered page, preserving the selection by dictation ID', async () => {
     vi.useFakeTimers();
     const scopedPath = '/worklist/rows?page=2&page_size=20&filter_id=f1&search=Befund';
+    const rowsOptions = { timeoutMs: 15000 };
     let snapshot = ok({ items: [row('selected'), row('other')], total: 22 });
     const client = { switchContext() {}, request: vi.fn(async (path) => path === scopedPath ? snapshot : ok({ items: [] })) };
     const list = createWorklistViewController({ client, currentUser: user, intervalMs: 1000, storage: null });
@@ -26,7 +27,7 @@ it('polls and refreshes the same filtered page, preserving the selection by dict
 
         snapshot = ok({ items: [row('other'), row('selected', 2), row('new')], total: 23 });
         await vi.advanceTimersByTimeAsync(1000);
-        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath]]);
+        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath, rowsOptions]]);
         expect(list.view).toMatchObject({ page: 2, filterId: 'f1', search: 'Befund', total: 23 });
         expect(list.selectedRow.value).toMatchObject(row('selected', 2));
         expect(list.worklist.selectedIndex.value).toBe(1);
@@ -37,7 +38,7 @@ it('polls and refreshes the same filtered page, preserving the selection by dict
         await list.onRefreshKey(event);
         await list.onRefreshKey(key(true));
         expect(event.preventDefault).toHaveBeenCalledOnce();
-        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath], [scopedPath]]);
+        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath, rowsOptions], [scopedPath, rowsOptions]]);
         expect(list.view).toMatchObject({ page: 2, filterId: 'f1', search: 'Befund', total: 22 });
         expect(list.selectedRow.value).toMatchObject(row('selected', 3));
         expect(list.checkedCount()).toBe(1);
@@ -77,13 +78,13 @@ it('delegates editor F5 to the finish dialog and writes only after explicit conf
     const client = { switchContext() {}, request: vi.fn(async (path) => path.endsWith('/leases')
         ? ok({ held: true, lease_id: 'lease', generation: 1 })
         : ok({ transcript_revision_id: 'transcript' })) };
-    const view = CorrectionBody.setup({ vue, client, currentUser: user, dictationId: 'case', active: true });
+    const view = CorrectionBody.setup({ vue, client, currentUser: user, dictationId: 'case' });
     try {
         const workflow = view.finishWorkflow;
         workflow.load({ dictationId: 'case', etag: '"case:2"', revision: 2, allowedActions: ['release'],
             binding: { release: { original_version_id: 'audio', transcript_revision_id: 'transcript',
                 context_revision_id: 'context', text_sha256: 'hash' } } });
-        const finish = FinishOptions.setup({ vue, client, workflow, active: true }, { expose: (api) => { view.finishOptions.value = api; } });
+        const finish = FinishOptions.setup({ vue, client, workflow }, { expose: (api) => { view.finishOptions.value = api; } });
         finish.dialog.value = { showModal: vi.fn() };
 
         const event = key();

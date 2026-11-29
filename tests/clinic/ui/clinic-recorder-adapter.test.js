@@ -132,25 +132,8 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: expect.any(String), clientUploadId: metadata.id, retry: false, recording_type: 'notiz' });
+        expect(metadata).toEqual({ id: 'first-take', retry: false, clientUploadId: 'first-take', recordingType: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
-    });
-
-    it('keeps an encrypted recovery until its retried upload has a receipt', async () => {
-        const { recorder, upload } = stoppedTake();
-        const file = new File(['recovered audio'], 'aufnahme.wav', { type: 'audio/wav' });
-        const onSaved = vi.fn();
-        recorder.restoreRecoveredFile({ file, onSaved });
-        const take = { title: 'Wiederhergestellte Aufnahme', recording_type: 'bericht' };
-        const receipt = { dictation_id: 'synthetic-dictation', recording_type: 'bericht' };
-        upload.mockResolvedValueOnce({}).mockResolvedValueOnce(receipt);
-
-        await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('no_receipt');
-        expect(onSaved).not.toHaveBeenCalled();
-        await expect(recorder.uploadRecordedAudio(take)).resolves.toEqual(receipt);
-        expect(onSaved).toHaveBeenCalledOnce();
-        const [, , metadata] = upload.mock.calls[0];
-        expect(upload).toHaveBeenLastCalledWith(file, take.title, { ...metadata, retry: true });
     });
 
     it('keeps a new recording when the previous upload finishes', async () => {

@@ -5,9 +5,7 @@ from pathlib import Path
 from playwright.sync_api import expect
 import pytest
 
-from v8_browser_support import (
-    ROLES, SERVER, _expand_admin_nav, capture_recorder_only, login, serve_app, theme_context_options, theme_init_script,
-)
+from v8_browser_support import ROLES, SERVER, _expand_admin_nav, login, serve_app, theme_context_options, theme_init_script
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / ".wp" / "artifacts"
 DEFAULT_URL = "/api/clinic/v1/preferences/recipient-default"
@@ -50,10 +48,8 @@ def visual_app(tmp_path_factory, browser):
 
 def open_grants(page, base, user="Alpha"):
     page.goto(base + "/admin")
-    nav = page.get_by_test_id("clinic-v8-nav")
-    expect(nav).to_be_attached()
     _expand_admin_nav(page)
-    nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    page.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     view = users.get_by_role("region", name="Fachrechte", exact=True)
@@ -148,33 +144,25 @@ def test_recipient_choice_visuals(browser, visual_app, theme, width, height):
         context.add_init_script(theme_init_script(theme))
         try:
             page = context.new_page()
-            desktop_width, desktop_height = width, height
-            if width == 390:
-                page.goto(base + ("/admin" if role == "admin" else "/#/einstellungen"))
-                expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
-                expect(page.get_by_test_id("clinic-users-view" if role == "admin" else "clinic-preferences")).to_be_hidden()
-                capture_recorder_only(page, f"p119-{role}-hint-{width}x{height}-{theme}")
-                desktop_width, desktop_height = 1366, 768
-                page.set_viewport_size({"width": desktop_width, "height": desktop_height})
             if role == "admin":
                 panel, _ = open_grants(page, base)
                 expect(panel.get_by_label("Empfängerwahl beim Versand")).to_have_value("open")
                 expect(panel.get_by_text("Keine Einträge", exact=True)).to_have_count(0)
                 save = panel.get_by_role("button", name="Empfängerwahl übernehmen")
                 assert save.bounding_box()["height"] >= 48
-                capture(page, panel, role, "rows", theme, desktop_width, desktop_height)
+                capture(page, panel, role, "rows", theme, width, height)
                 panel.get_by_label("Benutzer", exact=True).select_option(label="lead-v860")
                 expect(panel.get_by_text("Keine Einträge", exact=True)).to_be_visible()
-                capture(page, panel, role, "empty", theme, desktop_width, desktop_height)
+                capture(page, panel, role, "empty", theme, width, height)
             elif role == "author":
                 panel = open_settings(page, base)
                 expect(panel.get_by_test_id("clinic-preferences-recipient-limit")).to_contain_text("Personen und Schreibteams")
                 expect(panel.get_by_test_id("clinic-preferences-target").locator("option:checked")).to_have_text("Schreibdienst Bern")
-                capture(page, panel, role, "rows", theme, desktop_width, desktop_height)
+                capture(page, panel, role, "rows", theme, width, height)
             else:
                 panel = open_settings(page, base)
                 expect(panel.get_by_test_id("clinic-preferences-saved-default")).to_have_text("Noch kein Standardempfänger gespeichert.")
-                capture(page, panel, "author", "empty", theme, desktop_width, desktop_height)
+                capture(page, panel, "author", "empty", theme, width, height)
         finally:
             context.close()
 

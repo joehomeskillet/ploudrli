@@ -565,45 +565,6 @@ def create_blueprint(
 
         return command(dictation_id, 'release', workflow_finalize.PERMISSION, body, apply, created=201)
 
-    def take_destination(target, staff_pools):
-        if target.mode == 'self_correction':
-            return {'direct_destination': 'Eigene Korrektur'}
-        if target.mode == 'person':
-            recipient = db.session.get(User, target.recipient_user_ids[0])
-            return {'direct_destination': f'Schreibdienst ({recipient.username})' if recipient else 'Schreibdienst'}
-        if target.mode == 'staff_pool':
-            staff_pools = [pool for pool in staff_pools if pool.id in target.target_ids]
-        return {'staff_service_names': pools.staff_service_names(staff_pools)}
-
-    @bp.get('/api/clinic/v1/recording-takes/preflight')
-    def recording_take_preflight():
-        author_id = current_user.id
-        pool_id = web_ingest.author_pool_for(author_id)
-        if not pool_id:
-            return jsonify(routable=False)
-        try:
-            target = rd.submit(author_id, pool_id, actor_id=author_id)
-        except rd.RecipientDefaultError:
-            target = None
-        staff_pools = []
-        if target is None or target.mode != 'self_correction':
-            staff_pools = pools.routable_staff_pools(pool_id)
-            if not staff_pools:
-                return jsonify(routable=False)
-            if target is None:
-                return jsonify(routable=True)
-        destination = take_destination(target, staff_pools)
-        if target.recipient_user_ids:
-            destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
-        return jsonify(routable=True, **destination)
-
-    @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
-    def recording_take(take_id: UUID):
-        original = web_ingest.find_take(current_user.id, str(take_id))
-        if original is None:
-            abort(404)
-        return jsonify(web_ingest.take_receipt(original, str(take_id)))
-
     @bp.get(f'{PATH}/send-preview')
     def send_preview(dictation_id: UUID):
         actor = current_user.id
@@ -671,12 +632,52 @@ def create_blueprint(
         return jsonify(dictation_id=row.id, etag=_etag(row), default_version=version,
                        default_label=default_target, default_audience=default_audience, options=options)
 
+    def take_destination(target, staff_pools):
+        if target.mode == 'self_correction':
+            return {'direct_destination': 'Eigene Korrektur'}
+        if target.mode == 'person':
+            recipient = db.session.get(User, target.recipient_user_ids[0])
+            return {'direct_destination': f'Schreibdienst ({recipient.username})' if recipient else 'Schreibdienst'}
+        if target.mode == 'staff_pool':
+            staff_pools = [pool for pool in staff_pools if pool.id in target.target_ids]
+        return {'staff_service_names': pools.staff_service_names(staff_pools)}
+
+    @bp.get('/api/clinic/v1/recording-takes/preflight')
+    def recording_take_preflight():
+        author_id = current_user.id
+        pool_id = web_ingest.author_pool_for(author_id)
+        if not pool_id:
+            return jsonify(routable=False)
+        try:
+            target = rd.submit(author_id, pool_id, actor_id=author_id)
+        except rd.RecipientDefaultError:
+            target = None
+        self_correction = target is not None and target.mode == 'self_correction'
+        staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
+        if not (self_correction or staff_pools):
+            return jsonify(routable=False)
+        if target is None:
+            return jsonify(routable=True)
+        destination = take_destination(target, staff_pools)
+        if target.recipient_user_ids:
+            destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
+        return jsonify(routable=True, **destination)
+
+    @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
+    def recording_take(take_id: UUID):
+        original = web_ingest.find_take(current_user.id, str(take_id))
+        if original is None:
+            abort(404)
+        return jsonify(web_ingest.take_receipt(original, str(take_id)))
+
     @bp.post(f'{PATH}/send')
     def send(dictation_id: UUID):
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {'categories', 'take_id', 'override', 'expected_version', 'live_revision'}:
+        if (not isinstance(body, dict) or body.keys() - {
+            'categories', 'override', 'expected_version', 'live_revision', 'take_id',
+        } or {'take_id', 'live_revision'} <= body.keys()):
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')
@@ -764,14 +765,16 @@ def create_blueprint(
                                   actor_user_id=current_user.id, force=True,
                                   details={'fields': fields}) is None:
                 raise workflow.WorkflowError('audit_unavailable')
-            names = (take_destination(target, staff_pools) if 'take_id' in body
-                     else {'staff_service_names': pools.staff_service_names(staff_pools)})
             result = {'dictation_id': row.id, 'status': settled.status,
-                      'version': row.version_counter, 'etag': _etag(row), **names}
+                      'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
                 result['routing_target'] = workflow.routing_public(item, named=True)
                 # Access confirmed at submission. A replay returns the same facts; the detail view rechecks.
                 result['audience'] = recipient_audience(row, item)
+            if 'take_id' in body:
+                result.update(take_destination(target, staff_pools))
+            else:
+                result['staff_service_names'] = pools.staff_service_names(staff_pools)
             return result
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)
