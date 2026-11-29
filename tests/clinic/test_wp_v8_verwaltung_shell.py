@@ -68,7 +68,7 @@ def _wait_page(page, view):
 
 
 def _open_from_menu(page, view):
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.locator(f"a[data-clinic-admin-link={view}]").click()
 
 
@@ -159,7 +159,7 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     page, js_errors = _login(browser, base, ADMIN_EMAIL)  # no statistics grant: the real API answers 403
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-activity]').hidden", timeout=30000)
     assert page.locator("a[data-clinic-admin-link=clinic-admin-pools]").is_visible()
     page.goto(_canonical(base, PAGES["clinic-admin-activity"][0]))
@@ -179,7 +179,7 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
     page.route("**/admin/users*", lambda route: route.fulfill(status=403, content_type="application/json", body="{}"))
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     page.locator("a[data-clinic-admin-link=clinic-admin-pools]").wait_for(state="visible", timeout=30000)
     page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-users]').hidden", timeout=30000)
     assert page.locator("a[data-clinic-admin-link=clinic-admin-authors]").is_hidden()
@@ -202,7 +202,7 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
     assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
-    page.locator("[data-testid=clinic-pages-menu] summary").click()
+    page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator("a[data-clinic-admin-link]").count() == 0
     assert not js_errors, js_errors
 
@@ -271,7 +271,7 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
             expect(admin.locator(".pagehead .eyebrow")).to_have_count(0)
         for theme in ("light", "dark"):
             admin.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
-            for width, height in ((1440, 900), (1280, 720), (390, 844)):
+            for width, height in ((1440, 900), (1280, 720)):
                 admin.set_viewport_size({"width": width, "height": height})
                 assert admin.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 for control in panel.locator("select, button").all():
@@ -411,7 +411,7 @@ def test_canonical_pool_stylesheet_precedes_tailwind(live_server, browser):
     assert not errors, errors
 
 
-def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
+def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(_canonical(base, PAGES["clinic-admin-users"][0]))
@@ -447,7 +447,7 @@ def test_accounts_status_search_editor_and_mobile_card(live_server, browser):
     rights.get_by_label('Benutzer', exact=True).select_option(label='w226typist')
     expect(rights.locator('#grants-title')).to_be_visible()
     shell.get_by_role('button',name='Konten',exact=True).click()
-    page.set_viewport_size({'width':390,'height':844})
+    page.set_viewport_size({'width':820,'height':900})
     hint = card.locator('p.hint[role=status]')
     expect(hint).to_be_visible()
     box, area = hint.bounding_box(), card.bounding_box()
@@ -463,7 +463,7 @@ def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, brow
     shell = _wait_page(page, "clinic-admin-jobs")
     field = shell.get_by_test_id("state-filter")
     refresh = shell.get_by_test_id("reload")
-    for width, height in ((1440, 900), (390, 844)):
+    for width, height in ((1440, 900), (1280, 720)):
         page.set_viewport_size({"width": width, "height": height})
         style = field.evaluate("""el => {
             const s = getComputedStyle(el);

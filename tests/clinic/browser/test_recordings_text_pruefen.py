@@ -1,6 +1,7 @@
 """UX-31 with the real clinic list, editor, and a synthetic V8 database."""
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -42,7 +43,7 @@ def app_base(tmp_path_factory):
 
 
 def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], viewport={'width': 390, 'height': 844})
+    context = browser.new_context(storage_state=role_states['author'], viewport={'width': 1440, 'height': 900})
     try:
         page = context.new_page()
         support._show_recordings(page, app_base)
@@ -74,6 +75,7 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
         expect(page).to_have_url(app_base + '/#/diktat/details')
         expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
         assert page.evaluate('history.state.dictationId') == dictation
+        expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
     finally:
         context.close()
 
@@ -95,33 +97,93 @@ def test_view_only_user_has_no_correction_button(browser, app_base, role_states)
         context.close()
 
 
-@pytest.mark.parametrize('size', support.VIEWPORTS)
+@pytest.mark.parametrize('size', (*support.VIEWPORTS, '390x844'))
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, theme):
-    width, height = support.VIEWPORTS[size]
+    width, height = support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(
-        viewport={'width': width, 'height': height}, storage_state=role_states['author'],
-        **support.theme_context_options(theme),
+        **support.recorder_context_options(size), storage_state=role_states['author'],
+        service_workers='block', **support.theme_context_options(theme),
     )
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
-        support._show_recordings(page, app_base)
         records = page.get_by_test_id('clinic-recordings-view')
+        if width < 768:
+            for route, view in (('aufnahmen', 'Aufnahmen'), ('diktat/details', 'Details')):
+                support._open_shell_view(page, app_base, '#/' + route)
+                expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
+                expect(records).to_have_count(0)
+                assert page.get_by_role('link', name='Zur Aufnahme').bounding_box()['height'] >= 48
+                assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
+                assert not support.horizontal_overflow(page)['document']
+                _capture(page, f'{view.lower()}-{size}-{theme}-hint')
+            return
+
+        def mixed_states(route):
+            response = route.fetch()
+            payload = response.json()
+            for item in payload['items']:
+                if item.get('own_title') == 'Synthetisch':
+                    item.update(own_title='Langer synthetischer Aufnahmetitel zur Kontrolle der Zeilenumbrüche',
+                                case_display='F-42', workflow_status='future_status', processing_status='FAILED',
+                                text_created=False, original_stored=True,
+                                shared_with_staff_pools=[{'name': 'V860'}])
+                elif item.get('own_title') == 'Text wird geschrieben':
+                    item.update(staff_pools=[], processing_status='RUNNING')
+            route.fulfill(response=response, json=payload)
+
+        page.route('**/api/clinic/v1/recordings?**', mixed_states)
+        support._show_recordings(page, app_base)
         expect(records.get_by_test_id('open-link')).to_have_count(5)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
-        if width < 700:
-            records.get_by_test_id('filters-toggle').click()
+        long_row = records.get_by_test_id('open-link').filter(has_text='Langer synthetischer Aufnahmetitel')
+        title = long_row.get_by_test_id('own-title')
+        expect(title).to_have_count(1)
+        expect(long_row).to_have_accessible_name(re.compile(
+            '^Langer synthetischer Aufnahmetitel'))
+        expect(long_row).to_contain_text('Aufnahmenummer')
+        expect(long_row).to_contain_text('Fallnummer F-42')
+        expect(long_row).to_contain_text('Status unbekannt')
+        expect(long_row).not_to_contain_text('Fertiggestellt')
+        expect(long_row).not_to_contain_text(long_row.get_attribute('data-id'))
+        expect(long_row.get_by_test_id('recording-text-state')).to_have_text('Text konnte nicht erstellt werden')
+        expect(long_row.get_by_test_id('original-stored')).to_contain_text('Aufnahme gespeichert')
+        expect(long_row.get_by_test_id('recording-audience')).to_have_text('Sichtbar für: Sie und Schreibteam V860')
+        expect(long_row).to_have_accessible_description(re.compile(
+            'Fallnummer F-42.*Aufnahme gespeichert.*Sichtbar für: Sie und Schreibteam V860'))
+        no_team = records.get_by_test_id('open-link').filter(has_text='Text wird geschrieben')
+        expect(no_team.locator('[data-cell=pool]')).to_have_text('Kein Schreibteam zugeordnet')
+        expect(no_team.get_by_test_id('recording-audience')).to_have_count(0)
+        expect(no_team.get_by_test_id('original-stored')).to_have_count(0)
         action = records.get_by_role('button', name='Text prüfen', exact=True).first
         expect(action).to_be_visible()
-        action.evaluate("button => button.parentElement.scrollIntoView({ block: 'nearest' })")
+        action.scroll_into_view_if_needed()
         expect(action).to_be_in_viewport(ratio=1)
         expect(action).to_have_css('transition-duration', '0s')
+        for desktop_width in (768, 939, 940, 1199, 1200, 1799, 1800, width):
+            page.set_viewport_size({'width': desktop_width, 'height': height})
+            layout = long_row.evaluate('(row) => getComputedStyle(row).gridTemplateColumns.split(" ").length')
+            assert layout == (5 if desktop_width < 940 else 6), desktop_width
+            assert not support.horizontal_overflow(page)['document']
+        page.evaluate('window.scrollTo(0, 0)')
         _capture(page, f'aufnahmen-{size}-{theme}-rows')
+        long_row.scroll_into_view_if_needed()
+        _capture(page, f'aufnahmen-{size}-{theme}-status')
+
+        card = records.locator('.cl-reference-row').filter(has_text='Text wartet auf Prüfung')
+        card.get_by_role('button', name='Details öffnen', exact=True).click()
+        identifier = page.get_by_test_id('full-dictation-id')
+        expect(identifier).to_be_visible()
+        expect(page.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
+        expect(page.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
+        identifier.scroll_into_view_if_needed()
+        _capture(page, f'details-{size}-{theme}')
+        page.get_by_test_id('clinic-dictation-back').click()
+
         records.get_by_test_id('filter-status').select_option('abgenommen')
-        empty = records.get_by_test_id('empty-state')
-        expect(empty).to_be_visible()
-        empty.get_by_role('button').scroll_into_view_if_needed()
+        expect(records.get_by_test_id('empty-state')).to_be_visible()
+        expect(records.get_by_test_id('reset')).to_be_visible()
         _capture(page, f'aufnahmen-{size}-{theme}-empty')
     finally:
         context.close()
@@ -130,22 +192,7 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
 def _capture(page, stem):
     if not (directory := os.getenv('UX31_ARTIFACTS')):
         return
-    out = Path(directory)
+    out = Path(directory).resolve()
     out.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=out / f'{stem}.png', animations='disabled', caret='hide')
-    html = page.evaluate('''(project) => {
-        const root = document.documentElement.cloneNode(true);
-        for (const [selector, attribute] of [['link[href]', 'href'], ['img[src]', 'src']]) {
-            for (const element of root.querySelectorAll(selector)) {
-                const url = new URL(element.getAttribute(attribute), location.href);
-                if (url.origin === location.origin && url.pathname.startsWith('/static/')) {
-                    element.setAttribute(attribute, project + url.pathname);
-                } else if (url.protocol !== 'data:') {
-                    element.remove();
-                }
-            }
-        }
-        root.querySelectorAll('script, meta[name="csrf-token"], input[name="csrf_token"]').forEach((node) => node.remove());
-        return '<!doctype html>\\n' + root.outerHTML;
-    }''', os.path.relpath(support.ROOT, out.resolve()))
-    (out / f'{stem}.html').write_text(html, encoding='utf-8')
+    support.save_rendered_dom(page, out / f'{stem}.html')

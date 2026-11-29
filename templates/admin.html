@@ -4899,7 +4899,6 @@ Summarization Instructions:
         .clinic-asr-profiles-view th { font-weight: 600; color: var(--text-secondary); }
         .clinic-asr-profiles-view td[style] { border-radius: var(--radius-md, 8px); }
         .clinic-asr-profiles-view select:focus-visible, .clinic-asr-profiles-view input[type="number"]:focus-visible, .clinic-asr-profiles-view button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-        @media (max-width: 40rem) { .clinic-asr-profiles-view section { padding: var(--sp-3); } .clinic-asr-profiles-view select { max-width: none; } }
 
         /* Style the classless controls in the mounted author and directory components. */
         :is(.clinic-authors-view, .clinic-directory-host) {
@@ -4945,21 +4944,6 @@ Summarization Instructions:
         }
         :is(.clinic-authors-view, .clinic-directory-host) :is(button, input):focus-visible {
             outline: 2px solid var(--border-focus); outline-offset: 2px;
-        }
-        @media (max-width: 40rem) {
-            [data-testid="clinic-admin"] .tabs { flex-wrap: wrap; }
-            .clinic-authors-view table, .clinic-authors-view tbody { display: block; }
-            .clinic-authors-view thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-            .clinic-authors-view tbody tr {
-                display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
-                gap: var(--sp-2) var(--sp-3); padding: var(--sp-3); border-block-end: 1px solid var(--border-primary);
-            }
-            .clinic-authors-view tbody :is(th, td) { padding: 0; border: 0; }
-            .clinic-authors-view td:nth-child(5) { grid-area: 1 / 2; justify-self: end; }
-            .clinic-authors-view td::before { display: block; color: var(--text-muted); font-size: var(--fs-meta); }
-            .clinic-authors-view td:nth-child(2)::before { content: 'Autorenpools' / ''; }
-            .clinic-authors-view td:nth-child(4)::before { content: 'Diktierrolle' / ''; }
-            .clinic-authors-view td:nth-child(3)::before { content: 'Schreibkräfte-Pools' / ''; }
         }
     </style>
     <script type="module">
@@ -5488,5 +5472,6 @@ Summarization Instructions:
             }).observe(host, { attributes: true });
         }
     </script>{% endif %}
+    {% if clinic_mode %}{% include 'components/phone/desktop-only.html' %}{% endif %}
 </body>
 </html>

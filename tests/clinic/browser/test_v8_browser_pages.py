@@ -17,8 +17,9 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 MOUNTED = [(p, role, size, theme) for p in support.PAGES if p.mounted
-           for role in p.roles for size in support.VIEWPORTS for theme in support.THEMES]
-PROFILE_VIEWPORTS = {**support.VIEWPORTS, "320x700": (320, 700)}
+           for role in p.roles for size in (support.RECORDER_VIEWPORTS if p.page_id in ("P04", "P20") else support.VIEWPORTS)
+           for theme in support.THEMES]
+PROFILE_VIEWPORTS = support.VIEWPORTS
 
 
 @pytest.fixture(scope="module")
@@ -109,10 +110,6 @@ def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
             panel.scroll_into_view_if_needed()
             page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled")
             stem.with_suffix(".html").write_text(page.content(), encoding="utf-8")
-        if size == "390x844":
-            page.set_viewport_size({"width": 320, "height": height})
-            assert panel.locator(".table-wrap").evaluate_all(
-                "els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
 
 
 def _case_id(case) -> str:
@@ -123,11 +120,10 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
-    width, height = support.VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
-    context = browser.new_context(viewport={"width": width, "height": height}, storage_state=state,
-                                  has_touch=width <= 390, **support.theme_context_options(theme))
+    context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
+                                  **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
@@ -139,7 +135,10 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         page.on("response", lambda r: diagnostics.append(f"{r.status} {r.url}")
                 if r.status >= 400 and not r.url.endswith("/favicon.ico") else None)
 
-        page_entry.show(page, app_base)
+        if page_entry.page_id == "P04":
+            page_entry.show(page, app_base, recorder_only=size in support.MOBILE_VIEWPORTS)
+        else:
+            page_entry.show(page, app_base)
         page.wait_for_load_state("networkidle")
 
         # Theme: the page must carry the requested mode, not just the browser preference.
@@ -277,23 +276,16 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         else:
             label = page.locator(".v8-page h1:visible").first
         label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
-        menu = page.get_by_test_id("clinic-pages-menu")
-        trigger = menu.locator("summary")
-        for opened in (False, True):
-            if opened:
-                trigger.click()
-            overflow = support.horizontal_overflow(page)
-            assert not (overflow["document"] or overflow["body"]), (page_id, opened, overflow)
-            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
-            for control in [label, *controls.all()]:
-                bounds = control.bounding_box()
-                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
-            assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-            if opened:
-                menu.get_by_role("link").last.click(trial=True)
-            else:
-                for control in controls.all():
-                    control.click(trial=True)
+        # LY-01: the flat header has no pages menu trigger any more; the pages are in the profile menu.
+        overflow = support.horizontal_overflow(page)
+        assert not (overflow["document"] or overflow["body"]), (page_id, overflow)
+        controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
+        for control in [label, *controls.all()]:
+            bounds = control.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+        assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for control in controls.all():
+            control.click(trial=True)
     finally:
         context.close()
 
@@ -306,7 +298,7 @@ def test_all_v8_pages_are_active():
     assert pages["P06"].roles == ("typist",)
     assert pages["P10"].roles == pages["P12"].roles == ("admin",)
     assert pages["P20"].roles == ("anonymous",)
-    assert len(MOUNTED) == 240
+    assert len(MOUNTED) == 132
 
 
 def test_axe_core_available(axe_js):
@@ -539,31 +531,3 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         page.get_by_role("link", name="Wortschatz prüfen", exact=True).click()
         expect(page).to_have_url(app_base + "/admin#/wortschatz")
         expect(page.get_by_role("heading", name="Wortschatz", exact=True)).to_be_visible()
-
-
-def test_p15_mobile_navigation_keeps_central_preferences_and_statistics_controls(browser, tmp_path, monkeypatch):
-    monkeypatch.setenv("CLINIC_PROFILE", "staging")
-    with support.serve_app(tmp_path, support.SERVER) as base:
-        state = support.login(browser, base, support.ROLES["admin"])
-        with browser.new_context(viewport={"width": 390, "height": 844}, storage_state=state) as context:
-            page = context.new_page()
-            errors = []
-            page.on("pageerror", lambda exc: errors.append(str(exc)))
-            support.navigation.show_asr(page, base)
-            nav = page.get_by_test_id("clinic-v8-nav")
-            toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-
-            toggle.click()
-            nav.get_by_role("button", name="Vorgaben", exact=True).click()
-            central = page.get_by_test_id("clinic-central-preferences")
-            expect(central.get_by_label("Einstellung", exact=True)).to_be_visible()
-            expect(toggle).to_have_text("Bereich: Vorgaben")
-            expect(toggle).to_have_attribute("aria-expanded", "false")
-
-            toggle.click()
-            nav.get_by_role("button", name="Aktivität und Audit", exact=True).click()
-            collection = page.get_by_role("region", name="Statistik erfassen", exact=True)
-            expect(collection.get_by_label("Tage aufbewahren", exact=True).first).to_be_visible()
-            expect(toggle).to_have_text("Bereich: Aktivität und Audit")
-            expect(toggle).to_have_attribute("aria-expanded", "false")
-            assert not errors, errors
