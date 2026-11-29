@@ -173,7 +173,7 @@ describe('directory ui', () => {
         expect(DirectoryReview.template).toContain('role="region"');
         expect(DirectoryReview.template).toContain('aria-label');
         expect(DirectoryReview.template).toContain(LABELS.local);
-        expect(LABELS.unresolved).toContain('nicht verifiziert');
+        expect(LABELS.unresolved).toBe('Lokale Windows-Konten sind im Browser nicht verfügbar.');
         expect(typeof DirectoryReview.setup).toBe('function');
         expect(Object.keys(DirectoryReview.props)).toEqual(expect.arrayContaining(['client', 'currentUser', 'vue']));
         const app = { component: vi.fn() };

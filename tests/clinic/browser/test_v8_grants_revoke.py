@@ -10,7 +10,7 @@ def test_named_grant_and_revoke_change_next_protected_request(app_base, browser,
     try:
         page = admin.new_page()
         page.goto(app_base + "/admin")
-        page.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+        page.get_by_role("button", name="Benutzer", exact=True).click()
         expect(page).to_have_url(app_base + "/admin#/benutzer")
         users = page.get_by_test_id("clinic-users-view")
         users.get_by_role("button", name="Fachrechte", exact=True).click()
