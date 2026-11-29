@@ -209,6 +209,8 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Privat gespeichert – Sie müssen nichts tun")
+        expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
 

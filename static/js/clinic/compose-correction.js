@@ -2323,8 +2323,8 @@ export const CorrectionBody = {
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
-      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']" :style="FOCUS" style="min-height: 48px"
-              :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
+      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
+              :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"

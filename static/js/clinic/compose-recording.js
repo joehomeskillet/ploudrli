@@ -976,6 +976,8 @@ export function createRecordingViewController(options) {
 
     const canUseRecorder = () => !state.disposed && state.mode === 'record' && !reportBlocked() && allowed()
         && !(opts.draftMetadata && created());
+    // The mounted compose view requires an explicit template; direct controllers can start a report.
+    const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
     const enabled = (id) => machine.controls().some((control) => control.id === id && !control.disabled);
     const { pause, resume, play, skip, stopPlayback } = machine;
 
@@ -984,7 +986,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
-        if (enabled('start')) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
+        if (canStartReportFromHandmic()) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
         if (p === 'review' || p === 'failed') return { message: 'Aufnahme beendet.', led: 'off' };
         return { message: 'Handmikrofon inaktiv.', led: 'off' };
     }
@@ -994,7 +996,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         switch (command) {
             case 'record':
-                if ((!opts.oneButton || !opts.preflightOnMount) && !routing && enabled('start')) return start(REPORT);
+                if (canStartReportFromHandmic()) return start(REPORT);
                 if (!fromSlide && enabled('stop')) return stop();
                 return fromSlide && p === 'paused' ? resume() : undefined;
             case 'play':
@@ -1190,7 +1192,7 @@ export function createRecordingViewController(options) {
             canStart: canStart(),
             privateSaved: isPrivate() && Boolean(created()),
             canSubmit: canSubmit(),
-            retryingTake: retryingTake(),
+            retryingTake: retry,
             directSend: Boolean(saved && (!savingTakeAsDraft || usedLocalFile) && !draft && !separateSubmit() && !sendPreview),
             draft: draft && { ...draft, fields: draft.fields && { ...draft.fields } },
             canEditDraft: Boolean(editableDraft()),
@@ -1647,7 +1649,7 @@ export const RECORDING_TEMPLATE = `
         <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
-        <p v-if="m.draft && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
+        <p v-if="!m.directSend && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
            style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
         <draft-send-fields v-if="m.draft && !m.retryingTake && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
         <required-categories v-if="!m.retryingTake && !['retryPending', 'submitting'].includes(m.phase) && m.categories.length && m.canSubmit"
@@ -1746,6 +1748,7 @@ export const RecordingView = {
         const emit = (name, payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit(name, payload); };
         const history = globalThis.window?.history;
         const accountId = props.currentUser.id;
+        const authorized = () => props.currentUser?.id === accountId && props.authorized?.() !== false;
         const c = createRecordingViewController({
             client: props.client,
             currentUser: props.currentUser,
@@ -1754,7 +1757,7 @@ export const RecordingView = {
             player: props.player,
             hid: globalThis.navigator?.hid,
             microphone: props.microphone,
-            authorized: () => props.currentUser?.id === accountId && props.authorized?.() !== false,
+            authorized,
             oneButton: true,
             draftMetadata: true,
             draftId: props.target ? (props.target.append ? null : props.target.id)
@@ -1797,7 +1800,7 @@ export const RecordingView = {
             restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
-        V.watch?.(() => props.authorized?.() !== false, () => c.handmic.sync());
+        V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
         const previewHeading = V.ref(null);
         const submitOpener = V.ref(null);

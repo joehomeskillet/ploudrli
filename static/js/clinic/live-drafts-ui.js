@@ -251,10 +251,15 @@ const LiveDraftPicker = {
 
         onMounted(() => { if (!direct) { void load(); void choices.load(); } });
         onBeforeUnmount(() => { disposed = true; choices.clear(); });
-        expose({ isDirty, needsLeave: () => !!active.value || busy.value, leave: () => new Promise(resolve => {
-            if (busy.value || mode.value) return resolve(false);
-            choose({ after: () => resolve(true), cancel: () => resolve(false) });
-        }) });
+        expose({
+            isDirty,
+            // A fresh list can be left while it loads. A restored draft may already hold a session.
+            needsLeave: () => !!active.value || (busy.value && (loaded.value || !!restored)),
+            leave: () => new Promise(resolve => {
+                if (busy.value || mode.value) return resolve(false);
+                choose({ after: () => resolve(true), cancel: () => resolve(false) });
+            }),
+        });
         return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
             available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask,
             closeDialog, saveNow: () => run(save), saveAndLeave: () => finish(destination, { saveFirst: true }),
