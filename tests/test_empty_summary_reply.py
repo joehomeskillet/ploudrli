@@ -153,12 +153,17 @@ def test_a_summary_logs_its_finish_reason(rec_id, caplog):
         assert WebhookDelivery.query.count() == before
 
 
-def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
+def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id, monkeypatch):
     from src.services.job_queue import job_queue, MAX_RETRIES, SUMMARY_JOBS
     job_queue.init_app(app)
     with app.app_context():
         uid = db.session.get(Recording, rec_id).user_id
         jid = job_queue.enqueue(uid, rec_id, "reprocess_summary", params={"user_id": uid})
+
+    # Each pytest worker shares its queue across files. Keep the real claim and
+    # retry logic on this test's job without touching other callers' jobs.
+    turn_order = job_queue.turn_order
+    monkeypatch.setattr(job_queue, "turn_order", lambda types: [job for job in turn_order(types) if job.id == jid])
 
     def run_once():
         with app.app_context():
