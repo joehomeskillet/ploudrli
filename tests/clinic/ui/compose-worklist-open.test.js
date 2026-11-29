@@ -65,7 +65,7 @@ const enter = (extra = {}) => ({ key: 'Enter', preventDefault: vi.fn(), ...extra
 
 describe('worklist open event', () => {
     it('declares the open emit and a German, labelled open button in the detail panel', () => {
-        expect(WorklistView.emits).toEqual(['open']);
+        expect(WorklistView.emits).toEqual(['open', 'show-recordings', 'show-worklist']);
         expect(WorklistView.template).toContain('@click="openRow(item.row)"');
         expect(WorklistView.template).toContain('@click.stop="openTitle(item.row)"');
         expect(WorklistView.template).not.toContain('@dblclick');

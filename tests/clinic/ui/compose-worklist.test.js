@@ -209,6 +209,39 @@ describe('list behaviour', () => {
         c.dispose();
     });
 
+    it('resets paging independently when clearing search or resetting a saved filter', async () => {
+        const filter = { id: 'f1', name: 'Nur offene', spec: { all: [], any: [] } };
+        const client = fakeClient({
+            'GET /worklist/filters/f1': ok(filter),
+            ...base([]),
+            'GET /worklist/rows': ok({ items: [row('1')], total: 41 }),
+            'GET /worklist/filters': ok({ items: [filter] }),
+        });
+        const c = controllerFor(client);
+        await c.start();
+        const params = () => {
+            const { path } = client.calls.filter((call) => call.path.startsWith('/worklist/rows')).at(-1);
+            return new URLSearchParams(path.split('?')[1]);
+        };
+        await c.filters.load();
+        expect(await c.filters.select('f1')).toBe(true);
+        await c.goto(2);
+        expect(params().get('page')).toBe('2');
+        await c.filters.setQuery('SYN-2071');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1', search: 'SYN-2071' });
+        expect(c.pages()).toBe(3);
+        await c.goto(2);
+        await c.filters.setQuery('');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1' });
+        expect(params().has('search')).toBe(false);
+        await c.filters.setQuery('SYN-2071');
+        await c.goto(2);
+        await c.filters.select(null);
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', search: 'SYN-2071' });
+        expect(params().has('filter_id')).toBe(false);
+        c.dispose();
+    });
+
     it('layout order and sort apply to the page of rows', async () => {
         const client = fakeClient(base([row('1', { priority: 0 }), row('2', { priority: 128 })]));
         const c = controllerFor(client);
