@@ -22,13 +22,14 @@ describe('V8 work pages: prototype structure', () => {
                     expect(template).not.toContain(`class="${part}"`);
                 }
                 expect(template).not.toMatch(/class="(panel|editor-workspace)"/);
-                expect(template).toContain('data-testid="rec-start"');
-                expect(template).toContain('>oder Datei hochladen</a>');
+                expect(template).toContain('data-testid="rec-begin"');
+                expect(template).toMatch(/<a v-if="!recorderOnly"[^>]*data-testid="mode-file"[^>]*>[\s\S]*?\{\{ c.text.modeFile \}\}/);
             } else {
                 expect(template).toContain('class="breadcrumb"');
                 expect(template).toContain('class="pagehead"');
                 expect(template).not.toContain('class="eyebrow"');
-                expect(template).toContain('class="subline"');
+                if (name === 'review') expect(template).not.toContain('class="subline"');
+                else expect(template).toContain('class="subline"');
                 expect(template).toContain('class="head-actions"');
                 expect(template).toMatch(/class="(panel|editor-workspace)"/);
             }
@@ -40,11 +41,12 @@ describe('V8 work pages: prototype structure', () => {
             for (const tag of buttons) expect(tag).toMatch(/\sclass="[^"]*\bbutton\b/);
         });
 
-        it(name + ' does not use the app field class on wrappers and restates the heading size', () => {
-            expect(template).not.toMatch(/class="field[ "]/);
+        it(name + ' uses the clinic heading and field styles', () => {
             if (name === 'recording') {
                 expect(template).toContain('<h1 id="crv-title" :class="{ \'sr-only\': !recorderScreen }">{{ recorderTitle }}</h1>');
+                expect(template).toMatch(/<label for="crv-microphone">Mikrofon<\/label>\s*<select id="crv-microphone"/);
             } else {
+                expect(template).not.toMatch(/class="field[ "]/);
                 expect(template).toMatch(/<h1 id="[a-z-]+" style="font-size: clamp\(26px, 4vw, 30px\)/);
             }
             expect(template).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -77,12 +79,12 @@ describe('V8 work pages: prototype structure', () => {
     it('the recording page keeps recorder test ids without showing the author', () => {
         const t = templates.recording;
         expect(t).not.toContain('data-testid="author"');
-        expect(t.match(/data-testid="rec-start"/g)).toHaveLength(1);
-        expect(t).toMatch(/<button v-if="type.id === 'bericht'"[^>]*data-testid="rec-start"[^>]*@click="chooseType\(type.id\)"/);
-        expect(t).toMatch(/<button v-else[^>]*:data-testid="'rec-start-' \+ type.id"[^>]*@click="chooseType\(type.id\)"/);
+        expect(t.match(/data-testid="rec-begin"/g)).toHaveLength(1);
+        expect(t).toMatch(/<input type="radio" name="crv-recording-purpose"[^>]*:checked="chosenType === type.id"[^>]*@change="chooseType\(type.id\)"/);
+        expect(t).toMatch(/<svg[^>]*aria-hidden="true" focusable="false">[\s\S]*?<path :d="purposeIcons\[type.id\]"/);
         expect(t).toMatch(/<button[^>]*data-testid="rec-begin"[^>]*@click="beginRecording"/);
         expect(t).toContain(`:data-testid="'file-type-' + type.id"`);
-        for (const action of ['start', 'pause', 'resume', 'stop', 'send', 'cancel']) {
+        for (const action of ['pause', 'resume', 'stop', 'send', 'cancel']) {
             expect(t).toContain(`data-testid="rec-${action}"`);
         }
         for (const part of ['data-testid="file-upload"', 'data-testid="created"', 'data-testid="status"']) {
@@ -90,7 +92,7 @@ describe('V8 work pages: prototype structure', () => {
         }
         const recipientSelect = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
         expect(t.match(recipientSelect)).not.toBeNull();
-        expect(t.replace(recipientSelect, '')).not.toMatch(/<select|<input[^>]*readonly/);
+        expect(t).not.toMatch(/<input[^>]*readonly/);
     });
 });
 

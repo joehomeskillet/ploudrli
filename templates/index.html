@@ -1,4 +1,4 @@
-{% from 'components/brand-lockup.html' import brand_lockup -%}
+{% from 'components/brand-lockup.html' import brand_images -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'en' }}" class="h-full">
 <head>
@@ -127,29 +127,16 @@
         {% if clinic_mode %}
         {#- Keep the clinic header out of the generic "#app > header" theme rules. -#}
         <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
-            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli: Aufnahmen">
-                {{ brand_lockup() }}
-            </a>
-            <!-- Primary tabs (CLINIC_MODE only): Aufnahmen and Arbeitsliste; Ressourcen and the other pages are in the menus. The view is kept in the URL hash (#/aufnahmen, #/arbeitsliste, #/ressourcen, #/diktat). No patient data is shown. -->
-            <nav v-if="clinicWorklistEnabled" class="topnav" aria-label="Klinik" data-testid="clinic-primary-nav">
-                <button type="button" data-testid="nav-recordings"
-                        :aria-current="clinicActiveTab === 'clinic-recordings' ? 'page' : null"
-                        @click="goClinicView('clinic-recordings')">Aufnahmen</button>
-                <button type="button" data-testid="nav-clinic-worklist"
-                        :aria-current="clinicActiveTab === 'clinic-worklist' ? 'page' : null"
-                        @click="goClinicView('clinic-worklist')">Arbeitsliste</button>
-            </nav>
-            <span class="topspacer"></span>
-            {% include 'components/header-controls.html' %}
-        </header>
+            {% with clinic_header_shell = true %}{% include 'components/clinic-header.html' %}{% endwith %}
         </div>
         <div v-else-if="currentView !== 'clinic-desktop-only'" style="display: contents">
-            <header class="topbar v8-chrome" data-testid="clinic-recorder-header">
+            <header class="topbar v8-chrome recorder-header" data-testid="clinic-recorder-header">
                 <span class="brand-link">
-                    <img src="{{ url_for('static', filename='img/brand/lockup-compact-dark.svg') }}"
-                         alt="Ploudrli" class="block h-auto w-28">
+                    {{ brand_images('lockup-compact', 'w-28', 'Ploudrli') }}
                 </span>
+                <button v-if="recorderOnly && currentView === 'clinic-recording'" type="button" class="recorder-home-link"
+                        aria-label="Aufnahmen – Zu meinen offenen Aufnahmen" :disabled="clinicRecorderBusy"
+                        @click="recorderOnlyHome()">Aufnahmen</button>
                 <span class="topspacer"></span>
                 <details class="v6-admin" data-close-outside>
                     <summary class="!min-h-12 !min-w-12" aria-label="Benutzermenü">
@@ -263,7 +250,7 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
-                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" @locate-worklist="locateClinicWorklist"></clinic-recordings-view>
+                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
                     <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :key="clinicExactTarget?.id || 'normal'" :exact-target="clinicExactTarget" :client="clinicClient" :current-user="clinicUser" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" @show-recordings="goClinicView('clinic-recordings')" @show-worklist="goClinicView('clinic-worklist')" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
                     <keep-alive>
                         <clinic-resources-view v-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
@@ -346,9 +333,6 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
-                    <div v-if="recorderOnly && currentView === 'clinic-recording'" class="v8-page pb-0">
-                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderBusy" @click="recorderOnlyHome()">Zu meinen offenen Aufnahmen</button>
-                    </div>
                     <section v-if="clinicServerRecovery && currentView === 'clinic-recording'" class="v8-page">
                         <h1 class="mb-4 text-xl font-semibold">Unterbrochene Aufnahme</h1>
                         <p role="status" v-text="isRecording ? (isPaused ? 'Aufnahme pausiert.' : 'Aufnahme läuft.') : clinicRecoveryMessage"></p>

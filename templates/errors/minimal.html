@@ -9,20 +9,18 @@
   <title>{{ title }} · Ploudrli</title>
   <link rel="icon" type="image/svg+xml" href="{{ assets }}img/brand/app.svg">
   <link rel="stylesheet" href="{{ assets }}css/tokens.css">
+  {% set v8_css_linked = true %}
+  <link rel="stylesheet" href="{{ assets }}css/clinic-v8.css">
+  <link rel="stylesheet" href="{{ assets }}css/tailwind.css">
   <link rel="stylesheet" href="{{ assets }}css/clinic-errors.css">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="clinic-error" data-error-view="{% block error_view %}minimal{% endblock %}">
+<body class="clinic-error v8-ui" data-error-view="{% block error_view %}minimal{% endblock %}">
+  {% with clinic_header_guest = true, clinic_header_error = true %}{% include 'components/clinic-header.html' %}{% endwith %}
   <div class="clinic-error__panel" aria-hidden="true">
     <span class="clinic-error__figure">{{ status }}</span>
   </div>
   <div class="clinic-error__content">
-    <header>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="{{ assets }}img/brand/lockup-compact-dark.svg">
-        <img class="clinic-error__brand" src="{{ assets }}img/brand/lockup-compact-light.svg" width="510" height="170" alt="Ploudrli">
-      </picture>
-    </header>
     <main>
       <h1>{{ title }}</h1>
       <p class="clinic-error__message">{{ message }}</p>

@@ -16,7 +16,7 @@ describe('recordings prototype look (V8 P01)', () => {
         const tpl = RecordingsView.template;
         for (const part of ['count-pill', 'record-filter-grid', 'record-select',
             'date-group', 'date-heading', 'group-count', 'record-group-list', 'recording-row', 'record-column-head',
-            'record-author', 'record-team', 'record-subtitle', 'class="status"', 'record-workflow', 'record-duration', 'record-chevron']) {
+            'record-author', 'record-team', 'record-subtitle', 'record-status', 'record-workflow', 'record-duration', 'record-refresh']) {
             expect(tpl).toContain(part);
         }
         expect(tpl.match(/<h1\b/g)).toHaveLength(1);
@@ -32,9 +32,9 @@ describe('recordings prototype look (V8 P01)', () => {
     it('formats day headings relative to the Zurich day', () => {
         expect(formatLongDay('2026-11-20')).toBe('Freitag, 20. November 2026');
         expect(formatLongDay('')).toBe('Ohne Datum');
-        expect(dayHeading('2026-11-20', '2026-11-20')).toEqual({ title: 'Heute', caption: 'Freitag, 20. November 2026' });
-        expect(dayHeading('2026-11-19', '2026-11-20')).toEqual({ title: 'Gestern', caption: 'Donnerstag, 19. November 2026' });
-        expect(dayHeading('2026-11-10', '2026-11-20')).toEqual({ title: 'Dienstag, 10. November 2026', caption: '' });
+        expect(dayHeading('2026-11-20', '2026-11-20')).toEqual({ title: 'Heute', caption: '20. November' });
+        expect(dayHeading('2026-11-19', '2026-11-20')).toEqual({ title: 'Gestern', caption: '19. November' });
+        expect(dayHeading('2026-11-10', '2026-11-20')).toEqual({ title: 'Dienstag', caption: '10. November' });
         expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
         const groups = groupByDay([toViewRow(item(1)), toViewRow(item(2)), toViewRow(item(3, { day: '2026-11-19' }))], '2026-11-20');
         expect(groups.map((g) => [g.title, g.countText])).toEqual([['Heute', '2 Aufnahmen'], ['Gestern', '1 Aufnahme']]);
@@ -169,8 +169,8 @@ describe('recordings review fixes (V8 P01)', () => {
     it('renders the group before the author, with the Diktiert-von label', () => {
         expect(tpl.indexOf('data-testid="filter-pool"')).toBeLessThan(tpl.indexOf('data-testid="filter-author"'));
         expect(TEXT.authorId).toBe('Diktiert von');
-        expect(tpl).toContain('class="empty-icon"');
-        expect(tpl).toContain('class="dictator-name" data-cell="lease"');
+        expect(tpl).toContain('record-empty-icon');
+        expect(tpl).toContain('data-cell="author"');
     });
 
     it('omits the fixed scope and order choices', () => {
@@ -185,11 +185,11 @@ describe('recordings review fixes (V8 P01)', () => {
         expect(toViewRow(item(1, { workflow_status: 'zu_schreiben' })).statusClass).toBe('wartet');
         expect(toViewRow(item(1, { workflow_status: 'unbekannt' })).statusClass).toBe('neu');
         const row = toViewRow(item(1));
-        expect(row.ariaLabel.startsWith(row.heading + ', Aufnahmenummer #1, Diktiert von Dr. Zeller, Schreibteam: Radiologie')).toBe(true);
+        expect(row.ariaLabel.startsWith(row.heading + ', Diktiert von Dr. Zeller, Schreibdienst: Radiologie')).toBe(true);
         expect(row.ariaLabel).toMatch(/09:30, 01:05$/);
         expect(row.ariaLabel).not.toContain('Zu schreiben');
         expect(row.nextStep).toBe('Schreibdienst ist zuständig – Sie müssen nichts tun');
-        expect(tpl).toContain("'crv-next-' + r.key");
+        expect(tpl).toContain("'crv-workflow-' + r.key");
         expect(row.datetime).toBe('2026-11-20T08:30:00Z');
         expect(tpl).toContain(':datetime="r.datetime || null"');
         expect(tpl).toContain(':aria-label="r.ariaLabel"');
