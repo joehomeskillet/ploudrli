@@ -208,7 +208,7 @@ def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
     db.session.add(APIToken(user_id=u.id, token_hash=hash_token(plain), name="t"))
     db.session.commit()
     with _upload_mocks(_staging()), app.test_client() as c:
-        resp = c.post("/api/v1/recordings/upload", headers={"Authorization": f"Bearer {plain}"},
+        resp = c.post("/upload", headers={"Authorization": f"Bearer {plain}"},
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
                       content_type="multipart/form-data")
     assert resp.status_code == 507 and resp.get_json()["code"] == "storage_quota_exceeded"
