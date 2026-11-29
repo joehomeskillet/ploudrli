@@ -52,7 +52,7 @@ describe('P04 speech recognition choice', () => {
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
         expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
-            id: expect.any(String), retry: false });
+            id: expect.any(String), retry: false, });
         expect(firstOptions.id).toBe(firstOptions.clientUploadId);
         expect(uploadFile.mock.calls[1][2]).toEqual({ ...firstOptions, retry: true });
         expect(client.request).toHaveBeenNthCalledWith(2, '/dictations/synthetic-draft/send', {

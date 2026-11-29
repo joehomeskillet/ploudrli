@@ -19,7 +19,7 @@
     </button>
 
     <!-- New Recording Button -->
-    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView)" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView) && (currentView !== 'clinic-worklist' || Boolean(clinicExactTarget) || {{ 'true' if request.endpoint == 'clinic_case.view' else 'false' }})" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
     <!-- User menu: the avatar shows the initials -->
     {% if current_user.is_authenticated %}
     {% set _nm = ((current_user.name or current_user.username or '') ~ '')|trim %}

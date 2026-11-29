@@ -1,6 +1,6 @@
-"""Audit log: user administration, system settings, the retention run and
-groups. Field names, ids and codes only: no e-mail address, password, group
-name or free setting value reaches a row.
+"""Audit log: user administration, system settings and the retention run.
+Field names, ids and codes only: no e-mail address, password, account note
+or free setting value reaches a row.
 """
 
 import json
@@ -14,7 +14,8 @@ from tests.audit_log_support import (  # noqa: E402
     reset_audit_settings, rows_after,
 )
 from src.clinic.identity import ClinicAccountPolicy, ClinicLocalRecovery  # noqa: E402
-from src.models import Group, GroupMembership, SystemSetting, User  # noqa: E402
+from src.clinic.presets import ClinicPreset  # noqa: E402
+from src.models import SystemSetting, User  # noqa: E402
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -31,9 +32,8 @@ def created():
         audit.flush()
         db.session.rollback()
         reset_audit_settings()
-        for group in Group.query.filter(Group.name.like('audgrp%')).all():
-            GroupMembership.query.filter_by(group_id=group.id).delete()
-            db.session.delete(group)
+        ClinicPreset.query.filter_by(scope='user', key='account_note').filter(
+            ClinicPreset.scope_id.in_([str(uid) for uid in users])).delete(synchronize_session=False)
         ClinicLocalRecovery.query.filter(ClinicLocalRecovery.user_id.in_(users)).delete()
         ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_(users)).delete()
         db.session.commit()
@@ -303,29 +303,26 @@ def test_the_auto_deletion_preview_route_is_removed(created):
     assert client_for(admin).get('/admin/auto-deletion/preview').status_code == 404
 
 
-def test_group_lifecycle_never_records_the_group_name(created):
-    admin = make_user(created, prefix='adm', is_admin=True)
+def test_account_note_changes_record_fields_but_not_values(created):
+    client, admin = _identity_admin_client(created)
     member = make_user(created, prefix='mem')
-    client = client_for(admin)
-    name = 'audgrp' + uuid.uuid4().hex[:8]
+    db.session.add(ClinicAccountPolicy(user_id=member.id, status='active'))
+    db.session.commit()
+    display_name = 'audit-display-' + uuid.uuid4().hex[:8]
+    path = f'/admin/users/{member.id}'
     start = max_id()
-    resp = client.post('/api/admin/groups', json={'name': name, 'description': 'SENTINELDESC'})
-    assert resp.status_code == 201, resp.data[:300]
-    group_id = resp.get_json()['id']
-    assert client.put(f'/api/admin/groups/{group_id}', json={'name': name + 'x', 'description': 'SENTINELDESC2'}).status_code == 200
-    resp = client.post(f'/api/admin/groups/{group_id}/members', json={'user_id': member.id, 'role': 'member'})
-    assert resp.status_code in (200, 201), resp.data[:300]
-    assert client.put(f'/api/admin/groups/{group_id}/members/{member.id}', json={'role': 'admin'}).status_code == 200
-    assert client.put(f'/api/admin/groups/{group_id}/members/{member.id}', json={'role': 'admin'}).status_code == 200
-    assert client.delete(f'/api/admin/groups/{group_id}/members/{member.id}').status_code == 200
-    assert client.delete(f'/api/admin/groups/{group_id}').status_code == 200
+    for version, note, expected_version in (
+        (1, 'SENTINELDESC', 2), (2, 'SENTINELDESC2', 3), (3, 'SENTINELDESC2', 3), (3, '', 4),
+    ):
+        resp = client.put(path, json={'expected_version': version, 'name': display_name, 'account_note': note})
+        assert resp.status_code == 200, resp.data[:300]
+        assert resp.get_json()['version'] == expected_version
+        assert resp.get_json()['account_note'] == note
     rows = rows_after(start)
-    assert names(rows) == ['group.created', 'group.changed', 'group.member.added',
-                           'group.member.role_changed', 'group.member.removed', 'group.deleted']
-    assert all(r.group_id == group_id and r.event_group == 'admin' and r.actor_user_id == admin.id for r in rows)
-    assert rows[1].details == {'fields': ['name', 'description']}
-    assert (rows[2].target_user_id, rows[2].details) == (member.id, {'role': 'member'})
-    assert (rows[3].target_user_id, rows[3].details) == (member.id, {'role': 'admin', 'old_role': 'member'})
-    assert rows[4].target_user_id == member.id and rows[5].details is None
+    assert names(rows) == ['admin.user.changed'] * 3
+    assert all(r.target_user_id == member.id and r.event_group == 'admin'
+               and r.actor_user_id == admin.id for r in rows)
+    assert [r.details for r in rows] == [{'fields': ['account_note', 'name']},
+                                         {'fields': ['account_note']}, {'fields': ['account_note']}]
     dump = _dump(rows)
-    assert name not in dump and 'SENTINEL' not in dump
+    assert display_name not in dump and 'SENTINEL' not in dump

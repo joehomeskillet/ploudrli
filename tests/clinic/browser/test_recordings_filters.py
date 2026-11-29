@@ -146,7 +146,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             date = listing.get_by_label(label, exact=True)
             date.fill(first["day"])
             assert date.bounding_box()["height"] >= 48
-        search = listing.get_by_label("Suche", exact=True)
+        search = listing.get_by_label("Aufnahmen durchsuchen", exact=True)
         search.fill(first["own_title"] + " " + author["display_name"])
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as filtered:
             listing.get_by_test_id("apply").click()
@@ -292,7 +292,7 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             expect(listing.get_by_test_id("empty-state")).to_be_visible()
             _expect_rt04_rows(listing, ())
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
-        if width <= 390:
+        if size == "390x844":
             _expect_rt04_mobile_layout(page, control)
         if os.environ.get("V8_BROWSER_OUT"):
             OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -314,5 +314,5 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 assert params.get("recording_type") == ([kind] if kind else None)
                 expect(control).to_have_value(kind)
                 _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)
-                if width <= 390:
+                if size == "390x844":
                     _expect_rt04_mobile_layout(page, control)

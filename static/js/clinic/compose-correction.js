@@ -1691,7 +1691,7 @@ export const CorrectionBody = {
         const editorField = () => documentMode.value
             ? runField(currentRun.value?.run.id) || runRoot.value?.querySelector('[data-run-id]')
             : textEl.value;
-        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
+        const canAddPhrase = V.computed(() => props.active !== false && canEdit.value && props.openMode !== 'player');
         const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
             ? vocabulary.saveEntry(draft)
             : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => editorField()?.focus());

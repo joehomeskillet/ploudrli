@@ -13,7 +13,6 @@ from src.app import app, db
 from src.clinic import config, guard, policy
 from src.clinic.guard import clinic_guard
 from src.clinic.policy import Grant
-from src.clinic.route_policy import ROUTE_POLICY
 from src.models import ProcessingJob, Recording, User
 
 
@@ -180,26 +179,38 @@ def test_6_stock_export_mutations_are_unregistered(clinic_on, world, monkeypatch
     response = client.post(url, headers={'X-CSRF-Token': csrf})
     assert response.status_code == 404
 
-# --- 8, 9: disabled group routes -------------------------------------------------------
+# --- 8, 9: retired routes and guard fallback -----------------------------------------
 
-@pytest.mark.parametrize('endpoint', sorted(
-    e for e, r in ROUTE_POLICY.items() if r.kind == 'disabled' and r.feature == 'internal_sharing'))
-def test_8_group_routes_are_denied_before_any_id_is_read(clinic_on, world, endpoint):
+@pytest.mark.parametrize('method, url, status', [
+    ('GET', '/api/admin/groups', 404),
+    ('POST', '/api/admin/groups', 404),
+    ('GET', '/api/admin/groups/1', 404),
+    ('PUT', '/api/admin/groups/1', 404),
+    ('DELETE', '/api/admin/groups/1', 404),
+    ('POST', '/api/admin/groups/1/members', 404),
+    ('PUT', '/api/admin/groups/1/members/1', 404),
+    ('DELETE', '/api/admin/groups/1/members/1', 404),
+    ('GET', '/api/groups/1/tags', 404),
+    ('POST', '/api/groups/1/tags', 404),
+    ('GET', '/api/groups/1/folders', 404),
+    ('POST', '/api/groups/1/folders', 404),
+    ('DELETE', '/api/recordings/1/folder', 405),  # PUT still owns this path
+    ('GET', '/api/permissions/can-delete', 404),
+])
+def test_8_retired_stock_routes_have_no_handler(clinic_on, world, method, url, status):
+    for user in (world['user_a'], world['user_admin']):
+        response = login(user).open(url, method=method, json={'recording_ids': [None, 'x']},
+                                    query_string={'recording_id': 'not-a-number'})
+        assert response.status_code == status, (method, url, response.get_data(as_text=True)[:200])
+        if status == 405:
+            assert 'PUT' in response.headers['Allow']
+            assert 'DELETE' not in response.headers['Allow']
+
+
+def test_9_an_enabled_feature_route_without_a_recording_id_is_refused(clinic_on, world, features_open):
+    """With the lock lifted, the guard still refuses when no recording is addressed."""
     from test_s01_routes import _url
-    url, method = _url(endpoint, world, 'rec_a')
-    for args in ({'query_string': {'recording_id': 'not-a-number'}}, {'json': {'recording_ids': [None, 'x']}},
-                 {'json': ['junk']}, {}):
-        for user in (world['user_a'], world['user_admin']):
-            response = _guard(user, method, url, **args)
-            assert response is not None and response.status_code == 403, (endpoint, args)
-            assert _code(response) == 'clinic_feature_disabled'
-
-
-def test_9_a_group_route_that_gets_enabled_without_a_recording_id_is_refused(clinic_on, world, features_open):
-    """group_id names no recording: with the lock lifted the guard
-    still cannot decide, so it refuses instead of letting the request through."""
-    from test_s01_routes import _url
-    for endpoint in ('groups.get_team', 'groups.update_team'):
+    for endpoint in ('inquire.get_inquire_sessions', 'inquire.inquire_search'):
         url, method = _url(endpoint, world)
         response = _guard(world['user_a'], method, url, json={})
         assert response is not None and _code(response) == 'clinic_feature_unsupported', endpoint

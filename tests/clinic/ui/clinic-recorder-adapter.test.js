@@ -149,7 +149,7 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: 'first-take', retry: false, clientUploadId: 'first-take', recordingType: 'notiz' });
+        expect(metadata).toEqual({ id: 'first-take', clientUploadId: 'first-take', retry: false, recordingType: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
     });
 

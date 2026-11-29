@@ -467,7 +467,6 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
-        const assignmentVersion = V.ref(0);
         const leaseActionError = V.ref('');
         const leaseActionBusy = V.ref(false);
         async function runAfterEditorDeparture(run) {
@@ -489,10 +488,6 @@ const DetailBody = {
         const leaseRun = Object.fromEntries(Object.entries(c.leaseRun).map(([action, run]) =>
             [action, () => runAfterEditorDeparture(run)]));
         const beforeMetadataOpen = () => runAfterEditorDeparture(() => true);
-        function metadataDone() {
-            assignmentVersion.value += 1;
-            return c.load();
-        }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }
@@ -504,6 +499,11 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;
@@ -591,7 +591,7 @@ const DetailBody = {
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
           <p v-if="leaseActionError" role="alert">{{ leaseActionError }}</p>
           <component :is="parts.Workflow"
-            v-if="status === 'ready' && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
+            v-if="!c.offline() && status === 'ready' && !leaseActionBusy && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
             :wf="c.workflow" />
           <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
             :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"

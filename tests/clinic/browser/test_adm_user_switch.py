@@ -34,8 +34,15 @@ def browser():
 
 
 def open_switch(page):
-    page.locator('[data-user-menu-toggle]').click()
-    page.get_by_role('menuitem', name='Benutzer wechseln').click()
+    mobile = page.get_by_test_id('clinic-recorder-header')
+    if mobile.is_visible():
+        menu = mobile.locator('details')
+        if menu.get_attribute('open') is None:
+            menu.get_by_label('Benutzermenü').click()
+        menu.get_by_role('button', name='Abmelden').click()
+    else:
+        page.locator('[data-user-menu-toggle]').click()
+        page.get_by_role('menuitem', name='Benutzer wechseln').click()
     dialog = page.get_by_role('dialog', name='Benutzer wechseln')
     expect(dialog.get_by_role('button', name='Abbrechen')).to_be_focused()
     expect(page.locator('[data-user-menu-dropdown]')).to_be_hidden()
@@ -218,8 +225,10 @@ def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_ba
         context.close()
 
 
-def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
+@pytest.mark.parametrize('size', ('1440x900', *support.MOBILE_VIEWPORTS))
+def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states, size):
+    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'],
+                                  **support.recorder_context_options(size))
     page = context.new_page()
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')
@@ -227,6 +236,7 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, role_s
     view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     dialog = open_switch(page)
+    support.capture_recorder_only(page, f'user-switch-recording-{size}')
     dialog.get_by_role('button', name='Abbrechen').click()
     expect(view.get_by_test_id('rec-stop')).to_be_visible()
     events = []

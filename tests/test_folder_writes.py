@@ -155,15 +155,15 @@ def test_update_keeps_an_existing_long_name_sent_back_unchanged(ctx):
     assert resp.get_json()["color"] == "#000000"
 
 
-def test_group_folder_route_checks_name_and_color(ctx):
+def test_group_folder_creation_checks_name_and_color(ctx):
     admin = _new_user(ctx)
     group = _new_group(ctx, admin)
     client = _client(admin)
-    resp = client.post(f"/api/groups/{group.id}/folders", json={"name": "q" * 51})
+    resp = client.post("/api/folders", json={"group_id": group.id, "name": "q" * 51})
     assert resp.status_code == 400 and resp.get_json()["code"] == "folder_name_too_long"
-    resp = client.post(f"/api/groups/{group.id}/folders", json={"name": "ok", "color": "blue"})
+    resp = client.post("/api/folders", json={"group_id": group.id, "name": "ok", "color": "blue"})
     assert resp.status_code == 400 and resp.get_json()["code"] == "folder_color_invalid"
-    resp = client.post(f"/api/groups/{group.id}/folders", json={"name": " ok "})
+    resp = client.post("/api/folders", json={"group_id": group.id, "name": " ok "})
     assert resp.status_code == 201 and resp.get_json()["name"] == "ok"
 
 

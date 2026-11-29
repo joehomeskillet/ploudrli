@@ -482,7 +482,7 @@ describe('review fixes', () => {
 
     it('drops the field class from the selects, the nowrap override and the shared dashed empty box', () => {
         expect(WorklistView.template).not.toContain('white-space: normal');
-        expect(WorklistView.template).toContain('class="empty v8-empty"');
+        expect(WorklistView.template).toContain('class="record-empty"');
         expect(HOSTED_CSS).toContain('.v8-empty{border:0');
         const ui = ['worklist-filters-ui.js', 'worklist-layout-ui.js'].map((f) => readFileSync(join(__dirname, '../../../static/js/clinic/' + f), 'utf8'));
         for (const text of ui) expect(text).not.toMatch(/class="select field"/);
@@ -567,7 +567,7 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Zuständig');
         expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
         expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
-        expect(WorklistView.template.match(/data-testid="sort-note"/g)).toHaveLength(1);
+        expect(WorklistView.template.match(/data-testid="worklist-sort"/g)).toHaveLength(1);
         const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
         expect(due).toHaveLength(1);
         c.layout.toggleVisible('deadline_at');
