@@ -6,14 +6,14 @@ This blueprint was auto-generated from app.py route extraction.
 
 import os
 import json
-import time
 from datetime import datetime, timedelta
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, send_file, Response, current_app
-from flask_login import login_required, current_user, login_user
-from werkzeug.utils import secure_filename
+from flask import Blueprint, render_template, request, redirect, url_for, jsonify, Response, current_app, session
+from flask_login import login_required, current_user
 
-from src.clinic import identity
-from src.clinic.config import clinic_mode_enabled, feature_locked
+from src.clinic import identity, pools
+from src.clinic.config import clinic_mode_enabled
+from src.clinic.guard import refuse_admin_page
+from src.clinic.worklist_entries import LEAD_ROLE
 from src.database import db
 from src.models import *
 from src.models.user import USERNAME_MAX_LENGTH
@@ -22,32 +22,28 @@ from src.utils.localization import translate, api_error, default_language
 from src.utils.search import contains_pattern, LIKE_ESCAPE
 from src.services.retention import (is_recording_exempt_from_deletion, get_retention_days_for_recording,
                                     process_auto_deletion)
-from src.services.embeddings import EMBEDDINGS_AVAILABLE, process_recording_chunks
 from src.services.token_tracking import token_tracker
 from src.services.transcription_tracking import transcription_tracker
 from src.services.storage_quota import default_quota_mb
 from src.services import audit, login_lock
-from src.auth.permissions import CREATE_GROUPS, set_user_grant, user_has_grant
+from src.auth.permissions import CREATE_GROUPS
 from src.utils.error_text import describe_error
 
 # Create blueprint
 admin_bp = Blueprint('admin', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 
 # Global helpers (will be injected from app)
 has_recording_access = None
-bcrypt = None
 csrf = None
 limiter = None
 
 def init_admin_helpers(**kwargs):
     """Initialize helper functions and extensions from app."""
-    global has_recording_access, bcrypt, csrf, limiter
+    global has_recording_access, csrf, limiter
     has_recording_access = kwargs.get('has_recording_access')
-    bcrypt = kwargs.get('bcrypt')
     csrf = kwargs.get('csrf')
     limiter = kwargs.get('limiter')
 
@@ -58,70 +54,49 @@ def init_admin_helpers(**kwargs):
 @admin_bp.route('/admin', methods=['GET'])
 @login_required
 def admin():
-    # Check if user is admin OR group admin
-    is_team_admin = GroupMembership.query.filter_by(
-        user_id=current_user.id,
-        role='admin'
-    ).first() is not None
-
-    from src.api.groups import can_create_groups
-    may_create_groups = not current_user.is_admin and can_create_groups(current_user)
-    if not current_user.is_admin and not is_team_admin and not may_create_groups:
-        flash(translate('server.flash.adminAccessDenied'), 'danger')
-        return redirect(url_for('recordings.index'))
-
-    # Redirect group admins, and users who may create groups, to their
-    # dedicated management page
     if not current_user.is_admin:
-        return redirect(url_for('admin.group_management'))
-
-    # Full admins only get here
+        return refuse_admin_page()
     user_language = current_user.ui_language if current_user.is_authenticated and current_user.ui_language else default_language()
     return render_template('admin.html',
                          title='Admin Dashboard',
                          admin_title=translate('nav.adminDashboard', user_language),
-                         groups_title=translate('nav.groupManagement', user_language),
-                         inquire_mode_enabled=ENABLE_INQUIRE_MODE,
-                         global_retention_days=_self.GLOBAL_RETENTION_DAYS,
-                         is_group_admin_only=False,
-                         clinic_mode=clinic_mode_enabled(),
                          clinic_username_max_length=USERNAME_MAX_LENGTH,
                          user_language=user_language)
+
+
+def can_manage_clinic_team(user) -> bool:
+    """Whether the signed-in user leads an active clinic staff pool."""
+    if not user.is_authenticated or user.is_admin or session.get('_user_id') != user.get_id():
+        return False
+    account = db.session.get(identity.ClinicAccountPolicy, user.id)
+    if account is None or account.status != 'active':
+        return False
+    led_pools = (pools.ClinicStaffPool.query.join(
+        GroupMembership, GroupMembership.group_id == pools.ClinicStaffPool.group_id)
+        .filter(GroupMembership.user_id == user.id, GroupMembership.role == LEAD_ROLE))
+    return any(pools.is_routable(pool) for pool in led_pools)
 
 
 @admin_bp.route('/group-management', methods=['GET'])
 @login_required
 def group_management():
-    """Dedicated group management page for group admins (non-full admins)
-    and for users who may create groups (#576)."""
-    # Check if user is a group admin
-    is_team_admin = GroupMembership.query.filter_by(
-        user_id=current_user.id,
-        role='admin'
-    ).first() is not None
-
-    from src.api.groups import can_create_groups
-    if not is_team_admin and not current_user.is_admin and not can_create_groups(current_user):
-        flash(translate('server.flash.groupAccessDenied'), 'danger')
-        return redirect(url_for('recordings.index'))
-
-    # If they're a full admin, redirect to main admin dashboard
+    """Pool management entry for leads of active clinic staff pools."""
+    if session.get('_user_id') != current_user.get_id():
+        return refuse_admin_page()
     if current_user.is_admin:
         return redirect(url_for('admin.admin'))
+    if not can_manage_clinic_team(current_user):
+        return refuse_admin_page()
 
     user_language = current_user.ui_language if current_user.is_authenticated and current_user.ui_language else default_language()
     return render_template('group-admin.html',
-                         title='Group Management',
-                         groups_title=translate('nav.groupManagement', user_language),
-                         global_retention_days=_self.GLOBAL_RETENTION_DAYS,
-                         clinic_mode=clinic_mode_enabled(),
                          user_language=user_language)
 
 
 
 def _text_order(column):
     """Order by a text column without regard to case, the same on SQLite and PostgreSQL."""
-    def build(descending, _scope):
+    def build(descending):
         lowered = db.func.lower(column)
         return (lowered.desc() if descending else lowered.asc(),), None
     return build
@@ -129,18 +104,18 @@ def _text_order(column):
 
 def _flag_order(column):
     """Order by a boolean column; a NULL counts as off, as it is displayed."""
-    def build(descending, _scope):
+    def build(descending):
         flag = db.case((column.is_(True), 1), else_=0)
         return (flag.desc() if descending else flag.asc(),), None
     return build
 
 
-def _id_order(_descending, _scope):
+def _id_order(_descending):
     # The id closes every order, in the requested direction; nothing precedes it here.
     return (), None
 
 
-def _last_active_order(descending, _scope):
+def _last_active_order(descending):
     # A CASE, not NULLS FIRST/LAST: the same order on SQLite and PostgreSQL.
     # Accounts that were never used come first in ascending order (least
     # recently used first) and last in descending order.
@@ -156,16 +131,13 @@ def _recording_total_order(aggregate, live_audio_only=False):
     The totals are read from one grouped subquery, joined to the user list
     with a LEFT JOIN so that a user without recordings has the total 0. The
     expressions are those of the displayed numbers, so the order and the
-    display agree. For a group admin the subquery is limited to the users in
-    scope.
+    display agree.
     """
-    def build(descending, scope):
+    def build(descending):
         totals = db.session.query(
             Recording.user_id.label('user_id'), aggregate.label('total'))
         if live_audio_only:
             totals = totals.filter(Recording.audio_deleted_at.is_(None))
-        if scope is not None:
-            totals = totals.filter(Recording.user_id.in_(scope))
         totals = totals.group_by(Recording.user_id).subquery('user_recording_totals')
         total = db.func.coalesce(totals.c.total, 0)
         return (total.desc() if descending else total.asc(),), totals
@@ -183,26 +155,19 @@ USER_LIST_SORTS = {
     'storage_used': _recording_total_order(db.func.sum(Recording.file_size), live_audio_only=True),
     'last_active': _last_active_order,
 }
-# Keys honoured for site admins only, who are the only ones given the value.
-USER_LIST_SITE_ADMIN_SORTS = frozenset({'last_active'})
-
-
-def _user_list_sort(scope=None):
+def _user_list_sort():
     """The sort of the user list, from ?sort= and ?order=.
 
     Returns (key, order, order_by, joined): the applied key and direction,
     the ORDER BY expressions and the subquery to LEFT JOIN on its user_id, or
-    None. An unknown key, and a key reserved for site admins when requested by
-    a group admin, give the order by id. Ties are broken by ascending id, so
-    that pages are stable. ``scope`` holds the user ids visible to a group
-    admin, None for a site admin.
+    None. An unknown key uses the order by id. Ties are broken by ascending id
+    so that pages are stable.
     """
     descending = (request.args.get('order') or '').lower() == 'desc'
     key = (request.args.get('sort') or '').lower()
-    if key not in USER_LIST_SORTS or (
-            key in USER_LIST_SITE_ADMIN_SORTS and not current_user.is_admin):
+    if key not in USER_LIST_SORTS:
         key = 'id'
-    leading, joined = USER_LIST_SORTS[key](descending, scope)
+    leading, joined = USER_LIST_SORTS[key](descending)
     if key == 'id':
         closing = User.id.desc() if descending else User.id.asc()
     else:
@@ -213,33 +178,9 @@ def _user_list_sort(scope=None):
 @admin_bp.route('/admin/users', methods=['GET'])
 @login_required
 def admin_get_users():
-    # Check if user is admin OR group admin
-    is_team_admin = GroupMembership.query.filter_by(
-        user_id=current_user.id,
-        role='admin'
-    ).first() is not None
-
-    if not current_user.is_admin and not is_team_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    member_ids = None
-    if current_user.is_admin:
-        base_query = User.query
-    else:
-        # Group admin (not a site admin): scope to members of the groups this
-        # user actually administers. Returning User.query.all() here leaked the
-        # entire user directory — every user's email, admin flag, and token /
-        # storage budgets — to anyone who administers any single group.
-        admined_group_ids = [
-            gm.group_id for gm in GroupMembership.query.filter_by(
-                user_id=current_user.id, role='admin').all()
-        ]
-        member_ids = {
-            row[0] for row in db.session.query(GroupMembership.user_id)
-            .filter(GroupMembership.group_id.in_(admined_group_ids)).all()
-        }
-        member_ids.add(current_user.id)
-        base_query = User.query.filter(User.id.in_(member_ids))
+    if not current_user.is_admin:
+        return _clinic_refuse(403, 'forbidden')
+    base_query = User.query
 
     # Parse pagination params (normalize gracefully).
     page_raw = request.args.get('page', 1, type=int)
@@ -285,7 +226,7 @@ def admin_get_users():
 
     # The totals are joined for the order only, and only when a total is the
     # sort key; the count above and the other orders read the user table alone.
-    sort_key, sort_order, order_by, joined = _user_list_sort(member_ids)
+    sort_key, sort_order, order_by, joined = _user_list_sort()
     page_query = base_query
     if joined is not None:
         page_query = page_query.outerjoin(joined, joined.c.user_id == User.id)
@@ -294,7 +235,7 @@ def admin_get_users():
 
     user_data = []
     # Only a site admin can unlock an account, so only a site admin sees the lock (#529)
-    locked_ids = login_lock.locked_user_ids([u.id for u in users]) if current_user.is_admin else set()
+    locked_ids = login_lock.locked_user_ids([u.id for u in users])
 
     # Aggregate recordings_count and storage_used for the users on the current
     # page only, to keep the page request cheap.
@@ -319,7 +260,7 @@ def admin_get_users():
 
     # Individual create_groups grants, for the site admin's edit dialog (#576)
     create_groups_ids = set()
-    if page_ids and current_user.is_admin:
+    if page_ids:
         create_groups_ids = {
             row[0] for row in db.session.query(PermissionGrant.user_id).filter(
                 PermissionGrant.permission == CREATE_GROUPS,
@@ -356,16 +297,11 @@ def admin_get_users():
             'transcription_usage_percentage': round(transcription_usage_percentage, 1),
             'login_locked': user.id in locked_ids,
             'create_groups_granted': user.id in create_groups_ids,
+            # Stored as naive UTC. The designator makes this an unambiguous instant.
+            'last_seen_at': user.last_seen_at.isoformat() + 'Z' if user.last_seen_at else None,
         })
-        if current_user.is_admin:
-            # The time of the last use (src/services/last_active.py), null
-            # when there was none. For site admins only. Stored as naive UTC
-            # like every other timestamp; the designator makes it an
-            # unambiguous instant for the <time datetime> attribute.
-            user_data[-1]['last_seen_at'] = (
-                user.last_seen_at.isoformat() + 'Z' if user.last_seen_at else None)
 
-    if clinic_mode_enabled() and current_user.is_admin and page_ids:
+    if page_ids:
         policies = {p.user_id: p for p in identity.ClinicAccountPolicy.query
                     .filter(identity.ClinicAccountPolicy.user_id.in_(page_ids)).all()}
         try:
@@ -374,10 +310,9 @@ def admin_get_users():
             notes = None
         else:
             notes = identity.account_notes(page_ids)
-        group_grants_available = not feature_locked('internal_sharing')
         for user, row in zip(users, user_data):
             row['name'] = user.name
-            row['group_grants_available'] = group_grants_available
+            row['group_grants_available'] = False
             if policy := policies.get(row['id']):
                 row.update(_clinic_account_fields(policy))
                 if notes is not None:
@@ -396,8 +331,7 @@ def admin_get_users():
             'has_next': has_next,
             'has_prev': has_prev
         },
-        # The sort that was applied, which differs from the requested one for
-        # an unknown key and for a key reserved for site admins.
+        # The applied sort differs from the requested one for an unknown key.
         'sort': sort_key,
         'order': sort_order,
     })
@@ -548,313 +482,27 @@ def _clinic_user_command(user_id=None, *, toggle=False):
 @admin_bp.route('/admin/users', methods=['POST'])
 @login_required
 def admin_add_user():
-    if clinic_mode_enabled():
-        return _clinic_user_command()
-    # Check if user is admin
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    data = request.json
-    if not data:
-        return jsonify(api_error('no_data_provided')), 400
-    
-    # Validate required fields
-    required_fields = ['username', 'email', 'password']
-    for field in required_fields:
-        if field not in data:
-            return jsonify(api_error('missing_required_field', field=field)), 400
-    
-    # The upstream admin flow retains its original 20-character limit.
-    if not 2 <= len(str(data['username']).strip()) <= 20:
-        return jsonify(api_error('invalid_username_length')), 400
-
-    # Check if username or email already exists
-    if User.query.filter_by(username=data['username']).first():
-        return jsonify(api_error('username_exists')), 400
-    
-    email = User.normalize_email(data['email'])
-    if User.find_by_email(email):
-        return jsonify(api_error('email_exists')), 400
-
-    try:
-        storage_quota = _quota_mb(data['storage_quota_mb']) if 'storage_quota_mb' in data else default_quota_mb()
-    except (TypeError, ValueError):
-        return jsonify(api_error('invalid_storage_quota')), 400
-
-    # Create new user
-    hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-    new_user = User(
-        username=data['username'],
-        email=email,
-        password=hashed_password,
-        is_admin=data.get('is_admin', False),
-        monthly_token_budget=data.get('monthly_token_budget'),
-        monthly_transcription_budget=data.get('monthly_transcription_budget'),
-        storage_quota_mb=storage_quota,
-    )
-    from src.config.ui_themes import apply_new_user_defaults
-    apply_new_user_defaults(new_user)
-
-    db.session.add(new_user)
-    db.session.flush()
-    # The username is stored here and at the deletion of the account, and on
-    # no other row, so that a row can be attributed after the account is gone.
-    audit.record_in_tx('admin.user.created', target_user_id=new_user.id,
-                       details={'username': new_user.username, 'is_admin': bool(new_user.is_admin)})
-    db.session.commit()
-
-    return jsonify({
-        'id': new_user.id,
-        'username': new_user.username,
-        'email': new_user.email,
-        'is_admin': new_user.is_admin,
-        'recordings_count': 0,
-        'storage_used': 0,
-        'storage_quota_mb': new_user.storage_quota_mb,
-        'monthly_token_budget': new_user.monthly_token_budget,
-        'current_token_usage': 0,
-        'token_usage_percentage': 0,
-        'monthly_transcription_budget': new_user.monthly_transcription_budget,
-        'monthly_transcription_budget_minutes': (new_user.monthly_transcription_budget // 60) if new_user.monthly_transcription_budget else None,
-        'current_transcription_usage': 0,
-        'current_transcription_usage_minutes': 0,
-        'transcription_usage_percentage': 0
-    }), 201
-
+    return _clinic_user_command()
 
 
 @admin_bp.route('/admin/users/<int:user_id>', methods=['PUT'])
 @login_required
 def admin_update_user(user_id):
-    if clinic_mode_enabled():
-        return _clinic_user_command(user_id)
-    # Check if user is admin
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    user = db.session.get(User, user_id)
-    if not user:
-        return jsonify(api_error('user_not_found')), 404
-    
-    data = request.json
-    if not data:
-        return jsonify(api_error('no_data_provided')), 400
-
-    if 'adopt_existing_local' in data:
-        return _clinic_identity_error('clinic_mode_required', 'Klinikmodus erforderlich.', 409)
-
-    audited_fields = ('username', 'email', 'monthly_token_budget',
-                      'monthly_transcription_budget', 'storage_quota_mb')
-    before = {name: getattr(user, name) for name in audited_fields}
-    before['create_groups_granted'] = user_has_grant(CREATE_GROUPS, user.id)
-    was_admin = bool(user.is_admin)
-
-    # Update user fields
-    if 'username' in data and data['username'] != user.username:
-        if not 2 <= len(str(data['username']).strip()) <= 20:
-            return jsonify(api_error('invalid_username_length')), 400
-        # Check if username already exists
-        if User.query.filter_by(username=data['username']).first():
-            return jsonify(api_error('username_exists')), 400
-        user.username = data['username']
-    
-    if 'email' in data:
-        new_email = User.normalize_email(data['email'])
-        if new_email != user.email:
-            # Case-insensitive existence check against other accounts.
-            existing = User.find_by_email(new_email)
-            if existing and existing.id != user.id:
-                return jsonify(api_error('email_exists')), 400
-            user.email = new_email
-    
-    if 'password' in data and data['password']:
-        user.password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-        # Sign the account out of every browser (#437)
-        user.end_all_sessions()
-        # A new password ends any login lock on the account (#529)
-        login_lock.clear_failures(user.id)
-
-    if data.get('unlock_login') is True:
-        login_lock.clear_failures(user.id)
-
-    if 'is_admin' in data:
-        new_is_admin = bool(data['is_admin'])
-        # Guard against demoting the last remaining admin, which would lock
-        # everyone out of the admin panel with no in-app recovery.
-        if user.is_admin and not new_is_admin:
-            other_admins = User.query.filter(User.is_admin.is_(True), User.id != user.id).count()
-            if other_admins == 0:
-                return jsonify(api_error('last_admin_demotion')), 400
-        user.is_admin = new_is_admin
-
-    if 'create_groups_granted' in data:
-        set_user_grant(CREATE_GROUPS, user.id, bool(data['create_groups_granted']))
-
-    if 'monthly_token_budget' in data:
-        # Allow setting to None (unlimited) or a positive integer
-        budget = data['monthly_token_budget']
-        if budget is None or budget == '' or budget == 0:
-            user.monthly_token_budget = None
-        else:
-            user.monthly_token_budget = int(budget)
-
-    if 'monthly_transcription_budget' in data:
-        # Allow setting to None (unlimited) or a positive integer (in seconds)
-        budget = data['monthly_transcription_budget']
-        if budget is None or budget == '' or budget == 0:
-            user.monthly_transcription_budget = None
-        else:
-            user.monthly_transcription_budget = int(budget)
-
-    if 'storage_quota_mb' in data:
-        try:
-            user.storage_quota_mb = _quota_mb(data['storage_quota_mb'])
-        except (TypeError, ValueError):
-            return jsonify(api_error('invalid_storage_quota')), 400
-
-    # The names of the fields that changed, never their values.
-    changed = [name for name in audited_fields if getattr(user, name) != before[name]]
-    if 'create_groups_granted' in data and bool(data['create_groups_granted']) != before['create_groups_granted']:
-        changed.append('create_groups_granted')
-    if changed:
-        audit.record_in_tx('admin.user.changed', target_user_id=user.id, details={'fields': sorted(changed)})
-    if 'password' in data and data['password']:
-        audit.record_in_tx('admin.user.password_set', target_user_id=user.id,
-                           details={'self': user.id == current_user.id})
-    if data.get('unlock_login') is True:
-        audit.record_in_tx('admin.user.unlocked', target_user_id=user.id)
-    if bool(user.is_admin) != was_admin:
-        audit.record_in_tx('admin.user.role_changed', target_user_id=user.id,
-                           details={'old': was_admin, 'new': bool(user.is_admin)})
-    db.session.commit()
-    if user.id == current_user.id and data.get('password'):
-        # An administrator who sets their own password stays signed in here
-        remembered = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token') in request.cookies
-        login_user(user, remember=remembered)
-
-    # Get recordings count and storage used
-    recordings_count = len(user.recordings)
-    storage_used = sum(r.file_size for r in user.recordings if r.file_size and not r.audio_deleted_at) or 0
-
-    # Get current month token usage
-    current_usage = token_tracker.get_monthly_usage(user.id)
-    usage_percentage = (current_usage / user.monthly_token_budget * 100) if user.monthly_token_budget else 0
-
-    # Get current month transcription usage
-    current_transcription_usage = transcription_tracker.get_monthly_usage(user.id)
-    transcription_usage_percentage = (current_transcription_usage / user.monthly_transcription_budget * 100) if user.monthly_transcription_budget else 0
-
-    return jsonify({
-        'id': user.id,
-        'username': user.username,
-        'email': user.email,
-        'is_admin': user.is_admin,
-        'create_groups_granted': user_has_grant(CREATE_GROUPS, user.id),
-        'recordings_count': recordings_count,
-        'storage_used': storage_used,
-        'storage_quota_mb': user.storage_quota_mb,
-        'monthly_token_budget': user.monthly_token_budget,
-        'current_token_usage': current_usage,
-        'token_usage_percentage': round(usage_percentage, 1),
-        'monthly_transcription_budget': user.monthly_transcription_budget,
-        'monthly_transcription_budget_minutes': (user.monthly_transcription_budget // 60) if user.monthly_transcription_budget else None,
-        'current_transcription_usage': current_transcription_usage,
-        'current_transcription_usage_minutes': current_transcription_usage // 60,
-        'transcription_usage_percentage': round(transcription_usage_percentage, 1),
-        'login_locked': bool(login_lock.locked_user_ids([user.id]))
-    })
-
+    return _clinic_user_command(user_id)
 
 
 @admin_bp.route('/admin/users/<int:user_id>', methods=['DELETE'])
 @login_required
-@audit.emits('admin.user.deleted', 'recording.deleted')
 def admin_delete_user(user_id):
-    if clinic_mode_enabled():
-        return _clinic_identity_error('disable_instead', 'Bitte das Konto deaktivieren.', 403)
-    # Check if user is admin
     if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    # Prevent deleting self
-    if user_id == current_user.id:
-        return jsonify(api_error('cannot_delete_self')), 400
-    
-    user = db.session.get(User, user_id)
-    if not user:
-        return jsonify(api_error('user_not_found')), 404
-    
-    # Delete user's recordings and audio files
-    total_chunks = 0
-    if ENABLE_INQUIRE_MODE:
-        total_chunks = TranscriptChunk.query.filter_by(user_id=user_id).count()
-        if total_chunks > 0:
-            current_app.logger.info(f"Deleting {total_chunks} transcript chunks with embeddings for user {user_id}")
-    # The whole recording goes, as when its owner deletes it: the media, the
-    # transcript, summary, notes and embeddings, its tags and jobs.
-    # Deleting only the media left the rows with user_id NULL (#572).
-    from src.services.storage import get_storage_service
-    from src.services.recording_deletion import delete_recording_completely, cleanup_orphaned_speakers_quietly
-    storage = get_storage_service()
-    recordings = list(user.recordings)  # the helper commits after each one
-    for recording in recordings:
-        delete_recording_completely(recording, storage=storage, audit_reason='account_deleted')
-    if recordings:
-        current_app.logger.info(f"Deleted {len(recordings)} recordings of user {user_id}")
-
-    # Explicitly delete related records that might not cascade properly
-    ProcessingJob.query.filter_by(user_id=user_id).delete()
-
-    # Groups the user created keep existing without a creator (#576)
-    Group.query.filter_by(created_by=user_id).update({'created_by': None}, synchronize_session=False)
-
-    audit.record_in_tx('admin.user.deleted', target_user_id=user_id,
-                       details={'username': user.username, 'recordings_deleted': len(recordings)})
-    # Delete user (cascade will handle remaining related data including chunks/embeddings)
-    db.session.delete(user)
-    db.session.commit()
-    if recordings:
-        cleanup_orphaned_speakers_quietly()
-    
-    if ENABLE_INQUIRE_MODE and total_chunks > 0:
-        current_app.logger.info(f"Successfully deleted {total_chunks} embeddings and chunks for user {user_id}")
-    
-    return jsonify({'success': True})
-
+        return _clinic_refuse(403, 'forbidden')
+    return _clinic_response(jsonify(code='disable_instead', error='Bitte das Konto deaktivieren.'), 403)
 
 
 @admin_bp.route('/admin/users/<int:user_id>/toggle-admin', methods=['POST'])
 @login_required
 def admin_toggle_admin(user_id):
-    if clinic_mode_enabled():
-        return _clinic_user_command(user_id, toggle=True)
-    # Check if user is admin
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    # Prevent changing own admin status
-    if user_id == current_user.id:
-        return jsonify(api_error('cannot_change_own_admin')), 400
-    
-    user = db.session.get(User, user_id)
-    if not user:
-        return jsonify(api_error('user_not_found')), 404
-
-    # Guard against demoting the last remaining admin (defence in depth; the
-    # self-status check above already prevents the acting admin demoting itself).
-    if user.is_admin:
-        other_admins = User.query.filter(User.is_admin.is_(True), User.id != user.id).count()
-        if other_admins == 0:
-            return jsonify(api_error('last_admin_demotion')), 400
-
-    # Toggle admin status
-    user.is_admin = not user.is_admin
-    audit.record_in_tx('admin.user.role_changed', target_user_id=user.id,
-                       details={'old': not user.is_admin, 'new': bool(user.is_admin)})
-    db.session.commit()
-
-    return jsonify({'success': True, 'is_admin': user.is_admin})
-
+    return _clinic_user_command(user_id, toggle=True)
 
 
 def _quota_mb(value):
@@ -1130,8 +778,7 @@ def admin_get_stats():
             'storage_used': storage_used or 0
         })
     
-    # AI requests this month: every model call except embeddings (chat,
-    # summaries, titles, speakers, Inquire). It replaces a "total
+    # AI requests this month exclude historical embedding calls. This replaces a "total
     # queries" figure that was a hard-coded 0.
     from datetime import date as _date
     from src.models import TokenUsage
@@ -1199,7 +846,7 @@ def admin_get_token_stats():
         user_stats = token_tracker.get_user_stats()
 
         # Per-operation breakdown for the current month so the UI can show
-        # how the total splits across summarization, chat, embedding, etc.
+        # how the total splits across summarization, historical embedding calls, and other operations.
         today = date.today()
         op_rows = db.session.query(
             TokenUsage.operation_type,
@@ -1225,10 +872,8 @@ def admin_get_token_stats():
             for r in op_rows
         ]
 
-        from src.services.embeddings import embeddings_are_local
         return jsonify({
             'today': today_usage,
-            'embeddings_local': embeddings_are_local(),
             'current_month': {
                 'tokens': current_month.get('tokens', 0),
                 'cost': current_month.get('cost', 0),
@@ -1436,7 +1081,7 @@ def admin_get_llm_temperatures():
 @admin_bp.route('/admin/llm-temperatures', methods=['POST'])
 @login_required
 def admin_set_llm_temperatures():
-    """Save or clear admin temperatures. Body: {"values": {"summary": 0.2, "chat": null, ...}}.
+    """Save or clear admin temperatures. Body: {"values": {"summary": 0.2, "title": null, ...}}.
 
     A number between 0 and 2 is saved; null or an empty string clears the admin
     value, so the built-in default applies again.
@@ -1711,112 +1356,17 @@ def get_auto_deletion_stats():
 
 
 
-@admin_bp.route('/api/admin/migrate_recordings', methods=['POST'])
-@login_required
-@audit.emits('admin.inquire.processed')
-def migrate_existing_recordings_api():
-    """API endpoint to migrate existing recordings for inquire mode (admin only)."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized_admin_required')), 403
-    
-    try:
-        # Count recordings that need processing
-        completed_recordings = Recording.query.filter_by(status='COMPLETED').all()
-        recordings_needing_processing = []
-        
-        for recording in completed_recordings:
-            if recording.transcription:  # Has transcription
-                chunk_count = TranscriptChunk.query.filter_by(recording_id=recording.id).count()
-                if chunk_count == 0:  # No chunks yet
-                    recordings_needing_processing.append(recording)
-        
-        if len(recordings_needing_processing) == 0:
-            return jsonify({
-                'success': True,
-                'message': translate('server.apiMessage.inquireAllProcessed'),
-                'processed': 0,
-                'total': len(completed_recordings)
-            })
-        
-        # Process in small batches to avoid timeout
-        batch_size = min(5, len(recordings_needing_processing))  # Process max 5 at a time
-        processed = 0
-        errors = 0
-        
-        for i in range(min(batch_size, len(recordings_needing_processing))):
-            recording = recordings_needing_processing[i]
-            try:
-                success = process_recording_chunks(recording.id)
-                if success:
-                    processed += 1
-                else:
-                    errors += 1
-            except Exception as e:
-                current_app.logger.error(f"Error processing recording {recording.id} for migration: {e}")
-                errors += 1
-        
-        remaining = max(0, len(recordings_needing_processing) - batch_size)
-
-        audit.record_in_tx('admin.inquire.processed', details={
-            'processed': processed, 'failed': errors,
-            'total': len(recordings_needing_processing), 'force': False})
-        db.session.commit()
-
-        return jsonify({
-            'success': True,
-            'message': translate('server.apiMessage.inquireProcessedRemaining',
-                                 processed=processed, remaining=remaining),
-            'processed': processed,
-            'errors': errors,
-            'remaining': remaining,
-            'total': len(recordings_needing_processing)
-        })
-        
-    except Exception as e:
-        current_app.logger.error(f"Error in migration API: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
 @admin_bp.route('/admin/transcription/discover-models', methods=['GET'])
 @login_required
 def admin_discover_transcription_models():
-    """Probe the active transcription connector's /v1/models endpoint.
+    return _retired_admin_feature('cloud_provider_selection')
 
-    Used by the admin UI to populate a "models available on this provider"
-    list when curating which models users can pick from. Returns a list of
-    {id, label, owned_by} dicts. Empty list if the connector does not
-    implement list_models() or the upstream is unreachable.
-    """
+
+def _retired_admin_feature(feature):
     if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        from src.services.transcription import get_registry
-        registry = get_registry()
-        connector = registry.get_active_connector()
-        if not connector:
-            return jsonify(api_error('no_transcription_connector')), 503
-
-        connector_name = registry.get_active_connector_name()
-        try:
-            models = connector.list_models()
-        except NotImplementedError:
-            return jsonify({
-                'connector': connector_name,
-                'supported': False,
-                'models': [],
-                'message': translate('server.apiMessage.modelDiscoveryUnsupported', connector=connector_name),
-            })
-
-        return jsonify({
-            'connector': connector_name,
-            'supported': True,
-            'models': models or [],
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error discovering transcription models: {e}")
-        return jsonify({'error': str(e)}), 500
+        return _clinic_refuse(403, 'forbidden')
+    return _clinic_response(jsonify(error='clinic feature disabled',
+                                    code='clinic_feature_disabled', feature=feature), 403)
 
 
 @admin_bp.route('/admin/transcription/visible-models', methods=['GET'])
@@ -1863,347 +1413,8 @@ def admin_get_visible_models():
 @admin_bp.route('/admin/transcription/visible-models', methods=['POST'])
 @login_required
 def admin_save_visible_models():
-    """Save the admin-curated list of user-facing transcription models.
+    return _retired_admin_feature('cloud_provider_selection')
 
-    Body: { "options": [{"value": "...", "label": "..."}, ...],
-            "default_model": "..." | null }
-    """
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        from src.models import SystemSetting
-        import json as _json
-
-        data = request.json or {}
-        options = data.get('options', [])
-        if not isinstance(options, list):
-            return jsonify(api_error('invalid_options_list')), 400
-
-        # Normalise each option into {value, label}.
-        normalised = []
-        for opt in options:
-            if isinstance(opt, str):
-                normalised.append({'value': opt, 'label': opt})
-            elif isinstance(opt, dict) and opt.get('value'):
-                normalised.append({
-                    'value': str(opt['value']).strip(),
-                    'label': str(opt.get('label') or opt['value']).strip(),
-                })
-
-        audit.setting_changed('transcription_models_visible_json', None, None)
-        audit.setting_changed('transcription_default_model', None, None)
-        SystemSetting.set_setting(
-            key='transcription_models_visible_json',
-            value=_json.dumps(normalised),
-            description='Admin-curated list of transcription models exposed in user dropdowns. Overrides TRANSCRIPTION_MODELS_AVAILABLE env var when set.',
-            setting_type='string',
-        )
-
-        default_model = (data.get('default_model') or '').strip()
-        if default_model:
-            SystemSetting.set_setting(
-                key='transcription_default_model',
-                value=default_model,
-                description='Admin-selected default transcription model. Used when no per-upload, tag, or folder override is set.',
-                setting_type='string',
-            )
-        else:
-            existing = SystemSetting.query.filter_by(key='transcription_default_model').first()
-            if existing:
-                db.session.delete(existing)
-                db.session.commit()
-
-        return jsonify({
-            'success': True,
-            'options': normalised,
-            'default_model': default_model or None,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error saving visible transcription models: {e}")
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-
-
-@admin_bp.route('/admin/inquire/process-recordings', methods=['POST'])
-@login_required
-@audit.emits('admin.inquire.processed')
-def admin_process_recordings_for_inquire():
-    """Process recordings for inquire mode (chunk and embed them).
-
-    Default behaviour processes only recordings that do not yet have chunks.
-    Pass ``force=true`` in the JSON body to re-embed every completed
-    recording regardless of existing chunks. This is the migration path after
-    swapping ``EMBEDDING_MODEL`` or ``EMBEDDING_BASE_URL``: the old vectors
-    are deleted and replaced with vectors from the new configuration.
-
-    Body fields:
-        force (bool, optional, default false): re-embed all recordings
-        batch_size (int, optional, default 10): commit cadence
-        max_recordings (int, optional): cap the number processed in one call
-    """
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        data = request.json or {}
-        batch_size = int(data.get('batch_size', 10) or 10)
-        max_recordings = data.get('max_recordings', None)
-        force = bool(data.get('force', False))
-
-        if force:
-            # Re-embed every recording that has a usable transcription, plus
-            # any recording that already has chunks stored. The chunks-already-
-            # stored case matters because a recording can be in a non-COMPLETED
-            # state (PROCESSING, SUMMARIZING, FAILED) while still holding stale
-            # vectors from the previous embedding configuration. Filtering on
-            # status alone leaves those ghost chunks behind and produces the
-            # "X.shape[1] == new while Y.shape[1] == old" warnings on every
-            # subsequent search until they are cleaned up.
-            recordings_with_chunks_subq = db.session.query(
-                TranscriptChunk.recording_id
-            ).distinct()
-            recordings_needing_processing = Recording.query.filter(
-                db.or_(
-                    db.and_(
-                        Recording.status == 'COMPLETED',
-                        Recording.transcription.isnot(None),
-                        Recording.transcription != '',
-                    ),
-                    Recording.id.in_(recordings_with_chunks_subq),
-                )
-            ).all()
-        else:
-            # Only process recordings that have no chunks yet.
-            recordings_with_chunks = db.session.query(TranscriptChunk.recording_id).distinct()
-            recordings_needing_processing = Recording.query.filter(
-                Recording.status == 'COMPLETED',
-                Recording.transcription.isnot(None),
-                Recording.transcription != '',
-                ~Recording.id.in_(recordings_with_chunks)
-            ).all()
-
-        if max_recordings:
-            recordings_needing_processing = recordings_needing_processing[:int(max_recordings)]
-
-        total_to_process = len(recordings_needing_processing)
-
-        if total_to_process == 0:
-            return jsonify({
-                'success': True,
-                'message': translate('server.apiMessage.noRecordingsToReembed' if force
-                                     else 'server.apiMessage.inquireAllProcessed'),
-                'processed': 0,
-                'total': 0,
-                'force': force,
-            })
-
-        processed = 0
-        failed = []
-
-        # Number of times to retry each recording after the first pass. The
-        # underlying _api_embed already retries transient errors; this layer
-        # catches whole-pipeline failures (DB lock contention, partial
-        # provider responses, anything that produced a False return).
-        retry_passes = max(0, int(data.get('retry_passes', 2)))
-
-        def _attempt_recording(recording, attempt_label):
-            """Run process_recording_chunks for one recording.
-
-            Returns ``(success: bool, error: Optional[str])``. Any exception
-            is caught and converted to an error string so a single bad row
-            cannot abort the whole sweep.
-            """
-            try:
-                ok = process_recording_chunks(recording.id)
-            except Exception as exc:
-                current_app.logger.error(
-                    f"Admin API: Failed to process recording {recording.id} "
-                    f"({attempt_label}): {exc}"
-                )
-                # The kind of the error only: its text can quote the transcript.
-                return False, describe_error(exc)
-            if ok:
-                current_app.logger.info(
-                    f"Admin API: {'Re-embedded' if force else 'Processed chunks for'} "
-                    f"recording ({attempt_label}): {recording.id}"
-                )
-                return True, None
-            return False, 'Processing returned false'
-
-        # First pass: try every recording once.
-        retry_queue = []
-        for recording in recordings_needing_processing:
-            ok, err = _attempt_recording(recording, 'pass 1')
-            if ok:
-                processed += 1
-            else:
-                retry_queue.append((recording, err))
-
-            if processed % batch_size == 0:
-                db.session.commit()
-
-        # Subsequent passes: retry any recording that did not succeed.
-        # Backoff between passes lets a temporarily overloaded provider
-        # recover before we hammer it again.
-        for pass_num in range(2, retry_passes + 2):
-            if not retry_queue:
-                break
-            import time as _t
-            _t.sleep(min(15, 2 ** (pass_num - 1)))
-            current_app.logger.info(
-                f"Admin API: retry pass {pass_num} on {len(retry_queue)} recordings"
-            )
-            still_failing = []
-            for recording, prev_err in retry_queue:
-                ok, err = _attempt_recording(recording, f'pass {pass_num}')
-                if ok:
-                    processed += 1
-                else:
-                    still_failing.append((recording, err or prev_err))
-            retry_queue = still_failing
-
-        # Anything still in retry_queue after the last pass is recorded as failed.
-        for recording, err in retry_queue:
-            # Ids and the kind of the error. The recordings belong to other
-            # users, so no title is returned to the administrator.
-            failed.append({
-                'id': recording.id,
-                'reason': err or 'Processing returned false',
-                'attempts': retry_passes + 1,
-            })
-
-        audit.record_in_tx('admin.inquire.processed', details={
-            'processed': processed, 'failed': len(failed),
-            'total': total_to_process, 'force': force})
-        db.session.commit()
-
-        # On a successful force re-embed, refresh the stored identifier so the
-        # mismatch warning clears.
-        if force and processed > 0 and not failed:
-            try:
-                from src.models import SystemSetting
-                from src.services.embeddings import EMBEDDING_IDENTIFIER
-                SystemSetting.set_setting(
-                    key='embedding_identifier',
-                    value=EMBEDDING_IDENTIFIER,
-                    description='Identifier of the embedding provider and model that produced the stored chunk vectors. Used to detect dimensionality and semantic-space mismatches at startup.',
-                    setting_type='string',
-                )
-            except Exception as e:
-                current_app.logger.warning(f"Failed to refresh embedding_identifier after re-embed: {e}")
-
-        if force:
-            message = translate('server.apiMessage.embeddingsReembeddedCount',
-                                processed=processed, total=total_to_process)
-        else:
-            message = translate('server.apiMessage.embeddingsProcessedCount',
-                                processed=processed, total=total_to_process)
-        return jsonify({
-            'success': True,
-            'message': message,
-            'processed': processed,
-            'total': total_to_process,
-            'failed': failed,
-            'force': force,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error in admin process recordings endpoint: {e}")
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/inquire/status', methods=['GET'])
-@login_required
-def admin_inquire_status():
-    """Get the status of recordings for inquire mode."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        from src.services.embeddings import (
-            EMBEDDING_MODEL, EMBEDDING_BASE_URL, EMBEDDING_IDENTIFIER,
-            USE_API_EMBEDDINGS, EMBEDDING_DIMENSIONS,
-        )
-        from src.models import SystemSetting, TokenUsage
-        from sqlalchemy import func
-
-        # Count total completed recordings
-        total_completed = Recording.query.filter_by(status='COMPLETED').count()
-
-        # Count recordings with transcriptions
-        recordings_with_transcriptions = Recording.query.filter(
-            Recording.status == 'COMPLETED',
-            Recording.transcription.isnot(None),
-            Recording.transcription != ''
-        ).count()
-
-        # Count recordings that have been processed for inquire mode
-        processed_recordings = db.session.query(Recording.id).join(
-            TranscriptChunk, Recording.id == TranscriptChunk.recording_id
-        ).distinct().count()
-
-        # Count recordings that still need processing (have transcription but no chunks)
-        need_processing = db.session.query(func.count(Recording.id)).filter(
-            Recording.status == 'COMPLETED',
-            Recording.transcription.isnot(None),
-            Recording.transcription != '',
-            ~Recording.id.in_(db.session.query(TranscriptChunk.recording_id).distinct())
-        ).scalar() or 0
-
-        # Total chunks across the system
-        total_chunks = TranscriptChunk.query.count()
-
-        # Detect embedded chunks that pre-date the current configuration. The
-        # stored identifier is what produced the existing vectors; if it does
-        # not match the current EMBEDDING_IDENTIFIER, those chunks are stale
-        # and Inquire mode will return wrong results until they are re-embedded.
-        stored_identifier = SystemSetting.get_setting('embedding_identifier', None)
-        if stored_identifier is None:
-            legacy = SystemSetting.get_setting('embedding_model_name', None)
-            stored_identifier = f"local::{legacy}" if legacy else None
-
-        identifier_mismatch = bool(
-            stored_identifier and stored_identifier != EMBEDDING_IDENTIFIER and total_chunks > 0
-        )
-
-        # Embedding-API usage aggregates (lifetime totals across all users).
-        usage_rows = TokenUsage.query.filter_by(operation_type='embedding').all()
-        embedding_usage = {
-            'total_tokens': sum(u.total_tokens for u in usage_rows),
-            'total_cost': sum((u.cost or 0.0) for u in usage_rows),
-            'request_count': sum(u.request_count for u in usage_rows),
-        }
-
-        return jsonify({
-            'total_completed_recordings': total_completed,
-            'recordings_with_transcriptions': recordings_with_transcriptions,
-            'processed_for_inquire': processed_recordings,
-            'need_processing': need_processing,
-            'total_chunks': total_chunks,
-            'embeddings_available': EMBEDDINGS_AVAILABLE,
-            # Embedding configuration surfaced to the UI
-            'embedding_model': EMBEDDING_MODEL,
-            'embedding_provider': 'api' if USE_API_EMBEDDINGS else 'local',
-            # Chunking configuration (segment-aware since the speaker/timestamp
-            # chunk metadata rework; 'legacy' = plain 500-char windows)
-            'chunking_strategy': os.environ.get('CHUNKING_STRATEGY', 'segment').strip().lower(),
-            'chunk_target_chars': int(os.environ.get('CHUNK_TARGET_CHARS', '1400')),
-            'embedding_base_url': EMBEDDING_BASE_URL or None,
-            'embedding_dimensions_override': EMBEDDING_DIMENSIONS,
-            'embedding_identifier': EMBEDDING_IDENTIFIER,
-            'embedding_identifier_stored': stored_identifier,
-            'embedding_identifier_mismatch': identifier_mismatch,
-            # Embedding-API usage (only meaningful in API mode; local mode = 0)
-            'embedding_usage': embedding_usage,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error getting inquire status: {e}")
-        return jsonify({'error': str(e)}), 500
 
 # --- Group Management API (Admin Only) ---
 

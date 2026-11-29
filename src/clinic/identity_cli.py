@@ -10,7 +10,6 @@ from flask.cli import AppGroup
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.clinic import identity
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 
 
@@ -34,8 +33,6 @@ def _password(prompt: str) -> str:
 @click.group("clinic-identity", cls=AppGroup)
 def identity_commands() -> None:
     """Lokale Identitätsverwaltung an der Serverkonsole."""
-    if not clinic_mode_enabled():
-        raise click.ClickException("Der Klinikmodus ist deaktiviert.")
 
 
 @identity_commands.command(epilog="Beispiel: flask clinic-identity bootstrap --username admin --email admin@example.invalid")
@@ -92,6 +89,5 @@ def recovery(operator: str, user_id: int, expected_version: int) -> None:
 
 
 def register_identity_commands(app: Flask) -> None:
-    """Register the server-console commands when clinic mode is enabled."""
-    if clinic_mode_enabled():
-        app.cli.add_command(identity_commands)
+    """Register the server-console commands."""
+    app.cli.add_command(identity_commands)

@@ -289,6 +289,10 @@ def logout():
     # <img src="/logout">) can no longer force-log-out a victim. The menu
     # "Sign out" controls are CSRF-token-carrying POST forms.
     csrf.protect()
+    return logout_session()
+
+
+def logout_session():
     if current_user.is_authenticated:
         audit.record('auth.logout')
     _clear_clinic_session()
@@ -395,18 +399,6 @@ def account():
                 current_user.audio_player_position = pos if pos in ('bottom', 'top') else 'bottom'
             # Default recording sort: same "only if submitted" rule as above. Anything
             # other than the two known sorts is stored as NULL, which means 'created_at'.
-            # The assistant's name: same "only if submitted" rule. A name
-            # outside the rule (src/utils/assistant_name.py) is refused.
-            if 'assistant_name' in request.form:
-                from src.utils.assistant_name import clean_assistant_name
-                try:
-                    current_user.assistant_name = clean_assistant_name(request.form.get('assistant_name'))
-                except ValueError:
-                    message = translate('server.apiError.invalid_assistant_name')
-                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-                        return jsonify({'success': False, 'error': message}), 400
-                    flash(message, 'error')
-                    return redirect(url_for('auth.account'))
             if 'default_recording_sort' in request.form:
                 sort = request.form.get('default_recording_sort')
                 current_user.default_recording_sort = sort if sort in ('created_at', 'meeting_date') else None
@@ -473,12 +465,6 @@ def account():
             if 'title_prompt' in request.form:
                 title_prompt_text = (request.form.get('title_prompt') or '').strip()
                 current_user.title_prompt = title_prompt_text or None
-            # Inquire content availability (agentic inquire). Gated on the
-            # marker field so form submissions without this section cannot
-            # clobber the settings (same reasoning as audio_player_position).
-            if 'inquire_privacy_section' in request.form:
-                current_user.inquire_allow_summaries = 'inquire_allow_summaries' in request.form
-                current_user.inquire_allow_notes = 'inquire_allow_notes' in request.form
             # Handle transcription hints
             hotwords = request.form.get('transcription_hotwords')
             current_user.transcription_hotwords = hotwords if hotwords else None
@@ -599,8 +585,6 @@ def account():
     # Get user's UI language preference
     user_language = current_user.ui_language if current_user.ui_language else default_language()
 
-    from src.services.inquire_agent import get_availability as _get_inquire_availability
-    _inquire_availability = _get_inquire_availability(current_user)
 
     return render_template('account.html',
                            title='Account',
@@ -626,8 +610,6 @@ def account():
                            admin_disabled_auto_summarization=admin_disabled_auto_summarization,
                            auto_translation_available=auto_translation_available,
                            auto_summarization=current_user.auto_summarization if current_user.auto_summarization is not None else True,
-                           inquire_allow_summaries=_inquire_availability['summaries'],
-                           inquire_allow_notes=_inquire_availability['notes'],
                            user_language=user_language,
                            enable_auto_processing=os.environ.get('ENABLE_AUTO_PROCESSING', 'false').lower() == 'true')
 

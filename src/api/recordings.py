@@ -40,12 +40,11 @@ from src.services.speaker import (
 )
 
 from src.services.document import (
-    absolutize_markdown_links, add_document_header, append_conversation_turn,
+    absolutize_markdown_links, add_document_header,
     docx_attachment_response, link_base_url, markdown_attachment_response,
     new_document, process_markdown_to_docx,
 )
-from src.services.llm import client, chat_client, call_chat_completion, process_streaming_with_thinking, TokenBudgetExceeded
-from src.services.embeddings import process_recording_chunks
+from src.services.llm import client
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -62,30 +61,8 @@ from src.utils.error_text import log_failure, user_error_text
 recordings_bp = Blueprint('recordings', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
-
-
-def reindex_recording_chunks_async(recording_id):
-    """Queue a rebuild of a recording's semantic-search (Inquire) chunks.
-
-    The Inquire/RAG chunks are a snapshot of recording.transcription. When the
-    transcription text changes (speaker names applied, transcript edited) the
-    chunks must be rebuilt or Inquire keeps answering from the stale text (e.g.
-    'SPEAKER_00' instead of the applied name). The rebuild is an index job on
-    the index workers, as after transcription (#541): it survives a restart, is
-    retried, and an edit made while it runs is picked up before it ends. No-op
-    when Inquire mode is off.
-    """
-    if not ENABLE_INQUIRE_MODE:
-        return
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if recording is not None:
-            job_queue.enqueue(recording.user_id, recording_id, 'index_chunks')
-    except Exception as e:
-        current_app.logger.error(f"Could not queue the Inquire chunks for recording {recording_id}: {e}", exc_info=True)
 
 
 # Global helpers (will be injected from app)
@@ -188,7 +165,7 @@ def download_transcript_with_template(recording_id):
             filename = f"{recording.title or 'transcript'}.{ext}"
         # Strip only what is illegal in a filename; keep non-ASCII titles intact
         # and advertise them through RFC 5987 filename* (same approach as the
-        # summary/chat/notes downloads below).
+        # summary and notes downloads below).
         filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', filename)
         filename = re.sub(r'\s+', ' ', filename).strip() or f'transcript-{recording_id}.{ext}'
         response.headers['Content-Type'] = content_type
@@ -261,63 +238,6 @@ def download_summary_word(recording_id):
 
     except Exception as e:
         current_app.logger.error(f"Error generating summary Word document: {e}")
-        return jsonify(api_error('word_document_failed')), 500
-
-
-
-@recordings_bp.route('/recording/<int:recording_id>/download/chat', methods=['POST'])
-@login_required
-@audit.access('recording.downloaded', details={'part': 'chat', 'format': 'docx'})
-def download_chat_word(recording_id):
-    """Download chat conversation as a Word document."""
-    try:
-        import re
-
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Get chat messages from request
-        data = request.json
-        if not data or 'messages' not in data:
-            return jsonify(api_error('no_messages_provided')), 400
-
-        messages = data['messages']
-        if not messages:
-            return jsonify(api_error('no_messages_to_download')), 400
-
-        # Title and metadata
-        from src.utils.timezones import to_user_local, now_local, user_timezone  # owner's local time (#412)
-        doc = new_document()
-        add_document_header(doc, f'Chat Conversation: {recording.title or "Untitled Recording"}', [
-            f'Recording Date: {to_user_local(recording.meeting_date or recording.created_at, recording.owner).strftime("%Y-%m-%d %H:%M")}',
-            f'Chat Export Date: {now_local(user_timezone(current_user)).strftime("%Y-%m-%d %H:%M")}',
-        ])
-
-        # Add chat messages
-        base_url = link_base_url()
-        for message in messages:
-            append_conversation_turn(
-                doc,
-                message.get('role', 'unknown'),
-                message.get('content', ''),
-                message.get('thinking', ''),
-                base_url=base_url,
-            )
-
-        # Create safe filename; "scope": "response" (one answer and its
-        # question) adds -response. Any other value, a non-string included,
-        # names the whole chat.
-        scope = data.get('scope')
-        suffix = '-response' if isinstance(scope, str) and scope == 'response' else ''
-        safe_title = re.sub(r'[<>:"/\\|?*]', '', recording.title or 'Untitled')
-        safe_title = re.sub(r'[-\s]+', '-', safe_title).strip('-')
-        filename = f'chat-{safe_title}{suffix}.docx' if safe_title else f'chat-recording-{recording_id}{suffix}.docx'
-
-        return docx_attachment_response(doc, filename, f'download-{recording_id}{suffix}.docx')
-
-    except Exception as e:
-        current_app.logger.error(f"Error generating chat Word document: {e}")
         return jsonify(api_error('word_document_failed')), 500
 
 
@@ -627,10 +547,6 @@ def update_transcript(recording_id):
         audit.edited(recording, ['transcript', 'speakers' if speaker_map else None])
         db.session.commit()
 
-        # The transcript text changed — rebuild Inquire chunks so semantic
-        # search reflects the edits (names, corrections). Background + best-effort.
-        reindex_recording_chunks_async(recording_id)
-
         summary_queued = False
         if regenerate_summary:
             current_app.logger.info(f"Queueing summary regeneration for recording {recording_id} after transcript update.")
@@ -704,7 +620,6 @@ def auto_identify_speakers(recording_id):
         return jsonify(api_error('unexpected_error_detail',
                                  detail=user_error_text(e, db.session.get(Recording, recording_id)))), 500
 
-# --- Chat with Transcription ---
 
 
 @recordings_bp.route('/recording/<int:recording_id>/reprocess_transcription', methods=['POST'])
@@ -966,13 +881,6 @@ def reset_status(recording_id):
 # --- Authentication Routes ---
 
 
-def _assistant_library_tools():
-    """Whether the recording panel offers the library tools (Ambrose 2b):
-    Inquire and its agent both on."""
-    from src.services.inquire_agent import agent_enabled
-    return bool(ENABLE_INQUIRE_MODE and agent_enabled())
-
-
 def _text_model_configured():
     from src.services.llm import TEXT_MODEL_CONFIGURED
     return TEXT_MODEL_CONFIGURED
@@ -995,7 +903,7 @@ def index(recording_id=None, label_name=None, case_view=False):
         role='admin'
     ).first() is not None
 
-    # Pass the ASR config, inquire mode config, and user language preference to the template
+    # Pass the ASR configuration and user language preference to the template.
     user_language = current_user.ui_language if current_user.is_authenticated and current_user.ui_language else default_language()
 
     # Default target language for the translation modal: the account's
@@ -1081,7 +989,6 @@ def index(recording_id=None, label_name=None, case_view=False):
                          connector_supports_exact_speaker_count=connector_supports_exact_speaker_count,
                          connector_supports_hotwords=connector_supports_hotwords,
                          connector_supports_initial_prompt=connector_supports_initial_prompt,
-                         inquire_mode_enabled=ENABLE_INQUIRE_MODE,
                          enable_audio_removed_filter=enable_audio_removed_filter,
                          user_language=user_language,
                          default_translation_language=default_translation_language,
@@ -2080,10 +1987,10 @@ def get_job_queue_status():
 
         # Get all jobs for the user (active + recent completed/failed within last hour)
         cutoff_time = datetime.utcnow() - timedelta(hours=1)
-        # Inquire chunk jobs run unseen after a recording is completed.
+        # Historical index jobs never appear as processing activity.
         all_jobs = ProcessingJob.query.filter(
             ProcessingJob.user_id == current_user.id,
-            ProcessingJob.job_type.notin_(job_queue.jobs_for_queue('index')),
+            ProcessingJob.job_type != 'index_chunks',
             db.or_(
                 ProcessingJob.status.in_(['queued', 'processing']),
                 db.and_(
@@ -2496,154 +2403,6 @@ def get_audio(recording_id):
         current_app.logger.error(f"Error serving audio for recording {recording_id}: {loggable_error(e)}", exc_info=True)
         return jsonify(api_error('unexpected_error')), 500
 
-
-# --- Chat with Transcription ---
-
-@recordings_bp.route('/chat', methods=['POST'])
-@login_required
-def chat_with_transcription():
-    """Chat with a specific recording's transcription."""
-    try:
-        data = request.json
-        if not data:
-            return jsonify(api_error('no_data_provided')), 400
-
-        recording_id = data.get('recording_id')
-        user_message = data.get('message')
-        message_history = data.get('message_history', [])
-
-        if not recording_id:
-            return jsonify(api_error('no_recording_id')), 400
-        if not user_message:
-            return jsonify(api_error('no_message_provided')), 400
-
-        # Get the recording
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Check if transcription exists
-        if not recording.transcription or len(recording.transcription.strip()) < 10:
-            return jsonify(api_error('no_transcription_for_recording')), 400
-
-        # Check if transcription is an error message (not actual content)
-        if is_transcription_error(recording.transcription):
-            return jsonify(api_error('chat_blocked_transcription_failed')), 400
-
-        # Check if chat client is available
-        if chat_client is None:
-            return jsonify(api_error('chat_client_not_configured')), 503
-
-        # One prompt builder for every recording chat (web panel,
-        # API v1): the whole transcript with segment markers when it has
-        # segments, the participants, the notes this user can see, the
-        # output language and the assistant's name (Ambrose phase 2a). The
-        # history keeps the numbering the panel showed for earlier citations.
-        from src.services.assistant_events import (agent_user_context, panel_history, recording_events,
-                                                   tools_for_surface)
-        from src.services.inquire_agent import run_inquire_agent
-        from src.services.recording_chat import build_chat_messages, transcript_cut
-        from src.utils.localization import request_language
-        if not isinstance(message_history, list):
-            message_history = []
-        messages, segments = build_chat_messages(recording, current_user, user_message,
-                                                 panel_history(message_history), with_sources=True)
-
-        # Library tools on an open recording (Ambrose 2b): with the agent on,
-        # the model may also search the other recordings the user can access.
-        # The panel has no filters (they live on the Ask page), so any
-        # filter_* fields in the request are ignored. With the agent off, or
-        # when the endpoint rejects tool calls, the answer is the
-        # transcript-only one.
-        recording_scope = None
-        if _assistant_library_tools():
-            filters = {}
-            limit = SystemSetting.get_setting('transcript_length_limit', 30000)
-            recording_scope = {
-                'messages': messages,
-                'recording_id': recording.id,
-                'markers': bool(segments),
-                'cut': transcript_cut(recording, segments, limit),
-            }
-            user_ctx = agent_user_context(current_user, request_language())
-
-        # Capture context before generator starts (app context may not be available inside generator)
-        user_id = current_user.id
-        app = current_app._get_current_object()
-
-        # Resolved here, in the request context, before the response streams.
-        chat_temperature = get_temperature('chat')
-
-        def transcript_only():
-            """The single-call answer from the transcript in the prompt."""
-            stream = call_chat_completion(
-                messages=messages,
-                temperature=chat_temperature,
-                max_tokens=int(os.environ.get("CHAT_MAX_TOKENS", "2000")),
-                stream=True,
-                user_id=user_id,
-                operation_type='chat'
-            )
-            # Thinking tags split off; `source` events are added below.
-            yield from process_streaming_with_thinking(stream, user_id=user_id, operation_type='chat', app=app)
-
-        # Read here, in the request: the recording is not loaded while the
-        # answer streams.
-        _echo_sources = [value for value in (recording.transcription, recording.summary, recording.notes,
-                                             recording.title, recording.participants,
-                                             recording.original_filename, user_message)
-                         if isinstance(value, str)]
-
-        def chat_error_text(error):
-            return user_error_text(error, extra_sources=_echo_sources)
-
-        def generate():
-            # Push app context for entire generator execution
-            # This is needed because call_chat_completion checks budget which requires db access
-            ctx = app.app_context()
-            ctx.push()
-            try:
-                if recording_scope is None:
-                    raw = transcript_only()
-                else:
-                    raw = run_inquire_agent(
-                        app, user_id, user_ctx, user_message, [], None, filters,
-                        legacy_fallback=transcript_only, llm_call=call_chat_completion,
-                        tool_names=tools_for_surface('recording'), recording_scope=recording_scope,
-                        operation_type='chat')
-                # `source` events for the model's segment citations
-                # (src/services/assistant_events.py).
-                for event in recording_events(raw, segments):
-                    yield event
-
-            except TokenBudgetExceeded as e:
-                app.logger.warning(f"Token budget exceeded for user {user_id}: {e}")
-                yield f"data: {json.dumps({'error': str(e), 'budget_exceeded': True})}\n\n"
-            except Exception as e:
-                log_failure(app.logger, 'error',
-                            f"Error during chat stream generation for recording {recording_id}", e)
-                # Provide more helpful error message for connection issues
-                error_msg = str(e).lower()
-                if 'connection' in error_msg or 'connect' in error_msg or 'refused' in error_msg:
-                    yield f"data: {json.dumps(api_error('llm_connection_failed'))}\n\n"
-                else:
-                    # The provider's short message, without what it repeats
-                    # of the transcript or the question.
-                    yield f"data: {json.dumps({'error': chat_error_text(e)})}\n\n"
-            finally:
-                ctx.pop()
-
-        return Response(generate(), mimetype='text/event-stream')
-
-    except Exception as e:
-        log_failure(current_app.logger, 'error', "Error in chat endpoint", e)
-        error_msg = str(e).lower()
-        if 'connection' in error_msg or 'connect' in error_msg or 'refused' in error_msg:
-            return jsonify(api_error('llm_connection_failed')), 503
-        _data = request.get_json(silent=True) or {}
-        _recording = db.session.get(Recording, _data.get('recording_id')) if isinstance(_data.get('recording_id'), int) else None
-        return jsonify({'error': user_error_text(
-            e, _recording, extra_sources=[v for v in (_data.get('message'),) if isinstance(v, str)])}), 500
 
 
 # --- Tag Management for Recordings ---
@@ -3114,30 +2873,6 @@ def toggle_deletion_exempt(recording_id):
         return jsonify({'error': str(e)}), 500
 
 
-@recordings_bp.route('/api/recording/<int:recording_id>/process_chunks', methods=['POST'])
-@login_required
-def process_recording_chunks_endpoint(recording_id):
-    """Process chunks for a specific recording."""
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        if recording.user_id != current_user.id:
-            return jsonify(api_error('permission_denied')), 403
-
-        success = process_recording_chunks(recording_id)
-        if success:
-            return jsonify({'message': translate('server.apiMessage.chunksProcessed')})
-        else:
-            return jsonify(api_error('chunk_processing_failed')), 500
-
-    except Exception as e:
-        current_app.logger.error(f"Error in process chunks endpoint: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-# --- Inquire Mode API Endpoints ---
 
 
 # Hot-applied System Settings (high priority) with environment fallback.

@@ -21,7 +21,7 @@ def test_clinic_mode_is_off_by_default(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     assert config.clinic_mode_enabled() is False
     # Off means nothing is locked: upstream behaviour stays as it is.
-    assert config.feature_locked('chat') is False
+    assert config.feature_locked('generative_summary') is False
     assert config.feature_locked('some_unknown_feature') is False
     assert config.setting_ceiling('enable_auto_deletion') == (False, None)
 
@@ -48,7 +48,7 @@ def test_default_client_profile_is_managed_web_online():
 
 
 @pytest.mark.parametrize('feature', [
-    'public_sharing', 'chat', 'inquire', 'user_webhooks', 'personal_api_tokens',
+    'public_sharing', 'user_webhooks', 'personal_api_tokens',
     'token_query_parameters', 'auto_deletion', 'email_exports', 'speaker_identification',
 ])
 def test_locked_features_in_clinic_mode(clinic, feature):
@@ -117,7 +117,7 @@ def test_setting_without_ceiling_is_untouched(clinic):
     assert config.setting_ceiling('help_center_url') == (False, None)
 
 
-# --- local text model: chat / inquire / generative summary ----------------------
+# --- local text model: generative summary ----------------------
 
 @pytest.mark.parametrize('url', [
     'http://localhost:11434/v1', 'http://127.0.0.1:8000', 'http://127.5.5.5/v1',
@@ -142,8 +142,8 @@ def test_non_local_model_urls(url):
     assert config.is_local_model_url(url) is False
 
 
-@pytest.mark.parametrize('feature', ['chat', 'inquire', 'generative_summary'])
-def test_text_model_features_follow_the_model_host(clinic, monkeypatch, feature):
+def test_text_model_features_follow_the_model_host(clinic, monkeypatch):
+    feature = 'generative_summary'
     monkeypatch.setenv('CLINIC_LOCAL_MODEL_HOSTS', 'ollama')
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'https://api.openai.com/v1')
     assert config.feature_locked(feature) is True
@@ -163,4 +163,4 @@ def test_local_model_does_not_unlock_other_features(clinic, monkeypatch):
 def test_text_model_features_are_not_locked_outside_clinic_mode(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'https://api.openai.com/v1')
-    assert config.feature_locked('chat') is False
+    assert config.feature_locked('generative_summary') is False

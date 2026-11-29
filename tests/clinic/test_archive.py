@@ -363,10 +363,12 @@ def test_archive_audit_survives_pruning(scene, monkeypatch):
     db.session.commit()
     ordinary_id = ordinary.id
     monkeypatch.setattr(audit, 'retention_days', lambda: 1)
-    assert audit.prune_audit_events(now=utcnow() + timedelta(days=365)) > 0
+    now = utcnow() + timedelta(days=365)
+    assert audit.retention_boundary(now)['withheld'] >= 1
+    assert audit.prune_audit_events(now=now) == 0
     db.session.expire_all()
     assert db.session.get(AuditEvent, audit_id) is not None
-    assert db.session.get(AuditEvent, ordinary_id) is None
+    assert db.session.get(AuditEvent, ordinary_id) is not None
     assert len(events(scene['recording'])) == 1
 
 

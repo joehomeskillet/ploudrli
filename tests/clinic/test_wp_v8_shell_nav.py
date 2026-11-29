@@ -1,9 +1,8 @@
 """Clinic shell navigation in the normal page (v8-03; UI8-002, V8 P01/P02, UI-V6-D03/D04, UI-V8-D02).
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
-synthetic typist and dictation of the w213 mount test; no patient data). Headless
-Chromium logs in through the login form at 1440x900, 1280x720 and 768x844 and checks the following.
-The recorder-only phone shell is covered by browser/test_mobile_recorder_only.py.
+synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
+Chromium logs in through the login form at 1440x900, 1280x720 and 768x844 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -14,8 +13,8 @@ The recorder-only phone shell is covered by browser/test_mobile_recorder_only.py
 * a dictation opened from Aufnahmen and from Arbeitsliste opens the correction view and closing
   returns to the view it came from.
 
-The clinic shell also renders with legacy boot settings. The browser cases need Playwright
-and its Chromium (requirements-dev.lock), the gitignored static/vendor
+A legacy CLINIC_MODE=off boot config renders the same clinic shell, never the stock sidebar. The
+browser cases need Playwright and its Chromium (requirements-dev.lock), the gitignored static/vendor
 and a built static/css/tailwind.css; without them they error. The rendered-page cases need no browser.
 """
 
@@ -281,9 +280,11 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
 
 
 def test_stock_organizer_is_not_rendered_with_legacy_boot_config(tmp_path):
+    # Clinic behaviour is unconditional (Q-STANDALONE): a legacy CLINIC_MODE=off boot config still
+    # renders the clinic shell and never the stock organizer.
     out = _render(tmp_path, False)
     assert 'data-clinic-mode="True"' in out
     for marker in ('<aside', 'emptyState.readyToCapture', 'sidebar-content-wrapper', 'sidebar-open', 'app-header--detail'):
         assert marker not in out
-    assert 'data-testid="nav-recordings"' in out and "<clinic-recordings-view" in out
-    assert out.count('data-testid="nav-clinic-resources"') == 1
+    assert "clinic-primary-nav" in out and "<clinic-recordings-view" in out
+    assert out.count("data-testid=\"nav-clinic-resources\"") == 1

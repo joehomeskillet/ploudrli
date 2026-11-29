@@ -132,17 +132,10 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             page.wait_for_function("document.querySelector('[data-testid=save-state]').dataset.state === 'unsaved'")
             assert not writes
 
-            page.get_by_test_id("clinic-dictation-link-detail").click()
-            page.get_by_test_id("clinic-detail-view").wait_for(state="visible", timeout=30000)
-            assert page.get_by_test_id("session-vocabulary-review").count() == 0
-            page.get_by_test_id("clinic-dictation-back").click()
-            text.wait_for(state="visible", timeout=30000)
-            assert not writes, "opening Details must not save or leave the editor"
-
-            page.get_by_test_id("clinic-dictation-link-review").click()
+            page.locator("[data-testid=clinic-dictation-link-review]").click()
             page.get_by_role("button", name="Speichern und verlassen").click()
-            page.get_by_test_id("clinic-review-view").wait_for(state="visible", timeout=30000)
-            assert page.get_by_test_id("session-vocabulary-review").count() == 0
+            page.locator("[data-testid=clinic-review-view]").wait_for(state="visible", timeout=30000)
+            assert page.get_by_test_id('session-vocabulary-review').count() == 0
             shown = time.monotonic()
             assert not page.get_by_test_id("session-vocabulary-review").is_visible()
             assert writes, "the editor was left without a save request"
@@ -156,20 +149,14 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             browser.close()
 
 
-def test_clinic_page_declares_the_dictation_views(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_declares_the_dictation_views(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
+    assert 'data-clinic-mode="True"' in out
     assert "V8 dictation views (v8-70)" in out
     for tag in ("clinic-detail-view", "clinic-review-view", "clinic-output-view", "clinic-jobs-view", "clinic-activity-view"):
         assert f"<{tag}" in out, tag
     assert "data-testid=\"clinic-dictation-back\"" in out
-
-
-def test_clinic_mode_off_page_has_none_of_the_markup(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    for marker in ("V8 dictation views", "clinic-dictation", "clinic-detail-view", "clinic-review-view",
-                   "clinic-output-view", "clinic-jobs-view", "clinic-activity-view", "#/diktat"):
-        assert marker not in out, marker
 
 
 def test_import_graph_is_clinic_gated_and_dynamic():

@@ -59,15 +59,17 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
-                    status = row.get_by_test_id('recording-status')
-                    expect(status).to_have_count(1)
-                    expect(status).to_have_text('Arbeitsstand: Nicht gesendet')
+                    phase = row.get_by_test_id('recording-transcription-phase')
+                    if state == 'failed':
+                        expect(phase).to_have_count(0)
+                    else:
+                        expect(phase).to_have_text(
+                            '(Transkription wartet)' if state == 'queued' else '(Transkription läuft)')
+                    expect(row.get_by_test_id('recording-status')).to_have_text('Arbeitsstand: Nicht gesendet')
                 failed = text_state
                 completed = rows.filter(has=page.get_by_test_id('own-title').get_by_text('Synthetisch', exact=True))
                 expect(completed.get_by_test_id('recording-text-state')).to_have_text('Text erstellt')
-                status = completed.get_by_test_id('recording-status')
-                expect(status).to_have_count(1)
-                expect(status).to_have_text('Arbeitsstand: Zu schreiben')
+                expect(completed.get_by_test_id('recording-status')).to_have_text('Arbeitsstand: Zu schreiben')
             else:
                 view.get_by_test_id('worklist-table-toggle').click()
                 for label in ('Transkription wartet', 'Transkription läuft', 'Transkription fehlgeschlagen'):
@@ -81,9 +83,8 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
         page.goto(app_base + '/#/aufnahmen')
         support._wait_loading_overlay_gone(page)
         view = page.get_by_test_id('clinic-recordings-view')
-        view.get_by_test_id('open-link').filter(
-            has=page.get_by_test_id('own-title').get_by_text('Synthetic processing', exact=True)).click()
-        page.get_by_role('button', name='Verarbeitung', exact=True).click()
+        view.get_by_test_id('open-link').filter(has_text='Synthetic processing').click()
+        page.get_by_test_id('clinic-dictation-link-jobs').click()
         jobs = page.get_by_test_id('clinic-jobs-view')
         close = page.get_by_test_id('session-review-close')
         expect(jobs.or_(close)).to_be_visible()

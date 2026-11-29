@@ -231,7 +231,7 @@ export function createDetailViewController(options) {
     function applyWorkflow(next) {
         // Only what the API supplies is shown; a header without capabilities offers no action.
         const timeText = next?.recording_time?.at ? formatRecordingTime(next.recording_time).text : null;
-        const labelParts = [next?.case_display ? 'Fall-ID ' + next.case_display : null, timeText ? 'Aufnahmezeit ' + timeText : null].filter(Boolean);
+        const labelParts = [next?.case_display ? TEXT.caseId + ' ' + next.case_display : null, timeText ? 'Aufnahmezeit ' + timeText : null].filter(Boolean);
         workflow.load(next ? {
             dictationId,
             etag: next.etag || null,
@@ -597,7 +597,7 @@ const DetailBody = {
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
           <p v-if="leaseActionError" role="alert">{{ leaseActionError }}</p>
           <component :is="parts.Workflow"
-            v-if="status === 'ready' && !c.offline() && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
+            v-if="status === 'ready' && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
             :wf="c.workflow" />
           <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
             :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"

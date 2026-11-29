@@ -89,7 +89,6 @@ def _run(rid, connector):
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=conv), \
          patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "generate_title_task") as title, \
          patch.object(proc, "generate_summary_only_task") as summary, \
          patch.object(proc, "chunking_service") as chunking:
@@ -135,8 +134,7 @@ def test_no_transaction_is_open_during_the_summary_llm_call(ctx):
     url = "http://127.0.0.1:1/v1"
     with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
          patch.object(proc, "client", MagicMock(base_url=url)), \
-         patch.object(proc, "call_llm_completion", side_effect=fake_llm), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+         patch.object(proc, "call_llm_completion", side_effect=fake_llm):
         proc.generate_summary_only_task(app.app_context(), rec.id)
     assert seen.get("in_transaction") is False
     db.session.expire_all()
@@ -209,7 +207,6 @@ def test_an_empty_transcript_returns_its_message(ctx):
     with patch("src.services.transcription.get_connector", return_value=connector), \
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=conv), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "chunking_service") as chunking:
         chunking.needs_chunking.return_value = False
         chunking.get_audio_duration.return_value = 60.0
@@ -245,7 +242,6 @@ def test_a_completed_transcription_returns_no_failure(ctx):
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=conv), \
          patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "generate_title_task"), \
          patch.object(proc, "generate_summary_only_task"), \
          patch.object(proc, "chunking_service") as chunking:

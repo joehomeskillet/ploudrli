@@ -12,12 +12,6 @@
             <i class="fas fa-times" aria-hidden="true"></i>
         </button>
     </div>
-    {% if inquire_mode_enabled %}
-    <a href="/inquire" class="ph-row" data-phone-menu-item="ask">
-        {% with avatar_size = 'sm' %}{% include 'includes/assistant_avatar.html' %}{% endwith %}
-        <span class="ph-row__label" v-text="t('inquire.title', { name: assistantName })"></span>
-    </a>
-    {% endif %}
     {% if current_user.is_authenticated %}
     <button type="button" class="ph-row" data-notifications-toggle data-phone-menu-item="notifications" @click="toggleNotifications"
             :aria-expanded="isNotificationsOpen ? 'true' : 'false'">
@@ -45,9 +39,9 @@
     <a href="/admin" class="ph-row" data-phone-menu-item="admin">
         <i class="fas fa-user-shield" aria-hidden="true"></i><span class="ph-row__label" v-text="t('admin.title')"></span>
     </a>
-    {% elif is_group_admin or can_create_groups %}
+    {% elif can_manage_clinic_team %}
     <a href="/group-management" class="ph-row" data-phone-menu-item="groups">
-        <i class="fas fa-users-cog" aria-hidden="true"></i><span class="ph-row__label" v-text="t('nav.groupManagement')"></span>
+        <i class="fas fa-users-cog" aria-hidden="true"></i><span class="ph-row__label">Team verwalten</span>
     </a>
     {% endif %}
     {% endif %}

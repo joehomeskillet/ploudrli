@@ -67,11 +67,10 @@ def _is_clinic_refusal(response):
 # --- (a) clinic mode off leaves upstream behaviour alone ------------------------
 
 def test_off_the_guard_never_refuses(clinic_off, world):
-    for endpoint in (
-                     'recordings.chat_with_transcription', 'api_v1.chat_with_recording'):
-        url, method = _url(endpoint, world)
-        response = login(world['user_a']).open(url, method=method, json={})
-        assert not _is_clinic_refusal(response), endpoint
+    endpoint = 'api_v1.search_recordings_v1'
+    url, method = _url(endpoint, world)
+    response = login(world['user_a']).open(url, method=method, query_string={'q': 'synthetic'})
+    assert not _is_clinic_refusal(response), endpoint
 
 
 def test_off_an_unclassified_route_is_served(clinic_off, monkeypatch):
@@ -126,17 +125,18 @@ def test_off_webhook_routes_are_gone(clinic_off, world, method, url):
 # --- (b) clinic mode on blocks the forbidden functions --------------------------
 
 @pytest.mark.parametrize('method,url', [
-    ('POST', '/chat'), ('POST', '/api/inquire/chat'), ('POST', '/api/inquire/search'),
-    ('GET', '/inquire'), ('POST', '/api/v1/inquire'),
+    ('GET', '/ask'), ('GET', '/inquire'), ('POST', '/chat'),
+    ('GET', '/api/inquire/sessions'), ('POST', '/api/inquire/sessions'),
+    ('POST', '/api/inquire/search'), ('POST', '/api/inquire/chat'),
+    ('POST', '/api/inquire/download'), ('GET', '/api/inquire/available_filters'),
+    ('POST', '/api/v1/inquire'), ('POST', '/api/v1/recordings/1/chat'),
+    ('POST', '/recording/1/download/chat'), ('POST', '/api/recording/1/process_chunks'),
+    ('GET', '/admin/inquire/status'), ('POST', '/admin/inquire/process-recordings'),
+    ('POST', '/api/admin/migrate_recordings'),
 ])
-def test_chat_and_inquire_are_blocked(clinic_on, world, method, url):
+def test_retired_assistant_routes_return_not_found(clinic_on, world, method, url):
     response = login(world['user_a']).open(url, method=method, json={'recording_id': world['rec_a']})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
-
-
-def test_chat_with_an_own_recording_is_blocked(clinic_on, world):
-    response = login(world['user_a']).post(f'/api/v1/recordings/{world["rec_a"]}/chat', json={'message': 'hi'})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize('method,url', _WEBHOOK_PATHS)

@@ -820,8 +820,7 @@ def _real_summary_step(llm):
     url = "http://127.0.0.1:1/v1"
     with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
          patch.object(proc, "client", MagicMock(base_url=url)), \
-         patch.object(proc, "call_llm_completion", llm), \
-         patch.object(proc, "queue_inquire_chunks"):
+         patch.object(proc, "call_llm_completion", llm):
         yield None
 
 
@@ -912,7 +911,7 @@ def test_permanent_job_failure_sets_recording_error_message(track):
 # --------------------------------------------------------------------------
 
 def test_jobs_for_queue_lists_the_job_types_of_a_queue():
-    assert jobs_for_queue('index') == ['index_chunks']
+    assert jobs_for_queue('convert') == ['convert']
     assert jobs_for_queue('transcription') == TRANSCRIPTION_JOBS
 
 
@@ -922,13 +921,13 @@ def test_jobs_for_queue_refuses_an_unknown_queue():
 
 
 def test_jobs_for_queue_returns_a_copy():
-    first = jobs_for_queue('index')
+    first = jobs_for_queue('convert')
     first.append('injected')
-    assert jobs_for_queue('index') == ['index_chunks']
+    assert jobs_for_queue('convert') == ['convert']
 
 
 def test_the_queue_method_delegates():
-    assert job_queue.jobs_for_queue('index') == ['index_chunks']
+    assert job_queue.jobs_for_queue('convert') == ['convert']
 
 
 # --------------------------------------------------------------------------

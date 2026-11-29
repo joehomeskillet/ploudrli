@@ -350,6 +350,7 @@ export function createCorrectionViewController(options) {
     let knownRevision;
     let disposed = false;
     let active = opts.active !== false;
+    let acquireOnResume = false;
     let opening = null;
     let closing = false;
     const switchingUser = ref(false);
@@ -439,7 +440,15 @@ export function createCorrectionViewController(options) {
         return true;
     }
 
-    const alignment = useCorrectionAlignment({ editor, client, dictationId, seek, vue: V || undefined });
+    const alignment = useCorrectionAlignment({
+        editor, client, dictationId, seek, vue: V || undefined,
+        canRequestAlignment() {
+            const audio = audioEl.value;
+            // A revision can exist before its media is available to the player.
+            return active && !closing && audio?.readyState >= 1 && !audio.error && audio.currentSrc
+                && audio.currentSrc === audio.src && audio.getAttribute('src') === editor.audio.value.src;
+        },
+    });
 
     // Adapter for the correction modes (w153); inert until the element is bound.
     const modeAudio = {
@@ -607,6 +616,7 @@ export function createCorrectionViewController(options) {
             createAudioContext: factory ? () => { gainContext = factory(); return gainContext; } : undefined,
         }, { shallowRef: api.shallowRef || shallowRef });
         gainState.value = gain.state;
+        listen('loadedmetadata', alignment.requestMissingAlignment);
         listen('play', () => {
             if (gainContext && typeof gainContext.resume === 'function') Promise.resolve(gainContext.resume()).catch(() => {});
             if (gain) gain.start();
@@ -629,6 +639,7 @@ export function createCorrectionViewController(options) {
         // Highlight follows the real media position (rAF while playing, events otherwise); it never touches focus or editor state.
         highlighter = createPlaybackHighlighter({ alignment: playbackAlignment, audio: el, root: alignmentRoot, follow: false });
         highlighter.refresh();
+        void alignment.requestMissingAlignment();
     }
 
     /** Element holding the aligned words; the highlighter marks [data-link] children and follows them. */
@@ -682,6 +693,18 @@ export function createCorrectionViewController(options) {
         return res;
     }
 
+    async function acquireAutomaticLease(isCurrent = () => true) {
+        // A hidden editor can still finish loading. Defer its automatic write until it is visible again.
+        const canSend = () => {
+            if (disposed || closed || asrWait.value || !isCurrent()) return false;
+            if (!active) acquireOnResume = true;
+            return active;
+        };
+        if (!canSend()) return;
+        const res = await client.request(dictationPath + '/leases', { canSend });
+        if (res.outcome === 'ok' && res.data?.may_acquire === true && canSend()) await editor.acquire({ canSend });
+    }
+
     async function refreshAsrWait() {
         const generation = ++waitGeneration;
         const res = await client.request(dictationPath + '/detail');
@@ -698,9 +721,7 @@ export function createCorrectionViewController(options) {
                 ? { asr_wait_message: 'Text wird erstellt …', status_axes: axes } : null;
             if (wasWaiting && !asrWait.value && ready.value && active && !editor.dirty.value) {
                 if (opts.openMode === 'correction') {
-                    const lease = await client.request(dictationPath + '/leases');
-                    if (disposed || generation !== waitGeneration) return;
-                    if (lease.outcome === 'ok' && lease.data?.may_acquire === true) await editor.acquire();
+                    await acquireAutomaticLease(() => generation === waitGeneration);
                 }
                 if (!disposed && generation === waitGeneration && !editor.dirty.value) await load({ readOnlyAlignment: true });
             }
@@ -1082,6 +1103,10 @@ export function createCorrectionViewController(options) {
         }
     };
     const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
+    const resumeAutomaticLease = runLease(async () => {
+        await opening;
+        if (ready.value && editor.lease.value.status !== 'held') await acquireAutomaticLease();
+    });
     const leaseButtons = () => editor.availableLeaseActions()
         .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
@@ -1128,10 +1153,7 @@ export function createCorrectionViewController(options) {
         if (opts.openMode === 'correction') {
             await waiting;
             if (disposed) return null;
-            if (!asrWait.value) {
-                const res = await client.request(dictationPath + '/leases');
-                if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
-            }
+            await acquireAutomaticLease();
         }
         // Opening can acquire the write lease while only reading alignment.
         const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
@@ -1158,6 +1180,12 @@ export function createCorrectionViewController(options) {
         if (active) {
             modes.start();
             pedal?.attach();
+            if (acquireOnResume) {
+                acquireOnResume = false;
+                void resumeAutomaticLease();
+            } else {
+                void alignment.requestMissingAlignment();
+            }
         } else {
             pedal?.detach();
             modes.cancelResume();
@@ -1211,7 +1239,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    const close = (reviewVocabulary = true) => endSession(true, { review: reviewVocabulary });
+    const close = () => endSession(true);
     const finishReport = (navigate = false) => endSession(navigate, { review: false });
     async function saveBeforeClose(allowSuspended) {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
@@ -1505,6 +1533,7 @@ export const CorrectionBody = {
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             active: props.active,
+            openMode: props.openMode,
             onSessionEnd: (navigate) => {
                 // Lease release has already queued the proposals. The host can defer review during navigation.
                 if (!props.active || (navigate && !props.shouldReviewOnClose())) return;
@@ -1534,9 +1563,8 @@ export const CorrectionBody = {
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
             unregisterDeparture?.();
-            const disposed = c.dispose();
             dismissSessionReview();
-            return disposed;
+            return c.dispose();
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');
@@ -1742,7 +1770,7 @@ export const CorrectionBody = {
         const editorField = () => documentMode.value
             ? runField(currentRun.value?.run.id) || runRoot.value?.querySelector('[data-run-id]')
             : textEl.value;
-        const canAddPhrase = V.computed(() => props.active !== false && canEdit.value && props.openMode !== 'player');
+        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
         const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
             ? vocabulary.saveEntry(draft)
             : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => editorField()?.focus());

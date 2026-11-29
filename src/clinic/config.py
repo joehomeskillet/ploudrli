@@ -111,16 +111,15 @@ def client_profile() -> str:
 
 # Features that stay available, but only against a local text model (owner
 # decision of 2026-11-17). They do not depend on the defaults flag.
-LOCAL_MODEL_FEATURES = frozenset({'chat', 'inquire', 'generative_summary'})
+LOCAL_MODEL_FEATURES = frozenset({'generative_summary'})
 
 _LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
     '127.0.0.0/8', '::1/128', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7',
 ))
 DEFAULT_LOCAL_MODEL_HOSTS = ('speaches', 'host.docker.internal', 'localhost')
-# The text model is required; the others fall back to it (chat, translation) or
-# are optional (embedding service) and only count when they are set.
+# The translation model falls back to the required text model when unset.
 REQUIRED_MODEL_URL = 'TEXT_MODEL_BASE_URL'
-OPTIONAL_MODEL_URLS = ('CHAT_MODEL_BASE_URL', 'TRANSLATION_MODEL_BASE_URL', 'EMBEDDING_BASE_URL')
+OPTIONAL_MODEL_URLS = ('TRANSLATION_MODEL_BASE_URL',)
 _FORBIDDEN_URL_CHARS = re.compile(r'[\\\s\x00-\x1f\x7f@]')
 
 
@@ -170,11 +169,7 @@ def _model_url(name: str) -> str:
 
 
 def text_model_is_local() -> bool:
-    """True when every text, chat, translation and embedding endpoint is local.
-
-    A transcript goes to any of them (summary, chat, translation, inquire
-    chunks), so one public URL makes the whole set non-local.
-    """
+    """True when the text model and any configured translation model are local."""
     if not is_local_model_url(_model_url(REQUIRED_MODEL_URL)):
         return False
     return all(is_local_model_url(_model_url(n)) for n in OPTIONAL_MODEL_URLS if _model_url(n))
@@ -183,8 +178,8 @@ def text_model_is_local() -> bool:
 def feature_locked(name: str) -> bool:
     """True when clinic mode is on and the feature is not explicitly enabled.
 
-    Deny by default: a name the defaults do not know is locked. Chat, inquire
-    and generative summary are locked unless the text model is local.
+    Deny by default: a name the defaults do not know is locked.
+    Generative summary is locked unless the text model is local.
     """
     if not clinic_mode_enabled():
         return False

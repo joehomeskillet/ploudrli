@@ -50,7 +50,7 @@ Das Modul zur Bereinigung alter Stimmdaten registriert bei seiner Verwendung `ad
 
 ## Veraltete und übernommene Ereignisse
 
-Das Register enthält weiterhin übernommene Upstream-Ereignisse. Sie sind veraltet: Der Klinik-Fork bietet die Funktionen hinter den meisten davon nicht an (SSO-Kontoverknüpfung, persönliche API-Tokens, öffentliche Freigaben und Löschung, Ordner, Gruppen, Inquire-Modus); diese Ereignisse treten daher normalerweise nicht auf. Ihr Vorhandensein im Register belegt nicht, dass die Funktion angeboten wird. E-Mail und KIS-Zustellung haben hier keine Ereignisse, weil der Fork sie nicht anbietet.
+Das Register enthält weiterhin übernommene Upstream-Ereignisse. Sie sind veraltet: Der Klinik-Fork bietet die Funktionen hinter den meisten davon nicht an (SSO-Kontoverknüpfung, persönliche API-Tokens, öffentliche Freigaben und Löschung, Ordner, Gruppen); diese Ereignisse treten daher normalerweise nicht auf. Ihr Vorhandensein im Register belegt nicht, dass die Funktion angeboten wird. E-Mail und KIS-Zustellung haben hier keine Ereignisse, weil der Fork sie nicht anbietet.
 
 | Ereignis | Bedeutung |
 |---|---|
@@ -59,7 +59,8 @@ Das Register enthält weiterhin übernommene Upstream-Ereignisse. Sie sind veral
 | `recording.viewed`, `recording.downloaded`, `recording.exported` | Veraltet: übernommene Anzeige-, Download- und Exportvorgänge; Klinik-Lesezugriffe verwenden `recording.content.read` und `recording.media.*` |
 | `recording.deleted`, `recording.audio.deleted` | Veraltet: Löschung; der Klinik-Fork archiviert statt zu löschen, siehe [Aufbewahrung](retention.md) |
 | `admin.user.created`, `admin.user.changed`, `admin.user.password_set`, `admin.user.unlocked`, `admin.user.role_changed`, `admin.user.deleted` | Ereignisse der Kontoverwaltung (die Gruppe `admin.user.*` oben) |
-| `admin.retention.run`, `admin.inquire.processed` | Veraltet: übernommener Aufbewahrungslauf und Inquire-Verarbeitung |
+| `admin.retention.run` | Veraltet: übernommener Aufbewahrungslauf |
+| `admin.inquire.processed` | Veraltet: Anfragen an den entfernten Inquire-Assistenten |
 | `group.created`, `group.changed`, `group.deleted`, `group.member.added`, `group.member.role_changed`, `group.member.removed` | Übernommene Gruppenverwaltung; die Poolverwaltung hat eigene Verlaufstabellen |
 | `audit.pruned` | Veraltet: Bereinigungsnachweis; der Klinik-Bereinigungsjob löscht keine Zeilen (siehe unten) |
 

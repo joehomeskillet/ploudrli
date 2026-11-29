@@ -132,7 +132,8 @@ def test_transcription_select_is_filled_from_the_shared_list(make_user):
 
 
 def test_transcription_select_without_a_stored_value_selects_auto_detect(make_user):
-    uid = make_user()
+    # SA-27: new accounts default to German, so "no stored value" is set explicitly.
+    uid = make_user(transcription_language=None)
     with _client(uid) as client:
         html = client.get('/account').get_data(as_text=True)
     select = _select(html, 'transcription_language')

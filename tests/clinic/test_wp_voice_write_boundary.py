@@ -62,10 +62,13 @@ def test_clinic_mode_blocks_save_training_but_keeps_turn_labels(env, clinic_on):
     assert db.session.get(Recording, rec.id).speaker_label_map == {'SPEAKER_00': 'Synthetic Person'}
 
 
-def test_upstream_training_unchanged_with_clinic_mode_off(env, clinic_off):
+def test_no_save_training_without_clinic_mode(env, clinic_off):
+    # SA-25: the stock training is removed; the retired switch changes nothing.
     author, _, speaker, rec, _ = env
-    assert _names(rec, author)['stored'] == 1
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=speaker.id).count() == 1
+    assert _names(rec, author)['stored'] == 0
+    db.session.commit()
+    assert SpeakerVoiceSample.query.count() == 0
+    assert db.session.get(Speaker, speaker.id).average_embedding is None
 
 
 def test_direct_record_sample_drops_stale_sample(env, clinic_on):

@@ -30,11 +30,11 @@ The clinic fork does not offer cloud ASR connectors or cloud fallback. The remai
 
 **KI-Zusammenfassung** is part of the current clinic UI. It reads a saved text revision, leaves the dictation text unchanged and binds its result to that revision. Later corrections can make the summary stale. Generation requires a local text model and the relevant view/edit permissions; there is no hosted fallback for this revision-bound summary. **Modellwahl** stores model identifiers, not service URLs or credentials.
 
-For text-model features, `TEXT_MODEL_BASE_URL` must be local, and each configured `CHAT_MODEL_BASE_URL`, `TRANSLATION_MODEL_BASE_URL` and `EMBEDDING_BASE_URL` must also be local. The allowlist is `CLINIC_LOCAL_MODEL_HOSTS`, defaulting to `speaches,host.docker.internal,localhost`; loopback and private IP addresses are also accepted. Other service names need explicit inclusion. See [Model configuration](model-configuration.md).
+For text-model features, `TEXT_MODEL_BASE_URL` must be local, and each configured `TRANSLATION_MODEL_BASE_URL` must also be local. The allowlist is `CLINIC_LOCAL_MODEL_HOSTS`, defaulting to `speaches,host.docker.internal,localhost`; loopback and private IP addresses are also accepted. Other service names need explicit inclusion. See [Model configuration](model-configuration.md).
 
 This check does not protect every inherited background path. The automatic title step and summaries for recordings without a linked clinic dictation still use the inherited text-model client. Setting `TEXT_MODEL_API_KEY` without a local `TEXT_MODEL_BASE_URL` selects a hosted default. Configure a local text endpoint or leave both unset. `disable_auto_summarization` stops automatic summaries, not automatic titles.
 
-Keep `ENABLE_INQUIRE_MODE=false`: inherited transcript indexing is not protected by the clinic route lock. If configured, an embedding endpoint receives transcript passages. The clinic UI offers no Ambrose chat or cross-recording Ask screen. The optional speaker service at `CLINIC_SPEAKER_SERVICE_URL` also lacks a locality check; leave it unset or use a reviewed local service.
+The optional speaker service at `CLINIC_SPEAKER_SERVICE_URL` also lacks a locality check; leave it unset or use a reviewed local service.
 
 Local does not mean encrypted in transit. An `http://` endpoint sends data over its network path without TLS. Review the actual endpoints, network boundaries and certificates. Hotwords and vocabulary settings are decoder hints, not evidence of acoustic training or measured recognition quality.
 
@@ -72,6 +72,6 @@ Keep `LOG_LEVEL` at `INFO` or higher when handling sensitive data. Debug logging
 
 ## Operational review
 
-Before a locally approved deployment, verify local model endpoints and TLS, narrow roles and pool grants, secure cookies and session limits, storage mounts and encryption, independent audit protection, and a complete restore test. Keep `ENABLE_INQUIRE_MODE`, `ENABLE_AUTO_PROCESSING` and `ENABLE_AUTO_EXPORT` off, and leave `PRESERVE_TEMP_AUDIO` unset. These inherited background mechanisms are not a clinic approval workflow.
+Before a locally approved deployment, verify local model endpoints and TLS, narrow roles and pool grants, secure cookies and session limits, storage mounts and encryption, independent audit protection, and a complete restore test. Keep `ENABLE_AUTO_PROCESSING` and `ENABLE_AUTO_EXPORT` off, and leave `PRESERVE_TEMP_AUDIO` unset. These inherited background mechanisms are not a clinic approval workflow.
 
 Record unresolved evidence explicitly. Local-address validation gaps, browser-profile mapping, disabled managed offline storage, production retention/recovery approval and the open web-parity register remain limitations. A green synthetic test does not close them.

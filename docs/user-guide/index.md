@@ -10,7 +10,7 @@ Use the browser to record a dictation, check the locally recognised text against
 - **Typist or reviewer:** [Open and correct a transcript](transcripts.md), [inspect a template](transcript-templates.md) or [work with the keyboard](keyboard-shortcuts.md).
 - **Working with colleagues:** [Hand over a dictation](sharing.md), [understand pools](groups.md) and [find an item in the lists](folders.md).
 - **Your workstation:** [Settings](settings.md), [browser installation and offline limits](pwa.md), [mobile and device import](companion-apps.md).
-- **Looking for an upstream feature?** See [Ambrose](ambrose.md), [cross-recording questions](inquire-mode.md), [API tokens](api-tokens.md) and the [API reference](api-reference.md).
+- **Looking for an upstream feature?** See [API tokens](api-tokens.md) and the [API reference](api-reference.md).
 
 A visible list item, permission to listen, an editing lease, release authority and permission to export original audio are separate. Sign in with your assigned account and act on the dictations it shows.
 

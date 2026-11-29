@@ -98,7 +98,6 @@ def _run(rec, connector, job=None, **kwargs):
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=converted), \
          patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "generate_title_task"), \
          patch.object(proc, "generate_summary_only_task"), \
          patch("src.clinic.follow_up.enqueue_follow_up"), \

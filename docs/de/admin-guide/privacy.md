@@ -30,11 +30,11 @@ Der Klinik-Fork bietet weder Cloud-ASR-Konnektoren noch Cloud-Fallback. Es bleib
 
 **KI-Zusammenfassung** gehört zur aktuellen Klinikoberfläche. Sie liest eine gespeicherte Textrevision, lässt den Diktattext unverändert und bindet ihr Ergebnis an diese Revision. Spätere Korrekturen können die Zusammenfassung veralten lassen. Die Erzeugung benötigt ein lokales Textmodell und die entsprechenden Lese-/Bearbeitungsrechte; für diese revisionsgebundene Zusammenfassung gibt es keinen gehosteten Fallback. **Modellwahl** speichert Modellkennungen, keine Dienst-URLs oder Zugangsdaten.
 
-Für Textmodellfunktionen muss `TEXT_MODEL_BASE_URL` lokal sein; jede konfigurierte `CHAT_MODEL_BASE_URL`, `TRANSLATION_MODEL_BASE_URL` und `EMBEDDING_BASE_URL` muss ebenfalls lokal sein. Die Positivliste ist `CLINIC_LOCAL_MODEL_HOSTS`, standardmässig `speaches,host.docker.internal,localhost`; Loopback- und private IP-Adressen werden ebenfalls akzeptiert. Andere Dienstnamen benötigen einen ausdrücklichen Eintrag. Siehe [Modellwahl](model-configuration.md).
+Für Textmodellfunktionen muss `TEXT_MODEL_BASE_URL` lokal sein; jede konfigurierte `TRANSLATION_MODEL_BASE_URL` muss ebenfalls lokal sein. Die Positivliste ist `CLINIC_LOCAL_MODEL_HOSTS`, standardmässig `speaches,host.docker.internal,localhost`; Loopback- und private IP-Adressen werden ebenfalls akzeptiert. Andere Dienstnamen benötigen einen ausdrücklichen Eintrag. Siehe [Modellwahl](model-configuration.md).
 
 Diese Prüfung schützt nicht jeden übernommenen Hintergrundpfad. Der automatische Titelschritt und Zusammenfassungen für Aufnahmen ohne verknüpftes Klinikdiktat verwenden weiterhin den übernommenen Textmodellclient. `TEXT_MODEL_API_KEY` ohne lokale `TEXT_MODEL_BASE_URL` wählt einen gehosteten Standard. Konfigurieren Sie einen lokalen Textendpunkt oder lassen Sie beide Werte offen. `disable_auto_summarization` stoppt automatische Zusammenfassungen, nicht automatische Titel.
 
-Lassen Sie `ENABLE_INQUIRE_MODE=false`: Die übernommene Transkriptindizierung wird nicht durch die Klinik-Routensperre geschützt. Ein konfigurierter Embedding-Endpunkt erhält Transkriptpassagen. Die Klinikoberfläche bietet weder Ambrose-Chat noch eine diktatübergreifende Ask-Ansicht. Auch dem optionalen Sprecherdienst unter `CLINIC_SPEAKER_SERVICE_URL` fehlt eine Lokalitätsprüfung; lassen Sie den Wert offen oder verwenden Sie einen geprüften lokalen Dienst.
+Dem optionalen Sprecherdienst unter `CLINIC_SPEAKER_SERVICE_URL` fehlt eine Lokalitätsprüfung; lassen Sie den Wert offen oder verwenden Sie einen geprüften lokalen Dienst.
 
 Lokal bedeutet nicht transportverschlüsselt. Ein `http://`-Endpunkt überträgt Daten auf seinem Netzwerkpfad ohne TLS. Prüfen Sie tatsächliche Endpunkte, Netzwerkgrenzen und Zertifikate. Hotwords und Wortschatzeinstellungen sind Decoderhinweise, kein Nachweis für akustisches Training oder gemessene Erkennungsqualität.
 
@@ -72,6 +72,6 @@ Halten Sie `LOG_LEVEL` beim Umgang mit schützenswerten Daten auf `INFO` oder h�
 
 ## Betriebliche Prüfung
 
-Prüfen Sie vor einem lokal freigegebenen Deployment lokale Modellendpunkte und TLS, enge Rollen und Poolrechte, sichere Cookies und Sitzungsgrenzen, Speichermounts und Verschlüsselung, unabhängigen Auditschutz und eine vollständige Wiederherstellung. Lassen Sie `ENABLE_INQUIRE_MODE`, `ENABLE_AUTO_PROCESSING` und `ENABLE_AUTO_EXPORT` aus sowie `PRESERVE_TEMP_AUDIO` ungesetzt. Diese übernommenen Hintergrundmechanismen sind kein Klinik-Freigabeverfahren.
+Prüfen Sie vor einem lokal freigegebenen Deployment lokale Modellendpunkte und TLS, enge Rollen und Poolrechte, sichere Cookies und Sitzungsgrenzen, Speichermounts und Verschlüsselung, unabhängigen Auditschutz und eine vollständige Wiederherstellung. Lassen Sie `ENABLE_AUTO_PROCESSING` und `ENABLE_AUTO_EXPORT` aus sowie `PRESERVE_TEMP_AUDIO` ungesetzt. Diese übernommenen Hintergrundmechanismen sind kein Klinik-Freigabeverfahren.
 
 Halten Sie offene Nachweise ausdrücklich fest. Lücken der Lokalitätsprüfung, Browserprofilzuordnung, deaktivierter verwalteter Offlinespeicher, produktive Aufbewahrungs-/Wiederherstellungsfreigabe und das offene Web-Paritätsregister bleiben Grenzen. Ein grüner synthetischer Test schliesst sie nicht.

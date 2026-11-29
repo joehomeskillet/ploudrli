@@ -23,7 +23,7 @@ from src.services.llm_settings import get_temperature
 from src.clinic import recognition_state
 from src.clinic.llm_limits import local_text_client_ready
 from src.database import db
-from src.models import Recording, Tag, TranscriptChunk, SystemSetting, GroupMembership, RecordingTag, User, NamingTemplate
+from src.models import Recording, Tag, SystemSetting, GroupMembership, RecordingTag, User, NamingTemplate
 from src.services.llm import is_using_openai_api, call_llm_completion, format_api_error_message, TEXT_MODEL_NAME, client, http_client_no_proxy, TokenBudgetExceeded
 from src.utils import extract_json_object, safe_json_loads
 from src.utils.ffprobe import get_codec_info, is_video_file, is_lossless_audio, FFProbeError, has_audio_stream, probe_rejected_input
@@ -116,7 +116,6 @@ def resolve_hotwords(hotwords, admin_default):
 # Configuration from environment
 # Note: Legacy ASR paths (USE_ASR_ENDPOINT, transcribe_audio_asr, etc.) were removed.
 # All transcription now uses the connector architecture via transcribe_with_connector().
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 
 # chunking_service, ENABLE_CHUNKING, transcription_api_key, and transcription_base_url
 # are imported from src.config.app_config
@@ -286,13 +285,7 @@ def _connector_specs_log(specs):
 
 
 def finish_processing(recording_id):
-    """The last step of every processing path (#412).
-
-    Marks the recording COMPLETED and queues the Inquire index, when enabled.
-    Every exit of the pipeline calls this (title only, summary, empty or skipped
-    summary, short transcription). An index queue failure is logged and the
-    recording stays COMPLETED.
-    """
+    """Finish processing and mirror the completed recording to its clinic dictation."""
     recording = db.session.get(Recording, recording_id)
     if not recording:
         return
@@ -303,20 +296,6 @@ def finish_processing(recording_id):
     if dictation is not None:
         recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
-    if ENABLE_INQUIRE_MODE:
-        try:
-            queue_inquire_chunks(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Could not queue the Inquire chunks for completed recording {recording_id}: {e}")
-
-
-def queue_inquire_chunks(recording_id):
-    """Queue a rebuild of a recording's Inquire chunks on the index workers (#541)."""
-    from src.services.job_queue import job_queue
-
-    recording = db.session.get(Recording, recording_id)
-    if recording:
-        job_queue.enqueue(recording.user_id, recording_id, 'index_chunks')
 
 
 def generate_title_task(app_context, recording_id, will_auto_summarize=False):
@@ -806,7 +785,7 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             db.session.commit()
             current_app.logger.info(f"Summarization completed for recording {recording_id} in {recording.summarization_duration_seconds}s.")
 
-            # Status, export and Inquire chunks (#305, #412).
+            # Status and export (#305, #412).
             # The steps after COMPLETED are best-effort inside finish_processing,
             # so an export hiccup cannot reach the except below and
             # overwrite a good summary with an error.
@@ -1810,7 +1789,9 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     needs_chunking=needs_chunking_check,
                     is_asr_endpoint=False,  # Using connector architecture
                     delete_original=False,  # Keep original, we may need it for retry
-                    connector_specs=connector_specs
+                    connector_specs=connector_specs,
+                    # Decoded dictations and the synthetic connector require PCM WAV.
+                    compress_lossless=not (dictation_wav or connector_name == 'clinic_stub'),
                 )
 
                 if conversion_result.output_path != actual_filepath:
@@ -1891,6 +1872,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
                         clinic_prior = lock_projection(recording)
                         recording.transcription_language = normalize_language_code(
                             getattr(chunk_result, 'language', None))
@@ -1950,6 +1932,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
                         clinic_prior = lock_projection(recording)
                         # Record the language the service reported for this
                         # audio. Normalised because backends differ on whether

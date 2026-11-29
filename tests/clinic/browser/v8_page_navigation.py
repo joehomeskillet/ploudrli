@@ -118,18 +118,11 @@ def show_recording(page, base, *, recorder_only=False):
     expect(view.get_by_test_id("status")).to_have_text("Bereit zur Aufnahme")
     expect(view.get_by_test_id("author")).to_have_count(0)
     upload = view.get_by_role("link", name="Datei hochladen", exact=True)
-    narrow = page.evaluate("matchMedia('(width < 768px)').matches")
-    short_touch = page.evaluate(
-        "matchMedia('(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)').matches"
-    )
-    if recorder_only or narrow or short_touch:
+    if recorder_only:
         expect(upload).to_be_hidden()
     else:
         expect(upload).to_be_visible()
     expect(view.get_by_test_id("rec-begin")).to_be_visible()
-    purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
-    expect(purposes.get_by_role("radio")).to_have_count(4)
-    expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
     expect(view.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
     for kind in ("sitzung", "patientengespraech", "notiz"):
         expect(view.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_visible()

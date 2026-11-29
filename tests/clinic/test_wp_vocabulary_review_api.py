@@ -675,7 +675,8 @@ def test_security_guards_unauthenticated_and_csrf(app_env, monkeypatch):
 # ============================================================================
 
 
-def test_undo_transition_and_history(app_env):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_undo_transition_and_history(app_env, monkeypatch, legacy_mode):
     app, _ = app_env
     client = app.test_client()
 
@@ -701,6 +702,10 @@ def test_undo_transition_and_history(app_env):
     assert res1.json["revision"] == 2
 
     # 2. Undo decision via Blueprint endpoint
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     undo_headers = _login(client, 101)
     res_undo = client.post(
         f"{PATH_REVIEWS}/{item_id}/undo",
@@ -728,7 +733,8 @@ def test_undo_transition_and_history(app_env):
 # ============================================================================
 
 
-def test_list_review_queue_and_etag(app_env):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_list_review_queue_and_etag(app_env, monkeypatch, legacy_mode):
     app, _ = app_env
     client = app.test_client()
 
@@ -741,6 +747,10 @@ def test_list_review_queue_and_etag(app_env):
     headers = _login(client, 101)
 
     # Read user review queue
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     res = client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101", headers=headers)
     assert res.status_code == 200
     data = res.json

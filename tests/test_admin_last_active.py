@@ -217,7 +217,7 @@ def test_a_stored_time_is_reported_as_an_explicit_utc_instant(accounts):
         assert datetime.fromisoformat(row['last_seen_at'].removesuffix('Z')) == months_ago
 
 
-def test_a_group_admin_is_not_given_the_time(accounts):
+def test_a_group_admin_cannot_read_last_activity(accounts):
     with app.app_context():
         lead = _user(accounts, 'lead')
         member = _user(accounts, 'member')
@@ -233,13 +233,9 @@ def test_a_group_admin_is_not_given_the_time(accounts):
             ])
             db.session.commit()
 
-            rows = _listed_users(_client_for(lead), 'per_page=1000&sort=last_active&order=desc')
-
-            assert {row['id'] for row in rows} == {lead.id, member.id}
-            assert all('last_seen_at' not in row for row in rows)
-            # The sort is not honoured either, since it would reveal the order
-            # (by last active the lead would be first): the order is by id.
-            assert [row['id'] for row in rows] == [member.id, lead.id]
+            response = _client_for(lead).get('/admin/users?per_page=1000&sort=last_active&order=desc')
+            assert response.status_code == 403
+            assert 'users' not in response.json
         finally:
             db.session.rollback()
             GroupMembership.query.filter_by(group_id=group.id).delete()

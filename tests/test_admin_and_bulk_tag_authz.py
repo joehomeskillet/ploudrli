@@ -40,7 +40,7 @@ def _login(client, user):
         pass
 
 
-def test_group_admin_only_sees_own_group_members():
+def test_group_admin_cannot_read_account_inventory():
     with app.app_context():
         group_admin = _user('gadmin')
         member = _user('gmember')
@@ -58,12 +58,9 @@ def test_group_admin_only_sees_own_group_members():
         client = app.test_client()
         _login(client, group_admin)
         resp = client.get('/admin/users?per_page=100')
-        assert resp.status_code == 200
-        returned_ids = {u['id'] for u in resp.get_json()['users']}
-
-        assert group_admin.id in returned_ids   # self
-        assert member.id in returned_ids         # their group member
-        assert outsider.id not in returned_ids   # NOT the whole directory
+        assert resp.status_code == 403
+        assert resp.json['code'] == 'forbidden'
+        assert 'users' not in resp.json
 
         for u in (group_admin, member, outsider):
             db.session.delete(u)

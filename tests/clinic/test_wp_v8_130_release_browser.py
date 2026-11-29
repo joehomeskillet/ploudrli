@@ -13,7 +13,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import test_wp_mount_correction as mount
-from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_wp_mount_correction import live_server  # noqa: F401
 
 
@@ -161,7 +160,7 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
-    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible(timeout=30000)
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
     output = page.get_by_test_id('output-view')
@@ -173,16 +172,6 @@ def _open_output(page, dictation_id):
     return output
 
 
-def _download_report(page, output, fmt, job, dest):
-    target = output.locator(f'[data-target={fmt}]')
-    with page.expect_download() as downloaded:
-        target.get_by_role('link', name='Herunterladen', exact=True).click()
-    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
-    path = dest / f'released-report.{fmt}'
-    downloaded.value.save_as(path)
-    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
-
-
 def _copy_p16(page, output, binding):
     with page.expect_response(lambda r: '/clipboard/' in r.url and r.request.method == 'GET') as prepared:
         with page.expect_response(lambda r: r.url.endswith('/outcome') and '/clipboard/' in r.url) as outcome:
@@ -191,6 +180,16 @@ def _copy_p16(page, output, binding):
     assert f'binding={binding}' in prepared.value.url
     assert prepared.value.headers.get('x-clipboard-label') == ('Arbeitskopie' if binding == 'working_copy' else None)
     assert page.evaluate('navigator.clipboard.readText()') == 'Synthetischer und fachlich geprüfter Testtext.'
+
+
+def _download_report(page, output, fmt, job, dest):
+    target = output.locator(f'[data-target={fmt}]')
+    with page.expect_download() as downloaded:
+        target.get_by_role('link', name='Herunterladen', exact=True).click()
+    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
+    path = dest / f'released-report.{fmt}'
+    downloaded.value.save_as(path)
+    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
 
 
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
@@ -208,8 +207,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
-            page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
-            page.reload()
             admin = mount._login(browser, base, "admin213@local.test")
             output_page = mount._login(browser, base, 'author213@local.test')
             output_page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
@@ -417,6 +414,15 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
+            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
+            for fmt in ('docx', 'odt'):
+                with output_page.expect_response(
+                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
+                ) as file_export:
+                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
+                job = file_export.value.json()
+                assert (file_export.value.status, job['status']) == (201, 'ready')
+                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)

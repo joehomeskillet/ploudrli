@@ -44,11 +44,11 @@ The **Abnahme** page configures whether a dictation requires acceptance and who 
 
 ## Clinic mode and processing
 
-`CLINIC_MODE` accepts `1`, `true`, `yes` or `on`. Its contract files come from `clinic-spec/config` or `CLINIC_CONFIG_DIR`. Features are denied by default; unknown routes are refused. Ordinary system settings cannot lift clinic policy ceilings. Chat, Inquire and generative-summary locks have a specific local-model rule rather than following their development-default flags.
+`CLINIC_MODE` accepts `1`, `true`, `yes` or `on`. Its contract files come from `clinic-spec/config` or `CLINIC_CONFIG_DIR`. Features are denied by default; unknown routes are refused. Ordinary system settings cannot lift clinic policy ceilings. Generative summaries require a local text model.
 
 Speech recognition uses local services. The OpenAI-compatible ASR path and optional GPU target check their endpoint's locality; the `asr_endpoint` connector does not, so operations must keep `ASR_BASE_URL` local. GPU-first processing is optional and falls back once to the CPU path for the documented failure cases. Hotwords and profile hints are not acoustic training. See [local ASR setup](whisperx-setup.md).
 
-**Modellwahl** and revision-bound **KI-Zusammenfassung** are part of the current build. A local text model, permissions and summary preferences determine whether a summary can be generated. The transcript remains separate. Older title/recording-summary paths and upstream indexing have additional configuration boundaries; see [models](model-configuration.md), [prompts](prompts.md) and [vector search](vector-store.md). The clinic workspace offers no [Ambrose chat interface](ambrose.md).
+**Modellwahl** and revision-bound **KI-Zusammenfassung** are part of the current build. A local text model, permissions and summary preferences determine whether a summary can be generated. The transcript remains separate. See [models](model-configuration.md) and [prompts](prompts.md) for the remaining settings.
 
 ## Removed upstream features
 

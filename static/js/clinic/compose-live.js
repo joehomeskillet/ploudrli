@@ -22,7 +22,7 @@
  * Persistence: none in the browser. Phrases, partial text and audio references
  * stay in memory and are cleared on dispose. Durable draft state is server-side
  * (src/clinic/live_drafts.py LiveDrafts, live_phrases) and comes back through the
- * resume call. Draft switching (POST live/drafts/<id>/switch) is not wired here.
+ * resume call. The draft picker owns the tab's acknowledged binding.
  * Switching "dictationId" re-keys the body, which disposes the previous one.
  * No patient data is shown: the view shows the dictation id only.
  *
@@ -191,7 +191,7 @@ export function createLiveViewController(options) {
 
     function snapshot() {
         const s = session.getState();
-        return { phase, announcement, note: pendingNote || note, dictationId, session: s, actions: [] };
+        return { phase, announcement, note: pendingNote || note, dictationId, session: s, busy, actions: [] };
     }
 
     function state() {
@@ -254,17 +254,24 @@ export function createLiveViewController(options) {
     }
 
     async function resumeSession(autoContinue) {
+        const position = draftSession?.position;
+        if (draftSession && (!position || draftSession.uncertain)) return state();
         recovering = true;
         // The draft picker owns and releases a named draft's holder.
         const onHolder = captureModule && !draftSession ? (position) => {
             if (disposed) releaseHolder(position);
             else holder = position;
         } : undefined;
-        const generation = holder?.generation ?? draftSession?.position?.generation ?? session.getState().generation;
+        const generation = holder?.generation ?? position?.generation ?? session.getState().generation;
         const snap = await session.resume(clientId, clientId ? generation : undefined, onHolder);
         recovering = false;
         if (disposed) return state();
         if (snap.recovery === 'failed') setPhase('reconnecting', captureModule ? NOTES.checkSaved : NOTES.recoveryFailed);
+        else if (position && (snap.sessionId !== position.session_id || snap.generation !== position.generation
+                || snap.status !== 'paused')) {
+            session.holderLost();
+            setPhase('stale');
+        }
         else if (snap.status === 'stale') setPhase('stale', snap.message);
         else if (!(autoContinue && snap.status === 'paused')) {
             const next = captureModule && snap.status === 'live' ? 'error' : snap.status;
@@ -397,11 +404,24 @@ export function createLiveViewController(options) {
 
         async restore() {
             if (disposed || recovering || phase !== 'idle') return state();
+            if (draftSession && (!draftSession.position || draftSession.uncertain)) return state();
+            setPhase('recovering');
+            return adoptSession();
+        },
+
+        async adoptDraftBinding() {
+            if (!draftSession?.position || draftSession.uncertain || disposed || recovering || busy) return state();
             setPhase('recovering');
             return adoptSession();
         },
 
         async start() {
+            if (draftSession && ['idle', 'stopped', 'error', 'stale'].includes(phase)) {
+                setPhase('starting');
+                if (await draftSession.claim()) return adoptSession();
+                if (!disposed) setPhase('error');
+                return state();
+            }
             if (phase !== 'idle' && phase !== 'stopped' && phase !== 'error') return state();
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return setPhase('error', NOTES.denied);
@@ -409,19 +429,6 @@ export function createLiveViewController(options) {
                 holder = null;
                 setPhase('starting');
                 if (!await prepareCapture() || disposed || !capture) return;
-                if (draftSession) {
-                    // A named draft starts through its switch claim, which hands back a paused session.
-                    const prepared = capture;
-                    if (!await draftSession.claim() || disposed) {
-                        closeCapture();
-                        if (!disposed) setPhase('error');
-                        return;
-                    }
-                    await adoptSession(true);
-                    if (!disposed && phase === 'starting' && capture && capture === prepared) await continueWithCapture();
-                    else closeCapture();
-                    return;
-                }
                 const res = await client.command({
                     command: 'start_live_session', request_id: newKey(), expected_revision: 0,
                     payload: { dictation_id: dictationId, profile_revision_id: DEFAULT_PROFILE_REVISION, capture_mime: 'audio/pcm' },
@@ -440,11 +447,6 @@ export function createLiveViewController(options) {
                 else closeCapture();
             });
             setPhase('starting');
-            if (draftSession) {
-                if (await draftSession.claim()) return adoptSession();
-                if (!disposed) setPhase('error');
-                return state();
-            }
             const res = await client.command({
                 command: 'start_live_session', request_id: newKey(), expected_revision: 0,
                 payload: { dictation_id: dictationId },
@@ -484,7 +486,7 @@ export function createLiveViewController(options) {
         },
 
         async continueRecording() {
-            if (phase !== 'paused') return state();
+            if (phase !== 'paused' || draftSession?.uncertain) return state();
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return captureFailed('POLICY_DENIED');
                 if (await prepareCapture() && !disposed && capture) await continueWithCapture();
@@ -559,6 +561,7 @@ export function createLiveViewController(options) {
 
         /** Resume from the durable checkpoint, then retry the unsaved phrases of the adopted generation. */
         async reconnect() {
+            if (draftSession && (!draftSession.position || draftSession.uncertain || phase === 'stale')) return state();
             if (disposed || recovering || !['reconnecting', 'stale', 'live', 'paused'].includes(phase)) return state();
             if (captureModule) return exclusive(async () => {
                 closeCapture();
@@ -598,8 +601,16 @@ export function createLiveViewController(options) {
 
         saveUnsaved,
 
-        /** Resolves when the last resume request has answered (a late resume would reclaim a released holder). */
-        settled: () => adopting,
+        async prepareRelease({ allowUnconfirmed = false } = {}) {
+            await adopting;
+            if (disposed || switchingUser || busy || phase === 'starting' || phase === 'stopping') return false;
+            if (phase === 'reconnecting' && !draftSession?.uncertain && (!allowUnconfirmed || capture)) return false;
+            if (phase !== 'live') return true;
+            await controller.pause();
+            return phase === 'paused';
+        },
+
+        released() { setPhase('idle'); },
 
         dispose, hasDraft, prepare,
     };
@@ -755,7 +766,24 @@ const LiveBody = {
             cleared.value = false;
             V.nextTick(() => workspaceTitle.value?.focus());
         }
-        return { c, state, pending, confirmed, local, handoffLocked, submitted, openCorrection,
+        const controlsPinned = V.ref(false);
+        async function toggleControlsPin(event) {
+            const button = event.currentTarget;
+            controlsPinned.value = !controlsPinned.value;
+            if (controlsPinned.value) return;
+            await V.nextTick();
+            if (button === button.ownerDocument.activeElement) button.scrollIntoView({ block: 'nearest' });
+        }
+        const actions = V.computed(() => {
+            const { actions, phase } = state.value;
+            if (!props.draftSession) return actions;
+            if (props.draftSession.uncertain && props.draftSession.position) return [];
+            if (phase === 'stale' || (!props.draftSession.position && ['idle', 'stopped', 'error'].includes(phase))) {
+                return [{ id: 'start', label: 'Zum Diktieren binden' }];
+            }
+            return actions;
+        });
+        return { c, state, actions, pending, confirmed, local, controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
             cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
             showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
             client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff };
@@ -800,10 +828,13 @@ const LiveBody = {
       </div>
       <span class="tag neutral dot">{{ TEXT.count(confirmed.length) }} · {{ TEXT.saved }}</span>
     </div>
-    <div class="recorder compact-recorder" :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }">
+    <slot name="binding" :phase="state.phase" :busy="state.busy" />
+    <div class="recorder compact-recorder" data-testid="live-recorder"
+         :class="{ recording: state.phase === 'live' && !state.actions[0]?.disabled }"
+         :style="draftSession && controlsPinned ? { position: 'sticky', top: 0, zIndex: 2 } : null">
       <div ref="controls" class="recorder-controls" style="flex-wrap: wrap; gap: 8px" role="group" :aria-label="TEXT.controls" data-testid="live-controls">
         <span v-if="!submitted && state.phase === 'read_only'">Nur ansehen</span>
-        <template v-for="a in submitted ? [] : state.actions" :key="a.id">
+        <template v-for="a in submitted ? [] : actions" :key="a.id">
           <button type="button" class="button" style="min-width: 48px; min-height: 48px"
                   :class="{ primary: (a.id === 'start' && !showHandoff) || a.id === 'continueRecording' || a.id === 'reconnect' }"
                   :style="[FOCUS, (a.disabled || pending || handoffLocked || reviewOpen || draftBusy) ? DISABLED : null]"
@@ -812,6 +843,11 @@ const LiveBody = {
             {{ a.label }}
           </button>
         </template>
+        <button v-if="draftSession" type="button" class="button" data-testid="live-pin-controls"
+                style="min-width: 48px; min-height: 48px" :style="FOCUS"
+                :aria-pressed="controlsPinned" @click="toggleControlsPin">
+          Bedienung anheften <span class="tag neutral" aria-hidden="true">{{ controlsPinned ? 'An' : 'Aus' }}</span>
+        </button>
       </div>
       <div class="recorder-caption" data-testid="live-caption">
         <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
@@ -833,8 +869,8 @@ const LiveBody = {
                    style="width: 100%; max-width: 300px; height: 54px; color-scheme: light dark"></audio>
           </li>
         </ol>
-        <p v-if="!confirmed.length && !local.length && !state.session.partial && (state.phase === 'idle' || state.phase === 'read_only' || state.phase === 'stopped')"
-           role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
+        <p v-if="!confirmed.length && !local.length && !state.session.partial && (draftSession || ['idle', 'read_only', 'stopped'].includes(state.phase))"
+           role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ !draftSession && state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
         <section v-if="local.length || state.session.partial" aria-labelledby="clv-local" style="padding: 12px 28px">
           <h3 id="clv-local" style="${H2}">{{ TEXT.unsaved }}</h3>
           <ul style="list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere">
@@ -872,6 +908,7 @@ export const LiveView = {
       :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" @correct="$emit('correct', $event)"
       :draft-title="draftTitle" :draft-session="draftSession" :draft-busy="draftBusy"
       :draft-dirty="draftDirty" :draft-text="draftText" @close="$emit('close', $event)">
+      <template #binding="status"><slot name="binding" v-bind="status" /></template>
       <template #draft-actions><slot name="draft-actions" /></template>
       <template #draft-text><slot name="draft-text" /></template>
     </LiveBody>`,

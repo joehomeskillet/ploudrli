@@ -920,14 +920,7 @@
   .v8-ui .v6-admin summary{gap:var(--ui-space-1);padding-inline:var(--ui-space-1)}
   .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
   .v8-ui .topbar .topspacer{min-width:0}
-  .v8-ui .editor-page .editor-find .find-row{grid-template-columns:repeat(3,var(--ui-touch-min)) minmax(0,1fr)}
-  .v8-ui .editor-page .find-row>:is(input,.case-option){grid-column:1/-1}
-  .v8-ui .clinic-live-view .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto}
-  .v8-ui .clinic-live-view .document-title{display:block}
-  .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}
-  .v8-ui .clinic-worklist-view .cl-popover{max-height:65dvh}
 }
-
 .v8-ui .ui-icon{width:20px;height:20px;display:block;flex:none;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;flex:none}
 .v8-ui .icon-button{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--v8-text-2)}
@@ -947,6 +940,7 @@
 .v8-ui .top-action>.ui-icon{width:16px;height:16px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-stepper .tooltip,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).detailhead .tooltip{top:calc(100% + 7px);bottom:auto;left:auto;right:0;transform:none}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).pool-dialog .tool-wrap .tooltip{top:calc(100% + 7px);bottom:auto;left:auto;right:0;transform:none}
+@media(pointer:coarse){.v8-ui .icon-button.step-btn,.v8-ui .icon-button.closebtn{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip::after{content:"";position:absolute;left:0;right:0;top:100%;height:9px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-stepper .tooltip::after,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).detailhead .tooltip::after,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).pool-dialog .tool-wrap .tooltip::after{top:auto;bottom:100%}
 

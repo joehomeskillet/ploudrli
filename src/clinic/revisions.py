@@ -126,7 +126,7 @@ def append_working_revision(
         original_version=None,
         model_ref=head.model_ref,
         author_user_id=actor_user_id if head.kind == KIND_HUMAN else None,
-        reuse_unchanged=False,
+        force_new=True,
     )
 
 
@@ -187,17 +187,15 @@ def is_flagged(dictation: ClinicDictation, revision: ClinicTranscriptRevision) -
 
 
 def _append(dictation, *, kind, text, explicit_parent, original_version, model_ref,
-            author_user_id=None, force_new=False, reuse_unchanged=True):
+            author_user_id=None, force_new=False):
     digest = text_hash(text)
     normalised = normalise_text(text)
-    parent = explicit_parent
-    if reuse_unchanged:
-        rows = _load(dictation.id)
-        existing, parent = _link(dictation, explicit_parent, rows, kind, digest)
-        if existing is not None:
-            if not force_new:
-                return existing
-            parent = existing
+    rows = _load(dictation.id)
+    existing, parent = _link(dictation, explicit_parent, rows, kind, digest)
+    if existing is not None:
+        if not force_new:
+            return existing
+        parent = existing
     if kind == KIND_HUMAN:
         original_id = _human_original_id(parent, original_version, dictation)
         stored_model = None

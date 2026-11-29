@@ -108,7 +108,10 @@ def test_web_destructive_routes_are_absent(ctx, monkeypatch, endpoint, method, p
     assert ProcessingJob.query.filter_by(recording_id=rec_id).count() == 1
 
 
-def test_retention_archives_and_preserves_recordings_with_snippets(ctx):
+def test_retention_preserves_recordings_with_snippets_without_clinical_release(ctx):
+    # SA-26: retention counts from the clinical release (src/clinic/retention_eligibility.py)
+    # and fails closed without one. Archival of released dictations is covered in
+    # tests/clinic/test_wfb_finished_retention.py and tests/clinic/test_archive.py.
     from src.services import retention
     user = _user()
     rec = _rec_with_children(user, created_days_ago=400)
@@ -119,14 +122,11 @@ def test_retention_archives_and_preserves_recordings_with_snippets(ctx):
          patch("src.services.storage.get_storage_service", return_value=storage):
         stats = retention.process_auto_deletion()
     assert stats['errors'] == 0, stats
-    from src.models.audit import AuditEvent
     from src.clinic.models import ClinicArchiveEvent
     db.session.refresh(rec)
-    assert rec.retention_archived_at is not None
+    assert rec.retention_archived_at is None
     assert rec.audio_deleted_at is None
     assert SpeakerSnippet.query.filter_by(recording_id=rec.id).count() == 1
     assert ProcessingJob.query.filter_by(recording_id=rec.id).count() == 1
-    assert AuditEvent.query.filter_by(recording_id=rec.id, event='recording.archived').count() >= 1
-    assert ClinicArchiveEvent.query.filter_by(recording_id=rec.id,
-                                            recording_created_at=rec.created_at).count() == 1
+    assert ClinicArchiveEvent.query.filter_by(recording_id=rec.id).count() == 0
     storage.delete.assert_not_called()

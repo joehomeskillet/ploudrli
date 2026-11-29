@@ -196,19 +196,6 @@ def create_blueprint(
         fallback = recorded is None
         at = stamp(recorded if recorded is not None else (recording.created_at if recording else dictation.created_at))
         pool = None if dictation.pool_id is None else db.session.get(ClinicAuthorPool, dictation.pool_id)
-        deletion_extra = {}
-        if include_delete_request:
-            from src.clinic.archive_policy import ClinicDeletionRequest
-
-            deletion_req = (
-                ClinicDeletionRequest.query.filter_by(dictation_id=dictation.id)
-                .order_by(ClinicDeletionRequest.created_at.desc())
-                .first()
-            )
-            deletion_extra = dict(
-                deletion_requested=deletion_req is not None,
-                deletion_requested_at=None if deletion_req is None else stamp(deletion_req.created_at),
-            )
         private_fields = {}
         if own_private:
             title = recording.title if recording else None
@@ -232,6 +219,19 @@ def create_blueprint(
                 ),
                 draft_edit_actions=[action for action in ('rename', 'priority')
                                     if authorize(current_user, action, dictation) is True],
+            )
+        deletion_extra = {}
+        if include_delete_request:
+            from src.clinic.archive_policy import ClinicDeletionRequest
+
+            deletion_req = (
+                ClinicDeletionRequest.query.filter_by(dictation_id=dictation.id)
+                .order_by(ClinicDeletionRequest.created_at.desc())
+                .first()
+            )
+            deletion_extra = dict(
+                deletion_requested=deletion_req is not None,
+                deletion_requested_at=None if deletion_req is None else stamp(deletion_req.created_at),
             )
         return jsonify(
             dictation_id=dictation.id,

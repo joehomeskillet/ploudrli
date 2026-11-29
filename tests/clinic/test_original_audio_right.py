@@ -1,6 +1,7 @@
 """Synthetic route evidence for the explicit original-audio export right."""
 
 from html.parser import HTMLParser
+from types import SimpleNamespace
 
 import pytest
 from flask import render_template
@@ -10,7 +11,7 @@ from src.app import app, db
 from src.clinic import policy, pools
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
-from src.models import Recording
+from src.models import Recording, User
 
 AUDIO = b'RIFF synthetic original audio bytes'
 
@@ -27,6 +28,34 @@ def audio_case(clinic_on, world, tmp_path):
         db.session.add(ClinicAccountPolicy(user_id=world['user_admin'], status='active'))
         db.session.commit()
     return world, path
+
+
+def test_recording_serialization_respects_lock_without_mode_switch(clinic_off, world, monkeypatch):
+    with app.test_request_context('/'):
+        rec = db.session.get(Recording, world['rec_a'])
+        viewer = db.session.get(User, world['user_a'])
+        rec.transcription = 'Synthetischer Text'
+        rec.transcription_translation = 'Synthetic text'
+        rec.summary = 'Synthetische Zusammenfassung'
+        rec.notes = 'Synthetische Notiz'
+        db.session.add(ClinicDictation(recording_id=rec.id, author_user_id=viewer.id))
+        db.session.flush()
+        protection = SimpleNamespace(is_unlocked=lambda *_: False)
+        monkeypatch.setitem(app.extensions, 'clinic_dictation_protection', protection)
+
+        locked = rec.to_dict(viewer_user=viewer)
+        assert all(locked[key] is None for key in ('transcription', 'transcription_translation', 'summary', 'notes'))
+        assert locked['notes_html'] == locked['summary_html'] == ''
+        assert locked['audio_available'] is locked['can_download_audio'] is False
+
+        protection.is_unlocked = lambda *_: True
+        unlocked = rec.to_dict(viewer_user=viewer)
+        assert unlocked['transcription'] == rec.transcription
+        assert unlocked['transcription_translation'] == rec.transcription_translation
+        assert unlocked['summary'] == rec.summary
+        assert unlocked['audio_available'] is True
+        assert rec.to_dict()['can_download_audio'] is False
+        db.session.rollback()
 
 
 DOWNLOADS = (
@@ -141,4 +170,4 @@ def test_enterprise_original_routes_keep_owner_access(clinic_off, world, tmp_pat
     response = client.get(url.format(rid=world['rec_a']))
     assert response.status_code == 200
     assert response.data == AUDIO
-    assert 'can_download_audio' not in client.get(f'/api/recordings/{world["rec_a"]}').json
+    assert client.get(f'/api/recordings/{world["rec_a"]}').json['can_download_audio'] is False

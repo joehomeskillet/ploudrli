@@ -95,16 +95,40 @@ def test_users_me_requires_auth():
         assert resp.status_code in (302, 401), resp.status_code
 
 
+def test_users_me_reports_unset_auto_summarization_as_enabled():
+    with app.app_context():
+        user = _setup_user("me_summary")
+        user.auto_summarization = None
+        db.session.commit()
+        try:
+            client = app.test_client()
+            _login(client, user)
+            response = client.get("/api/v1/users/me")
+            assert response.status_code == 200
+            body = response.get_json()
+            assert body.get("preferences", body)["auto_summarization"] is True
+        finally:
+            db.session.delete(user)
+            db.session.commit()
+
+
 def test_openapi_documents_users_me():
+    assert app.test_client().get("/api/v1/openapi.json").status_code == 401
     with app.app_context():
         client = app.test_client()
-        resp = client.get("/api/v1/openapi.json")
-        assert resp.status_code == 200
-        schema = resp.get_json()
-        assert "/users/me" in schema["paths"]
-        path = schema["paths"]["/users/me"]
-        assert "get" in path
-        assert "Users" in path["get"]["tags"]
+        user = _setup_user("me_schema")
+        try:
+            _login(client, user)
+            resp = client.get("/api/v1/openapi.json")
+            assert resp.status_code == 200
+            schema = resp.get_json()
+            assert "/users/me" in schema["paths"]
+            path = schema["paths"]["/users/me"]
+            assert "get" in path
+            assert "Users" in path["get"]["tags"]
+        finally:
+            db.session.delete(user)
+            db.session.commit()
 
 
 def teardown_module(module):

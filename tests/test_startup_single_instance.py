@@ -81,11 +81,33 @@ def test_run_startup_tasks_starts_no_background_work_outside_the_election(unguar
             patch.object(threading.Thread, 'start', record_and_skip):
         startup.run_startup_tasks(app)
 
-    assert started_threads == [], (
+    # SA-26: a process that lost the job-queue election starts the clinic's
+    # re-election watch (src/clinic/queue_owner.py). It is the one intended
+    # per-worker thread: it only re-runs start_single_instance(), checked below.
+    assert started_threads == ['JobQueueOwnerWatch'], (
         "run_startup_tasks started these threads without going through "
         f"start_single_instance(), so each gunicorn worker will start its own: {started_threads}"
     )
     threading.Thread.start = real_start
+
+
+def test_the_queue_owner_watch_only_reruns_the_election():
+    """The per-worker re-election watch starts the queue only through the election."""
+    from src.clinic import queue_owner
+    from src.services.job_queue import job_queue
+
+    calls = []
+
+    def capture(app_, lock_name, start, description):
+        calls.append(lock_name)
+        return False
+
+    with patch.object(job_queue, '_is_owner', False), \
+            patch.object(startup, 'start_single_instance', capture), \
+            patch.object(startup, 'start_job_queue', side_effect=AssertionError('started outside the election')):
+        assert queue_owner.reelect_once(app) is False
+
+    assert calls == [startup.JOB_QUEUE_OWNER_LOCK]
 
 
 def test_every_background_starter_is_registered_for_an_election(unguarded):

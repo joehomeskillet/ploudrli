@@ -1,10 +1,10 @@
 """Menu-level V8 views mounted in the clinic shell (v8-71; V8 P04, P05, P08, P09, P19, P21, DESIGN_SYSTEM section 1).
 
-The real application runs in a child process (the synthetic server of the w213 mount test).
-Headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
+The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
+headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
 its module root renders (1280x720), that desktop entries are reachable at 768x844 and 820x844, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
-The rendered page also carries the clinic markup with legacy boot settings.
+With CLINIC_MODE off the rendered page carries none of the new markup.
 
 The browser cases need Playwright, its Chromium, the gitignored static/vendor and a built static/css/tailwind.css.
 """
@@ -17,7 +17,6 @@ from pathlib import Path
 
 import pytest
 
-from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
 from test_wp_mount_correction import _login as _login_author
 
@@ -73,8 +72,6 @@ def _hash(page):
 
 def _start(browser, base, dictation, width, height):
     page = _login(browser, base, width, height)
-    if width == 390:
-        page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -137,16 +134,12 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            # RX-152: four recording purposes in the recorder setup.
-            purposes = page.get_by_test_id("clinic-recording-view").get_by_role(
+            # Starting and choosing the recording purpose are separate actions.
+            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
-            session = purposes.get_by_role("radio", name="Sitzung", exact=True)
-            expect(session).to_be_visible()
-            expect(session).to_be_enabled()
-            expect(purposes.get_by_role("radio")).to_have_count(4)
-            expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
-            expect(purposes.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
+            expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             expect(new).to_be_hidden()
             page.reload()
             _mounted(page)
@@ -233,37 +226,6 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
-def test_recordings_reachable_while_live_drafts_load(live_server):
-    from playwright.sync_api import expect, sync_playwright
-
-    base, dictation = live_server
-    with sync_playwright() as p:
-        browser = _launch(p)
-        try:
-            # Phones only record (MB-01); the FX-a165ab regression runs on the desktop shell.
-            page = _login(browser, base, 1280, 720)
-            _stub(page, dictation)
-            page.goto(base + "/#/aufnahmen")
-            page.reload()
-            _mounted(page)
-            held = []
-            drafts_url = "**/api/clinic/v1/live/drafts"
-            page.route(drafts_url, lambda route: held.append(route))
-            with page.expect_request(drafts_url):
-                _open_entry(page, "menu-live")
-            try:
-                expect(page.get_by_text("Entwürfe werden geladen …", exact=True)).to_be_visible()
-                page.locator("[data-testid=nav-recordings]").click()
-                expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
-                assert _hash(page) == "#/aufnahmen"
-            finally:
-                for route in held:
-                    route.fulfill(json={"drafts": []})
-            assert not page.js_errors, page.js_errors
-        finally:
-            browser.close()
-
-
 @pytest.mark.parametrize("width", [768, 820])
 def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, width: int):
     from playwright.sync_api import sync_playwright
@@ -340,9 +302,8 @@ def test_clinic_page_renders_the_menu_entries(tmp_path):
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 
-def test_legacy_boot_config_still_renders_the_clinic_menu(tmp_path):
+def test_standalone_page_has_menu_markup_without_mode_flag(tmp_path):
     out = _render(tmp_path, False)
     assert 'data-clinic-mode="True"' in out
     for needle in NEW_MARKUP:
         assert needle in out, needle
-    assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]

@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import Recording, User
-from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE
 from src.utils.ffprobe import (
     FFProbeError, FFProbeNotFoundError, FFProbeTimeoutError, has_audio_stream,
     probe, probe_rejected_input,
@@ -21,6 +20,10 @@ from src.utils.ffprobe import (
 import src.tasks.processing as proc
 
 app.config["WTF_CSRF_ENABLED"] = False
+
+# SA-27: German is the default interface language.
+AUDIO_DECODE_FAILED_TEXT = ("Die hochgeladene Datei konnte nicht als Audio gelesen werden. "
+                            "Sie ist möglicherweise beschädigt oder hat ein nicht unterstütztes Format.")
 
 needs_ffmpeg = pytest.mark.skipif(
     not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
@@ -104,7 +107,7 @@ def _assert_refused(resp, enqueue, leftovers, user_id):
     assert resp.status_code == 400, resp.get_data(as_text=True)
     body = resp.get_json()
     assert body["code"] == "audio_decode_failed"
-    assert body["error"] == AUDIO_DECODE_FAILED_MESSAGE
+    assert body["error"] == AUDIO_DECODE_FAILED_TEXT
     text = resp.get_data(as_text=True).lower()
     assert "ffmpeg" not in text and "ffprobe" not in text and "_staging" not in text
     assert leftovers == []

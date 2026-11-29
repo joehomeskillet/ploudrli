@@ -24,8 +24,8 @@ from src.utils.localization import (
 # ---------------------------------------------------------------------------
 
 def test_translate_returns_the_requested_language():
-    assert translate('server.flash.loginFailed', 'de') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
-    assert translate('server.flash.loginFailed', 'en') == 'Wrong email or password.'
+    assert translate('server.flash.loginRequired', 'de') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', 'en') == 'Sign in to see this page.'
 
 
 def test_translate_interpolates_double_brace_placeholders():
@@ -50,9 +50,9 @@ def test_translate_falls_back_to_english_for_a_key_missing_in_the_language():
         assert translate('server.only', 'de') == 'English only'
 
 
-def test_translate_unknown_language_falls_back_to_english():
-    assert translate('server.flash.loginFailed', 'xx') == 'Wrong email or password.'
-    assert translate('server.flash.loginFailed', '../../etc/passwd') == 'Wrong email or password.'
+def test_translate_unknown_language_falls_back_to_german():
+    assert translate('server.flash.loginRequired', 'xx') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', '../../etc/passwd') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('code,expected', [
@@ -93,7 +93,7 @@ def test_format_number_groups_and_rounds_in_the_language():
     assert format_number(1234567, 'de') == '1.234.567'
     assert format_number(1234.25, 'de', max_fraction_digits=1) == '1.234,3'  # half up
     assert format_number(9.0, 'en', max_fraction_digits=1) == '9'
-    assert format_number(1234, 'xx') == '1,234'  # unknown language: English
+    assert format_number(1234, 'xx') == '1.234'
 
 
 def test_format_number_uses_the_request_language_by_default():
@@ -102,9 +102,9 @@ def test_format_number_uses_the_request_language_by_default():
         assert format_file_size(1536000) == '1,5 MB'
 
 
-def test_outside_a_request_the_language_is_english():
-    assert request_language() == 'en'
-    assert translate('server.flash.loginFailed') == 'Wrong email or password.'
+def test_outside_a_request_the_language_is_german():
+    assert request_language() == 'de'
+    assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('header,expected', [
@@ -112,16 +112,16 @@ def test_outside_a_request_the_language_is_english():
     ('fr-CA', 'fr'),
     ('pt', 'pt-BR'),
     ('zh-CN,zh;q=0.9', 'zh'),
-    ('xx-YY', 'en'),
+    ('xx-YY', 'de'),
 ])
 def test_anonymous_requests_use_accept_language(header, expected):
     with app.test_request_context('/', headers={'Accept-Language': header}):
         assert request_language() == expected
 
 
-def test_anonymous_request_without_accept_language_is_english():
+def test_anonymous_request_without_accept_language_is_german():
     with app.test_request_context('/'):
-        assert translate('server.flash.loginFailed') == 'Wrong email or password.'
+        assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 # ---------------------------------------------------------------------------
@@ -157,20 +157,13 @@ def _flashes(client):
 
 def test_flash_follows_the_users_interface_language(make_user):
     uid = make_user('de')
-    prev = app.config.get('WTF_CSRF_ENABLED')
-    app.config['WTF_CSRF_ENABLED'] = False
-    try:
-        client = app.test_client()
-        with client.session_transaction() as s:
-            s['_user_id'] = str(uid)
-            s['_fresh'] = True
-        # Accept-Language disagrees on purpose: the saved setting wins.
-        resp = client.post('/change_password', data={'new_password': 'x', 'confirm_password': 'x'},
-                           headers={'Accept-Language': 'fr'})
-        assert resp.status_code == 302
-        assert _flashes(client) == ['Das aktuelle Passwort ist erforderlich.']
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = prev
+    from tests.clinic.clinic_support import csrf_header
+
+    client = _session_client(uid)
+    resp = client.post('/account', data={'user_name': 'Synthetic Name'},
+                       headers={**csrf_header(client), 'Accept-Language': 'fr'})
+    assert resp.status_code == 302
+    assert _flashes(client) == ['Kontodaten gespeichert']
 
 
 def test_flash_for_anonymous_visitor_uses_accept_language():
@@ -204,12 +197,14 @@ def _budget(tracker, uid, used, budget_field, budget):
 
 def test_token_budget_messages_use_the_users_language(make_user):
     from src.services.token_tracking import token_tracker
-    de, en = make_user('de'), make_user(None)
+    de, en, unset = make_user('de'), make_user('en'), make_user(None)
     assert _budget(token_tracker, de, 1200, 'monthly_token_budget', 1000) == (
         False, 120.0, 'Monatliches Token-Budget aufgebraucht (120\xa0%). '
         'Bitten Sie Ihren Administrator um mehr.')
     assert _budget(token_tracker, en, 853, 'monthly_token_budget', 1000) == (
         True, 85.3, '85.3% of your monthly token budget used.')
+    assert _budget(token_tracker, unset, 853, 'monthly_token_budget', 1000) == (
+        True, 85.3, '85,3\xa0% Ihres monatlichen Token-Budgets verbraucht.')
     assert _budget(token_tracker, en, 100, 'monthly_token_budget', 1000) == (True, 10.0, None)
 
 
@@ -237,7 +232,7 @@ def _session_client(uid):
 
 @pytest.mark.parametrize('lang,text', [
     ('de', 'Aufnahme nicht gefunden'), ('fr', 'Enregistrement introuvable'),
-    (None, 'Recording not found'),
+    (None, 'Aufnahme nicht gefunden'),
     # An unknown saved language falls back to Accept-Language (ru here).
     ('xx', 'Запись не найдена'),
 ])
@@ -290,4 +285,4 @@ def test_lazy_translation_resolves_when_used():
     with app.test_request_context('/', headers={'Accept-Language': 'fr'}):
         assert str(text) == "Ce champ est obligatoire."
     with app.test_request_context('/'):
-        assert str(text) == 'This field is required.'
+        assert str(text) == 'Dieses Feld ist erforderlich.'

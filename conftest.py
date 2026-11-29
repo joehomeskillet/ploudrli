@@ -43,7 +43,6 @@ os.environ["UPLOAD_FOLDER"] = os.path.join(_TEST_DIR, "uploads")
 # variable that is already set, but would fill a removed one from .env.
 for _var in (
     "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
-    "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
     "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
     "CLINIC_GPU_ASR_BASE_URL", "CLINIC_LIVE_ASR_BASE_URL", "CLINIC_ASR_PROMPTS_ENABLED",
     "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
@@ -70,13 +69,7 @@ os.environ.setdefault("ENABLE_AUTO_PROCESSING", "false")   # no black-hole file 
 # exercise claiming drive _claim_next_job themselves.
 os.environ["JOB_QUEUE_WORKERS"] = "0"
 os.environ["SUMMARY_QUEUE_WORKERS"] = "0"
-os.environ["INDEX_QUEUE_WORKERS"] = "0"
 os.environ["CONVERT_QUEUE_WORKERS"] = "0"
-# Force the agentic Inquire flag OFF for the suite: the legacy-pipeline tests
-# (test_cov_inquire) patch the single-shot pipeline's internals and would
-# silently route to the agent if the host .env enables the beta. The agent's
-# own tests call run_inquire_agent directly and manage their env explicitly.
-os.environ["ENABLE_INQUIRE_AGENT"] = "false"
 # The voice-embedding canary sends a real clip to the configured transcription
 # backend to check it still produces compatible embeddings. Left on, importing
 # src.app in a test run POSTs audio to whatever ASR endpoint the host .env

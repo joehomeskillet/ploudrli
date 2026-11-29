@@ -44,14 +44,13 @@ NEW_USER_AUDIO_PLAYER_POSITION = 'top'
 # The named places in the markup a theme may replace. Each has a default
 # partial in templates/themes/default/<slot>.html; a theme folder
 # templates/themes/<id>/ holds only the slots it overrides.
+# The slots sidebar-nav, sidebar-row, header-actions and detail-meta were
+# retired with the stock organizer shell (SA-18): the sidebar, header and
+# detail view that placed them are gone, along with their default partials
+# and theme overrides.
 SLOTS = (
-    'sidebar-nav',             # sidebar header: folder selector, filters, sort and view toggles
-    'sidebar-row',             # one row of the sidebar recordings list
-    'header-actions',          # the recording's action buttons in the top header (desktop)
-    'detail-meta',             # the folder/tag/metadata strip above a recording (desktop)
-    'transcript-turn',         # one speaker turn of the simple transcript (desktop)
+    'transcript-turn',        # one speaker turn of the simple transcript (desktop)
     'transcript-turn-mobile',  # one speaker turn of the simple transcript (phones)
-    'inquire-filters',         # the filter column of the Inquire page
     'status-area',             # the processing queue over the main page: float panel and phone sheet
 )
 

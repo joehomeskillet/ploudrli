@@ -72,7 +72,7 @@ describe('PAR-WF-001 open dispatch', () => {
         const app = readFileSync('static/js/app.modular.js', 'utf8');
         const html = readFileSync('templates/index.html', 'utf8');
         expect(app).toContain('resolveClinicOpenTarget');
-        expect(app).toContain("const viewOnly = locked || target.surface === 'details'");
+        expect(app).toContain("target.surface === 'details'");
         expect(app).toContain("navigateClinic(viewOnly ? { view: 'clinic-detail', id, origin, context, listOpener }");
         expect(app).toContain(": { view: 'clinic-correction', id, origin, mode: openMode, context, listOpener });");
         expect(html).toContain('@open="openClinicDictation"');

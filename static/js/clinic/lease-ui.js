@@ -145,7 +145,7 @@ export function createLeaseController(options) {
         else emit();
     }
 
-    async function requestLease(operation) {
+    async function requestLease(operation, canSend) {
         if (disposed || status === 'acquiring' || status === 'releasing' || unconfirmedRelease) return snapshot();
         const was = status;
         inspection += 1;
@@ -154,6 +154,7 @@ export function createLeaseController(options) {
         emit();
         const takeover = operation === 'takeover';
         const opts = { method: 'POST', idempotencyKey: pendingKeys[operation] ||= newKey() };
+        if (canSend) opts.canSend = canSend;
         if (takeover) opts.body = { confirm: true };
         const res = await client.request(takeover ? base + '/takeover' : base, opts);
         if (disposed) return snapshot();
@@ -179,9 +180,9 @@ export function createLeaseController(options) {
         return snapshot();
     }
 
-    function acquire() {
+    function acquire(options) {
         if (mayAcquire === false) return Promise.resolve(snapshot());
-        return requestLease('acquire');
+        return requestLease('acquire', options?.canSend);
     }
 
     function lose(text) {

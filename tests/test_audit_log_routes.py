@@ -261,11 +261,15 @@ def test_the_notice_is_shown_until_an_admin_dismisses_it(created):
 
 
 def test_the_tab_is_in_the_admin_page_for_site_admins_only(created):
+    # SA-21: /admin is the standalone clinic administration for site admins;
+    # group leads use /group-management, and every other account is refused.
     admin = make_user(created, prefix='adm', is_admin=True)
     page = client_for(admin).get('/admin').get_data(as_text=True)
-    assert 'data-audit-log' in page and "activeTab = 'audit'" in page
-    assert 'v-if="!isTeamAdminOnly" data-audit-log' in page
-    assert 'data-audit-view-activity' in page
+    assert 'data-audit-log' in page and "activeTab !== 'audit'" in page
+    member = make_user(created, prefix='mem')
+    refused = client_for(member).get('/admin')
+    assert refused.status_code in (302, 403, 404)
+    assert 'data-audit-log' not in refused.get_data(as_text=True)
 
 
 # --- Queued events, and the export as a snapshot -----------------------------

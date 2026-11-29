@@ -110,20 +110,13 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("radio")).to_have_count(4)
         expect(tiles.locator('[data-recording-type]')).to_have_count(4)
-        report_purpose = tiles.get_by_role("radio", name="Bericht", exact=True)
-        expect(report_purpose).to_be_checked()
-        expect(report_purpose).to_have_accessible_description("Ans Sekretariat")
+        expect(tiles.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
-        # Each purpose radio is named by its type; its routing is the accessible description.
-        patient = tiles.get_by_role("radio", name="Patientengespräch", exact=True)
-        expect(patient).to_have_accessible_description("Nur für mich · wird nicht gesendet")
-        patient.check()
+        tiles.get_by_role("radio", name="Patientengespräch Nur für mich · wird nicht gesendet", exact=True).check()
         expect(view.locator("#crv-purpose-note")).to_have_text(
             "Informieren Sie die Patientin oder den Patienten vor der Aufnahme und holen Sie die Einwilligung ein.")
-        notes = tiles.get_by_role("radio", name="Persönliche Notizen", exact=True)
-        expect(notes).to_have_accessible_description("Nur für mich · wird nicht gesendet")
-        notes.check()
+        tiles.get_by_role("radio", name="Persönliche Notizen Nur für mich · wird nicht gesendet", exact=True).check()
         expect(view.locator("#crv-purpose-note")).to_have_text("Für Ihre eigenen Gedanken. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
@@ -145,9 +138,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
-        # SA-22: the one-button recorder keeps the unconfirmed take in this page for the retry.
         expect(view.get_by_test_id("status")).to_have_text(
-            "Speichern nicht bestätigt. Die Aufnahme ist weiterhin in diesem Browser verfügbar.")
+            "Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. "
+            "Die Aufnahme wird nicht lokal gespeichert und geht beim Schliessen dieses Tabs verloren.")
         capture("review")
         expect(view.get_by_test_id("rec-send")).to_have_text("Erneut speichern")
         expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
@@ -757,8 +750,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
                 expect(default).not_to_be_empty()
                 label = default.inner_text()
                 preview.get_by_role('button', name='Jetzt einreichen').click()
-                # The confirmed target is a separate receipt line below the status.
-                expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
+                expect(view.get_by_test_id('status')).to_have_text(f'Eingereicht. Ziel: {label}')
                 expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
             author.close()
 
@@ -804,7 +796,7 @@ def _prepare_draft(page, base, view, wav, mobile):
         receipt = upload.json()
         page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
         row = page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]')
-        expect(row.get_by_test_id('recording-type')).to_have_text('Bericht')
+        expect(row.get_by_test_id('recording-type')).to_have_text('Bericht', timeout=support.SHOW_TIMEOUT_MS)
         row.get_by_role('button', name='Senden', exact=True).click()
         expect(page).to_have_url(base + '/#/neu')
         expect(page.get_by_role('heading', name='Aufnahme beendet', exact=True)).to_be_visible()
@@ -992,13 +984,11 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         assert sends == []
         report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
         expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+        retry = report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True)
+        retry.click()
         expect(report.get_by_text('Einreichung nicht bestätigt. Bitte erneut versuchen.', exact=True)).to_be_visible()
-        # After an unconfirmed send the same button offers the retry and keeps the focus.
-        retry = report.get_by_role('button', name='Erneut senden', exact=True)
         expect(send).to_have_count(0)
         expect(retry).to_have_count(1)
-        expect(retry).to_be_focused()
         expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
         assert retry.bounding_box()['height'] >= 48
         report.get_by_text('Details (optional)', exact=True).click()

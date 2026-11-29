@@ -11,4 +11,7 @@
         </script>
     {% endif %}
 {% endblock %}
+{% block extra_body %}
+    {% if g.get('clinic_desktop_only_hint') %}{% include 'components/phone/desktop-only.html' %}{% endif %}
+{% endblock %}
 {% block navigation_cue %}<p class="clinic-error__cue">So geht’s weiter</p>{% endblock %}

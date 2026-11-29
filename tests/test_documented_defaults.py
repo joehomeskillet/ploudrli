@@ -52,7 +52,7 @@ sys.path.insert(0, ROOT)
 from src.app import app, db
 from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import voice_embedding_check as vec
-from src.services.job_queue import TRANSCRIPTION_JOBS, job_queue
+from src.services.job_queue import SUMMARY_JOBS, TRANSCRIPTION_JOBS, job_queue
 from src.services.transcription import get_registry
 from tests.contract.fake_asr_server import FakeASRServer
 from tests.contract.whisperx_model_rules import ServiceModelRules
@@ -201,12 +201,12 @@ def _wav_bytes(seconds=4, freq=330):
 
 
 def _drain(recording_ids):
-    """Run the queued transcription-side jobs of these recordings, in order."""
+    """Run the transcription and follow-up jobs of these recordings, in order."""
     for _ in range(12):
         jobs = (ProcessingJob.query
                 .filter(ProcessingJob.recording_id.in_(recording_ids),
                         ProcessingJob.status == "queued",
-                        ProcessingJob.job_type.in_(TRANSCRIPTION_JOBS))
+                        ProcessingJob.job_type.in_(TRANSCRIPTION_JOBS + SUMMARY_JOBS))
                 .order_by(ProcessingJob.id).all())
         if not jobs:
             return
@@ -334,8 +334,7 @@ def test_every_recording_path(service, admin_default):
             _assert_requests(asr, "upload", works, admin_default)
             _assert_outcome(recording, "upload", works)
             if works:
-                embeddings = db.session.get(Recording, recording.id).speaker_embeddings or {}
-                assert "SPEAKER_00" in embeddings, "speaker embeddings were not stored"
+                assert db.session.get(Recording, recording.id).speaker_embeddings is None
 
             # Reprocess the transcription.
             asr.reset()

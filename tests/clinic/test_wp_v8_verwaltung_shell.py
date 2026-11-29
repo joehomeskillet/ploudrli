@@ -130,15 +130,17 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     _mounted(page)
     shell = _shell(page, "clinic-admin-pools")
     shell.locator(".filterbar input[type=search]").wait_for(state="visible", timeout=30000)
-    # The harness has no staff pool: the page's own "Pool hinzufügen" action creates one.
-    shell.locator("[data-testid=empty-state]").wait_for(state="visible", timeout=30000)
+    # The harness seeds two staff pools (SA-21): the page's own "Pool anlegen" action adds a third.
+    pool_rows = shell.locator("[data-testid=pool-list] tbody tr")
+    expect(pool_rows).to_have_count(2)
     shell.locator("[data-testid=create-open]").click()
     shell.locator("#cap-create-name").fill("Schreibpool Test")
     shell.locator("[data-testid=create-panel] button[type=submit]").click()
-    shell.locator("[data-testid=pool-list] .tag").first.wait_for(state="visible", timeout=30000)
-    assert shell.locator("[data-testid=pool-list] tbody tr").count() == 1
-    assert shell.locator("[data-testid=pool-list] tbody tr strong").inner_text().strip() == "Schreibpool Test"
-    shell.locator("[data-testid=pool-list] .icon-button").click()
+    expect(pool_rows).to_have_count(3)
+    created = pool_rows.filter(has=page.locator("strong", has_text="Schreibpool Test"))
+    expect(created).to_have_count(1)
+    created.locator(".tag").wait_for(state="visible", timeout=30000)
+    created.locator(".icon-button").click()
     shell.locator("#cap-rename").wait_for(state="visible", timeout=30000)
     shell.locator("[data-testid=pool-filter]").fill("zzz-kein-treffer")
     shell.locator("[data-testid=filter-empty]").wait_for(state="visible", timeout=10000)
@@ -444,8 +446,10 @@ def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, bro
     expect(rows).to_have_count(1)
     card.get_by_role('button',name='Filter zurücksetzen').click()
     expect(rows).to_have_count(count)
+    # The harness seeds exactly one disabled account (w226disabled, SA-21).
     card.get_by_role('combobox',name='Status',exact=True).select_option('disabled')
-    expect(rows).to_have_count(0)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text('w226disabled')
     card.get_by_role('button',name='Filter zurücksetzen').click()
     expect(rows).to_have_count(count)
     card.get_by_role('button',name='Bearbeiten: w226admin',exact=True).click()

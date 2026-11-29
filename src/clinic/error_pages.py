@@ -17,9 +17,9 @@ _READ = {'GET', 'HEAD'}
 _MOBILE = re.compile(r'Android|iPhone|iPad|iPod|Mobile|Tablet', re.IGNORECASE)
 _DATA_PREFIXES = ('/api/', '/clinic/api/', '/recording/', '/audio/', '/upload/',
                   '/status/', '/speakers/', '/admin/')
-_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/chat', '/speakers'}
+_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/speakers'}
 _START_HINTS = (('user', 120), ('pool', 36))
-_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management', 'inquire.inquire'}
+_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management'}
 _MESSAGES = {
     400: ('Eingaben prüfen', 'Die Anfrage war ungültig. Prüfen Sie Ihre Eingaben.'),
     401: ('Anmeldung erforderlich', 'Melden Sie sich an, bevor Sie die Aktion erneut ausführen.'),

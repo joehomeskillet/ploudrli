@@ -340,7 +340,7 @@ def test_assign_invalid_value_type():
                               json={"speaker_map": {"SPEAKER_00": [1, 2, 3]}})
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
             body = resp.get_json()
-            assert "invalid value type" in body.get("error", "").lower(), f"Unexpected: {body}"
+            assert "ungültiger werttyp" in body.get("error", "").lower(), f"Unexpected: {body}"
         finally:
             _cleanup(rec)
             if cu:
@@ -397,7 +397,7 @@ def test_assign_regenerate_summary():
 
 
 def test_assign_embeddings_updated():
-    """With speaker_embeddings -> update_speaker_embedding called, counts returned."""
+    """With speaker_embeddings -> no voice is stored (SA-25), the count is 0."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         rec = _create_test_recording(
@@ -418,9 +418,8 @@ def test_assign_embeddings_updated():
                                   json={"speaker_map": {"SPEAKER_00": "Alice"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
-            assert body.get("embeddings_updated") >= 1, f"embeddings_updated: {body}"
-            sample = SpeakerVoiceSample.query.filter_by(recording_id=rec.id, label="SPEAKER_00").first()
-            assert sample is not None and sample.speaker_id == speaker.id
+            assert body.get("embeddings_updated") == 0, f"embeddings_updated: {body}"
+            assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
             SpeakerVoiceSample.query.filter_by(recording_id=rec.id).delete()
             db.session.commit()
         finally:

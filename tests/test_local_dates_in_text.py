@@ -63,7 +63,6 @@ def test_summary_prompt_recording_date_is_local(rec):
     seen, fake = _capture()
     with app.app_context(), patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
          patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
-         patch.object(proc, "call_llm_completion", side_effect=fake), \
-         patch.object(proc, "queue_inquire_chunks"):
+         patch.object(proc, "call_llm_completion", side_effect=fake):
         proc.generate_summary_only_task(app.app_context(), rid)
     assert any("Recording date: March 05, 2026" in p for p in seen)

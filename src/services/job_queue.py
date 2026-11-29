@@ -27,7 +27,6 @@ from src.utils.error_text import describe_error, log_failure, user_error_text
 # Configuration
 TRANSCRIPTION_WORKERS = int(os.environ.get('JOB_QUEUE_WORKERS', '2'))
 SUMMARY_WORKERS = int(os.environ.get('SUMMARY_QUEUE_WORKERS', '2'))
-INDEX_WORKERS = int(os.environ.get('INDEX_QUEUE_WORKERS', '1'))
 CONVERT_WORKERS = int(os.environ.get('CONVERT_QUEUE_WORKERS', '2'))
 MAX_RETRIES = int(os.environ.get('JOB_MAX_RETRIES', '3'))
 POLL_INTERVAL = 1.0  # seconds between checking for new jobs
@@ -52,14 +51,12 @@ RETIRED_KIS_OUTPUT_JOB = 'clinic_output'
 ASR_TRAINING_JOB = 'asr_training'
 DICTATION_SUMMARY_JOB = "clinic_dictation_summary"
 SUMMARY_JOBS += [*CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB]
-# Building a recording's Inquire chunks (embeddings) has its own workers, so a
-# slow embedding model never holds up a transcription or a summary (#541).
-INDEX_JOBS = ['index_chunks']
+RETIRED_INDEX_JOB = 'index_chunks'
 # Converting an upload after the upload is answered (#543). FFmpeg uses
 # several cores, so this queue has its own, small pool of workers.
 CONVERT_JOBS = ['convert']
 
-QUEUES = {'transcription': TRANSCRIPTION_JOBS, 'summary': SUMMARY_JOBS, 'index': INDEX_JOBS,
+QUEUES = {'transcription': TRANSCRIPTION_JOBS, 'summary': SUMMARY_JOBS,
           'convert': CONVERT_JOBS}
 
 # Dispatch table: job type -> name of the FairJobQueue method that runs it.
@@ -75,7 +72,6 @@ JOB_RUNNERS = {
     'stitch': '_run_stitch',
     'merge': '_run_merge',
     'translate_transcription': '_run_translation',
-    'index_chunks': '_run_index_chunks',
     'convert': '_run_convert',
     'clinic_finalize': '_run_clinic_job',
     'clinic_notify': '_run_clinic_job',
@@ -86,7 +82,7 @@ JOB_RUNNERS = {
 # Jobs that run beside a recording's processing: they leave recording.status
 # alone and send no emails. Retired KIS rows stay in this set so a refusal
 # cannot mark the recording failed or replace its transcript.
-BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
+BACKGROUND_JOBS = ('translate_transcription', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
                    ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
@@ -208,7 +204,7 @@ def job_progress_writer(job_id, kind='chunks'):
 def is_background(job_type: str) -> bool:
     """Whether ``job_type`` runs beside a recording's processing.
 
-    Background jobs (translation, Inquire chunks) leave the recording's
+    Background jobs leave the recording's
     status untouched. Centralising this
     predicate keeps the "is this a background job" decision in one place
     instead of scattered ``in``/``not in`` membership checks.
@@ -259,7 +255,6 @@ class FairJobQueue:
 
         self._transcription_workers = []
         self._summary_workers = []
-        self._index_workers = []
         self._convert_workers = []
         self._running = False
         self._app = None
@@ -329,16 +324,6 @@ class FairJobQueue:
             worker.start()
             self._summary_workers.append(worker)
 
-        for i in range(INDEX_WORKERS):
-            worker = threading.Thread(
-                target=self._worker_loop,
-                args=(INDEX_JOBS, 'index'),
-                name=f"IndexWorker-{i}",
-                daemon=True
-            )
-            worker.start()
-            self._index_workers.append(worker)
-
         for i in range(CONVERT_WORKERS):
             worker = threading.Thread(
                 target=self._worker_loop,
@@ -350,7 +335,7 @@ class FairJobQueue:
             self._convert_workers.append(worker)
 
         logger.info(f"Started {TRANSCRIPTION_WORKERS} transcription workers, {SUMMARY_WORKERS} summary workers, "
-                    f"{INDEX_WORKERS} index workers and {CONVERT_WORKERS} convert workers")
+                    f"and {CONVERT_WORKERS} convert workers")
 
         from src.clinic.job_lease import start_lease_keeper
         start_lease_keeper(self)
@@ -1045,38 +1030,6 @@ class FairJobQueue:
 
         convert_uploaded_recording(recording.id, params or {})
 
-    # Builds in a row for one job while the transcript keeps changing.
-    MAX_INDEX_PASSES = 10
-
-    def _run_index_chunks(self, job, recording, params, job_type=None):
-        """Rebuild the recording's Inquire chunks (index worker pool).
-
-        An edit queued while this job runs is merged into it (one active job
-        per recording and type), so the chunks are built again when the
-        transcript changed during a build.
-        """
-        from src.database import db
-        from src.models import Recording
-        from src.services.embeddings import process_recording_chunks
-
-        recording_id = recording.id
-        for _ in range(self.MAX_INDEX_PASSES):
-            db.session.expire_all()
-            recording = db.session.get(Recording, recording_id)
-            if recording is None:
-                return
-            text = recording.transcription
-            if not (text or '').strip():
-                return
-            # A failure keeps the old chunks; raising lets the job be retried.
-            if not process_recording_chunks(recording_id):
-                raise RuntimeError(f"Could not build the Inquire chunks for recording {recording_id}")
-            db.session.expire_all()
-            recording = db.session.get(Recording, recording_id)
-            if recording is None or recording.transcription == text:
-                return
-            logger.info(f"Transcript of recording {recording_id} changed while its chunks were built; building again")
-        logger.warning(f"Transcript of recording {recording_id} kept changing; its chunks may be behind the last edit")
 
     def enqueue(
         self,
@@ -1104,6 +1057,8 @@ class FairJobQueue:
         """
         if job_type == RETIRED_KIS_OUTPUT_JOB:
             raise ClinicJobRefused("KIS delivery is retired; nothing was sent")
+        if job_type == RETIRED_INDEX_JOB:
+            raise ClinicJobRefused("Semantic indexing is retired")
         with self._app_context():
             from src.database import db
             from src.models import ProcessingJob, Recording
@@ -1225,6 +1180,18 @@ class FairJobQueue:
         Recover jobs that were processing when the app crashed.
         Call this on startup to reset orphaned jobs back to queued.
         """
+        from src.database import db
+        from src.models import ProcessingJob
+
+        with self._app_context():
+            # Keep historical chunks and the owning recording intact.
+            ProcessingJob.query.filter(
+                ProcessingJob.job_type == RETIRED_INDEX_JOB,
+                ProcessingJob.status.in_(['queued', 'processing']),
+            ).update({'status': 'canceled', 'completed_at': datetime.utcnow(),
+                      'claimed_by': None, 'heartbeat_at': None})
+            db.session.commit()
+
         from src.clinic.job_lease import recover_stale_jobs
         recover_stale_jobs(self)
 
@@ -1273,24 +1240,13 @@ class FairJobQueue:
                     ).count(),
                     "workers": CONVERT_WORKERS
                 },
-                "index_queue": {
-                    "queued": ProcessingJob.query.filter(
-                        ProcessingJob.status == 'queued',
-                        ProcessingJob.job_type.in_(jobs_for_queue('index'))
-                    ).count(),
-                    "processing": ProcessingJob.query.filter(
-                        ProcessingJob.status == 'processing',
-                        ProcessingJob.job_type.in_(jobs_for_queue('index'))
-                    ).count(),
-                    "workers": INDEX_WORKERS
-                },
                 "is_running": self._running
             }
 
     def get_position_in_queue(self, recording_id: int) -> Optional[int]:
         """Place of a recording's queued job among the queued jobs of its queue (1 = next).
 
-        Background jobs (translation, Inquire chunks) are not counted as the
+        Background jobs are not counted as the
         recording's job.
         """
         with self._app_context():
@@ -1315,7 +1271,7 @@ class FairJobQueue:
         """The stage of a recording's waiting or running job: 'conversion',
         'transcription' or 'summary'; None when it has none.
 
-        Background jobs (translation, Inquire chunks) are not the recording's
+        Background jobs are not the recording's
         stage.
         """
         job = self.get_active_job(recording_id)
@@ -1323,8 +1279,7 @@ class FairJobQueue:
 
     def get_active_job(self, recording_id: int):
         """The recording's waiting or running job, the newest when it has
-        several; None when it has none. Background jobs (translation,
-        Inquire chunks) are not counted."""
+        several; None when it has none. Background jobs are not counted."""
         with self._app_context():
             from src.models import ProcessingJob
 

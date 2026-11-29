@@ -1,4 +1,4 @@
-"""One queue owner per host, re-election, and no transaction across ASR (CLINIC_MODE).
+"""One queue owner per host, re-election, and no transaction across ASR.
 
 Staging ran the queue threads in every gunicorn worker and kept sessions
 "idle in transaction" for the length of a chunked ASR call.
@@ -25,7 +25,7 @@ def fresh_queue(monkeypatch):
     """The singleton queue with no workers, not owner, not running; restored after."""
     monkeypatch.setattr(job_queue, '_is_owner', False)
     monkeypatch.setattr(job_queue, '_running', False)
-    for name in ('_transcription_workers', '_summary_workers', '_index_workers', '_convert_workers'):
+    for name in ('_transcription_workers', '_summary_workers', '_convert_workers'):
         monkeypatch.setattr(job_queue, name, [])
     monkeypatch.setattr(job_queue, '_lease_thread', None)
     # Workers would poll the shared test DB; the thread objects are what is counted.
@@ -130,15 +130,15 @@ def test_the_new_owner_requeues_the_dead_owners_job(clinic_on, election, world):
         assert (job.status, job.claimed_by) == ('queued', None)
 
 
-def test_the_loser_of_the_startup_election_watches_only_in_clinic_mode(monkeypatch, fresh_queue):
+def test_the_loser_of_the_startup_election_watches_with_or_without_mode_flag(monkeypatch, fresh_queue):
     started = []
     monkeypatch.setattr(queue_owner, 'start_reelection_watch', lambda a: started.append(a))
     with patch.object(startup, 'start_single_instance', return_value=False):
-        for mode, expected in (('1', [app]), ('', [])):
+        for mode in ('1', ''):
             started.clear()
             monkeypatch.setenv('CLINIC_MODE', mode)
             startup.run_startup_tasks(app)
-            assert started == expected
+            assert started == [app]
 
 
 # --- no transaction across the ASR call -------------------------------------

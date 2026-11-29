@@ -29,7 +29,7 @@ Starten Sie die Anwendung nach Änderungen der Installationsumgebung neu. Die Mo
 
 Der Konnektor `openai_whisper` und das GPU-Ziel weisen im Klinikmodus leere oder nicht lokale Basis-URLs ab. Die ASR-Regel akzeptiert Loopback-, private und Link-Local-Adressen, einteilige Dienstnamen und Namen mit den Endungen `.local`, `.internal`, `.lan` oder `.localhost`. Der Konnektor `asr_endpoint` erzwingt diese Lokalitätsprüfung **nicht**: Der Betrieb muss `ASR_BASE_URL` lokal halten. [Lokale ASR einrichten](whisperx-setup.md) beschreibt Fallback, Zeitlimits und Dienstprüfungen.
 
-Die Textmodellregel ist strenger. `TEXT_MODEL_BASE_URL` muss lokal sein; jede gesetzte `CHAT_MODEL_BASE_URL`, `TRANSLATION_MODEL_BASE_URL` und `EMBEDDING_BASE_URL` muss ebenfalls lokal sein. Ein nicht lokaler optionaler Endpunkt sperrt Chat, Inquire und generative Zusammenfassungen gemeinsam.
+`TEXT_MODEL_BASE_URL` und eine gesetzte `TRANSLATION_MODEL_BASE_URL` müssen lokal sein.
 
 Für Textmodelle bedeutet lokal: Loopback (`127.0.0.0/8`, `::1`), private Netze (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) oder ein Hostname in `CLINIC_LOCAL_MODEL_HOSTS`. Eine eigene Liste ersetzt die Standards. Ein einteiliger Hostname ausserhalb dieser Liste genügt nicht. URLs mit Benutzerinformationen, Backslashes oder Leerraum werden abgewiesen. Verwenden Sie eine explizite `http`- oder `https`-URL.
 
@@ -43,7 +43,6 @@ TRANSCRIPTION_MODEL=<local-asr-model>
 CLINIC_LOCAL_MODEL_HOSTS=speaches,host.docker.internal,localhost,llm
 TEXT_MODEL_BASE_URL=http://llm:<port>/v1
 TEXT_MODEL_NAME=<local-text-model>
-ENABLE_INQUIRE_MODE=false
 ```
 
 Setzen Sie `TEXT_MODEL_API_KEY` nicht allein. Ohne explizite Basis-URL verwendet der ältere Client einen gehosteten Standard. Sind sowohl Schlüssel als auch explizite Basis-URL abwesend, wird kein Textclient erzeugt. Einige Upstream-Beispieldateien nennen weiterhin gehostete Textdienste; sie sind keine einsatzfertigen Klinikkonfigurationen.

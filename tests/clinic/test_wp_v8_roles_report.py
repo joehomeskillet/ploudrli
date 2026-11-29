@@ -20,9 +20,14 @@ SCRIPT = ROOT / "scripts/clinic_roles_report.py"
 PRIVATE = "V8143-PRIVATE"
 
 
-def _run(uri):
-    env = {**os.environ, "CLINIC_MODE": "true", "SPEAKR_SKIP_BACKGROUND_TASKS": "true",
-           "SQLALCHEMY_DATABASE_URI": uri}
+def _run(uri=None, *, mode=None):
+    env = {**os.environ, "SPEAKR_SKIP_BACKGROUND_TASKS": "true"}
+    env.pop("CLINIC_MODE", None)
+    env.pop("SQLALCHEMY_DATABASE_URI", None)
+    if mode is not None:
+        env["CLINIC_MODE"] = mode
+    if uri is not None:
+        env["SQLALCHEMY_DATABASE_URI"] = uri
     return subprocess.run([sys.executable, SCRIPT], cwd=ROOT, env=env,
                           capture_output=True, text=True, timeout=30)
 
@@ -130,7 +135,27 @@ def test_report_projects_ids_and_states_from_real_database(clinic_on, world):
         assert any(job["job_type"] == "transcribe" for job in report["jobs"])
         assert report["content_reads"] == [{"recording_id": full.recording_id, "actor_user_id": typist,
                                             "count": 1}]
-        assert _run(uri).stdout == result.stdout
+        false_mode_result = _run(uri, mode="false")
+        assert false_mode_result.returncode == 0, false_mode_result.stderr
+        assert false_mode_result.stderr == ""
+        assert false_mode_result.stdout == result.stdout
+
+
+def test_report_requires_a_database_uri():
+    result = _run()
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "SQLALCHEMY_DATABASE_URI" in result.stderr
+
+
+def test_report_rejects_a_database_without_the_clinic_schema(tmp_path):
+    database = tmp_path / "empty.sqlite"
+    database.touch()
+    result = _run(f"sqlite:///{database}")
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "schema" in result.stderr
+    assert str(database) not in result.stderr
 
 
 def test_report_does_not_create_a_missing_database(tmp_path):

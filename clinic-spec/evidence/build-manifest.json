@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 15903,
-      "sha256": "9e110310a391ebb5cd2549b1e5630aa8ea6c8996f3b718954c6ca628709570e4"
+      "bytes": 20422,
+      "sha256": "1bb56f8f5f10f4672a2fefa628a68715f5b3aa10ca147ae2ed400ae52ebaa818"
     },
     {
       "path": "README.md",
@@ -68,8 +68,8 @@
     },
     {
       "path": "config/dev.defaults.json",
-      "bytes": 4295,
-      "sha256": "532ccb25a72538db10b2b7ee521a0279a4fc2dfde2c46d587d9d56f08c58989f"
+      "bytes": 4254,
+      "sha256": "c7a3441dd067cecb8eb09f88bd3f92fec45bf5e65931de831fb9f9f14dec9e0f"
     },
     {
       "path": "config/import-agent-boundary.json",
@@ -83,8 +83,8 @@
     },
     {
       "path": "config/upstream.env.example",
-      "bytes": 881,
-      "sha256": "32f66311ec85b13e2a9c2280b387cbb7b131e6b1fc5804070aa4bb0c2aebeb7b"
+      "bytes": 855,
+      "sha256": "d0bfd2e876df10db70487075a2eebafe0ec736d9420bc58f3554dbc8614c8ef8"
     },
     {
       "path": "contracts/clinic-api.openapi.json",

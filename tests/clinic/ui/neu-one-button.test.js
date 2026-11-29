@@ -3,9 +3,9 @@ import { createRecordingViewController, RECORDING_TEMPLATE } from '../../../stat
 
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
-function setup(routable = true) {
+function setup(routable = true, requiresConfirmation = false) {
     const request = vi.fn();
-    const fetchPreflight = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routable })));
+    const fetchPreflight = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routable, requires_confirmation: requiresConfirmation })));
     const recorder = {
         startRecording: vi.fn(), stopRecording: vi.fn(), discardRecording: vi.fn(),
         uploadRecordedAudio: vi.fn().mockResolvedValue({ dictation_id: id }),
@@ -26,10 +26,11 @@ describe('Neue Aufnahme', () => {
         expect(fetchPreflight).toHaveBeenCalledWith('/api/config?recording_preflight=1', { cache: 'no-store' });
         expect(controller.model().routing).toBe('routingMissing');
         expect(controller.model().message).toBe('Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.');
-        expect((await controller.start()).ok).toBe(false);
         expect(controller.text[controller.model().routing]).toBe(controller.model().message);
         expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
+        expect((await controller.start()).ok).toBe(false);
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
         expect(controller.model()).toMatchObject({ recordingType: 'notiz', isPrivate: true });
@@ -39,7 +40,7 @@ describe('Neue Aufnahme', () => {
     it('generates a local title, saves the draft and retries a confirmed selection without re-uploading', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 10, 27, 9, 3));
-        const { controller, request, recorder } = setup();
+        const { controller, request, recorder } = setup(true, true);
         request.mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: id, etag: '"1"', default_version: 0,
             default_label: 'Schreibdienst', options: [] } })
             .mockResolvedValueOnce({ outcome: 'network' })
@@ -77,8 +78,8 @@ describe('Neue Aufnahme', () => {
         await controller.checkRouting();
         const start = controller.start('bericht');
         expect(controller.model()).toMatchObject({ starting: true, recordingType: 'bericht' });
-        expect((await controller.start('bericht')).ok).toBe(false);
         expect((await controller.start('notiz')).ok).toBe(false);
+        expect((await controller.start('bericht')).ok).toBe(false);
         deny(new DOMException('Permission denied', 'NotAllowedError'));
         expect((await start).code).toBe('microphone_denied');
         expect(controller.model()).toMatchObject({ starting: false, recordingType: null, isPrivate: false });

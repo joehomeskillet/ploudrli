@@ -137,19 +137,18 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
         merged = null;
+        const continuing = recovered !== null;
         const disclaimer = audio.showRecordingDisclaimerModal;
         const text = audio.recordingDisclaimer;
-        if (recovered && disclaimer && text) {
+        if (continuing && disclaimer && text) {
             const shown = disclaimer.value;
             const notice = text.value;
             disclaimer.value = false;
             text.value = '';
-            try {
-                return audio.startRecording();
-            } finally {
-                text.value = notice;
-                disclaimer.value = shown;
-            }
+            const started = audio.startRecording();
+            text.value = notice;
+            if (shown) disclaimer.value = true;
+            return started;
         }
         return audio.startRecording();
     }
@@ -251,16 +250,16 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         },
         async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
-            const recoveredTake = recovered;
+            const recovery = recovered;
             const capture = recordedFile();
-            const file = recoveredTake ? (merged ||= await combineWithRecovery(recoveredTake.file, capture)) : capture;
+            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             const previous = takes.get(chunks);
             // Look up the prior receipt only when the recovered bytes are unchanged.
-            const recoveredId = capture === recoveredTake?.file ? recoveredTake.clientUploadId : null;
+            const recoveredId = recovery && capture === recovery.file ? recovery.clientUploadId || null : null;
             const id = previous?.id || recoveredId || clientUploadId || globalThis.crypto.randomUUID();
             const take = previous || {
                 id, title, recordingType,
-                useSpeechRecognition: recoveredId ? recoveredTake.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
+                useSpeechRecognition: recoveredId ? recovery.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
             };
             takes.set(chunks, take);
             const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous || recoveredId) };
@@ -288,8 +287,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (recoveredTake?.onSaved) {
-                try { await recoveredTake.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recovery?.onSaved) {
+                try { await recovery.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {
@@ -608,76 +607,4 @@ export function createRecorderPhases(options) {
         beginning: rewind, end, skip, stopPlayback, pauseActiveMedia, isPlaying: playing, setPlayer, syncPlayback, playbackFailed,
         controls, announcement, surface,
     };
-}
-
-const ACTIONS = ['start', 'pause', 'resume', 'stop', 'rewind', 'play', 'beginning', 'end', 'send', 'cancel'];
-
-/** Vue composable: reactive snapshot plus the phase actions. */
-export function useRecorderPhases(vue, options) {
-    const machine = createRecorderPhases(options);
-    const state = vue.shallowRef(machine.getState());
-    machine.subscribe((next) => { state.value = next; });
-    return {
-        state: state,
-        machine: machine,
-        controls: vue.computed(() => (state.value, machine.controls())),
-        announcement: vue.computed(() => (state.value, machine.announcement())),
-    };
-}
-
-/**
- * Component for the phases. Native inputs and buttons give Tab, Enter and
- * Space; the status line is a polite live region; disabled buttons keep
- * aria-disabled. Styling uses the token surface and the shared focus ring.
- */
-export function createRecorderPhasesComponent(vue) {
-    const h = vue.h;
-    return vue.defineComponent({
-        name: 'RecorderPhasesPanel',
-        props: { options: { type: Object, required: true } },
-        setup(props) {
-            const view = useRecorderPhases(vue, props.options);
-            return () => {
-                const s = view.state.value;
-                const surface = view.machine.surface();
-                const titleLocked = !isTitleEditable(s.phase);
-                // V8 look: a panel with the shared form, button and status classes; the phase colour only tints the status line.
-                return h('section', {
-                    class: 'v8-page panel',
-                    'aria-label': 'Diktat aufnehmen',
-                    'data-phase': s.phase,
-                }, [
-                    h('label', { for: 'recorder-title', style: { display: 'block', marginBottom: '6px', fontSize: '12px', fontWeight: 650 } }, LABELS.title),
-                    h('input', {
-                        id: 'recorder-title',
-                        type: 'text',
-                        required: true,
-                        'aria-required': 'true',
-                        'aria-invalid': !s.title.trim() ? 'true' : 'false',
-                        disabled: titleLocked,
-                        value: s.title,
-                        onInput: (e) => view.machine.setTitle(e.target.value),
-                    }),
-                    h('div', { role: 'group', 'aria-label': 'Aufnahmesteuerung', class: 'actions', style: { margin: '14px 0 12px' } },
-                        view.controls.value.map((c) => h('button', {
-                            key: c.id,
-                            type: 'button',
-                            class: 'button',
-                            style: c.id === 'start' || c.id === 'send'
-                                ? { background: 'var(--ink)', borderColor: 'var(--ink)', color: 'white', fontSize: '13px', fontWeight: 600, padding: '9px 13px' }
-                                : { padding: '9px 13px' },
-                            disabled: c.disabled,
-                            'aria-disabled': c.disabled ? 'true' : 'false',
-                            onClick: () => ACTIONS.includes(c.id) && view.machine[c.id](),
-                        }, c.label))),
-                    h('p', {
-                        role: 'status',
-                        'aria-live': 'polite',
-                        class: 'text-status',
-                        style: { margin: 0, color: surface.status === 'error' ? 'var(--danger)' : undefined },
-                    }, view.announcement.value),
-                ]);
-            };
-        },
-    });
 }

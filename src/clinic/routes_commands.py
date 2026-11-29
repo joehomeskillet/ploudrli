@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request, session, url_for
+from flask import Blueprint, Response, current_app, jsonify, request, session, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy.exc import OperationalError
@@ -30,7 +30,6 @@ from src.clinic.asr_capabilities import (
     AsrTarget,
     CAPABILITY_UNAVAILABLE,
 )
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch, _problem
 from src.clinic.rich_text_doc import RichTextError
@@ -58,8 +57,6 @@ def _make_problem(code: str, title: str, status: int, detail: str | None = None)
 
 
 def _require_actor() -> int | None:
-    if not clinic_mode_enabled():
-        abort(404)
     if not (
         current_user.is_authenticated
         and current_user.is_active
