@@ -120,6 +120,7 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
+    width, _ = support.RECORDER_VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
@@ -228,6 +229,9 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         capture("_drawer")
         return
 
+    if page_id == "P02":
+        expect(page.get_by_test_id("worklist-timeline").locator("[data-row]").first).to_be_visible()
+        page.get_by_test_id("worklist-table-toggle").click()
     row = page.locator(".worktable tr[data-row]" if page_id == "P02" else ".recording-row").first
     row.scroll_into_view_if_needed()
     capture("_rows")

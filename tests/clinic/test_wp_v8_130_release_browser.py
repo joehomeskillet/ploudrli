@@ -321,7 +321,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(player).to_be_visible(timeout=30000)
             expect(player).to_have_role("group")
             expect(review.get_by_role("group", name="Wiedergabe")).to_be_visible()
-            expect(review.get_by_role("group", name="Abnahmestand")).to_be_visible()
+            expect(review.get_by_role("group", name="Abnahme", exact=True)).to_be_visible()
             expect(review.get_by_role("group", name="Bearbeitungssperre").get_by_role("status")).to_be_attached(
                 timeout=30000
             )
@@ -382,7 +382,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             dialog.get_by_role("button", name="Schliessen", exact=True).click()
             expect(review).to_have_count(0)
             finished_row = page.locator(f'[data-testid=open-link][data-id="{did}"]')
-            expect(finished_row.get_by_test_id("recording-next-step")).to_have_text("Fertig – Sie müssen nichts tun")
+            expect(finished_row.get_by_test_id("recording-status")).to_contain_text("Fertiggestellt")
             assert _get(page, path + "/review")["status"] == "fertiggestellt"
             with Session(engine) as session:
                 row = session.query(ClinicRelease).filter_by(dictation_id=did).one()
@@ -395,7 +395,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
-            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            decision = review.get_by_role('heading', name='Entscheidung', exact=True)
             expect(decision).to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             expect(session_review).not_to_be_visible()
@@ -430,7 +430,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
             rtf.check()
-            expect(kis).to_have_count(0)
+            kis.check()
             with output_page.expect_response(lambda r: r.url.endswith('/preferences/output') and r.request.method == 'PUT') as saved:
                 output.get_by_role('button', name='Standardziele speichern').click()
             assert saved.value.status == 200, saved.value.text()
@@ -438,13 +438,16 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             output_page.reload(wait_until='commit')
             output = _open_output(output_page, did)
             expect(rtf).to_be_checked()
-            expect(kis).to_have_count(0)
+            expect(kis).to_be_checked()
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as rendered:
                 output.get_by_role('button', name='Ausgewählte ausgeben').click()
             assert rendered.value.request.post_data_json['format'] == 'rtf'
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
-            expect(output.locator('[data-target=kis]')).to_have_count(0)
+            expect(output.locator('[data-phase=unavailable]')).to_have_text('Ausgabe ans KIS nicht verfügbar.')
+            with Session(engine) as session:
+                assert session.query(ProcessingJob).filter_by(recording_id=recording_id, job_type='clinic_output').count() == 0
+                assert session.query(ClinicDelivery).count() == 0
             _capture(output_page, output, artifacts, 'p091-rows')
             if artifacts is not None:
                 (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')

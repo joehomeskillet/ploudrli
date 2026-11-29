@@ -1888,7 +1888,7 @@ export const RecordingView = {
             hid: globalThis.navigator?.hid,
             focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
-            recorderOnly: () => recorderOnly.value,
+            recorderOnly: () => props.recorderOnly,
             active: () => props.active,
             oneButton: true,
             draftMetadata: true,

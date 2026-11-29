@@ -211,7 +211,8 @@ def _show_recordings(page, base: str) -> None:
 def _show_worklist(page, base: str) -> None:
     _open_shell_view(page, base, "#/arbeitsliste")
     page.locator("[data-testid=clinic-worklist-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
-    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("status-totals")).to_be_visible()
+    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("result-count")).to_be_visible(
+        timeout=SHOW_TIMEOUT_MS)
 
 
 def _click_noting(page, locator, label: str) -> None:

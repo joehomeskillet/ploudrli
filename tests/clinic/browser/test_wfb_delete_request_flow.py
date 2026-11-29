@@ -42,9 +42,12 @@ with app.app_context():
 
 def _open_detail(page: Page, base: str) -> Locator:
     support._show_recordings(page, base)
-    details = page.get_by_test_id("clinic-recordings-view").locator('[data-row-action="details"]').first
-    expect(details).to_be_visible()
-    details.click()
+    row = page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link").first
+    expect(row).to_be_visible()
+    # Open the read-only details history entry so an editor lease cannot start work.
+    page.evaluate("id => history.replaceState({ dictationId: id }, '', '#/diktat/details')",
+                  row.get_attribute("data-id"))
+    page.reload()
     view = page.get_by_test_id("clinic-detail-view")
     expect(view.get_by_test_id("actions")).to_be_visible()
     return view

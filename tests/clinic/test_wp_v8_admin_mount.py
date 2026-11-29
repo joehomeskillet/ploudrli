@@ -32,14 +32,14 @@ V8_PAGES = {
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
-    "import": ("Import", "Dateien und Geräteimport"),
+    "import": ("Import", "Import"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
 
 
 def _v8_names(page) -> list[str]:
-    return [b.inner_text().strip() for b in page.locator("[data-testid^=clinic-v8-panel-]").all()]
+    return [label.strip() for label in page.locator("[data-testid^=clinic-v8-panel-]").all_text_contents()]
 
 
 @pytest.mark.parametrize("live_server", ["statistics_grant"], indirect=True, scope="module")

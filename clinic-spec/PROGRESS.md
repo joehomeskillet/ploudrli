@@ -131,3 +131,7 @@ Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische
 
 ## SA-31 – Klinik-Intake und Workflow
 Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabhängig vom alten Modusschalter. Synthetische Tests prüfen Originale, Berechtigungen, Übergabe und Archiv. Staging-Abnahme ausstehend.
+
+## SA-41 – Klinik-Routen für Arbeitsliste und Workflow
+
+Elf HTTP-Adapter wenden die Klinikregeln unabhängig vom Modusschalter an. Die lokalen Tests prüfen Anmeldung, Objekt- und Feldrechte, Versionsbindung und Eingabevalidierung. Chromium hat mit synthetischen Konten die Arbeitslisten von Autor, Schreibkraft und Teamleitung sowie die Ablehnung fremder Pool-Diktate geprüft. Das flagfreie App-Startup und die Staging-Abnahme folgen separat.
