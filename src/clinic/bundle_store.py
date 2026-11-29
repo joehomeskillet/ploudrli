@@ -55,22 +55,28 @@ def _render(dictation, audio, load_sources):
     return audio_render.render_audio(edl, load_sources(dictation, edl)).wav
 
 
+def load_text(revision_id: str) -> tuple[int, CanonicalDocument | None, ClinicBundleDocument | None]:
+    """Read an authorized revision's editor snapshot or its persisted bundle document."""
+    version, document = load_latest_document(revision_id)
+    imported = db.session.get(ClinicBundleDocument, revision_id)
+    if document is None and imported is not None:
+        document = CanonicalDocument.from_payload(imported.payload)
+    return version, document, imported
+
+
 def load(dictation, root, load_sources, *, include_audio=True):
     head, version = revisions.current_revision_with_count(dictation)
     audio = audio_revisions.current_audio_revision(dictation)
     if head is None and audio is None:
         return None
-    saved = db.session.get(ClinicBundleDocument, head.id) if head else None
-    synced = audio_synced(saved, audio)
     try:
-        _, document = load_latest_document(head.id) if head else (0, None)
-        if document is None and saved is not None:
-            document = CanonicalDocument.from_payload(saved.payload)
+        document_version, document, saved = load_text(head.id) if head else (0, None, None)
     except RichTextError as error:
         raise StaleVersion() from error
+    synced = audio_synced(saved, audio)
     if document is None:
         document = text_to_document((head.body if head else '').encode('utf-8'))
-    if saved and saved.audio_revision_id and not synced:
+    if not document_version and saved and saved.audio_revision_id and not synced:
         document = CanonicalDocument(tuple(replace(node, runs=tuple(
             replace(run, audio_anchor_id=None) for run in node.runs)) for node in document.nodes))
     if not include_audio:

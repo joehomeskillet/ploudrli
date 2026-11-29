@@ -8,11 +8,16 @@ from src.models import SystemSetting
 SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
 
 
+def browser_session(user_id):
+    """Seed the authenticated session for a synthetic user in a route test."""
+    return {'_user_id': str(user_id)}
+
+
 def login(user_id):
     """A test client with a browser session of the user."""
     client = app.test_client()
     with client.session_transaction() as sess:
-        sess['_user_id'] = str(user_id)
+        sess.update(browser_session(user_id))
     return client
 
 

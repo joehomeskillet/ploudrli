@@ -108,7 +108,7 @@ _AUTH = _split("""
     recordings.cancel_upload_route recordings.clear_completed_jobs recordings.clear_failed_jobs
     recordings.discard_upload_join recordings.get_archived_recordings
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
-    recordings.get_recordings_paginated recordings.share_target
+    recordings.get_recordings_paginated
     recordings.upload_file
     system.check_deletion_permission system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences
@@ -120,7 +120,7 @@ _AUTH = _split("""
 
 _ADMIN = _split("""
     admin.admin admin.admin_add_user admin.admin_audit_log admin.admin_audit_log_export
-    admin.admin_get_auto_process_status admin.admin_get_daily_token_stats
+    admin.admin_get_daily_token_stats
     admin.admin_get_daily_transcription_stats admin.admin_get_llm_temperatures
     admin.admin_get_monthly_token_stats admin.admin_get_monthly_transcription_stats
     admin.admin_get_settings admin.admin_get_stats admin.admin_get_stats_overview
@@ -175,17 +175,12 @@ _DISABLED = {
         recordings.delete_recording recordings.delete_recording_audio
         recordings.bulk_delete_recordings api_v1.delete_recording
         api_v1.delete_recording_audio api_v1.batch_delete_recordings admin.admin_delete_user""",
-    'auto_process': """
-        admin.admin_start_auto_process admin.admin_stop_auto_process
-        admin.admin_trigger_auto_process admin.admin_update_auto_process_config""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
     'generic_admin_content_access': """
         admin.migrate_existing_recordings_api""",
     'external_ingest': """
         api_v1.upload_from_asr_voice_recorder""",
-    'push_notifications': """
-        push.get_push_config push.subscribe push.unsubscribe""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.

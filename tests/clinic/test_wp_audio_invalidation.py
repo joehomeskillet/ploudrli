@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import event
 
 from src.app import app, db
-from src.clinic import policy
+from src.clinic import correction, policy
 from src.clinic.audio_invalidation import (
     OP_CUT,
     OP_INSERT,
@@ -216,10 +216,12 @@ def test_audio_cut_invalidates_changed_links_and_preserves_compatible(inv_scene)
     assert [c.id for c in compatible] == [s.links[0].id]
 
 
-def test_audio_trim_invalidates_out_of_bounds_anchors_and_markers(inv_scene):
+def test_audio_trim_invalidates_out_of_bounds_anchors_and_markers(inv_scene, monkeypatch):
     s = inv_scene
-    m_keep = add_marker(s.dictation, 200, s.author.id, label="Anamnese")
-    m_cut = add_marker(s.dictation, 800, s.author.id, label="Epikrise")
+    monkeypatch.setattr(correction, "_utcnow", lambda: T0)
+    kwargs = dict(audio_revision_id=s.audio.id, lease_generation=s.lease.generation)
+    m_keep = add_marker(s.dictation, 200, s.author.id, label="Anamnese", **kwargs)
+    m_cut = add_marker(s.dictation, 800, s.author.id, label="Epikrise", **kwargs)
     db.session.commit()
 
     # Trim at 600 ms:
