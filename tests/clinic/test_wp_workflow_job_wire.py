@@ -86,12 +86,16 @@ def test_active_job_of_another_operation_is_not_returned_as_this_one(env):
         _enqueue(env, "clinic_notify", clinic_release_id="rel-2")
 
 
-def test_upstream_dedupe_unchanged_with_clinic_mode_off(env, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+@pytest.mark.parametrize("legacy_flag", [None, "0", "1"])
+def test_operation_deduplication_ignores_legacy_mode_flag(env, monkeypatch, legacy_flag):
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_flag)
     first = _enqueue(env, "clinic_notify")
     db.session.get(ProcessingJob, first).status = "completed"
     db.session.commit()
-    assert _enqueue(env, "clinic_notify") != first
+    assert _enqueue(env, "clinic_notify") == first
 
 
 def _persisted_output(env, params, *, status="queued", **extra):
@@ -237,13 +241,13 @@ def test_job_without_handler_stays_pending_and_runs_once_after_registration(env,
     assert claim() is None and len(calls) == 1
 
 
-def test_missing_handler_and_clinic_mode_off_fail_without_retry(env, monkeypatch):
+def test_missing_handler_fails_without_retry_and_registered_handler_runs(env, monkeypatch):
     job = _run(_enqueue(env, "clinic_finalize"))
     assert (job.status, job.retry_count) == ("failed", 1)
     jq.register_clinic_handler("clinic_finalize", lambda *_: None)
     monkeypatch.delenv("CLINIC_MODE")
     job.status, job.retry_count = "queued", 0
     db.session.commit()
-    assert _run(job.id).status == "failed"
+    assert _run(job.id).status == "completed"
     with pytest.raises(ValueError):
         jq.register_clinic_handler("summarize", lambda *_: None)

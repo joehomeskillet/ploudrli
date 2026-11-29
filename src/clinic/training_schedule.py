@@ -1,4 +1,4 @@
-"""Schedule ASR training intents on the existing job queue (CLINIC_MODE only).
+"""Schedule ASR training intents on the existing job queue.
 
 Input is a sealed training manifest (``training_manifest.build_manifest``). This
 module decides *whether and when* an intent may be queued and queues exactly one
@@ -25,7 +25,6 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.release import active_release
 from src.clinic.training_manifest import _seal
@@ -97,8 +96,6 @@ def schedule_training(
     a missing entry counts one utterance and no audio. Repeating the call, also
     concurrently, returns the one existing active job as ``already_scheduled``.
     """
-    if not clinic_mode_enabled():
-        raise TrainingScheduleError("clinic_mode_required")
     if now.tzinfo is None:
         raise TrainingScheduleError("now_naive")
     items = _verified_items(actor_id, manifest)

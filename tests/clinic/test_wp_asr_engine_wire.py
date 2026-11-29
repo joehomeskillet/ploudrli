@@ -130,13 +130,13 @@ def test_gap1_resolver_values_are_not_topped_up_with_admin_defaults(ctx):
     assert out.resolved_initial_prompt is None and out.resolved_hotwords is None
 
 
-def test_gap1_upstream_admin_defaults_still_apply_with_clinic_mode_off(ctx, monkeypatch):
+def test_unbound_asr_ignores_admin_defaults_without_legacy_flag(ctx, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE")
     rec = _recording(ctx)
     connector = _connector()
     _run(rec, connector)
     request = _request(connector)
-    assert request.prompt == "Admin Prompt" and request.hotwords == "AdminWort"
+    assert request.prompt is None and request.hotwords is None
 
 
 def test_gap2_enabled_profile_hotwords_reach_the_connector(ctx):

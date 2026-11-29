@@ -21,7 +21,6 @@ from contextlib import contextmanager
 logger = logging.getLogger(__name__)
 
 from src.clinic.asr_capabilities import CAPABILITY_UNAVAILABLE
-from src.clinic.config import clinic_mode_enabled
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
 
@@ -353,9 +352,8 @@ class FairJobQueue:
         logger.info(f"Started {TRANSCRIPTION_WORKERS} transcription workers, {SUMMARY_WORKERS} summary workers, "
                     f"{INDEX_WORKERS} index workers and {CONVERT_WORKERS} convert workers")
 
-        if clinic_mode_enabled():
-            from src.clinic.job_lease import start_lease_keeper
-            start_lease_keeper(self)
+        from src.clinic.job_lease import start_lease_keeper
+        start_lease_keeper(self)
 
     def stop(self):
         """Stop the worker threads gracefully."""
@@ -406,8 +404,6 @@ class FairJobQueue:
                     # A clinic follow-up without a registered handler stays
                     # queued (not failed) until register_clinic_handler runs.
                     job_types = [t for t in job_types if t not in CLINIC_JOBS or t in _CLINIC_HANDLERS]
-                    if ASR_TRAINING_JOB in job_types and not clinic_mode_enabled():
-                        job_types.remove(ASR_TRAINING_JOB)
                     order = self.turn_order(job_types)
                     candidate_job = order[0] if order else None
 
@@ -422,11 +418,11 @@ class FairJobQueue:
                         values = dict(status='processing', started_at=claim_time,
                                       progress_done=None, progress_total=None,
                                       progress_kind=None, stage=None, stage_detail=None)
-                        if clinic_mode_enabled():
-                            # Lease: no second process can claim a row that is held.
-                            from src.clinic.job_lease import claim_values
-                            conditions.append(ProcessingJob.claimed_by.is_(None))
-                            values.update(claim_values(claim_time))
+                        # Historical retries may have left an old heartbeat
+                        # on a queued row. An unexpired or unknown lease stays protected.
+                        from src.clinic.job_lease import claimable, claim_values
+                        conditions.append(claimable(claim_time))
+                        values.update(claim_values(claim_time))
                         result = db.session.execute(
                             update(ProcessingJob).where(*conditions).values(**values)
                         )
@@ -478,9 +474,12 @@ class FairJobQueue:
         from src.database import db
         from src.models import ProcessingJob
 
+        from src.clinic.job_lease import claimable
+
         queued = ProcessingJob.query.filter(
             ProcessingJob.status == 'queued',
-            ProcessingJob.job_type.in_(job_types)
+            ProcessingJob.job_type.in_(job_types),
+            claimable(datetime.utcnow()),
         ).order_by(ProcessingJob.created_at, ProcessingJob.id).all()
         if not queued:
             return []
@@ -618,9 +617,7 @@ class FairJobQueue:
                         terminal_error = self._terminal_failure_error(job_type, recording_id, runner_outcome)
                     except Exception as e:
                         logger.warning(f"Outcome check on job {job_id} failed: {e}")
-                # Clinic mode only; upstream keeps the job 'completed'.
-                from src.clinic.config import clinic_mode_enabled
-                job_fails = bool(terminal_error) and clinic_mode_enabled()
+                job_fails = bool(terminal_error)
                 # A read/check alone races with recovery on another connection.
                 # Hold the matching row through all finalization writes/commit.
                 job = self._current_attempt(job_id, attempt, lock=True)
@@ -734,6 +731,8 @@ class FairJobQueue:
                         # Re-queue for retry
                         job.status = 'queued'
                         job.started_at = None
+                        job.claimed_by = None
+                        job.heartbeat_at = None
                         logger.info(f"Job {job_id} re-queued for retry ({job.retry_count}/{MAX_RETRIES})")
                         if isinstance(e, SummaryStepFailed):
                             # The summary step set FAILED before the queue
@@ -1029,8 +1028,6 @@ class FairJobQueue:
         Failures carry a correlation id (operation key and job id).
         """
         correlation_id = f"{(clinic_operation_key(params) or ('', 'none'))[1]}:{job.id}"
-        if not clinic_mode_enabled():
-            raise ClinicJobRefused(f"[{correlation_id}] clinic mode is off")
         handler = _CLINIC_HANDLERS.get(job_type)
         if handler is None:
             raise ClinicJobRefused(f"[{correlation_id}] no handler for {job_type}")
@@ -1119,7 +1116,7 @@ class FairJobQueue:
             db.session.connection()
 
             with self._enqueue_lock:
-                operation = clinic_operation_key(params) if clinic_mode_enabled() else None
+                operation = clinic_operation_key(params)
                 transition_id = _notify_transition_id(params) if job_type == 'clinic_notify' and operation else None
                 jobs = ProcessingJob.query.filter_by(recording_id=recording_id, job_type=job_type)
                 if transition_id:
@@ -1152,7 +1149,7 @@ class FairJobQueue:
                     logger.warning(f"Job of type {job_type} already exists for recording {recording_id}: {existing.id}")
                     return existing.id
 
-                if (job_type in ('transcribe', 'reprocess_transcription') and clinic_mode_enabled()
+                if (job_type in ('transcribe', 'reprocess_transcription')
                         and (params or {}).get('diarize') is None):
                     from src.clinic import recording_type, web_ingest
 
@@ -1228,37 +1225,8 @@ class FairJobQueue:
         Recover jobs that were processing when the app crashed.
         Call this on startup to reset orphaned jobs back to queued.
         """
-        if clinic_mode_enabled():
-            from src.clinic.job_lease import recover_stale_jobs
-            recover_stale_jobs(self)
-            return
-
-        with self._app_context():
-            from src.database import db
-            from src.models import ProcessingJob
-
-            # Canceled, and the worker stopped with the process before its
-            # next safe point: the cancel is finished here, not run again.
-            canceled = [(job.id, job.recording_id) for job in ProcessingJob.query.filter(
-                ProcessingJob.status == 'processing',
-                ProcessingJob.cancel_requested_at.isnot(None)
-            ).all()]
-            for job_id, recording_id in canceled:
-                self._finish_canceled(job_id, recording_id)
-
-            orphaned = ProcessingJob.query.filter(
-                ProcessingJob.status == 'processing'
-            ).all()
-
-            for job in orphaned:
-                job.status = 'queued'
-                job.started_at = None
-                queue_name = queue_name_for(job.job_type)
-                logger.info(f"Recovered orphaned {queue_name} job {job.id} for recording {job.recording_id}")
-
-            if orphaned:
-                db.session.commit()
-                logger.info(f"Recovered {len(orphaned)} orphaned jobs")
+        from src.clinic.job_lease import recover_stale_jobs
+        recover_stale_jobs(self)
 
     def get_queue_status(self) -> Dict[str, Any]:
         """Get the current status of each queue."""

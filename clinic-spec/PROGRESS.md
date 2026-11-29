@@ -1,4 +1,9 @@
 # Fortschritt V4
+
+## SA-26 – Klinikverarbeitung und Aufbewahrung
+
+Die Queue startet mit Leases und übernimmt verwaiste Aufträge. ASR bewahrt bereits angenommene Korrekturen. Titel und Zusammenfassung laufen über die lokale Modellkonfiguration in der Summary-Queue. Die Aufbewahrungsfrist beginnt mit der aktuellen klinischen Freigabe. Staging-Abnahme und Persona-Panel folgen nach Integration.
+
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
 ## FX-037474 – Hover und Fokus für Hinweise

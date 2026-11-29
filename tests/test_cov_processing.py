@@ -11,6 +11,7 @@ site so the suite stays fully offline and hermetic.
 SHARED-DB NOTE: the session DB is shared across the whole test suite, so
 every assertion here is scoped to recording/user IDs this file created.
 """
+import json
 import os
 import sys
 import uuid
@@ -22,8 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
+from src.clinic.follow_up import run_follow_up
 from src.models import (
-    User, Recording, SystemSetting,
+    User, Recording, ProcessingJob, SystemSetting,
     Tag, RecordingTag, NamingTemplate,
 )
 import src.tasks.processing as proc
@@ -75,8 +77,10 @@ def _fake_completion(content, reasoning=None):
 
 @contextmanager
 def _patch_llm(content="Generated text", reasoning=None, side_effect=None):
-    """Patch call_llm_completion and a truthy client at the processing import site."""
-    with patch.object(proc, "client", MagicMock()), \
+    """Use a configured local endpoint with synthetic replies."""
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion") as mock_call:
         if side_effect is not None:
             mock_call.side_effect = side_effect
@@ -468,6 +472,11 @@ def test_transcribe_with_connector_audio_success():
                 app.app_context(), rid, tmp_path, "cov.mp3", _time.time(),
                 mime_type="audio/mpeg",
             )
+            mock_title.assert_not_called()
+            mock_summary.assert_not_called()
+            follow_up = ProcessingJob.query.filter_by(recording_id=rid, job_type="summarize").one()
+            assert follow_up.status == "queued"
+            run_follow_up(app.app_context(), rid, json.loads(follow_up.params))
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -517,6 +526,10 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
                 app.app_context(), rid, tmp_path, "cov.mp3", _time.time(),
                 mime_type="audio/mpeg",
             )
+            follow_up = ProcessingJob.query.filter_by(recording_id=rid, job_type="summarize").one()
+            assert follow_up.status == "queued"
+            with pytest.raises(SummaryStepFailed):
+                run_follow_up(app.app_context(), rid, json.loads(follow_up.params))
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
@@ -547,6 +560,7 @@ def test_transcribe_with_connector_persists_resolved_hints():
              patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task"), \
+             patch.object(proc, "_clinic_asr_record", return_value={}), \
              patch.object(proc, "chunking_service") as mock_chunk_svc:
             mock_chunk_svc.needs_chunking.return_value = False
             mock_chunk_svc.get_audio_duration.return_value = 120.0
@@ -603,8 +617,8 @@ def test_transcribe_with_connector_resolved_hints_default_none():
         assert out.resolved_initial_prompt is None
 
 
-def test_transcribe_with_connector_applies_admin_default_initial_prompt():
-    """With no initial prompt supplied, the admin default is applied + persisted (#309)."""
+def test_transcribe_with_connector_does_not_apply_admin_default_without_asr_binding():
+    """Unbound recognition sends no prompt, even if a legacy admin default exists."""
     import time as _time
     with app.app_context():
         user = _make_user("trans_admin_ip")
@@ -643,7 +657,8 @@ def test_transcribe_with_connector_applies_admin_default_initial_prompt():
 
         db.session.expire_all()
         out = db.session.get(Recording, rid)
-        assert out.resolved_initial_prompt == "This is a board meeting."
+        assert out.resolved_initial_prompt is None
+        assert connector.transcribe.call_args.args[0].prompt is None
 
 
 def test_transcribe_with_connector_budget_exceeded_sets_failed():
