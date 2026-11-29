@@ -39,7 +39,7 @@ describe('P04 speech recognition choice', () => {
         await c.start('bericht');
         await c.stop();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
-        expect((await c.sendRecording()).code).toBe('no_receipt');
+        expect((await c.saveRecording()).code).toBe('no_receipt');
         expect(c.model().useSpeechRecognition).toBe(false);
         expect(c.toggleSpeechRecognition().ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
@@ -51,7 +51,7 @@ describe('P04 speech recognition choice', () => {
 
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
-        expect(firstOptions).toEqual({ recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
             id: expect.any(String), retry: false });
         expect(firstOptions.id).toBe(firstOptions.clientUploadId);
         expect(uploadFile.mock.calls[1][2]).toEqual({ ...firstOptions, retry: true });
@@ -81,11 +81,11 @@ describe('P04 speech recognition choice', () => {
         expect(c.selectFile(audio).ok).toBe(true);
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile).toHaveBeenNthCalledWith(1, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[1]).toEqual(uploadFile.mock.calls[0]);
         expect(uploadFile).toHaveBeenNthCalledWith(3, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[2][2].clientUploadId).not.toBe(uploadFile.mock.calls[0][2].clientUploadId);
     });

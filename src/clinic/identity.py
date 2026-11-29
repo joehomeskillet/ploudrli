@@ -84,9 +84,16 @@ class PasswordPolicyError(IdentityError):
 class AuthenticationFailed(IdentityError):
     """Unknown, disabled, ineligible or wrong credentials: not distinguishable."""
 
-    def __init__(self, *, password_change_reason=None):
+    def __init__(self):
         super().__init__("authentication_failed")
-        self.password_change_reason = password_change_reason
+
+
+class PasswordChangeDenied(AuthenticationFailed):
+    """Reason for a signed-in user's password change rejection."""
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
 
 
 class InvalidRecoveryCode(IdentityError):
@@ -780,21 +787,20 @@ def change_password(user_id, current_password, new_password, *, now=None, expect
     try:
         user, policy = _locked_account(user_id)
     except IdentityDenied:
-        raise AuthenticationFailed(password_change_reason='stale_session') from None
-    if expected_security_version is not None and (
-        policy.status != 'active' or policy.must_change_password or policy.security_version != expected_security_version
-    ):
-        raise AuthenticationFailed(password_change_reason='stale_session')
+        raise AuthenticationFailed() from None
     if not _local_eligible(policy, user):
         raise AuthenticationFailed()
+    if expected_security_version is not None and (
+            policy.must_change_password or policy.security_version != expected_security_version):
+        raise PasswordChangeDenied('session_expired')
     if account_locked(user.id):
-        raise AuthenticationFailed(password_change_reason='locked')
+        raise PasswordChangeDenied('locked')
     if not verify_password(user.password, current_password)[0]:
         audit.record_in_tx('auth.login.failed', actor_user_id=user.id, target_user_id=user.id, outcome='failed',
                            details={'reason': 'bad_current_password', 'method': 'password_change'})
         db.session.commit()
         record_account_failure(user.id)
-        raise AuthenticationFailed(password_change_reason='bad_current_password')
+        raise PasswordChangeDenied('bad_current_password')
     _apply_new_password(user, policy, new_password, now)
     audit.record_in_tx('auth.password.changed', target_user_id=user.id)
     security_version = policy.security_version

@@ -11,9 +11,9 @@ from unittest.mock import patch
 
 import pytest
 
+from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import policy, recordings_list, worklist_entries, workflow
-from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
 from src.models import ProcessingJob, Recording, User
@@ -37,8 +37,6 @@ def author():
         nopool = User(username=f'wi_n_{tag}', email=f'wi_n_{tag}@local.test', password='x')
         db.session.add_all([a, nopool])
         db.session.flush()
-        db.session.add_all(ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only')
-                           for user in (a, nopool))
         pool = ClinicAuthorPool(name=f'wi pool {tag}', created_by=a.id)
         db.session.add(pool)
         db.session.flush()
@@ -55,15 +53,9 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
     if has_app_context():
         g.pop('_login_user', None)
     client = app.test_client()
-    with app.app_context():
-        user_id = db.session.get(User, uid).get_id()
-        policy = db.session.get(ClinicAccountPolicy, uid)
-        security_version = policy.security_version
     with client.session_transaction() as s:
-        s['_user_id'] = user_id
+        s.update(browser_session(uid))
         s['_fresh'] = True
-        s['clinic_provider'] = 'local'
-        s['clinic_security_version'] = security_version
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
          patch('src.services.webhook_dispatch.emit_webhook_event'):

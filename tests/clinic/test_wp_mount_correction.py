@@ -21,6 +21,7 @@ without them they error. Rendered-page and import-graph cases need no browser.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -137,14 +138,13 @@ import sys
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import User
-from tests.clinic.clinic_support import browser_session
 with app.app_context():
     initialize_database(app)
     u = User(username="r213", email="r213@local.test", password="x", is_admin=False)
     db.session.add(u); db.session.commit(); uid = u.id
 c = app.test_client()
 with c.session_transaction() as s:
-    s.update(browser_session(uid), _fresh=True)
+    s["_user_id"] = str(uid); s["_fresh"] = True
 sys.stdout.write("BODY:" + c.get("/").get_data(as_text=True))
 '''
 
@@ -166,21 +166,12 @@ def _render(tmp_path: Path, clinic: bool) -> str:
     return done.stdout.split("BODY:", 1)[1]
 
 
-@pytest.fixture(scope="module")
-def live_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("w213"))
-
-
-@pytest.fixture(scope="module")
-def file_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("p124"), FILE_AUTHOR)
-
-
-def _serve(tmp, *extra):
+@contextmanager
+def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
         # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
+        proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -194,6 +185,18 @@ def _serve(tmp, *extra):
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def live_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def file_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("p124"), SERVER, FILE_AUTHOR) as server:
+        yield server
 
 
 def _login(browser, base, email):
@@ -222,10 +225,18 @@ def _open_from_worklist(page, base):
     view.wait_for(state="visible", timeout=30000)
     row = page.locator("[data-row]").first
     row.wait_for(state="visible", timeout=30000)
-    row.click()
-    view.get_by_role("button", name="Öffnen", exact=True).click()
+    row.get_by_test_id("open-row-title").click()
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
     return view
+
+
+def _dismiss_session_review(page, ready):
+    from playwright.sync_api import expect
+
+    close = page.get_by_test_id("session-review-close")
+    expect(close.or_(ready).filter(visible=True).first).to_be_visible()
+    if close.is_visible():
+        close.click()
 
 
 def test_typist_opens_corrects_saves_and_returns(live_server):
@@ -324,6 +335,7 @@ def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
             expect(text).to_be_editable()
             text.fill(text.input_value() + " Prüfwortnavigation")
             editor.get_by_test_id("clinic-correction-back").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
             expect(review).to_have_count(0)
 
@@ -352,12 +364,15 @@ def test_user_without_rights_gets_denied_state(live_server):
             assert page.locator("[data-row]").count() == 0  # the worklist offers no row to open
             # The stranger cannot pick the row, so the page handler of the worklist's open event is
             # driven directly with the dictation id; the server decides.
-            page.evaluate(
-                "id => document.getElementById('app').__vue_app__._instance.proxy"
-                ".openClinicDictation({ dictationId: id, mode: 'correction' })", dictation)
-            alert = page.locator("[data-testid=load-error]")
+            with page.expect_response(f"{base}/api/clinic/v1/dictations/{dictation}/leases") as denied:
+                page.evaluate(
+                    "id => document.getElementById('app').__vue_app__._instance.proxy"
+                    ".openClinicDictation({ dictationId: id, mode: 'correction' })", dictation)
+            assert denied.value.status == 404
+            alert = page.get_by_test_id("open-error")
             alert.wait_for(state="visible", timeout=30000)
             assert alert.inner_text().strip()
+            assert page.get_by_test_id("clinic-correction-view").count() == 0
             assert page.locator("[data-testid=text]").count() == 0
             assert not page.js_errors, page.js_errors
         finally:
@@ -383,8 +398,10 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert not re.search(r"^import .*clinic/", src, re.M), "clinic code must not be a static import"
     assert "import('./clinic/compose-correction.js')" in src
     assert "registerCorrectionView(app)" in src
-    assert src.count("createClinicApiClient()") == 1, "one shared api-client"
-    assert src.count("ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null)") == 1
+    assert src.count("const client = createClinicApiClient();") == 1, "one shared api-client for desktop views"
+    assert src.count("openRecordingsClient: createClinicApiClient(),") == 1, "phone recovery has its own request context"
+    assert src.count("createClinicApiClient()") == 2
+    assert src.count("ref(clinicWorklist ? initialMobileView || initialClinicRoute.view : null)") == 1
 
 
 def test_dictation_files_round_trip(file_server, tmp_path):
@@ -394,19 +411,25 @@ def test_dictation_files_round_trip(file_server, tmp_path):
     artifacts = ROOT / '.wp' / 'artifacts'
     with sync_playwright() as playwright, _launch(playwright) as browser:
         page = _login(browser, base, FILE_AUTHOR)
-        page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
-        expect(page).to_have_url(re.compile(r'#/diktat$'))
+        row = page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first
+        dictation = row.get_attribute("data-id")
+        assert dictation
+        row.click()
+        expect(page).to_have_url(f"{base}/#/diktat/{dictation}")
         editor = page.get_by_test_id('clinic-correction-view')
         files = editor.get_by_test_id('session-files')
         file_menu = files.get_by_text('Diktatdateien', exact=True)
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease before loading the document.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
+        # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.locator("textarea[data-testid=text]")).to_be_visible()
+        expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()
         expect(text).to_have_value('')
@@ -420,20 +443,27 @@ def test_dictation_files_round_trip(file_server, tmp_path):
             for theme in ('light', 'dark'):
                 page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
                               "document.documentElement.dataset.theme = theme; }", theme)
-                for width, height in ((1440, 900), (1280, 720), (768, 844)):
+                for width, height in ((1440, 900), (1280, 720), (390, 844)):
                     page.set_viewport_size({'width': width, 'height': height})
-                    page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
-                    files.evaluate("(element, width) => element.scrollIntoView({"
-                                   " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
-                    assert files.locator('summary, button').evaluate_all(
-                        "controls => controls.every(control => {"
-                        " const r = control.getBoundingClientRect();"
-                        " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
-                        " && r.top >= 0 && r.bottom <= innerHeight; })"
-                    )
+                    if width == 390:
+                        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                        expect(files).to_be_hidden()
+                    else:
+                        page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
+                        files.evaluate("(element, width) => element.scrollIntoView({"
+                                       " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
+                        controls_fit = (
+                            "controls => controls.every(control => {"
+                            " const r = control.getBoundingClientRect();"
+                            " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
+                            " && r.top >= 0 && r.bottom <= innerHeight; })"
+                        )
+                        controls = files.locator('summary, button')
+                        page.wait_for_function(controls_fit, arg=controls.element_handles())
+                        assert controls.evaluate_all(controls_fit)
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
-                    if width == 768:
+                    if width == 390:
                         html = page.evaluate("() => { const clone = document.documentElement.cloneNode(true);"
                                              "clone.querySelectorAll('script,meta[name=csrf-token],audio').forEach(n => n.remove());"
                                              "clone.querySelector('[data-testid=text]').textContent = document.querySelector('[data-testid=text]').value;"
@@ -442,6 +472,8 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                                              "link.href = '../../' + link.getAttribute('href').slice(1); else link.remove(); });"
                                              "return '<!doctype html>' + clone.outerHTML; }")
                         (artifacts / f'{name}.html').write_text(html, encoding='utf-8')
+            page.set_viewport_size({'width': 1440, 'height': 900})
+            expect(files).to_be_visible()
 
         def download(kind):
             path = tmp_path / f'diktat.{kind}'
@@ -523,5 +555,8 @@ def test_context_drawer_returns_focus_to_each_trigger(live_server):
                     expect(trigger).to_have_attribute("aria-expanded", "false")
                     expect(drawer).to_have_attribute("inert", "")
                     assert player.locator("audio").evaluate("(element, original) => element === original", audio_node)
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            expect(editor).to_be_hidden()
         finally:
             browser.close()

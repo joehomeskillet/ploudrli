@@ -1,177 +1,193 @@
-"""Password changes and stale browser sessions at the authentication boundary."""
+"""Password change and remembered-session regressions using synthetic accounts."""
 
-from urllib.parse import urlsplit
+import re
 
 import pytest
+from flask_login.utils import encode_cookie
 
-from src.app import app, bcrypt, db
+from clinic_support import login as fixture_login
+from src.app import app, db
 from src.clinic import identity
-from src.models import LoginFailure, User
-from src.services import login_lock
-from test_wp_identity_login_wire import NEW_PASSWORD, PASSWORD, login, token, user
+from src.models import AuditEvent, User
+
+PASSWORD = 'synthetic current phrase 61'
+NEW_PASSWORD = 'synthetic replacement phrase 92'
+LOGIN_ID = 'synthetic-pwchange'
+REAUTH = 'Bitte melde dich erneut an.'
+WRONG = 'Das aktuelle Passwort ist nicht richtig.'
+LOCKED = 'Zu viele Versuche. Bitte später erneut versuchen.'
+CHANGED = 'Das Passwort wurde geändert.'
+FORM = {'current_password': PASSWORD, 'new_password': NEW_PASSWORD, 'confirm_password': NEW_PASSWORD}
 
 
-@pytest.fixture(autouse=True)
-def clinic_mode(monkeypatch, clean_login_failures):
+@pytest.fixture
+def account(monkeypatch):
     monkeypatch.setenv('CLINIC_MODE', '1')
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
-
-
-@pytest.fixture
-def legacy_client(monkeypatch):
+    monkeypatch.setattr(identity.login_lock, 'lock_settings', lambda: (0, 15))
     with app.app_context():
-        password_hash = bcrypt.generate_password_hash(PASSWORD).decode('utf-8')
-    user(password_hash=password_hash)
-    client = app.test_client()
-    with monkeypatch.context() as upstream:
-        upstream.setenv('CLINIC_MODE', '0')
-        response = client.post('/login', data={
-            'email': 'local_only@example.invalid', 'password': PASSWORD,
-            'remember': '1', 'csrf_token': token(client),
-        })
-        assert response.status_code == 302
-    assert client.get_cookie('remember_token') is not None
-    return client
-
-
-def change_password(client, *, csrf_token, current=PASSWORD, new=NEW_PASSWORD, headers=None):
-    return client.post('/change_password', headers=headers, data={
-        'csrf_token': csrf_token, 'current_password': current,
-        'new_password': new, 'confirm_password': new,
-    })
-
-
-def test_remember_cookie_requires_new_login_before_password_change(legacy_client):
-    client = app.test_client()
-    csrf_token = token(client)
-    client.set_cookie('remember_token', legacy_client.get_cookie('remember_token').value)
-
-    response = change_password(client, csrf_token=csrf_token)
-
-    assert response.status_code == 302, response.get_json()
-    assert urlsplit(response.location).path == '/login'
-    assert client.get_cookie('remember_token') is None
-    with client.session_transaction() as state:
-        assert '_user_id' not in state
-    assert 'Bitte melde dich erneut an.' in client.get(response.location).get_data(as_text=True)
-    assert login(client).status_code == 302
-    response = change_password(client, csrf_token=token(client))
-    assert response.location == '/account'
-    page = client.get(response.location)
-    assert page.status_code == 200
-    assert 'Das Passwort wurde geändert.' in page.get_data(as_text=True)
-
-
-def test_old_remember_cookie_cannot_sign_in_after_password_change(legacy_client, monkeypatch):
-    current, old_browser = app.test_client(), app.test_client()
-    old_browser.set_cookie('remember_token', legacy_client.get_cookie('remember_token').value)
-    assert login(current).status_code == 302
-    assert change_password(current, csrf_token=token(current)).location == '/account'
-    assert current.get('/account').status_code == 200
-    with monkeypatch.context() as upstream:
-        upstream.setenv('CLINIC_MODE', '0')
-        assert old_browser.get('/api/csrf-token').status_code == 200
-        assert old_browser.get('/account', headers={'Accept': 'text/html'}).status_code == 302
-    response = old_browser.get('/api/recordings')
-    assert response.status_code == 401
-    assert response.json['code'] == 'authentication_required'
-    assert old_browser.get_cookie('remember_token') is None
-
-
-def test_disabling_an_account_ends_its_browser_session():
-    uid = user(password_hash=identity.hash_password(PASSWORD))
-    client = app.test_client()
-    assert login(client).status_code == 302
+        user = User(username=LOGIN_ID, email=f'{LOGIN_ID}@example.invalid',
+                    password=identity.hash_password(PASSWORD))
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(identity.ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only'))
+        identity.login_lock.clear_failures(user.id)
+        db.session.commit()
+        uid = user.id
+    yield uid
     with app.app_context():
-        identity.set_status(uid, 'disabled')
+        identity.login_lock.clear_failures(uid)
+        db.session.commit()
 
-    response = client.get('/account')
-    assert response.location == '/login'
-    assert 'Bitte melde dich erneut an.' in client.get(response.location).get_data(as_text=True)
+
+def sign_in(client, password=PASSWORD):
+    login_page = client.get('/login').get_data(as_text=True)
+    token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', login_page)[1]
+    assert client.post('/login', data={
+        'login_id': LOGIN_ID, 'password': password, 'csrf_token': token,
+    }).status_code == 302
+
+
+def post_change(client, data=FORM, *, headers=None, as_json=False):
+    token = client.get('/api/csrf-token').json['csrf_token']
+    body = {'json' if as_json else 'data': data}
+    return client.post('/change_password', headers={'X-CSRFToken': token, **(headers or {})}, **body)
+
+
+def assert_flash(client, response, path, message):
+    assert response.status_code == 302 and response.location == path
+    page = client.get(path)
+    assert page.status_code == 200 and page.mimetype == 'text/html'
+    assert message in page.get_data(as_text=True)
+
+
+def remember_cookie(client, uid):
+    name = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
+    with app.app_context():
+        client.set_cookie(name, encode_cookie(str(uid)))
+    return name
+
+
+@pytest.mark.parametrize('already_restored', [False, True])
+def test_remembered_session_requires_login_and_old_cookie_cannot_return(account, already_restored):
+    client = app.test_client()
+    cookie = remember_cookie(client, account)
+    if already_restored:
+        with client.session_transaction() as state:
+            state.update(_user_id=str(account), _fresh=False, csrf_token='old-csrf')
+    response = client.post('/change_password', data=FORM)
+    assert client.get_cookie(cookie) is None
+    with client.session_transaction() as state:
+        assert '_user_id' not in state and 'csrf_token' not in state
+    assert_flash(client, response, '/login', REAUTH)
+    sign_in(client)
+    assert_flash(client, post_change(client), '/account', CHANGED)
+
+    replay = app.test_client()
+    remember_cookie(replay, account)
+    denied = replay.get('/api/csrf-token')
+    assert denied.status_code == 401 and denied.json['code'] == 'authentication_required'
+    assert replay.get_cookie(cookie) is None
+    sign_in(replay, NEW_PASSWORD)
+
+
+@pytest.mark.parametrize('path,headers', [('/api/csrf-token', {}), ('/account', {'Accept': 'application/json'})])
+def test_stale_marked_session_gets_json_401(account, path, headers):
+    client = app.test_client()
+    sign_in(client)
+    with app.app_context():
+        db.session.get(identity.ClinicAccountPolicy, account).security_version += 1
+        db.session.commit()
+    response = client.get(path, headers=headers)
+    assert response.status_code == 401 and response.json['code'] == 'authentication_required'
     with client.session_transaction() as state:
         assert '_user_id' not in state
 
 
-@pytest.mark.parametrize('field,value', [
-    ('clinic_provider', None), ('clinic_security_version', None),
-    ('clinic_provider', 'unknown'), ('clinic_security_version', -1),
-])
-@pytest.mark.parametrize('headers', [{'Accept': 'text/html'}, {'Accept': 'application/json'},
-                                     {'X-Requested-With': 'XMLHttpRequest'}])
-def test_invalid_session_is_cleared(field, value, headers):
-    user(password_hash=identity.hash_password(PASSWORD))
-    client = app.test_client()
-    assert login(client).status_code == 302
-    csrf_token = token(client)
+def test_normal_session_keeps_csrf_even_with_old_remember_cookie(account):
+    client = fixture_login(account)
+    token = client.get('/api/csrf-token').json['csrf_token']
+    assert client.get('/api/csrf-token').json['csrf_token'] == token
     with client.session_transaction() as state:
-        if value is None:
-            del state[field]
-        else:
-            state[field] = value
-        state['account_local_view'] = 'stale'
-    response = change_password(client, csrf_token=csrf_token, headers=headers)
-    if headers == {'Accept': 'text/html'}:
-        assert response.status_code == 302
-        assert urlsplit(response.location).path == '/login'
-        assert 'Bitte melde dich erneut an.' in client.get(response.location).get_data(as_text=True)
-    else:
-        assert response.status_code == 401
-        assert response.json['code'] == 'authentication_required'
+        csrf = state['csrf_token']
+        state['_id'] = 'normal-login-fingerprint'
+    cookie = remember_cookie(client, account)
+    assert client.get('/api/csrf-token').status_code == 200
+    assert client.get_cookie(cookie) is None
     with client.session_transaction() as state:
-        assert '_user_id' not in state
-        assert 'account_local_view' not in state
+        assert state['csrf_token'] == csrf and state['_user_id'] == str(account)
 
 
-@pytest.mark.parametrize('headers', [{'Accept': 'text/html'}, {'Accept': 'application/json'},
-                                     {'X-Requested-With': 'XMLHttpRequest'}])
-@pytest.mark.parametrize('outcome,message,code,status', [
-    ('wrong', 'Das aktuelle Passwort ist nicht richtig.', 'local_password_not_permitted', 403),
-    ('locked', 'Zu viele Versuche. Bitte später erneut versuchen.', 'local_password_not_permitted', 403),
-    ('no_local', 'Dieses Konto meldet sich nicht mit Passwort an.', 'local_password_not_permitted', 403),
-    ('policy', 'Das Passwort muss 15–128 Zeichen lang sein und darf nicht auf der Sperrliste stehen.', 'too_short', 400),
-    ('busy', 'Bitte später erneut versuchen.', 'hash_busy', 503),
-])
-def test_password_change_failures(monkeypatch, headers, outcome, message, code, status):
-    uid = user(password_hash=identity.hash_password(PASSWORD))
-    monkeypatch.setattr(login_lock, 'lock_settings', lambda: (1, 15))
+def test_direct_session_with_clinic_fields_and_no_policy_keeps_csrf(clinic_on, world):
+    client = fixture_login(world['user_a'])
+    with client.session_transaction() as state:
+        state.update(_fresh=True, clinic_provider='local', clinic_security_version=0)
+    first = client.get('/api/csrf-token')
+    assert first.status_code == 200
+    assert client.get('/api/csrf-token').json['csrf_token'] == first.json['csrf_token']
+
+
+def test_clinic_sign_in_without_its_account_policy_expires(account):
     client = app.test_client()
-    assert login(client).status_code == 302
-    if outcome == 'locked':
-        with app.test_request_context(environ_base={'REMOTE_ADDR': '127.0.0.1'}):
-            identity.record_account_failure(uid)
-    if outcome == 'no_local':
-        with app.app_context():
-            db.session.get(User, uid).password = None
-            db.session.commit()
-    if outcome == 'busy':
-        def busy(_password):
-            raise identity.HashBusy()
-        monkeypatch.setattr(identity, 'hash_password', busy)
-
-    response = change_password(client, csrf_token=token(client), headers=headers,
-                               current='wrong password' if outcome == 'wrong' else PASSWORD,
-                               new='too short' if outcome == 'policy' else NEW_PASSWORD)
-
-    if headers == {'Accept': 'text/html'}:
-        assert response.status_code == 302
-        assert response.location == '/account'
-        page = client.get(response.location)
-        assert page.status_code == 200
-        assert message in page.get_data(as_text=True)
-    else:
-        assert response.status_code == status
-        assert response.json['code'] == code
-        if status == 403:
-            assert response.json['error'] == 'Kein lokaler Passwortwechsel möglich.'
+    sign_in(client)
+    with app.app_context():
+        db.session.delete(db.session.get(identity.ClinicAccountPolicy, account))
+        db.session.commit()
+    response = client.get('/api/csrf-token')
+    assert response.status_code == 401 and response.json['code'] == 'authentication_required'
 
 
-@pytest.fixture
-def clean_login_failures():
-    def clear():
-        with app.app_context():
-            LoginFailure.query.delete()
-            db.session.commit()
+def test_wrong_password_and_lock_keep_audit_and_show_distinct_messages(account, monkeypatch):
+    monkeypatch.setattr(identity.login_lock, 'lock_settings', lambda: (1, 15))
+    client = app.test_client()
+    sign_in(client)
+    assert_flash(client, post_change(client, {**FORM, 'current_password': 'wrong'}), '/account', WRONG)
+    assert_flash(client, post_change(client), '/account', LOCKED)
+    with app.app_context():
+        entries = AuditEvent.query.filter_by(event='auth.login.failed', target_user_id=account).all()
+        assert [row.details['reason'] for row in entries] == ['bad_current_password']
 
-    clear()
-    yield
-    clear()
+
+def test_account_without_password_gets_plain_notice(account):
+    with app.app_context():
+        db.session.get(identity.ClinicAccountPolicy, account).login_policy = 'entra_only'
+        db.session.get(User, account).password = None
+        db.session.commit()
+    client = fixture_login(account)
+    assert_flash(client, post_change(client), '/account', 'Dieses Konto meldet sich nicht mit Passwort an.')
+
+
+@pytest.mark.parametrize('password,confirmation,message', [
+    (NEW_PASSWORD, 'mismatch', 'Bitte das neue Passwort eingeben und bestätigen.'),
+    ('too short', 'too short', 'Das Passwort muss 15–128 Zeichen lang sein und darf nicht auf der Sperrliste stehen.'),
+])
+def test_form_validation_is_shown_on_account(account, password, confirmation, message):
+    client = app.test_client()
+    sign_in(client)
+    assert_flash(client, post_change(client, {**FORM, 'new_password': password, 'confirm_password': confirmation}),
+                 '/account', message)
+
+
+def test_hash_busy_is_shown_on_account(account, monkeypatch):
+    client = app.test_client()
+    sign_in(client)
+
+    def hash_busy(_password):
+        raise identity.HashBusy()
+
+    monkeypatch.setattr(identity, 'hash_password', hash_busy)
+    assert_flash(client, post_change(client), '/account', 'Bitte später erneut versuchen.')
+
+
+@pytest.mark.parametrize('headers,as_json', [
+    ({'Accept': 'application/json'}, False), ({'X-Requested-With': 'XMLHttpRequest'}, False), ({}, True),
+])
+def test_json_password_change_preserves_error_contract_and_does_not_redirect(account, headers, as_json):
+    client = app.test_client()
+    sign_in(client)
+    response = post_change(client, {**FORM, 'current_password': 'wrong'}, headers=headers, as_json=as_json)
+    assert response.status_code == 403
+    assert response.json == {'code': 'local_password_not_permitted', 'error': 'Kein lokaler Passwortwechsel möglich.'}
+    response = post_change(client, {**FORM, 'confirm_password': 'mismatch'}, headers=headers, as_json=as_json)
+    assert response.status_code == 400 and response.json['code'] == 'password_mismatch'
+    assert post_change(client, headers=headers, as_json=as_json).status_code == 204

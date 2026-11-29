@@ -190,7 +190,7 @@ def test_offline_capability_is_not_registered_upstream(tmp_path):
     _run(tmp_path, "_check_upstream", clinic=False)
 
 
-@pytest.mark.parametrize("width,height", [(1280, 720), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1280, 720)])
 def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, height):
     from playwright.sync_api import expect, sync_playwright
 

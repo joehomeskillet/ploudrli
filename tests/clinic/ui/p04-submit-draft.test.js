@@ -87,7 +87,7 @@ describe('P04 draft submission', () => {
         expect(request).not.toHaveBeenCalled();
         expect(controller.model()).toMatchObject({ canSubmit: true, created: { dictationId: id } });
         expect(RECORDING_TEMPLATE).toContain(':dictation-id="m.created.dictationId"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview" class="draft-protection"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview && !m.retryingTake" class="draft-protection"');
 
         let confirmSend;
         request.mockResolvedValueOnce(preview)
@@ -170,7 +170,7 @@ describe('P04 draft submission', () => {
         expect((await controller.prepareSubmit()).ok).toBe(true);
         expect((await controller.submit()).ok).toBe(false);
         expect(controller.model()).toMatchObject({
-            canSubmit: true, message: 'Für dieses Diktat ist kein Schreibteam erreichbar.', created: { dictationId: id },
+            canSubmit: true, message: 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.', created: { dictationId: id },
         });
         request.mockResolvedValueOnce(preview);
         const retry = controller.prepareSubmit();
@@ -184,16 +184,17 @@ describe('P04 draft submission', () => {
         controller.setMode('file');
         controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
+        controller.selectFileType('bericht');
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
             .mockResolvedValueOnce(sent);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(false);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: false, code: 'STALE_VERSION' });
         expect(controller.model().sendPreview).toBeNull();
         expect((await controller.submit()).ok).toBe(false);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(true);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: true });
         expect(request.mock.calls[3][1].body).toEqual({ expected_version: 4 });
         expect(request.mock.calls[3][1].idempotencyKey).not.toBe(request.mock.calls[1][1].idempotencyKey);
     });

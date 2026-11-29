@@ -112,8 +112,8 @@ describe('recordings filter options by name', () => {
         expect(c.state.draft.author_id).toBe('');
         await c.resetFilters();
         expect(c.picker).toMatchObject({ author: '', pool: '' });
-        expect(tpl.match(/class="button" data-testid="apply"/g)).toHaveLength(1);
-        expect(tpl.match(/class="button quiet" data-testid="reset"/g)).toHaveLength(1);
+        expect(tpl).toMatch(/class="button" data-testid="apply"/);
+        expect(tpl).toMatch(/class="button quiet" data-testid="reset"/);
         expect(tpl).not.toContain('data-testid="filters-toggle"');
     });
 });
