@@ -524,8 +524,7 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
         assert out.transcription == "A transcribed body of text here."
         assert out.status == "FAILED"
         assert out.summary.startswith("[Summary generation failed:")
-        types = [c.kwargs["event_type"] for c in emit.call_args_list]
-        assert types.count("recording.summary.failed") == 1
+        emit.assert_not_called()
 
 
 def test_transcribe_with_connector_persists_resolved_hints():

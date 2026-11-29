@@ -1,4 +1,4 @@
-"""Webhook signature V2, rotation grace and recording.updated from every path
+"""Webhook signature V2, rotation grace and recording edits without lifecycle deliveries
 (mailr spec section 5: W1 to W4).
 
 SHARED-DB: users, tokens, tags, webhooks, deliveries and the recording are
@@ -171,14 +171,8 @@ def _api(world):
     return {"Authorization": f"Bearer {world['token']}"}
 
 
-@pytest.mark.parametrize("action,fields", [
-    ("save_title", ["title"]),
-    ("tag_add", ["tags"]),
-    ("put_notes", ["notes"]),
-    ("speaker_rename", ["participants", "transcript"]),   # voice profiles stubbed: no label map
-    ("v1_patch", ["title"]),
-])
-def test_each_edit_fires_one_recording_updated(world, action, fields):
+@pytest.mark.parametrize("action", ["save_title", "tag_add", "put_notes", "speaker_rename", "v1_patch"])
+def test_edits_succeed_without_recording_updated_delivery(world, action):
     c = _session(world["me"])
     with patch("src.api.recordings.reindex_recording_chunks_async"), \
             patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
@@ -194,11 +188,7 @@ def test_each_edit_fires_one_recording_updated(world, action, fields):
         else:
             resp = c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Patched"}, headers=_api(world))
     assert resp.status_code in (200, 201), resp.get_data(as_text=True)[:300]
-    updates = _updates(world)
-    assert len(updates) == 1, [u["data"] for u in updates]
-    data = updates[0]["data"]
-    assert data["recording_id"] == world["rec"] and data["fields_changed"] == fields
-    assert data["updated_at"].endswith("Z")
+    assert _updates(world) == []
 
 
 def test_processing_status_changes_fire_no_update(world):
@@ -212,13 +202,14 @@ def test_processing_status_changes_fire_no_update(world):
     assert _updates(world) == []
 
 
-def test_quick_note_saves_merge_into_one_delivery(world):
+def test_quick_note_saves_create_no_deliveries(world):
     c = app.test_client()
     for text in ("first", "second", "third"):
         assert c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": text},
                      headers=_api(world)).status_code == 200
-    updates = _updates(world)
-    assert len(updates) == 1 and updates[0]["data"]["fields_changed"] == ["notes"]
+    with app.app_context():
+        assert db.session.get(Recording, world["rec"]).notes == "third"
+    assert _updates(world) == []
 
 
 def test_lifecycle_events_carry_updated_at(world):

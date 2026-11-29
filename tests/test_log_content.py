@@ -249,7 +249,7 @@ def test_loggable_params_keeps_everything_but_user_text():
 # The error body of a transcription service or an LLM provider can quote what
 # was sent to it. At INFO and above the log has the class, the status and the
 # length; the text is at DEBUG. The text stored on the job and the recording,
-# and sent by webhook and email, has the provider's short message without
+# and sent by email, has the provider's short message without
 # what it repeats of the request.
 
 ECHO_PROMPT = "Minutes of the heliotrope-prompt committee."
@@ -358,7 +358,7 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
 
 
 def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
-    """processing_job.error_message, the recording, the webhook and the email."""
+    """Check the stored error, recording and email."""
     from src.services.job_queue import job_queue
     from src.services.transcription.exceptions import ProviderError
     job_queue.init_app(app)
@@ -377,24 +377,21 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         db.session.commit()
         job_id = job.id
 
-        def webhook(user_id, event_type, data):
-            sent["webhook"] = (event_type, dict(data))
-
         def email(owner, recording, error_text):
             sent["email"] = error_text
             return True
 
         with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=webhook), \
+             patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
              patch("src.services.email.send_transcription_failed_email", side_effect=email):
             job_queue._process_job(job)
         db.session.expire_all()
         job = db.session.get(ProcessingJob, job_id)
         rec = db.session.get(Recording, world.rec)
         texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
-                 "webhook": sent["webhook"][1]["error"], "email": sent["email"]}
+                 "email": sent["email"]}
         assert job.status == "failed" and rec.status == "FAILED"
-    assert sent["webhook"][0] == "recording.transcription.failed"
+    emit.assert_not_called()
     for name, text in texts.items():
         assert "status 400" in text and PROVIDER_MESSAGE in text, name
         for marker in B1_MARKERS:

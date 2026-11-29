@@ -942,12 +942,6 @@ def enqueue_ingestion_jobs(recording, *, owner, resolved_params, conversion_defe
         )
         current_app.logger.info(f"Transcription job queued for recording ID: {recording_id}")
 
-    # Webhook event (#275). Fan-out happens off-request via the
-    # dispatcher; this call only enqueues a delivery row per matching
-    # subscription, so it is cheap and safe inside the request path.
-    from src.services.webhook_dispatch import emit_recording_created
-    emit_recording_created(recording)
-
 
 def ingest(
     *,
@@ -1449,7 +1443,7 @@ def ingest(
         recording = stored.recording
 
         # A cancel that arrived while the file was converted and stored: the
-        # recording goes before a job is queued or a webhook is sent.
+        # recording goes before a job is queued.
         if client_upload_id and register_recording(owner.id, client_upload_id, recording):
             from src.services.upload_cancel import discard_unannounced_recording
             discard_unannounced_recording(recording, storage)

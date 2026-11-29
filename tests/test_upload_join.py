@@ -181,7 +181,7 @@ def test_three_files_become_one_recording_with_the_upload_options(ctx):
     assert [j["job_type"] for j in jobs] == ["merge"]
     assert jobs[0]["params"]["part_ids"] == [p.id for p in parts]
     assert jobs[0]["params"]["transcribe_params"]["language"] == "de"
-    assert [call.kwargs["event_type"] for call in webhook.call_args_list] == ["recording.created"]
+    webhook.assert_not_called()
     assert Recording.query.filter_by(user_id=user.id).count() == 1
 
 

@@ -61,7 +61,7 @@ def test_a_retry_that_overlaps_the_first_upload_replays_it(world):
     assert set(os.listdir(staging)) == staged_before
     with app.app_context():
         assert Recording.query.filter_by(user_id=world["owner"], original_filename="memo.webm").count() == 1
-        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 1
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
 
 
 def _index(engine, name):
