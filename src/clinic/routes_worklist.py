@@ -33,7 +33,7 @@ COLUMNS = (
     'assignee_user_id', 'assigned_at', 'notes', 'created_at', 'duration_seconds',
     'recipient', 'source_kind', 'open_mode', 'revision',
 )
-_DEFAULT_LAYOUT = {'version': 1, 'sort': [], 'group_by': [],
+_DEFAULT_LAYOUT = {'version': 1, 'sort': [['created_at', 'desc']], 'group_by': [],
                    'columns': [{'key': key, 'width': 140, 'visible': True} for key in COLUMNS]}
 # Additive row fields (v8-119): the role fields the Aufnahmen API returns, set by the loader.
 ROLE_COLUMNS = ('dictated_by', 'staff_pools', 'lease_holder', 'source_label', 'asr_state')
