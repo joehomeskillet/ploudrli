@@ -80,7 +80,10 @@ def scene(env, monkeypatch):
 
 @clinic_routes
 @pytest.mark.parametrize("path", PATHS)
-def test_real_app_requires_browser_session_and_import_rights(path, env):
+@pytest.mark.parametrize("legacy_flag", [None, "1"])
+def test_real_app_requires_browser_session_and_import_rights(path, legacy_flag, env, monkeypatch):
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE")
     _assert_problem(_get(app.test_client(), path), 401)
     author = env["author"]
     db.session.add(ClinicAccountPolicy(user_id=author.id, status="active"))
@@ -89,7 +92,7 @@ def test_real_app_requires_browser_session_and_import_rights(path, env):
 
 
 @clinic_routes
-def test_admin_reads_own_intents_inventory_and_clarification(scene):
+def test_admin_reads_own_intents_inventory_and_clarification(scene, monkeypatch):
     admin, author = scene["admin"], scene["author"]
     policy.register_grant_provider(lambda uid: [policy.Grant("own", frozenset({"import"}))] if uid == author.id else [])
     own = import_centre.create_import_intent(actor_user_id=admin.id, source_kind="device", source_ref="usb-1")
@@ -107,6 +110,9 @@ def test_admin_reads_own_intents_inventory_and_clarification(scene):
     assert {row["snapshot_version"] for row in inventory} == {row["snapshot_version"] for row in deliveries}
     assert all(row["relative_path"] == "a/dict1.ds2" for row in inventory + deliveries)
     assert all("storage_key" not in row for row in deliveries)
+    monkeypatch.delenv("CLINIC_MODE")
+    assert _items(client, "intents") == [own]
+    assert _items(author_client, "intents") == [other]
 
 
 @clinic_routes

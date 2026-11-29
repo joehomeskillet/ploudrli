@@ -9,7 +9,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from src.clinic import agent_channel as channel
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.services import audit
 
@@ -44,8 +43,6 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
 
     @bp.before_request
     def require_admin():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             return _error(401, "unauthenticated")

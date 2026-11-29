@@ -5,7 +5,7 @@ from hashlib import sha256
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import validate_csrf
 from sqlalchemy import and_, or_
@@ -19,7 +19,6 @@ from src.clinic import (
 )
 from src.clinic import routes_import_sources_web as source_routing
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.dictation_roles import display_name
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.ingest import IngestError
@@ -48,8 +47,6 @@ blueprint.add_url_rule("/sources/<config_id>/retention-preview", view_func=sourc
 
 @blueprint.before_request
 def _require_session():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("UNAUTHORIZED")
@@ -74,7 +71,7 @@ def _response(response):
 
 def _can_import(actor):
     try:
-        import_centre._may_import(actor)
+        import_centre._may_import(actor, enforce_policy=True)
     except agent_channel.AgentChannelError as error:
         if error.code != "forbidden":
             raise

@@ -21,7 +21,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -37,7 +37,6 @@ from src.clinic import (
     recipient_defaults as rd,
 )
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.last_selection import (
     Allowed,
     LastSelectionError,
@@ -243,8 +242,6 @@ class PreferenceRoutes:
 
     # -- plumbing -----------------------------------------------------------
     def _guard(self):
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             return _problem("unauthenticated", 401)
