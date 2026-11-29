@@ -412,11 +412,24 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
     }
 
     // Hover and keyboard focus hold the toast open.
-    toast.addEventListener('mouseenter', hold);
-    toast.addEventListener('mouseleave', () => { if (!toast.contains(document.activeElement)) release(); });
+    let hoverHeld = false;
+    const holdForHover = () => {
+        if (hoverHeld) return;
+        hoverHeld = true;
+        hold();
+    };
+    // A toast can slide under a stationary pointer as it appears.
+    toast.addEventListener('mouseenter', () => {
+        if (toast.classList.contains('toast-show') && !toast.getAnimations?.().length) holdForHover();
+    });
+    toast.addEventListener('mousemove', holdForHover);
+    toast.addEventListener('mouseleave', () => {
+        hoverHeld = false;
+        if (!toast.contains(document.activeElement)) release();
+    });
     toast.addEventListener('focusin', hold);
     toast.addEventListener('focusout', (event) => {
-        if (!toast.contains(event.relatedTarget) && !toast.matches(':hover')) release();
+        if (!toast.contains(event.relatedTarget) && !hoverHeld) release();
     });
     toast.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') { event.stopPropagation(); dismissToast(); }
