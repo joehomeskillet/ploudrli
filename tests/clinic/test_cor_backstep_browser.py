@@ -37,7 +37,7 @@ def synthetic_wav() -> bytes:
 
 
 @pytest.fixture
-def mounted(browser: Browser, live_server: tuple[str, str], synthetic_wav: bytes) -> Iterator[tuple[Page, str]]:
+def mounted(browser: Browser, live_server: tuple[str, str], synthetic_wav: bytes) -> Iterator[tuple[Page, str]]:  # noqa: F811
     base, dictation_id = live_server
     page = _login(browser, base, TYPIST)
 

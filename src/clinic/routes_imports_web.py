@@ -393,7 +393,7 @@ def retry_intent(intent_id: UUID) -> Response | tuple[Response, int]:
     return _import_write(str(intent_id), retry)
 
 
-def _visible_inventory(*, include_recipients: bool = False) -> tuple[list[dict], bool, list[dict]] | None:
+def _visible_inventory(*, include_recipients: bool = False, include_cleanup: bool = False) -> tuple[list[dict], bool, list[dict]] | None:
     actor = current_user.id
     admin = _is_active_site_admin(db.session(), current_user)
     led_pools = () if admin else worklist_entries._led_author_pools(actor)
@@ -431,7 +431,7 @@ def _visible_inventory(*, include_recipients: bool = False) -> tuple[list[dict],
             for row in agent_channel.ClinicAgentInventory.query.filter_by(agent_id=agent_id)
         }
         receipts = {}
-        if source_routing.source_cleanup_enabled():
+        if include_cleanup and source_routing.source_cleanup_enabled():
             for receipt in agent_channel.ClinicAgentIngest.query.filter_by(agent_id=agent_id, state="STORED"):
                 receipts.setdefault((receipt.source_id, receipt.snapshot_version), []).append(receipt.id)
         for row in body["items"]:
@@ -468,7 +468,7 @@ def _visible_inventory(*, include_recipients: bool = False) -> tuple[list[dict],
 
 @blueprint.get("/inventory")
 def inventory():
-    visible = _visible_inventory(include_recipients=True)
+    visible = _visible_inventory(include_recipients=True, include_cleanup=True)
     if visible is None:
         return _problem("FORBIDDEN")
     items, can_clarify, recipients = visible

@@ -230,6 +230,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordner angelegt")
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing = page.get_by_test_id("import-source-routing")
         details = routing.get_by_test_id("folder-details-labor-eingang")
         expect(details).to_be_visible()
@@ -279,6 +280,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing = page.get_by_test_id("import-source-routing")
         details = routing.get_by_test_id("folder-details-labor-eingang")
         expect(details).to_contain_text("/approved/synthetic/neu")
@@ -316,6 +318,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         assert flag_put.value.request.post_data_json == {"expected_version": 3, "eol_filter_enabled": False}
         expect(routing.get_by_test_id("source-routing-notice")).to_contain_text("Ordnerkonfiguration gespeichert")
         page.reload()
+        support._wait_loading_overlay_gone(page)
         routing.get_by_role("button", name="Ordner labor-eingang bearbeiten").click()
         expect(eol).not_to_be_checked()
         edit_form.get_by_role("button", name="Abbrechen", exact=True).click()
@@ -337,6 +340,7 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
         expect(routing.get_by_test_id("source-routing-empty")).to_be_visible()
 
         page.reload()
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_test_id("import-source-routing").get_by_test_id("source-routing-empty")).to_be_visible()
         assert admin.request.get(api).json()["items"] == []
         admin.close()
@@ -344,7 +348,11 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
 
 def test_change_import_options_independently(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
-    server = support.SERVER.replace("    db.session.commit()\nserver =", SOURCE + "\n    db.session.commit()\nserver =")
+    fixture = SOURCE + '''
+    from src.clinic.config import dev_defaults
+    dev_defaults()["features"]["device_delete_runtime_enabled"] = True
+'''
+    server = support.SERVER.replace("    db.session.commit()\nserver =", fixture + "\n    db.session.commit()\nserver =")
     with support.serve_app(tmp_path, server) as base:
         api = base + "/api/clinic/v1/imports/sources"
         with browser.new_context(storage_state=support.login(browser, base, support.ROLES["admin"])) as admin:
@@ -399,6 +407,24 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
             expect(auto).not_to_be_checked()
             expect(eol).not_to_be_checked()
 
+            cleanup = page.get_by_role("checkbox", name="Automatisches Löschen von dieser Quelle erlauben")
+            expect(cleanup).not_to_be_checked()
+            for allowed in (True, False):
+                current = admin.request.get(api).json()["items"][0]
+                cleanup.set_checked(allowed)
+                with page.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as policy:
+                    save.click()
+                assert policy.value.status == 200
+                assert policy.value.request.all_headers().get("idempotency-key")
+                assert policy.value.request.post_data_json == {
+                    "expected_version": current["policy_version"], "allow_source_delete": allowed,
+                }
+                assert policy.value.json()["allow_source_delete"] is allowed
+                expect(page.get_by_role("status").filter(has_text="Einstellung zum Löschen gespeichert")).to_be_visible()
+                page.reload()
+                edit.click()
+                expect(cleanup).to_be_checked(checked=allowed)
+
         with browser.new_context(storage_state=support.login(browser, base, support.ROLES["author"])) as member:
             page = member.new_page()
             with page.expect_response(lambda r: r.url == api) as denied:
@@ -448,6 +474,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                     context.route("**/api/clinic/v1/imports/sources", lambda route: route.fulfill(
                         json={"items": [], "authors": [], "pools": []}))
                     page.reload()
+                    support._wait_loading_overlay_gone(page)
                     expect(page.get_by_test_id("inventory-empty")).to_be_visible()
                     empty = page.get_by_test_id("source-routing-empty")
                     expect(empty).to_be_visible()

@@ -67,7 +67,7 @@ export const ACTION_TABLE = 'max-md:[&_th]:px-1.5 max-md:[&_td]:px-1.5 max-md:[&
 
 export const TEXT = Object.freeze({
     title: 'Dateien und Geräteimport',
-    subline: 'Importaufträge, Geräteinventar und Klärliste. Dateien ohne eindeutige Zuordnung bleiben sichtbar, bis Autor und Pool ausgewählt wurden.',
+    subline: 'Hier sehen Sie den Stand Ihrer Importaufträge und die gemeldeten Gerätedateien. Nicht zugeordnete Dateien bleiben sichtbar, bis Sie die verantwortliche Person und den passenden Pool auswählen.',
     colSource: 'Quelle',
     colFiles: 'Dateien',
     colStatus: 'Status',
@@ -584,7 +584,8 @@ export const IMPORT_TEMPLATE = `
 
     <section class="panel" aria-labelledby="civ-inv">
       <h2 id="civ-inv">{{ c.text.inventory }}</h2>
-      <p v-if="c.state.cleanupNotice" class="note" role="status">{{ c.state.cleanupNotice }}</p>
+      <p v-if="c.state.cleanupNotice" class="note" role="status" aria-live="polite"
+         data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
@@ -607,7 +608,7 @@ export const IMPORT_TEMPLATE = `
                   <small>{{ c.size(item.size) }}, {{ c.when(item.mtime_utc) }}, Stand {{ item.snapshot_version }}</small>
                 </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
-                <button v-if="c.canClean(item)" type="button" class="min-h-12 focus-visible:outline-ui-text"
+                <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-ui-text"
                         aria-haspopup="dialog" aria-controls="civ-cleanup" @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
               <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
@@ -660,7 +661,7 @@ export const IMPORT_TEMPLATE = `
       <p id="civ-cleanup-hint" class="my-3">{{ c.text.cleanupHint }}</p>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="min-h-12 focus-visible:outline-brand-accent" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
-        <button type="button" class="primary min-h-12 focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
+        <button type="button" class="primary min-h-12 !text-ui-surface focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
       </div>
     </dialog>
 

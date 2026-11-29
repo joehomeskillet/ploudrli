@@ -1,27 +1,37 @@
 """Synthetic HTTP and database evidence for the mounted canonical output paths."""
 
 import hashlib
+import os
 import wave
 from dataclasses import replace
+from datetime import datetime, timezone
+from threading import Thread
 from uuid import uuid4
 
 import pytest
 from flask import Flask, jsonify
 from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
+from werkzeug.serving import make_server
 
 from src.app import app as real_app, register_clinic_audio
-from src.clinic import bundle_store, config, parity_receipts, revisions, richtext_formats
+from src.clinic import bundle_store, config, parity_receipts, release, revisions, richtext_formats, routes_output
 from src.clinic.audio_revisions import init_audio_revision
-from src.clinic.models import ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
+from src.clinic.bundle_store import ClinicBundleDocument
+from src.clinic.models import (
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicTranscriptRevision,
+)
 from src.clinic.output import FORMAT_FORMATTED, FORMAT_PLAIN, list_outputs
 from src.clinic.output_attempts import FAILED, SUCCEEDED, UNKNOWN
 from src.clinic.parity_dispatch import ParityDispatch
 from src.clinic.pools import ClinicVisibilityGrant
+from src.clinic.rich_text_doc import graphic_node, to_plain_text
 from src.clinic.richtext import CanonicalDocument, ClinicRichTextSnapshot, Node, Segment
+from src.clinic.richtext_graphics import GraphicStore
 from src.clinic.sdict_bundle import read_bundle
 from src.database import db
 from src.models import User
+from test_audit_richtext_export_fidelity import PNG
 
 
 @pytest.fixture
@@ -61,8 +71,8 @@ def output_case(world, clinic_on, tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def client_for(output_case):
-    def make_client(user_id):
+def worker_for(output_case):
+    def make_worker(user_id):
         worker = Flask(__name__)
         worker.config.update(TESTING=True, SECRET_KEY='synthetic',
                              SQLALCHEMY_DATABASE_URI=real_app.config['SQLALCHEMY_DATABASE_URI'])
@@ -77,7 +87,15 @@ def client_for(output_case):
             login_user(db.session.get(User, user_id))
             return jsonify(csrf=generate_csrf())
 
-        client = worker.test_client()
+        return worker
+
+    return make_worker
+
+
+@pytest.fixture
+def client_for(worker_for):
+    def make_client(user_id):
+        client = worker_for(user_id).test_client()
         return client, {'X-CSRF-Token': client.get('/login').json['csrf']}
 
     return make_client
@@ -102,13 +120,75 @@ def test_bundle_uses_latest_snapshot_and_preserves_binary_audio(output_case, cli
 
 
 def test_web_export_uses_the_latest_editor_snapshot(output_case, client_for, world):
-    dictation_id, _, _, _ = output_case
+    dictation_id, revision_id, _, _ = output_case
+    with real_app.app_context():
+        imported = CanonicalDocument((Node('original', 'paragraph', (Segment(id='s1', text='Import'),)),))
+        db.session.add(ClinicBundleDocument(text_revision_id=revision_id, payload=imported.to_payload()))
+        db.session.commit()
     client, _ = client_for(world['user_a'])
     response = client.get(f'/api/clinic/v1/bundles/{dictation_id}/export?format=html')
     assert response.status_code == 200
     assert '<p style="text-align:center;line-height:1.5">' in response.text
     assert 'font-family:serif;font-size:14pt' in response.text
     assert '<strong>Befund &amp; Verlauf</strong>' in response.text
+
+
+def test_export_downloads_open_in_chromium(output_case, worker_for, world, tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+
+    dictation_id, revision_id, latest, _ = output_case
+    actor = world['user_a']
+    heading = replace(latest.nodes[0], kind='heading', level=2)
+    with real_app.app_context():
+        graphic = GraphicStore(tmp_path).put(dictation_id, PNG, actor_user_id=actor)
+        saved = CanonicalDocument((heading, graphic_node('g1', graphic.object_id, 'Synthetische Grafik')))
+        db.session.add(ClinicRichTextSnapshot(revision_id=revision_id, version=3, payload=saved.to_payload()))
+        db.session.commit()
+
+    server = make_server('127.0.0.1', 0, worker_for(actor))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f'http://127.0.0.1:{server.server_port}'
+    url = f'{base}/api/clinic/v1/bundles/{dictation_id}/export'
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE') or None)
+            page = browser.new_page(accept_downloads=True)
+            page.goto(f'{base}/login')
+            for kind in ('html', 'txt', 'rtf'):
+                preview = page.request.head(f'{url}?format={kind}')
+                assert preview.ok and preview.body() == b''
+                losses = preview.headers['x-export-losses']
+                if kind == 'html':
+                    assert losses == '[]'
+                else:
+                    assert all(f'"{loss}"' in losses for loss in ('heading', 'font', 'text_align', 'line_spacing', 'graphic'))
+            for kind in ('html', 'txt'):
+                page.evaluate('href => document.body.innerHTML = `<a href="${href}">Download</a>`',
+                              f'{url}?format={kind}')
+                with page.expect_download() as download:
+                    page.get_by_role('link', name='Download').click()
+                assert download.value.suggested_filename == f'diktat.{kind}'
+                path = tmp_path / download.value.suggested_filename
+                download.value.save_as(path)
+                page.goto(path.as_uri())
+                if kind == 'html':
+                    title = page.get_by_role('heading', level=2, name=heading.runs[0].text)
+                    expect(title).to_have_css('text-align', heading.text_align)
+                    expect(title).to_have_css('line-height', '36px')
+                    expect(title.locator('strong')).to_have_css('font-family', heading.runs[0].font_family)
+                    expect(title.locator('strong')).to_have_css('font-size', '18.6667px')
+                    image = page.get_by_role('img', name='Synthetische Grafik')
+                    expect(image).to_have_js_property('naturalWidth', 1)
+                else:
+                    assert page.locator('pre').inner_text() == to_plain_text(saved)
+                    assert page.locator('h2, img').count() == 0
+                page.goto(f'{base}/login')
+            browser.close()
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
 
 
 def test_clipboard_copies_both_formats_and_records_them_across_workers(output_case, client_for, world):
@@ -133,6 +213,31 @@ def test_clipboard_copies_both_formats_and_records_them_across_workers(output_ca
     receipts = list_outputs(db.session.get(ClinicDictation, dictation_id))
     assert [(row.transcript_revision_id, row.text_format) for row in receipts] == [
         (revision_id, FORMAT_FORMATTED), (revision_id, FORMAT_PLAIN)]
+
+
+def test_imported_bundle_keeps_formatting_and_exact_audio(output_case, client_for, world):
+    dictation_id, _, snapshot, original_wav = output_case
+    client, csrf = client_for(world['user_a'])
+    base = f'/api/clinic/v1/bundles/{dictation_id}'
+    wav = original_wav[:-2] + b'\x00\x00'
+    bundle = richtext_formats.export_document(snapshot, expected_version=1, allowed=True, audio=wav)
+    imported = client.post(base + '/import', data=bundle.bundle, headers=csrf | {
+        'Idempotency-Key': str(uuid4()), 'If-Match': '"1"',
+    })
+    assert imported.status_code == 200 and imported.json['revision'] == 2
+
+    exported = client.get(base + '/export', query_string={'version': 2})
+    assert exported.status_code == 200 and exported.headers['X-Audio-Synced'] == 'true'
+    assert read_bundle(exported.data).files['audio/a.wav'] == wav
+    assert richtext_formats.reload_bundle(exported.data, expected_version=1, allowed=True) == snapshot
+
+    head = revisions.current_revision(db.session.get(ClinicDictation, dictation_id))
+    clipboard = client.get(
+        f'/api/clinic/v1/dictations/{dictation_id}/clipboard/{head.id}?format=formatted',
+        headers={'Idempotency-Key': str(uuid4())},
+    )
+    assert clipboard.status_code == 200
+    assert '<strong>Befund &amp; Verlauf</strong>' in clipboard.json['text/html']
 
 
 def test_clipboard_key_binds_format_and_snapshot(output_case, client_for, world):
@@ -192,3 +297,88 @@ def test_output_permissions_and_version_gates(output_case, client_for, world, mo
     monkeypatch.setattr(config, 'client_profile', lambda: 'byod_internal')
     assert owner.get(bundle).status_code == 403
     assert owner.get(clipboard, headers=key).status_code == 403
+
+
+def test_live_output_is_bound_to_an_active_release(output_case, client_for, world, monkeypatch):
+    dictation_id, revision_id, snapshot, _ = output_case
+    owner, csrf = client_for(world['user_a'])
+    other, other_csrf = client_for(world['user_b'])
+    worker, worker_csrf = client_for(world['user_a'])
+    base = f'/api/clinic/v1/dictations/{dictation_id}'
+    targets = base + '/output-targets?file_formats=all&mode=accepted'
+    clipboard = f'{base}/clipboard/{revision_id}'
+    key = {'Idempotency-Key': str(uuid4())}
+    wrong_id = str(uuid4())
+    assert not any(target['available'] for target in owner.get(targets).json['targets'])
+    assert owner.get(clipboard, query_string={'format': 'plain', 'release_id': wrong_id}, headers=key).status_code == 409
+
+    dictation = db.session.get(ClinicDictation, dictation_id)
+    head = db.session.get(ClinicTranscriptRevision, revision_id)
+    source = routes_output.output_source(dictation)
+    released = release.create_release(
+        dictation, db.session.get(ClinicAudioRevision, source.audio_revision_id), head,
+        db.session.get(ClinicContextRevision, source.context_revision_id), source.text_hash,
+        world['user_a'], {'allowed': True}, datetime.now(timezone.utc),
+        document_type='report', release_type='clinical',
+    )
+    db.session.commit()
+    query = {'format': 'plain', 'release_id': released.id}
+    offered = owner.get(targets).json
+    assert offered['release_id'] == released.id
+    assert offered['released_revision_id'] == revision_id
+    assert all(target['available'] for target in offered['targets'] if target['channel'] in ('file', 'clipboard'))
+    assert all(target['channel'] in ('file', 'clipboard') for target in offered['targets'])
+    assert other.get(clipboard, query_string=query, headers=key).status_code == 404
+    db.session.add(ClinicVisibilityGrant(user_id=world['user_b'], created_by=world['user_admin'],
+                                         effect='allow', scope='all', actions='view'))
+    db.session.commit()
+    read_only = other.get(targets)
+    assert read_only.status_code == 200
+    assert read_only.json['release_id'] is None
+    assert all(target['available'] is False and target['reason'] == 'forbidden'
+               for target in read_only.json['targets'])
+    assert other.get(clipboard, query_string=query, headers=key).status_code == 404
+    assert owner.get(clipboard, query_string=query | {'format': 'formatted'}, headers=key).status_code == 409
+    assert owner.get(clipboard, query_string=query | {'release_id': wrong_id}, headers=key).status_code == 409
+    modified = CanonicalDocument((replace(snapshot.nodes[0], runs=(
+        replace(snapshot.nodes[0].runs[0], text='Späterer Arbeitsstand'),)),))
+    db.session.add(ClinicRichTextSnapshot(revision_id=revision_id, version=3, payload=modified.to_payload()))
+    db.session.commit()
+    copied = owner.get(clipboard, query_string=query, headers=key)
+    assert copied.status_code == 200
+    assert copied.json['text/plain'] == 'Befund & Verlauf'
+    assert 'text/html' not in copied.json
+
+    payload = {'revision_id': revision_id, 'release_id': released.id, 'format': 'txt'}
+    assert other.post(base + '/exports', json=payload, headers=other_csrf | key).status_code == 404
+    assert owner.post(base + '/exports', json=payload | {'release_id': wrong_id}, headers=csrf | key).status_code == 409
+    rendered = owner.post(base + '/exports', json=payload, headers=csrf | key)
+    assert rendered.status_code == 201
+    download = f'{base}/exports/{rendered.json["id"]}/download'
+    assert b'Befund & Verlauf' in owner.get(download).data
+    assert other.get(download).status_code == 404
+    with monkeypatch.context() as profile:
+        profile.setattr(config, 'client_profile', lambda: 'byod_internal')
+        assert not any(target['available'] for target in owner.get(targets).json['targets'])
+        assert owner.get(download).status_code == 403
+        assert owner.post(base + '/exports', json=payload, headers=csrf | key).status_code == 403
+        assert owner.get(clipboard, query_string=query, headers=key).status_code == 403
+
+    with monkeypatch.context() as missing_profile:
+        missing_profile.setattr(config, 'client_capabilities', lambda: {'profiles': {}})
+        assert owner.get(download).status_code == 200
+        replay = owner.post(base + '/exports', json=payload, headers=csrf | key)
+        assert replay.status_code == 200 and replay.json['id'] == rendered.json['id']
+
+    revisions.add_human_revision(dictation, head, 'Neuer Text', world['user_a'],
+                                 original_version=db.session.get(ClinicOriginal, head.original_version_id))
+    db.session.commit()
+    assert owner.get(download).status_code == 404
+    assert owner.get(clipboard, query_string=query, headers={'Idempotency-Key': str(uuid4())}).status_code == 409
+    outcome = clipboard + '/outcome'
+    assert worker.post(outcome, headers=worker_csrf | key, json={'outcome': 'copied'}).status_code == 409
+    for expected in (200, 409):
+        done = worker.post(outcome, query_string=query, headers=worker_csrf | key, json={'outcome': 'copied'})
+        assert done.status_code == expected
+    assert [(row.transcript_revision_id, row.text_format) for row in list_outputs(dictation)] == [
+        (revision_id, FORMAT_PLAIN)]

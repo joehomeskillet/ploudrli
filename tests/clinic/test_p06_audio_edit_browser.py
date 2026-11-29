@@ -67,7 +67,7 @@ def test_cut_trim_undo_redo_and_reopen_with_real_player(audio_server):
             page = mount._login(browser, base, "author213@local.test")
             _open(page)
             expect(page.get_by_test_id("text")).to_be_editable()
-            page.get_by_test_id("lease-bar").locator("[data-action=release]").click()
+            page.locator("[data-action=release]").click()
             expect(page.get_by_test_id("audio-edit-open")).to_have_count(0)
             mount._dismiss_session_review(page, page.locator("[data-action=acquire]:enabled"))
             page.locator("[data-action=acquire]").click()

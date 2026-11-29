@@ -2,9 +2,8 @@
 
 Storage is the size of a user's own recordings whose audio is kept. Uploads
 that would go over the quota are refused with 507 and a JSON body; a
-recording made in the app is checked when it starts and kept at the end; the
-watch folder leaves a file that does not fit where it is and tells the user
-once. Admins set the quota, with a default for new accounts.
+recording made in the app is checked when it starts and kept at the end.
+Admins set the quota, with a default for new accounts.
 
 SHARED-DB: users, tokens, recordings and notifications are removed afterwards.
 """
@@ -13,10 +12,8 @@ import io
 import os
 import secrets
 import sys
-import tempfile
 import uuid
 from datetime import datetime
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -245,18 +242,12 @@ def test_a_merge_that_keeps_the_originals_needs_room(world):
     assert resp.status_code == 507
 
 
-# ----------------------------------------------------------------- watch folder
-
-def test_the_watch_folder_leaves_a_file_that_does_not_fit(world):
-    from src.file_monitor import FileMonitor
+def test_a_quota_notice_resolves_when_there_is_room(world):
     u = world["user"](quota_mb=1)
     world["rec"](u, MB)
-    folder = Path(tempfile.mkdtemp())
-    locked = folder / "meeting.mp3.processing"
-    locked.write_bytes(b"\x00" * 4096)
-    monitor = FileMonitor(str(folder), check_interval=30)
-    monitor._process_file(locked, u.id)
-    assert (folder / "meeting.mp3").exists() and not locked.exists()
+    with pytest.raises(sq.StorageQuotaExceeded) as error:
+        sq.check_room(u, 4096)
+    sq.raise_notice(u, error.value, "meeting.mp3")
     assert Recording.query.filter_by(user_id=u.id).count() == 1
     notes = Notification.query.filter_by(user_id=u.id, kind=sq.KIND_STORAGE_QUOTA_REACHED).all()
     assert len(notes) == 1 and notes[0].params["filename"] == "meeting.mp3"
