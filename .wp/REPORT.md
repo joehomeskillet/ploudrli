@@ -1010,3 +1010,67 @@ ESCALATE · Beide Läufe melden dieselben vier Assertions in Aufnahme- und Edito
 Der Brief begrenzt die Checks auf JS-Syntax und npm. Abhängigkeitsinstallation, CSS-Build, vollständige und Klinik-Pytest-Suite, Paketvalidator, Playwright, Browser- und Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
 
 WP-REPORT: BLOCKED — npm test scheitert in sechs Suiten.
+
+## LS-153 · Aufnahmeart und Empfänger in der Aufnahmenliste
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ls-153`
+- Branch `clinic/ls-153-type-in-list`
+- Basis `fork/dev` bei `deacae3b352f09af917c244a516fc37fda02bb8b`
+
+- Die Aufnahmenliste zeigt auf Desktop und Tablet unter dem Titel die Aufnahmeart mit den vier Piktogrammen des Recorders. Berichte tragen den Briefumschlag «Sekretariat». Sitzung, Patientengespräch und Persönliche Notizen tragen das Schloss «Nur für mich». Der vorhandene Status der Spracherkennung bleibt in derselben Unterzeile.
+- Die Recorder-Piktogramme liegen als private Konstante in `compose-recording.js`. Die SVG-Pfade wurden übernommen, damit der von einem anderen Worker bearbeitete Recorder unangetastet bleibt.
+- Der vorhandene Filter `Art` gibt `recording_type` an die API weiter. Die Optionen lauten «Alle», «Bericht», «Sitzung», «Patientengespräch» und «Persönliche Notizen».
+- Die Sichtprüfung des Backend-Codes ergab, dass `recordings_list.py` private Typen auf die Autorin oder den Autor einschränkt. `routes_worklist.py` nutzt `load_entries(actor)`, das standardmässig ausschliesslich Berichte lädt. Der Sendepfad weist private Typen ab.
+- Die Telefonroute `#/aufnahme` nutzt «Meine offenen Aufnahmen» aus `templates/index.html` und `recorder-only.js`. Beide Dateien liegen ausserhalb der Dateiliste des Briefs. Die mobile Unterzeile bleibt offen.
+
+### Prüfungen
+
+Für die Vitest-Läufe wurde das vorhandene Vue-Artefakt über den ignorierten Worktree-Link `static/vendor` verwendet.
+
+Die folgenden vier Befehle endeten jeweils mit Exit-Code 0 und leerer Ausgabe.
+
+```text
+rtk node --check static/js/clinic/compose-recordings.js
+rtk node --check static/js/clinic/recordings-ui.js
+rtk node --check tests/clinic/ui/recordings-ui.test.js
+rtk node --check tests/clinic/ui/recordings-v8-look.test.js
+```
+
+`rtk npx vitest run tests/clinic/ui`, erster Lauf, Exit-Code 1.
+
+```text
+ Test Files  4 failed | 141 passed (145)
+      Tests  4 failed | 1995 passed (1999)
+   Start at  11:17:54
+   Duration  4.40s (transform 22.00s, setup 0ms, collect 97.26s, tests 6.19s, environment 37ms, prepare 17.17s)
+```
+
+[Vollständige Ausgabe des ersten Laufs](/tmp/speakr-ls-153-vitest-first.log).
+
+`rtk npx vitest run tests/clinic/ui`, identische Wiederholung, Exit-Code 1.
+
+```text
+ Test Files  4 failed | 141 passed (145)
+      Tests  4 failed | 1995 passed (1999)
+   Start at  11:18:23
+   Duration  7.48s (transform 54.70s, setup 0ms, collect 198.61s, tests 8.19s, environment 60ms, prepare 27.82s)
+```
+
+[Vollständige Ausgabe der Wiederholung](/tmp/speakr-ls-153-vitest-1.log).
+
+ESCALATE · Beide Läufe melden dieselben vier Fehler. Diese erscheinen bereits im AD-S4-Report. Die betreffenden Recorder- und Editor-Dateien und deren Tests sind gegenüber `fork/dev` unverändert. Die beiden bearbeiteten Vitest-Suiten bestehen mit 68 Tests.
+
+```text
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+```
+
+Der Brief begrenzt die Checks auf die JS-Syntax und die Klinik-UI-Suite. Abhängigkeitsinstallation, CSS-Build, Pytest, Paketvalidator, `npm test`, Browser-/Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
+
+WP-REPORT: BLOCKED — Telefonliste ausserhalb des Dateiumfangs, vier Fehler in der Klinik-UI-Suite.

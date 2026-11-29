@@ -186,7 +186,7 @@ RT04_TYPES = {
     "sitzung": "Sitzung",
     "patientengespraech": "Patientengespräch",
     "bericht": "Bericht",
-    "notiz": "Persönliche Notiz",
+    "notiz": "Persönliche Notizen",
 }
 RT04_SEED = """
     empty = user("rt04-empty", "rt04-empty@local.test")
@@ -230,17 +230,14 @@ def _expect_rt04_rows(listing, kinds):
     rows = listing.locator("[data-row]")
     expect(rows).to_have_count(len(kinds))
     for kind in kinds:
-        badge = listing.page.get_by_test_id("recording-type").filter(has_text=RT04_TYPES[kind])
-        row = rows.filter(has=badge)
+        type_label = listing.page.get_by_test_id("recording-type").filter(has_text=RT04_TYPES[kind])
+        row = rows.filter(has=type_label)
         expect(row.get_by_test_id("recording-type")).to_be_visible()
         expect(row.get_by_test_id("recording-type")).to_have_text(RT04_TYPES[kind])
         expect(row).to_have_accessible_description(re.compile(RT04_TYPES[kind]))
-        step = row.get_by_test_id("recording-next-step")
-        if kind == "bericht":
-            expect(step).not_to_have_text("Nur für Sie")
-        else:
-            expect(step).to_be_visible()
-            expect(step).to_have_text("Nur für Sie")
+        routing = row.get_by_test_id("recording-routing")
+        expect(routing).to_be_visible()
+        expect(routing).to_have_text("Sekretariat" if kind == "bericht" else "Nur für mich")
     for marker in ("pending-heading", "pending-shortcut"):
         if "bericht" in kinds:
             expect(listing.get_by_test_id(marker)).to_be_visible()
