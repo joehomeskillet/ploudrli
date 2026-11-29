@@ -19,6 +19,7 @@ TXT = "Textdatei (TXT)"
 DOCX = "Word-Dokument (DOCX)"
 READY = "Datei erzeugt"
 FAILED = "Datei konnte nicht erzeugt werden."
+DOWNLOAD = "Herunterladen"
 SEED = """
 from datetime import datetime, timezone
 from src.clinic import export, revisions
@@ -82,21 +83,37 @@ def _open(page: Page, base: str, mount: str) -> str:
     else:
         row.click()
         page.get_by_test_id(f"clinic-dictation-link-{mount}").click()
+        if mount == "review":
+            view = page.get_by_test_id("clinic-review-view")
+            expect(view).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     return path
 
 
 def _open_dialog(page: Page, mount: str, path: str) -> Locator:
     view = page.get_by_test_id(f"clinic-{mount}-view")
+    expect(view).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
+    start = view.get_by_role("button", name=TITLE, exact=True)
     if mount == "review":
         expect(view.get_by_test_id("review-text")).to_contain_text(TEXT)
-        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as lease:
-            view.get_by_test_id("begin-review").click()
-        assert lease.value.ok, lease.value.text()
+        acquire = view.get_by_test_id("begin-review")
+        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as acquired:
+            acquire.click()
+        assert acquired.value.ok, acquired.value.text()
     else:
         text = view.get_by_test_id("text")
         expect(text).to_have_value(TEXT)
         expect(text).to_be_editable()
-    start = view.get_by_role("button", name=TITLE, exact=True)
+        lease = page.request.get(path + "/leases")
+        assert lease.ok, lease.text()
+        assert lease.json()["held"] is True
+        lease_bar = view.get_by_test_id("lease-bar")
+        lease_bar.locator('[data-action="release"]').click()
+        expect(text).not_to_be_editable()
+        expect(start).to_be_disabled()
+        acquire = lease_bar.locator('[data-action="acquire"]')
+        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as lease:
+            acquire.click()
+        assert lease.value.ok, lease.value.text()
     expect(start).to_be_enabled()
     start.click()
     dialog = page.get_by_role("dialog", name=TITLE, exact=True)
@@ -208,16 +225,18 @@ def test_finish_dialog(browser: Browser, staging: str, mount: str, output: bool)
         # Open a fresh output mount for the same recording: results must come from the server.
         assert _open(page, staging, "output") == path
         view = page.get_by_test_id("output-view")
-        expect(view.get_by_test_id("revision")).to_contain_text(revision)
+        expect(view.get_by_test_id("revision")).to_contain_text(revision, timeout=support.SHOW_TIMEOUT_MS)
         txt = view.locator('[data-target="txt"]')
         docx = view.locator('[data-target="docx"]')
         expect(txt).to_contain_text(TXT)
         expect(docx).to_contain_text(DOCX)
         if output:
             expect(txt.get_by_role("status")).to_have_text(READY)
-            expect(txt.get_by_role("link", name="Herunterladen")).to_be_visible()
+            download = txt.get_by_role("link", name=DOWNLOAD, exact=True)
+            expect(download).to_be_visible()
+            expect(download).to_have_attribute("href", re.compile(r"/exports/[^/]+/download$"))
             expect(docx.get_by_role("status")).to_have_text(FAILED)
-            expect(docx.get_by_role("link", name="Herunterladen")).to_have_count(0)
+            expect(docx.get_by_role("link", name=DOWNLOAD, exact=True)).to_have_count(0)
         else:
             expect(txt.get_by_role("status")).to_have_count(0)
             expect(docx.get_by_role("status")).to_have_count(0)

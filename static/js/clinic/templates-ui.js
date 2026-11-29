@@ -102,12 +102,15 @@ function templateItemPath(id, scopeQuery, action = '') {
 }
 
 /**
- * @param {{client?: object, reactive?: Function, listQuery?: string}} [options]
+ * @param {{client?: object, reactive?: Function, listQuery?: string, dictationId?: string}} [options]
  */
 export function createTemplatesManager(options) {
     const client = (options && options.client) || createClinicApiClient();
     const wrap = (options && options.reactive) || ((value) => value);
-    const scopeQuery = options?.listQuery || '';
+    const scopeQuery = options?.dictationId != null
+        ? '?dictation_id=' + encodeURIComponent(options.dictationId)
+        : options?.listQuery || '';
+    const caseScoped = new URLSearchParams(scopeQuery).has('dictation_id');
     const state = wrap({
         loaded: false,
         items: [], // every known version: { id, name, scope, scopeId, version, mimeType, sha256, marker }
@@ -115,6 +118,7 @@ export function createTemplatesManager(options) {
         stale: false,
         status: 'normal',
     });
+    let listRequest = 0;
     let pending = null; // { digest, key } of the draft that is being (re)tried
 
     function setStatus(status) {
@@ -174,8 +178,15 @@ export function createTemplatesManager(options) {
     }
 
     async function load() {
+        const request = ++listRequest;
         setStatus('processing');
+        if (caseScoped) {
+            state.items = [];
+            state.selectedId = null;
+            state.loaded = false;
+        }
         const row = await client.request(TEMPLATES + scopeQuery);
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         if (row.outcome !== 'ok') return failure(row, 'permission');
         const rows = (row.data && row.data.items) || [];
         for (const item of state.items) if (!rows.some((next) => next.id === item.id)) item.active = false;
@@ -195,11 +206,15 @@ export function createTemplatesManager(options) {
 
     /** List summaries omit scope IDs and markers; the editor needs full metadata. */
     async function refresh() {
-        const loaded = await load();
+        const loading = load();
+        const request = listRequest;
+        const loaded = await loading;
         if (!loaded.ok) return loaded;
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         setStatus('processing');
         const details = await Promise.all(state.items.filter((row) => row.active)
             .map((row) => client.request(templateItemPath(row.id, scopeQuery))));
+        if (caseScoped && request !== listRequest) return refuse('cancelled');
         const failed = details.find((row) => row.outcome !== 'ok');
         if (failed) return failure(failed, 'permission');
         merge(details.map((row) => row.data));

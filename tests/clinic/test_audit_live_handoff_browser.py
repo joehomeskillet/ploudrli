@@ -51,6 +51,9 @@ Vue.createApp({
     render: () => view.value
         ? Vue.h(CorrectionView, { ...props, onClose: () => { view.value = false; } })
         : Vue.h(LiveView, { ...props, onCorrect: id => { view.value = id === props.dictationId; } }),
+}).provide('clinicUserSwitch', (adapter) => {
+    window.prepareClinicSwitch = adapter.prepare;
+    return () => { delete window.prepareClinicSwitch; };
 }).mount('#app');
 </script></body></html>'''
 
@@ -212,7 +215,8 @@ def test_empty_live_draft_cannot_be_submitted(handoff_server) -> None:
         browser.close()
 
 
-def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server) -> None:
+@pytest.mark.parametrize('explicit_editing_end', [False, True], ids=['back-to-live', 'end-editing'])
+def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server, explicit_editing_end: bool) -> None:
     app, base, (author, lead, typist), _, dictation = handoff_server
     scope = f'{base}{PREFIX}/dictations/{dictation}'
     corrected_text = '\n'.join((CORRECTION, PHRASES[1]))
@@ -271,12 +275,17 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert recording.transcription == corrected_text
 
         expect(field).to_have_value(corrected_text)
-        page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        close = page.get_by_test_id('close')
+        if explicit_editing_end:
+            page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        else:
+            close.click()
         expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()
         review.get_by_test_id('session-review-close').click()
-        expect(field).to_be_visible()
-        expect(field).not_to_be_editable()
-        page.get_by_test_id('close').click()
+        if explicit_editing_end:
+            expect(field).to_be_visible()
+            expect(field).not_to_be_editable()
+            close.click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
         expect(review).to_have_count(0)
         expect(submit).to_be_enabled()
@@ -294,6 +303,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         submit.click()
         confirm = page.get_by_role('button', name='Jetzt einreichen', exact=True)
         expect(confirm).to_be_visible()
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is False
         assert sends == []
         _capture(page, 'confirm', clips)
         first_attempt = []
@@ -319,6 +329,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         assert sends == ['POST', 'POST']
         sent_data = sent.value.json()
         assert sent_data['status'] == workflow.TO_CORRECT
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is True
         assert not errors, errors
 
         lead_page, token, _ = _open(browser, base, lead)

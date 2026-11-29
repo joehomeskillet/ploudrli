@@ -302,6 +302,8 @@ def test_signed_in_owner_types_saves_and_reopens(manual_server):
             saved = response.value.json()
             expect(page.locator('[data-testid=save-state]')).to_have_attribute('data-state', 'saved')
             page.locator('[data-testid=clinic-correction-back]').click()
+            expect(page.get_by_test_id('clinic-worklist-view')).to_be_visible()
+            expect(page.get_by_test_id('session-vocabulary-review')).to_have_count(0)
             _open_from_worklist(page, base)
             expect(page.locator('[data-testid=text]')).to_have_value(TEXT)
             stored = page.request.get(f'{base}/api/clinic/v1/dictations/{did}/correction').json()
@@ -325,11 +327,13 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             view = page.get_by_test_id('clinic-correction-view')
             waiting = view.locator('.asr-wait-status').get_by_role('status')
             manual = view.get_by_role('button', name='Manuell schreiben', exact=True)
+            picker = view.get_by_role('button', name='Vorlage einfügen', exact=True)
             text = view.get_by_test_id('text')
             expect(waiting).to_have_text('Spracherkennung läuft …')
             expect(manual).to_have_count(0)
             expect(text).to_have_value('')
             expect(text).not_to_be_editable()
+            expect(picker).to_be_disabled()
 
             # Make the existing running job older while the real browser stays open.
             with sqlite3.connect(tmp_path / 'w213.db') as connection:
@@ -350,6 +354,7 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             expect(manual).to_have_count(0)
             expect(text).to_be_focused()
             expect(text).to_be_editable()
+            expect(picker).to_be_enabled()
             text.fill(TEXT)
             with page.expect_response(lambda r: r.url.endswith('/correction/save') and r.request.method == 'POST') as saved:
                 view.get_by_test_id('save').click()
@@ -358,6 +363,8 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             with page.expect_response(lambda r: r.url.endswith('/leases/release')) as released:
                 page.get_by_test_id('clinic-correction-back').click()
             assert released.value.status == 200, released.value.text()
+            expect(page.get_by_test_id('clinic-worklist-view')).to_be_visible()
+            expect(page.get_by_test_id('session-vocabulary-review')).to_have_count(0)
             detail = page.request.get(f'{base}/api/clinic/v1/dictations/{did}/detail').json()
             assert detail['status_axes']['workflow'] == 'zu_schreiben'
             _open_from_worklist(page, base)
