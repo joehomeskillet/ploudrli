@@ -51,6 +51,9 @@ def case(world, monkeypatch, tmp_path):
     root.mkdir()
     config = tmp_path / 'config'
     config.mkdir()
+    source_config = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
+    for name in ('client-capabilities.json', 'dev.defaults.json'):
+        (config / name).write_bytes((source_config / name).read_bytes())
     (config / 'output-destinations.json').write_text(
         json.dumps(_catalog(root)), encoding='utf-8')
     defaults_dir = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
