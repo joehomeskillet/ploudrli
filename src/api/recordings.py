@@ -1039,10 +1039,12 @@ def get_recordings():
         # per-row query inside each recording's to_dict() call.
         dup_map = Recording.get_duplicate_info_map(current_user.id)
         batch = RecordingListBatch(recordings, current_user, duplicates=False)
-        return jsonify([
-            recording.to_dict(viewer_user=current_user, duplicate_info_map=dup_map, batch=batch)
-            for recording in recordings
-        ])
+        from src.clinic import policy
+        with policy.preloaded_dictations(recording.id for recording in recordings):
+            return jsonify([
+                recording.to_dict(viewer_user=current_user, duplicate_info_map=dup_map, batch=batch)
+                for recording in recordings
+            ])
     except Exception as e:
         current_app.logger.error(f"Error fetching recordings: {e}")
         return jsonify({'error': str(e)}), 500
