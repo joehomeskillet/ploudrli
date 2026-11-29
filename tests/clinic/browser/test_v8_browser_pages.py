@@ -211,7 +211,15 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         search = page.locator('[data-tool="search"]')
         touch_target(search)
         search.click()
-        touch_target(page.get_by_test_id("search-panel").locator(".case-option"))
+        panel = page.get_by_test_id("search-panel")
+        if width == 320:
+            row = panel.locator(".find-row")
+            query = page.get_by_test_id("search-query")
+            assert query.evaluate("el => el.offsetWidth === el.parentElement.clientWidth")
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            for button in row.get_by_role("button").all():
+                touch_target(button)
+        touch_target(panel.locator(".case-option"))
         capture("_find")
         search.click()
         drawer = page.locator('[data-context-toggle="options"]')
@@ -390,6 +398,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         evidence = view.get_by_test_id("capabilities")
         for region in (config, current, evidence):
             expect(region).to_be_visible()
+        expect(view.get_by_role("status").and_(view.get_by_test_id("voice-status"))).to_be_visible()
         left, right, table = [region.bounding_box() for region in (config, current, evidence)]
         if width <= 390:
             assert left["x"] == right["x"] == table["x"]
@@ -415,7 +424,8 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         assert primary.bounding_box()["height"] >= 48
         if width <= 390:
             assert primary.bounding_box()["width"] == config.locator(".asr-save-actions").bounding_box()["width"]
-        if width == 390:
+            if width < 390:
+                primary.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             expect(primary).to_be_in_viewport(ratio=1)
         expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_be_visible()
         if state == "empty":

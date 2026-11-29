@@ -939,7 +939,10 @@
   .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
   .v8-ui .topbar .topspacer{min-width:0}
   .v8-ui .record-toolbar .record-select{flex-basis:100%}
-  .v8-ui .clinic-live-view .document-title{display:block;flex:1}
+  .v8-ui .editor-page .editor-find .find-row{grid-template-columns:repeat(3,var(--ui-touch-min)) minmax(0,1fr)}
+  .v8-ui .editor-page .find-row>:is(input,.case-option){grid-column:1/-1}
+  .v8-ui .clinic-live-view .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .v8-ui .clinic-live-view .document-title{display:block}
   .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}
   .v8-ui .clinic-worklist-view .cl-popover{max-height:65dvh}
 }
@@ -1089,6 +1092,9 @@
   .v8-ui .v8-usermenu{max-height:calc(100dvh - 160px);overflow-y:auto}
   .v8-ui .v8-usermenu [data-notification-open]{min-height:var(--ui-touch-min)!important}
   .v8-ui .v8-usermenu :is(.v8-theme,.v8-notification-dismiss){min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);align-items:center}
+  .v8-ui .clinic-asr-profiles-view.asr-admin-layout{gap:var(--ui-space-2)}
+  .v8-ui .asr-admin-layout section[aria-labelledby="asr-config-title"]{gap:var(--ui-space-2);padding-block:var(--ui-space-3)}
+  .v8-ui .asr-admin-layout section[aria-labelledby="asr-config-title"] .asr-save-actions{margin-top:0}
 }
 
 /* G7 building blocks: shared mount surfaces, including narrow detail drawers. */
@@ -1100,6 +1106,7 @@
 .v8-ui :is(.clinic-jobs-panel,.clinic-dictation-protection,.clinic-pedal-capture) .button{justify-self:start;min-height:44px}
 .v8-ui .clinic-dictation-protection .protection-code label{display:grid;gap:6px;font-weight:650}
 .v8-ui .clinic-dictation-protection .protection-code input{border-color:var(--ui-text-muted);min-width:0}
+.v8-ui .clinic-recording-view [data-recording-type]>small{font-size:var(--ui-label-min)}
 .v8-ui .clinic-recording-view .draft-metadata :is(input,textarea,select){border-color:var(--ui-text-muted)}
 .v8-ui .clinic-recording-view :is([data-recording-type],[data-testid^="file-type-"]) small{font-size:max(.8em,var(--ui-label-min))}
 .v8-ui .clinic-recording-view .draft-protection > summary:focus-visible,

@@ -65,19 +65,22 @@ def test_wrong_ownership_cannot_write(scopes, world, tmp_path, actor):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_policy_revocation_and_clinic_mode(scopes, world, tmp_path, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", [None, "0", "1"], ids=["unset", "zero", "one"])
+def test_policy_revocation_and_graphic_access(scopes, world, tmp_path, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     with app.app_context():
         store = GraphicStore(tmp_path)
-        ref = store.put(scopes[0], png(), actor_user_id=world["user_a"])
+        data = png()
+        ref = store.put(scopes[0], data, actor_user_id=world["user_a"])
+        assert store.get(scopes[0], ref.object_id, actor_user_id=world["user_a"]) == (ref, data)
         policy.register_grant_provider(lambda _: [policy.Deny(recording_ids=frozenset({world["rec_a"]}))])
         for action in (lambda: store.get(scopes[0], ref.object_id, actor_user_id=world["user_a"]),
                        lambda: store.put(scopes[0], png(), actor_user_id=world["user_a"])):
             with pytest.raises(RichTextError, match="forbidden"):
                 action()
-        policy.clear_providers()
-        monkeypatch.setenv("CLINIC_MODE", "0")
-        with pytest.raises(RichTextError, match="clinic_mode_disabled"):
-            store.get(scopes[0], ref.object_id, actor_user_id=world["user_a"])
 
 
 @pytest.mark.parametrize("data", [
