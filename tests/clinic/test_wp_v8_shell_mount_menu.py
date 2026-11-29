@@ -116,7 +116,7 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
         try:
             page = _login(browser, base, width, height)
             _stub(page, dictation)
-            page.route("**/api/config?recording_preflight=1", lambda route: route.fulfill(json={"routable": True}))
+            page.route("**/api/clinic/v1/recording-takes/preflight", lambda route: route.fulfill(json={"routable": True}))
             mobile = width < 768
             page.goto(base if mobile else base + "/#/aufnahmen")
             _mounted(page)
@@ -135,6 +135,10 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-start"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
+            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
+                "group", name="Was möchten Sie aufnehmen?", exact=True,
+            )
+            expect(templates.get_by_role("button")).to_have_count(4)
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)

@@ -168,6 +168,8 @@ export function createLiveViewController(options) {
     let switchingUser = false;
     let pending = 0;
     let recovering = false;
+    // The last resume request; a named draft's holder may only be released or switched once it has answered.
+    let adopting = Promise.resolve();
 
     const client = {
         async request(path, o) {
@@ -244,7 +246,13 @@ export function createLiveViewController(options) {
         captureModule.releaseLiveHolder(position, { client_id: clientId, generation: position.generation });
     }
 
-    async function adoptSession(autoContinue = false) {
+    function adoptSession(autoContinue = false) {
+        const pending = resumeSession(autoContinue);
+        adopting = pending.catch(() => {});
+        return pending;
+    }
+
+    async function resumeSession(autoContinue) {
         recovering = true;
         // The draft picker owns and releases a named draft's holder.
         const onHolder = captureModule && !draftSession ? (position) => {
@@ -587,6 +595,7 @@ export function createLiveViewController(options) {
 
         saveUnsaved,
 
+        settled: () => adopting,
         dispose, hasDraft, prepare,
     };
 

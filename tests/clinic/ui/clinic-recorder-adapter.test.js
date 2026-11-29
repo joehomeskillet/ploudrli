@@ -1,5 +1,89 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { createClinicRecorder, postClinicUpload, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
+
+// Fake XMLHttpRequest: `respond(xhr)` runs on send and decides the outcome.
+function fakeXhr(respond) {
+    const sent = [];
+    class FakeXhr {
+        upload = {};
+        headers = {};
+        open(method, url) { Object.assign(this, { method, url }); }
+        setRequestHeader(name, value) { this.headers[name] = value; }
+        getResponseHeader() { return 'application/json'; }
+        abort() { this.onabort(); }
+        send(body) { sent.push(this); this.body = body; respond(this, sent.length); }
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    return sent;
+}
+
+describe('clinic upload transport (PB-02)', () => {
+    const csrf = () => vi.stubGlobal('window', { csrfManager: { refreshToken: vi.fn(async () => 'synthetic-csrf') } });
+
+    it('forwards real upload events and resolves with the JSON receipt', async () => {
+        csrf();
+        const seen = [];
+        const listen = (event) => seen.push([event.type, event.detail.loaded, event.detail.total]);
+        for (const type of ['loadstart', 'progress', 'load']) UPLOAD_PROGRESS.addEventListener(type, listen);
+        const sent = fakeXhr((xhr) => {
+            xhr.upload.onloadstart({ type: 'loadstart', loaded: 0, total: 100, lengthComputable: true });
+            xhr.upload.onprogress({ type: 'progress', loaded: 60, total: 100, lengthComputable: true });
+            xhr.upload.onload({ type: 'load', loaded: 100, total: 100, lengthComputable: true });
+            Object.assign(xhr, { status: 200, responseText: '{"dictation_id":"d-1"}', responseURL: 'https://synthetic.test/upload' });
+            xhr.onload();
+        });
+        const body = new FormData();
+        await expect(postClinicUpload(body, 1200)).resolves.toEqual({ dictation_id: 'd-1' });
+        for (const type of ['loadstart', 'progress', 'load']) UPLOAD_PROGRESS.removeEventListener(type, listen);
+        expect(seen).toEqual([['loadstart', 0, 100], ['progress', 60, 100], ['load', 100, 100]]);
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ method: 'POST', url: '/upload', body, headers: { 'X-CSRFToken': 'synthetic-csrf' } });
+        expect(sent[0].timeout).toBeGreaterThan(0);
+    });
+
+    it.each(['error', 'abort', 'timeout'])('rejects on %s instead of waiting for a receipt', async (event) => {
+        csrf();
+        fakeXhr((xhr) => xhr['on' + event]());
+        await expect(postClinicUpload(new FormData(), 4)).rejects.toThrow('upload_failed');
+    });
+
+    it('does not send after cancellation and aborts an in-flight take', async () => {
+        csrf();
+        const sent = fakeXhr(() => {});
+        const cancelled = new AbortController();
+        cancelled.abort();
+        await expect(postClinicUpload(new FormData(), 4, cancelled.signal)).rejects.toMatchObject({ name: 'AbortError' });
+        expect(sent).toHaveLength(0);
+
+        const active = new AbortController();
+        const upload = postClinicUpload(new FormData(), 4, active.signal);
+        await vi.waitFor(() => expect(sent).toHaveLength(1));
+        const failure = expect(upload).rejects.toThrow('upload_failed');
+        active.abort();
+        await failure;
+    });
+
+    it('rejects HTTP errors and malformed receipts', async () => {
+        csrf();
+        fakeXhr((xhr) => { Object.assign(xhr, { status: 500, responseText: '{}' }); xhr.onload(); });
+        await expect(postClinicUpload(new FormData(), 4)).rejects.toThrow('upload_failed');
+        fakeXhr((xhr) => { Object.assign(xhr, { status: 202, responseText: '<html>nicht bestätigt</html>' }); xhr.onload(); });
+        await expect(postClinicUpload(new FormData(), 4)).rejects.toThrow(SyntaxError);
+    });
+
+    it('retries once with a fresh token after a retryable CSRF rejection', async () => {
+        const refreshToken = vi.fn().mockResolvedValueOnce('stale-csrf').mockResolvedValueOnce('fresh-csrf');
+        vi.stubGlobal('window', { csrfManager: { refreshToken } });
+        const sent = fakeXhr((xhr, n) => {
+            Object.assign(xhr, n === 1
+                ? { status: 400, responseText: '{"csrf_retryable":true}' }
+                : { status: 200, responseText: '{"dictation_id":"d-2"}' });
+            xhr.onload();
+        });
+        await expect(postClinicUpload(new FormData(), 4)).resolves.toEqual({ dictation_id: 'd-2' });
+        expect(sent.map((xhr) => xhr.headers['X-CSRFToken'])).toEqual(['stale-csrf', 'fresh-csrf']);
+    });
+});
 
 function stoppedTake(offlineDrafts, recordingFormats) {
     const state = {
