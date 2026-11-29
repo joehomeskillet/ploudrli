@@ -158,10 +158,10 @@ export function createClinicApiClient() {
         inflight.clear();
     }
 
-    async function exchange(url, init, idempotent, seen) {
+    async function exchange(url, init, idempotent, seen, canSend) {
         const attempts = idempotent ? 2 : 1;
         for (let i = 0; i < attempts; i += 1) {
-            if (init.signal.aborted || seen !== generation) return { cancelled: true };
+            if (init.signal.aborted || seen !== generation || (canSend && !canSend())) return { cancelled: true };
             try {
                 return { response: await browserFetch()(url, init) };
             } catch (error) {
@@ -230,7 +230,7 @@ export function createClinicApiClient() {
             };
             if (opts.wav) init.redirect = 'error';
             if (body !== undefined) init.body = body;
-            let sent = await exchange(url, init, !unsafe, seen);
+            let sent = await exchange(url, init, !unsafe, seen, opts.canSend);
             if (timedOut) return finish(result('network', { code: 'NETWORK' }));
             if (sent.cancelled) return result('cancelled', { code: 'CANCELLED' });
             if (sent.network) return finish(result('network', { code: 'NETWORK' }));
@@ -274,7 +274,7 @@ export function createClinicApiClient() {
                 };
                 if (opts.wav) retryInit.redirect = init.redirect;
                 if (init.body !== undefined) retryInit.body = init.body;
-                sent = await exchange(url, retryInit, false, seen);
+                sent = await exchange(url, retryInit, false, seen, opts.canSend);
                 if (sent.cancelled) return result('cancelled', { code: 'CANCELLED' });
                 if (sent.network) return finish(result('network', { code: 'NETWORK' }));
                 if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });

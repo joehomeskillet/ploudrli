@@ -82,6 +82,21 @@ describe('clinic api client', () => {
         expect(writes).toEqual([]);
     });
 
+    it('cancels a lease write if it becomes stale during the CSRF refresh', async () => {
+        let completeRefresh;
+        const refreshToken = window.csrfManager.refreshToken;
+        refreshToken.mockReturnValueOnce(new Promise((resolve) => { completeRefresh = resolve; }));
+        let active = true;
+        const client = createClinicApiClient();
+        const request = client.request('/dictations/d1/leases', { method: 'POST', canSend: () => active });
+
+        expect(refreshToken).toHaveBeenCalledOnce();
+        active = false;
+        completeRefresh('csrf-one');
+        expect(await request).toMatchObject({ outcome: 'cancelled' });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('keeps preview read-only and tracks multipart audio and other dictation writes', async () => {
         fetchMock.mockResolvedValueOnce(http({ status: 200, body: { text: 'Vorschau' } }));
         fetchMock.mockResolvedValue(http({ status: 200, body: { segment_id: 'segment' } }));

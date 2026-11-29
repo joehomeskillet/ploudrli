@@ -1,4 +1,8 @@
 # Fortschritt V4
+## FX-cd9ace – Mit der Tastatur zur Arbeitsliste
+
+Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
+
 ## FX-rta93 – Typfilter in Aufnahmen
 
 Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
