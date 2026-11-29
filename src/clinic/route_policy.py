@@ -108,7 +108,7 @@ _AUTH = _split("""
     recordings.cancel_upload_route recordings.clear_completed_jobs recordings.clear_failed_jobs
     recordings.discard_upload_join recordings.get_archived_recordings
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
-    recordings.get_recordings_paginated recordings.share_target
+    recordings.get_recordings_paginated
     recordings.upload_file
     system.check_deletion_permission system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences

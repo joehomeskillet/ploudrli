@@ -277,6 +277,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             elif width == 1280 and visible:
                                 rows.last.scroll_into_view_if_needed()
                             page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
+                            (Path(output) / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
                     search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
                     empty_state = view.get_by_test_id("empty-state")
