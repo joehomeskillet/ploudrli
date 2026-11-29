@@ -132,15 +132,15 @@ def test_foreign_ids_stale_version_and_untrusted_body(world):
     assert rd.get_default(world["other"].id) is None
 
 
-def test_unauthorized_csrf_and_clinic_mode(world, monkeypatch):
+def test_preferences_keep_session_and_csrf_checks_without_legacy_flag(world, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     anon = world["flask"].test_client()
     assert anon.get(PREFIX + "/last-selection").status_code == 401
     c, h = world["client"](world["author"])
     body = {"expected_version": 0, "mode": "all_eligible"}
     no_csrf = c.put(PREFIX + "/recipient-default", json=body)
     assert (no_csrf.status_code, no_csrf.mimetype) == (403, "application/problem+json")
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX + "/last-selection").status_code == 404
+    assert c.get(PREFIX + "/last-selection").status_code == 200
 
 
 def test_last_selection_save_restore_and_stale_access(world):

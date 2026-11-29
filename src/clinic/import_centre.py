@@ -194,7 +194,7 @@ def _view(intent):
 
 # --- user side ------------------------------------------------------------------------
 
-def _may_import(actor_user_id):
+def _may_import(actor_user_id, *, enforce_policy=False):
     """Active site admin, or an explicit central-policy grant of the action ``import``."""
     from dataclasses import replace
 
@@ -204,7 +204,7 @@ def _may_import(actor_user_id):
     actor = db.session.get(User, actor_user_id, populate_existing=True) if type(actor_user_id) is int else None
     if actor is None:
         raise AgentChannelError("forbidden", "unknown user")
-    if not clinic_mode_enabled():
+    if not enforce_policy and not clinic_mode_enabled():
         return  # upstream behaviour is unchanged with clinic mode off
     account = db.session.get(ClinicAccountPolicy, actor.id, populate_existing=True)
     if account is not None and account.status != "active":

@@ -16,13 +16,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import pools
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import GroupMembership
 
@@ -55,7 +54,7 @@ def _members(kind: str, pool) -> list[int]:
 
 def _is_manager(user_id: int) -> bool:
     try:
-        pools._actor(user_id)
+        pools._actor(user_id, enforce_policy=True)
     except pools.PoolError:
         return False
     return True
@@ -91,7 +90,7 @@ def list_state(user_id: int) -> dict[str, Any]:
 
 def save_pool(kind: str, pool_id: str, name: Any, member_ids: Any, expected_revision: Any, *, actor_id: int) -> None:
     """Set name and full membership of one pool. Raises ``pools.PoolError``."""
-    actor_id = pools._actor(actor_id)
+    actor_id = pools._actor(actor_id, enforce_policy=True)
     if kind not in KINDS:
         raise pools.PoolError("unknown_kind")
     if type(expected_revision) is not int or expected_revision < 0:
@@ -142,8 +141,6 @@ blueprint = Blueprint("clinic_pools", __name__)
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("unauthenticated")

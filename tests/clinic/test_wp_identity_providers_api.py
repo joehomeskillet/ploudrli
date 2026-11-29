@@ -232,6 +232,7 @@ def test_disabled_providers_are_inert_and_never_touch_the_network(world, key):
     env.setattr(requests.Session, "request", never)
     env.setattr(entra, "begin_authorization", never)
     app = make_app(env, entra.EntraConfig(), Never())
+    env.delenv("CLINIC_MODE", raising=False)
     admin, _ = mk_user(password_hash, admin=True, ident=True)
     user, _ = mk_user(password_hash)
     before = counts()
@@ -274,6 +275,7 @@ def test_t095_incomplete_hybrid_overlay_is_refused_and_changes_nothing(world):
 def test_link_request_authorization_and_retry_cases(world, config, key):
     monkeypatch, password_hash = world
     app = make_app(monkeypatch, config, Idp(config, key))
+    monkeypatch.setenv("CLINIC_MODE", "0")
     admin, _ = mk_user(password_hash, admin=True, ident=True)
     other_admin, _ = mk_user(password_hash, admin=True, ident=True)
     typist, _ = mk_user(password_hash)
@@ -306,13 +308,15 @@ def test_link_request_authorization_and_retry_cases(world, config, key):
     with main_app.app_context():
         rows = AuditEvent.query.filter_by(event="auth.sso.link_requested", target_user_id=target).all()
         assert [(r.actor_user_id, r.target_user_id) for r in rows] == [(admin, target)]
-    monkeypatch.setenv("CLINIC_MODE", "0")
-    assert client.get(BASE).status_code == 404
+    discovery = client.get(BASE)
+    assert discovery.status_code == 200
+    assert {"provider": "entra", "enabled": True} in discovery.json["providers"]
 
 
 def test_unlink_works_while_disabled_and_checks_version_and_role(world, password_hash):
     monkeypatch, _ = world
     app = make_app(monkeypatch, entra.EntraConfig(), lambda *_: pytest.fail("exchange called"))
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     admin, _ = mk_user(password_hash, admin=True, ident=True)
     typist, _ = mk_user(password_hash)
     user, _ = mk_user(password_hash, policy="local_and_entra")
