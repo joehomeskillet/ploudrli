@@ -281,8 +281,16 @@ def test_preview_requires_session_and_only_accepts_reads(api, monkeypatch):
     assert flask.test_client().get(url).status_code == 401
     assert client.post(url).status_code == 405
     assert client.post(url, headers=headers).status_code == 405
-    monkeypatch.delenv("CLINIC_MODE", raising=False)
-    assert client.get(url).status_code == 404
+    # Standalone clinic app: the read-only preview does not depend on the retired switch.
+    for mode in (None, "0", "1"):
+        if mode is None:
+            monkeypatch.delenv("CLINIC_MODE", raising=False)
+        else:
+            monkeypatch.setenv("CLINIC_MODE", mode)
+        preview = client.get(url)
+        assert preview.status_code == 200 and b"VORSCHAU-NEU" in preview.data
+        assert flask.test_client().get(url).status_code == 401
+        assert client.post(url, headers=headers).status_code == 405
     _saved(ids)
 
 

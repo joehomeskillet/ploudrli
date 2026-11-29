@@ -9,7 +9,6 @@ from sqlalchemy.engine import CursorResult
 
 from src.clinic import acceptance_rules, lease, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptancePolicyVersion
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.lease import assert_current
 from src.clinic.archive_policy import ClinicArchiveEntry
 from src.clinic.live_session import assert_edit_allowed
@@ -56,8 +55,6 @@ def apply_action(
     persist the returned rejection and its private reason in the same outer
     transaction; free text never goes into the access audit.
     """
-    if not clinic_mode_enabled():
-        raise workflow.WorkflowError("clinic_disabled")
     if (not isinstance(dictation_id, str) or not dictation_id
             or not isinstance(action, str) or action not in _COMMANDS
             or type(actor_user_id) is not int or actor_user_id < 1

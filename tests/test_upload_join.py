@@ -29,6 +29,7 @@ from src.app import app, db
 from src.models import User, Recording, Tag, Folder, RecordingTag, ProcessingJob
 from src.models.upload_join import UploadJoinPart
 from src.services import upload_join as uj
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -47,6 +48,7 @@ def ctx(tmp_path):
     with app.app_context():
         yield tmp_path
         db.session.rollback()
+        drop_clinic_intake(_users)
         for uid in _users:
             UploadJoinPart.query.filter_by(user_id=uid).delete()
             rec_ids = [r.id for r in Recording.query.filter_by(user_id=uid).all()]
@@ -90,6 +92,7 @@ class _FakeStorage:
         self.staging = str(staging)
         self.stored = []
         self.deleted = []
+        self.paths = {}
 
     def get_staging_dir(self):
         os.makedirs(self.staging, exist_ok=True)
@@ -100,7 +103,13 @@ class _FakeStorage:
 
     def upload_local_file(self, local_path, key, *, content_type=None, delete_source=False):
         self.stored.append(key)
+        self.paths[f"local://{key}"] = local_path
         return _Stored(f"local://{key}")
+
+    @contextmanager
+    def materialize(self, locator):
+        """The clinic intake hashes the stored file; serve it from the unmoved staging path."""
+        yield MagicMock(local_path=self.paths[locator])
 
     def delete(self, locator, missing_ok=True):
         self.deleted.append(locator)
@@ -446,6 +455,7 @@ def test_audio_parts_skip_conversion_but_video_parts_do_not(ctx):
     """The merge re-encodes every part, so converting an audio part at upload
     only delays the response; a video part still has its audio extracted."""
     user = _user()
+    join_author_pool(user.id)  # clinic intake (SA-31): the single web upload needs an author pool
     c = _client(user)
 
     def _convert(filepath, **kwargs):

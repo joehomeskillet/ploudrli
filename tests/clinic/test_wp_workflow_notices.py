@@ -181,10 +181,13 @@ def test_retry_after_failed_store_delivers_only_missing_and_keeps_dismissal(case
     assert _rows()[0].dismissed_at is not None
 
 
-def test_disabled_clinic_mode_and_unknown_event(case, monkeypatch):
-    _, _, _, send = case
+@pytest.mark.parametrize("legacy_mode", [None, "0", "1"])
+def test_notices_ignore_legacy_flag_and_reject_unknown_event(case, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
+    _, ids, _, send = case
     with pytest.raises(workflow.WorkflowError, match="unknown_event"):
         send("nope")
-    monkeypatch.delenv("CLINIC_MODE")
-    with pytest.raises(workflow.WorkflowError, match="clinic_disabled"):
-        send("acceptance_requested")
+    assert send("acceptance_requested").created == (ids["acceptor"],)

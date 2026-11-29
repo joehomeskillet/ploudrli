@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import User, Recording
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -46,6 +47,7 @@ def test_recorder_filename_meeting_date(filename, expected):
                     parse_filename_dates=True, filename_date_pattern="auto")
         db.session.add(user)
         db.session.commit()
+        join_author_pool(user.id)  # clinic intake (SA-31): web uploads need an author pool
         client = app.test_client()
         with client.session_transaction() as sess:
             sess["_user_id"] = str(user.id)
@@ -61,5 +63,6 @@ def test_recorder_filename_meeting_date(filename, expected):
             resp = client.post("/upload", data=data, content_type="multipart/form-data")
         assert resp.status_code in (200, 202), resp.get_data(as_text=True)[:300]
 
-        rec = Recording.query.filter_by(user_id=user.id).one()
+        rec = Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).one()
         assert rec.meeting_date == expected
+        drop_clinic_intake([user.id])

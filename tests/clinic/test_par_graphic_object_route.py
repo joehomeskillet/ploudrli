@@ -108,6 +108,26 @@ def test_invalid_graphic_uploads_leave_no_objects(web, scopes, world, tmp_path, 
     assert not list(tmp_path.rglob("*"))
 
 
+@pytest.mark.parametrize("mode", [None, "0", "1"], ids=["unset", "zero", "one"])
+def test_graphic_route_ignores_the_retired_switch(web, scopes, world, monkeypatch, mode) -> None:
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
+    url = _collection(scopes[0])
+    owner = web.test_client()
+    token = owner.get(f"/test/csrf/{world['user_a']}").json["token"]
+    assert owner.post(url, data=png(), content_type="image/png").status_code == 403
+    created = owner.post(url, data=png(), content_type="image/png", headers={"X-CSRFToken": token})
+    assert created.status_code == 201
+    location = urlsplit(created.headers["Location"]).path
+    assert owner.get(location).data == png()
+    other = web.test_client()
+    other.get(f"/test/csrf/{world['user_b']}")
+    assert other.get(location).status_code == 404
+    assert web.test_client().get(location).status_code == 401
+
+
 def test_graphic_requires_browser_session_and_csrf_for_writes(web, scopes, world) -> None:
     url = _collection(scopes[0])
     owner = web.test_client()

@@ -2,12 +2,11 @@
 
 from dataclasses import asdict
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request, session, url_for
+from flask import Blueprint, Response, current_app, jsonify, request, session, url_for
 from flask_login import current_user
 from flask_wtf.csrf import validate_csrf
 from wtforms.validators import ValidationError
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.rich_text_doc import RichTextError
 from src.clinic.richtext_graphics import MAX_BYTES, GraphicStore
 
@@ -20,8 +19,6 @@ def create_blueprint(store: GraphicStore) -> Blueprint:
 
     @blueprint.before_request
     def authenticate():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             return jsonify(code='unauthorized'), 401

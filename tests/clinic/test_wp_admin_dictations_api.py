@@ -249,13 +249,24 @@ def test_no_content_when_audit_write_fails(monkeypatch):
     assert response.status_code == 503 and SECRET not in response.get_data(as_text=True)
 
 
-def test_routes_are_absent_when_clinic_mode_is_off(monkeypatch):
+def test_mounted_content_routes_remain_guarded_and_audited_without_legacy_flag(monkeypatch, tmp_path):
+    audio = tmp_path / 'synthetic.wav'
+    audio.write_bytes(b'RIFF0000WAVEfmt synthetic')
     with app.app_context():
         admin, author = _user('admin', is_admin=True), _user('author')
-        rec_id = _recording(author)
+        foreign_user = _user('foreign')
+        rec_id = _recording(author, audio_path=str(audio))
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     client = login(admin)
-    for url in (LIST, f'{LIST}/{rec_id}/audio', f'{LIST}/{rec_id}/transcript'):
-        assert client.get(url).status_code == 404, url
+    assert client.get(LIST).status_code == 404  # The separate listing is still gated in src/api/admin.py.
+    media = client.get(f'{LIST}/{rec_id}/audio')
+    assert media.status_code == 200 and media.data.startswith(b'RIFF0000')
+    transcript = client.get(f'{LIST}/{rec_id}/transcript')
+    assert transcript.status_code == 200 and transcript.json['transcription'] == SECRET
+    foreign = login(foreign_user)
+    for part in ('audio', 'transcript'):
+        response = foreign.get(f'{LIST}/{rec_id}/{part}')
+        assert response.status_code == 403
     with app.app_context():
-        assert _audit_count(admin, rec_id) == 0
+        assert _audit_count(admin, rec_id) == 2
+        assert _audit_count(foreign_user, rec_id) == 0

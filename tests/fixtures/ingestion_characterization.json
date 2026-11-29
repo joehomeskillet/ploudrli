@@ -2098,11 +2098,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -2111,7 +2112,7 @@
    }
   ],
   "on_conflict_saw_recordings": [
-   1
+   2
   ],
   "recordings": [
    {
@@ -2142,6 +2143,28 @@
     "tags": [],
     "title": "Recording - first.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -2154,6 +2177,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -2171,6 +2195,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -2187,6 +2212,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -2225,11 +2251,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -2238,7 +2265,7 @@
    }
   ],
   "on_conflict_saw_recordings": [
-   1
+   2
   ],
   "recordings": [
    {
@@ -2269,6 +2296,28 @@
     "tags": [],
     "title": "Recording - first.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -2281,6 +2330,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -2298,6 +2348,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -2314,6 +2365,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -2477,11 +2529,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -2509,15 +2562,16 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
-    "recording": "R2",
+    "recording": "R3",
     "status": "queued"
    },
    {
@@ -2541,15 +2595,16 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
-    "recording": "R3",
+    "recording": "R4",
     "status": "queued"
    }
   ],
@@ -2584,11 +2639,33 @@
     "title_source": null
    },
    {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
+   },
+   {
     "audio_duration_seconds": 2.0,
     "file_hash": "upload#1",
     "file_size_present": true,
     "folder": null,
-    "id": "R2",
+    "id": "R3",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -2617,7 +2694,7 @@
     "file_hash": "upload#1",
     "file_size_present": true,
     "folder": null,
-    "id": "R3",
+    "id": "R4",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -2652,6 +2729,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -2670,6 +2748,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -2686,6 +2765,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 200
@@ -2746,6 +2826,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": {
       "copies": [
        {
@@ -2756,7 +2837,7 @@
        },
        {
         "created_at": "<now>",
-        "id": "R2",
+        "id": "R3",
         "is_self": true,
         "title": "Recording - a.wav"
        }
@@ -2766,7 +2847,7 @@
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R2",
+     "id": "R3",
      "idempotent_replay": false,
      "is_archived": false,
      "is_highlighted": false,
@@ -2780,6 +2861,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -2796,6 +2878,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 200
@@ -2809,6 +2892,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": {
       "copies": [
        {
@@ -2819,13 +2903,13 @@
        },
        {
         "created_at": "<now>",
-        "id": "R2",
+        "id": "R3",
         "is_self": false,
         "title": "Recording - a.wav"
        },
        {
         "created_at": "<now>",
-        "id": "R3",
+        "id": "R4",
         "is_self": true,
         "title": "Recording - b.wav"
        }
@@ -2835,7 +2919,7 @@
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R3",
+     "id": "R4",
      "idempotent_replay": false,
      "is_archived": false,
      "is_highlighted": false,
@@ -2849,6 +2933,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -2865,6 +2950,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 200
@@ -2925,11 +3011,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -2957,15 +3044,16 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
-    "recording": "R2",
+    "recording": "R3",
     "status": "queued"
    }
   ],
@@ -3000,11 +3088,33 @@
     "title_source": null
    },
    {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
+   },
+   {
     "audio_duration_seconds": 90.0,
     "file_hash": "upload#2",
     "file_size_present": true,
     "folder": null,
-    "id": "R2",
+    "id": "R3",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -3027,6 +3137,28 @@
     "tags": [],
     "title": "Recording - long.mkv",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R4",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -3039,6 +3171,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -3056,6 +3189,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3072,6 +3206,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3085,11 +3220,12 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R2",
+     "id": "R3",
      "is_archived": false,
      "is_highlighted": false,
      "is_inbox": true,
@@ -3102,6 +3238,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3118,6 +3255,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3151,11 +3289,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -3186,16 +3325,17 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
     },
-    "recording": "R2",
+    "recording": "R3",
     "status": "queued"
    }
   ],
@@ -3230,11 +3370,33 @@
     "title_source": null
    },
    {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
+   },
+   {
     "audio_duration_seconds": 2.0,
     "file_hash": "upload#1",
     "file_size_present": true,
     "folder": null,
-    "id": "R2",
+    "id": "R3",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -3269,6 +3431,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -3286,6 +3449,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3302,6 +3466,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3315,6 +3480,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": {
       "copies": [
        {
@@ -3325,7 +3491,7 @@
        },
        {
         "created_at": "<now>",
-        "id": "R2",
+        "id": "R3",
         "is_self": true,
         "title": "Recording - memo-again.wav"
        }
@@ -3340,7 +3506,7 @@
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R2",
+     "id": "R3",
      "is_archived": false,
      "is_highlighted": false,
      "is_inbox": true,
@@ -3353,6 +3519,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3369,6 +3536,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3400,11 +3568,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -3432,15 +3601,16 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
-    "recording": "R2",
+    "recording": "R3",
     "status": "queued"
    }
   ],
@@ -3475,11 +3645,33 @@
     "title_source": null
    },
    {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
+   },
+   {
     "audio_duration_seconds": 2.0,
     "file_hash": "upload#1",
     "file_size_present": true,
     "folder": null,
-    "id": "R2",
+    "id": "R3",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -3514,6 +3706,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -3531,6 +3724,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3547,6 +3741,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3560,6 +3755,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": {
       "copies": [
        {
@@ -3570,7 +3766,7 @@
        },
        {
         "created_at": "<now>",
-        "id": "R2",
+        "id": "R3",
         "is_self": true,
         "title": "Recording - memo-again.wav"
        }
@@ -3585,7 +3781,7 @@
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R2",
+     "id": "R3",
      "is_archived": false,
      "is_highlighted": false,
      "is_inbox": true,
@@ -3598,6 +3794,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3614,6 +3811,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3647,11 +3845,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "fr",
-      "max_speakers": 3,
-      "min_speakers": 2,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": "T:second",
       "transcription_model": null
      }
@@ -3694,6 +3893,28 @@
     ],
     "title": "Weekly sync",
     "title_source": "user"
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -3706,6 +3927,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": {
@@ -3749,6 +3971,7 @@
      "prompt_variables": {
       "client": "Acme"
      },
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3818,6 +4041,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3849,11 +4073,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -3890,6 +4115,28 @@
     "tags": [],
     "title": "Recording - memo.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -3902,6 +4149,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -3919,6 +4167,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -3935,6 +4184,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -3966,11 +4216,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -4007,6 +4258,28 @@
     "tags": [],
     "title": "Recording - recording-2024-03-15T09-30-00.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4019,6 +4292,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -4036,6 +4310,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4052,6 +4327,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4083,11 +4359,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -4124,6 +4401,28 @@
     "tags": [],
     "title": "Recording - recording-2024-03-15T09-30-00.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4136,6 +4435,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -4153,6 +4453,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4169,6 +4470,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4200,11 +4502,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "fr",
-     "max_speakers": 3,
-     "min_speakers": 2,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": "T:second",
      "transcription_model": null
     },
@@ -4246,6 +4549,28 @@
     ],
     "title": "Weekly sync",
     "title_source": "user"
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4258,6 +4583,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": {
@@ -4301,6 +4627,7 @@
      "prompt_variables": {
       "client": "Acme"
      },
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4370,6 +4697,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4401,11 +4729,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": "T:mine",
      "transcription_model": null
     },
@@ -4433,15 +4762,16 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
-    "recording": "R2",
+    "recording": "R3",
     "status": "queued"
    }
   ],
@@ -4478,11 +4808,33 @@
     "title_source": null
    },
    {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
+   },
+   {
     "audio_duration_seconds": 2.0,
     "file_hash": "upload#2",
     "file_size_present": true,
     "folder": null,
-    "id": "R2",
+    "id": "R3",
     "idempotency_key": null,
     "is_inbox": true,
     "keep_audio_only": true,
@@ -4505,6 +4857,28 @@
     "tags": [],
     "title": "Recording - foreign.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R4",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4517,6 +4891,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -4534,6 +4909,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4577,6 +4953,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4590,11 +4967,12 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
      "folder_id": null,
-     "id": "R2",
+     "id": "R3",
      "is_archived": false,
      "is_highlighted": false,
      "is_inbox": true,
@@ -4607,6 +4985,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4623,6 +5002,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4654,11 +5034,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": "T:german",
      "transcription_model": null
     },
@@ -4697,6 +5078,28 @@
     ],
     "title": "Recording - call.mp3",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4709,6 +5112,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": {
@@ -4750,6 +5154,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4793,6 +5198,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -4824,11 +5230,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -4865,6 +5272,28 @@
     "tags": [],
     "title": "Recording - memo.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -4877,6 +5306,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -4894,6 +5324,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -4910,6 +5341,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -5503,11 +5935,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -5544,6 +5977,28 @@
     "tags": [],
     "title": "Recording - big.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -5556,6 +6011,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -5573,6 +6029,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -5589,6 +6046,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -5638,11 +6096,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -5679,6 +6138,28 @@
     "tags": [],
     "title": "Recording - big.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -5691,6 +6172,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -5708,6 +6190,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -5724,6 +6207,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -5755,11 +6239,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -5796,6 +6281,28 @@
     "tags": [],
     "title": "Recording - big.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -5808,6 +6315,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -5825,6 +6333,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -5841,6 +6350,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -6142,11 +6652,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -6183,6 +6694,28 @@
     "tags": [],
     "title": "Recording - long.mkv",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -6195,6 +6728,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -6212,6 +6746,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -6228,6 +6763,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -6296,11 +6832,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -6337,6 +6874,28 @@
     "tags": [],
     "title": "Recording - big.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -6349,6 +6908,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -6366,6 +6926,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -6382,6 +6943,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -6415,11 +6977,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -6457,6 +7020,28 @@
     "tags": [],
     "title": "Recording - big.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -6469,6 +7054,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -6486,6 +7072,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -6502,6 +7089,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -6602,11 +7190,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": "T:sliced",
      "transcription_model": null
     },
@@ -6645,6 +7234,28 @@
     ],
     "title": "Sliced talk",
     "title_source": "user"
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -6657,6 +7268,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -6674,6 +7286,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -6717,6 +7330,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -6828,11 +7442,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": "T:sliced",
      "transcription_model": null
     },
@@ -6871,6 +7486,28 @@
     ],
     "title": "Sliced talk",
     "title_source": "user"
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -6883,6 +7520,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -6900,6 +7538,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -6943,6 +7582,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7116,11 +7756,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -7158,6 +7799,28 @@
     "tags": [],
     "title": "Recording - memo.mp3",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7170,6 +7833,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7187,6 +7851,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7203,6 +7868,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7236,11 +7902,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -7278,6 +7945,28 @@
     "tags": [],
     "title": "Recording - really-mp3.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7290,6 +7979,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7307,6 +7997,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7323,6 +8014,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7354,11 +8046,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -7395,6 +8088,28 @@
     "tags": [],
     "title": "Recording - clip.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7407,6 +8122,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7424,6 +8140,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7440,6 +8157,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7518,11 +8236,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -7560,6 +8279,28 @@
     "tags": [],
     "title": "Recording - voice memo.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7572,6 +8313,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7589,6 +8331,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7605,6 +8348,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7638,11 +8382,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -7680,6 +8425,28 @@
     "tags": [],
     "title": "Recording - really-wav.mp3",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7692,6 +8459,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7709,6 +8477,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7725,6 +8494,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7758,11 +8528,12 @@
        "prompts_enabled": false,
        "status": "profile_missing"
       },
+      "diarize": false,
       "hotwords": null,
       "initial_prompt": null,
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
+      "max_speakers": 1,
+      "min_speakers": 1,
       "tag_id": null,
       "transcription_model": null
      }
@@ -7800,6 +8571,28 @@
     "tags": [],
     "title": "Recording - browser.webm",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7812,6 +8605,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7829,6 +8623,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7845,6 +8640,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -7891,11 +8687,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -7932,6 +8729,28 @@
     "tags": [],
     "title": "Recording - memo.mp3",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -7944,6 +8763,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -7961,6 +8781,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -7977,6 +8798,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -8008,11 +8830,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -8049,6 +8872,28 @@
     "tags": [],
     "title": "Recording - really-mp3.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -8061,6 +8906,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -8078,6 +8924,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -8094,6 +8941,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -8125,11 +8973,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -8166,6 +9015,28 @@
     "tags": [],
     "title": "Recording - clip.mp4",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -8178,6 +9049,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -8195,6 +9067,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -8211,6 +9084,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -8287,11 +9161,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -8328,6 +9203,28 @@
     "tags": [],
     "title": "Recording - voice memo.wav",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -8340,6 +9237,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -8357,6 +9255,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -8373,6 +9272,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -8404,11 +9304,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -8445,6 +9346,28 @@
     "tags": [],
     "title": "Recording - really-wav.mp3",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -8457,6 +9380,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -8474,6 +9398,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -8490,6 +9415,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202
@@ -8521,11 +9447,12 @@
       "prompts_enabled": false,
       "status": "profile_missing"
      },
+     "diarize": false,
      "hotwords": null,
      "initial_prompt": null,
      "language": "de",
-     "max_speakers": null,
-     "min_speakers": null,
+     "max_speakers": 1,
+     "min_speakers": 1,
      "tag_id": null,
      "transcription_model": null
     },
@@ -8562,6 +9489,28 @@
     "tags": [],
     "title": "Recording - browser.webm",
     "title_source": null
+   },
+   {
+    "audio_duration_seconds": null,
+    "file_hash": null,
+    "file_size_present": true,
+    "folder": null,
+    "id": "R2",
+    "idempotency_key": null,
+    "is_inbox": false,
+    "keep_audio_only": false,
+    "meeting_date": null,
+    "mime_type": null,
+    "notes": null,
+    "original_filename": null,
+    "participants": null,
+    "processing_source": "upload",
+    "prompt_variables": null,
+    "status": "PENDING",
+    "stored": null,
+    "tags": [],
+    "title": null,
+    "title_source": null
    }
   ],
   "responses": [
@@ -8574,6 +9523,7 @@
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
+     "dictation_id": "<dictation-id>",
      "duplicate_info": null,
      "file_size": "<size>",
      "folder": null,
@@ -8591,6 +9541,7 @@
      "participants": null,
      "processing_time_seconds": null,
      "prompt_variables": {},
+     "recording_type": "bericht",
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
      "status": "PENDING",
@@ -8607,6 +9558,7 @@
      "transcription_translation_language": null,
      "translation_duration_seconds": null,
      "updated_at": "<now>",
+     "use_speech_recognition": true,
      "user_id": "<owner>"
     },
     "status": 202

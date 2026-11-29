@@ -7,13 +7,13 @@ from datetime import timedelta
 from uuid import uuid4
 
 from src.app import app, db
-from src.clinic import agent_channel, import_source_config, policy
+from src.clinic import agent_channel, import_centre, import_source_config, policy
 from src.clinic.config import clinic_mode_enabled, dev_defaults
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicOriginal
 from src.clinic.parity_receipts import ClinicParityReceipt
 
-from test_import_centre import NOW, _data, _env as _env, _finalize, _intent, _upload, env as env
+from test_import_centre import NOW, _data, _env as _env, _intent, _upload, env as env
 from test_wp_v8_import_routes import _client
 
 
@@ -107,7 +107,10 @@ def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch
     assert denied.json["status"] == "DENIED"
     assert denied.json["code"] == "STORED_RECEIPT_REQUIRED"
 
-    stored = _finalize(env, ingest_id, finalize_body)
+    # The shared _finalize binds USB-1 to env's author (SA-31); this source is approved for admin.
+    stored = import_centre.finalize_delivery(
+        env["principal"], env["policy"], ingest_id=ingest_id, body=finalize_body,
+        ingest_service=env["service"], now=NOW, device_map={"USB-1": admin.id})
     assert stored["state"] == "STORED" and stored["dictation_id"]
     original = db.session.get(ClinicOriginal, stored["original_id"])
     ingest.dictation_id = None

@@ -67,6 +67,7 @@ class _Recording:
 def db_session(tmp_path):
     engine = create_engine("sqlite:///" + (tmp_path / "archive-policy.sqlite").as_posix())
     wf.create_tables(bind=engine)
+    ClinicDictation.__table__.create(bind=engine)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     try:
         yield session
@@ -125,6 +126,8 @@ def _apply(book, session, row, **extra):
 def test_archive_keeps_links_and_leaves_the_open_case(db_session):
     done = _finished(db_session)
     other = wf.start(db_session, "create", author_user_id=1, pool_id="pool-a")
+    db_session.add_all([ClinicDictation(id=done.id, recording_id=1, author_user_id=1),
+                        ClinicDictation(id=other.id, recording_id=2, author_user_id=1)])
     book = _book_for(done)
     before = book.dry_run(done.id, NOW)
     assert before.eligible is True and before.would_delete is False
@@ -200,16 +203,16 @@ def test_delete_under_clinic_mode_archives_without_deletion(db_session, monkeypa
     assert result.dry_run.would_delete is False
     assert result.retention_changed is False
     monkeypatch.delenv("CLINIC_MODE", raising=False)
-    assert trigger_for(DELETE) == "report_delete"
+    assert trigger_for(DELETE) == "report_archive"
 
 
-def test_delete_without_clinic_mode_stays_a_different_state(db_session, monkeypatch):
+def test_delete_without_legacy_flag_also_archives(db_session, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     row = _finished(db_session)
     book = _book_for(row)
     result = _apply(book, db_session, row, action=DELETE, subject=_subject(1, {DELETE}), request_id="del-off")
-    assert result.status == wf.TO_DELETE
-    assert result.trigger == "report_delete"
+    assert result.status == wf.TO_ARCHIVE
+    assert result.trigger == "report_archive"
     assert result.links == LINKS
     assert result.dry_run.would_delete is False
 

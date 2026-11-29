@@ -87,7 +87,7 @@ const LiveTransferPanel = {
     <p v-if="!clipboard && !hasFile" role="status">
       {{ formats[0]?.reason || 'Es steht keine freigegebene Fassung zur Ausgabe bereit.' }}
     </p>
-    <p v-else>In einer anderen Anwendung müssen Sie den Text selbst einfügen oder die Datei selbst öffnen. Ob das gelingt, kann Speakr nicht feststellen.</p>
+    <p v-else>In einer anderen Anwendung müssen Sie den Text selbst einfügen oder die Datei selbst öffnen. Ob das gelingt, kann Ploudrli nicht feststellen.</p>
     <div v-if="clipboard" class="actions" style="margin-block:12px; gap:8px 16px">
         <label for="live-copy-format" style="display:grid; gap:4px; min-width:0">
           Kopierformat
@@ -127,7 +127,7 @@ const LiveTransferPanel = {
         @click="output.exportTo(selected)">Datei vorbereiten</button>
     </div>
     <p role="status">{{ output.results.value[selected]?.label }}</p>
-    <p v-if="output.downloadUrl(selected)">Ob die Datei gespeichert wurde, kann Speakr nicht feststellen.</p>
+    <p v-if="output.downloadUrl(selected)">Ob die Datei gespeichert wurde, kann Ploudrli nicht feststellen.</p>
   </template>
 </section>`,
 };

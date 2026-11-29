@@ -21,7 +21,6 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from wtforms.validators import ValidationError as CSRFValidationError
 
 from src.clinic import policy
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.list_layout import LayoutError, validate_layout
 from src.clinic.parity_dispatch import CommandProblem, RunOnce
 from src.clinic.presets import ClinicMetadataField, ValidationError, extract_xml_metadata
@@ -57,7 +56,7 @@ def project_metadata_columns(
 
     Rejects XXE, invalid field identifiers, and fields revealing inaccessible clinical context.
     """
-    if not clinic_mode_enabled() or not policy.decide(subject, "view", recording).allowed:
+    if not policy.decide(subject, "view", recording).allowed:
         raise WorklistLayoutError("unauthorized")
     if len(names) > 30 or any(
         not isinstance(name, str)
@@ -150,8 +149,6 @@ def create_columns_blueprint(
 
     @bp.route(PREFIX, methods=["GET", "PUT"])
     def own_layout():
-        if not clinic_mode_enabled():
-            return problem(404, "NOT_FOUND", "Nicht gefunden")
         if not (
             current_user.is_authenticated
             and current_user.is_active

@@ -22,7 +22,6 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from wtforms.validators import ValidationError as CsrfValidationError
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.presets import ClinicMetadataField, ValidationError, extract_xml_metadata
 from src.clinic.routes_columns import DISPLAY_TYPES
 
@@ -189,8 +188,6 @@ def create_metadata_fields_blueprint(
 
     @bp.get(PREFIX, endpoint="list_fields")
     def list_fields():
-        if not clinic_mode_enabled():
-            return problem(404, "NOT_FOUND")
         if not authenticated():
             return problem(401, "UNAUTHORIZED")
         db_session = session_factory()
@@ -205,8 +202,6 @@ def create_metadata_fields_blueprint(
 
     @bp.put(PREFIX + "/<name>", endpoint="save_field")
     def save_field(name: str):
-        if not clinic_mode_enabled():
-            return problem(404, "NOT_FOUND")
         if not authenticated():
             return problem(401, "UNAUTHORIZED")
         try:

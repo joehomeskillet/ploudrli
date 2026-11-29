@@ -36,6 +36,7 @@ from src.api.recording_sessions import (
     cleanup_expired_sessions,
 )
 
+from tests.clinic.clinic_support import not_dictation_anchor
 from tests.test_cov_recordings_write import _cleanup, _mk_user, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -179,8 +180,9 @@ def test_finalize_upload_carries_the_upload_form_through_ingestion():
         assert response.status_code == 202, response.data
         params = enqueue.call_args.kwargs["params"]
         assert params["language"] == "fr"
-        assert params["min_speakers"] == 2
-        assert params["max_speakers"] == 4
+        # Clinic intake: the recording type (default Bericht, one speaker) sets the speaker range.
+        assert params["min_speakers"] == 1
+        assert params["max_speakers"] == 1
 
         _cleanup(db.session.get(Recording, response.get_json()["id"]), user)
     shutil.rmtree(upload_folder, ignore_errors=True)
@@ -213,7 +215,7 @@ def test_finalize_upload_rejects_slices_that_do_not_weigh_the_declared_size():
             )
             assert response.status_code == 409, (label, response.data)
             assert response.get_json()["expected_bytes"] == SLICE_BYTES * 2
-            assert Recording.query.filter_by(user_id=user.id).count() == 0
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
             _cleanup(user)
     shutil.rmtree(upload_folder, ignore_errors=True)
 
@@ -331,7 +333,7 @@ def test_cleanup_expires_an_abandoned_sliced_upload_instead_of_assembling_it():
         assert db.session.get(RecordingSession, session_id).status == "expired"
         assert db.session.get(RecordingSession, session_id).upload_filename is None
         assert not os.path.isdir(os.path.join(upload_folder, "_sessions", session_id))
-        assert Recording.query.filter_by(user_id=user.id).count() == 0
+        assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
 
         _cleanup(user)
     shutil.rmtree(upload_folder, ignore_errors=True)
@@ -362,7 +364,7 @@ def test_a_replayed_finalize_upload_returns_the_first_call_s_recording():
         assert second.status_code == 202, second.data
         assert second.get_json()["id"] == first.get_json()["id"]
         assert second.get_json()["idempotent_replay"] is True
-        assert Recording.query.filter_by(user_id=user.id).count() == 1
+        assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 1
 
         _cleanup(db.session.get(Recording, first.get_json()["id"]), user)
     shutil.rmtree(upload_folder, ignore_errors=True)

@@ -9,7 +9,7 @@ Covers:
   - GET: positive own layout, unauthenticated 401, private Cache-Control.
   - PUT: positive commit, CSRF guard, If-Match precondition (428 missing, 412 stale),
          idempotency replay and conflict (409), schema validation (400),
-         dependency failure (503), CLINIC_MODE gating (404).
+         dependency failure (503), standalone access policy.
 """
 
 from __future__ import annotations
@@ -467,10 +467,16 @@ def test_project_metadata_columns_empty_names_returns_empty(clinic_env, fields):
     ) == []
 
 
-def test_project_metadata_columns_disabled_in_non_clinic_mode(fields, monkeypatch):
+def test_project_metadata_columns_enforces_access_without_mode_flag(fields, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     subject = policy.Subject(user_id=7)
     rec = policy.RecordingFacts(recording_id=1, owner_id=7)
+    columns = project_metadata_columns(
+        subject, rec, fields, ["station"],
+        can_read_field=lambda s, r, f: True,
+        load_xml=lambda: "<DictationMeta><Station>Lab-A</Station></DictationMeta>",
+    )
+    assert [(column["key"], column["value"]) for column in columns] == [("station", "Lab-A")]
 
     with pytest.raises(WorklistLayoutError) as exc:
         project_metadata_columns(
@@ -478,7 +484,7 @@ def test_project_metadata_columns_disabled_in_non_clinic_mode(fields, monkeypatc
             rec,
             fields,
             ["station"],
-            can_read_field=lambda s, r, f: True,
+            can_read_field=lambda s, r, f: False,
             load_xml=lambda: None,
         )
     assert exc.value.code == "unauthorized"
@@ -727,11 +733,13 @@ def test_http_put_layout_dependency_unavailable_503(http_app):
     assert resp.get_json()["code"] == "DEPENDENCY_UNAVAILABLE"
 
 
-def test_http_routes_disabled_when_clinic_mode_off(http_app, monkeypatch):
+def test_http_own_layout_requires_login_without_mode_flag(http_app, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     _, client, _, _ = http_app
+    assert client.get(PREFIX).status_code == 401
+    assert client.get("/test-login/7").status_code == 200
     resp = client.get(PREFIX)
-    assert resp.status_code == 404
+    assert resp.status_code == 200 and resp.json["version"] == 0
 
 
 @pytest.fixture
