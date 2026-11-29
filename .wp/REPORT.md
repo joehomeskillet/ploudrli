@@ -1485,3 +1485,550 @@ Make sure to use the production build (*.prod.js) when deploying for production.
 Die drei PostgreSQL-spezifischen Pytests wurden mangels `TEST_DATABASE_URI` für PostgreSQL übersprungen. `tests/test_stitch_conversion.py` war kein angefordertes Gate. Die vollständigen Python- und npm-Gates, CSS-Build, Paketvalidator, Lint, Typprüfung, OCR, Browser und Staging lagen ausserhalb der beauftragten Prüfungen.
 
 WP-REPORT: DONE — Alle beauftragten Prüfungen bestanden.
+
+---
+
+# GR-HD · Header und Grundgerüst
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/gr-hd`
+
+Branch `clinic/fx-green-header`
+
+Basis `clinic/int-dev-green` bei `c047afba5fa6ee6d7b9df542aab55be2ea8c5702`
+
+## Ursachen und Änderungen
+
+| Fehlgeschlagener Test | Ursache und auslösender Commit | Änderung |
+| --- | --- | --- |
+| `test_the_header_controls_are_styled_on_every_page_header[default]` | HD-01 (`9a674ef521a8b492cff74286a22f1f9148af0491`) schliesst in `styles.css` den neuen weissen Klinikheader per `#global-header:where(:not(.clinic-header))` von Legacy-Regeln aus. Der Test erkannte nur die alte Selektorliste und meldete fälschlich einen Selektor für die Aufnahmenseite allein. | Default erwartet die vollständige Legacy-Selektorliste inklusive Ausschluss. Regeln nur für die Aufnahmenseite schlagen weiterhin fehl. Der weisse Klinikheader nutzt `clinic-v8.css`. |
+| `test_the_header_controls_are_styled_on_every_page_header[cards]` | Derselbe HD-01-Commit begrenzt die Header-Regeln in `themes/cards.css` auf die Legacy-Header. Der Vergleich mit der alten Selektorliste löste denselben Fehlalarm aus. | Cards erwartet denselben vollständigen Legacy-Geltungsbereich. Die vier übrigen Theme-Parameter behalten ihre bisherige Erwartung. |
+| `test_clinic_pages_link_the_stylesheet_and_set_the_root_class` | Derselbe HD-01-Commit ersetzt die eingebettete Topbar durch `components/clinic-header.html`. Der Header trägt zusätzlich `clinic-header` und hat den Test-ID-Wert `clinic-header`. Der Test verlangte das alte, exakt abgeschlossene Klassenattribut. | Die geänderte Assertion erkennt das Markup des gemeinsamen Headers. Die Prüfungen für Primärnavigation, genau eine CSS-Einbindung und den Klinik-Root in Index und Admin bleiben bestehen. |
+
+Alle drei Fehler betreffen Erwartungen an den durch HD-01 beschlossenen Header. Die Änderungen liegen in den beiden beauftragten Testdateien.
+
+## Prüfungen
+
+Der erste Lauf startete vor dem CSS-Build. Die Wiederholung nach dem Build bestätigte dieselben drei Fehler vor der Änderung.
+
+<details>
+<summary>Erste Reproduktion vor dem CSS-Build</summary>
+
+`rtk venv/bin/python -m pytest tests/test_ui_themes_shipped.py tests/clinic/test_wp_v8_proto_foundation.py -q -p no:cacheprovider -n 4 --dist loadfile --timeout=180`, Exit `1`.
+
+~~~text
+bringing up nodes...
+bringing up nodes...
+
+...........F....F......F...                                              [100%]
+ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)
+ℹ️  Auto-deletion: Disabled (set ENABLE_AUTO_DELETION=true to enable)
+ℹ️  User deletion: Enabled (all users can delete their recordings)
+ℹ️  Video retention: Disabled (video uploads extract audio only)
+2026-11-29 14:04:57,572 - src.utils.proxy - WARNING - X-Forwarded-For/-Proto/-Host are trusted from any client (TRUSTED_PROXY_HOPS=1, TRUSTED_PROXIES unset). Behind a reverse proxy, set TRUSTED_PROXIES to its address or network; with no proxy in front of Speakr, set TRUSTED_PROXY_HOPS=0.
+2026-11-29 14:04:57,573 - src.app - INFO - Session cookies are NOT marked Secure. Set SESSION_COOKIE_SECURE=true for production HTTPS deployments.
+2026-11-29 14:04:57,607 - src.services.llm - INFO - LLM client configured: read_timeout=600s, connect_timeout=30.0s, write_timeout=30.0s, max_retries=2
+2026-11-29 14:04:58,128 - src.services.job_queue - INFO - FairJobQueue initialized: 0 transcription workers, 0 summary workers
+2026-11-29 14:04:58,562 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:04:58,562 - src.app - INFO - Removed world read access from /tmp/speakr_pytest_7rjt2w91/test.db
+2026-11-29 14:04:58,823 - src.app - INFO - Applied one-shot migration '0002_backfill_recording_updated_at'
+2026-11-29 14:04:58,850 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:04:58,851 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+2026-11-29 14:04:58,855 - src.app - INFO - Created unique index ix_user_sso_subject on user.sso_subject
+2026-11-29 14:04:58,857 - src.app - INFO - Created index ix_recording_user_file_hash on recording (user_id, file_hash)
+2026-11-29 14:04:58,866 - src.app - INFO - Applied one-shot migration 'v8_146_notice_handoff'
+2026-11-29 14:04:58,867 - src.app - INFO - Initialized default transcript_length_limit setting
+2026-11-29 14:04:58,868 - src.app - INFO - Initialized default default_storage_quota_mb setting
+2026-11-29 14:04:58,869 - src.app - INFO - Initialized default max_file_size_mb setting
+2026-11-29 14:04:58,870 - src.app - INFO - Initialized default login_max_failed_attempts setting
+2026-11-29 14:04:58,871 - src.app - INFO - Initialized default login_lockout_minutes setting
+2026-11-29 14:04:58,872 - src.app - INFO - Initialized default max_audio_only_video_size_mb setting
+2026-11-29 14:04:58,873 - src.app - INFO - Initialized default asr_timeout_seconds setting
+2026-11-29 14:04:58,874 - src.app - INFO - Initialized admin_default_summary_prompt setting
+2026-11-29 14:04:58,875 - src.app - INFO - Initialized admin_default_title_prompt setting
+2026-11-29 14:04:58,876 - src.app - INFO - Initialized admin_default_contextual_speaker_prompt setting
+2026-11-29 14:04:58,877 - src.app - INFO - Initialized recording_disclaimer setting
+2026-11-29 14:04:58,878 - src.app - INFO - Initialized upload_disclaimer setting
+2026-11-29 14:04:58,879 - src.app - INFO - Initialized custom_banner setting
+2026-11-29 14:04:58,879 - src.app - INFO - Initialized disable_auto_summarization setting
+2026-11-29 14:04:58,880 - src.app - INFO - Initialized disable_auto_translation setting
+2026-11-29 14:04:58,881 - src.app - INFO - Initialized admin_default_hotwords setting
+2026-11-29 14:04:58,882 - src.app - INFO - Initialized admin_default_initial_prompt setting
+2026-11-29 14:04:58,883 - src.app - INFO - Initialized enable_folders setting
+2026-11-29 14:04:58,883 - src.app - INFO - Initialized default_timezone setting
+2026-11-29 14:04:58,884 - src.app - INFO - Initialized permission_create_groups setting
+2026-11-29 14:04:58,885 - src.app - INFO - Initialized audit_log_notice_dismissed setting
+2026-11-29 14:04:58,886 - src.app - INFO - Initialized users_can_delete setting
+2026-11-29 14:04:58,887 - src.app - INFO - Initialized enable_auto_deletion setting
+2026-11-29 14:04:58,888 - src.app - INFO - Initialized global_retention_days setting
+2026-11-29 14:04:58,888 - src.app - INFO - Initialized deletion_mode setting
+2026-11-29 14:04:58,889 - src.app - INFO - Initialized recording_tombstone_days setting
+2026-11-29 14:04:58,890 - src.app - INFO - Initialized webhook_delivery_retention_days setting
+2026-11-29 14:04:58,891 - src.app - INFO - Initialized webhook_omit_titles setting
+2026-11-29 14:04:58,893 - src.app - INFO - Initialized auto_export_delete_with_recording setting
+2026-11-29 14:04:58,894 - src.app - INFO - Initialized video_retention setting
+2026-11-29 14:04:58,894 - src.app - INFO - Initialized video_passthrough_asr setting
+2026-11-29 14:04:58,895 - src.app - INFO - Initialized asr_async_jobs setting
+2026-11-29 14:04:58,896 - src.app - INFO - Initialized help_center_url setting
+2026-11-29 14:04:58,897 - src.app - INFO - Initialized help_center_label setting
+2026-11-29 14:04:58,898 - src.app - INFO - Initialized default_ui_theme setting
+2026-11-29 14:04:58,898 - src.app - INFO - Initialized default_color_scheme setting
+2026-11-29 14:04:58,899 - src.app - INFO - Initialized default_audio_player_position setting
+2026-11-29 14:04:58,900 - src.app - INFO - Initialized max_concurrent_uploads setting
+2026-11-29 14:04:58,901 - src.app - INFO - Initialized session_idle_timeout_minutes setting
+2026-11-29 14:04:58,902 - src.app - INFO - Initialized api_query_tokens_enabled setting
+2026-11-29 14:04:58,902 - src.app - INFO - Initialized sso_api_tokens_enabled setting
+2026-11-29 14:04:58,903 - src.app - INFO - Initialized sso_api_allowed_clients setting
+2026-11-29 14:04:58,904 - src.app - INFO - Initialized sso_api_exchange_clients setting
+2026-11-29 14:04:58,905 - src.app - INFO - Initialized sso_api_scopes setting
+2026-11-29 14:04:58,906 - src.app - INFO - Initialized sso_api_client_scopes setting
+2026-11-29 14:04:58,906 - src.app - INFO - Initialized sso_api_client_names setting
+2026-11-29 14:04:58,907 - src.app - INFO - Initialized audit_log_enabled setting
+2026-11-29 14:04:58,908 - src.app - INFO - Initialized audit_log_retention_days setting
+2026-11-29 14:04:58,909 - src.app - INFO - Initialized audit_log_store_ip setting
+2026-11-29 14:04:58,910 - src.app - INFO - Initialized audit_log_record_views setting
+2026-11-29 14:04:58,921 - src.app - INFO - Applied one-shot migration '0001_normalize_transcription_language'
+2026-11-29 14:04:58,925 - src.app - INFO - Linked transcript speakers to saved speakers in 0 recording(s)
+2026-11-29 14:04:58,925 - src.app - INFO - Applied one-shot migration '0003_link_transcript_speakers'
+2026-11-29 14:04:58,926 - src.app - INFO - Applied one-shot migration '0004_remove_orphaned_speaker_rows'
+2026-11-29 14:04:58,926 - src.app - INFO - Applied one-shot migration '0005_clear_stale_session_links'
+2026-11-29 14:04:58,927 - src.app - INFO - Applied one-shot migration '0006_folder_group_name_index'
+2026-11-29 14:04:58,933 - src.app - INFO - Applied one-shot migration '0008_remove_generic_speaker_labels'
+2026-11-29 14:04:58,933 - src.app - INFO - Applied one-shot migration '0010_clear_ended_session_text'
+2026-11-29 14:04:58,939 - src.app - INFO - LLM client initialized:  / 
+2026-11-29 14:04:58,939 - src.app - INFO - === Speakr v0.11.1 Starting Up ===
+2026-11-29 14:04:58,946 - src.services.transcription.registry - INFO - Initialized transcription connector: openai_whisper
+2026-11-29 14:04:58,946 - src.services.transcription.registry - INFO - Capabilities: ['TIMESTAMPS', 'LANGUAGE_DETECTION', 'HOTWORDS', 'INITIAL_PROMPT', 'CHUNKING']
+2026-11-29 14:04:58,946 - src.app - INFO - Transcription connector initialized: openai_whisper
+2026-11-29 14:04:58,946 - src.app - INFO - Connector capabilities: ['TIMESTAMPS', 'LANGUAGE_DETECTION', 'HOTWORDS', 'INITIAL_PROMPT', 'CHUNKING']
+2026-11-29 14:04:58,946 - src.app - INFO - Speaker diarization: NOT AVAILABLE (connector does not support it)
+2026-11-29 14:04:59,006 - src.app - INFO - Set MAX_CONTENT_LENGTH to 1000MB (max_file_size_mb=250, max_audio_only_video_size_mb=1000)
+2026-11-29 14:04:59,006 - src.app - INFO - Singleton 'speakr.job_queue_owner': this process holds it
+2026-11-29 14:04:59,009 - src.services.job_queue - INFO - Started 0 transcription workers, 0 summary workers, 0 index workers and 0 convert workers
+2026-11-29 14:04:59,014 - src.app - INFO - Job queues started: transcription (0 workers, 0 queued), summary (0 workers, 0 queued), index (0 workers, 0 queued), convert (0 workers, 0 queued)
+2026-11-29 14:04:59,014 - src.app - INFO - Singleton 'speakr.auto_deletion_owner': this process holds it
+2026-11-29 14:04:59,014 - src.app - INFO - Archival scheduler started - will run daily at 2:00 AM
+2026-11-29 14:04:59,014 - src.app - INFO - Archival scheduler initialized - running daily at 2:00 AM
+2026-11-29 14:04:59,014 - src.app - INFO - Next archival scheduled for: 2026-11-30 02:00:00 (in 11.9 hours)
+2026-11-29 14:04:59,014 - src.app - INFO - Singleton 'speakr.session_cleanup_owner': this process holds it
+2026-11-29 14:04:59,015 - src.app - INFO - Recording-session cleanup scheduler started (interval=3600s)
+2026-11-29 14:04:59,015 - src.app - INFO - ✅ Recording-session cleanup scheduler initialized
+2026-11-29 14:04:59,015 - src.app - INFO - Singleton 'speakr.webhook_dispatcher_owner': this process holds it
+2026-11-29 14:04:59,016 - src.app - INFO - Webhook dispatcher started (interval=86400s)
+2026-11-29 14:04:59,017 - src.app - INFO - ✅ Webhook dispatcher thread initialized
+2026-11-29 14:04:59,017 - src.app - INFO - Singleton 'speakr.voice_embedding_check_owner': this process holds it
+2026-11-29 14:04:59,017 - src.app - INFO - Voice embedding check disabled (DISABLE_VOICE_EMBEDDING_CHECK=true)
+2026-11-29 14:04:59,017 - src.app - INFO - ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)
+
+=================================== FAILURES ===================================
+______ test_the_header_controls_are_styled_on_every_page_header[default] _______
+[gw3] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+theme_id = 'default'
+
+    @pytest.mark.parametrize("theme_id", SHIPPED)
+    def test_the_header_controls_are_styled_on_every_page_header(theme_id):
+        """A rule for the shared header controls (components/header-controls.html)
+        scoped to #app > header alone styles them on the recordings page only, and
+        Ask Ambrose and the account pages fall back to the unstyled buttons."""
+        name = "styles.css" if theme_id == "default" else f"themes/{theme_id}.css"
+        css = open(os.path.join(STATIC_DIR, "css", name), encoding="utf-8").read()
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        for selector in re.findall(r"([^{}]+)\{", css):
+            for part in _top_level_parts(selector):
+                part = part.strip()
+                if "header-action" not in part and "data-user-menu-toggle" not in part:
+                    continue
+                if "#app" not in part or EVERY_PAGE_HEADER in part:
+                    continue
+                # The recordings page's own controls: the detail view's header and
+                # the New button that classic moves into the rail.
+                if "app-header--detail" in part or "btn--primary.header-action" in part:
+                    continue
+>               raise AssertionError(f"{name}: header controls styled on the recordings page only: {part!r}")
+E               AssertionError: styles.css: header controls styled on the recordings page only: ':is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle]'
+
+tests/test_ui_themes_shipped.py:111: AssertionError
+_______ test_the_header_controls_are_styled_on_every_page_header[cards] ________
+[gw3] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+theme_id = 'cards'
+
+    @pytest.mark.parametrize("theme_id", SHIPPED)
+    def test_the_header_controls_are_styled_on_every_page_header(theme_id):
+        """A rule for the shared header controls (components/header-controls.html)
+        scoped to #app > header alone styles them on the recordings page only, and
+        Ask Ambrose and the account pages fall back to the unstyled buttons."""
+        name = "styles.css" if theme_id == "default" else f"themes/{theme_id}.css"
+        css = open(os.path.join(STATIC_DIR, "css", name), encoding="utf-8").read()
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        for selector in re.findall(r"([^{}]+)\{", css):
+            for part in _top_level_parts(selector):
+                part = part.strip()
+                if "header-action" not in part and "data-user-menu-toggle" not in part:
+                    continue
+                if "#app" not in part or EVERY_PAGE_HEADER in part:
+                    continue
+                # The recordings page's own controls: the detail view's header and
+                # the New button that classic moves into the rail.
+                if "app-header--detail" in part or "btn--primary.header-action" in part:
+                    continue
+>               raise AssertionError(f"{name}: header controls styled on the recordings page only: {part!r}")
+E               AssertionError: themes/cards.css: header controls styled on the recordings page only: 'html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input)'
+
+tests/test_ui_themes_shipped.py:111: AssertionError
+_________ test_clinic_pages_link_the_stylesheet_and_set_the_root_class _________
+[gw0] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-12293/popen-gw0/test_clinic_pages_link_the_sty0')
+
+    def test_clinic_pages_link_the_stylesheet_and_set_the_root_class(tmp_path):
+        index = _render(tmp_path, True)
+        assert index.count("css/clinic-v8.css") == 1  # the header controls do not link it a second time
+        assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
+>       assert 'class="topbar v8-chrome"' in index and 'data-testid="clinic-primary-nav"' in index
+E       assert ('class="topbar v8-chrome"' in '<!DOCTYPE html>\n<html lang="de" class="h-full">\n<head>\n    <meta charset="UTF-8">\n    <!-- interactive-widget=res...script type="module" src="/static/js/app.modular.js?v=v0.11.1-clinic-5f048d927cdfc8d30a4e"></script>\n</body>\n</html>')
+
+tests/clinic/test_wp_v8_proto_foundation.py:61: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+2026-11-29 14:05:02,037 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:05:02,107 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:05:02,107 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+------------------------------ Captured log setup ------------------------------
+INFO     src.app:init_db.py:279 SQLite WAL mode enabled for better concurrency
+INFO     src.app:init_db.py:805 Updated order values for 0 existing tag associations
+INFO     src.app:init_db.py:882 meeting_date already in DATETIME format, skipping migration
+=========================== short test summary info ============================
+FAILED tests/test_ui_themes_shipped.py::test_the_header_controls_are_styled_on_every_page_header[default]
+FAILED tests/test_ui_themes_shipped.py::test_the_header_controls_are_styled_on_every_page_header[cards]
+FAILED tests/clinic/test_wp_v8_proto_foundation.py::test_clinic_pages_link_the_stylesheet_and_set_the_root_class
+3 failed, 24 passed in 23.83s
+~~~
+
+</details>
+
+### CSS-Build
+
+`rtk scripts/build_css.sh`, Exit `0`.
+
+~~~text
+Downloading https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.19/tailwindcss-linux-x64
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+Rebuilding...
+
+Done in 4980ms.
+~~~
+
+<details>
+<summary>Reproduktion nach dem CSS-Build</summary>
+
+`rtk venv/bin/python -m pytest tests/test_ui_themes_shipped.py tests/clinic/test_wp_v8_proto_foundation.py -q -p no:cacheprovider -n 4 --dist loadfile --timeout=180`, Exit `1`.
+
+~~~text
+bringing up nodes...
+bringing up nodes...
+
+...........F....F......F...                                              [100%]ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)
+ℹ️  Auto-deletion: Disabled (set ENABLE_AUTO_DELETION=true to enable)
+ℹ️  User deletion: Enabled (all users can delete their recordings)
+ℹ️  Video retention: Disabled (video uploads extract audio only)
+2026-11-29 14:06:13,536 - src.utils.proxy - WARNING - X-Forwarded-For/-Proto/-Host are trusted from any client (TRUSTED_PROXY_HOPS=1, TRUSTED_PROXIES unset). Behind a reverse proxy, set TRUSTED_PROXIES to its address or network; with no proxy in front of Speakr, set TRUSTED_PROXY_HOPS=0.
+2026-11-29 14:06:13,537 - src.app - INFO - Session cookies are NOT marked Secure. Set SESSION_COOKIE_SECURE=true for production HTTPS deployments.
+2026-11-29 14:06:13,564 - src.services.llm - INFO - LLM client configured: read_timeout=600s, connect_timeout=30.0s, write_timeout=30.0s, max_retries=2
+2026-11-29 14:06:13,937 - src.services.job_queue - INFO - FairJobQueue initialized: 0 transcription workers, 0 summary workers
+2026-11-29 14:06:14,170 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:06:14,170 - src.app - INFO - Removed world read access from /tmp/speakr_pytest_rs164ykg/test.db
+2026-11-29 14:06:14,452 - src.app - INFO - Applied one-shot migration '0002_backfill_recording_updated_at'
+2026-11-29 14:06:14,476 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:06:14,476 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+2026-11-29 14:06:14,481 - src.app - INFO - Created unique index ix_user_sso_subject on user.sso_subject
+2026-11-29 14:06:14,483 - src.app - INFO - Created index ix_recording_user_file_hash on recording (user_id, file_hash)
+2026-11-29 14:06:14,493 - src.app - INFO - Applied one-shot migration 'v8_146_notice_handoff'
+2026-11-29 14:06:14,495 - src.app - INFO - Initialized default transcript_length_limit setting
+2026-11-29 14:06:14,496 - src.app - INFO - Initialized default default_storage_quota_mb setting
+2026-11-29 14:06:14,496 - src.app - INFO - Initialized default max_file_size_mb setting
+2026-11-29 14:06:14,497 - src.app - INFO - Initialized default login_max_failed_attempts setting
+2026-11-29 14:06:14,498 - src.app - INFO - Initialized default login_lockout_minutes setting
+2026-11-29 14:06:14,499 - src.app - INFO - Initialized default max_audio_only_video_size_mb setting
+2026-11-29 14:06:14,500 - src.app - INFO - Initialized default asr_timeout_seconds setting
+2026-11-29 14:06:14,501 - src.app - INFO - Initialized admin_default_summary_prompt setting
+2026-11-29 14:06:14,502 - src.app - INFO - Initialized admin_default_title_prompt setting
+2026-11-29 14:06:14,503 - src.app - INFO - Initialized admin_default_contextual_speaker_prompt setting
+2026-11-29 14:06:14,504 - src.app - INFO - Initialized recording_disclaimer setting
+2026-11-29 14:06:14,505 - src.app - INFO - Initialized upload_disclaimer setting
+2026-11-29 14:06:14,505 - src.app - INFO - Initialized custom_banner setting
+2026-11-29 14:06:14,506 - src.app - INFO - Initialized disable_auto_summarization setting
+2026-11-29 14:06:14,507 - src.app - INFO - Initialized disable_auto_translation setting
+2026-11-29 14:06:14,508 - src.app - INFO - Initialized admin_default_hotwords setting
+2026-11-29 14:06:14,509 - src.app - INFO - Initialized admin_default_initial_prompt setting
+2026-11-29 14:06:14,509 - src.app - INFO - Initialized enable_folders setting
+2026-11-29 14:06:14,510 - src.app - INFO - Initialized default_timezone setting
+2026-11-29 14:06:14,511 - src.app - INFO - Initialized permission_create_groups setting
+2026-11-29 14:06:14,512 - src.app - INFO - Initialized audit_log_notice_dismissed setting
+2026-11-29 14:06:14,513 - src.app - INFO - Initialized users_can_delete setting
+2026-11-29 14:06:14,514 - src.app - INFO - Initialized enable_auto_deletion setting
+2026-11-29 14:06:14,514 - src.app - INFO - Initialized global_retention_days setting
+2026-11-29 14:06:14,515 - src.app - INFO - Initialized deletion_mode setting
+2026-11-29 14:06:14,516 - src.app - INFO - Initialized recording_tombstone_days setting
+2026-11-29 14:06:14,517 - src.app - INFO - Initialized webhook_delivery_retention_days setting
+2026-11-29 14:06:14,518 - src.app - INFO - Initialized webhook_omit_titles setting
+2026-11-29 14:06:14,519 - src.app - INFO - Initialized auto_export_delete_with_recording setting
+2026-11-29 14:06:14,520 - src.app - INFO - Initialized video_retention setting
+2026-11-29 14:06:14,520 - src.app - INFO - Initialized video_passthrough_asr setting
+2026-11-29 14:06:14,521 - src.app - INFO - Initialized asr_async_jobs setting
+2026-11-29 14:06:14,522 - src.app - INFO - Initialized help_center_url setting
+2026-11-29 14:06:14,523 - src.app - INFO - Initialized help_center_label setting
+2026-11-29 14:06:14,524 - src.app - INFO - Initialized default_ui_theme setting
+2026-11-29 14:06:14,525 - src.app - INFO - Initialized default_color_scheme setting
+2026-11-29 14:06:14,526 - src.app - INFO - Initialized default_audio_player_position setting
+2026-11-29 14:06:14,526 - src.app - INFO - Initialized max_concurrent_uploads setting
+2026-11-29 14:06:14,527 - src.app - INFO - Initialized session_idle_timeout_minutes setting
+2026-11-29 14:06:14,528 - src.app - INFO - Initialized api_query_tokens_enabled setting
+2026-11-29 14:06:14,530 - src.app - INFO - Initialized sso_api_tokens_enabled setting
+2026-11-29 14:06:14,532 - src.app - INFO - Initialized sso_api_allowed_clients setting
+2026-11-29 14:06:14,533 - src.app - INFO - Initialized sso_api_exchange_clients setting
+2026-11-29 14:06:14,534 - src.app - INFO - Initialized sso_api_scopes setting
+2026-11-29 14:06:14,535 - src.app - INFO - Initialized sso_api_client_scopes setting
+2026-11-29 14:06:14,536 - src.app - INFO - Initialized sso_api_client_names setting
+2026-11-29 14:06:14,537 - src.app - INFO - Initialized audit_log_enabled setting
+2026-11-29 14:06:14,538 - src.app - INFO - Initialized audit_log_retention_days setting
+2026-11-29 14:06:14,539 - src.app - INFO - Initialized audit_log_store_ip setting
+2026-11-29 14:06:14,540 - src.app - INFO - Initialized audit_log_record_views setting
+2026-11-29 14:06:14,555 - src.app - INFO - Applied one-shot migration '0001_normalize_transcription_language'
+2026-11-29 14:06:14,560 - src.app - INFO - Linked transcript speakers to saved speakers in 0 recording(s)
+2026-11-29 14:06:14,560 - src.app - INFO - Applied one-shot migration '0003_link_transcript_speakers'
+2026-11-29 14:06:14,561 - src.app - INFO - Applied one-shot migration '0004_remove_orphaned_speaker_rows'
+2026-11-29 14:06:14,562 - src.app - INFO - Applied one-shot migration '0005_clear_stale_session_links'
+2026-11-29 14:06:14,563 - src.app - INFO - Applied one-shot migration '0006_folder_group_name_index'
+2026-11-29 14:06:14,568 - src.app - INFO - Applied one-shot migration '0008_remove_generic_speaker_labels'
+2026-11-29 14:06:14,569 - src.app - INFO - Applied one-shot migration '0010_clear_ended_session_text'
+2026-11-29 14:06:14,576 - src.app - INFO - LLM client initialized:  / 
+2026-11-29 14:06:14,576 - src.app - INFO - === Speakr v0.11.1 Starting Up ===
+2026-11-29 14:06:14,584 - src.services.transcription.registry - INFO - Initialized transcription connector: openai_whisper
+2026-11-29 14:06:14,584 - src.services.transcription.registry - INFO - Capabilities: ['TIMESTAMPS', 'LANGUAGE_DETECTION', 'CHUNKING', 'HOTWORDS', 'INITIAL_PROMPT']
+2026-11-29 14:06:14,584 - src.app - INFO - Transcription connector initialized: openai_whisper
+2026-11-29 14:06:14,584 - src.app - INFO - Connector capabilities: ['TIMESTAMPS', 'LANGUAGE_DETECTION', 'CHUNKING', 'HOTWORDS', 'INITIAL_PROMPT']
+2026-11-29 14:06:14,584 - src.app - INFO - Speaker diarization: NOT AVAILABLE (connector does not support it)
+2026-11-29 14:06:14,651 - src.app - INFO - Set MAX_CONTENT_LENGTH to 1000MB (max_file_size_mb=250, max_audio_only_video_size_mb=1000)
+2026-11-29 14:06:14,651 - src.app - INFO - Singleton 'speakr.job_queue_owner': this process holds it
+2026-11-29 14:06:14,656 - src.services.job_queue - INFO - Started 0 transcription workers, 0 summary workers, 0 index workers and 0 convert workers
+2026-11-29 14:06:14,661 - src.app - INFO - Job queues started: transcription (0 workers, 0 queued), summary (0 workers, 0 queued), index (0 workers, 0 queued), convert (0 workers, 0 queued)
+2026-11-29 14:06:14,662 - src.app - INFO - Singleton 'speakr.auto_deletion_owner': this process holds it
+2026-11-29 14:06:14,662 - src.app - INFO - Archival scheduler started - will run daily at 2:00 AM
+2026-11-29 14:06:14,662 - src.app - INFO - Archival scheduler initialized - running daily at 2:00 AM
+2026-11-29 14:06:14,662 - src.app - INFO - Next archival scheduled for: 2026-11-30 02:00:00 (in 11.9 hours)
+2026-11-29 14:06:14,662 - src.app - INFO - Singleton 'speakr.session_cleanup_owner': this process holds it
+2026-11-29 14:06:14,662 - src.app - INFO - Recording-session cleanup scheduler started (interval=3600s)
+2026-11-29 14:06:14,663 - src.app - INFO - ✅ Recording-session cleanup scheduler initialized
+2026-11-29 14:06:14,663 - src.app - INFO - Singleton 'speakr.webhook_dispatcher_owner': this process holds it
+2026-11-29 14:06:14,664 - src.app - INFO - Webhook dispatcher started (interval=86400s)
+2026-11-29 14:06:14,665 - src.app - INFO - ✅ Webhook dispatcher thread initialized
+2026-11-29 14:06:14,665 - src.app - INFO - Singleton 'speakr.voice_embedding_check_owner': this process holds it
+2026-11-29 14:06:14,665 - src.app - INFO - Voice embedding check disabled (DISABLE_VOICE_EMBEDDING_CHECK=true)
+2026-11-29 14:06:14,665 - src.app - INFO - ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)
+
+=================================== FAILURES ===================================
+______ test_the_header_controls_are_styled_on_every_page_header[default] _______
+[gw0] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+theme_id = 'default'
+
+    @pytest.mark.parametrize("theme_id", SHIPPED)
+    def test_the_header_controls_are_styled_on_every_page_header(theme_id):
+        """A rule for the shared header controls (components/header-controls.html)
+        scoped to #app > header alone styles them on the recordings page only, and
+        Ask Ambrose and the account pages fall back to the unstyled buttons."""
+        name = "styles.css" if theme_id == "default" else f"themes/{theme_id}.css"
+        css = open(os.path.join(STATIC_DIR, "css", name), encoding="utf-8").read()
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        for selector in re.findall(r"([^{}]+)\{", css):
+            for part in _top_level_parts(selector):
+                part = part.strip()
+                if "header-action" not in part and "data-user-menu-toggle" not in part:
+                    continue
+                if "#app" not in part or EVERY_PAGE_HEADER in part:
+                    continue
+                # The recordings page's own controls: the detail view's header and
+                # the New button that classic moves into the rail.
+                if "app-header--detail" in part or "btn--primary.header-action" in part:
+                    continue
+>               raise AssertionError(f"{name}: header controls styled on the recordings page only: {part!r}")
+E               AssertionError: styles.css: header controls styled on the recordings page only: ':is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle]'
+
+tests/test_ui_themes_shipped.py:111: AssertionError
+_______ test_the_header_controls_are_styled_on_every_page_header[cards] ________
+[gw0] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+theme_id = 'cards'
+
+    @pytest.mark.parametrize("theme_id", SHIPPED)
+    def test_the_header_controls_are_styled_on_every_page_header(theme_id):
+        """A rule for the shared header controls (components/header-controls.html)
+        scoped to #app > header alone styles them on the recordings page only, and
+        Ask Ambrose and the account pages fall back to the unstyled buttons."""
+        name = "styles.css" if theme_id == "default" else f"themes/{theme_id}.css"
+        css = open(os.path.join(STATIC_DIR, "css", name), encoding="utf-8").read()
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        for selector in re.findall(r"([^{}]+)\{", css):
+            for part in _top_level_parts(selector):
+                part = part.strip()
+                if "header-action" not in part and "data-user-menu-toggle" not in part:
+                    continue
+                if "#app" not in part or EVERY_PAGE_HEADER in part:
+                    continue
+                # The recordings page's own controls: the detail view's header and
+                # the New button that classic moves into the rail.
+                if "app-header--detail" in part or "btn--primary.header-action" in part:
+                    continue
+>               raise AssertionError(f"{name}: header controls styled on the recordings page only: {part!r}")
+E               AssertionError: themes/cards.css: header controls styled on the recordings page only: 'html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input)'
+
+tests/test_ui_themes_shipped.py:111: AssertionError
+_________ test_clinic_pages_link_the_stylesheet_and_set_the_root_class _________
+[gw2] linux -- Python 3.11.15 /nvmetank1/projects/speakr/.claude/worktrees/gr-hd/venv/bin/python
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-12296/popen-gw2/test_clinic_pages_link_the_sty0')
+
+    def test_clinic_pages_link_the_stylesheet_and_set_the_root_class(tmp_path):
+        index = _render(tmp_path, True)
+        assert index.count("css/clinic-v8.css") == 1  # the header controls do not link it a second time
+        assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
+>       assert 'class="topbar v8-chrome"' in index and 'data-testid="clinic-primary-nav"' in index
+E       assert ('class="topbar v8-chrome"' in '<!DOCTYPE html>\n<html lang="de" class="h-full">\n<head>\n    <meta charset="UTF-8">\n    <!-- interactive-widget=res...script type="module" src="/static/js/app.modular.js?v=v0.11.1-clinic-c12662ffe3278a1fffea"></script>\n</body>\n</html>')
+
+tests/clinic/test_wp_v8_proto_foundation.py:61: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+2026-11-29 14:06:18,000 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:06:18,084 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:06:18,085 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+------------------------------ Captured log setup ------------------------------
+INFO     src.app:init_db.py:279 SQLite WAL mode enabled for better concurrency
+INFO     src.app:init_db.py:805 Updated order values for 0 existing tag associations
+INFO     src.app:init_db.py:882 meeting_date already in DATETIME format, skipping migration
+=========================== short test summary info ============================
+FAILED tests/test_ui_themes_shipped.py::test_the_header_controls_are_styled_on_every_page_header[default]
+FAILED tests/test_ui_themes_shipped.py::test_the_header_controls_are_styled_on_every_page_header[cards]
+FAILED tests/clinic/test_wp_v8_proto_foundation.py::test_clinic_pages_link_the_stylesheet_and_set_the_root_class
+3 failed, 24 passed in 23.56s
+~~~
+
+</details>
+
+<details>
+<summary>Abnahme nach Änderung</summary>
+
+`rtk venv/bin/python -m pytest tests/test_ui_themes_shipped.py tests/clinic/test_wp_v8_proto_foundation.py -q -p no:cacheprovider -n 4 --dist loadfile --timeout=180`, Exit `0`.
+
+~~~text
+bringing up nodes...
+bringing up nodes...
+
+...........................                                              [100%]ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)
+ℹ️  Auto-deletion: Disabled (set ENABLE_AUTO_DELETION=true to enable)
+ℹ️  User deletion: Enabled (all users can delete their recordings)
+ℹ️  Video retention: Disabled (video uploads extract audio only)
+2026-11-29 14:07:04,824 - src.utils.proxy - WARNING - X-Forwarded-For/-Proto/-Host are trusted from any client (TRUSTED_PROXY_HOPS=1, TRUSTED_PROXIES unset). Behind a reverse proxy, set TRUSTED_PROXIES to its address or network; with no proxy in front of Speakr, set TRUSTED_PROXY_HOPS=0.
+2026-11-29 14:07:04,824 - src.app - INFO - Session cookies are NOT marked Secure. Set SESSION_COOKIE_SECURE=true for production HTTPS deployments.
+2026-11-29 14:07:04,860 - src.services.llm - INFO - LLM client configured: read_timeout=600s, connect_timeout=30.0s, write_timeout=30.0s, max_retries=2
+2026-11-29 14:07:05,424 - src.services.job_queue - INFO - FairJobQueue initialized: 0 transcription workers, 0 summary workers
+2026-11-29 14:07:05,742 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:07:05,742 - src.app - INFO - Removed world read access from /tmp/speakr_pytest__df7q9az/test.db
+2026-11-29 14:07:06,233 - src.app - INFO - Applied one-shot migration '0002_backfill_recording_updated_at'
+2026-11-29 14:07:06,261 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:07:06,261 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+2026-11-29 14:07:06,267 - src.app - INFO - Created unique index ix_user_sso_subject on user.sso_subject
+2026-11-29 14:07:06,269 - src.app - INFO - Created index ix_recording_user_file_hash on recording (user_id, file_hash)
+2026-11-29 14:07:06,278 - src.app - INFO - Applied one-shot migration 'v8_146_notice_handoff'
+2026-11-29 14:07:06,280 - src.app - INFO - Initialized default transcript_length_limit setting
+2026-11-29 14:07:06,281 - src.app - INFO - Initialized default default_storage_quota_mb setting
+2026-11-29 14:07:06,282 - src.app - INFO - Initialized default max_file_size_mb setting
+2026-11-29 14:07:06,283 - src.app - INFO - Initialized default login_max_failed_attempts setting
+2026-11-29 14:07:06,284 - src.app - INFO - Initialized default login_lockout_minutes setting
+2026-11-29 14:07:06,285 - src.app - INFO - Initialized default max_audio_only_video_size_mb setting
+2026-11-29 14:07:06,286 - src.app - INFO - Initialized default asr_timeout_seconds setting
+2026-11-29 14:07:06,288 - src.app - INFO - Initialized admin_default_summary_prompt setting
+2026-11-29 14:07:06,289 - src.app - INFO - Initialized admin_default_title_prompt setting
+2026-11-29 14:07:06,290 - src.app - INFO - Initialized admin_default_contextual_speaker_prompt setting
+2026-11-29 14:07:06,291 - src.app - INFO - Initialized recording_disclaimer setting
+2026-11-29 14:07:06,292 - src.app - INFO - Initialized upload_disclaimer setting
+2026-11-29 14:07:06,293 - src.app - INFO - Initialized custom_banner setting
+2026-11-29 14:07:06,294 - src.app - INFO - Initialized disable_auto_summarization setting
+2026-11-29 14:07:06,295 - src.app - INFO - Initialized disable_auto_translation setting
+2026-11-29 14:07:06,296 - src.app - INFO - Initialized admin_default_hotwords setting
+2026-11-29 14:07:06,297 - src.app - INFO - Initialized admin_default_initial_prompt setting
+2026-11-29 14:07:06,298 - src.app - INFO - Initialized enable_folders setting
+2026-11-29 14:07:06,299 - src.app - INFO - Initialized default_timezone setting
+2026-11-29 14:07:06,300 - src.app - INFO - Initialized permission_create_groups setting
+2026-11-29 14:07:06,301 - src.app - INFO - Initialized audit_log_notice_dismissed setting
+2026-11-29 14:07:06,302 - src.app - INFO - Initialized users_can_delete setting
+2026-11-29 14:07:06,303 - src.app - INFO - Initialized enable_auto_deletion setting
+2026-11-29 14:07:06,304 - src.app - INFO - Initialized global_retention_days setting
+2026-11-29 14:07:06,305 - src.app - INFO - Initialized deletion_mode setting
+2026-11-29 14:07:06,306 - src.app - INFO - Initialized recording_tombstone_days setting
+2026-11-29 14:07:06,306 - src.app - INFO - Initialized webhook_delivery_retention_days setting
+2026-11-29 14:07:06,307 - src.app - INFO - Initialized webhook_omit_titles setting
+2026-11-29 14:07:06,308 - src.app - INFO - Initialized auto_export_delete_with_recording setting
+2026-11-29 14:07:06,309 - src.app - INFO - Initialized video_retention setting
+2026-11-29 14:07:06,310 - src.app - INFO - Initialized video_passthrough_asr setting
+2026-11-29 14:07:06,311 - src.app - INFO - Initialized asr_async_jobs setting
+2026-11-29 14:07:06,312 - src.app - INFO - Initialized help_center_url setting
+2026-11-29 14:07:06,313 - src.app - INFO - Initialized help_center_label setting
+2026-11-29 14:07:06,314 - src.app - INFO - Initialized default_ui_theme setting
+2026-11-29 14:07:06,315 - src.app - INFO - Initialized default_color_scheme setting
+2026-11-29 14:07:06,316 - src.app - INFO - Initialized default_audio_player_position setting
+2026-11-29 14:07:06,317 - src.app - INFO - Initialized max_concurrent_uploads setting
+2026-11-29 14:07:06,318 - src.app - INFO - Initialized session_idle_timeout_minutes setting
+2026-11-29 14:07:06,319 - src.app - INFO - Initialized api_query_tokens_enabled setting
+2026-11-29 14:07:06,320 - src.app - INFO - Initialized sso_api_tokens_enabled setting
+2026-11-29 14:07:06,321 - src.app - INFO - Initialized sso_api_allowed_clients setting
+2026-11-29 14:07:06,322 - src.app - INFO - Initialized sso_api_exchange_clients setting
+2026-11-29 14:07:06,323 - src.app - INFO - Initialized sso_api_scopes setting
+2026-11-29 14:07:06,324 - src.app - INFO - Initialized sso_api_client_scopes setting
+2026-11-29 14:07:06,325 - src.app - INFO - Initialized sso_api_client_names setting
+2026-11-29 14:07:06,326 - src.app - INFO - Initialized audit_log_enabled setting
+2026-11-29 14:07:06,327 - src.app - INFO - Initialized audit_log_retention_days setting
+2026-11-29 14:07:06,327 - src.app - INFO - Initialized audit_log_store_ip setting
+2026-11-29 14:07:06,328 - src.app - INFO - Initialized audit_log_record_views setting
+2026-11-29 14:07:06,343 - src.app - INFO - Applied one-shot migration '0001_normalize_transcription_language'
+2026-11-29 14:07:06,348 - src.app - INFO - Linked transcript speakers to saved speakers in 0 recording(s)
+2026-11-29 14:07:06,348 - src.app - INFO - Applied one-shot migration '0003_link_transcript_speakers'
+2026-11-29 14:07:06,349 - src.app - INFO - Applied one-shot migration '0004_remove_orphaned_speaker_rows'
+2026-11-29 14:07:06,349 - src.app - INFO - Applied one-shot migration '0005_clear_stale_session_links'
+2026-11-29 14:07:06,350 - src.app - INFO - Applied one-shot migration '0006_folder_group_name_index'
+2026-11-29 14:07:06,384 - src.app - INFO - Applied one-shot migration '0008_remove_generic_speaker_labels'
+2026-11-29 14:07:06,385 - src.app - INFO - Applied one-shot migration '0010_clear_ended_session_text'
+2026-11-29 14:07:06,394 - src.app - INFO - LLM client initialized:  / 
+2026-11-29 14:07:06,394 - src.app - INFO - === Speakr v0.11.1 Starting Up ===
+2026-11-29 14:07:06,415 - src.services.transcription.registry - INFO - Initialized transcription connector: openai_whisper
+2026-11-29 14:07:06,415 - src.services.transcription.registry - INFO - Capabilities: ['CHUNKING', 'LANGUAGE_DETECTION', 'HOTWORDS', 'INITIAL_PROMPT', 'TIMESTAMPS']
+2026-11-29 14:07:06,415 - src.app - INFO - Transcription connector initialized: openai_whisper
+2026-11-29 14:07:06,415 - src.app - INFO - Connector capabilities: ['CHUNKING', 'LANGUAGE_DETECTION', 'HOTWORDS', 'INITIAL_PROMPT', 'TIMESTAMPS']
+2026-11-29 14:07:06,415 - src.app - INFO - Speaker diarization: NOT AVAILABLE (connector does not support it)
+2026-11-29 14:07:06,497 - src.app - INFO - Set MAX_CONTENT_LENGTH to 1000MB (max_file_size_mb=250, max_audio_only_video_size_mb=1000)
+2026-11-29 14:07:06,497 - src.app - INFO - Singleton 'speakr.job_queue_owner': this process holds it
+2026-11-29 14:07:06,501 - src.services.job_queue - INFO - Started 0 transcription workers, 0 summary workers, 0 index workers and 0 convert workers
+2026-11-29 14:07:06,507 - src.app - INFO - Job queues started: transcription (0 workers, 0 queued), summary (0 workers, 0 queued), index (0 workers, 0 queued), convert (0 workers, 0 queued)
+2026-11-29 14:07:06,507 - src.app - INFO - Singleton 'speakr.auto_deletion_owner': this process holds it
+2026-11-29 14:07:06,508 - src.app - INFO - Archival scheduler started - will run daily at 2:00 AM
+2026-11-29 14:07:06,508 - src.app - INFO - Next archival scheduled for: 2026-11-30 02:00:00 (in 11.9 hours)
+2026-11-29 14:07:06,509 - src.app - INFO - Archival scheduler initialized - running daily at 2:00 AM
+2026-11-29 14:07:06,509 - src.app - INFO - Singleton 'speakr.session_cleanup_owner': this process holds it
+2026-11-29 14:07:06,510 - src.app - INFO - Recording-session cleanup scheduler started (interval=3600s)
+2026-11-29 14:07:06,510 - src.app - INFO - ✅ Recording-session cleanup scheduler initialized
+2026-11-29 14:07:06,510 - src.app - INFO - Singleton 'speakr.webhook_dispatcher_owner': this process holds it
+2026-11-29 14:07:06,513 - src.app - INFO - Webhook dispatcher started (interval=86400s)
+2026-11-29 14:07:06,513 - src.app - INFO - ✅ Webhook dispatcher thread initialized
+2026-11-29 14:07:06,513 - src.app - INFO - Singleton 'speakr.voice_embedding_check_owner': this process holds it
+2026-11-29 14:07:06,513 - src.app - INFO - Voice embedding check disabled (DISABLE_VOICE_EMBEDDING_CHECK=true)
+2026-11-29 14:07:06,514 - src.app - INFO - ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)
+
+27 passed in 27.58s
+~~~
+
+</details>
+
+`node --check` und Vitest entfielen gemäss GR-HD-Brief, da keine JS-Datei geändert wurde. Vollständige Python-Suite, separater Klinik-Gesamtlauf, Paketvalidator, `npm test`, Dependency-Installation, Lint, Typprüfung, OCR und Staging lagen ausserhalb der ausdrücklich beauftragten Checks.
+
+WP-REPORT: DONE — 27 beauftragte Tests bestanden.
