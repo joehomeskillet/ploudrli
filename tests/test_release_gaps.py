@@ -314,13 +314,13 @@ def test_deletion_media_failure_is_tolerated_for_users_and_kept_for_retention(ct
     assert db.session.get(Recording, rec.id) is None
 
 
-def test_deletion_survives_webhook_and_export_failures(ctx):
+def test_deletion_never_calls_the_webhook_dispatcher(ctx):
     from src.services.recording_deletion import delete_recording_completely
     user = _user()
     rec = _rec(user)
-    with patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=RuntimeError("hook")), \
-         patch("src.file_exporter.mark_export_as_deleted", side_effect=RuntimeError("export")):
+    with patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         delete_recording_completely(rec, storage=MagicMock())
+    emit.assert_not_called()
     assert db.session.get(Recording, rec.id) is None
 
 

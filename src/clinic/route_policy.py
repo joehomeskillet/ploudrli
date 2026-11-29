@@ -86,7 +86,7 @@ _AUTH = _split("""
     api_v1.list_recording_changes api_v1.list_recordings api_v1.list_tags
     api_v1.search_recordings_v1 api_v1.update_auto_summarization api_v1.update_folder
     api_v1.update_tag api_v1.upload_recording
-    export_templates.apply_filename_template export_templates.create_default_export_templates
+    export_templates.create_default_export_templates
     export_templates.create_export_template export_templates.delete_export_template
     export_templates.get_export_templates export_templates.update_export_template
     folders.create_folder folders.delete_folder folders.get_folders folders.update_folder
@@ -170,7 +170,7 @@ _DISABLED = {
         api_v1.api_regenerate_title api_v1.start_summarization""",
     'stock_unversioned_export': """
         recordings.download_notes_word recordings.download_summary_word
-        recordings.download_transcript_with_template recordings.export_existing_recordings""",
+        recordings.download_transcript_with_template""",
     'clinical_user_hard_delete': """
         recordings.delete_recording recordings.delete_recording_audio
         recordings.bulk_delete_recordings api_v1.delete_recording
@@ -232,8 +232,6 @@ _BODY_ROUTES = {
 _EXTRAS: dict[str, dict] = {
     # merge can hard-delete its sources (delete_originals) or their audio.
     'recordings.merge_recordings_endpoint': {'delete_flags': ('delete_originals', 'remove_original_audio')},
-    # exports every recording of the caller: each one needs the export grant.
-    'recordings.export_existing_recordings': {'batch_all': True},
     # scope=all gives an admin the global counts.
     'api_v1.get_stats': {'forbid_args': (('scope', 'all'),)},
 }

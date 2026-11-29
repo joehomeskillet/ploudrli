@@ -180,19 +180,6 @@ def initialize_auto_deletion_scheduler(app):
     app.logger.info("Archival scheduler initialized - running daily at 2:00 AM")
 
 
-def initialize_file_exporter(app):
-    """Initialize file exporter after app is fully loaded."""
-    try:
-        from src.file_exporter import initialize_export_directory, ENABLE_AUTO_EXPORT
-        if ENABLE_AUTO_EXPORT:
-            initialize_export_directory()
-            app.logger.info("✅ Auto-export initialized")
-        else:
-            app.logger.info("ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)")
-    except Exception as e:
-        app.logger.warning(f"File exporter initialization failed: {e}")
-
-
 def bind_job_queue(app):
     """Make the queue usable in this process. Every process needs this.
 
@@ -405,11 +392,6 @@ def run_startup_tasks(app):
         start_single_instance(
             app, VOICE_EMBEDDING_CHECK_OWNER_LOCK,
             lambda: initialize_voice_embedding_check(app), 'voice embedding check')
-
-        # Not elected: this only creates a directory and logs. No thread, no
-        # sweep, nothing to duplicate. If it ever grows a background task it
-        # needs to move up into the block above.
-        initialize_file_exporter(app)
 
 
 # Hot-applied System Settings (high priority) with environment fallback.

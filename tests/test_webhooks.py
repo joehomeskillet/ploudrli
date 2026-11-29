@@ -24,7 +24,7 @@ from unittest.mock import patch, MagicMock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, Webhook, WebhookDelivery, WEBHOOK_EVENT_TYPES, generate_webhook_secret
+from src.models import User, Webhook, WebhookDelivery, generate_webhook_secret
 from src.services.webhook_dispatch import (
     sign_payload,
     is_url_safe_for_webhook,
@@ -175,216 +175,7 @@ def test_emit_and_test_fire_produce_identical_wire_format():
         db.session.commit()
 
 
-def test_job_queue_completion_actually_emits_webhook_event():
-    """Regression test: the job_queue's _emit_completion_webhook used to
-    fail silently with ``name 'db' is not defined`` because it tried to
-    use db without importing it, and the calling code swallowed the
-    error in a try/except. The mocked emit tests above did not catch
-    this because they patched emit_webhook_event out entirely. This
-    test calls the real ``_emit_completion_webhook`` against a real
-    subscribed webhook and asserts a delivery row is created.
-
-    If this test fails, every transcription/summary completion will
-    silently fail to fire a webhook in production."""
-    with app.app_context():
-        from src.models import Recording
-        from src.services.job_queue import job_queue
-
-        user = _make_user('wh_jq_emit')
-        wh = Webhook(
-            user_id=user.id,
-            name='subscriber',
-            url='https://example.com/wh',
-            enabled=True,
-        )
-        wh.event_list = ['recording.transcription.completed']
-        db.session.add(wh)
-
-        recording = Recording(
-            user_id=user.id,
-            title='test recording',
-            audio_path='/tmp/test.mp3',
-            status='COMPLETED',
-        )
-        db.session.add(recording)
-        db.session.commit()
-
-        # Call the real emit method (no mocking of emit_webhook_event)
-        job_queue._emit_completion_webhook('transcribe', recording.id)
-
-        delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-        assert len(delivered) == 1, (
-            'job_queue._emit_completion_webhook did not create a delivery. '
-            'Check that all required imports (db, Recording, emit_webhook_event) '
-            'are inside the method or its app-context block.'
-        )
-        envelope = json.loads(delivered[0].payload)
-        assert envelope['type'] == 'recording.transcription.completed'
-        assert envelope['data']['recording_id'] == recording.id
-
-        # Same check for the failure path.
-        for d in delivered:
-            db.session.delete(d)
-        wh.event_list = ['recording.transcription.failed']
-        db.session.commit()
-        job_queue._emit_failure_webhook('transcribe', recording.id, 'something broke')
-        fail_delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-        assert len(fail_delivered) == 1
-        env = json.loads(fail_delivered[0].payload)
-        assert env['type'] == 'recording.transcription.failed'
-        assert env['data']['error'] == 'something broke'
-
-        for d in WebhookDelivery.query.filter_by(webhook_id=wh.id).all():
-            db.session.delete(d)
-        db.session.delete(wh)
-        db.session.delete(recording)
-        db.session.delete(user)
-        db.session.commit()
-
-
-def test_job_queue_failure_map_covers_all_advertised_failure_events():
-    """Every entry in the failure-event map must actually fire when the
-    matching job_type encounters a failure. Without this, a worker that
-    raises an exception on summarize would silently fail to notify
-    subscribers, defeating the value of subscribing to .failed at all.
-
-    The completion test covers `transcribe` failure already; this test
-    pins the remaining three (summarize, reprocess_transcription,
-    reprocess_summary) and asserts the error payload is preserved."""
-    cases = [
-        ('summarize', 'recording.summary.failed', 'mock LLM error'),
-        ('reprocess_transcription', 'recording.transcription.failed', 'asr 500'),
-        ('reprocess_summary', 'recording.summary.failed', 'LLM unavailable'),
-    ]
-    with app.app_context():
-        from src.models import Recording
-        from src.services.job_queue import job_queue
-
-        for job_type, expected_event_type, error_text in cases:
-            user = _make_user(f'wh_fail_{job_type[:8]}')
-            wh = Webhook(
-                user_id=user.id,
-                name=f'sub_{job_type}',
-                url=f'https://example.com/{job_type}',
-                enabled=True,
-            )
-            wh.event_list = [expected_event_type]
-            db.session.add(wh)
-            recording = Recording(
-                user_id=user.id,
-                title=f'fail-{job_type}',
-                audio_path=f'/tmp/{job_type}.mp3',
-                status='COMPLETED',
-            )
-            db.session.add(recording)
-            db.session.commit()
-
-            job_queue._emit_failure_webhook(job_type, recording.id, error_text)
-
-            delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-            assert len(delivered) == 1, (
-                f'{job_type} -> {expected_event_type} did not fire: got '
-                f'{len(delivered)} deliveries.'
-            )
-            env = json.loads(delivered[0].payload)
-            assert env['type'] == expected_event_type, (
-                f'Wrong event type for {job_type}: {env["type"]}'
-            )
-            assert env['data']['recording_id'] == recording.id
-            assert env['data']['error'] == error_text, (
-                f'Error text not propagated for {job_type}: '
-                f'expected {error_text!r}, got {env["data"].get("error")!r}'
-            )
-
-            for d in delivered:
-                db.session.delete(d)
-            db.session.delete(wh)
-            db.session.delete(recording)
-            db.session.delete(user)
-            db.session.commit()
-
-
-def test_failure_event_error_text_truncated_to_500_chars():
-    """The error string from a job failure is included in the payload
-    so receivers can route on it. We cap at 500 chars to prevent a
-    runaway traceback or pathological provider message from blowing
-    up the webhook body."""
-    with app.app_context():
-        from src.models import Recording
-        from src.services.job_queue import job_queue
-
-        user = _make_user('wh_fail_long')
-        wh = Webhook(user_id=user.id, name='long', url='https://example.com/long', enabled=True)
-        wh.event_list = ['recording.transcription.failed']
-        db.session.add(wh)
-        recording = Recording(
-            user_id=user.id, title='t', audio_path='/tmp/t.mp3', status='COMPLETED',
-        )
-        db.session.add(recording)
-        db.session.commit()
-
-        huge_error = 'x' * 5000
-        job_queue._emit_failure_webhook('transcribe', recording.id, huge_error)
-
-        delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-        assert len(delivered) == 1
-        env = json.loads(delivered[0].payload)
-        assert len(env['data']['error']) == 500
-
-        for d in delivered:
-            db.session.delete(d)
-        db.session.delete(wh)
-        db.session.delete(recording)
-        db.session.delete(user)
-        db.session.commit()
-
-
-def test_job_queue_emits_transcription_started_event():
-    """recording.transcription.started must fire when the worker claims
-    a transcribe job. The vocabulary advertises this event so users
-    expect to receive it when they subscribe; a silent no-op would be
-    a contract violation."""
-    with app.app_context():
-        from src.models import Recording
-        from src.services.job_queue import job_queue
-
-        user = _make_user('wh_started')
-        wh = Webhook(user_id=user.id, name='s', url='https://example.com/s', enabled=True)
-        wh.event_list = ['recording.transcription.started']
-        db.session.add(wh)
-        recording = Recording(
-            user_id=user.id, title='t', audio_path='/tmp/x.mp3', status='PENDING',
-        )
-        db.session.add(recording)
-        db.session.commit()
-
-        # transcribe job_type → fires the started event
-        job_queue._emit_started_webhook('transcribe', recording.id)
-        delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-        assert len(delivered) == 1
-        env = json.loads(delivered[0].payload)
-        assert env['type'] == 'recording.transcription.started'
-        assert env['data']['recording_id'] == recording.id
-
-        # summarize job_type → no started event in the vocabulary, so
-        # no delivery is created. Ensures the started map stays in
-        # sync with WEBHOOK_EVENT_TYPES.
-        for d in delivered:
-            db.session.delete(d)
-        db.session.commit()
-        job_queue._emit_started_webhook('summarize', recording.id)
-        assert WebhookDelivery.query.filter_by(webhook_id=wh.id).count() == 0
-
-        db.session.delete(wh)
-        db.session.delete(recording)
-        db.session.delete(user)
-        db.session.commit()
-
-
-def test_api_v1_patch_recording_fires_recording_updated_webhook():
-    """recording.updated must fire from the v1 PATCH endpoint with the
-    list of fields that changed. Subscribers use this to keep companion
-    apps in sync without polling."""
+def test_api_v1_patch_recording_saves_changes_without_a_webhook():
     with app.app_context():
         from src.models import Recording
 
@@ -407,56 +198,13 @@ def test_api_v1_patch_recording_fires_recording_updated_webhook():
         )
         assert resp.status_code == 200, resp.data
 
-        delivered = WebhookDelivery.query.filter_by(webhook_id=wh.id).all()
-        assert len(delivered) == 1, (
-            'PATCH /api/v1/recordings/{id} did not fire recording.updated.'
-        )
-        env = json.loads(delivered[0].payload)
-        assert env['type'] == 'recording.updated'
-        assert env['data']['recording_id'] == rid
-        assert set(env['data']['fields_changed']) == {'title', 'notes'}, (
-            f'Unexpected fields_changed: {env["data"]["fields_changed"]}'
-        )
-
-        for d in delivered:
-            db.session.delete(d)
+        db.session.refresh(recording)
+        assert (recording.title, recording.notes) == ('after', 'fresh notes')
+        assert WebhookDelivery.query.filter_by(webhook_id=wh.id).count() == 0
         db.session.delete(wh)
         db.session.delete(recording)
         db.session.delete(user)
         db.session.commit()
-
-
-def test_every_advertised_event_type_has_an_emit_site():
-    """Pin the contract: every entry in WEBHOOK_EVENT_TYPES (the list
-    surfaced to users in the subscription UI and v1 API) must have at
-    least one code path that emits it. If a future event type is added
-    to the vocabulary without wiring an emitter, this test fails and
-    the subscriber UX is broken."""
-    import subprocess
-    # `webhook.test` is fired only from the test_fire endpoint, never
-    # by application code, so it is excluded from the "must have an
-    # emit_webhook_event call" sweep.
-    skip = {'webhook.test'}
-    src_root = os.path.join(os.path.dirname(__file__), '..', 'src')
-    src_root = os.path.abspath(src_root)
-    missing = []
-    for event_type in WEBHOOK_EVENT_TYPES:
-        if event_type in skip:
-            continue
-        # Grep for the literal event-type string anywhere under src/.
-        # An emit site has the form `event_type='recording.X'` or
-        # `'recording.X'` as a value somewhere.
-        result = subprocess.run(
-            ['grep', '-rn', event_type, src_root],
-            capture_output=True, text=True,
-        )
-        if event_type not in result.stdout:
-            missing.append(event_type)
-    assert not missing, (
-        f'Event types advertised in WEBHOOK_EVENT_TYPES but never emitted '
-        f'by any src/ code path: {missing}. Either wire an emit_webhook_event '
-        f'call or remove from the vocabulary.'
-    )
 
 
 def test_end_to_end_signature_verifies_against_wire_bytes():
@@ -1123,74 +871,6 @@ def teardown_module(module):
                 db.session.delete(w)
             db.session.delete(u)
         db.session.commit()
-
-
-def test_completion_payload_carries_the_documented_fields():
-    """`audio_duration_seconds` and `language` were both documented from #275
-    and neither was ever sent: the first read `recording.audio_duration` and
-    the second a per-recording language, and neither is a column, so getattr's
-    default made them None and the None-filter dropped both keys. This pins
-    the attribute names against the model so it cannot regress silently."""
-    from unittest.mock import patch
-    from src.app import app
-    from src.models import Recording
-    from src.services.job_queue import job_queue
-
-    model_columns = {c.name for c in Recording.__table__.columns}
-    for field in ('audio_duration_seconds', 'transcription_duration_seconds',
-                  'summarization_duration_seconds', 'transcription_language'):
-        assert field in model_columns, f'{field} is not a Recording column'
-
-    class _Rec:
-        id = 5150
-        user_id = 7
-        title = 'Q3 planning'
-        transcription_language = 'en'
-        audio_duration_seconds = 3624.7
-        transcription_duration_seconds = 212
-        summarization_duration_seconds = None
-
-    with app.app_context():
-        job_queue.init_app(app)
-        with patch('src.services.webhook_dispatch.emit_webhook_event') as emit, \
-                patch('src.database.db.session.get', return_value=_Rec()):
-            job_queue._emit_completion_webhook('transcribe', 5150)
-
-        assert emit.call_count == 1
-        data = emit.call_args.kwargs['data']
-        assert data['audio_duration_seconds'] == 3624.7
-        assert data['transcription_duration_seconds'] == 212
-        assert data['language'] == 'en'
-        # None-valued keys are still filtered out.
-        assert 'summarization_duration_seconds' not in data
-
-
-def test_language_is_omitted_rather_than_null_when_it_is_unknown():
-    """Absent is normal: backends that report no language, and every recording
-    transcribed before the column existed. Subscribers must not have to
-    distinguish null from missing."""
-    from unittest.mock import patch
-    from src.app import app
-    from src.services.job_queue import job_queue
-
-    class _Rec:
-        id = 5151
-        user_id = 7
-        title = 'Old recording'
-        transcription_language = None
-        audio_duration_seconds = 12.0
-        transcription_duration_seconds = 3
-        summarization_duration_seconds = None
-
-    with app.app_context():
-        job_queue.init_app(app)
-        with patch('src.services.webhook_dispatch.emit_webhook_event') as emit, \
-                patch('src.database.db.session.get', return_value=_Rec()):
-            job_queue._emit_completion_webhook('transcribe', 5151)
-        data = emit.call_args.kwargs['data']
-
-    assert 'language' not in data
-    assert data['audio_duration_seconds'] == 12.0
 
 
 # --- _http_post always applies a timeout (#568) ---

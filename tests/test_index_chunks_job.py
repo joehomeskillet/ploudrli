@@ -69,31 +69,30 @@ def _run_index_job(recording, built):
     db.session.get(ProcessingJob, job.id).retry_count = MAX_RETRIES - 1
     db.session.commit()
     with patch('src.services.embeddings.process_recording_chunks', return_value=built) as build, \
-         patch.object(job_queue, '_emit_completion_webhook') as done_hook, \
-         patch.object(job_queue, '_emit_failure_webhook') as fail_hook:
+         patch('src.services.webhook_dispatch.emit_webhook_event') as emit:
         job_queue._process_job(job)
     db.session.expire_all()
-    return build, done_hook, fail_hook, db.session.get(ProcessingJob, job.id)
+    return build, emit, db.session.get(ProcessingJob, job.id)
 
 
 def test_a_chunk_job_builds_the_chunks_and_leaves_the_recording_alone(recording):
-    build, done_hook, _, job = _run_index_job(recording, built=True)
+    build, emit, job = _run_index_job(recording, built=True)
 
     build.assert_called_once_with(recording.id)
     assert job.status == 'completed'
     assert db.session.get(Recording, recording.id).status == 'COMPLETED'
-    done_hook.assert_not_called()
+    emit.assert_not_called()
 
 
 def test_a_failed_chunk_job_keeps_the_recording_completed(recording):
     transcript = recording.transcription
-    _, _, fail_hook, job = _run_index_job(recording, built=False)
+    _, emit, job = _run_index_job(recording, built=False)
 
     assert job.status == 'failed'
     rec = db.session.get(Recording, recording.id)
     assert rec.status == 'COMPLETED'
     assert rec.transcription == transcript
-    fail_hook.assert_not_called()
+    emit.assert_not_called()
 
 
 def test_the_job_list_leaves_out_chunk_jobs(recording):

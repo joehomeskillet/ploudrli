@@ -49,7 +49,6 @@ from src.config.app_config import (
     ASR_DIARIZE, ASR_BASE_URL, ASR_RETURN_SPEAKER_EMBEDDINGS,
     transcription_api_key, transcription_base_url, chunking_service, ENABLE_CHUNKING,
 )
-from src.file_exporter import export_recording, ENABLE_AUTO_EXPORT
 from src.services.transcription_tracking import transcription_tracker
 from src.utils.log_filters import loggable_error, loggable_locator, loggable_path
 from src.services import job_control
@@ -299,12 +298,10 @@ def _connector_specs_log(specs):
 def finish_processing(recording_id):
     """The last step of every processing path (#412).
 
-    Marks the recording COMPLETED, then writes the auto-export and builds the
-    Inquire chunks. Every exit of the pipeline calls this (title only, summary,
-    empty or skipped summary, short transcription), so none of them can skip a
-    step. The steps after COMPLETED are best-effort: a failure is logged and
-    the recording stays COMPLETED. The Inquire chunks are built by the index
-    workers, so the worker running this step is free for the next job.
+    Marks the recording COMPLETED and queues the Inquire index, when enabled.
+    Every exit of the pipeline calls this (title only, summary, empty or skipped
+    summary, short transcription). An index queue failure is logged and the
+    recording stays COMPLETED.
     """
     recording = db.session.get(Recording, recording_id)
     if not recording:
@@ -318,11 +315,6 @@ def finish_processing(recording_id):
         if dictation is not None:
             recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
-    if ENABLE_AUTO_EXPORT:
-        try:
-            export_recording(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Auto-export failed for recording {recording_id} (recording stays COMPLETED): {e}")
     if ENABLE_INQUIRE_MODE:
         try:
             queue_inquire_chunks(recording_id)
@@ -609,8 +601,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # enqueue set SUMMARIZING; like the other exits, finish_processing
             # sets COMPLETED and runs the steps that follow it (#412).
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=False, error="LLM client not configured")
             return
 
         recording.status = 'SUMMARIZING'
@@ -625,8 +615,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             recording.summary = "[Summary skipped due to short transcription]"
             db.session.commit()
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
             return
 
         # Prompt levels come from resolve_summary_instructions (owner's view of
@@ -820,8 +808,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # so an export hiccup cannot reach the except below and
             # overwrite a good summary with an error.
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
 
         except RecordingDeletedDuringJob:
             # Not a summary failure: nothing may be written to this id (#597).
@@ -2488,9 +2474,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     # error, and a summary reprocess recovers it (#583).
                     log_failure(current_app.logger, logging.ERROR,
                                 f"Auto-summary failed for recording {recording_id}; transcript kept", summary_err)
-                    from src.services.webhook_dispatch import emit_summary_result
-                    emit_summary_result(db.session.get(Recording, recording_id), ok=False,
-                                        error=summary_err.stored_summary)
 
             # Auto-translation: admin setting prevails over the user preference.
             # Both must allow it; the recording status stays untouched.

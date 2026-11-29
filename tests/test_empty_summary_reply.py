@@ -144,7 +144,7 @@ def test_a_summary_logs_its_finish_reason(rec_id, caplog):
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert (rec.status, rec.summary) == ("COMPLETED", "Minutes of the meeting.")
-    assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.summary.completed"]
+    emit.assert_not_called()
 
 
 def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
@@ -170,7 +170,7 @@ def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
         db.session.get(ProcessingJob, jid).retry_count = MAX_RETRIES - 1
         db.session.commit()
 
-    assert run_once() == ["recording.summary.failed"]
+    assert run_once() == []
     with app.app_context():
         job = db.session.get(ProcessingJob, jid)
         assert job.status == "failed"

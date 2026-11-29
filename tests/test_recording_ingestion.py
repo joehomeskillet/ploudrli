@@ -987,8 +987,8 @@ def test_deferred_conversion_enqueues_convert_job(owner):
         queue.enqueue.assert_called_once_with(
             user_id=owner, recording_id=rec.id, job_type="convert",
             params={"transcribe": PARAMS, "extracted_audio_limit_mb": 40}, is_new_upload=True)
-        assert events == [("enqueue", "convert"), ("emit", rec.id)]
-        emit.assert_called_once_with(rec)
+        assert events == [("enqueue", "convert")]
+        emit.assert_not_called()
         assert [c.args for c in info.call_args_list] == [
             (f"Conversion job queued for recording ID: {rec.id}",)]
 
@@ -1008,7 +1008,8 @@ def test_without_deferral_enqueues_transcribe_job(owner):
         assert result is None
         queue.enqueue.assert_called_once_with(user_id=owner, recording_id=rec.id, job_type="transcribe",
                                               params=PARAMS, is_new_upload=True)
-        assert events == [("enqueue", "transcribe"), ("emit", rec.id)]
+        assert events == [("enqueue", "transcribe")]
+        emit.assert_not_called()
         assert [c.args for c in info.call_args_list] == [
             (f"Queueing transcription for recording {rec.id} with params: {PARAMS}",),
             (f"Transcription job queued for recording ID: {rec.id}",),
