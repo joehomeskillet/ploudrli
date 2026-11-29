@@ -13,13 +13,20 @@ def test_upstream_header_has_no_v8_markup(clinic_off, world):
     with client.session_transaction() as session:
         session["_user_id"] = str(world["user_admin"])
         session["_fresh"] = True
-    for path in ("/", "/account", "/admin"):
+    for path in ("/", "/admin"):
         response = client.get(path)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
         assert "clinic-v8.css" not in html
         assert "v8-ui" not in html
         assert 'data-testid="clinic-pages-menu"' not in html
+
+    response = client.get("/account")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "clinic-v8.css" in html
+    assert "v8-ui" in html
+    assert 'data-testid="clinic-pages-menu"' in html
 
 
 def _contrast(text, background, *, property_name="color", minimum=4.5):
@@ -114,7 +121,11 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(account).to_be_visible()
         bounds = avatar.bounding_box()
         menu_bounds = account.bounding_box()
-        assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        if width < 1024:
+            assert menu_bounds["x"] >= 0
+            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(width - 12, abs=1)
+        else:
+            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
         for item in (account.locator("[data-notifications-toggle]"), account.locator('a[href="/account"]')):
             item.hover()
             _contrast(item.locator("span").first, item)
