@@ -1,4 +1,7 @@
 # Fortschritt V4
+## FX-037474 – Hover und Fokus für Hinweise
+Hover und Tastaturfokus verwenden wieder denselben Pausen-Handler. Der Browser berechnet das Layout vor dem Einblenden, damit Hinweise unter einem ruhenden Mauszeiger weiter ablaufen.
+
 ## FX-116b0b – Pausenhinweis auf schmalen Bildschirmen
 Ein Hinweis, der unter einem ruhenden Mauszeiger erscheint, läuft automatisch ab. Gezieltes Hover und Tastaturfokus halten den Hinweis offen.
 
