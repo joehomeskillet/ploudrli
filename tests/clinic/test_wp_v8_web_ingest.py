@@ -16,7 +16,6 @@ from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
 from src.models import ProcessingJob, Recording, User
-from tests.clinic.clinic_support import browser_session
 
 DS2 = b'\x03ds2' + b'\x00' * 2048
 OTHER = b'\x03ds2' + b'\x01' * 2048
@@ -54,7 +53,8 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as s:
-        s.update(browser_session(uid), _fresh=True)
+        s['_user_id'] = str(uid)
+        s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
          patch('src.services.webhook_dispatch.emit_webhook_event'):
