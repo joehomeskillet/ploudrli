@@ -732,3 +732,75 @@ Exitcode `0`.
 - Der Branch liegt lokal im angegebenen Worktree. Für dieses Paket gab es keinen Push und kein Deployment.
 
 WP-REPORT: DONE — Zehn Merge-Commits und die angeforderten Checks abgeschlossen.
+
+## LS-152 · Aufnahmen und Arbeitsliste nach Ploudrli v1.5.2
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ls-152`
+- Branch `clinic/ls-152-lists-prototype`
+- Geprüfte Basis `3b853d42a933ca67bd0097ac9dce1a3bb4883c40` (Design-Preview-Merge). Während der Arbeit erhielt `fork/dev` das Recorder-Paket RX-152.
+
+### Umsetzung
+
+- Beide Standardlisten nutzen flache, helle oder dunkle Theme-Flächen, Tagesgruppen und zeilenbreite Schaltflächen. Auf Desktop stehen Zeit, Aufnahme, diktierende Person, Schreibdienst, Status und Dauer in sechs Spalten. Auf schmalen Tablets rückt der Schreibdienst in die Unterzeile.
+- Der native Zeilenbutton öffnet denselben berechtigungsgesteuerten Schreibplatz wie bisher. Titel, Verarbeitungsstand und Workflow-Badge bleiben getrennt. Die Aufnahmenummer, Art, Speicherbestätigung und separaten Zeilenaktionen entfallen aus der Aufnahmenliste. Fall-ID und Aufnahmenummer bleiben suchbar.
+- Die Aufnahmen behalten die vorhandenen Filter einschliesslich Art und eigenem Zeitraum. Das Feld «Schreibdienst» verwendet den vorhandenen Pool-Filter. Entsprechend der SDD gibt es in Aufnahmen eine feste Zeitreihenfolge. Der Papierkorb bleibt als Textaktion zur Wiederherstellung unterhalb der Liste erreichbar.
+- In der Arbeitsliste bleiben Suche, Status, gespeicherte Filter und Filterregeln erreichbar. Die Tabellenansicht bietet weiterhin konfigurierbare Spalten, Vorschau und Auswahl. Ohne gespeichertes Layout verwenden API und Oberfläche die absteigende Erstellungszeit.
+- Der Recorder bleibt auf schmalen Viewports und in kurzen Touch-Viewports im Querformat die einzige Arbeitsoberfläche. Breite Touch-Tablets erhalten die Listen gemäss SDD. Das Layout verwendet vorhandene Theme-Tokens.
+
+### Staging und Ladezustand
+
+Der Desktop-Screenshot von `qa-visuell` wurde um `09:26:00.416571864 +0100` gespeichert. Der Staging-Container protokollierte die Antwort rund 22 ms später.
+
+~~~text
+2026-11-29T08:26:00.367985787Z /api/clinic/v1/worklist/filters GET 200
+2026-11-29T08:26:00.373477426Z /api/clinic/v1/worklist/layout GET 200
+2026-11-29T08:26:00.438336637Z /api/clinic/v1/worklist/rows GET 200
+~~~
+
+Der Screenshot zeigt den Erstabruf vor der Antwort. Der lokale UI-Test reproduzierte einen dauerhaft sichtbaren Spinner, wenn der erste Abruf abgebrochen wurde. Die Liste zeigt dann «Laden fehlgeschlagen» mit «Erneut versuchen». Ein ausbleibender Abruf endet nach 15 Sekunden im Fehlerzustand. Der Test deckt den Wechsel zum Fehlerzustand und das anschliessende Laden leerer und gefüllter Ergebnisse ab.
+
+### Checks
+
+`rtk scripts/build_css.sh` · Exit 0
+
+~~~text
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+Rebuilding...
+
+Done in 13021ms.
+~~~
+
+`rtk node --check` für die 18 geänderten JS-Dateien unter `static/js/clinic` und `tests/clinic/ui` · 18 × Exit 0, leere Ausgabe.
+
+`rtk npm test` · Exit 1. Alle 12 geänderten JS-Testsuiten bestanden. Die 10 Fehlschläge der Gesamtsuite reproduzieren sich auf der unveränderten Basis. Baseline-Ausführung im ignorierten Worktree-Cache mit den vorhandenen Vue-Assets und der vorhandenen Node-Toolchain.
+
+~~~text
+ Test Files  5 failed | 208 passed (213)
+      Tests  10 failed | 3073 passed (3083)
+   Start at  09:46:58
+   Duration  25.80s (transform 133.58s, setup 0ms, collect 540.79s, tests 29.34s, environment 186ms, prepare 116.80s)
+~~~
+
+ESCALATE · Die vollständige JS-Suite bleibt mit fünf roten Baseline-Suiten ausserhalb dieses Listenpakets offen. Beim Wiederholungslauf traten dieselben Fehlschläge auf.
+
+~~~text
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > shows consent and privacy hints on the tiles and on the selected recording
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > starts the bericht tile and keeps its type while recording
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > starts the notiz tile and keeps its type while recording
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > starts the sitzung tile and keeps its type while recording
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > starts the patientengespraech tile and keeps its type while recording
+ FAIL  tests/clinic/ui/compose-recording.test.js > view registration and setup > shows consent and privacy hints on the tiles and on the selected recording
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+~~~
+
+Vollständige wortgetreue Ausgaben auf diesem Host. [Finaler npm-Lauf](/tmp/ls-152-npm-test-final.log), [erster Vergleichslauf](/tmp/ls-152-npm-test-first.log), [Wiederholung](/tmp/ls-152-npm-test.log), [unveränderte Basis](/tmp/ls-152-baseline.log), [CSS-Build](/tmp/ls-152-build-css.log)
+
+Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- und Dark-Mode-Abnahme, Persona-Panel, Python-Gates, Lint, Typprüfung und OCR wurden nicht ausgeführt. Ältere Playwright-Assertions referenzieren zum Teil entfernte Zeilenaktionen und frühere Standardtabellen-Selektoren. Staging wurde für die Diagnose gelesen. Der Kandidat liegt als lokaler Commit vor.
+
+WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
