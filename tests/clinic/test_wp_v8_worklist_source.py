@@ -1,5 +1,6 @@
 """Project durable ingest receipts into the authorized worklist rows."""
 
+import json
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from io import BytesIO
@@ -8,9 +9,8 @@ import pytest
 
 from src.app import app, db
 from src.clinic import policy, routes_worklist, workflow, worklist_entries
-from src.clinic.document_ingest import attach_document
 from src.clinic.ingest import IngestService
-from src.clinic.models import ClinicDictation
+from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool
 from src.clinic.worklist_layout import LayoutStore
 from src.models import Recording, User
@@ -77,22 +77,30 @@ def test_audio_kind_and_origin_label(author, tmp_path, origin, label):
     assert (row["source_kind"], row["source_label"]) == ("audio", label)
 
 
+def _legacy_document(dictation_id, author_id, created_at):
+    data = b"Synthetic note"
+    storage_key = f"clinic/documents/v1/{dictation_id}"
+    digest = sha256(data).hexdigest()
+    db.session.add(ClinicOriginal(
+        dictation_id=dictation_id, content_hash=digest, size_bytes=len(data),
+        storage_key=storage_key, origin_ref=f"document:txt:{author_id}", created_at=created_at,
+        receipt=json.dumps({"v": 1, "kind": "document", "format": "txt", "sha256": digest,
+                            "size": len(data), "actor_user_id": author_id, "storage_key": storage_key}),
+    ))
+    db.session.commit()
+
+
 def test_document_attached_in_the_same_second_keeps_the_audio_source(author, tmp_path):
     user_id, _ = author
     service = IngestService(tmp_path)
     dictation_id = _ingest(service, author, "web-upload")
-    attach_document(
-        service, dictation_id=dictation_id, actor_user_id=user_id,
-        data=b"Synthetic note", filename="note.txt", expected_version=0,
-        authorize=lambda dictation, actor: dictation.author_user_id == actor,
-        now=RECORDED_AT + timedelta(microseconds=1),
-    )
+    _legacy_document(dictation_id, user_id, RECORDED_AT + timedelta(microseconds=1))
 
     row = _worklist_row(author, dictation_id)
     assert (row["source_kind"], row["source_label"]) == ("audio", "Upload")
 
 
-def test_document_original_has_document_kind(author, tmp_path):
+def test_document_original_has_document_kind(author):
     user_id, _ = author
     recording = Recording(user_id=user_id, status="PENDING")
     db.session.add(recording)
@@ -100,11 +108,7 @@ def test_document_original_has_document_kind(author, tmp_path):
     dictation = ClinicDictation(recording_id=recording.id, author_user_id=user_id)
     db.session.add(dictation)
     _add_to_worklist(dictation, author)
-    attach_document(
-        IngestService(tmp_path), dictation_id=dictation.id, actor_user_id=user_id,
-        data=b"Synthetic note", filename="note.txt", expected_version=0,
-        authorize=lambda item, actor: item.author_user_id == actor, now=RECORDED_AT,
-    )
+    _legacy_document(dictation.id, user_id, RECORDED_AT)
 
     row = _worklist_row(author, dictation.id)
     assert (row["source_kind"], row["source_label"]) == ("document", None)

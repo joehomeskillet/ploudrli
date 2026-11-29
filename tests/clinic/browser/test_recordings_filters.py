@@ -145,10 +145,14 @@ def test_filter_toggle_preserves_values_and_server_apply(browser, app_base, role
             expect(row).to_be_visible()
             expect(row).to_have_attribute("data-id", original_id)
         toggle.click()
-        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+        filter_keys = {"author_id", "pool_id", "status", "from", "to"}
+        with page.expect_response(lambda response: (
+            urlsplit(response.url).path == "/api/clinic/v1/recordings"
+            and not (filter_keys & parse_qs(urlsplit(response.url).query).keys())
+        )) as response:
             listing.get_by_test_id("reset").click()
         assert response.value.ok
-        assert not ({"author_id", "pool_id", "status", "from", "to"} & parse_qs(urlsplit(response.value.url).query).keys())
+        assert not (filter_keys & parse_qs(urlsplit(response.value.url).query).keys())
         expect(listing.get_by_test_id("filter-search")).to_have_value("")
     finally:
         context.close()

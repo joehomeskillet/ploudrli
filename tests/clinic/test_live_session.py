@@ -86,12 +86,18 @@ def test_only_one_open_session_per_dictation(live_db):
 
     # a second dictation is independent
     other = _dictation(a)
-    assert ls.start(other.id, b.id, _sec(5)).state == ls.RECORDING
+    second = ls.start(other.id, b.id, _sec(5))
+    assert second.state == ls.RECORDING
 
     ended = ls.end(first.id, a.id, _sec(10))
     assert ended.state == ls.ENDED and ended.active_key is None
     assert ended.end_reason == ls.END_FINISHED
-    again = ls.start(dictation.id, b.id, _sec(11))
+    # SA-24: one live session per author is unconditional; b still holds the other one.
+    with pytest.raises(LiveSessionError) as info:
+        ls.start(dictation.id, b.id, _sec(11))
+    assert info.value.reason == ls.ACTIVE_SESSION
+    ls.end(second.id, b.id, _sec(11))
+    again = ls.start(dictation.id, b.id, _sec(12))
     assert again.id != first.id
 
 

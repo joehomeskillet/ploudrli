@@ -1,10 +1,10 @@
 import hashlib
+from pathlib import PurePosixPath
 
 import pytest
 
 from src.clinic.batch_import_plan import (
     KIND_AUDIO,
-    KIND_DOCUMENT,
     BatchItem,
     BatchLimits,
     BatchPlanError,
@@ -46,10 +46,19 @@ def test_classifies_audio_by_matching_signature(name: str, head: bytes) -> None:
         ("notiz.rtf", b"{\\rtf1 Notiz}"),
         ("notiz.docx", b"PK\x03\x04"),
         ("notiz.odt", b"PK\x03\x04"),
+        ("notiz.txt", b"Notiz\x00"),
+        ("notiz.txt", b"\x81"),
+        ("notiz.rtf", b" {\\rtf1 Notiz}"),
+        ("notiz.docx", b"PK\x05\x06"),
+        ("notiz.odt", b"Notiz"),
+        ("bericht.pdf", b"%PDF-1.4"),
+        ("bild.png", b"\x89PNG\r\n\x1a\n"),
     ],
 )
-def test_classifies_document_by_matching_header(name: str, head: bytes) -> None:
-    assert classify(name, head) == (KIND_DOCUMENT, "")
+def test_rejects_documents_even_with_matching_headers(name: str, head: bytes) -> None:
+    reason = f"unsupported_extension:{PurePosixPath(name).suffix}"
+    assert classify(name, head) == (None, reason)
+    assert plan_batch([_item(name, head)]) == [ItemVerdict(0, name, None, "unsupported", reason)]
 
 
 @pytest.mark.parametrize(
@@ -60,11 +69,6 @@ def test_classifies_document_by_matching_header(name: str, head: bytes) -> None:
         ("diktat.flac", b"OggS"),
         ("diktat.dss", b"\x03ds2"),
         ("diktat.m4a", b"ftypM4A "),
-        ("notiz.txt", b"Notiz\x00"),
-        ("notiz.txt", b"\x81"),
-        ("notiz.rtf", b" {\\rtf1 Notiz}"),
-        ("notiz.docx", b"PK\x05\x06"),
-        ("notiz.odt", b"Notiz"),
     ],
 )
 def test_rejects_type_mismatches(name: str, head: bytes) -> None:
@@ -78,19 +82,21 @@ def test_mixed_batch_returns_one_ordered_verdict_per_item() -> None:
     items = [
         _item("diktat.mp3", b"ID3"),
         _item("falsch.wav", b"Notiz"),
-        _item("notiz.txt", b"Notiz"),  # A rejected item does not reserve its digest.
-        _item("kopie.TXT", b"Notiz", uppercase_digest=True),
+        _item("notiz.txt", b"ID34"),  # A rejected item does not reserve its digest.
+        _item("spaeter.mp3", b"ID34"),
         _item("format.xyz", b"ID3"),
         _item("leer.txt", b""),
+        _item("kopie.MP3", b"ID34", uppercase_digest=True),
     ]
 
     assert plan_batch(items) == [
         ItemVerdict(0, "diktat.mp3", KIND_AUDIO, "accepted", ""),
         ItemVerdict(1, "falsch.wav", None, "type_mismatch", "type_mismatch"),
-        ItemVerdict(2, "notiz.txt", KIND_DOCUMENT, "accepted", ""),
-        ItemVerdict(3, "kopie.TXT", KIND_DOCUMENT, "duplicate", "same_content_as_2"),
+        ItemVerdict(2, "notiz.txt", None, "unsupported", "unsupported_extension:.txt"),
+        ItemVerdict(3, "spaeter.mp3", KIND_AUDIO, "accepted", ""),
         ItemVerdict(4, "format.xyz", None, "unsupported", "unsupported_extension:.xyz"),
         ItemVerdict(5, "leer.txt", None, "unsupported", "empty"),
+        ItemVerdict(6, "kopie.MP3", KIND_AUDIO, "duplicate", "same_content_as_3"),
     ]
 
 
@@ -116,20 +122,22 @@ def test_rejects_bad_names_and_exposes_only_safe_basename(name: str, basename: s
 
 def test_batch_limits_count_input_positions_but_charge_only_accepted_bytes() -> None:
     items = [
-        _item("gross.txt", b"1234567"),
-        _item("eins.txt", b"123456"),
-        _item("kopie.txt", b"123456"),
-        _item("spaeter.txt", b"12345"),
-        _item("passt.txt", b"1234"),
-        _item("danach.txt", b"a"),
-        _item("ueberzahl.txt", b"b"),
+        _item("gross.mp3", b"ID34567"),
+        _item("notiz.txt", b"123456"),
+        _item("eins.mp3", b"ID3456"),
+        _item("kopie.mp3", b"ID3456"),
+        _item("spaeter.mp3", b"ID345"),
+        _item("passt.mp3", b"ID34"),
+        _item("danach.mp3", b"ID3"),
+        _item("ueberzahl.mp3", b"ID39"),
     ]
-    limits = BatchLimits(max_files=6, max_file_bytes=6, max_total_bytes=10)
+    limits = BatchLimits(max_files=7, max_file_bytes=6, max_total_bytes=10)
 
     assert [(v.status, v.reason) for v in plan_batch(items, limits)] == [
         ("too_large", "file_size"),
+        ("unsupported", "unsupported_extension:.txt"),
         ("accepted", ""),
-        ("duplicate", "same_content_as_1"),
+        ("duplicate", "same_content_as_2"),
         ("batch_limit", "total_size"),
         ("accepted", ""),
         ("batch_limit", "total_size"),
