@@ -104,15 +104,18 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
                 support.save_rendered_dom(page, stem.with_suffix(".html"))
 
-        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
-        expect(view.locator("input")).to_have_count(0)
+        expect(view.get_by_test_id("rec-begin")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.locator('input:not([type="radio"])')).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
-        expect(tiles.get_by_role("button")).to_have_count(4)
+        expect(tiles.get_by_role("radio")).to_have_count(4)
         expect(tiles.locator('[data-recording-type]')).to_have_count(4)
-        for kind in ("sitzung", "patientengespraech", "notiz"):
-            expect(tiles.get_by_test_id(f"rec-start-{kind}")).to_be_enabled()
-        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text("Einverständnis")
-        expect(tiles.get_by_role("button", name=re.compile("Persönliche Notizen"))).to_contain_text(
+        expect(tiles.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+        for name in ("Sitzung", "Patientengespräch", "Persönliche Notizen"):
+            expect(tiles.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+        tiles.get_by_role("radio", name="Patientengespräch", exact=True).check()
+        expect(view.locator("#crv-purpose-note")).to_contain_text("Einwilligung")
+        tiles.get_by_role("radio", name="Persönliche Notizen", exact=True).check()
+        expect(view.locator("#crv-purpose-note")).to_contain_text(
             "Nur für Sie sichtbar. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
@@ -127,7 +130,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 if (used) window.stockUploadUsed = true;
             }, { flush: 'sync', immediate: true });
         }""")
-        view.get_by_test_id("rec-start").click()
+        tiles.get_by_role("radio", name="Bericht", exact=True).check()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()

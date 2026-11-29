@@ -24,7 +24,7 @@ FILTERS = {
     "search": "Suche",
     "status": "Status",
     "period": "Zeitraum",
-    "pool": "Schreibdienst",
+    "pool": "Schreibteam",
     "author": "Diktiert von",
     "type": "Art",
 }
@@ -146,7 +146,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         author = first["dictated_by"]
         expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
         expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
-        listing.get_by_label("Schreibdienst", exact=True).fill(pool["name"])
+        listing.get_by_label("Schreibteam", exact=True).fill(pool["name"])
         listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
         for label in ("Von", "Bis"):
             date = listing.get_by_label(label, exact=True)
@@ -181,9 +181,13 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             if navigate:
                 navigate()
             view = page.get_by_test_id("clinic-recording-view")
-            expect(view.get_by_role("heading", name="Was möchten Sie aufnehmen?")).to_be_visible()
+            purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
+            expect(purposes).to_be_visible()
+            expect(purposes.get_by_role("radio")).to_have_count(4)
             for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
-                expect(view.get_by_role("button", name=name)).to_be_enabled()
+                expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+            expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+            expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
 

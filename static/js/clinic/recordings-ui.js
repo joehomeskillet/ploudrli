@@ -32,7 +32,7 @@ export const TEXT = Object.freeze({
     title: 'Aufnahmen',
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
-    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
+    searchPlaceholder: 'Titel, Name, Fall-ID',
     periodAny: 'Gesamter Zeitraum',
     pending: 'Noch nicht beim Schreibdienst',
     pendingSaved: 'Diese Aufnahmen sind gespeichert.',

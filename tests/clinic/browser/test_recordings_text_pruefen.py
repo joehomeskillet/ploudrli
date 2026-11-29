@@ -65,7 +65,7 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
         )
         assert action.evaluate('(button) => button.getBoundingClientRect().height') >= 48
         page.keyboard.press('Enter')
-        expect(page).to_have_url(app_base + '/#/diktat')
+        expect(page).to_have_url(app_base + f'/#/diktat/{dictation}')
         expect(page.get_by_test_id('clinic-correction-view')).to_have_attribute('data-open-mode', 'correction')
         assert page.evaluate('history.state.dictationId') == dictation
         correction = page.request.get(app_base + f'/api/clinic/v1/dictations/{dictation}/correction')

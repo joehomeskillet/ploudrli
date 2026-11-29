@@ -132,14 +132,15 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             else:
                 start.click()
             _mounted(page)
-            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-start"))
+            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            # Owner decision Q-RD: the recorder opens on a separate four-template picker.
+            # Starting and choosing the recording purpose are separate actions.
             templates = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
-            expect(templates.get_by_role("button")).to_have_count(4)
+            expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
