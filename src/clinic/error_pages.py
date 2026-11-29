@@ -9,6 +9,7 @@ from flask import current_app, g, jsonify, redirect, render_template, request, u
 from werkzeug.exceptions import HTTPException, InternalServerError
 from werkzeug.routing import RequestRedirect
 
+from src.config import ui_themes
 from src.utils.localization import api_error
 from src.utils.security import is_safe_url
 
@@ -113,7 +114,10 @@ def _render(status: int) -> str:
         href, label = start, 'Zur Startseite'
     view = dict(status=status, title=title, message=message, note=note,
                 request_id=reference, action_href=href, action_label=label,
-                assets=url_for('static', filename=''))
+                assets=url_for('static', filename=''),
+                recorder_only_hint=g.get('clinic_recorder_only_hint', False),
+                error_theme_defaults={'colorScheme': ui_themes.NEW_USER_COLOR_SCHEME,
+                                      'uiTheme': ui_themes.NEW_USER_THEME})
     # The minimal fallback is rendered without context processors (they may be
     # the failure), so it gets the versioned stylesheet URL's value directly.
     from src.app import _app_version

@@ -2,8 +2,8 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
-accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
+its module root renders (1280x720), that icon-only entries have accessible names and a tooltip,
+and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
 The browser cases need Playwright, its Chromium, the gitignored static/vendor and a built static/css/tailwind.css.
@@ -106,7 +106,7 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
@@ -196,35 +196,6 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             page.locator("[data-testid=archive-back]").click()
             page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
             assert _hash(page) == "#/aufnahmen"
-            assert not page.js_errors, page.js_errors
-        finally:
-            browser.close()
-
-
-def test_phone_entries_reachable_with_accessible_names(live_server):
-    from playwright.sync_api import sync_playwright
-
-    base, dictation = live_server
-    with sync_playwright() as p:
-        browser = _launch(p)
-        try:
-            page = _start(browser, base, dictation, 390, 844)
-            # Icon-only at 390 px: the visible label is hidden, the accessible name stays.
-            new = page.locator("[data-testid=nav-clinic-new]")
-            offline = page.locator("[data-testid=nav-clinic-offline]")
-            assert new.is_visible() and offline.is_visible()
-            assert new.get_attribute("aria-label") == "Neue Aufnahme"
-            assert offline.get_attribute("aria-label") == "Verbindungsstatus / Entwürfe"
-            for view_root, entry in (("[data-testid=clinic-recording-view]", "nav-clinic-new"),
-                                     (".clinic-offline", "nav-clinic-offline"),
-                                     ("[data-testid=clinic-live-picker]", "menu-live"),  # no ?dictation after a header-link reload
-                                     ("[data-testid=clinic-archive-view]", "menu-archive"),
-                                     ("[data-testid=clinic-import-view]", "menu-file"),
-                                     (".clinic-settings-view", "user-menu:nav-clinic-settings")):
-                page.locator("[data-testid=nav-recordings]").click()
-                page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
-                _open_entry(page, entry)
-                page.locator(view_root).wait_for(state="visible", timeout=30000)
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

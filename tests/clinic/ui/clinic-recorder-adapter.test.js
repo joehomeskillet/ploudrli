@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 
-function stoppedTake(offlineDrafts) {
+function stoppedTake(offlineDrafts, recordingFormats) {
     const state = {
         audioChunks: { value: [new Blob(['first']), new Blob(['last'])] },
         audioBlobURL: { value: 'blob:synthetic' },
@@ -10,7 +10,7 @@ function stoppedTake(offlineDrafts) {
     };
     const stock = { uploadRecordedAudio: vi.fn(), discardRecording: vi.fn(), clearRecording: vi.fn() };
     const upload = vi.fn();
-    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts), state, stock, upload };
+    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts, recordingFormats), state, stock, upload };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -43,6 +43,16 @@ describe('clinic recorder upload', () => {
         expect(stock.discardRecording).not.toHaveBeenCalled();
     });
 
+    it('names a managed local take using the captured container', async () => {
+        const mimeType = 'audio/mp4;codecs=opus';
+        const { recorder, state } = stoppedTake(() => ({ canUseLocalFiles: true }), [{ mimeType, extension: 'm4a' }]);
+        state.mediaRecorder.value.mimeType = mimeType;
+        const file = recorder.recordedFile();
+        expect(file.name).toBe('aufnahme.m4a');
+        expect(file.type).toBe('audio/mp4');
+        expect(await file.text()).toBe('firstlast');
+    });
+
     it('keeps the original title, type and take ID across upload retries', async () => {
         const { recorder, stock, upload } = stoppedTake();
         const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'notiz' };
@@ -57,6 +67,23 @@ describe('clinic recorder upload', () => {
         expect(title).toBe('Original');
         expect(metadata).toEqual({ id: expect.any(String), clientUploadId: metadata.id, retry: false, recording_type: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
+    });
+
+    it('keeps an encrypted recovery until its retried upload has a receipt', async () => {
+        const { recorder, upload } = stoppedTake();
+        const file = new File(['recovered audio'], 'aufnahme.wav', { type: 'audio/wav' });
+        const onSaved = vi.fn();
+        recorder.restoreRecoveredFile({ file, onSaved });
+        const take = { title: 'Wiederhergestellte Aufnahme', recording_type: 'bericht' };
+        const receipt = { dictation_id: 'synthetic-dictation', recording_type: 'bericht' };
+        upload.mockResolvedValueOnce({}).mockResolvedValueOnce(receipt);
+
+        await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('no_receipt');
+        expect(onSaved).not.toHaveBeenCalled();
+        await expect(recorder.uploadRecordedAudio(take)).resolves.toEqual(receipt);
+        expect(onSaved).toHaveBeenCalledOnce();
+        const [, , metadata] = upload.mock.calls[0];
+        expect(upload).toHaveBeenLastCalledWith(file, take.title, { ...metadata, retry: true });
     });
 
     it('keeps a new recording when the previous upload finishes', async () => {

@@ -404,9 +404,9 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease before loading the document.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
@@ -422,28 +422,22 @@ def test_dictation_files_round_trip(file_server, tmp_path):
             for theme in ('light', 'dark'):
                 page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
                               "document.documentElement.dataset.theme = theme; }", theme)
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720)):
                     page.set_viewport_size({'width': width, 'height': height})
                     page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
                     files.evaluate("(element, width) => element.scrollIntoView({"
                                    " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
-                    assert files.locator('summary, button').evaluate_all(
+                    controls_fit = (
                         "controls => controls.every(control => {"
                         " const r = control.getBoundingClientRect();"
                         " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
                         " && r.top >= 0 && r.bottom <= innerHeight; })"
                     )
+                    controls = files.locator('summary, button')
+                    page.wait_for_function(controls_fit, arg=controls.element_handles())
+                    assert controls.evaluate_all(controls_fit)
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
-                    if width == 390:
-                        html = page.evaluate("() => { const clone = document.documentElement.cloneNode(true);"
-                                             "clone.querySelectorAll('script,meta[name=csrf-token],audio').forEach(n => n.remove());"
-                                             "clone.querySelector('[data-testid=text]').textContent = document.querySelector('[data-testid=text]').value;"
-                                             "clone.querySelectorAll('link[href]').forEach(link => {"
-                                             "if (link.getAttribute('href').startsWith('/static/css/'))"
-                                             "link.href = '../../' + link.getAttribute('href').slice(1); else link.remove(); });"
-                                             "return '<!doctype html>' + clone.outerHTML; }")
-                        (artifacts / f'{name}.html').write_text(html, encoding='utf-8')
 
         def download(kind):
             path = tmp_path / f'diktat.{kind}'
@@ -496,7 +490,6 @@ def test_context_drawer_returns_focus_to_each_trigger(live_server):
         try:
             page = _login(browser, base, TYPIST)
             _open_from_worklist(page, base)
-            page.set_viewport_size({"width": 390, "height": 844})
             editor = page.get_by_test_id("clinic-correction-view")
             drawer = editor.get_by_test_id("context-drawer")
             close = drawer.get_by_test_id("drawer-close")

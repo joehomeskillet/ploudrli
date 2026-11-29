@@ -129,7 +129,7 @@ def _capture(page, focus, dest, state, *, modal=False):
                 page.locator('button.v8-theme').click()
                 avatar.click()
         expect(page.locator('html.dark')).to_have_count(int(theme == 'dark'))
-        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+        for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({'width': width, 'height': height})
             focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             page.screenshot(path=dest / f'{state}-{width}x{height}-{theme}.png', animations='disabled')
@@ -226,10 +226,13 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
+            session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
             edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
                 "button", name="Bearbeiten", exact=True
             )
+            expect(edit).to_be_visible()
             expect(edit).to_be_enabled()
+            expect(session_review).not_to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
@@ -239,7 +242,11 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
-            _publish(admin, base, path, [author, typist])
+            def publish_before_submit(route):
+                _publish(admin, base, path, [author, typist])
+                route.continue_()
+
+            page.route("**/parity/commands", publish_before_submit, times=1)
             with page.expect_response(lambda r: r.url.endswith("/parity/commands") and r.request.method == "POST") as outdated:
                 submit.click()
             assert outdated.value.request.post_data_json["payload"]["acceptance_rule_id"] == rule
@@ -309,8 +316,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             _capture(page, dialog, tmp_path, 'p07-confirm', modal=True)
             page.set_viewport_size({"width": 1440, "height": 900})
             page.screenshot(path=tmp_path / "p07-confirm-1440.png")
-            page.set_viewport_size({"width": 390, "height": 844})
-            page.screenshot(path=tmp_path / "p07-confirm-390.png")
             with Session(engine) as session:
                 recording_id = session.get(ClinicDictation, did).recording_id
                 prior_audit = {item.id: item.to_dict() for item in
@@ -336,8 +341,11 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
+            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            expect(decision).to_be_visible()
+            expect(session_review).not_to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
-            _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
+            _capture(page, decision, tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
             expect(output.get_by_test_id('revision')).to_be_visible()

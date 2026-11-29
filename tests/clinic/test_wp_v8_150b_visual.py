@@ -42,7 +42,7 @@ Vue.createApp({components:{AsrProfilesView}, setup:()=>({client,user:{id:1}}),
 </script></body></html>"""
 
 
-def test_g7_asr_consent_desktop_mobile_and_denied(tmp_path):
+def test_g7_asr_consent_desktop_and_denied(tmp_path):
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -81,9 +81,6 @@ def test_g7_asr_consent_desktop_mobile_and_denied(tmp_path):
             assert [w['path'] for w in page.evaluate('window.writes')] == [
                 '/asr-profiles/selection', '/voice-consent/grant', '/voice-consent/revoke',
             ]
-            page.set_viewport_size({'width': 390, 'height': 844})
-            page.screenshot(path=str(proofs / 'asr-consent-mobile.png'), full_page=True)
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.add_init_script('window.deny = true')
             page.reload()
             expect(page.get_by_role('button', name='Einwilligen', exact=True)).to_be_disabled()

@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -39,7 +40,7 @@ from src.app import app, db
 from src.clinic import identity, pools, workflow
 from src.clinic.models import ClinicContextRevision, ClinicDictation
 from src.init_db import initialize_database
-from src.models import Recording, User
+from src.models import Group, GroupMembership, Recording, User
 
 port, author_email, password, typist_email, stranger_email = sys.argv[1:]
 
@@ -59,13 +60,22 @@ with app.app_context():
     author = add_user("w207", author_email, "Autor Beispiel")
     typist = add_user("typist207", typist_email, "Schreibkraft Nord")
     add_user("stranger207", stranger_email, "Unbeteiligte Person")
-    pool = pools.ClinicAuthorPool(name="Synthetischer Autorenpool", created_by=admin.id)
-    db.session.add(pool)
-    db.session.flush()
-    for case, title, notes, assignee in (
-        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist),
-        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author),
+    author_pool_ids = []
+    for case, title, notes, assignee, team in (
+        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist, "Schreibteam Limmat"),
+        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author, "Schreibteam Aare"),
     ):
+        pool = pools.ClinicAuthorPool(name=f"Synthetischer Autorenpool {assignee.username}", created_by=admin.id)
+        group = Group(name=team, created_by=admin.id)
+        db.session.add_all((pool, group))
+        db.session.flush()
+        staff = pools.ClinicStaffPool(group_id=group.id, created_by=admin.id)
+        db.session.add(staff)
+        db.session.flush()
+        db.session.add(pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=admin.id))
+        author_pool_ids.append(pool.id)
+        if assignee == typist:
+            db.session.add(GroupMembership(group_id=group.id, user_id=typist.id, role="user"))
         rec = Recording(user_id=author.id, title=title, notes=notes, status="COMPLETED", original_filename="s.wav")
         db.session.add(rec)
         db.session.flush()
@@ -77,7 +87,8 @@ with app.app_context():
             id=dic.id, author_user_id=author.id, pool_id=pool.id, status=workflow.TO_WRITE,
             assignee_user_id=assignee.id, audio_seconds=30))
     db.session.commit()
-    pools.allow(typist.id, "pool", actor_id=admin.id, pool_id=pool.id, actions=("view",))
+    for pool_id in author_pool_ids:
+        pools.allow(typist.id, "pool", actor_id=admin.id, pool_id=pool_id, actions=("view",))
 server = make_server("127.0.0.1", int(port), app, threaded=True)
 print("READY", flush=True)
 server.serve_forever()
@@ -229,12 +240,13 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     expect(view).to_be_visible()
                     expect(page.locator("html.dark")).to_have_count(int(theme == "dark"))
                     rows = view.locator("[data-row]")
+                    count = view.get_by_test_id("result-count")
                     expect(rows).to_have_count(len(visible))
 
                     def assert_columns():
                         for case in sorted(visible):
-                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fall-ID {case}"))
-                            expect(row.locator(".titletext strong")).to_have_text(f"Fall-ID {case}")
+                            row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fallnummer {case}"))
+                            expect(row.locator(".titletext strong")).to_have_text(f"Fallnummer {case}")
                             for label, value in zip(("Titel", "Anmerkung", "Empfänger"), cases[case], strict=True):
                                 cell = row.locator(f'td[data-label="{label}"]')
                                 expect(cell).to_be_visible(timeout=5000)
@@ -252,30 +264,53 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         state = "rows" if visible else "empty"
                         if not visible:
                             expect(view.get_by_test_id("empty-state")).to_contain_text("Keine Diktate")
-                        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                        for width, height in ((1440, 900), (1280, 720)):
                             page.set_viewport_size({"width": width, "height": height})
                             assert_columns()
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             stem = f"p068-{width}x{height}-{theme}-{state}"
-                            if width == 390:
-                                page.screenshot(path=Path(output) / f"{stem}-top.png", animations="disabled")
-                                target = rows.first if visible else view.get_by_test_id("empty-state")
-                                target.evaluate("element => element.scrollIntoView({block: 'center'})")
-                                expect(target).to_be_in_viewport()
-                            elif width == 1280 and visible:
+                            if width == 1280 and visible:
                                 rows.last.scroll_into_view_if_needed()
                             page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
 
-                    search = view.get_by_role("searchbox", name="Metadatensuche")
-                    for term, case in (("Stimmprobe", "SYN-2071"), ("Zweitlesung", "SYN-2072"),
-                                       ("Schreibkraft Nord", "SYN-2071")):
-                        with page.expect_response(lambda response: response.url.startswith(rows_url + "?")
-                                                  and "search=" in response.url) as pending:
+                    search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
+                    empty_state = view.get_by_test_id("empty-state")
+                    for term, matches in (
+                        ("Stimmprobe", {"SYN-2071"}),
+                        ("Zweitlesung", {"SYN-2072"}),
+                        ("Schreibkraft Nord", {"SYN-2071"}),
+                        ("Autor Beispiel", set(cases)),
+                        ("Schreibteam Limmat", {"SYN-2071"}),
+                        ("Schreibteam Aare", {"SYN-2072"}),
+                        ("SYN-2071", {"SYN-2071"}),
+                        ("SYN-2072", {"SYN-2072"}),
+                    ):
+                        with page.expect_response(
+                            lambda response: response.url.startswith(rows_url + "?")
+                            and parse_qs(urlsplit(response.url).query).get("search") == [term]
+                        ) as pending:
                             search.fill(term)
                             search.press("Enter")
-                        expected = [case] if case in visible else []
+                        expected = visible & matches
                         assert_items(pending.value, expected)
-                        expect(rows.locator(".titletext strong")).to_have_text([f"Fall-ID {item}" for item in expected])
+                        expect(rows).to_have_count(len(expected))
+                        for case in expected:
+                            label = f"Fallnummer {case}"
+                            expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
+                        expect(count).to_have_text("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
+                        if not expected:
+                            expect(empty_state).to_contain_text("Keine Treffer")
+
+                    with page.expect_response(rows_url) as cleared:
+                        search.fill("")
+                        search.press("Enter")
+                    assert_items(cleared.value, visible)
+                    expect(search).to_have_value("")
+                    expect(rows).to_have_count(len(visible))
+                    expect(count).to_have_text("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
+                    if not visible:
+                        expect(empty_state).to_contain_text("Keine Diktate")
+                    assert_columns()
                     assert not errors, errors
         finally:
             browser.close()

@@ -58,9 +58,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
     try:
         page = context.new_page()
-        page.goto(app_base + "/#/neu")
+        support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("button")).to_have_count(4)
@@ -102,6 +102,8 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
         expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
+        expect(view.get_by_role("button", name="Diktat öffnen")).to_be_visible()
+        support.capture_recorder_only(page, "desktop-recorder-sent-1280x720-light")
         assert page.url.endswith("/#/neu")
         assert page.evaluate("window.stockUploadUsed") is False
         assert posts == [app_base + "/upload"] * 2
@@ -136,6 +138,7 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
             page.get_by_role("button", name="In den Papierkorb").click()
         assert trash.value.ok, trash.value.text()
+        assert trash.value.status == 204, trash.value.text()
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
         expect(row).to_have_count(0)
@@ -213,7 +216,7 @@ def _check_offline_take(context, base, managed):
     context.set_offline(False)
     recovery = context.new_page()
     attest(recovery)
-    recovery.set_viewport_size({'width': 390, 'height': 844})
+    recovery.set_viewport_size({'width': 1440, 'height': 900})
     recovery.goto(base + '/#/offline')
     unlock(recovery)
     row = recovery.get_by_test_id('draft')
@@ -223,11 +226,52 @@ def _check_offline_take(context, base, managed):
     )
     for action in ('restore', 'discard'):
         bounds = row.get_by_test_id(action).bounding_box()
-        assert bounds['width'] >= 48 and bounds['height'] >= 48 and 0 <= bounds['x'] <= 390 - bounds['width']
+        assert bounds['width'] >= 48 and bounds['height'] >= 48 and 0 <= bounds['x'] <= 1440 - bounds['width']
     with recovery.expect_download() as restored:
         recovery.get_by_test_id('restore').click()
     assert restored.value.path().read_bytes().startswith(b'\x1a\x45\xdf\xa3')  # WebM header
     recovery.close()
+
+    for size in support.MOBILE_VIEWPORTS:
+        for theme in support.THEMES if os.environ.get('MB01_ARTIFACTS') else ('light',):
+            with context.browser.new_context(storage_state=context.storage_state(indexed_db=True),
+                                             **support.recorder_context_options(size),
+                                             **support.theme_context_options(theme)) as mobile:
+                mobile.add_init_script(support.theme_init_script(theme))
+                recovery = mobile.new_page()
+                errors = []
+                recovery.on('pageerror', lambda error: errors.append(str(error)))
+                attest(recovery)
+                recovery.goto(base)
+                assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")
+                password = recovery.get_by_label('Passwort für gesicherte Aufnahmen')
+                expect(password).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+                support.capture_recorder_only(recovery, f'recovery-locked-{size}-{theme}')
+                password.fill('synthetic offline passphrase')
+                recovery.get_by_role('button', name='Aufnahmen öffnen', exact=True).click()
+                expect(recovery.get_by_test_id('clinic-recovery-notice')).to_contain_text('Entsperrt.')
+                recover = recovery.get_by_role('listitem').filter(has_text='Aufnahme auf diesem Gerät gesichert')
+                resume = recover.get_by_role('button', name='Weiter aufnehmen')
+                expect(resume, f'Wiederherstellung bei {size}').to_be_enabled(timeout=10_000)
+                assert not errors, errors
+                assert resume.bounding_box()['height'] >= 48
+                resume.click()
+                restored = recovery.get_by_test_id('clinic-recording-view').locator('audio')
+                expect(restored).to_be_visible()
+                recovery.wait_for_function("""() => {
+                    const audio = document.querySelector('[data-testid="clinic-recording-view"] audio');
+                    return audio?.currentSrc.startsWith('blob:') && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                        && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.error;
+                }""")
+                continue_capture = recovery.get_by_role('button', name='Weiter aufnehmen', exact=True)
+                expect(continue_capture).to_be_visible()
+                expect(continue_capture).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+                expect(recovery.get_by_test_id('rec-open-file')).to_have_count(0)
+                expect(recovery.get_by_test_id('rec-save-file')).to_have_count(0)
+                support.capture_recorder_only(recovery, f'recovery-audio-{size}-{theme}')
+                continue_capture.click()
+                expect(recovery.get_by_test_id('rec-pause')).to_be_visible()
+                recovery.get_by_test_id('rec-stop').click()
 
     page.route('**/upload', lambda route: route.fulfill(status=503), times=1)
     view.get_by_test_id('rec-send').click()
@@ -268,37 +312,33 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             }""", static_root), encoding='utf-8')
 
     def open_page(role, size, theme):
-        width, height = support.VIEWPORTS[size]
-        ctx = browser.new_context(storage_state=role_states[role], viewport={'width': width, 'height': height},
+        ctx = browser.new_context(storage_state=role_states[role], **support.recorder_context_options(size),
                                   **support.theme_context_options(theme))
         ctx.add_init_script(support.theme_init_script(theme))
         return ctx, ctx.new_page()
 
-    for size in support.VIEWPORTS if out else ('390x844',):
+    for size in support.RECORDER_VIEWPORTS if out else ('1440x900', *support.MOBILE_VIEWPORTS):
         for theme in support.THEMES if out else ('light',):
+            mobile = size in support.MOBILE_VIEWPORTS
             author, page = open_page('author', size, theme)
             page.goto(app_base + '/#/neu')
             view = page.get_by_test_id('clinic-recording-view')
             expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
-            view.get_by_test_id('mode-file').click()
-            expect(view.locator('#crv-file')).to_be_disabled()
-            view.get_by_test_id('file-type-bericht').click()
-            payload = wav.getvalue()[:-2] + bytes((list(support.VIEWPORTS).index(size), support.THEMES.index(theme)))
-            view.locator('input[type=file]').set_input_files({
-                'name': f'schutz-{size}-{theme}.wav', 'mimeType': 'audio/wav', 'buffer': payload,
-            })
+            payload = wav.getvalue()[:-2] + bytes((list(support.RECORDER_VIEWPORTS).index(size), support.THEMES.index(theme)))
+            recording = {'name': f'schutz-{size}-{theme}.wav', 'mimeType': 'audio/wav', 'buffer': payload}
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('console', lambda msg: errors.append(msg.text) if msg.type in ('warning', 'error') else None)
-            with page.expect_response(lambda res: res.url.endswith('/upload') and res.request.method == 'POST') as upload:
-                view.get_by_test_id('file-upload').click()
-            assert upload.value.status == 202, upload.value.text()
-            expect(view.get_by_test_id('status')).to_contain_text('Gespeichert')
-            expect(view.get_by_test_id('created-id')).to_have_text(upload.value.json()['dictation_id'])
+            receipt = _prepare_draft(page, app_base, view, recording, mobile)
+            if not mobile:
+                expect(view.get_by_test_id('status')).to_contain_text('Gespeichert')
+            expect(view.get_by_test_id('created-id')).to_have_text(receipt['dictation_id'])
             assert not any('Vue warn' in error for error in errors), errors
-            did = upload.value.json()['dictation_id']
+            did = receipt['dictation_id']
             path = app_base + f'/api/clinic/v1/dictations/{did}'
+            if mobile:
+                view.get_by_label('Titel', exact=True).fill('Synthetische geschützte Aufnahme')
             view.get_by_test_id('save-draft').click()
             expect(view.get_by_test_id('submit-draft')).to_be_enabled()
             view.get_by_text('Diktat-Schutz (optional)', exact=True).click()
@@ -313,14 +353,15 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
             author.close()
 
-            typist, page = open_page('typist', size, theme)
+            detail_size = '1440x900' if mobile else size
+            typist, page = open_page('typist', detail_size, theme)
             assert typist.request.get(path + '/detail').json()['protection_required'] is True
             support._show_recordings(page, app_base)
             page.evaluate("""id => document.querySelector('#app').__vue_app__._instance.proxy
                 .openClinicDictation({dictationId: id, mode: 'player'})""", did)
             view = page.get_by_test_id('clinic-detail-view')
             expect(view.get_by_label('Schutzcode', exact=True)).to_be_visible()
-            capture(page, 'detail-locked', size, theme)
+            capture(page, f'detail-locked-from-{size}', detail_size, theme)
             view.get_by_label('Schutzcode', exact=True).fill('incorrect')
             view.get_by_role('button', name='Entsperren').click()
             expect(view.get_by_text('Code falsch oder keine Berechtigung.', exact=True)).to_be_visible()
@@ -334,7 +375,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             page.wait_for_function("document.querySelector('[data-testid=detail-playback] audio').currentTime > 0")
             assert typist.request.get(path + '/audio/derived').body().startswith(b'RIFF')
             assert 'text' in typist.request.get(path + '/correction').json()
-            capture(page, 'detail-open', size, theme)
+            capture(page, f'detail-open-from-{size}', detail_size, theme)
             typist.close()
 
             outsider, page = open_page('lead', size, theme)
@@ -346,11 +387,34 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             outsider.close()
 
 
-@pytest.mark.parametrize('size', support.VIEWPORTS)
+def _prepare_draft(page, base, view, wav, mobile):
+    if mobile:
+        csrf = page.request.get(base + '/api/csrf-token').json()['csrf_token']
+        upload = page.request.post(base + '/upload', headers={'X-CSRFToken': csrf}, multipart={'file': wav})
+        assert upload.status == 202, upload.text()
+        receipt = upload.json()
+        page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
+        page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
+        return receipt
+    view.get_by_test_id('mode-file').click()
+    tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
+    expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
+    expect(view.locator('#crv-file')).to_be_disabled()
+    tiles.get_by_test_id('file-type-bericht').click()
+    expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
+    view.locator('input[type=file]').set_input_files(wav)
+    with page.expect_response(base + '/upload') as upload:
+        view.get_by_test_id('file-upload').click()
+    assert upload.value.status == 202, upload.value.text()
+    return upload.value.json()
+
+
+@pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
-    width, height = support.VIEWPORTS[size]
-    author = browser.new_context(viewport=dict(width=width, height=height),
+    width, height = support.RECORDER_VIEWPORTS[size]
+    mobile = size in support.MOBILE_VIEWPORTS
+    author = browser.new_context(**support.recorder_context_options(size),
                                  storage_state=role_states['author'], **support.theme_context_options(theme))
     admin = browser.new_context(storage_state=role_states['admin'])
     try:
@@ -358,28 +422,18 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         page = author.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        support.navigation.show_recording(page, app_base)
+        support.navigation.show_recording(page, app_base, recorder_only=mobile)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
         view = page.get_by_test_id('clinic-recording-view')
         out = os.environ.get('P04_ARTIFACTS')
         if out:
             page.screenshot(path=Path(out) / f'p04-empty-{size}-{theme}.png', full_page=True, animations='disabled')
-        view.get_by_test_id('mode-file').click()
-        tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
-        expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
-        expect(view.locator('#crv-file')).to_be_disabled()
-        tiles.get_by_test_id('file-type-bericht').click()
-        expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
         audio = io.BytesIO()
         with wave.open(audio, 'wb') as wav:
             wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
             wav.writeframes(bytes([width % 256, height % 256, len(theme), 0]) * 8000)
-        view.locator('#crv-file').set_input_files(dict(name=f'synthetic-{size}-{theme}.wav',
-                                                       mimeType='audio/wav', buffer=audio.getvalue()))
-        with page.expect_response(app_base + '/upload') as upload:
-            view.get_by_test_id('file-upload').click()
-        assert upload.value.status == 202, upload.value.text()
-        receipt = upload.value.json()
+        recording = dict(name=f'synthetic-{size}-{theme}.wav', mimeType='audio/wav', buffer=audio.getvalue())
+        receipt = _prepare_draft(page, app_base, view, recording, mobile)
         expect(view.get_by_test_id('created-id')).to_have_text(receipt['dictation_id'])
         form = view.get_by_test_id('draft-metadata')
         expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
@@ -398,9 +452,15 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
             'If-Match': '0', 'Idempotency-Key': str(uuid.uuid4()),
         }, data=dict(acceptance_required=True, approver_ids=[]))
         assert policy.ok, policy.text()
-        view.get_by_test_id('open-created').click()
-        expect(page.get_by_role('heading', name='Schreibplatz')).to_be_visible()
-        page.go_back()
+        if mobile:
+            expect(view.get_by_test_id('open-created')).to_be_hidden()
+            page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
+            page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
+        else:
+            view.get_by_test_id('open-created').click()
+            expect(page.get_by_role('heading', name='Schreibplatz')).to_be_visible()
+            page.go_back()
+        expect(form).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         expect(form.get_by_label('Titel')).to_have_value('Synthetischer P04-Entwurf')
         expect(form.get_by_label('Anmerkung')).to_have_value('Synthetische Anmerkung für den Versand.')
         expect(form.get_by_label('Priorität')).to_have_value('128')
@@ -418,11 +478,11 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
 
 
 @pytest.mark.parametrize('theme', support.THEMES)
-@pytest.mark.parametrize('size', support.VIEWPORTS)
+@pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
 def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_base, size, theme):
-    width, height = support.VIEWPORTS[size]
+    mobile = size in support.MOBILE_VIEWPORTS
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
-                                  viewport={'width': width, 'height': height}, **support.theme_context_options(theme))
+                                  **support.recorder_context_options(size), **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
@@ -515,7 +575,14 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
         assert len(uploads) == 1
         assert sends == [{'take_id': uploads[0]['take_id']}] * 2
-        page.get_by_test_id('nav-recordings').click()
-        expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+        if mobile:
+            expect(view.get_by_test_id('open-created')).to_have_count(0)
+            page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
+            expect(page.get_by_role('heading', name='Meine offenen Aufnahmen')).to_be_visible()
+            expect(page.get_by_text('Offene Aufnahmen werden geladen …')).to_have_count(0)
+            expect(page.locator(f'[data-draft-id="{uploads[0]["dictation_id"]}"]')).to_have_count(0)
+        else:
+            page.get_by_test_id('nav-recordings').click()
+            expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
     finally:
         context.close()

@@ -9,7 +9,7 @@ from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, TEAM_PAGE, _login, brow
 ENDPOINT = "/api/clinic/v1/admin/task-models"
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_model_selection_reachable_and_saved(live_server, browser, width, height):
     base, _ = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
@@ -28,7 +28,6 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
     expect(link).to_have_count(1)
     link.focus()
     link.press("Enter")
-    # Selecting a section closes the phone navigation.
     open_navigation()
     expect(link).to_have_attribute("aria-current", "page")
     if toggle.is_visible():
@@ -68,9 +67,6 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
     if out:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(Path(out) / f"modellwahl-{width}.png"), full_page=True)
-        if width == 390:
-            submit.scroll_into_view_if_needed()
-            page.screenshot(path=str(Path(out) / "modellwahl-390-speichern.png"))
     cpu.fill(previous_cpu)
     summary.fill(previous)
     submit.click()
