@@ -45,8 +45,8 @@ def _env():
         yield
 
 
-def _user(prefix="ic", *, is_admin=False):
-    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x", is_admin=is_admin)
+def _user(prefix="ic"):
+    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x")
     db.session.add(row)
     db.session.commit()
     return row
@@ -68,7 +68,7 @@ def _import_rights(request):
 @pytest.fixture
 def env(tmp_path):
     policy = _policy()
-    admin, author, other = _user(), _user("au", is_admin=True), _user("ot", is_admin=True)
+    admin, author, other = _user(), _user("au"), _user("ot")
     reg = ch.register_agent(policy, actor_user_id=admin.id, display_name="Agent",
                             allowed_sources=["usb-1", "usb-2"], credential_fingerprint="aa" * 20)
     principal = ch.authenticate_agent("aa" * 20)
