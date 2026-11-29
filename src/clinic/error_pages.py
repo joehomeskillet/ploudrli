@@ -190,8 +190,11 @@ def _finish_error(response):
     response.direct_passthrough = False
     response.set_data(body)
     response.content_type = 'application/json' if as_json else 'text/html; charset=utf-8'
-    for header in ('Content-Encoding', 'Content-Range', 'Content-Disposition', 'ETag', 'Last-Modified'):
+    for header in ('Content-Encoding', 'Content-Disposition', 'ETag', 'Last-Modified'):
         response.headers.pop(header, None)
+    # On 416, Content-Range describes the requested resource even after body replacement.
+    if status != 416:
+        response.headers.pop('Content-Range', None)
     response.headers['X-Request-ID'] = reference
     return response
 

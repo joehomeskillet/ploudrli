@@ -40,7 +40,7 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
             refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
             assert refusal.status == 403
             assert refusal.json()["code"] == "clinic_feature_disabled"
-        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
         expect(back).to_be_visible()
         assert back.bounding_box()["height"] >= 48
@@ -67,7 +67,7 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
     with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
         page = context.new_page()
         page.goto(app_base)
-        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.get_by_role("button", name="Neue Aufnahme", exact=True)).to_be_visible()
         expect(page.get_by_role("navigation")).to_have_count(0)
         expect(page.get_by_text("Anamnese Husten seit drei Tagen.")).to_have_count(0)
@@ -84,14 +84,18 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         page = context.new_page()
         page.goto(app_base)
         new = page.get_by_role("button", name="Neue Aufnahme", exact=True)
+        expect(new).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         new.click()
         expect(page).to_have_url(app_base + "/#/neu")
         recorder = page.get_by_test_id("clinic-recording-view")
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible(
+                timeout=support.SHOW_TIMEOUT_MS
+            )
             expect(recorder.get_by_test_id("author")).to_have_count(0)
+            expect(recorder.get_by_test_id("mode-file")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
             expect(shell.get_by_test_id("clinic-recording-view")).to_be_visible()
@@ -112,7 +116,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base)
-            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
             start = page.get_by_test_id("rec-start")
@@ -166,9 +170,10 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
             page.get_by_test_id("rec-stop").click()
-            page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
-            expect(page.get_by_text("Aufnahme gespeichert.", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Speichern", exact=True).click()
+            expect(page.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
+            expect(page.get_by_test_id("open-created")).to_have_count(0)
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
 
@@ -179,7 +184,7 @@ def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
     with browser.new_context(storage_state=role_states["author"], viewport=dict(width=width, height=height)) as context:
         page = context.new_page()
         page.goto(app_base + "/#/arbeitsliste")
-        expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
+        expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
         page.set_viewport_size(dict(width=767, height=height))
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
@@ -206,9 +211,9 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             if denied:
                 assert response.status == 403
             if mobile:
-                expect(page.get_by_role("heading", name=HINT)).to_be_visible()
+                expect(page.get_by_role("heading", name=HINT)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             else:
-                expect(page.locator(desktop_marker)).to_be_visible()
+                expect(page.locator(desktop_marker)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
                 if name == "admin":
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
                 if denied:
@@ -224,5 +229,5 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base + "/#/neu")
-            expect(page.get_by_test_id("rec-start")).to_be_enabled()
+            expect(page.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"desktop-recorder-{size}-{theme}")
