@@ -12,6 +12,9 @@
     and the default theme, never the look for new accounts. Because signed-out
     pages write nothing, a stored value is always a choice someone made.
     Changes are saved with window.speakrSaveTheme. -#}
+{% if theme_defaults_metadata_only %}
+<meta name="speakr-theme-defaults" content='{{ theme_defaults|default(error_theme_defaults)|tojson }}'>
+{% else %}
 <script>window.speakrThemeDefaults = {{ theme_defaults|tojson }};</script>
 {% if account_theme %}
 <script>
@@ -41,4 +44,5 @@
     };
   })();
 </script>
+{% endif %}
 {% endif %}
