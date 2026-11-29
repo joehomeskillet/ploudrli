@@ -290,7 +290,7 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
         suppress: (id) => toggle(id, 'suppress'),
         reactivate: (id) => toggle(id, 'reactivate'),
         async deleteEntries(entries) {
-            if (!entries.length || entries.length > MAX_BULK) return null;
+            if (state.canWrite === false || !entries.length || entries.length > MAX_BULK) return null;
             const scope = state.scope;
             const res = await send({
                 key: newId(), isEntry: true, path: PATH + '/entries/bulk',
@@ -484,7 +484,7 @@ export const VOCABULARY_TEMPLATE = `
         <option v-for="pool in pools" :key="pool.id" :value="pool.id">{{ pool.name }}</option>
       </select>
     </div>
-    <button v-if="entryCanWrite" ref="addWordButton" type="button" class="primary voc-add-word"
+    <button v-if="entryCanWrite" ref="addWordButton" type="button" class="primary voc-add-word" style="min-height:48px"
       aria-haspopup="dialog" @click="openEntry()">Wort hinzufügen</button>
     <div class="field voc-search-field" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-field">Suchen nach</label>
@@ -571,7 +571,7 @@ export const VOCABULARY_TEMPLATE = `
   <div v-if="state.canWrite" class="actions">
     <button type="button" class="small" style="min-height:48px" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
   </div>
-  <p class="voc-entry-notice" role="status">{{ entryNotice }}</p>
+  <span :class="{ 'sr-only': !entryNotice }" role="status">{{ entryNotice }}</span>
   <span :class="{ 'sr-only': !deleteNotice }" role="status">{{ deleteNotice }}</span>
   ${VOCABULARY_ENTRY_DIALOG}
   <dialog ref="deleteDialog" class="voc-entry-dialog" aria-labelledby="voc-delete-title"

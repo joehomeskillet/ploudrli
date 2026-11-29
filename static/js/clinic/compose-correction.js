@@ -1405,7 +1405,7 @@ export const CorrectionBody = {
             dictationId: props.dictationId,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
-            contract: 'v8',
+            contract: 'v8', // the mounted view runs the V8 save contract: lease controller, reconcile first, +-5 s step
             // Owner 2026-11-28 (emergency): the rich-text document mode (P-072/P-085, paragraphs as blocks) replaced the
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
@@ -2208,7 +2208,7 @@ export const CorrectionBody = {
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
       <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
-              :style="[FOCUS, { minHeight: '48px' }]" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
+              :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"

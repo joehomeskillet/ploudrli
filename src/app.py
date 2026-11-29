@@ -706,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1590,8 +1590,7 @@ def register_clinic_audio(flask_app):
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):
@@ -1682,17 +1681,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

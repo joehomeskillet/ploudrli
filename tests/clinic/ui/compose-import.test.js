@@ -391,7 +391,7 @@ describe('import view composition', () => {
             body: { agent_id: 'agent-1', source_snapshot_id: 'snap-1', receipt_id: 'receipt-1',
                 expected_revision: 3, confirmation: true },
         }]]);
-        expect(c.state.notice).toBe(c.text.cleanupAccepted);
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupAccepted);
         expect(c.canClean(c.state.inventory[1])).toBe(false);
     });
 
@@ -407,13 +407,13 @@ describe('import view composition', () => {
         for (let attempt = 0; attempt < 2; attempt += 1) {
             expect(c.askCleanup(eligible)).toBe(true);
             await c.confirmCleanup();
-            expect(c.state.notice).toBe(c.text.cleanupFailed);
+            expect(c.state.cleanupNotice).toBe(c.text.cleanupFailed);
         }
         expect(c.askCleanup(eligible)).toBe(true);
         eligible = { ...eligible, cleanup: { ...eligible.cleanup, policy_version: 4 } };
         await c.loadInventory();
         await c.confirmCleanup();
-        expect(c.state.notice).toBe(c.text.cleanupChanged);
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupChanged);
         expect(calls(client, ENDPOINTS.cleanup)).toHaveLength(2);
         expect(c.askCleanup(eligible)).toBe(true);
         await c.confirmCleanup();

@@ -3,16 +3,11 @@
 Tests for specific bug fixes.
 
 - Issue #230: Bulk delete crash when recordings have speaker_snippets
-- Issue #223: File monitor stability time env var
 """
 
 import json
 import os
 import sys
-import time
-import tempfile
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -172,74 +167,6 @@ class TestIssue230BulkDeleteCascade:
             # Cleanup speaker
             db.session.delete(speaker)
             db.session.commit()
-
-
-# ---------------------------------------------------------------------------
-# Issue #223: File monitor stability time
-# ---------------------------------------------------------------------------
-
-class TestIssue223StabilityTime:
-    """Verify AUTO_PROCESS_STABILITY_TIME env var is respected."""
-
-    def test_default_stability_time(self):
-        """Without env var, stability_time defaults to 5."""
-        from src.file_monitor import FileMonitor
-        monitor = FileMonitor.__new__(FileMonitor)
-        monitor.logger = MagicMock()
-
-        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
-            f.write(b'fake audio data')
-            tmp_path = Path(f.name)
-
-        try:
-            with patch.dict(os.environ, {}, clear=False):
-                # Remove the env var if it exists
-                os.environ.pop('AUTO_PROCESS_STABILITY_TIME', None)
-                with patch('time.sleep') as mock_sleep:
-                    monitor._is_file_stable(tmp_path)
-                    mock_sleep.assert_called_once_with(5)
-        finally:
-            tmp_path.unlink(missing_ok=True)
-
-    def test_custom_stability_time(self):
-        """AUTO_PROCESS_STABILITY_TIME=15 should sleep for 15 seconds."""
-        from src.file_monitor import FileMonitor
-        monitor = FileMonitor.__new__(FileMonitor)
-        monitor.logger = MagicMock()
-
-        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
-            f.write(b'fake audio data')
-            tmp_path = Path(f.name)
-
-        try:
-            with patch.dict(os.environ, {'AUTO_PROCESS_STABILITY_TIME': '15'}):
-                with patch('time.sleep') as mock_sleep:
-                    # _is_file_stable uses the default param, but the caller reads env
-                    # So we test the caller path via _scan_user_directory indirectly
-                    # or just call with explicit value
-                    stability_time = int(os.environ.get('AUTO_PROCESS_STABILITY_TIME', '5'))
-                    monitor._is_file_stable(tmp_path, stability_time)
-                    mock_sleep.assert_called_once_with(15)
-        finally:
-            tmp_path.unlink(missing_ok=True)
-
-    def test_no_hardcoded_cap(self):
-        """Stability time should NOT be capped at 2 seconds anymore."""
-        from src.file_monitor import FileMonitor
-        monitor = FileMonitor.__new__(FileMonitor)
-        monitor.logger = MagicMock()
-
-        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
-            f.write(b'fake audio data')
-            tmp_path = Path(f.name)
-
-        try:
-            with patch('time.sleep') as mock_sleep:
-                monitor._is_file_stable(tmp_path, stability_time=30)
-                # Should sleep for 30, NOT min(30, 2) = 2
-                mock_sleep.assert_called_once_with(30)
-        finally:
-            tmp_path.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------------------
