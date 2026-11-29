@@ -1001,8 +1001,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const deferredInstallPrompt = ref(null);
             const showInstallButton = ref(false);
             const isPWAInstalled = ref(false);
-            const notificationPermission = ref('default');
-            const pushSubscription = ref(null);
             const appBadgeCount = ref(0);
             const currentMediaMetadata = ref(null);
             const isMediaSessionActive = ref(false);
@@ -2354,7 +2352,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 // PWA Features
                 deferredInstallPrompt, showInstallButton, isPWAInstalled,
-                notificationPermission, pushSubscription, appBadgeCount,
+                appBadgeCount,
                 currentMediaMetadata, isMediaSessionActive,
 
                 videoRetentionEnabled, keepAudioOnly, maxAudioOnlyVideoSizeMB,
