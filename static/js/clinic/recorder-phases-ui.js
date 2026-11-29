@@ -21,6 +21,7 @@ import { encodeWav, gateAudioBlob } from './vox-gate.js';
  * upload runs, so the upload call signature stays unchanged.
  */
 export const UPLOAD_PROGRESS = new EventTarget();
+export const BACKGROUND_TRANSCRIPTION_HINT = 'Sie können die Seite verlassen – der Text wird im Hintergrund erstellt.';
 
 function reportUpload(event) {
     UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(event.type, {

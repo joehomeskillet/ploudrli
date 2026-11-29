@@ -95,6 +95,8 @@ describe('private recording details', () => {
                     text: processing === 'SUCCEEDED' ? 'Grüezi\n<Beispiel>' : '' } };
             case '/dictations/own/audio-revisions/current':
                 return { outcome: 'ok', data: { revision_id: 'audio', segments: [{ start_ms: 0, end_ms: 2000 }] } };
+            case '/recordings/own/trash':
+                return { outcome: 'ok', status: 204 };
             default:
                 throw new Error(path);
             }
@@ -104,8 +106,9 @@ describe('private recording details', () => {
             processing = 'RUNNING';
             return { ok: true, json: async () => ({ success: true }) };
         });
+        const confirmTrash = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
         const review = createPrivateRecordingController({ client: { request }, dictationId: 'own', userId: 7, state,
-            csrf: async () => 'token', post, newLease: () => lease });
+            csrf: async () => 'token', post, newLease: () => lease, confirmTrash });
         try {
             await review.load();
             expect(review.canCreate()).toBe(true);
@@ -130,6 +133,12 @@ describe('private recording details', () => {
             expect(await blob.text()).toBe('Grüezi\n<Beispiel>');
             await vi.advanceTimersByTimeAsync(1000);
             expect(revoke).toHaveBeenCalledWith('blob:private');
+            expect(await review.trash()).toBe(false);
+            expect(request.mock.calls.some(([path]) => path.endsWith('/trash'))).toBe(false);
+            expect(await Promise.all([review.trash(), review.trash()])).toEqual([true, false]);
+            expect(request.mock.calls.filter(([path]) => path.endsWith('/trash')))
+                .toEqual([['/recordings/own/trash', { method: 'POST' }]]);
+            expect(state).toMatchObject({ detail: null, text: '', audio: null });
         } finally {
             review.dispose();
             vi.unstubAllGlobals();
@@ -145,6 +154,7 @@ describe('private recording details', () => {
         const state = {};
         const review = createPrivateRecordingController({ client: { request }, dictationId: 'foreign', userId: 7, state });
         await review.load();
+        expect(await review.trash()).toBe(false);
         expect(state).toMatchObject({ detail: null, text: '', audio: null });
         expect(request.mock.calls).toEqual([['/dictations/foreign/detail']]);
     });

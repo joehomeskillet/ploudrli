@@ -192,7 +192,7 @@
 .v8-ui .recorder-settings-summary{display:block;font-size:.875rem;font-weight:400;color:var(--ui-text-muted)}
 .v8-ui .recorder-setup-settings .recorder-settings-fields{justify-items:stretch}
 .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{min-block-size:48px}
-.v8-ui .recorder-device-in-use,.v8-ui .recorder-location{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
+.v8-ui .recorder-device-in-use{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
 .v8-ui .recorder-settings summary::after{content:"";display:inline-block;inline-size:.45em;block-size:.45em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .3em .2em .45em;flex:none}
 .v8-ui .recorder-settings[open] summary::after{transform:rotate(225deg);margin-block-end:-.2em}
 .v8-ui .recorder-setup-settings .recorder-settings>summary::after{content:none}
@@ -246,7 +246,6 @@
 .v8-ui .clinic-report-send .recorder-destination ul{padding-inline-start:var(--ui-space-4);list-style:disc}
 .v8-ui .editor-page[data-report-submitted] > :not(.clinic-report-send,.editor-close-error){display:none!important}
 .v8-ui .editor-page[data-report-submitted] > .clinic-report-send{border:0;background:transparent}
-.v8-ui .ploudrli-recorder .recorder-location{margin:var(--ui-space-6) 0 0;padding-block-start:var(--ui-space-3);border-block-start:1px solid var(--ui-border);font-size:.8125rem}
 @media(width < 1100px){
   .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
