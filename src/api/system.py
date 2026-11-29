@@ -272,7 +272,8 @@ def get_config():
             from src.clinic import pools, recipient_defaults, web_ingest
 
             pool_id = web_ingest.author_pool_for(actor.id)
-            routable = bool(pool_id and pools.routable_staff_pool_ids(pool_id))
+            staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
+            routable = bool(staff_pools)
             if pool_id and not routable:
                 try:
                     target = recipient_defaults.submit(actor.id, pool_id, actor_id=actor.id)
@@ -281,6 +282,8 @@ def get_config():
                 else:
                     routable = target.mode == 'self_correction'
             response = jsonify(routable=routable)
+            if staff_pools:
+                response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
             response.headers['Cache-Control'] = 'no-store'
             return response
 

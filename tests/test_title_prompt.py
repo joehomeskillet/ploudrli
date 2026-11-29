@@ -94,15 +94,19 @@ def _client(user):
 # ----------------------------------------------------------------- precedence
 
 def test_shipped_default_when_nothing_is_set(ctx):
+    # SA-24: an empty admin value resolves to the German clinic default (admin level).
+    from src.clinic.prompts import CLINIC_DEFAULT_TITLE_PROMPT
     rec = _recording(_user())
     with admin_title_prompt(''):
-        assert processing.resolve_title_instructions(rec) == (DEFAULT_TITLE_PROMPT, 'default')
+        assert processing.resolve_title_instructions(rec) == (CLINIC_DEFAULT_TITLE_PROMPT, 'admin')
 
 
 def test_user_title_instructions_from_titling(ctx):
     from src.services.titling import user_title_instructions
+    from src.clinic.prompts import CLINIC_DEFAULT_TITLE_PROMPT
+    # SA-24: an empty admin value resolves to the German clinic default (admin level).
     with admin_title_prompt(''):
-        assert user_title_instructions(None) == (DEFAULT_TITLE_PROMPT, 'default')
+        assert user_title_instructions(None) == (CLINIC_DEFAULT_TITLE_PROMPT, 'admin')
     with admin_title_prompt('  ADMIN  '):
         assert user_title_instructions(None) == ('ADMIN', 'admin')
         assert user_title_instructions(_user(title_prompt=' USER ')) == ('USER', 'user')
@@ -191,11 +195,13 @@ def test_resolved_instructions_reach_the_model(ctx, prefix_mode):
     assert user_msg.index('Christine Lagarde') < user_msg.index('Name the institution')
 
 
-def test_default_instructions_keep_the_previous_prompt(ctx):
+def test_default_instructions_use_the_clinic_prompt(ctx):
+    # SA-24: the German clinic title prompt replaced the stock default.
     rec = _recording(_user())
     with admin_title_prompt(''):
         _, messages = _title_messages(rec, False)
-    assert '- Maximum 8 words' in messages["user"]
+    assert '- Höchstens 8 Wörter' in messages["user"]
+    assert '- Maximum 8 words' not in messages["user"]
 
 
 # ------------------------------------------------------------- where it is set

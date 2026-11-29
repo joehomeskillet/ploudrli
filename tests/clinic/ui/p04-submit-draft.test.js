@@ -31,7 +31,7 @@ describe('P04 draft submission', () => {
         request.mockResolvedValueOnce(categories([categorySet]));
         await controller.loadCategories();
         controller.setTitle('Synthetische Aufnahme');
-        await controller.start();
+        await controller.start('bericht');
         await controller.stop();
         expect((await controller.sendRecording()).ok).toBe(true);
         expect(controller.model().message).toContain('Gespeichert');
@@ -58,6 +58,7 @@ describe('P04 draft submission', () => {
         request.mockResolvedValueOnce(categories([categorySet]));
         await controller.loadCategories();
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         controller.selectCategory('s1', 'Rot');
@@ -76,7 +77,7 @@ describe('P04 draft submission', () => {
     it('stops locally, saves a draft, then submits the confirmed dictation once', async () => {
         const { controller, upload, request } = recording();
         controller.setTitle('Synthetische Aufnahme');
-        await controller.start();
+        await controller.start('bericht');
         await controller.stop();
         expect(controller.model().controls.find(c => c.id === 'send').label).toBe('Entwurf sichern');
         expect((await controller.submit()).ok).toBe(false);
@@ -113,6 +114,7 @@ describe('P04 draft submission', () => {
     it('replays an uncertain file submission with the same version and key, without another upload', async () => {
         const { controller, upload, request } = recording({ id: 19, dictation_id: id });
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockRejectedValueOnce(new Error('offline'))
@@ -131,6 +133,7 @@ describe('P04 draft submission', () => {
     it('does not offer another submission after the server confirms this is no longer a draft', async () => {
         const { controller, request } = recording();
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'NOT_DRAFT' });
@@ -140,6 +143,7 @@ describe('P04 draft submission', () => {
         expect((await controller.submit()).ok).toBe(false);
         expect(request).toHaveBeenCalledTimes(2);
         controller.another();
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'next.wav', size: 30 });
         await controller.sendFile();
         expect(controller.model().canSubmit).toBe(true);
@@ -148,6 +152,7 @@ describe('P04 draft submission', () => {
     it('never uses a recording id for a workflow command', async () => {
         const { controller, request } = recording({ id: 19 });
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         expect((await controller.submit()).ok).toBe(false);
@@ -157,6 +162,7 @@ describe('P04 draft submission', () => {
     it('keeps the draft when routing is refused and stops before POST when the user leaves', async () => {
         const { controller, request } = recording();
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         request.mockResolvedValueOnce(preview)
@@ -176,17 +182,18 @@ describe('P04 draft submission', () => {
     it('requires a fresh preview and a new confirmation when the saved default changes', async () => {
         const { controller, request } = recording();
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
             .mockResolvedValueOnce(sent);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(false);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: false, code: 'STALE_VERSION' });
         expect(controller.model().sendPreview).toBeNull();
         expect((await controller.submit()).ok).toBe(false);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(true);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: true });
         expect(request.mock.calls[3][1].body).toEqual({ expected_version: 4 });
         expect(request.mock.calls[3][1].idempotencyKey).not.toBe(request.mock.calls[1][1].idempotencyKey);
     });
@@ -219,6 +226,7 @@ describe('P04 draft metadata confirmation', () => {
 
     function selectFile(controller) {
         controller.setMode('file');
+        controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
     }
 
@@ -236,7 +244,7 @@ describe('P04 draft metadata confirmation', () => {
 
         await controller.loadCategories();
         controller.setTitle('Synthetische Aufnahme');
-        await controller.start();
+        await controller.start('bericht');
         await controller.stop();
         expect((await controller.sendRecording()).ok).toBe(true);
         expect(controller.model()).toMatchObject({
@@ -317,7 +325,7 @@ describe('P04 draft metadata confirmation', () => {
             [path + '/metadata']: confirmed,
         }[url]));
         controller.setTitle(initialFields.title);
-        await controller.start();
+        await controller.start('bericht');
         await controller.stop();
         await controller.sendRecording();
         expect(request).toHaveBeenCalledTimes(2);

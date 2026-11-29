@@ -8,6 +8,10 @@ Synthetische Chromium-Tests zeigen vor dem Einreichen die benannte Vorgabe und n
 
 Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
+## P-223 – Philips-Import im Labor
+
+Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
+
 ## FX-e862a3 – Verarbeitung eines geöffneten Diktats
 
 Beim Öffnen des Schreibplatzes werden vorhandene Wortzuordnungen gelesen. Nach dem Speichern einer neuen Textfassung kann der Schreibplatz eine fehlende Zuordnung anfordern. Alle sechs P17-Varianten zeigen im lokalen Chromium-Lauf mit synthetischen Daten genau den erwarteten abgeschlossenen Auftrag.
