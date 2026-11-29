@@ -87,10 +87,11 @@ describe('clinic recorder upload', () => {
         await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('offline_retained');
         expect(drafts.removeTake).not.toHaveBeenCalled();
         expect(await recorder.uploadRecordedAudio(take)).toEqual({ id: 1 });
-        const id = upload.mock.calls[0][2].id;
-        expect(typeof id).toBe('string');
+        const takeId = upload.mock.calls[0][2].id;
         expect(upload.mock.calls.map(([, , sentOptions]) => sentOptions)).toEqual([
-            { ...options, id, retry: false }, { ...options, id, retry: true }, { ...options, id, retry: true },
+            { ...options, id: expect.any(String), retry: false },
+            { ...options, id: takeId, retry: true },
+            { ...options, id: takeId, retry: true },
         ]);
         expect(drafts.removeTake).toHaveBeenCalledOnce();
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);

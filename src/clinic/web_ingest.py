@@ -281,22 +281,20 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     try:
         selection = app_wiring.active_author_pool(owner_id)
         pool_id = selection.pool_id
-        if kind == recording_type.REPORT:
+        if kind == recording_type.REPORT and pool_id is None:
             if selection.reselection_required:
                 code, message = 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL
-            elif pool_id is None:
-                code, message = 'clinic_no_author_pool', MSG_NO_POOL
             else:
-                code = None
-            if code:
-                if take_id:
-                    raise TakeUploadError(code, 403, message)
-                return _refuse(recording, storage, code, message, 403)
+                code, message = 'clinic_no_author_pool', MSG_NO_POOL
+            if take_id:
+                raise TakeUploadError(code, 403, message)
+            return _refuse(recording, storage, code, message, 403)
         with storage.materialize(recording.audio_path) as stored:
             path = stored.local_path
             size = os.path.getsize(path)
             digest = _sha256(path)
-            key = _take_key(owner_id, take_id) if take_id else f'web:{owner_id}:{client_upload_id_from(form) or digest}'
+            key = (_take_key(owner_id, take_id) if take_id
+                   else f'web:{owner_id}:{client_upload_id_from(form) or digest}')
             service = IngestService(startup.originals_root(current_app))
             with open(path, 'rb') as stream:
                 receipt = service.store_original(
@@ -324,7 +322,7 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
         if not take_id:
             db.session.commit()
     except IngestError as error:
-        logger.warning('web ingest refused for user %s: %s', owner.id, error.code)
+        logger.warning('web ingest refused for user %s: %s', owner_id, error.code)
         code, status = f'clinic_ingest_{error.code}', 409 if error.code == 'conflict' else 500
         if take_id:
             raise TakeUploadError(code, status) from error
@@ -332,6 +330,6 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     except Exception:
         if take_id:
             raise
-        logger.error('web ingest failed for user %s', owner.id, exc_info=True)
+        logger.error('web ingest failed for user %s', owner_id, exc_info=True)
         return _refuse(recording, storage, 'clinic_ingest_failed', MSG_FAILED, 500)
     return dictation

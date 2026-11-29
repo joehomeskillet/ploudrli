@@ -185,7 +185,10 @@
 .v8-ui .recorder-devices>button[aria-pressed=true]{background:var(--ui-hover)}
 .v8-ui .recorder-devices .ui-icon,.v8-ui .recorder-device-in-use .ui-icon,.v8-ui .recorder-upload .ui-icon,.v8-ui .recorder-mic-error .ui-icon{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .v8-ui .recorder-actions .ui-icon,.v8-ui .recorder-start .ui-icon{fill:currentColor}
-.v8-ui .recorder-signal{display:flex;gap:var(--ui-space-3);align-items:center;font-size:.8125rem;color:var(--ui-text-muted)}
+.v8-ui .recorder-signal{display:flex;flex-wrap:wrap;gap:var(--ui-space-3);align-items:center;font-size:.8125rem;color:var(--ui-text-muted)}
+.v8-ui .recorder-level-source{flex-basis:100%;display:grid;justify-items:center;min-inline-size:0}
+.v8-ui .recorder-level-source>div{justify-items:center;text-align:center}
+.v8-ui .recorder-level-source [data-testid=record-level]{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 .v8-ui .recorder-meter{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:center;gap:3px;flex:1;min-inline-size:0}
 .v8-ui .recorder-meter>span{block-size:10px;border-radius:2px;background:var(--ui-border)}
 .v8-ui .recorder-meter>.is-lit{background:var(--brand-accent)}
@@ -384,6 +387,8 @@
 .v8-ui .editor-workspace .editor:focus-visible{outline:3px solid var(--border-focus);outline-offset:-3px}
 .v8-ui .editor-workspace .writing-surface:focus-within{box-shadow:inset 3px 0 #9db7a7}
 .v8-ui .editor-workspace .editor-status{display:flex;align-items:center;justify-content:space-between;margin:0;padding:7px 18px;border-top:1px solid var(--v8-line-2);color:var(--v8-muted);font-size:10px;min-height:29px;gap:12px}
+.v8-ui .clinic-live-read-aloud :is(button,select,summary,textarea):focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
+.v8-ui .clinic-live-read-aloud :is(button,select):disabled{opacity:1;color:var(--v8-muted);background:var(--v8-s2);cursor:not-allowed}
 .v8-ui .editor-status-right{display:flex;gap:16px;white-space:nowrap}
 .v8-ui .editor-workspace[data-dirty=true] .editor-status>[role=status]{color:var(--burgundy)}
 .v8-ui .editor-workflow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;border-top:1px solid var(--line);background:var(--v8-s1);border-radius:0 0 12px 12px}

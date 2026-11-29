@@ -62,6 +62,16 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         view = page.get_by_test_id("clinic-recording-view")
         expect(view.get_by_test_id("rec-start")).to_be_enabled()
         expect(view.locator("input")).to_have_count(0)
+        tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
+        expect(tiles.get_by_role("button")).to_have_count(4)
+        for kind in ("sitzung", "patientengespraech", "notiz"):
+            expect(tiles.get_by_test_id(f"rec-start-{kind}")).to_be_enabled()
+        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text(
+            re.compile("Einwilligung|Einverständnis"))
+        expect(tiles.get_by_role("button", name=re.compile("Persönliche Notizen"))).to_contain_text(
+            "Nur für Sie sichtbar. Bitte keine Patientendaten.")
+        expect(view.get_by_test_id("recording-type")).to_have_count(0)
+        expect(view.get_by_test_id("rec-stop")).to_have_count(0)
         posts = []
         page.on("request", lambda req: posts.append(req.url)
                 if req.method == "POST" and req.url.startswith(app_base + "/upload") else None)
@@ -104,35 +114,36 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         context.close()
 
 
-def test_private_note_is_saved_without_handoff_and_can_be_restored(browser, app_base):
+def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
     try:
         page = context.new_page()
-        page.goto(app_base + '/#/neu')
-        view = page.get_by_test_id('clinic-recording-view')
-        expect(view.locator('[data-recording-type]')).to_have_count(4)
-        expect(view.get_by_test_id('rec-start-patientengespraech')).to_contain_text('Einwilligung')
-        note = view.get_by_test_id('rec-start-notiz')
-        expect(note).to_contain_text('Nur für Sie sichtbar. Bitte keine Patientendaten.')
-        note.click()
-        view.get_by_test_id('rec-begin').click()
+        page.goto(app_base + "/#/neu")
+        view = page.get_by_test_id("clinic-recording-view")
+        view.get_by_test_id("rec-start-notiz").click()
+        view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-        view.get_by_test_id('rec-stop').click()
-        with page.expect_response(app_base + '/upload') as upload:
-            view.get_by_test_id('rec-send').click()
+        view.get_by_test_id("rec-stop").click()
+        save = view.get_by_test_id("rec-send")
+        expect(save).to_have_text("Speichern")
+        with page.expect_response(app_base + "/upload") as upload:
+            save.click()
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
-        assert private['recording_type'] == 'notiz'
-        expect(view.get_by_test_id('private-saved')).to_have_text('Gespeichert – nur für Sie sichtbar')
-        expect(view.get_by_test_id('submit-draft')).to_have_count(0)
-        view.get_by_test_id('open-created').click()
-        page.get_by_role('button', name='In den Papierkorb').click()
-        page.get_by_test_id('nav-recordings').click()
+        assert private["recording_type"] == "notiz"
+        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
+        expect(view.get_by_test_id("created-id")).to_have_text(private["dictation_id"])
+        expect(view.get_by_test_id("submit-draft")).to_have_count(0)
+        view.get_by_test_id("open-created").click()
+        with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
+            page.get_by_role("button", name="In den Papierkorb").click()
+        assert trash.value.ok, trash.value.text()
+        page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
         expect(row).to_have_count(0)
-        page.get_by_role('button', name='Papierkorb', exact=True).click()
-        expect(page.get_by_text(re.compile(r'Wird am .+ endgültig gelöscht\.'))).to_be_visible()
-        page.get_by_role('button', name='Wiederherstellen').click()
+        page.get_by_role("button", name="Papierkorb", exact=True).click()
+        expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
+        page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
     finally:
         context.close()
@@ -180,7 +191,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         view = page.get_by_test_id("clinic-recording-view")
         status = view.get_by_test_id("status")
         start = view.get_by_test_id("rec-begin")
-        meter = view.get_by_role("meter", name="Mikrofonpegel")
+        meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
+        bars = view.get_by_test_id("recorder-meter-bars")
         devices = view.locator(".recorder-devices")
         settings = view.locator(".recorder-settings")
         out = os.environ.get("RD01_ARTIFACTS")
@@ -222,7 +234,9 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         assert page.evaluate("window.microphoneRequests") == 0
         expect(status).to_have_text("Mikrofon wird beim Start geprüft.")
         expect(settings).not_to_have_attribute("open", "")
-        expect(meter).to_have_attribute("aria-valuetext", "Inaktiv")
+        expect(meter).to_have_attribute("aria-valuenow", "0")
+        expect(bars.locator(".is-lit")).to_have_count(0)
+        expect(view.get_by_test_id("record-level-caption")).to_be_visible()
         capture("bereit")
 
         if size == "390x844":
@@ -265,7 +279,7 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         expect(status).to_have_text("Mikrofon zeichnet auf")
         expect(view.get_by_test_id("rec-stop")).to_be_focused()
         expect(meter).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
-        expect(meter.locator(".is-lit").first).to_be_visible()
+        expect(bars.locator(".is-lit").first).to_be_visible()
         elapsed = view.get_by_test_id("elapsed")
         expect(elapsed).not_to_have_text("00:00")
         expect(elapsed).to_have_attribute("aria-live", "off")
@@ -337,7 +351,7 @@ def _check_offline_take(context, base, managed):
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     view.get_by_test_id('rec-stop').click()
     context.set_offline(True)
-    view.get_by_test_id('rec-save-draft').click()
+    view.get_by_test_id('rec-send').click()
     expect(view.get_by_test_id('created-id')).to_have_count(0)
     if not managed:
         expect(view.get_by_test_id('status')).to_contain_text('wird nicht lokal gespeichert')
@@ -429,6 +443,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             expect(view.get_by_test_id('rec-start')).to_be_enabled()
             capture(page, 'recording-empty', size, theme)
             view.get_by_test_id('mode-file').click()
+            expect(view.locator('#crv-file')).to_be_disabled()
             view.get_by_test_id('file-type-bericht').click()
             payload = wav.getvalue()[:-2] + bytes((list(support.VIEWPORTS).index(size), support.THEMES.index(theme)))
             view.locator('input[type=file]').set_input_files({
@@ -511,8 +526,11 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         if out:
             page.screenshot(path=Path(out) / f'p04-empty-{size}-{theme}.png', full_page=True, animations='disabled')
         view.get_by_test_id('mode-file').click()
+        tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
+        expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
         expect(view.locator('#crv-file')).to_be_disabled()
-        view.get_by_test_id('file-type-bericht').click()
+        tiles.get_by_test_id('file-type-bericht').click()
+        expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
         audio = io.BytesIO()
         with wave.open(audio, 'wb') as wav:
             wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))

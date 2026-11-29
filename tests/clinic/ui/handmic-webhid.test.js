@@ -208,17 +208,17 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
         }
     });
 
-    it('does not start capture from hardware before a template is chosen', async () => {
+    it('requires a template selection before hardware can control the take', async () => {
         const { hid, report } = fixture({ model: 3700 });
         const { c, recorder } = recordingFixture(hid, { oneButton: true, preflightOnMount: true });
         try {
             await c.handmic.pair();
             report(0x80, 0x0100);
-            expect(c.model().phase).toBe('title');
             expect(c.model().recordingType).toBeNull();
             expect(recorder.startRecording).not.toHaveBeenCalled();
-            await c.start('bericht');
+            expect((await c.start('bericht')).ok).toBe(true);
             expect(c.model().phase).toBe('recording');
+            expect(c.model().recordingType).toBe('bericht');
             expect(recorder.startRecording).toHaveBeenCalledOnce();
         } finally {
             await c.dispose();
@@ -237,7 +237,7 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
         try {
             await c.handmic.pair();
             c.setTitle('Bericht');
-            await c.start('bericht');
+            expect((await c.start('bericht')).ok).toBe(true);
             await c.stop();
             eol();
             await vi.waitFor(() => expect(c.model()).toMatchObject({
