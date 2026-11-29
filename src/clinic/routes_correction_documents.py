@@ -23,7 +23,6 @@ from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 
 from src.clinic import document_ingest, revisions
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.presets import ClinicTemplate
 from src.database import db
@@ -106,8 +105,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             abort(401)

@@ -353,9 +353,18 @@ class TestLiveAsrAvailability:
             mock_client.return_value.__enter__.return_value.get.return_value = mock_response
             assert live_asr_available() is True
 
-    def test_not_available_without_clinic_mode(self, monkeypatch):
-        monkeypatch.delenv('CLINIC_LIVE_ASR_BASE_URL', raising=False)
-        monkeypatch.setenv('CLINIC_MODE', '0')
+    @pytest.mark.parametrize('mode', [None, '0', '1'])
+    def test_configured_local_asr_does_not_depend_on_the_retired_switch(self, monkeypatch_env, mode):
+        if mode is None:
+            monkeypatch_env.delenv('CLINIC_MODE', raising=False)
+        else:
+            monkeypatch_env.setenv('CLINIC_MODE', mode)
+        with patch('httpx.Client') as mock_client:
+            mock_client.return_value.__enter__.return_value.get.return_value = MagicMock(status_code=200)
+            assert live_asr_available() is True
+            mock_client.return_value.__enter__.return_value.get.return_value = MagicMock(status_code=503)
+            assert live_asr_available() is False
+        monkeypatch_env.delenv('CLINIC_LIVE_ASR_BASE_URL')
         assert live_asr_available() is False
 
     def test_not_available_without_url(self, monkeypatch):

@@ -53,9 +53,14 @@ class StorageQuotaExceeded(Exception):
 
 
 def storage_used(user_id):
+    from src.clinic.models import ClinicDictation
     from src.models import Recording
+    # A dictation's anchor recording repeats the size of the upload or import it was
+    # made from; only that source recording counts.
+    anchors = db.session.query(ClinicDictation.recording_id).filter(ClinicDictation.recording_id.isnot(None))
     return int(db.session.query(db.func.coalesce(db.func.sum(Recording.file_size), 0))
-               .filter(Recording.user_id == user_id, Recording.audio_deleted_at.is_(None)).scalar() or 0)
+               .filter(Recording.user_id == user_id, Recording.audio_deleted_at.is_(None),
+                       Recording.id.notin_(anchors)).scalar() or 0)
 
 
 def quota_bytes(user):

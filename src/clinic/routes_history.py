@@ -14,7 +14,6 @@ from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import lease, live_session, policy, pool_policy, revisions, vocabulary, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import (
     ClinicArchiveEvent, ClinicDelivery, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
@@ -250,8 +249,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

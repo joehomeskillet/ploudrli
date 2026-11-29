@@ -29,13 +29,12 @@ import logging
 import secrets
 from collections.abc import Callable
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user, login_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError as CsrfValidationError
 
 from src.clinic import entra, entra_link_intent as intents, identity, iwa_identity
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.parity_dispatch import _problem
 from src.database import db
 from src.models import User
@@ -149,8 +148,6 @@ class IdentityProvidersApi:
 
     def _guard(self, enabled: bool, *, csrf: bool = True):
         """None to continue, else the response; the actor is read by the caller."""
-        if not clinic_mode_enabled():
-            abort(404)
         if not enabled:
             return self._inert()
         if csrf and not self._csrf_ok():
@@ -160,8 +157,6 @@ class IdentityProvidersApi:
     # --- endpoints ---
 
     def _discovery(self):
-        if not clinic_mode_enabled():
-            abort(404)
         return jsonify(providers=[{"provider": "entra", "enabled": self._entra.enabled},
                                   {"provider": "iwa", "enabled": self._iwa.enabled is True},
                                   {"provider": "ldap", "enabled": False}])
@@ -269,8 +264,6 @@ class IdentityProvidersApi:
 
     def _unlink(self, user_id: int, link_id: int):
         # Unlinking stays possible while the provider is disabled.
-        if not clinic_mode_enabled():
-            abort(404)
         actor = self._actor()
         if actor is None:
             return _problem("UNAUTHORIZED")

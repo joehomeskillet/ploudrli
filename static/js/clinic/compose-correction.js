@@ -42,6 +42,7 @@ import { createHandmicView } from './handmic-webhid.js';
 import { PlaybackTempo, TEMPO_MAX, TEMPO_MIN, usePlaybackTempo } from './playback-tempo-ui.js';
 import { MODES, useCorrectionModes } from './correction-modes-ui.js';
 import { useCorrectionSave } from './correction-save-ui.js';
+import { useCorrectionVocabulary } from './correction-vocabulary-ui.js';
 import { applyReplacements, findMatches, transformSelectionCase } from './correction-toolbar-ui.js';
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
@@ -496,6 +497,10 @@ export function createCorrectionViewController(options) {
         ...(opts.saveOptions || {}),
     });
     const doc = saver.document;
+    const vocabulary = useCorrectionVocabulary({
+        vue: api, client, dictationId, editor, saver, loadGeneration,
+        isActive: () => ready.value && !disposed && !closing && !documentLoading.value && !editor.loading.value,
+    });
 
     function seekDocument(runId, play = false) {
         if (editor.audio.value.status !== 'ready' || !audioEl.value || !doc?.seekToSegment(runId)) return false;
@@ -1321,7 +1326,7 @@ export function createCorrectionViewController(options) {
     }
 
     return {
-        vue: V, api, editor, alignment, modes, saver, repeat, gain: () => gain,
+        vue: V, api, editor, alignment, modes, saver, vocabulary, repeat, gain: () => gain,
         ready, loadGeneration, revisionGeneration, audioEl, gainState, closeMessage, resumeLabel, documentLoading, reloadBusy, reloadMessage, seekDocument,
         playbackOutput: () => gain?.state.value.available ? gainContext : audioEl.value,
         reviewList, reviewOutstanding, reviewActive, reviewMessage, reviewLoaded, loadReview, moveReview, confirmReview,
@@ -1393,6 +1398,8 @@ const LOCAL_CSS = `
 .v8-ui .document-choice .document-preview{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:9lh;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--v8-s2)}
 .v8-ui .document-choice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
+.v8-ui .editor-page .correction-vocabulary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;color:var(--v8-text)}
+.v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:transparent;border-color:transparent}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
 .v8-ui .editor-page .compact-player select{appearance:auto}
@@ -1736,6 +1743,7 @@ export const CorrectionBody = {
         const drawerClose = V.shallowRef(null);
         let drawerOpener = null;
         const later = (fn) => { if (typeof V.nextTick === 'function') V.nextTick(fn); else fn(); };
+        const proposeVocabulary = () => c.vocabulary.propose(editorPort.read());
         const editorPort = {
             read() {
                 if (documentMode.value) {
@@ -2323,6 +2331,7 @@ export const CorrectionBody = {
             revisionAlignment, segments: revisionAlignment.segments, alignAnnouncement: a.announcement,
             saveState: s.state, saveMessage: s.message,
             choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, insertChoice,
+            proposeVocabulary, vocabularyFeedback: c.vocabulary.feedback, vocabularyPending: c.vocabulary.pending,
             mode: m.mode, modeStatus: m.status, modeError: m.error, modeAnnouncement: m.announcement,
             backstepSeconds: m.backstepSeconds,
             ready: c.ready, loadGeneration: c.loadGeneration, revisionGeneration: c.revisionGeneration,
@@ -2408,6 +2417,13 @@ export const CorrectionBody = {
                   data-testid="reload" @click="requestReload"><UiIcon name="refresh" /></button>
         </span>
       </div>
+    </div>
+
+    <div v-if="openMode !== 'player' && ready && canEdit" class="correction-vocabulary">
+      <button type="button" class="button secondary" :style="FOCUS" :aria-disabled="vocabularyPending"
+              data-testid="propose-vocabulary" @click="proposeVocabulary">Vokabular vormerken</button>
+      <span role="status" :data-testid="vocabularyFeedback && !vocabularyFeedback.error ? 'vocabulary-feedback' : null">{{ vocabularyPending ? 'Die Stelle wird vorgemerkt …' : vocabularyFeedback && !vocabularyFeedback.error ? vocabularyFeedback.message : '' }}</span>
+      <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
 
     <dl class="document-context">

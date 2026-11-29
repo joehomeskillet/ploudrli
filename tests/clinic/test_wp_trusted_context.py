@@ -97,11 +97,11 @@ def test_stale_denied_or_unavailable_grant_can_be_retried(binding, monkeypatch):
         with pytest.raises(grants.ContextGrantError, match=code):
             grants.bind_context_grant("opaque-a", **dict(args, **overrides))
 
-    for name, value in [("CLINIC_MODE", "off"), ("CLINIC_PROFILE", "production")]:
-        with monkeypatch.context() as patch:
-            patch.setenv(name, value)
-            with pytest.raises(grants.ContextGrantError, match="context_capability_unavailable"):
-                grants.bind_context_grant("opaque-a", **args)
+    with monkeypatch.context() as patch:
+        patch.setenv("CLINIC_PROFILE", "production")
+        with pytest.raises(grants.ContextGrantError, match="context_capability_unavailable"):
+            grants.bind_context_grant("opaque-a", **args)
+    monkeypatch.setenv("CLINIC_MODE", "off")
 
     def timeout(_context):
         raise AdapterTimeout

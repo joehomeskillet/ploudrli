@@ -16,7 +16,7 @@ from src.database import db
 from src.services import audit
 
 from . import lease, live_session, release
-from .config import client_profile, clinic_mode_enabled
+from .config import client_profile
 from .context_grants import CASE_REFERENCE, ContextGrantError, VerifiedContextGrant, bind_context_grant
 from .finalize_gates import trusted_context
 from .guard import assert_dictation_edit_allowed
@@ -80,8 +80,6 @@ def create_blueprint(*, authorize: Authorize, adapter_for: Callable[[], KisAdapt
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

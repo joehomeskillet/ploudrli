@@ -94,5 +94,6 @@ def test_auth_csrf_validation_and_stale_version(world, monkeypatch):
         409, "stale_version", 1,
     )
     assert client.get(URL).json["channels"]["in_app"]["completed"] is False
-    monkeypatch.delenv("CLINIC_MODE")
-    assert client.get(URL).status_code == 404
+    # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the route (SA-40).
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    assert client.get(URL).status_code == 200

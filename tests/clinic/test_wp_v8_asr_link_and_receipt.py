@@ -96,12 +96,6 @@ def test_permanent_budget_failure_releases_prepared_dictation(upload, monkeypatc
     assert not revisions.history(dictation)
 
 
-def test_upstream_receipt(clinic_off, author):
-    response = _post(author['id'])
-    assert response.status_code == 202
-    assert 'dictation_id' not in response.get_json()
-
-
 def test_exhausted_retries_settle_once(upload, monkeypatch):
     dictation, job = upload
     row = workflow.transition(db.session, dictation.id, 'send_offline')

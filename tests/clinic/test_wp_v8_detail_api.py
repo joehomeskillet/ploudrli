@@ -339,14 +339,18 @@ def test_foreign_and_unknown_dictations_look_the_same(api):
     assert denied.json['title'] == unknown.json['title']
 
 
-def test_anonymous_gets_401_and_clinic_mode_off_gets_404(api, monkeypatch):
+def test_detail_requires_session_and_scope_without_mode_flag(api, monkeypatch):
     login_as, allowed, _ = api
     ids = _scene()
-    allowed.add(ids['typist'])
-    anonymous = login_as(ids['typist']).application.test_client()
-    assert anonymous.get(URL.format(ids['dictation'])).status_code == 401
     monkeypatch.delenv('CLINIC_MODE')
-    assert login_as(ids['typist']).get(URL.format(ids['dictation'])).status_code == 404
+    allowed.add(ids['typist'])
+    reader = login_as(ids['typist'])
+    url = URL.format(ids['dictation'])
+    assert reader.application.test_client().get(url).status_code == 401
+    response = reader.get(url)
+    assert response.status_code == 200 and response.json['dictation_id'] == ids['dictation']
+    allowed.remove(ids['typist'])
+    assert reader.get(url).status_code == 404
 
 
 def test_read_is_audit_logged(api):

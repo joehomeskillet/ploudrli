@@ -168,11 +168,16 @@ def test_ordinary_user_sees_only_allowed_jobs(world):
     assert {r["id"] for r in c.get(f"{PREFIX}/health").json["recent_failures"]} == {mine.id, plain.id, theirs.id}
 
 
-def test_anonymous_and_clinic_mode_off_are_refused(world, monkeypatch):
-    assert world.flask.test_client().get(f"{PREFIX}/health").status_code == 401
-    c, _ = world.client(world.admin)
+def test_job_health_keeps_role_permissions_without_mode_flag(world, monkeypatch):
     monkeypatch.setenv("CLINIC_MODE", "0")
-    assert c.get(f"{PREFIX}/health").status_code == 404
+    url = f"{PREFIX}/health"
+    assert world.flask.test_client().get(url).status_code == 401
+    admin, _ = world.client(world.admin)
+    result = admin.get(url)
+    assert result.status_code == 200 and result.json["can_retry"] is True
+    author, _ = world.client(world.alice)
+    result = author.get(url)
+    assert result.status_code == 200 and result.json["can_retry"] is False
 
 
 def test_retry_is_refused_for_a_non_operations_user(world):

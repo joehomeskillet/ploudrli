@@ -24,6 +24,7 @@ from src.services.storage import get_storage_service
 from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE, FFmpegError, FFmpegTimeoutError
 from src.utils.ffprobe import get_codec_info, has_audio_stream
 from src.utils.localization import translate
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -63,9 +64,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
     yield uid
     with app.app_context():
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             storage.delete(rec.audio_path)
         ProcessingJob.query.filter_by(user_id=uid).delete(synchronize_session=False)
@@ -227,7 +230,7 @@ def test_a_recording_deleted_during_its_conversion_leaves_no_file(user, tmp_path
     def convert_then_delete(*args, **kwargs):
         result = real_convert(*args, **kwargs)
         outputs.append(result.output_path)
-        Recording.query.filter_by(user_id=user).delete(synchronize_session=False)
+        Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).delete(synchronize_session=False)
         ProcessingJob.query.filter_by(user_id=user).delete(synchronize_session=False)
         db.session.commit()
         return result

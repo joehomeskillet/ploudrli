@@ -8,6 +8,11 @@ Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherige
 ## SA-44 – Ausgabe und Statistik ohne Modusschalter
 Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
 
+## SA-40 – Identitäts-, Pool- und Importadapter
+Registrierte Klinikadapter prüfen die Maschinenidentität, Rollen, Anbieterfreigaben und Einstellungsbereiche unabhängig vom alten Modusschalter. Lesezugriff auf Diktatinhalte in der Administration setzt einen gespeicherten Audit-Eintrag voraus. Die Staging-Prüfung der Simulatorregistrierung und des Imports steht aus.
+## SA-44 – Ausgabe und Statistik ohne Modusschalter
+Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
+
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
 Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
 
@@ -167,3 +172,5 @@ Die Aufnahmenliste zeigt bei laufender Texterstellung auch, ob die Transkription
 P-110 gruppiert das Archiv nach Monat und diktierender Person. Berechtigte Personen können freigegebene Berichte mit Begründung erneut zur Bearbeitung öffnen. P-125 erfasst einen Löschantrag mit Auditnachweis. Aufnahmen, Revisionen und Archivstatus bleiben dabei erhalten.
 
 P-140 ergänzt das vorhandene Importformular um die Sicherungseinstellungen für Administratoren. P-248 bindet Live-Diktate an den gewählten Entwurf und das Browserfenster. P-253 ergänzt eine optionale Bindungsregel und anheftbare Aufnahmebedienelemente. Die lokalen Prüfergebnisse stehen im Arbeitspaketbericht.
+## SA-31 – Klinik-Intake und Workflow
+Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabhängig vom alten Modusschalter. Synthetische Tests prüfen Originale, Berechtigungen, Übergabe und Archiv. Staging-Abnahme ausstehend.
