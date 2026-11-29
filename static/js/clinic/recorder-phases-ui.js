@@ -33,17 +33,26 @@ function reportUpload(event) {
  * Retries once with a fresh token when the server rejects the CSRF token, like
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
-export async function postClinicUpload(body, size) {
-    const post = (token) => new Promise((resolve, reject) => {
+export async function postClinicUpload(body, size, signal) {
+    const post = async (token) => {
+        signal?.throwIfAborted();
         const xhr = new XMLHttpRequest();
-        if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
-        xhr.open('POST', '/upload');
-        xhr.timeout = computeUploadTimeout(size);
-        if (token) xhr.setRequestHeader('X-CSRFToken', token);
-        xhr.onload = () => resolve(xhr);
-        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
-        xhr.send(body);
-    });
+        const abort = () => xhr.abort();
+        try {
+            return await new Promise((resolve, reject) => {
+                if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
+                xhr.open('POST', '/upload');
+                xhr.timeout = computeUploadTimeout(size);
+                if (token) xhr.setRequestHeader('X-CSRFToken', token);
+                xhr.onload = () => resolve(xhr);
+                xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
+                signal?.addEventListener('abort', abort, { once: true });
+                xhr.send(body);
+            });
+        } finally {
+            signal?.removeEventListener('abort', abort);
+        }
+    };
     let xhr = await post(await getUploadCsrfToken());
     if (isCsrfRejection(xhr.status, xhr.responseText)) xhr = await post(await fetchFreshCsrfToken());
     const ok = xhr.status >= 200 && xhr.status < 300;
@@ -127,6 +136,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
         merged = null;
+        const continuing = recovered !== null;
+        const disclaimer = audio.showRecordingDisclaimerModal;
+        const text = audio.recordingDisclaimer;
+        if (continuing && disclaimer && text) {
+            const shown = disclaimer.value;
+            const notice = text.value;
+            disclaimer.value = false;
+            text.value = '';
+            const started = audio.startRecording();
+            text.value = notice;
+            if (shown) disclaimer.value = true;
+            return started;
+        }
         return audio.startRecording();
     }
 
@@ -227,14 +249,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         },
         async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
-            const recovery = recovered;
+            const recoveredTake = recovered;
             const capture = recordedFile();
-            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
+            const file = recoveredTake ? (merged ||= await combineWithRecovery(recoveredTake.file, capture)) : capture;
             const previous = takes.get(chunks);
-            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
-            const take = previous || { id, title, recordingType, useSpeechRecognition };
+            // Look up the prior receipt only when the recovered bytes are unchanged.
+            const recoveredId = capture === recoveredTake?.file ? recoveredTake.clientUploadId : null;
+            const id = previous?.id || recoveredId || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || {
+                id, title, recordingType,
+                useSpeechRecognition: recoveredId ? recoveredTake.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
+            };
             takes.set(chunks, take);
-            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous || recoveredId) };
             if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
@@ -247,8 +274,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
-                        binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
+                        binding ||= { dictationId: take.id, sequence: 0 };
+                        if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -259,8 +286,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (recovery?.onSaved) {
-                try { await recovery.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recoveredTake?.onSaved) {
+                try { await recoveredTake.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {

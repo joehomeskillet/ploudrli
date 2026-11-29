@@ -113,6 +113,7 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                 row.get_by_role("button", name="Weiter aufnehmen").click()
                 expect(start).to_be_enabled()
                 start.click()
+                view.get_by_test_id("rec-begin").click()
                 page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
                 view.get_by_test_id("rec-stop").click()
                 with page.expect_response(lambda res: res.url.endswith("/audio-edits")) as added:

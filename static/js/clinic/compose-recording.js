@@ -369,6 +369,7 @@ export function createRecordingViewController(options) {
 
     function canChangeSpeechRecognition() {
         return allowed() && !state.disposed && (!routing || privateTake()) && !starting && !created() && !recognitionRequired()
+            && !opts.recorder.hasRecoveredAudio?.()
             && ['title', 'ready', 'review', 'idle', 'selected'].includes(phase());
     }
 
@@ -950,6 +951,7 @@ export function createRecordingViewController(options) {
         const result = machine.restoreTake(take);
         if (result.ok) {
             recordingType = REPORT;
+            useSpeechRecognition = take.useSpeechRecognition ?? true;
             notify();
         }
         return result;

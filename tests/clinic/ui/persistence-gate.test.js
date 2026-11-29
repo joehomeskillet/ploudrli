@@ -52,8 +52,8 @@ async function callAll(rec, failed) {
 }
 
 describe('clinic persistence gate', () => {
-    it('clinic mode on, no policy: never opens IndexedDB, recording and retry store stay empty', async () => {
-        stubPage({ clinicMode: 'True' });
+    it('without a grant never opens IndexedDB', async () => {
+        stubPage({});
         expect(persistenceAllowed()).toBe(false);
         expect(persistenceDenied()).toBe(true);
         const results = await callAll(gateRecordingDB(RawRecordingDB), gateFailedUploads(RawFailedUploads));
@@ -71,23 +71,23 @@ describe('clinic persistence gate', () => {
         expect(open).not.toHaveBeenCalled();
     });
 
-    it('without an #app element clinic mode is off and nothing is gated', async () => {
+    it('denies persistence when #app is missing', async () => {
         vi.stubGlobal('document', { getElementById: () => null });
-        expect(persistenceAllowed()).toBe(true);
+        expect(persistenceAllowed()).toBe(false);
     });
 
-    it('allowing policy re-enables the upstream path', async () => {
-        stubPage({ clinicMode: 'True', clinicPersistentAudio: 'True' });
+    it('an explicit grant opens approved recovery storage', async () => {
+        stubPage({ clinicPersistentAudio: 'True' });
         expect(persistenceAllowed()).toBe(true);
         await callAll(gateRecordingDB(RawRecordingDB), gateFailedUploads(RawFailedUploads));
         expect(open).toHaveBeenCalled();
     });
 
-    it('clinic mode off: upstream behaviour, IndexedDB is used', async () => {
+    it('an old mode marker cannot grant access', async () => {
         stubPage({ clinicMode: 'False' });
-        expect(persistenceAllowed()).toBe(true);
+        expect(persistenceAllowed()).toBe(false);
         await callAll(gateRecordingDB(RawRecordingDB), gateFailedUploads(RawFailedUploads));
-        expect(open).toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
     });
 
     it('policy is read per call: revoking it stops later writes', async () => {
@@ -109,7 +109,19 @@ describe('clinic persistence gate', () => {
         stubPage({ clinicMode: 'True', clinicPersistentAudio: 'True' });
         expect(failedRecordingHandling()).toBe('store');
         stubPage({ clinicMode: 'False' });
-        expect(failedRecordingHandling()).toBe('store');
+        expect(failedRecordingHandling()).toBe('notice');
+    });
+
+    it('blocks a download once its grant is revoked', () => {
+        const dataset = { clinicPersistentAudio: 'True' };
+        stubPage(dataset);
+        const triggerLocalDownload = vi.fn(() => true);
+        const failed = gateFailedUploads({ triggerLocalDownload });
+        const file = new Blob(['synthetic']);
+        expect(failed.triggerLocalDownload(file, 'take.webm')).toBe(true);
+        delete dataset.clinicPersistentAudio;
+        expect(failed.triggerLocalDownload(file, 'take.webm')).toBe(false);
+        expect(triggerLocalDownload).toHaveBeenCalledOnce();
     });
 
     it('denied initDB never opens IndexedDB', async () => {
