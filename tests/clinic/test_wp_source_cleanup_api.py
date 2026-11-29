@@ -31,7 +31,8 @@ def _call(client, method, path, body, *, key=None, csrf=True):
 
 def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch, request):
     if not clinic_mode_enabled():
-        assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 404
+        # SA-29: the route mounts at every start; without the flag it stays closed (CSRF refusal).
+        assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 400
         result = subprocess.run(
             [sys.executable, "-m", "pytest", request.node.nodeid, "-q", "-p", "no:cacheprovider", "--timeout=120"],
             env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
