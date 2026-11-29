@@ -235,6 +235,7 @@ describe('recording view controller', () => {
             message: 'Aufnahme gespeichert. Senden hat nicht geklappt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
         await vi.runAllTimersAsync();
         expect(request).toHaveBeenCalledTimes(1);
+
         expect(await c.sendRecording()).toEqual({ ok: true });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         expect(request).toHaveBeenLastCalledWith('/dictations/d-7/send', {
@@ -852,7 +853,7 @@ describe('managed take files', () => {
         expect(c.openLocal(new File([], 'empty.webm')).code).toBe('invalid_file');
         expect(c.openLocal(take).ok).toBe(true);
         expect(rec.openRecordedFile.mock.calls).toEqual([[take]]);
-        expect(c.model()).toMatchObject({ phase: 'review', message: TEXT.localOpened, created: null });
+        expect(c.model()).toMatchObject({ phase: 'review', message: TEXT.localOpened, created: null, localVisibility: '' });
         expect((await c.play()).ok).toBe(true);
         expect(player.play).toHaveBeenCalledOnce();
         expect((await c.sendRecording()).ok).toBe(false);
@@ -913,6 +914,7 @@ describe('managed take files', () => {
         vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
         vi.stubGlobal('navigator', { onLine: true });
         const take = new File(['chosen bytes'], 'chosen.wav', { type: 'audio/wav' });
+        vi.stubGlobal('crypto', { randomUUID: () => 'reopened-take-id' });
         const upload = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ dictation_id: 'd-9' });
         const rec = createClinicRecorder({ clearRecording: vi.fn() }, state, upload, () => ({ canUseLocalFiles: true }));
         rec.openRecordedFile(take);
@@ -923,8 +925,8 @@ describe('managed take files', () => {
         expect(rec.recordedFile()).toBe(take);
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).resolves.toEqual({ dictation_id: 'd-9' });
         expect(upload.mock.calls).toEqual([
-            [take, 'Test', { id: expect.any(String), retry: false }],
-            [take, 'Test', { id: upload.mock.calls[0][2].id, retry: true }],
+            [take, 'Test', { id: 'reopened-take-id', clientUploadId: 'reopened-take-id', retry: false }],
+            [take, 'Test', { id: 'reopened-take-id', clientUploadId: 'reopened-take-id', retry: true }],
         ]);
     });
 });

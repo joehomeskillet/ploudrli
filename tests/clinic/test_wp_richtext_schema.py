@@ -61,7 +61,12 @@ def test_invalid_canonical_payload(run, error):
         CanonicalDocument.from_payload(payload)
 
 
-def test_revision_bound_snapshots_and_retries(world, clinic_on, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", [None, "0", "1"], ids=["unset", "zero", "one"])
+def test_revision_bound_snapshots_and_retries(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     with app.app_context():
         create_tables()
         owner = world["user_a"]
@@ -94,11 +99,6 @@ def test_revision_bound_snapshots_and_retries(world, clinic_on, monkeypatch):
         with pytest.raises(lease.LeaseConflict):
             save_document(dictation, asr, doc, expected_version=0,
                           **{**args, "lease_generation": current.generation + 1})
-        with monkeypatch.context() as env:
-            env.setenv("CLINIC_MODE", "0")
-            with pytest.raises(RichTextError, match="clinic_mode_disabled"):
-                save_document(dictation, asr, doc, expected_version=0, **args)
-
         bad_anchor = CanonicalDocument((Node("n", "paragraph", (replace(run, audio_anchor_id="missing"),)),))
         with pytest.raises(RichTextError, match="invalid_audio_anchor"):
             save_document(dictation, asr, bad_anchor, expected_version=0, **args)
