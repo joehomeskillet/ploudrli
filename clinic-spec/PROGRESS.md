@@ -1,6 +1,11 @@
 # Fortschritt V4
 ## SA-20 – Konto und Anmeldung
 Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Die Staging-Abnahme steht aus.
+## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
+Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
+## FX-037474 – Hover und Fokus für Hinweise
+Hover und Tastaturfokus verwenden wieder denselben Pausen-Handler. Der Browser berechnet das Layout vor dem Einblenden, damit Hinweise unter einem ruhenden Mauszeiger weiter ablaufen.
+
 ## FX-116b0b – Pausenhinweis auf schmalen Bildschirmen
 Ein Hinweis, der unter einem ruhenden Mauszeiger erscheint, läuft automatisch ab. Gezieltes Hover und Tastaturfokus halten den Hinweis offen.
 
