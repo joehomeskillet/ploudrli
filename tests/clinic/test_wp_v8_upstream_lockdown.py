@@ -3,8 +3,8 @@
 In CLINIC_MODE the account and admin pages render no tab, link or panel for a feature that
 src/clinic/route_policy.py lists under DISABLED. The hidden entries are declared here as
 (page, feature, markers); the test derives the policy side from ROUTE_POLICY, so an entry
-cannot name a feature the policy no longer disables. With CLINIC_MODE off the upstream
-markup is unchanged.
+cannot name a feature the policy no longer disables. Account always uses the
+clinic layout. The admin page still uses the flag.
 The real application renders the real templates in a child process (throwaway SQLite
 database, synthetic users, no patient data); no browser is needed.
 """
@@ -103,9 +103,9 @@ def test_clinic_mode_renders_no_disabled_entry(clinic_pages, page, entry, featur
 
 
 @pytest.mark.parametrize("page,entry,feature,markers", _entries(), ids=lambda v: v if isinstance(v, str) else None)
-def test_clinic_mode_off_renders_every_entry_as_before(upstream_pages, page, entry, feature, markers):
+def test_clinic_mode_off_only_keeps_legacy_admin_entries(upstream_pages, page, entry, feature, markers):
     for marker in markers:
-        assert marker in upstream_pages[page], f"{page}: {entry} missing without clinic mode ({marker})"
+        assert (marker in upstream_pages[page]) == (page == "/admin"), (page, entry, marker)
 
 
 def test_webhooks_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstream_pages):
@@ -116,8 +116,10 @@ def test_webhooks_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstream_pa
 
 
 def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):
-    for marker in ('id="tab-account"', 'id="tab-preferences"', 'id="tab-organize"', 'id="tab-templates"', 'id="tab-about"'):
-        assert marker in clinic_pages["/account"], marker
+    for pages in (clinic_pages, upstream_pages):
+        for marker in ('id="tab-account"', 'id="tab-preferences"', 'id="tab-organize"', 'id="tab-templates"',
+                       'id="tab-about"', 'v8-focus', 'data-recorder-only-hint'):
+            assert marker in pages["/account"], marker
     for slug, upstream_tab in (("statistik", "stats"), ("einstellungen", "settings"), ("audit", "audit")):
         assert clinic_pages["/admin"].count(f'href="#/system/{slug}"') == 1, slug
         assert f"activeTab = '{upstream_tab}'" in upstream_pages["/admin"], upstream_tab
@@ -126,9 +128,9 @@ def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):
 
 
 
-def test_upstream_pages_carry_no_clinic_module(upstream_pages):
+def test_only_account_mounts_the_clinic_module_without_the_flag(upstream_pages):
     assert "/static/js/clinic/" not in upstream_pages["/admin"]
-    assert "/static/js/clinic/" not in upstream_pages["/account"]
+    assert "/static/js/clinic/recorder-only.js" in upstream_pages["/account"]
 
 
 def test_clinic_pages_mount_one_app_with_reachable_grants_and_rules():
