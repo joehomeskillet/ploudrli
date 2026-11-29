@@ -443,6 +443,7 @@ def capture_recorder_only(page, key):
         return
     stem = Path(root) / key
     stem.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("!document.documentElement.classList.contains('app-loading')")
     page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
     rendered = page.evaluate("""root => {
         const snapshot = document.documentElement.cloneNode(true);

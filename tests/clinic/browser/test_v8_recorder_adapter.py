@@ -240,6 +240,7 @@ def _check_offline_take(context, base, managed):
                 recovery.on('pageerror', lambda error: errors.append(str(error)))
                 attest(recovery)
                 recovery.goto(base)
+                support._wait_loading_overlay_gone(recovery)
                 assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")
                 password = recovery.get_by_label('Passwort für gesicherte Aufnahmen')
                 expect(password).to_be_visible()
@@ -260,10 +261,14 @@ def _check_offline_take(context, base, managed):
                     return audio?.currentSrc.startsWith('blob:') && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
                         && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.error;
                 }""")
-                expect(recovery.get_by_role('button', name='Weiter aufnehmen', exact=True)).to_be_visible()
+                continue_capture = recovery.get_by_role('button', name='Weiter aufnehmen', exact=True)
+                expect(continue_capture).to_be_visible()
                 expect(recovery.get_by_test_id('rec-open-file')).to_have_count(0)
                 expect(recovery.get_by_test_id('rec-save-file')).to_have_count(0)
                 support.capture_recorder_only(recovery, f'recovery-audio-{size}-{theme}')
+                continue_capture.click()
+                expect(recovery.get_by_test_id('rec-pause')).to_be_visible()
+                recovery.get_by_test_id('rec-stop').click()
 
     page.route('**/upload', lambda route: route.fulfill(status=503), times=1)
     view.get_by_test_id('rec-send').click()

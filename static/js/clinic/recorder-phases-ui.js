@@ -318,7 +318,7 @@ export function createRecorderPhases(options) {
         const blocked = guard(['title', 'ready']);
         if (blocked || capturePending) return blocked || denied('capture_pending');
         recorder.restoreRecoveredFile(take);
-        set({ phase: 'review', title: take.title || localDictationTitle(), error: null });
+        set({ phase: 'review', title: take.title || localDictationTitle(), error: null, recordingType: 'bericht' });
         return { ok: true };
     }
 
