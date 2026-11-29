@@ -711,6 +711,7 @@ export function createRecordingViewController(options) {
             return denied(res.code || 'unconfirmed');
         } catch {
             if (takeId && pendingSend) scheduleRetry();
+            else if (takeId) submitError = TEXT.takeSendFailed;
             return denied('unconfirmed');
         } finally {
             if (submission === 'submitting') {
@@ -1041,7 +1042,8 @@ export function createRecordingViewController(options) {
     }
 
     function retryingTake() {
-        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !!pendingSend && !!submitError && !submission;
+        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !submission
+            && Boolean(submitError && (pendingSend || submitError === TEXT.takeSendFailed));
     }
 
     /** Plain snapshot for rendering. */
@@ -1088,7 +1090,7 @@ export function createRecordingViewController(options) {
             plannedDestination: oneButtonRecording && !routing && destination
                 && (retry || ['review', 'failed'].includes(s.phase) || (saved && !submission && !submitError))
                 ? 'Vorgesehen: ' + destination : '',
-            localVisibility: oneButtonRecording && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
+            localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
             recordingReceipt: saved ? {
                 title: typeof saved.title === 'string' && /^Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(saved.title) ? saved.title : '',
@@ -1179,10 +1181,10 @@ export function createRecordingViewController(options) {
     async function dispose() {
         if (state.disposed) return;
         state.disposed = true;
-        clearMicrophoneChoice();
-        pedal?.detach();
         clearTimeout(retryTimer);
         retryTimer = null;
+        clearMicrophoneChoice();
+        pedal?.detach();
         fileGeneration += 1;
         unsubscribeMachine();
         listeners.clear();
@@ -1520,7 +1522,7 @@ export const RECORDING_TEMPLATE = `
         <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created" data-testid="created">
-        <p v-if="m.showStatusBySend" role="alert" data-testid="status">{{ m.message }}</p>
+        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status">{{ m.message }}</p>
         <p v-if="m.draft && !m.sendPreview && m.phase === 'sent' && m.plannedDestination"
            data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
         <draft-send-fields v-if="!m.privateTake && m.draft && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />

@@ -3,6 +3,7 @@
 import io
 import json
 import wave
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine
@@ -59,16 +60,24 @@ def upload_take(clinic_on, author, originals, monkeypatch):
     ('sitzung', 'sitzung', 2, 8, True),
     ('patientengespraech', 'patientengespraech', 2, 3, True),
 ])
-def test_type_persists_and_reaches_asr(upload_take, api, author, requested, expected, minimum, maximum, diarize):
+@pytest.mark.parametrize('idempotent_take', [False, True])
+def test_type_persists_and_reaches_asr(upload_take, api, author, requested, expected, minimum, maximum, diarize,
+                                       idempotent_take):
     upload, connector = upload_take
     connector.default_diarize = not diarize
     fields = {} if requested is None else {'recording_type': requested}
+    if idempotent_take:
+        fields['clinic_take_id'] = str(uuid4())
     if diarize:
         fields['use_speech_recognition'] = 'false'
     response = upload(**fields, min_speakers='5', max_speakers='6')
     assert response.status_code == 202, response.get_data(as_text=True)
     body = response.json
     assert body['recording_type'] == expected
+    if idempotent_take:
+        assert body['use_speech_recognition'] is True
+        replay = upload(**fields)
+        assert (replay.status_code, replay.json) == (200, body)
     db.session.expire_all()
     dictation = db.session.get(ClinicDictation, body['dictation_id'])
     assert dictation.recording_type == expected
@@ -99,11 +108,13 @@ def test_upload_rejects_invalid_type_without_storing_audio(upload_take, author, 
     assert ProcessingJob.query.filter_by(user_id=author['id']).count() == 0
 
 
-def test_replaying_upload_with_another_type_cannot_relabel_dictation(upload_take, author):
+@pytest.mark.parametrize('id_field', ['client_upload_id', 'clinic_take_id'])
+def test_replaying_upload_with_another_type_cannot_relabel_dictation(upload_take, author, id_field):
     upload, _connector = upload_take
-    first = upload(recording_type='notiz', client_upload_id='typed-retry')
+    fields = {id_field: 'typed-retry' if id_field == 'client_upload_id' else str(uuid4())}
+    first = upload(recording_type='notiz', **fields)
     assert first.status_code == 202
-    assert upload(recording_type='bericht', client_upload_id='typed-retry').status_code == 409
+    assert upload(recording_type='bericht', **fields).status_code == 409
     [dictation] = ClinicDictation.query.filter_by(author_user_id=author['id']).all()
     assert dictation.id == first.json['dictation_id']
     assert dictation.recording_type == 'notiz'

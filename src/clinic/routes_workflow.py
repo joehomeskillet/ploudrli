@@ -610,7 +610,7 @@ def create_blueprint(
         if body is None and not request.get_data():
             body = {}
         if not isinstance(body, dict) or body.keys() - {
-            'categories', 'override', 'expected_version', 'take_id', 'live_revision',
+            'categories', 'override', 'expected_version', 'live_revision', 'take_id',
         }:
             abort(400)
         selections = body.get('categories', [])
@@ -675,7 +675,8 @@ def create_blueprint(
                 db.session(), row.id, actor_id=current_user.id,
                 override=override, expected_version=default_version,
             )
-            if target.mode != 'self_correction' and not pools.routable_staff_pool_ids(row.pool_id, now):
+            staff_pools = pools.routable_staff_pools(row.pool_id, now)
+            if target.mode != 'self_correction' and not staff_pools:
                 raise workflow.WorkflowError('no_staff_pool')
             check_submission(current_user.id, selections)
             note = selection_notes(current_user.id, selections)
@@ -700,7 +701,6 @@ def create_blueprint(
                       'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
                 result['routing_target'] = workflow.routing_public(item, named=True)
-            staff_pools = pools.routable_staff_pools(row.pool_id, now)
             if 'take_id' in body:
                 result.update(take_destination(target, staff_pools))
             else:

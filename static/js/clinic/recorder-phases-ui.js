@@ -150,14 +150,12 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const chunks = state.audioChunks.value;
             const file = recordedFile();
             const previous = takes.get(chunks);
-            const take = previous || {
-                id: clientUploadId ?? globalThis.crypto.randomUUID(), title, recordingType, useSpeechRecognition, clientUploadId,
-            };
+            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || { id, title, recordingType, useSpeechRecognition };
             takes.set(chunks, take);
-            const metadata = { id: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
             if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
-            if (take.clientUploadId !== undefined) metadata.clientUploadId = take.clientUploadId;
             // The managed draft format only supports the report flow.
             const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
