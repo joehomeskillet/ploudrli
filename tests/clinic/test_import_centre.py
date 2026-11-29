@@ -17,6 +17,7 @@ from src.app import app, db
 from src.clinic import agent_channel as ch
 from src.clinic import agent_channel_ingest as ing
 from src.clinic import import_centre as ic
+from src.clinic import policy as clinic_policy
 from src.clinic.agent_channel import AgentChannelError, ChannelPolicy
 from src.clinic.import_visibility import ClarificationPolicy
 from src.clinic.ingest import IngestError, IngestService, storage_key_for
@@ -49,6 +50,19 @@ def _user(prefix="ic", *, is_admin=False):
     db.session.add(row)
     db.session.commit()
     return row
+
+
+@pytest.fixture(autouse=True)
+def _import_rights(request):
+    """Grant the synthetic author and colleague the central-policy right ``import`` in this module only.
+
+    ``env`` is shared with route tests that check refusals for users without that right.
+    """
+    if "env" in request.fixturenames:
+        actors = set(request.getfixturevalue("env")["actor_ids"].values())
+        clinic_policy.register_grant_provider(
+            lambda uid: [clinic_policy.Grant("own", frozenset({"import"}))] if uid in actors else [])
+    yield
 
 
 @pytest.fixture

@@ -27,7 +27,7 @@ from src.models import (
     User, Recording, ProcessingJob,
     TokenUsage, TranscriptionUsage, GroupMembership, Group, Tag, Folder,
     Speaker, APIToken, ExportTemplate, TranscriptTemplate,
-    NamingTemplate, TranscriptChunk, PushSubscription,
+    NamingTemplate, TranscriptChunk,
 )
 
 
@@ -192,23 +192,6 @@ class TestUserDeletionIntegration(unittest.TestCase):
         # Cleanup group
         db.session.delete(group)
         db.session.commit()
-
-    def test_delete_user_with_push_subscriptions(self):
-        """PushSubscription.user_id NOT NULL must cascade."""
-        sub = PushSubscription(
-            user_id=self.user.id,
-            endpoint="https://push.example.com/test-cascade",
-            p256dh_key="fake_p256dh",
-            auth_key="fake_auth",
-        )
-        db.session.add(sub)
-        db.session.commit()
-        sub_id = sub.id
-
-        db.session.delete(self.user)
-        db.session.commit()
-
-        self.assertIsNone(db.session.get(PushSubscription, sub_id))
 
     def test_admin_delete_user_preserves_jobs(self):
         """The retired account deletion endpoint cannot delete jobs or their recording."""

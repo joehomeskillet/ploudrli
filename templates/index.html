@@ -368,7 +368,7 @@
                                               :author-id="clinicUser.id" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-draft-picker>
                     <clinic-archive-view v-else-if="currentView === 'clinic-archive'" :client="clinicClient"
                                          @open="openClinicMenuDictation" @back="goClinicView('clinic-recordings')"></clinic-archive-view>
-                    <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicUser"></clinic-import-view>
+                    <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicImportUser"></clinic-import-view>
                     <clinic-settings-view v-else-if="currentView === 'clinic-settings'" :client="clinicClient" :current-user="clinicUser"></clinic-settings-view>
                     <clinic-offline-view v-else-if="currentView === 'clinic-offline'" :key="Boolean(clinicOffline)"
                                          :client="clinicClient" :who="clinicUser" :managed="clinicOffline"></clinic-offline-view>

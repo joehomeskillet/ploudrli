@@ -126,7 +126,7 @@ def test_csrf_and_payload_validation(app_store):
         assert store.get(7, saved.id).version == 1
 
 
-def test_anonymous_401_and_no_clinic_mode_404(app_store, monkeypatch):
+def test_anonymous_401_and_served_without_legacy_flag(app_store, monkeypatch):
     app, store = app_store
     saved = store.create(7, 'Offen', SPEC)
     with app.test_client() as client:
@@ -134,9 +134,9 @@ def test_anonymous_401_and_no_clinic_mode_404(app_store, monkeypatch):
         assert client.post(FILTERS, json={'name': 'X', 'spec': SPEC}).status_code == 401
         assert client.put(f'{FILTERS}/{saved.id}', json={'name': 'Y'}).status_code == 401
         assert client.delete(f'{FILTERS}/{saved.id}').status_code == 401
-        login(client)
-        # The retired mode flag no longer switches the routes off.
-        monkeypatch.delenv('CLINIC_MODE')
-        assert client.get(f'{FILTERS}/{saved.id}').status_code == 200
+        headers = login(client)
+        # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the routes.
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+        assert client.get(f'{FILTERS}/{saved.id}', headers=headers).status_code == 200
     with app.test_client() as anonymous:
         assert anonymous.get(f'{FILTERS}/{saved.id}').status_code == 401

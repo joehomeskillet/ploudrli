@@ -5508,6 +5508,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicClient: clinicWorklist ? clinicWorklist.client : null,
                 clinicExactTarget, clinicRecordingWorklist, locateClinicWorklist, restoreClinicLookupFocus,
                 clinicUser: clinicWorklist ? clinicWorklist.user : null,
+                clinicImportUser: clinicWorklist ? { ...clinicWorklist.user, is_admin: clinicAdminUser.is_admin } : null,
                 clinicStartSelection: clinicWorklist?.startSelection || null,
                 clinicCorrectionId, clinicCorrectionVisible, clinicRecorderSurfaceOnly, clinicOpenMode, clinicCorrectionRow,
                 clinicListMount, clinicListReturn, clinicRecordingsMemory, clinicViewMount, clinicOrigin, clinicActiveTab, goClinicView, guardClinicHeaderLink,

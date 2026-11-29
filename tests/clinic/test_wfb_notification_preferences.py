@@ -94,6 +94,8 @@ def test_auth_csrf_validation_and_stale_version(world, monkeypatch):
         409, "stale_version", 1,
     )
     assert client.get(URL).json["channels"]["in_app"]["completed"] is False
-    # The retired mode flag no longer switches the route off.
-    monkeypatch.delenv("CLINIC_MODE")
-    assert client.get(URL).json["channels"]["in_app"]["completed"] is False
+    # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the route (SA-40).
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    got = client.get(URL)
+    assert got.status_code == 200
+    assert got.json["channels"]["in_app"]["completed"] is False

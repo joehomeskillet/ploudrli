@@ -28,6 +28,7 @@ from src.services.recording_deletion import delete_recording_completely
 from src.services.retention import remove_recording_audio
 from src.services.storage import get_storage_service
 from src.utils.log_filters import loggable_error, loggable_locator
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -53,9 +54,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
         yield uid
         db.session.rollback()
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             try:
                 storage.delete(rec.audio_path, missing_ok=True)
@@ -96,7 +99,7 @@ def _upload(uid):
         response = _client(uid).post('/upload', data=data, content_type='multipart/form-data')
     assert response.status_code == 202, response.get_data(as_text=True)
     db.session.expire_all()
-    recording = Recording.query.filter_by(user_id=uid).one()
+    recording = Recording.query.filter_by(user_id=uid).filter(not_dictation_anchor()).one()
     # The test has teeth only while the name is part of the stored path.
     assert SENTINEL in recording.audio_path
     return recording
@@ -200,6 +203,7 @@ def test_retention_run_logs_no_file_name(user, log):
         _purge_clinic_rows()
         Recording.query.filter_by(user_id=user).delete(synchronize_session='fetch')
         db.session.commit()
+        join_author_pool(user)  # the purge also removed the pool membership
 
 
 def test_missing_media_logs_no_file_name(user, log):

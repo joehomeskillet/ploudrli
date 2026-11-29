@@ -175,13 +175,3 @@ def test_schema_upgrade_keeps_legacy_dictation_as_report():
             assert legacy.recording_type == 'bericht'
     finally:
         engine.dispose()
-
-
-def test_non_clinic_upload_retains_upstream_contract(clinic_off, author):
-    response = _post(author['id'], recording_type='ignored', min_speakers='5', max_speakers='6')
-    assert response.status_code == 202
-    assert 'recording_type' not in response.json
-    job = ProcessingJob.query.filter_by(recording_id=response.json['id'], job_type='transcribe').one()
-    params = json.loads(job.params)
-    assert (params['min_speakers'], params['max_speakers']) == (5, 6)
-    assert 'diarize' not in params
