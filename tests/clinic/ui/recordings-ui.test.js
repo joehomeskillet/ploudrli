@@ -275,6 +275,20 @@ describe('recordings controller', () => {
         expect(reopened.countLabel()).toBe('0 Aufnahmen');
     });
 
+    it('refreshes after a restore even while the first list request is pending', async () => {
+        let finishFirstPage;
+        const firstPage = new Promise((resolve) => { finishFirstPage = resolve; });
+        const client = { request: vi.fn().mockReturnValueOnce(firstPage).mockResolvedValueOnce(ok([item('2')])) };
+        const c = make(client);
+        const pending = c.load();
+        expect(c.refresh()).toBeNull();
+        await c.refresh({ afterMutation: true });
+        finishFirstPage(ok([item('1')]));
+        await pending;
+        expect(c.visibleRows().map(row => row.key)).toEqual(['2']);
+        expect(c.state.loading).toBe(false);
+    });
+
     it('refreshes both loaded pages atomically and retries with fresh cursors and applied filters', async () => {
         const client = fakeClient([ok([item('1')], 'old'), ok([item('2')], 'third'),
             ok([item('3', { dictated_by: { id: 99, display_name: 'Extra' } })], 'fresh'), { outcome: 'network' },

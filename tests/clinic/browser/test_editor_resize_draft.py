@@ -201,6 +201,8 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.locator("input[name=email]").fill(support.ROLES["author"])
         page.locator("input[name=password]").fill(support.PASSWORD)
         page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
+        page.wait_for_url(f"{app_base}/")
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
         _open_editor(page, editable=False, expected_text=DRAFT)
 

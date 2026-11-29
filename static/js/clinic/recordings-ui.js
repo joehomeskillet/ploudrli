@@ -616,8 +616,9 @@ export function createRecordingsController(options) {
         return refreshWindow(whileProcessing);
     }
 
-    function refresh() {
-        if (state.loading || state.loadingMore || disposed) return null;
+    function refresh({ afterMutation = false } = {}) {
+        if (disposed || (!afterMutation && (state.loading || state.loadingMore))) return null;
+        if (afterMutation) state.loadingMore = false;
         return state.loaded ? refreshWindow() : load();
     }
 
