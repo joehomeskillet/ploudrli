@@ -1,4 +1,8 @@
 # Fortschritt V4
+## SA-46 – Unbenutzte Oberflächenbausteine
+
+Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Die Staging-Abnahme steht aus.
+
 ## SA-45 – Organizer- und System-API
 Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Synthetische lokale Browserprüfungen decken Teamzugriff, Verwaltung und Poolauswahl ab; Staging steht aus.
 

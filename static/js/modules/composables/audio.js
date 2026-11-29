@@ -1206,7 +1206,7 @@ export function useAudio(state, utils) {
             cancelAnimationFrame(animationFrameId.value);
             animationFrameId.value = null;
         }
-        if (!state.recorderOnly?.value) showToast(
+        if (!isClinicRecordingView() && !state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingPaused')) || 'Recording paused',
             'fa-circle-pause',
             3000
@@ -1228,7 +1228,7 @@ export function useAudio(state, utils) {
         if (clinicElapsedMs !== null) clinicActiveSince = performance.now();
         if (isPaused) isPaused.value = false;
         drawVisualizers();  // restart the level meter
-        if (!state.recorderOnly?.value) showToast(
+        if (!isClinicRecordingView() && !state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingResumed')) || 'Recording resumed',
             'fa-circle-play',
             3000

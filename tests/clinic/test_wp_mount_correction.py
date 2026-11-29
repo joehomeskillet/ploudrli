@@ -225,7 +225,7 @@ def _open_from_worklist(page, base):
     view.wait_for(state="visible", timeout=30000)
     row = page.locator("[data-row]").first
     row.wait_for(state="visible", timeout=30000)
-    row.get_by_test_id("open-row-title").click()
+    row.click()
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
     return view
 

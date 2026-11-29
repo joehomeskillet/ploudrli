@@ -252,10 +252,7 @@ def test_the_picker_shows_only_available_themes(user, classic_available):
     assert "/static/img/themes/default.webp" in account
     assert "Classic" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
     assert "?open=appearance" in account
-    # In the main app's appearance dialog the cards follow the reactive value.
-    index = client.get("/").get_data(as_text=True)
-    assert "@click=\"setUiTheme('classic')\"" in index
-    assert ":aria-pressed=\"uiTheme === 'classic' ? 'true' : 'false'\"" in index
+    assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
 
 
 def test_the_picker_text_follows_the_interface_language(user, classic_available):
@@ -272,19 +269,18 @@ def test_the_picker_text_follows_the_interface_language(user, classic_available)
 def test_slots_render_the_default_markup_alone_without_overrides(user):
     page = _client(user).get("/").get_data(as_text=True)
     assert "uiTheme ===" not in page
-    # The default partials are in the page.
-    assert "handleRecordingClick(recording, $event, visibleRecordingIds) || selectRecording(recording)" in page
-    assert "data-header-folder-toggle" in page
+    assert 'data-queue-float' in page
+    assert 'data-queue-panel="sheet"' in page
 
 
 def test_a_theme_override_becomes_a_branch_switched_by_uiTheme(user, classic_available, monkeypatch):
     original = app.jinja_env.loader
-    override = '<div class="classic-row-marker" @click="selectRecording(recording)">x</div>'
+    override = '<div class="classic-status-marker">x</div>'
     monkeypatch.setattr(app.jinja_env, "loader", ChoiceLoader([
-        DictLoader({"themes/classic/sidebar-row.html": override}), original]))
+        DictLoader({"themes/classic/status-area.html": override}), original]))
     # Only this slot is overridden here, whatever the ported themes override.
     monkeypatch.setattr(ui_themes, "slot_overrides",
-                        lambda slot: ["classic"] if slot == "sidebar-row" else [])
+                        lambda slot: ["classic"] if slot == "status-area" else [])
     app.jinja_env.cache.clear()
     try:
         page = _client(user).get("/").get_data(as_text=True)
@@ -292,6 +288,6 @@ def test_a_theme_override_becomes_a_branch_switched_by_uiTheme(user, classic_ava
         app.jinja_env.cache.clear()
     branch = page.index("<template v-if=\"uiTheme === 'classic'\">")
     default = page.index("<template v-else>", branch)
-    assert branch < page.index("classic-row-marker") < default
-    assert default < page.index("handleRecordingClick(recording, $event, visibleRecordingIds)")
+    assert branch < page.index("classic-status-marker") < default
+    assert default < page.index("data-queue-float")
     assert page.count("<template v-if=\"uiTheme ===") == 1

@@ -115,12 +115,9 @@ def test_the_picker_offers_all_six(user):
     client = _client(user)
     account = client.get("/account").get_data(as_text=True)
     assert re.findall(r'data-ui-theme-choice="([^"]+)"', account) == SHIPPED
-    index = client.get("/").get_data(as_text=True)
-    for theme_id in SHIPPED:
-        assert f"@click=\"setUiTheme('{theme_id}')\"" in index
 
 
-@pytest.mark.parametrize("theme_id", SHIPPED[1:])
+@pytest.mark.parametrize("theme_id", SHIPPED)
 def test_a_saved_theme_is_returned_on_every_page(user, theme_id):
     client = _client(user)
     resp = client.post("/api/user/preferences", json={"ui_theme": theme_id})
