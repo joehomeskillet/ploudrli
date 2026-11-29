@@ -10,6 +10,7 @@ function fakeXhr(respond) {
         open(method, url) { Object.assign(this, { method, url }); }
         setRequestHeader(name, value) { this.headers[name] = value; }
         getResponseHeader() { return 'application/json'; }
+        abort() { this.onabort(); }
         send(body) { sent.push(this); this.body = body; respond(this, sent.length); }
     }
     vi.stubGlobal('XMLHttpRequest', FakeXhr);
@@ -44,6 +45,22 @@ describe('clinic upload transport (PB-02)', () => {
         csrf();
         fakeXhr((xhr) => xhr['on' + event]());
         await expect(postClinicUpload(new FormData(), 4)).rejects.toThrow('upload_failed');
+    });
+
+    it('does not send after cancellation and aborts an in-flight take', async () => {
+        csrf();
+        const sent = fakeXhr(() => {});
+        const cancelled = new AbortController();
+        cancelled.abort();
+        await expect(postClinicUpload(new FormData(), 4, cancelled.signal)).rejects.toMatchObject({ name: 'AbortError' });
+        expect(sent).toHaveLength(0);
+
+        const active = new AbortController();
+        const upload = postClinicUpload(new FormData(), 4, active.signal);
+        await vi.waitFor(() => expect(sent).toHaveLength(1));
+        const failure = expect(upload).rejects.toThrow('upload_failed');
+        active.abort();
+        await failure;
     });
 
     it('rejects HTTP errors and malformed receipts', async () => {
@@ -190,6 +207,21 @@ describe('clinic recorder upload', () => {
         expect(drafts.removeTake).toHaveBeenCalledOnce();
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);
         expect(stock.clearRecording).toHaveBeenCalledOnce();
+    });
+
+    it('checks the original receipt when retrying an unchanged recovered take', async () => {
+        const { recorder, upload } = stoppedTake();
+        const file = new File(['synthetic'], 'take.webm', { type: 'audio/webm' });
+        const onSaved = vi.fn();
+        recorder.restoreRecoveredFile({ file, title: 'Test', clientUploadId: 'stored-id', useSpeechRecognition: false, onSaved });
+        const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'bericht' };
+        upload.mockResolvedValue(receipt);
+        await expect(recorder.uploadRecordedAudio({ title: 'Test', recordingType: 'bericht', clientUploadId: 'new-id' }))
+            .resolves.toBe(receipt);
+        expect(upload).toHaveBeenCalledWith(file, 'Test', {
+            id: 'stored-id', clientUploadId: 'stored-id', retry: true, recordingType: 'bericht', useSpeechRecognition: false,
+        });
+        expect(onSaved).toHaveBeenCalledOnce();
     });
 
     it.each(['sitzung', 'patientengespraech', 'notiz'])('keeps a failed %s upload out of the managed report drafts', async (recordingType) => {

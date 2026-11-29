@@ -316,6 +316,29 @@ describe('P04 draft metadata confirmation', () => {
         expect(upload).toHaveBeenCalledOnce();
     });
 
+    it('keeps unacknowledged draft metadata on a failed switch and saves it before clearing the account context', async () => {
+        const { controller, request, upload } = setup();
+        let metadata = { outcome: 'network' };
+        request.mockImplementation((url) => ({
+            [path + '/detail']: draftDetail('pending'),
+            [path + '/acceptance-policy']: policy(false),
+            [path + '/leases']: lease,
+            [path + '/metadata']: metadata,
+        }[url]));
+        selectFile(controller);
+        await controller.sendFile();
+        controller.setDraftField('notes', 'Ungesicherte Notiz');
+        expect(controller.hasDraft()).toBe(true);
+        expect(await controller.prepare('leave')).toBe(false);
+        expect(await controller.prepare('save')).toBe(false);
+        expect(controller.model().draft.fields.notes).toBe('Ungesicherte Notiz');
+        metadata = confirmed;
+        expect(await controller.prepare('save')).toBe(true);
+        expect(controller.model()).toMatchObject({ draft: null, created: null, file: null });
+        expect(upload).toHaveBeenCalledOnce();
+        expect(request.mock.calls.some(([url]) => url === path + '/send')).toBe(false);
+    });
+
     it('loads policy after recording upload and relocks submission synchronously on a new edit', async () => {
         const { controller, request } = setup();
         request.mockImplementation((url) => ({

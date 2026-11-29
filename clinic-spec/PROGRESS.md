@@ -68,6 +68,8 @@ Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den a
 
 ## LY-11 – Aufnahmen in der Arbeitsliste finden
 Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
+## FX-60267d – Theme-Standardwerte auf Fehlerseiten
+Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## RT-03 – Aufnahmevorlagen vor dem Start
 
 Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
@@ -80,8 +82,6 @@ Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet
 ## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
 
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
-## FX-60267d – Theme-Standardwerte auf Fehlerseiten
-Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## SA-07 – SMTP-Versand entfernt
 Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
@@ -92,6 +92,8 @@ Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Sta
 ## FX-063517 – Zugängliche Schreibweise im Wortschatz
 Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Auswahlkästchen behält seine eigene Beschriftung.
 
+## SA-22 – Aufnahme und erneute Transkription
+Lokale Audioablage und automatische Downloads erfordern eine ausdrückliche Gerätefreigabe. Neue Aufnahmen bleiben bis zur Übertragung im Arbeitsspeicher. Freigegebene, verschlüsselte Aufnahmen behalten bei unveränderter Wiederherstellung ihre Upload-ID und die gewählte Spracherkennung. Der Schreibplatz meldet eine Einreihung erst nach bestätigter Serverantwort und unterscheidet Fehler der Aufnahme von Fehlern der Bearbeitungssperre. Staging-Abnahme und Persona-Panel folgen nach Integration.
 ## FX-0ac108 – Tablet-Layout der Aufnahmeansicht
 Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahmeeinstellungen. Er prüft den langen Text der Stimmsteuerung und die Kopfleiste bei geschlossenem und geöffnetem Seitenmenü, ohne eine Aufnahme zu starten.
 

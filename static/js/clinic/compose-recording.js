@@ -837,7 +837,8 @@ export function createRecordingViewController(options) {
 
     const localReady = () => desktopFile() && allowed() && !state.disposed && state.mode === 'record' && !created()
         && !privateTake() && !starting && opts.recorder.canUseLocalFiles?.() === true;
-    const canOpenLocal = () => localReady() && ['title', 'ready', 'review', 'failed'].includes(phase());
+    const canOpenLocal = () => localReady() && !opts.recorder.hasRecoveredAudio?.()
+        && ['title', 'ready', 'review', 'failed'].includes(phase());
     const canSaveLocal = () => localReady() && ['review', 'failed'].includes(phase());
     function localResult(result, text) {
         localMessage = text;
@@ -944,6 +945,7 @@ export function createRecordingViewController(options) {
         const result = machine.restoreTake(take);
         if (result.ok) {
             recordingType = REPORT;
+            useSpeechRecognition = take.useSpeechRecognition ?? true;
             notify();
         }
         return result;
