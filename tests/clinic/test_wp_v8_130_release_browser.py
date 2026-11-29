@@ -442,6 +442,9 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
             expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
+            with Session(engine) as session:
+                assert session.query(ProcessingJob).filter_by(recording_id=recording_id, job_type='clinic_output').count() == 0
+                assert session.query(ClinicDelivery).count() == 0
             _capture(output_page, output, artifacts, 'p091-rows')
             if artifacts is not None:
                 (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')

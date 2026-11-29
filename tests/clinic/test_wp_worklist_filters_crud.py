@@ -138,3 +138,5 @@ def test_anonymous_401_and_served_without_legacy_flag(app_store, monkeypatch):
         # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the routes.
         monkeypatch.delenv('CLINIC_MODE', raising=False)
         assert client.get(f'{FILTERS}/{saved.id}', headers=headers).status_code == 200
+    with app.test_client() as anonymous:
+        assert anonymous.get(f'{FILTERS}/{saved.id}').status_code == 401

@@ -222,7 +222,7 @@ def _login(browser, base: str, email: str):
 
 
 def _panel_names(page) -> list[str]:
-    return [b.inner_text().strip() for b in page.locator("[data-testid^=clinic-panel-]").all()]
+    return [label.strip() for label in page.locator("[data-testid^=clinic-panel-]").all_text_contents()]
 
 
 def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):

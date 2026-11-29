@@ -159,3 +159,6 @@ def test_session_and_csrf_without_legacy_flag(world, monkeypatch):
     # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the route (SA-40).
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert c.get(URL).status_code == 200
+    # CSRF and sign-in still apply without the flag.
+    assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
+    assert anon.get(URL).status_code == 401

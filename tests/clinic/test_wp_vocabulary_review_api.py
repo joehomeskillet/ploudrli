@@ -664,10 +664,12 @@ def test_security_guards_unauthenticated_and_csrf(app_env, monkeypatch):
     assert foreign.status_code == 403
     assert foreign.json["code"] == "POLICY_DENIED"
 
-    # 4. Clinic mode disabled -> 404
+    # 4. Without the retired mode flag the same checks apply: foreign denied, owner served.
     monkeypatch.delenv("CLINIC_MODE")
+    foreign = client.post(PATH_PARITY, headers=_login(client, 102), json=body)
+    assert (foreign.status_code, foreign.json["code"]) == (403, "POLICY_DENIED")
     off = client.post(PATH_PARITY, headers=_login(client, 101), json=body)
-    assert off.status_code == 404
+    assert off.status_code == 200
 
 
 # ============================================================================
