@@ -248,7 +248,7 @@ export const RecordingsView = {
         }
         function rowContext(id) {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
-            return row && { dictator: row.author, pool: row.poolText };
+            return row && { dictator: row.author, pool: row.poolText, inWorklist: row.inWorklist === true };
         }
         function jumpToPending() {
             const heading = root.value?.querySelector('#crv-pending-title');

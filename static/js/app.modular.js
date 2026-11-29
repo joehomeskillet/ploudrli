@@ -563,6 +563,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicViewMount = ref(null);
             const clinicLiveMount = ref(null);
             const clinicOrigin = ref(initialClinicRoute.origin || defaultClinicView);
+            const clinicCanLocateWorklist = computed(() => !recorderOnly.value && currentView.value === 'clinic-detail'
+                && clinicOrigin.value === 'clinic-recordings' && clinicOpenedRows.get(clinicDictationId.value)?.inWorklist === true);
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || isClinicDictationView(currentView.value)
                 ? clinicOrigin.value : currentView.value));
             const clinicDictationViewActive = computed(() => isClinicDictationView(currentView.value));
@@ -690,7 +692,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const opener = previousExact?.opener
                     || (isDictationSurface(previousView) && clinicOpenerByEntry.get(previousEntry?.id));
                 const inputVersion = clinicInputVersion;
-                clinicExactTarget.value = exact ? { id: exact.id, opener: exact.opener,
+                clinicExactTarget.value = exact ? { id: exact.id, opener: exact.opener, detailsEntry: exact.detailsEntry,
                     canFocus: () => clinicInputVersion === inputVersion } : null;
                 clinicListReturn.value = null;
                 if (isDictationSurface(route.view) && !traversing) {
@@ -824,12 +826,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const requestClinicCorrectionClose = () => navigateClinic({ ...clinicOriginRoute(), reviewOnClose: true });
             const closeClinicCorrection = () => navigateClinic(clinicOriginRoute(), true);
             const goClinicView = (view) => navigateClinic({ view });
-            const locateClinicWorklist = (payload) => {
-                const id = payload?.dictationId;
-                if (recorderOnly.value || currentView.value !== 'clinic-recordings' || !dictationUuid.test(id)) return;
-                const snapshot = clinicListMount.value?.captureReturn?.(payload);
-                const opener = snapshot && { ...snapshot, id, view: 'clinic-recordings', entry: clinicEntry };
-                navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener } });
+            const locateClinicWorklist = (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                const id = clinicDictationId.value;
+                if (!clinicCanLocateWorklist.value || !dictationUuid.test(id)) return;
+                const opener = clinicOpenerByEntry.get(clinicEntry.id);
+                navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener, detailsEntry: clinicEntry } });
             };
             const guardClinicHeaderLink = (event) => {
                 if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value && !needsClinicLiveDeparture({}))
@@ -957,18 +960,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                     window.removeEventListener('keydown', onDetailsKeydown);
                 });
                 // Focus the destination as Vue finishes rendering it, before the next user interaction.
-                watch([currentView, clinicCorrectionId, clinicExactTarget], async ([view], [previous]) => {
+                watch([currentView, clinicCorrectionId, clinicExactTarget], async ([view], [previous, , previousExact]) => {
                     const inputVersion = clinicInputVersion;
                     await nextTick();
                     if (clinicListReturn.value || clinicInputVersion !== inputVersion
                         || document.activeElement?.closest('dialog[open]')) return;
                     const root = document.querySelector('[data-clinic-shell-view]:not([style*="display: none"])');
                     const returning = view === 'clinic-correction' && previous === 'clinic-detail';
-                    const target = (returning && root?.querySelector('[data-testid="clinic-dictation-link-detail"]'))
+                    const returningFromLookup = view === 'clinic-detail' && sameEntry(previousExact?.detailsEntry, clinicEntry);
+                    const target = (returningFromLookup && root?.querySelector('[data-testid="clinic-dictation-worklist-link"]'))
+                        || (returning && root?.querySelector('[data-testid="clinic-dictation-link-detail"]'))
                         || (clinicDetailsOverEditor.value && root?.querySelector('[data-testid="clinic-dictation-back"]'))
                         || root?.querySelector('h1, h2, [role="heading"]') || root;
                     if (!target) return;
-                    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+                    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
                     target.focus();
                 }, { flush: 'post' });
             }
@@ -6092,7 +6097,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Clinic worklist (null client and user with CLINIC_MODE off)
                 clinicWorklistEnabled: !!clinicWorklist,
                 clinicClient: clinicWorklist ? clinicWorklist.client : null,
-                clinicExactTarget, locateClinicWorklist,
+                clinicExactTarget, clinicCanLocateWorklist, locateClinicWorklist,
                 clinicUser: clinicWorklist ? clinicWorklist.user : null,
                 clinicStartSelection: clinicWorklist?.startSelection || null,
                 clinicCorrectionId, clinicCorrectionVisible, clinicRecorderSurfaceOnly, clinicOpenMode, clinicCorrectionRow,
