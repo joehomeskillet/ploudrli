@@ -201,6 +201,24 @@ def test_browser_login_worklist_row_and_open(live_server):
             assert "patient" not in view.inner_text().lower()
             rows = view.locator("[data-row]")
             expect(rows).to_have_count(2)
+            editor = page.get_by_test_id("clinic-correction-view")
+            # The default card list (LS-152): one click or Enter opens the dictation without a preview.
+            for method in ("click", "Enter"):
+                card = rows.first
+                card_id = card.get_attribute("data-id")
+                with page.expect_request(f"{live_server}/api/clinic/v1/dictations/{card_id}/protection"):
+                    if method == "click":
+                        card.click()
+                    else:
+                        card.press("Enter")
+                expect(editor.get_by_test_id("text")).to_have_value(re.compile("^Synthetischer Text: "))
+                assert page.evaluate("history.state.dictationId") == card_id
+                expect(view.get_by_test_id("detail-panel")).to_have_count(0)
+                expect(page.get_by_role("dialog")).to_have_count(0)
+                page.get_by_test_id("clinic-correction-back").click()
+                expect(view).to_be_visible()
+            # Selection, preview and identifiers keep their own controls in the table view.
+            _show_table(view)
             first = rows.first
             first.get_by_role("checkbox").press("Space")
             expect(first.get_by_role("checkbox")).to_be_checked()
@@ -307,6 +325,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     expect(rows).to_have_count(len(visible))
 
                     def assert_columns():
+                        _show_table(view)
                         for case in sorted(visible):
                             row = rows.filter(has=page.locator(".titletext strong", has_text=f"Fallnummer {case}"))
                             expect(row.locator(".titletext strong")).to_have_text(f"Fallnummer {case}")
@@ -351,6 +370,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             for width, height in ((1440, 900), (1280, 720), (390, 844)):
                                 page.set_viewport_size({"width": width, "height": height})
                                 if width == 1440:
+                                    _show_table(view)
                                     rows.first.get_by_test_id("open-row-title").click()
                                 if width > 390:
                                     expect(page.get_by_test_id("text")).to_have_value(re.compile("^Synthetischer Text: "))
@@ -362,8 +382,10 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             page.get_by_test_id("clinic-correction-back").click()
                             expect(view).to_be_visible()
 
-                    search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
+                    search = view.get_by_role("searchbox", name="Suche", exact=True)
+                    expect(search).to_have_attribute("placeholder", "Suchen nach Name, Team oder Fallnummer")
                     empty_state = view.get_by_test_id("empty-state")
+                    _show_table(view)
                     for term, matches in (
                         ("Stimmprobe", {"SYN-2071"}),
                         ("Zweitlesung", {"SYN-2072"}),
@@ -387,7 +409,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
-                        expect(count).to_have_text("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
+                        expect(count).to_have_text(str(len(expected)))
+                        expect(count).to_have_attribute("aria-label", "1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
                         if not expected:
                             expect(empty_state).to_contain_text("Keine Treffer")
 
@@ -397,7 +420,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     assert_items(cleared.value, visible)
                     expect(search).to_have_value("")
                     expect(rows).to_have_count(len(visible))
-                    expect(count).to_have_text("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
+                    expect(count).to_have_text(str(len(visible)))
+                    expect(count).to_have_attribute("aria-label", "1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
                     if not visible:
                         expect(empty_state).to_contain_text("Keine Diktate")
                     assert_columns()
@@ -464,8 +488,8 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             page.get_by_test_id("nav-clinic-worklist").click()
             view = page.get_by_test_id("clinic-worklist-view")
             named_filter = view.locator("#wf-select")
-            search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer")
-            open_chip = view.locator('[data-chip="open"]')
+            search = view.get_by_role("searchbox", name="Suche", exact=True)
+            status = view.get_by_test_id("worklist-status-filter")
             rows = view.locator("[data-row]")
             dictation_id = target["dictation_id"]
             row = view.locator(f'[data-row][data-id="{dictation_id}"]')
@@ -473,13 +497,14 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             scroller = page.locator("[data-clinic-shell-view]", has=view)
             editor = page.get_by_test_id("clinic-correction-view")
             expect(rows).to_have_count(2)
+            _show_table(view)
             named_filter.select_option(filter_id)
             expect(rows).to_have_count(20)
             search.fill(term)
             with page.expect_response(lambda response: scoped_page(response, 1)) as applied:
                 search.press("Enter")
             assert applied.value.ok
-            open_chip.click()
+            status.select_option("open")
             with page.expect_response(lambda response: scoped_page(response, 2)) as advanced:
                 pager.get_by_role("button", name="Nächste Seite").click()
             assert advanced.value.ok
@@ -521,7 +546,8 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
                 expect(pager).to_contain_text("Seite 2 von 2")
                 expect(named_filter).to_have_value(filter_id)
                 expect(search).to_have_value(term)
-                expect(open_chip).to_have_attribute("aria-pressed", "true")
+                expect(status).to_have_value("open")
+                expect(view.get_by_test_id("worklist-table-toggle")).to_have_attribute("aria-pressed", "true")
                 expect(rows).to_have_count(15 if opener_missing else 16)
                 if opener_missing:
                     expect(row).to_have_count(0)
@@ -533,6 +559,16 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             assert not errors, errors
         finally:
             browser.close()
+
+
+def _show_table(view) -> None:
+    """Switches the worklist to its table view, which carries the checkboxes, titles and preview buttons."""
+    from playwright.sync_api import expect
+
+    toggle = view.get_by_test_id("worklist-table-toggle")
+    if toggle.get_attribute("aria-pressed") != "true":
+        toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
 
 
 def _capture_ly10(page, output, stem):
