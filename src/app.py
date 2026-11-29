@@ -803,21 +803,14 @@ def inject_output_languages():
 
 @app.context_processor
 def inject_group_admin_status():
-    """Inject is_group_admin flag and the admin-group list into all templates.
+    """Inject clinic team navigation and the organizer's admin-group list.
 
     user_admin_groups feeds the shared tag/folder modals (group assignment
     dropdown), which render on the account page AND the main app now that
     tags/folders can be created inline from the upload dialog.
     """
-    from flask_login import current_user
-    from src.models.organization import GroupMembership
-
     user_admin_groups = []
-    can_create_groups = False
     if current_user.is_authenticated:
-        # Users who may create groups reach the group management page (#576)
-        from src.api.groups import can_create_groups as _can_create_groups
-        can_create_groups = _can_create_groups(current_user)
         memberships = GroupMembership.query.filter_by(
             user_id=current_user.id,
             role='admin'
@@ -828,9 +821,8 @@ def inject_group_admin_status():
         ]
 
     return {
-        'is_group_admin': bool(user_admin_groups),
+        'can_manage_clinic_team': can_manage_clinic_team(current_user),
         'user_admin_groups': user_admin_groups,
-        'can_create_groups': can_create_groups,
     }
 
 # A temporary web worker shares the initialized deployment's upload directory.
@@ -887,7 +879,7 @@ from src.api.recordings import recordings_bp, init_recordings_helpers
 from src.api.tags import tags_bp, init_tags_helpers
 from src.api.folders import folders_bp, init_folders_helpers
 from src.api.groups import groups_bp, init_groups_helpers
-from src.api.admin import admin_bp, init_admin_helpers
+from src.api.admin import admin_bp, can_manage_clinic_team, init_admin_helpers
 from src.api.speakers import speakers_bp, init_speakers_helpers
 from src.api.inquire import inquire_bp, init_inquire_helpers
 from src.api.templates import templates_bp, init_templates_helpers

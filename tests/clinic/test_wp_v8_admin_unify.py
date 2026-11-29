@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import re
 
+from playwright.sync_api import expect
+
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
     ADMIN_EMAIL, _login, browser, live_server,
 )
@@ -121,9 +123,7 @@ def test_membership_removal_runs_through_the_authors_page(live_server, browser):
     remove.first.click()
     view.get_by_role("alertdialog").wait_for(state="visible", timeout=20000)
     view.get_by_role("button", name="Ja, entfernen").click()
-    page.wait_for_function(
-        "document.querySelectorAll('[data-testid=clinic-v8-view-authors] article li button').length === 1",
-        timeout=20000)
+    expect(remove).to_have_count(1, timeout=20000)
     members = page.evaluate("fetch('/api/clinic/v1/pools').then(r => r.json())"
                             ".then(d => d.author_pools.map(p => p.member_user_ids.length))")
     assert members == [1]
