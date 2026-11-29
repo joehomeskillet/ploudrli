@@ -130,6 +130,7 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             page.locator("[data-testid=clinic-dictation-link-review]").click()
             page.get_by_role("button", name="Speichern und verlassen").click()
             page.locator("[data-testid=clinic-review-view]").wait_for(state="visible", timeout=30000)
+            assert page.get_by_test_id('session-vocabulary-review').count() == 0
             shown = time.monotonic()
             assert writes, "the editor was left without a save request"
             assert writes[0][0] <= shown

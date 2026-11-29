@@ -189,12 +189,12 @@ describe('P04 draft submission', () => {
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
             .mockResolvedValueOnce(sent);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(false);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: false, code: 'STALE_VERSION' });
         expect(controller.model().sendPreview).toBeNull();
         expect((await controller.submit()).ok).toBe(false);
-        await controller.prepareSubmit();
-        expect((await controller.submit()).ok).toBe(true);
+        expect(await controller.prepareSubmit()).toEqual({ ok: true });
+        expect(await controller.submit()).toEqual({ ok: true });
         expect(request.mock.calls[3][1].body).toEqual({ expected_version: 4 });
         expect(request.mock.calls[3][1].idempotencyKey).not.toBe(request.mock.calls[1][1].idempotencyKey);
     });
