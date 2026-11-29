@@ -54,11 +54,13 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
             if fragment == 'aufnahmen':
                 rows = view.locator('button.recording-row')
                 for state, label in (('queued', 'Text wird erstellt'), ('processing', 'Text wird erstellt'),
-                                     ('failed', 'Transkription fehlgeschlagen')):
+                                     ('failed', 'Text konnte nicht erstellt werden')):
                     row = rows.filter(has=page.get_by_text(f'Titel: Synthetic {state}', exact=True))
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
+                    if state == 'failed':
+                        expect(row).to_contain_text('Transkription fehlgeschlagen')
                     status = row.get_by_test_id('recording-next-step')
                     expect(status).to_have_count(1)
                     expect(status).to_have_text('Sie sind dran: Diktat an den Schreibdienst senden')
