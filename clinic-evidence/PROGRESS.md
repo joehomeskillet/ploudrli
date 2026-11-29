@@ -1,5 +1,9 @@
 # Speakr V8: geprüfte Änderungen im Klinik-Webclient
 
+## FX-1dacb7 – Skripteinbindung auf der Anmeldeseite
+
+Das Klinik-Attribut steht vor der URL des versionsgebundenen Skripts. Das Skript bereinigt nach der Abmeldung weiterhin den Browserspeicher. Die Anmeldeseite registriert keinen Service Worker.
+
 ## P-234 – Sicherer Benutzerwechsel (PAR-ADM-011)
 
 Der Klinik-Webclient schützt ungespeicherten Text und Ton beim Benutzerwechsel. Lokale synthetische Browserprüfungen decken Abbruch, bestätigtes Verwerfen, Speicherquittung vor der Abmeldung und getrennte Konten ab. Staging und der Referenzvergleich BT-ADM-011 stehen aus.
