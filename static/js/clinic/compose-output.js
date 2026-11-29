@@ -44,7 +44,6 @@ export const TEXT = Object.freeze({
     colTarget: 'Dateiformat',
     colStatus: 'Status',
     colAction: 'Aktion',
-    clipboardHint: 'Kopieren Sie den Text mit oder ohne Formatierung.',
     workingCopy: 'Arbeitskopie',
     withoutRelease: 'Ohne Freigabe',
     workingCopyHint: 'Kopieren gibt den Text nicht frei.',
@@ -711,10 +710,9 @@ export const OutputView = {
           <p>{{ TEXT.workingCopyHint }}</p>
         </div>
         <p v-else class="text-status">{{ c.clipboardTarget.value.label || TEXT.releasedCopy }}</p>
-        <p class="hint">{{ TEXT.clipboardHint }}</p>
         <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12
                               [&>button:first-child]:!bg-brand-primary [&>button:first-child]:!text-brand-canvas
-                              dark:[&>button:first-child]:!bg-brand-accent-darkmode dark:[&>button:first-child]:!text-brand-primary
+                              dark:[&>button:first-child]:!bg-brand-accent-darkmode
                               [&>button:first-child:hover:not(:disabled)]:brightness-110
                               [&>button:first-child:active:not(:disabled)]:brightness-90"
                        :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
