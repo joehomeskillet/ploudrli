@@ -373,20 +373,22 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         view.get_by_test_id("rec-start-notiz").click()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-        view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("send-destination")).to_have_count(0)
-        save = view.get_by_test_id("rec-send")
-        expect(save).to_have_text("Aufnahme speichern")
+        sends = []
+        page.on("request", lambda request: sends.append(request.url) if request.url.endswith("/send") else None)
         with page.expect_response(app_base + "/upload") as upload:
-            save.click()
+            view.get_by_test_id("rec-stop").click()
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
-        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
-        expect(view.get_by_test_id("created-id")).to_have_text(private["dictation_id"])
+        expect(view.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
+        expect(view.get_by_test_id("saved-routing")).to_have_text("Nur für Sie sichtbar")
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
         expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
         expect(view.get_by_test_id("submit-draft")).to_have_count(0)
-        view.get_by_test_id("open-created").click()
+        expect(page).to_have_url(app_base + f'/#/diktat/{private["dictation_id"]}')
+        expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
+        expect(page.get_by_role("region", name="Versand ans Sekretariat")).to_have_count(0)
+        page.get_by_test_id("clinic-dictation-link-detail").click()
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
             page.get_by_role("button", name="In den Papierkorb").click()
         assert trash.value.status == 204, trash.value.text()
@@ -399,6 +401,7 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         expect(row).to_be_visible()
         _expect_restored_private_note(page, app_base, row, private["dictation_id"])
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
+        assert sends == []
     finally:
         context.close()
 

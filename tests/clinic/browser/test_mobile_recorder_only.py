@@ -113,15 +113,34 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         expect(new).to_be_visible()
 
 
+@pytest.fixture(scope="module")
+def mobile_delivery_base(tmp_path_factory):
+    seed = support.SERVER.replace(
+        "server = make_server",
+        "    from src.clinic import recipient_defaults\n"
+        "    recipient_defaults.set_default(author.id, 'staff_pool', actor_id=author.id,\n"
+        "                                   expected_version=0, target_ids=[staff.id])\n"
+        "server = make_server",
+        1,
+    )
+    with support.serve_app(tmp_path_factory.mktemp("mobile-delivery"), seed) as base:
+        yield base
+
+
+@pytest.fixture(scope="module")
+def mobile_delivery_author(browser, mobile_delivery_base):
+    return support.login(browser, mobile_delivery_base, support.ROLES["author"])
+
+
 @pytest.mark.parametrize("size", ("390x844", "820x480"))
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme):
+def test_pause_leave_resume_and_send(browser, mobile_delivery_base, mobile_delivery_author, size, theme):
     with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
                                     args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
-        with capture_browser.new_context(storage_state=role_states["author"], **context_options(size, theme)) as context:
+        with capture_browser.new_context(storage_state=mobile_delivery_author, **context_options(size, theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
-            page.goto(app_base)
+            page.goto(mobile_delivery_base)
             support._wait_loading_overlay_gone(page)
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
@@ -145,30 +164,28 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
             support.capture_recorder_only(page, f"recorder-active-{size}-{theme}")
-            page.get_by_test_id("rec-stop").click()
-            page.get_by_role("button", name="Entwurf sichern").click()
-            expect(page.get_by_test_id("draft-metadata")).to_be_visible()
-            send = page.get_by_role("button", name="Senden", exact=True)
-            if page.get_by_test_id("save-draft").count():
-                page.get_by_test_id("save-draft").click()
-            expect(send).to_be_enabled()
-            support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
-            send.click()
-            preview = page.get_by_test_id("send-preview")
-            default = preview.get_by_test_id("send-default")
-            expect(default).to_be_visible()
-            expect(default).not_to_be_empty()
-            label = default.inner_text()
-            with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                preview.get_by_role("button", name="Jetzt einreichen").click()
+            with (
+                page.expect_response(mobile_delivery_base + "/upload") as upload,
+                page.expect_response(lambda response: response.url.endswith("/send")) as receipt,
+            ):
+                page.get_by_test_id("rec-stop").click()
+            assert upload.value.status == 202, upload.value.text()
+            saved = upload.value.json()
+            assert saved["recording_type"] == "bericht"
             assert receipt.value.ok, receipt.value.text()
-            assert receipt.value.json()["staff_service_names"] == ["Schreibdienst V860"]
-            expect(page.get_by_test_id("status")).to_have_text("Eingereicht.")
-            expect(page.get_by_test_id("send-receipt")).to_have_text(f"Ziel: {label}")
-            expect(page.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
+            sent = receipt.value.json()
+            assert sent["dictation_id"] == saved["dictation_id"]
+            assert sent["staff_service_names"] == ["Schreibdienst V860"]
+            assert sent["routing_target"]["label"] == "Schreibdienst V860"
+            assert receipt.value.request.post_data_json["expected_version"] == 1
+            assert receipt.value.request.post_data_json["take_id"] == saved["take_id"]
+            expect(page.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
+            expect(page.get_by_test_id("saved-routing")).to_have_text("Ans Sekretariat gesendet")
             expect(page.get_by_test_id("receipt-arrived")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
             support.capture_recorder_only(page, f"recorder-sent-{size}-{theme}")
+            expect(start).to_be_enabled()
+            expect(page.get_by_test_id("rec-stop")).to_have_count(0)
 
 
 @pytest.mark.parametrize("size", RECORDER_ONLY_SIZES)
@@ -189,17 +206,21 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             expect(row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
-            page.get_by_test_id("rec-stop").click()
+            sends = []
+            page.on("request", lambda request: sends.append(request.url) if request.url.endswith("/send") else None)
             with page.expect_response(lambda response: response.url == app_base + "/upload"
                                       and response.request.method == "POST") as saved:
-                page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
+                page.get_by_test_id("rec-stop").click()
             assert saved.value.status == 202, saved.value.text()
             assert saved.value.json()["recording_type"] == "notiz"
-            expect(page.get_by_test_id("private-saved")).to_have_text("Aufnahme gespeichert.")
+            expect(page.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
+            expect(page.get_by_test_id("saved-routing")).to_have_text("Nur für Sie sichtbar")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
+            expect(page.get_by_test_id("rec-begin")).to_be_enabled()
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+            assert sends == []
 
 
 @pytest.mark.parametrize("size", ("1440x900", "1280x720", "820x1180"))
