@@ -282,13 +282,13 @@ def _stored(recording_id):
     return [s['speaker'] for s in json.loads(rec.transcription)], embeddings
 
 
-def test_upload_stores_normalized_labels_and_embedding_keys(recording):
+def test_upload_stores_normalized_labels_without_voice_embeddings(recording):
     with app.app_context():
         connector = _FakeConnector(_letters_response(embeddings={'A': [0.1, 0.2], 'B': [0.3, 0.4]}))
         _ingest(recording, connector)
         speakers, embeddings = _stored(recording.id)
         assert speakers == ['SPEAKER_00', 'SPEAKER_01', 'SPEAKER_00']
-        assert embeddings == {'SPEAKER_00': [0.1, 0.2], 'SPEAKER_01': [0.3, 0.4]}
+        assert embeddings is None
 
 
 def test_reprocessing_stores_normalized_labels(recording):
@@ -313,7 +313,7 @@ def test_reprocessing_stores_normalized_labels(recording):
                                        datetime.utcnow())
         speakers, embeddings = _stored(recording.id)
         assert speakers == ['SPEAKER_01', 'SPEAKER_00']
-        assert embeddings == {'SPEAKER_00': [0.1], 'SPEAKER_01': [0.3]}
+        assert embeddings is None
 
 
 def _chunks(tmp_path, count):

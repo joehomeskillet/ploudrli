@@ -1870,6 +1870,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
                         clinic_prior = lock_projection(recording)
                         recording.transcription_language = normalize_language_code(
                             getattr(chunk_result, 'language', None))
@@ -1929,6 +1930,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
                         clinic_prior = lock_projection(recording)
                         # Record the language the service reported for this
                         # audio. Normalised because backends differ on whether

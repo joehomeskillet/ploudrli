@@ -181,7 +181,7 @@ def test_an_empty_result_still_fails_the_recording_it_belongs_to(rec_id):
         assert rec.error_message == proc.EMPTY_TRANSCRIPT_MESSAGE
 
 
-def test_a_summary_for_a_reused_id_is_not_stored_on_the_new_upload(rec_id):
+def test_a_summary_for_a_reused_id_is_not_stored_on_the_new_upload(rec_id, monkeypatch):
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         rec.transcription = "A transcript long enough to summarise."
@@ -191,7 +191,9 @@ def test_a_summary_for_a_reused_id_is_not_stored_on_the_new_upload(rec_id):
         _delete_and_reuse_elsewhere(rec_id)
         return MagicMock(choices=[MagicMock(message=MagicMock(content="Old summary", reasoning=None))])
 
-    with patch.object(proc, "client", MagicMock()), \
+    url = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", url)
+    with patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion", side_effect=llm):
         with app.app_context():
             with pytest.raises(proc.RecordingDeletedDuringJob):

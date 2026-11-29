@@ -74,11 +74,16 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
             db.session.commit()
 
 
-def test_a_summary_completes_without_a_webhook(rec):
+@pytest.fixture
+def local_text_model(monkeypatch):
+    url = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", url)
+    monkeypatch.setattr(proc, "client", MagicMock(base_url=url))
+
+
+def test_a_summary_completes_without_a_webhook(rec, local_text_model):
     _, rid = rec
-    with app.app_context(), \
-         patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
+    with app.app_context(), patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
         before = WebhookDelivery.query.count()
         proc.generate_summary_only_task(app.app_context(), rid)
         assert db.session.get(Recording, rid).summary == "## Summary"
@@ -86,12 +91,10 @@ def test_a_summary_completes_without_a_webhook(rec):
         assert WebhookDelivery.query.count() == before
 
 
-def test_a_failed_summary_step_raises_without_a_webhook(rec):
+def test_a_failed_summary_step_raises_without_a_webhook(rec, local_text_model):
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
-    with app.app_context(), \
-         patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
+    with app.app_context(), patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
         before = WebhookDelivery.query.count()
         with pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), rid)
