@@ -84,7 +84,7 @@ def test_assignment_browser(tmp_path):
                     page.get_by_test_id('preview-row').first.click()
                     history = page.get_by_test_id('history-panel')
                     page.keyboard.press('Control+i')
-                    expect(history.get_by_text('Keine Ereignisse vorhanden.', exact=True)).to_be_visible()
+                    expect(history.get_by_text('Noch keine Einträge.', exact=True)).to_be_visible()
                     trigger = page.get_by_role('button', name='Zuweisen', exact=True)
                     expect(trigger).to_be_visible()
                     expect(page.get_by_role('button', name='Für mich übernehmen')).to_be_enabled()

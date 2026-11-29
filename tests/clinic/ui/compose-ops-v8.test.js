@@ -19,7 +19,8 @@ describe('operations pages follow the V8 prototype structure', () => {
             expect(template).toContain('v8-page');
             expect(template).toContain('class="pagehead"');
             expect(template).toContain('<h1');
-            expect(template).toContain('class="subline"');
+            if (name === 'output') expect(template).toContain('class="subline"');
+            else expect(template).not.toContain('class="subline"');
             expect(template).toContain('class="panel"');
         });
         it(name + ' no longer uses the old utility button and heading classes', () => {
@@ -30,7 +31,7 @@ describe('operations pages follow the V8 prototype structure', () => {
     }
 
     it('keeps context for global jobs and dictation output', () => {
-        expect(JobsView.template).toContain('<div v-if="!c.scoped()" class="eyebrow">{{ c.text.eyebrow }}</div>');
+        expect(JobsView.template).not.toContain('class="eyebrow"');
         expect(OutputView.template).toContain('<div class="eyebrow">{{ TEXT.eyebrow }}</div>');
         expect(IMPORT_TEMPLATE).not.toContain('class="eyebrow"');
         expect(ACTIVITY_TEMPLATE).not.toContain('class="eyebrow"');

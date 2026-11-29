@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/primitives.css', v=app_version) }}">
+    {% if clinic_mode %}{% set v8_css_linked = true %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 
     <!-- Loading overlay to prevent FOUC -->
 
@@ -240,6 +241,11 @@
          data-current-user-name="{{ (current_user.name or current_user.username) if current_user.is_authenticated else '' }}">
         
         <!-- Header -->
+        {% if clinic_mode %}
+        <div class="contents v8-ui">
+            {% with clinic_header_inquire = true %}{% include 'components/clinic-header.html' %}{% endwith %}
+        </div>
+        {% else %}
         <header class="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] px-3 sm:px-4 py-2 flex items-center justify-between flex-shrink-0 z-50 gap-3" style="min-height: 56px;">
             <!-- Left side: Menu and logo -->
             <div class="flex items-center gap-2 sm:gap-4 min-w-0 flex-shrink">
@@ -268,6 +274,7 @@
                 {% include 'components/header-controls.html' %}
             </div>
         </header>
+        {% endif %}
 
         <!-- Main Content -->
         <div class="flex-1 flex overflow-hidden relative">

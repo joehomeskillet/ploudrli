@@ -7,7 +7,7 @@ import { createPanels, ResourcesView } from '../../../static/js/clinic/compose-r
 describe('V8 vocabulary family shared presentation', () => {
     it('labels every search mode and status without changing API values', () => {
         expect(['contains', 'prefix', 'suffix', 'exact', 'active', 'suppressed', 'all'].map(vocabularyEnumLabel))
-            .toEqual(['Enthält', 'Beginnt mit', 'Endet mit', 'Genau gleich', 'Aktiv', 'Unterdrückt', 'Alle']);
+            .toEqual(['Enthält', 'Beginnt mit', 'Endet mit', 'Genau gleich', 'Aktiv', 'Ausgeblendet', 'Alle']);
         expect(vocabularyEnumLabel('FUTURE')).toBe('Unbekannt');
         expect(VOCABULARY_TEMPLATE).toContain(':value="mode"');
         expect(VOCABULARY_TEMPLATE).toContain('class="table-wrap"');
