@@ -65,7 +65,9 @@ def _completion(content, finish_reason, completion_tokens=None, reasoning_tokens
 
 @contextmanager
 def _llm(completion):
-    with patch.object(proc, "client", MagicMock()), \
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion", return_value=completion), \
          patch.object(proc, "ENABLE_INQUIRE_MODE", False):
         yield

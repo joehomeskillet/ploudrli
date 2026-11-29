@@ -6,7 +6,6 @@ is not marked passed. No approved local provider is wired, so the capability
 stays open, every case is not_run and the job stays refused.
 """
 
-import pytest
 
 from src.clinic.asr_capabilities import (
     CAPABILITY_UNAVAILABLE,
@@ -24,7 +23,6 @@ from src.clinic.training_runner import (
     ReviewedPair,
     evaluate_provider,
 )
-from src.clinic.training_schedule import TrainingScheduleError
 
 TARGET = AsrTarget(
     base_url="http://127.0.0.1:9000", engine="local-lab", engine_revision="1",
@@ -169,16 +167,14 @@ def test_artifact_counts_only_after_independent_holdout_evaluation(clinic_on):
     assert evaluated["gate_status"] == "blocked"
 
 
-def test_unreviewed_pair_is_refused_and_clinic_mode_off_blocks(clinic_on, monkeypatch):
+def test_unreviewed_pair_is_refused_with_or_without_legacy_mode(clinic_on, monkeypatch):
     registry = _registry(AsrCapability.TRAINING, AsrCapability.ADAPTATION)
     raw = ReviewedPair("raw", "language_model", "Alpha", reviewed=False)
     result = _evaluate(_Provider(), registry, pairs=[raw])
     assert result["cases"][0]["reason"] == "not_reviewed"
 
     monkeypatch.delenv("CLINIC_MODE", raising=False)
-    with pytest.raises(TrainingScheduleError) as off:
-        _evaluate(_Provider(), registry)
-    assert off.value.code == "clinic_mode_required"
+    assert _evaluate(_Provider(), registry, pairs=[raw]) == result
 
 
 def test_capability_token_stays_the_refusal():

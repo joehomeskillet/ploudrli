@@ -21,7 +21,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Recording, User
+from src.clinic.follow_up import run_follow_up
+from src.models import ProcessingJob, Recording, User
 import src.tasks.processing as proc
 from src.services.transcription.exceptions import TranscriptionError
 
@@ -131,7 +132,9 @@ def test_no_transaction_is_open_during_the_summary_llm_call(ctx):
         completion.choices[0].message.reasoning = None
         return completion
 
-    with patch.object(proc, "client", MagicMock()), \
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion", side_effect=fake_llm), \
          patch.object(proc, "ENABLE_INQUIRE_MODE", False):
         proc.generate_summary_only_task(app.app_context(), rec.id)
@@ -172,6 +175,11 @@ def test_a_real_transcript_still_completes_the_pipeline(ctx):
     title, summary = _run(rec.id, _connector(lambda request: _response("Hello there.")))
     db.session.expire_all()
     assert db.session.get(Recording, rec.id).status != "FAILED"
+    title.assert_not_called()
+    follow_up = ProcessingJob.query.filter_by(recording_id=rec.id, job_type="summarize").one()
+    assert follow_up.status == "queued"
+    with patch.object(proc, "generate_title_task", title), patch.object(proc, "generate_summary_only_task", summary):
+        run_follow_up(app.app_context(), rec.id, json.loads(follow_up.params))
     title.assert_called_once()
 
 

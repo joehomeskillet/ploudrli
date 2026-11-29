@@ -42,10 +42,9 @@ with app.app_context():
 
 def _open_detail(page: Page, base: str) -> Locator:
     support._show_recordings(page, base)
-    row = page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link").first
-    expect(row).to_be_visible()
-    row.click()
-    page.get_by_test_id("clinic-dictation-link-detail").click()
+    details = page.get_by_test_id("clinic-recordings-view").locator('[data-row-action="details"]').first
+    expect(details).to_be_visible()
+    details.click()
     view = page.get_by_test_id("clinic-detail-view")
     expect(view.get_by_test_id("actions")).to_be_visible()
     return view

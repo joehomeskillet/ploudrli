@@ -2187,6 +2187,8 @@ def retry_failed_job(job_id):
         job.error_message = None
         job.retry_count = 0
         job.started_at = None
+        job.claimed_by = None
+        job.heartbeat_at = None
         job.completed_at = None
         job.progress_done = None
         job.progress_total = None

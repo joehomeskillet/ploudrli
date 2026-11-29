@@ -17,14 +17,19 @@ import os
 import sys
 import uuid
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic import release, workflow
+from src.clinic.models import (
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicTranscriptRevision,
+)
 from src.models import User, Recording, Tag, RecordingTag
 from src.services import retention
+from tests.clinic.conftest import _purge_clinic_rows
 
 
 def _make_storage_mock(exists=True):
@@ -54,6 +59,29 @@ def _wipe_recordings():
     for table in reversed(db.metadata.sorted_tables):
         if table.name in tables:
             db.session.execute(table.delete())
+
+
+def approve_for_retention(rec, *, age_days=100):
+    def add(row):
+        db.session.add(row)
+        db.session.flush()
+        return row
+
+    dictation = add(ClinicDictation(recording_id=rec.id, author_user_id=rec.user_id))
+    add(workflow.ClinicWorkflowDictation(id=dictation.id, author_user_id=rec.user_id,
+                                         pool_id="synthetic", status=workflow.DONE))
+    original = add(ClinicOriginal(dictation_id=dictation.id, content_hash="a" * 64, size_bytes=1,
+                                  storage_key="synthetic", receipt="fixture", origin_ref="fixture"))
+    audio = add(ClinicAudioRevision(dictation_id=dictation.id, content_hash="a" * 64))
+    text = add(ClinicTranscriptRevision(dictation_id=dictation.id, kind="HUMAN", body="Synthetic",
+                                       normalised_text_hash="b" * 64, original_version_id=original.id))
+    context = add(ClinicContextRevision(dictation_id=dictation.id, source_system="fixture"))
+    release.create_release(
+        dictation, audio, text, context, text.normalised_text_hash, rec.user_id, {"allowed": True},
+        datetime.now(timezone.utc) - timedelta(days=age_days),
+        document_type="report", release_type="clinical_final",
+    )
+    db.session.commit()
 
 
 class RetentionTestBase(unittest.TestCase):
@@ -98,9 +126,12 @@ class RetentionTestBase(unittest.TestCase):
         db.session.commit()
         self._created_recordings = []
         self._created_tags = []
+        self._has_approval = False
 
     def tearDown(self):
         db.session.rollback()
+        if self._has_approval:
+            _purge_clinic_rows()
         # Remove any recordings still present (full-delete tests may already remove them)
         for rec in self._created_recordings:
             obj = db.session.get(Recording, rec) if isinstance(rec, int) else rec
@@ -133,6 +164,10 @@ class RetentionTestBase(unittest.TestCase):
         db.session.commit()
         self._created_recordings.append(rec)
         return rec
+
+    def approve(self, rec, *, age_days=100):
+        self._has_approval = True
+        approve_for_retention(rec, age_days=age_days)
 
     def make_tag(self, retention_days=None, protect_from_deletion=False):
         tag = Tag(
@@ -243,17 +278,20 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_legacy_full_mode_archives_and_preserves_audio(self):
         rec = self.make_recording(age_days=100, audio_path='user/old.mp3')
+        self.approve(rec)
         rec_id = rec.id
         stats, storage = self._run(mode='full_recording', global_days=30)
         self.assert_archived(rec, stats, storage)
         self.assertEqual(db.session.get(Recording, rec_id).audio_path, 'user/old.mp3')
 
     def test_recording_within_retention_kept(self):
-        rec = self.make_recording(age_days=5, audio_path='user/new.mp3')
+        rec = self.make_recording(age_days=100, audio_path='user/new.mp3')
+        self.approve(rec, age_days=5)
         rec_id = rec.id
         stats, storage = self._run(mode='full_recording', global_days=30)
         self.assertEqual(stats['deleted_full'], 0)
         self.assertIsNotNone(db.session.get(Recording, rec_id))
+        self.assertIsNone(rec.retention_archived_at)
         storage.delete.assert_not_called()
 
     def test_exempt_recording_skipped(self):
@@ -276,6 +314,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_legacy_audio_only_mode_archives_and_preserves_audio(self):
         rec = self.make_recording(age_days=100, audio_path='user/keep.mp3')
+        self.approve(rec)
         rec_id = rec.id
         stats, storage = self._run(mode='audio_only', global_days=30)
         self.assert_archived(rec, stats, storage)
@@ -291,6 +330,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
             age_days=100, audio_path='user/gone.mp3',
             audio_deleted_at=removed_at,
         )
+        self.approve(rec)
         stats, storage = self._run(mode='audio_only', global_days=30)
         self.assertEqual(stats['checked'], 1)
         self.assert_archived(rec, stats, storage, audio_deleted_at=removed_at)
@@ -299,6 +339,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_missing_file_archives_without_fabricating_audio_removal(self):
         rec = self.make_recording(age_days=100, audio_path='user/missing.mp3')
+        self.approve(rec)
         rec_id = rec.id
         storage = _make_storage_mock(exists=False)  # storage.exists -> False
         stats, storage = self._run(mode='audio_only', global_days=30, storage=storage)
@@ -314,24 +355,27 @@ class TestProcessAutoDeletion(RetentionTestBase):
             age_days=100, audio_path='user/x.mp3',
             audio_deleted_at=removed_at,
         )
+        self.approve(rec)
         rec_id = rec.id
         stats, storage = self._run(mode='full_recording', global_days=30)
         self.assert_archived(rec, stats, storage, audio_deleted_at=removed_at)
         self.assertIsNotNone(db.session.get(Recording, rec_id))
 
     def test_no_eligible_recordings_is_noop(self):
-        # Only a young recording exists; nothing deleted.
-        rec = self.make_recording(age_days=1, audio_path='user/young.mp3')
+        # Upload age alone never qualifies an unapproved recording.
+        rec = self.make_recording(age_days=100, audio_path='user/unapproved.mp3')
         rec_id = rec.id
         stats, storage = self._run(mode='full_recording', global_days=30)
         self.assertEqual(stats['deleted_full'], 0)
         self.assertEqual(stats['deleted_audio_only'], 0)
         self.assertIsNotNone(db.session.get(Recording, rec_id))
+        self.assertIsNone(rec.retention_archived_at)
         storage.delete.assert_not_called()
 
     def test_tag_retention_drives_archival_over_global(self):
         # The shorter owner tag determines archival eligibility.
         rec = self.make_recording(age_days=100, audio_path='user/tagged.mp3')
+        self.approve(rec)
         rec_id = rec.id
         tag = self.make_tag(retention_days=1)
         self.tag_recording(rec, tag)
@@ -340,8 +384,9 @@ class TestProcessAutoDeletion(RetentionTestBase):
         self.assertIsNotNone(db.session.get(Recording, rec_id))
 
     def test_failed_recording_archived_past_retention_in_full_mode(self):
-        # Issue #328: FAILED recordings must be swept by retention too.
+        # A processing failure does not invalidate an existing clinical approval.
         rec = self.make_recording(age_days=100, status='FAILED', audio_path='user/failed.mp3')
+        self.approve(rec)
         rec_id = rec.id
         stats, storage = self._run(mode='full_recording', global_days=30)
         self.assert_archived(rec, stats, storage)
@@ -349,6 +394,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_failed_recording_archived_in_audio_only_mode(self):
         rec = self.make_recording(age_days=100, status='FAILED', audio_path='user/failed2.mp3')
+        self.approve(rec)
         rec_id = rec.id
         stats, storage = self._run(mode='audio_only', global_days=30)
         self.assert_archived(rec, stats, storage)
@@ -378,6 +424,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_error_during_auditing_increments_errors_and_rolls_back(self):
         rec = self.make_recording(age_days=100, audio_path='user/boom.mp3')
+        self.approve(rec)
         rec_id = rec.id
         storage = _make_storage_mock(exists=True)
         with patch('src.services.audit.record_in_tx', side_effect=RuntimeError('audit down')):
@@ -449,6 +496,7 @@ class TestGlobalRetentionFlag(RetentionTestBase):
         # is eligible and gets archived, and the "No global retention configured"
         # branch must NOT run.
         rec = self.make_recording(age_days=100, audio_path='user/pos.mp3')
+        self.approve(rec)
         rec_id = rec.id
         stats, storage, logged_no_global = self._run_capturing_logs(global_days=30)
         # Global policy applies and archival must include preservation evidence.

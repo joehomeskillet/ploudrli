@@ -1,4 +1,4 @@
-"""Title and summary as a follow-up job on the summary queue (CLINIC_MODE only).
+"""Title and summary as a follow-up job on the summary queue.
 
 A transcription job ends with its transcript. The title and the summary, which
 need the LLM, run as a ``summarize`` job on the summary workers, so a hung or
@@ -32,15 +32,20 @@ def enqueue_follow_up(recording, will_auto_summarize: bool, *, dictation=None) -
 
 def run_follow_up(app_context, recording_id: int, params: dict) -> None:
     """The title, then the summary when it is wanted. Raises SummaryStepFailed on a failed summary."""
-    from src.clinic.config import clinic_mode_enabled
     from src.tasks.processing import generate_summary_only_task, generate_title_task
 
     summarize = bool(params.get('summarize', True))
-    if summarize and clinic_mode_enabled():
+    if summarize:
         # A pre-upgrade follow-up may still request a stock summary on the ASR source.
+        from src.clinic.dictation_summary import auto_enabled
         from src.clinic.web_ingest import dictation_for_recording
+        from src.database import db
+        from src.models import Recording
+
         with app_context:
-            summarize = dictation_for_recording(recording_id) is None
+            recording = db.session.get(Recording, recording_id)
+            summarize = (recording is not None and dictation_for_recording(recording_id) is None
+                         and auto_enabled(recording.owner))
     generate_title_task(app_context, recording_id, will_auto_summarize=summarize)
     if summarize:
         generate_summary_only_task(app_context, recording_id)

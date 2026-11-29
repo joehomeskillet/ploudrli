@@ -5,6 +5,7 @@ added to the summary prompt's context, in both prompt layouts, and no other
 user's notes are used.
 """
 
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -44,8 +45,10 @@ def _summary_prompt(user, rec):
         stub.usage = MagicMock(prompt_tokens=1, completion_tokens=1, total_tokens=2)
         return stub
 
-    with patch("src.tasks.processing.call_llm_completion", side_effect=fake), \
-            patch("src.tasks.processing.client", new=MagicMock()):
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+            patch("src.tasks.processing.call_llm_completion", side_effect=fake), \
+            patch("src.tasks.processing.client", new=MagicMock(base_url=url)):
         processing.generate_summary_only_task(app.app_context(), rec.id, user_id=user.id)
     return "\n".join(m["content"] for m in calls[0])
 
