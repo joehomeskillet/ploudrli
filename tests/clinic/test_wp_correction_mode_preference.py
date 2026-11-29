@@ -83,7 +83,9 @@ def test_stale_version_unknown_mode_auth_and_csrf(world):
 
 def test_clinic_mode_off_hides_route_and_url_map(world, monkeypatch):
     c, _ = world["client"](world["one"])
+    # The retired mode flag no longer switches the route off.
     monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(URL).status_code == 404
+    assert c.get(URL).status_code == 200
+    # The stock app process mounts the clinic preferences only from SA-29 on.
     rules = {rule.rule for rule in real_app.url_map.iter_rules()}
     assert URL not in rules

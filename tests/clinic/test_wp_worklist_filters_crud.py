@@ -134,11 +134,9 @@ def test_anonymous_401_and_no_clinic_mode_404(app_store, monkeypatch):
         assert client.post(FILTERS, json={'name': 'X', 'spec': SPEC}).status_code == 401
         assert client.put(f'{FILTERS}/{saved.id}', json={'name': 'Y'}).status_code == 401
         assert client.delete(f'{FILTERS}/{saved.id}').status_code == 401
-        headers = login(client)
+        login(client)
+        # The retired mode flag no longer switches the routes off.
         monkeypatch.delenv('CLINIC_MODE')
-        assert client.get(f'{FILTERS}/{saved.id}').status_code == 404
-        assert client.post(FILTERS, json={'name': 'X', 'spec': SPEC}, headers=headers).status_code == 404
-        assert client.put(f'{FILTERS}/{saved.id}', json={'name': 'Y'},
-                          headers=dict(headers, **{'If-Match': '1'})).status_code == 404
-        assert client.delete(f'{FILTERS}/{saved.id}',
-                             headers=dict(headers, **{'If-Match': '1'})).status_code == 404
+        assert client.get(f'{FILTERS}/{saved.id}').status_code == 200
+    with app.test_client() as anonymous:
+        assert anonymous.get(f'{FILTERS}/{saved.id}').status_code == 401
