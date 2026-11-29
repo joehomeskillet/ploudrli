@@ -124,6 +124,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             start.click()
             expect(page.get_by_test_id("mode-file")).to_have_count(0)
+            expect(page.get_by_test_id("rec-stop")).to_have_count(0)
             page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
