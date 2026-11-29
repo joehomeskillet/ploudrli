@@ -806,140 +806,207 @@ Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- un
 WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
 
 
-## HD-01 – Weisser Ploudrli-Header und aufgeräumtes Profilmenü
+## AD-S4 · Systemverwaltung
 
-Worktree `/nvmetank1/projects/speakr/.claude/worktrees/hd-01`
-Branch `clinic/hd-01-white-header`
-Ausgangsstand `51f7aa3a5099f2a57ea8a83316c31885279509db` von `fork/dev`
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-s4`, Branch `clinic/ad-s4-admin-cleanup`, Basis `51f7aa3a5099f2a57ea8a83316c31885279509db`.
+- Die Änderung umfasst die Ansichten für Statistik, Einstellungen, Modellwahl und Audit samt Einstellungsdialog. Die zugewiesene Basis enthält keinen separaten Bereich «Ploudrli». Die wiederholten Speakr-Fusszeilen in den bearbeiteten Klinikansichten entfallen. Der vorhandene Zugang zur Navigation bleibt bestehen.
+- Nutzung und Kosten, technische Angaben zu Stimmprofilen, fehlgeschlagene Vorgänge und seltene Auditfilter sind aufklappbar. Die Einstellungen hinter «Weitere Einstellungen» behalten ihre Bearbeitungsfunktionen. Sichtbare manuell hinzugefügte Modelle erscheinen auch bei leerem Katalog.
+- Die Änderung verwendet die vorhandenen Theme-Farben. Backend, Berechtigungsprüfungen, Routen und API-Aufrufe behalten ihr Verhalten.
 
-Die Hauptansicht, Administration, Konto, Gruppenverwaltung, Inquire, Anmeldung und Fehlerseiten verwenden dieselbe Header-Vorlage und dieselben Header-Stile. Die Tabs in den angemeldeten Einzelseiten führen zu `/#/aufnahmen` und `/#/arbeitsliste`. Die Anmeldung und Fehlerseiten zeigen die Wortmarke. Fehlerseiten beziehen den Dunkelmodus aus der Systemeinstellung und bleiben ohne Header-JavaScript funktionsfähig.
+### Texte vorher und nachher
 
-Das Profilmenü enthält für Site-Admins genau einen Administrationseintrag mit Ziel `/admin`. Die früheren Direktlinks zu den acht Verwaltungsbereichen entfallen. Die persönliche Navigation, der Zugang zu den Unterseiten über die Verwaltungsnavigation und die Rollenprüfungen bleiben erhalten.
+| Bereich | Vorher | Nachher |
+| --- | --- | --- |
+| Statistik | Systemstatistiken | Systemstatistik |
+| Statistik | «[Start] bis [Ende], verglichen mit den [Anzahl] Tagen davor» | «[Start] – [Ende]». Die Kennzahlen zeigen den Vergleich weiterhin. |
+| Statistik | Zustand | Verarbeitung |
+| Statistik | `#<id>` bei Fehlern | «Vorgang <Nummer>» in «Zuletzt fehlgeschlagene Aufnahmen» |
+| Statistik | Kompatibilität der Stimm-Embeddings | Stimmprofile |
+| Statistik | «Beim Start wird ein kurzer mitgelieferter Clip …» | Entfällt. Prüfergebnis und Prüfaktionen bleiben sichtbar. |
+| Statistik | Stimmräume (einer je Embedding-Modell) | Technische Details |
+| Statistik | Sprachmodell-Tokens pro Tag, nach Aufgabe | Sprachmodell: Tokens pro Tag |
+| Statistik | Embedding-Tokens pro Tag | Textsuche: Tokens pro Tag |
+| Statistik | Hinweis zu Monatsbudgets und Speicher unter der Tabelle | Entfällt. Die Spalten benennen den Zeitraum. |
+| Einstellungen | Modellkatalog für die Aufnahme | Modelle für die Aufnahme |
+| Einstellungen | «Sichtbare Modelle und Anzeigenamen für die Aufnahme. Der Katalogstandard gilt für die CPU-Transkription, solange in der Modellwahl keine eigene CPU-Kennung festgelegt ist.» | «Die Standardwahl gilt für den Prozessor, bis Sie unter ‹Modellwahl› ein anderes Modell festlegen.» |
+| Einstellungen | Erkennen / Wird erkannt… | Modelle suchen / Modelle werden gesucht … |
+| Einstellungen | Aktiver Connector / «Für diesen Connector können keine Modelle aufgelistet werden. Fügen Sie Modell-IDs unten hinzu.» | Dienst / «Fügen Sie Modelle von Hand hinzu.» |
+| Einstellungen | Modell-ID / Für Benutzer angezeigte Bezeichnung | Modell / Anzeigename |
+| Einstellungen | `saved`, `saved + discovered`, `discovered (…)`, `manual` | Gespeichert, Gefunden, Manuell |
+| Einstellungen | Keine Modelle konfiguriert mit Erläuterung | Keine Modelle eingerichtet. |
+| Einstellungen | Modell-ID hinzufügen | Modell hinzufügen |
+| Einstellungen | Fehlertext zur Teilnehmerliste beim Speichern der Modellauswahl | Die Auswahl konnte nicht gespeichert werden. |
+| Einstellungen | Interne Schlüssel, Beschreibung, Datentyp und Änderungszeit jeweils auf einer Karte | Lesbare Zeilen unter «Weitere Einstellungen». Die Zuordnung der Schlüssel steht unten. |
+| Einstellungen | In .env festgelegt / .env-Wert verwenden | Systemvorgabe / Systemvorgabe verwenden |
+| Einstellungen | `off`, `truncated`, `full` beim Anzeigen der IP-Speicherung | Aus, Gekürzt, Vollständig |
+| Einstellungsdialog | Generischer Titel, Schlüssel, Beschreibung und Datentyp | Name der Einstellung als Titel. Kurze Hinweise zu Eingabewerten mit besonderen Folgen bleiben sichtbar. |
+| Einstellungsdialog | `Enter <setting_type> value` | Wert eingeben |
+| Modellwahl | Speakr › Verwaltung › Modellwahl | Überschrift «Modellwahl» |
+| Modellwahl | «Lokale Modelle für neue Verarbeitungsaufträge festlegen.» / «Überträgt die Aufnahme in Text.» / «Fasst das gespeicherte Transkript zusammen.» | Entfallen. Überschriften benennen die Aufgaben. |
+| Modellwahl | GPU-Modell / CPU-Modell | Modell für die Grafikkarte / Modell für den Prozessor |
+| Modellwahl | Installationsvorgabe / Vom lokalen Dienst / Bestehender Standard | Systemvorgabe / Vorgabe des lokalen Dienstes / Standardmodell |
+| Modellwahl | Wirksam / Derzeit inaktiv / Keine Modellkennung gemeldet | In Gebrauch / Nicht in Gebrauch / Modell unbekannt |
+| Modellwahl | «Ohne eigene Auswahl gilt die Vorgabe der Installation oder des lokalen Dienstes.» | Entfällt. Die Felder bieten «Vorgabe übernehmen» an. |
+| Modellwahl | «Bitte den aktuellen Stand neu laden.» | «Bitte laden Sie den aktuellen Stand neu.» |
+| Modellwahl | «Für die Modellwahl fehlt die Administratorberechtigung.» | «Sie haben keinen Zugriff auf die Modellwahl.» |
+| Modellwahl | «Mindestens eine Modellkennung ist für den lokalen Dienst ungültig.» | «Der lokale Dienst akzeptiert mindestens eines der Modelle nicht.» |
+| Audit | Audit-Protokoll | System-Auditprotokoll |
+| Audit | Schließen / Benutzername oder ID / Aufnahme-ID / User-Agent | Schliessen / Name oder Kontonummer / Aufnahmenummer / Browserkennung |
+| Audit | Technische Ereigniscodes in den Tabellenzeilen | Deutsche Ereignisnamen. Die Rohcodes stehen unter «Ereigniscode» in den Zeilendetails. |
 
-### CSS und JavaScript-Syntax
+Die Klinik blendet die doppelte Einstellung zum Schliessen des Audithinweises, interne Embedding-Schlüssel, die ungenutzte Ordneroption sowie die gesperrten Token- und Webhook-Optionen aus. Der gemeinsame Eingabedialog für manuell hinzugefügte Modelle verwendet weiter seinen bestehenden übersetzten Prompt. Er liegt ausserhalb der zugewiesenen Ansichten.
 
-`rtk scripts/build_css.sh` · Exit 0
+### Angepasste Testtexte
 
+In `tests/clinic/test_admin_task_models_page.py`, `test_model_selection_reachable_and_saved`:
+
+- Sichtbarkeits-Assertion für «GPU-Modell» verwendet «Modell für die Grafikkarte».
+- Sichtbarkeits-Assertion für «CPU-Modell» verwendet «Modell für den Prozessor».
+- Locator für Eingabe und Persistenzprüfung verwendet «Modell für den Prozessor».
+
+#### Einstellungsnamen
+
+- `asr_async_jobs` → «Transkription im Hintergrund»
+- `asr_timeout_seconds` → «Zeitlimit für die Transkription»
+- `audit_log_enabled` → «Protokollierung»
+- `audit_log_record_views` → «Aufrufe und Wiedergaben protokollieren»
+- `audit_log_retention_days` → «Aufbewahrung des Protokolls (Tage)»
+- `audit_log_store_ip` → «IP-Adressen im Protokoll»
+- `auto_export_delete_with_recording` → «Automatisch exportierte Datei mitlöschen»
+- `custom_banner` → «Hinweis auf der Startseite»
+- `default_audio_player_position` → «Position des Audioplayers»
+- `default_color_scheme` → «Standard-Farbschema»
+- `default_storage_quota_mb` → «Speicherlimit für neue Konten (MB)»
+- `default_timezone` → «Standard-Zeitzone»
+- `default_ui_theme` → «Standard-Ansicht»
+- `disable_auto_summarization` → «Automatische Zusammenfassung ausschalten»
+- `disable_auto_translation` → «Automatische Übersetzung ausschalten»
+- `help_center_label` → «Name des Hilfelinks»
+- `help_center_url` → «Adresse des Hilfelinks»
+- `login_lockout_minutes` → «Dauer der Anmeldesperre (Min.)»
+- `login_max_failed_attempts` → «Fehlversuche bis zur Anmeldesperre»
+- `max_audio_only_video_size_mb` → «Dateilimit für Videos ohne Bildspeicherung (MB)»
+- `max_concurrent_uploads` → «Gleichzeitige Uploads»
+- `max_file_size_mb` → «Dateilimit für Audio»
+- `permission_create_groups` → «Wer Gruppen anlegen darf»
+- `recording_disclaimer` → «Hinweis vor der Aufnahme»
+- `recording_tombstone_days` → «Aufbewahrung der Löschvermerke (Tage)»
+- `session_idle_timeout_minutes` → «Automatisch abmelden nach (Min.)»
+- `transcript_length_limit` → «Maximale Textlänge für das Sprachmodell»
+- `upload_disclaimer` → «Hinweis vor dem Upload»
+- `user_search_scope` → «Wer bei der Benutzersuche angezeigt wird»
+- `users_can_delete` → «Benutzer dürfen eigene Aufnahmen löschen»
+- `video_passthrough_asr` → «Video an den Transkriptionsdienst senden»
+- `video_retention` → «Originalvideo behalten»
+
+#### Ereignisnamen
+
+- `auth.login.succeeded` → «Angemeldet»
+- `auth.login.failed` → «Anmeldung fehlgeschlagen»
+- `auth.login.locked` → «Anmeldung gesperrt»
+- `auth.logout` → «Abgemeldet»
+- `auth.password.changed` → «Passwort geändert»
+- `auth.sso.linked` → «Externe Anmeldung verknüpft»
+- `auth.sso.unlinked` → «Externe Anmeldung gelöst»
+- `auth.sso.link_requested` → «Verknüpfung beantragt»
+- `token.created` → «Zugangsschlüssel erstellt»
+- `token.changed` → «Zugangsschlüssel geändert»
+- `token.revoked` → «Zugangsschlüssel widerrufen»
+- `token.first_used` → «Zugangsschlüssel erstmals verwendet»
+- `recording.viewed` → «Aufnahme geöffnet»
+- `recording.content.read` → «Aufnahmeinhalt gelesen»
+- `clinic.kis.case_handoff` → «Fall im Kliniksystem geöffnet»
+- `recording.media.played` → «Aufnahme abgespielt»
+- `recording.media.downloaded` → «Audio heruntergeladen»
+- `recording.downloaded` → «Aufnahme heruntergeladen»
+- `recording.exported` → «Aufnahme exportiert»
+- `recording.edited` → «Aufnahme bearbeitet»
+- `recording.deleted` → «Aufnahme gelöscht»
+- `recording.audio.deleted` → «Audio gelöscht»
+- `recording.archived` → «Aufnahme archiviert»
+- `recording.unarchived` → «Aufnahme aus Archiv geholt»
+- `recording.reprocessed` → «Verarbeitung erneut gestartet»
+- `recording.job.canceled` → «Verarbeitung abgebrochen»
+- `admin.user.created` → «Konto angelegt»
+- `admin.user.changed` → «Konto geändert»
+- `admin.user.password_set` → «Passwort gesetzt»
+- `admin.user.unlocked` → «Konto entsperrt»
+- `admin.user.role_changed` → «Rolle geändert»
+- `admin.user.deleted` → «Konto gelöscht»
+- `admin.setting.changed` → «Einstellung geändert»
+- `admin.retention.run` → «Archivierung ausgeführt»
+- `admin.inquire.processed` → «Aufnahmen für die Suche verarbeitet»
+- `group.created` → «Gruppe angelegt»
+- `group.changed` → «Gruppe geändert»
+- `group.deleted` → «Gruppe gelöscht»
+- `group.member.added` → «Gruppenmitglied hinzugefügt»
+- `group.member.role_changed` → «Gruppenrolle geändert»
+- `group.member.removed` → «Gruppenmitglied entfernt»
+- `audit.viewed` → «Protokoll geöffnet»
+- `audit.exported` → «Protokoll exportiert»
+- `audit.pruned` → «Alte Protokolleinträge entfernt»
+- `audit.write_failed` → «Protokollierung fehlgeschlagen»
+
+### Prüfungen
+
+`rtk node --check static/js/clinic/admin-task-models.js` · Exit 0, leere Ausgabe.
+
+`rtk npm test` · Zwei Ausführungen mit Exit 1.
+
+#### Erster Lauf
 
 ~~~text
-Browserslist: caniuse-lite is outdated. Please run:
-  npx update-browserslist-db@latest
-  Why you should do it regularly: https://github.com/browserslist/update-db#readme
-
-Rebuilding...
-
-Done in 9710ms.
-~~~
-
-
-`rtk node --check static/js/app.modular.js` · Exit 0, ohne Ausgabe.
-
-### JavaScript-Tests
-
-`rtk npm test` · Exit 1. Im ersten Lauf fehlten zwei Vue-Test-Fixtures. Der lokale Symlink auf die vorhandenen Vendor-Assets stellte sie bereit. Wiederholung und Schlusslauf meldeten dieselben vier Fehler. Alle vier Fehler erscheinen im früheren [Baseline-Log von LS-152](/tmp/ls-152-baseline.log).
-
-Wortgetreue Zusammenfassung des ersten Laufs
-
-
-~~~text
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s4
  Test Files  6 failed | 207 passed (213)
       Tests  4 failed | 3064 passed (3068)
-   Start at  10:03:38
-   Duration  23.63s (transform 100.71s, setup 0ms, collect 428.98s, tests 25.59s, environment 245ms, prepare 107.54s)
+   Start at  10:10:00
+   Duration  34.72s (transform 126.98s, setup 0ms, collect 557.03s, tests 33.18s, environment 179ms, prepare 121.27s)
+
  FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
  FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
  FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
  FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
  FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
  FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
 ~~~
 
+[Vollständige wortgetreue Ausgabe](/tmp/ad-s4-npm-test-first.log).
 
-Wortgetreue Zusammenfassung der Wiederholung
-
+#### Identische Wiederholung
 
 ~~~text
- Test Files  4 failed | 209 passed (213)
-      Tests  4 failed | 3074 passed (3078)
-   Start at  10:04:52
-   Duration  30.72s (transform 131.73s, setup 0ms, collect 572.96s, tests 35.82s, environment 100ms, prepare 117.50s)
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s4
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:11:25
+   Duration  27.96s (transform 113.75s, setup 0ms, collect 425.84s, tests 29.02s, environment 193ms, prepare 106.88s)
+
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
  FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
  FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
  FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
  FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
 ~~~
 
+[Vollständige wortgetreue Ausgabe](/tmp/ad-s4-npm-test.log).
 
-Wortgetreue Zusammenfassung des Schlusslaufs
+ESCALATE · Beide Läufe melden dieselben vier Assertions in Aufnahme- und Editor-Suiten. Zwei weitere Suiten können ohne die Vue-Datei im Worktree nicht starten. Die fehlschlagenden Pfade liegen ausserhalb des Systempakets. Ein Vergleichslauf auf der Basis wurde nicht ausgeführt.
 
+Der Brief begrenzt die Checks auf JS-Syntax und npm. Abhängigkeitsinstallation, CSS-Build, vollständige und Klinik-Pytest-Suite, Paketvalidator, Playwright, Browser- und Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
 
-~~~text
- Test Files  4 failed | 209 passed (213)
-      Tests  4 failed | 3074 passed (3078)
-   Start at  10:09:31
-   Duration  19.22s (transform 83.14s, setup 0ms, collect 350.46s, tests 23.92s, environment 119ms, prepare 87.82s)
- FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
- FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
- FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
- FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
-~~~
-
-
-Vollständige Konsolenausgaben. [Erster Lauf](/tmp/hd-01-npm.log) [Wiederholung](/tmp/hd-01-npm-retry.log) [Schlusslauf](/tmp/hd-01-npm-final.log)
-
-### Python- und Browsertests
-
-`rtk venv/bin/python -m pytest tests/clinic -q -x -k "header or menu or admin" -p no:cacheprovider` · Exit 1 in beiden Läufen. Die Asset-Verknüpfung behob den ersten Startfehler. Die Wiederholung stoppte bei einer Sichtbarkeitsassertion zur Spalte «Diktierrolle» in einem unveränderten Autorenpool-Test.
-
-Erster Lauf
-
-
-~~~text
-E           playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 30000ms exceeded.
-FAILED tests/clinic/browser/test_adm_author_exceptions.py::test_admin_saves_named_exception_then_only_alpha_and_conflict_keeps_the_draft
-!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
-1 failed, 7083 deselected in 74.52s (0:01:14)
-~~~
-
-
-Wiederholung
-
-
-~~~text
-E           AssertionError: Locator expected to be hidden
-E           Call log:
-E             - Expect "to_be_hidden" get_by_test_id("clinic-authors-view").get_by_role("table", name="Diktierende").get_by_text("Diktierrolle", exact=True).last with timeout 5000ms
-E             - waiting for get_by_test_id("clinic-authors-view").get_by_role("table", name="Diktierende").get_by_text("Diktierrolle", exact=True).last
-E               14 × locator resolved to <th scope="col" role="columnheader">Diktierrolle</th>
-E                  - unexpected value "visible"
-E           Aria snapshot:
-E           - columnheader "Diktierrolle"
-FAILED tests/clinic/browser/test_adm_author_pool_create.py::test_admin_creates_pools_and_assigns_members
-!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
-1 failed, 1 passed, 7083 deselected in 62.72s (0:01:02)
-~~~
-
-
-Der gleiche Filter auf den geänderten Testdateien prüfte die betroffenen Fälle trotz des frühen Abbruchs. Die Browserfälle decken Desktop in beiden Farbmodi, die Profilauswahl per Tastatur, Rollen und die Recorder-Ansicht auf schmalen Displays ab. Die ersten fokussierten Läufe zeigten den übersteuerten Header, eine entfernte Statusmarkierung im Arbeitslisten-Test und zu enge Annahmen bei Mount und Jinja-Blockstruktur. Der letzte gezielte Testlauf prüfte die betroffenen Fälle erneut.
-
-[Erster fokussierter Lauf](/tmp/hd-01-pytest-edited.log) [Fokussierter Lauf nach der CSS-Korrektur](/tmp/hd-01-pytest-final.log)
-
-Vollständige Ausgaben beider Pflichtläufe. [Erster Lauf](/tmp/hd-01-pytest.log) [Wiederholung](/tmp/hd-01-pytest-retry.log)
-
-Letzter gezielter Lauf · Exit 0
-
-
-~~~text
-bringing up nodes...
-bringing up nodes...
-29 passed in 75.98s (0:01:15)
-~~~
-
-
-Vollständige Ausgabe. [Letzter gezielter Lauf](/tmp/hd-01-pytest-regressions.log)
-
-Browserbeleg mit synthetischen Konten. [Administration im Hellmodus](/nvmetank1/projects/speakr/.claude/worktrees/hd-01/tests/clinic/browser/out/51f7aa3a5-dirty__header_admin_admin_1440x900_light_account.png)
-
-ESCALATE · Die breiten Gates bleiben bei den oben protokollierten JavaScript-Fehlern und der Autorenpool-Assertion rot. Der letzte gezielte Lauf ist grün. Der vollständige Python-Gate, Paketvalidator, Lint, Typprüfung, OCR, Persona-Panel und die Staging-Abnahme wurden nicht ausgeführt.
-
-WP-REPORT: DONE — Gemeinsamer Ploudrli-Header und einzelner Administrationseintrag lokal verifiziert.
+WP-REPORT: BLOCKED — npm test scheitert in sechs Suiten.
