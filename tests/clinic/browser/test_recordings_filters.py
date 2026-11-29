@@ -70,7 +70,9 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
         for name in ("filters-toggle", "filter-scope", "sort-select", "result-count"):
             expect(listing.get_by_test_id(name)).to_have_count(0)
         expect(listing.get_by_role("heading", name="Aufnahmen", exact=True)).to_have_count(1)
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        count = listing.get_by_test_id("total-count")
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
         expect(page.get_by_test_id("nav-clinic-new")).to_be_hidden()
         expect(page.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(1)
         sizes = [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900), (1199, 900),
@@ -130,6 +132,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         })()""")
         page = context.new_page()
         listing = open_recordings(page, app_base)
+        count = listing.get_by_test_id("total-count")
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
@@ -156,10 +159,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
         expect(listing.get_by_test_id("own-title")).to_contain_text(first["own_title"])
         search.fill("kein passender Titel")
-        expect(listing.get_by_test_id("total-count")).to_have_text("0 von 1 Aufnahmen")
+        expect(count).to_have_text("0")
+        expect(count).to_have_accessible_name("0 von 1 Aufnahmen")
         expect(listing.get_by_test_id("empty-state")).to_be_visible()
         with page.expect_response(lambda res: urlsplit(res.url).path == "/api/clinic/v1/recordings") as reset:
             listing.get_by_test_id("empty-state").get_by_test_id("reset").click()
@@ -167,7 +172,8 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         assert parse_qs(urlsplit(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
 
         listing.get_by_role("link", name="Aufnahme starten").click()
         for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):
@@ -188,7 +194,7 @@ RT04_TYPES = {
     "sitzung": "Sitzung",
     "patientengespraech": "Patientengespräch",
     "bericht": "Bericht",
-    "notiz": "Persönliche Notiz",
+    "notiz": "Persönliche Notizen",
 }
 RT04_SEED = """
     empty = user("rt04-empty", "rt04-empty@local.test")
@@ -233,10 +239,19 @@ def _expect_rt04_rows(listing, kinds, items):
     rows = listing.locator("[data-row]")
     expect(rows).to_have_count(len(kinds))
     for item in items:
+        kind = item["recording_type"]
         row = listing.locator(f'[data-row][data-id="{item["dictation_id"]}"]')
+        type_label = row.get_by_test_id("recording-type")
+        expect(type_label).to_be_visible()
+        expect(type_label).to_have_text(RT04_TYPES[kind])
+        expect(type_label.locator("svg")).to_have_css("display", "inline-block")
+        expect(row).to_have_accessible_description(re.compile(RT04_TYPES[kind]))
+        routing = row.get_by_test_id("recording-routing")
+        expect(routing).to_be_visible()
+        expect(routing).to_have_text("Sekretariat" if kind == "bericht" else "Nur für mich")
         status = row.get_by_test_id("recording-status")
         expect(status).to_be_visible()
-        if item["recording_type"] == "bericht":
+        if kind == "bericht":
             expect(status).not_to_contain_text("Nur für Sie")
         else:
             expect(status).to_contain_text("Nur für Sie")
