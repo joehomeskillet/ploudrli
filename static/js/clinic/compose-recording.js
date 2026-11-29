@@ -936,6 +936,8 @@ export function createRecordingViewController(options) {
 
     const canUseRecorder = () => !state.disposed && state.mode === 'record' && (!routing || privateTake()) && allowed()
         && !(opts.draftMetadata && created());
+    // The mounted compose view requires an explicit template; direct controllers can start a report.
+    const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
     const enabled = (id) => machine.controls().some((control) => control.id === id && !control.disabled);
     const { pause, resume, play, skip, stopPlayback } = machine;
 
@@ -944,7 +946,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
-        if (enabled('start')) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
+        if (canStartReportFromHandmic()) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
         if (p === 'review' || p === 'failed') return { message: 'Aufnahme beendet.', led: 'off' };
         return { message: 'Handmikrofon inaktiv.', led: 'off' };
     }
@@ -954,7 +956,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         switch (command) {
             case 'record':
-                if ((!opts.oneButton || !opts.preflightOnMount) && !routing && enabled('start')) return start(REPORT);
+                if (canStartReportFromHandmic()) return start(REPORT);
                 if (!fromSlide && enabled('stop')) return stop();
                 return fromSlide && p === 'paused' ? resume() : undefined;
             case 'play':

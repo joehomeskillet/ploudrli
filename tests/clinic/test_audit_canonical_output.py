@@ -12,7 +12,7 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
 
 from src.app import app as real_app, register_clinic_audio
-from src.clinic import config, parity_receipts, release, revisions, richtext_formats, routes_output
+from src.clinic import bundle_store, config, parity_receipts, release, revisions, richtext_formats, routes_output
 from src.clinic.audio_revisions import init_audio_revision
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicTranscriptRevision,
@@ -86,7 +86,7 @@ def client_for(output_case):
     return make_client
 
 
-def test_bundle_uses_latest_snapshot_and_preserves_binary_audio(output_case, client_for, world):
+def test_bundle_uses_latest_snapshot_and_preserves_binary_audio(output_case, client_for, world, monkeypatch):
     dictation_id, _, snapshot, wav = output_case
     client, _ = client_for(world['user_a'])
     url = f'/api/clinic/v1/bundles/{dictation_id}/export'
@@ -95,6 +95,11 @@ def test_bundle_uses_latest_snapshot_and_preserves_binary_audio(output_case, cli
     assert result.headers['ETag'] == '"1"'
     assert read_bundle(result.data).files['audio/a.wav'] == wav
     assert richtext_formats.reload_bundle(result.data, expected_version=1, allowed=True) == snapshot
+
+    def unexpected_audio_render(*_args):
+        pytest.fail('Text-only export tried to render audio')
+
+    monkeypatch.setattr(bundle_store, '_render', unexpected_audio_render)
     assert client.get(url, query_string={'format': 'txt'}).data == b'Befund & Verlauf'
     assert b'\\b ' in client.get(url, query_string={'format': 'rtf'}).data
 
