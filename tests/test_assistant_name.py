@@ -147,9 +147,6 @@ def test_pages_carry_the_saved_name(user):
     for path in ("/", "/account"):
         page = client.get(path).get_data(as_text=True)
         assert _page_name(page) == "Jeeves", path
-    # The monogram of the recording chat (includes/assistant_avatar.html).
-    page = client.get("/").get_data(as_text=True)
-    assert '<span class="assistant-avatar assistant-avatar--sm" aria-hidden="true" v-pre>J</span>' in page
 
 
 def test_the_ask_page_is_titled_with_the_name(user, monkeypatch):

@@ -27,7 +27,7 @@ def test_review_live_endpoint_and_visual(live_server, width):
             assert response.status == 200
             binding = response.json()['binding']
             assert binding['text_revision_id'] and binding['audio_revision_id']
-            page.get_by_text('Revisionsnachweis', exact=True).wait_for()
+            page.get_by_text('Fassungen und bisherige Entscheidungen', exact=True).wait_for()
             page.screenshot(path=str(proof / f'review-{width}.png'), full_page=True)
             root.locator('[data-testid=revisions]').scroll_into_view_if_needed()
             page.screenshot(path=str(proof / f'review-evidence-{width}.png'), full_page=True)

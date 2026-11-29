@@ -117,7 +117,7 @@ def main():
                                 if state == 'rows':
                                     expect(history.get_by_text('Arbeitsstand weitergeleitet', exact=True)).to_be_visible()
                                 elif state == 'empty':
-                                    expect(history.get_by_text('Keine Ereignisse vorhanden.', exact=True)).to_be_visible()
+                                    expect(history.get_by_text('Noch keine Einträge.', exact=True)).to_be_visible()
                                 else:
                                     expect(denied).to_be_visible()
                             name = f'history-{view}-{state}-{width}x{height}-{theme}.png'

@@ -1,7 +1,6 @@
 """Desktop recordings, recorder-only routing and recording entry in the mounted clinic app."""
 
 import json
-import json
 import os
 import re
 from urllib.parse import parse_qs, urlparse, urlsplit
@@ -19,7 +18,6 @@ def app_base(tmp_path_factory):
     # The filter checks must start without leases left by other recordings modules.
     with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
         yield base
-
 
 
 FILTERS = {
@@ -50,6 +48,13 @@ def measure(page, listing, name):
     return result
 
 
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    # The count assertions need the single seeded recording, not drafts saved by other modules.
+    with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
+        yield base
+
+
 def open_recordings(page, app_base):
     page.goto(app_base + "/#/aufnahmen")
     _wait_loading_overlay_gone(page)
@@ -72,7 +77,8 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
         for name in ("filters-toggle", "filter-scope", "sort-select", "result-count"):
             expect(listing.get_by_test_id(name)).to_have_count(0)
         expect(listing.get_by_role("heading", name="Aufnahmen", exact=True)).to_have_count(1)
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(listing.get_by_test_id("total-count")).to_have_text("1")
+        expect(listing.get_by_test_id("total-count")).to_have_accessible_name("1 Aufnahme")
         expect(page.get_by_test_id("nav-clinic-new")).to_be_hidden()
         expect(page.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(1)
         sizes = [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900), (1199, 900),
@@ -106,15 +112,18 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"]) as context:
         page = context.new_page()
         listing = open_recordings(page, app_base)
+        filters = listing.get_by_test_id("filters")
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
-            expect(listing.get_by_test_id("filters")).to_be_visible()
+            for name in FILTERS:
+                expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
         expect(listing).to_have_count(0)
         page.set_viewport_size({"width": 1280, "height": 720})
-        expect(listing.get_by_test_id("filters")).to_be_visible()
+        for name in FILTERS:
+            expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         expect(listing.locator("[data-row]").first).to_be_visible()
 
@@ -134,7 +143,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
-        listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        with page.expect_response(
+            lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings"
+            and parse_qs(urlparse(res.url).query).get("status") == [first["workflow_status"]]
+        ) as status:
+            listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        assert status.value.ok
         expect(period).to_have_value("custom")
         pool = first["staff_pools"][0]
         author = first["dictated_by"]
@@ -157,10 +171,14 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        count = listing.get_by_test_id("total-count")
+        expect(count).to_be_visible()
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
         expect(listing.get_by_test_id("own-title")).to_contain_text(first["own_title"])
         search.fill("kein passender Titel")
-        expect(listing.get_by_test_id("total-count")).to_have_text("0 von 1 Aufnahmen")
+        expect(count).to_have_text("0")
+        expect(count).to_have_accessible_name("0 von 1 Aufnahmen")
         expect(listing.get_by_test_id("empty-state")).to_be_visible()
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as reset:
             listing.get_by_test_id("reset").click()
@@ -168,16 +186,26 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
-        expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
 
         listing.get_by_role("link", name="Aufnahme starten").click()
         for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):
             if navigate:
                 navigate()
             view = page.get_by_test_id("clinic-recording-view")
-            expect(view.get_by_role("heading", name="Was möchten Sie aufnehmen?")).to_be_visible()
-            for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
-                expect(view.get_by_role("button", name=name)).to_be_enabled()
+            purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
+            expect(purposes).to_be_visible()
+            expect(purposes.get_by_role("radio")).to_have_count(4)
+            for name in (
+                "Sitzung Nur für mich · wird nicht gesendet",
+                "Patientengespräch Nur für mich · wird nicht gesendet",
+                "Bericht Ans Sekretariat",
+                "Persönliche Notizen Nur für mich · wird nicht gesendet",
+            ):
+                expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+            expect(purposes.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
+            expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
 
@@ -186,7 +214,7 @@ RT04_TYPES = {
     "sitzung": "Sitzung",
     "patientengespraech": "Patientengespräch",
     "bericht": "Bericht",
-    "notiz": "Persönliche Notiz",
+    "notiz": "Persönliche Notizen",
 }
 RT04_SEED = """
     empty = user("rt04-empty", "rt04-empty@local.test")
@@ -226,21 +254,26 @@ def rt04_states(browser, rt04_base):
     }
 
 
-def _expect_rt04_rows(listing, kinds):
+def _expect_rt04_rows(listing, kinds, items):
     rows = listing.locator("[data-row]")
     expect(rows).to_have_count(len(kinds))
+    assert sorted(item["recording_type"] for item in items) == sorted(kinds)
+    by_kind = {item["recording_type"]: item["dictation_id"] for item in items}
     for kind in kinds:
-        badge = listing.page.get_by_test_id("recording-type").filter(has_text=RT04_TYPES[kind])
-        row = rows.filter(has=badge)
+        row = listing.locator(f'[data-row][data-id="{by_kind[kind]}"]')
+        expect(row).to_be_visible()
         expect(row.get_by_test_id("recording-type")).to_be_visible()
         expect(row.get_by_test_id("recording-type")).to_have_text(RT04_TYPES[kind])
         expect(row).to_have_accessible_description(re.compile(RT04_TYPES[kind]))
-        step = row.get_by_test_id("recording-next-step")
+        routing = row.get_by_test_id("recording-routing")
+        expect(routing).to_be_visible()
+        expect(routing).to_have_text("Sekretariat" if kind == "bericht" else "Nur für mich")
+        status = row.get_by_test_id("recording-status")
+        expect(status).to_be_visible()
         if kind == "bericht":
-            expect(step).not_to_have_text("Nur für Sie")
+            expect(status).not_to_contain_text("Nur für Sie")
         else:
-            expect(step).to_be_visible()
-            expect(step).to_have_text("Nur für Sie")
+            expect(status).to_have_text("Arbeitsstand: Nur für Sie")
     for marker in ("pending-heading", "pending-shortcut"):
         if "bericht" in kinds:
             expect(listing.get_by_test_id(marker)).to_be_visible()
@@ -286,11 +319,14 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             "", *RT04_TYPES,
         }
         expect(control.locator("option")).to_have_count(5)
+        initial = page.request.get(rt04_base + "/api/clinic/v1/recordings")
+        assert initial.ok
+        items = initial.json()["items"]
         if scenario == "rows":
-            _expect_rt04_rows(listing, RT04_TYPES)
+            _expect_rt04_rows(listing, RT04_TYPES, items)
         else:
             expect(listing.get_by_test_id("empty-state")).to_be_visible()
-            _expect_rt04_rows(listing, ())
+            _expect_rt04_rows(listing, (), items)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         if width <= 390:
             _expect_rt04_mobile_layout(page, control)
@@ -313,6 +349,6 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 params = parse_qs(urlsplit(response.value.url).query, keep_blank_values=True)
                 assert params.get("recording_type") == ([kind] if kind else None)
                 expect(control).to_have_value(kind)
-                _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)
+                _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES, response.value.json()["items"])
                 if width <= 390:
                     _expect_rt04_mobile_layout(page, control)

@@ -56,7 +56,8 @@ export function clinicRecordingFormats() {
         { mimeType: 'audio/wav', extension: 'wav', label: 'WAV' },
         { mimeType: 'audio/webm;codecs=opus', extension: 'webm', label: 'WebM' },
         { mimeType: 'audio/ogg;codecs=opus', extension: 'ogg', label: 'Ogg' },
-        { mimeType: supports(mp4Aac) ? mp4Aac : 'audio/mp4;codecs=opus', extension: 'm4a', label: 'M4A' },
+        // iOS Safari may report the codec-qualified MP4 types as unsupported but records plain audio/mp4
+        { mimeType: [mp4Aac, 'audio/mp4;codecs=opus', 'audio/mp4'].find(supports) || mp4Aac, extension: 'm4a', label: 'M4A' },
     ].filter(({ mimeType }) => supports(mimeType));
 }
 
@@ -650,7 +651,9 @@ export function useAudio(state, utils) {
             if (clinicTake && mode === 'microphone') {
                 const formats = clinicRecordingFormats();
                 clinicMime = clinicRecordingMime?.value || formats[0]?.mimeType;
-                if (!formats.some(format => format.mimeType === clinicMime)) throw new Error('Unsupported clinic recording format');
+                // a format chosen on another device (e.g. WebM on the desktop) falls back to one this browser records
+                if (!formats.some(format => format.mimeType === clinicMime)) clinicMime = formats[0]?.mimeType;
+                if (!clinicMime) throw new Error('Unsupported clinic recording format');
             }
             recordingMode.value = mode;
             recordingVideoActive.value = false;
@@ -1200,11 +1203,11 @@ export function useAudio(state, utils) {
             // Start size monitoring
             startSizeMonitoring();
 
-            // Acquire wake lock
-            await acquireWakeLock(clinicTake);
-
-            // Show notification
-            await showRecordingNotification();
+            // Acquire wake lock and show the notification without blocking the start: on iOS the
+            // silent-audio play() behind the wake lock can stay pending while the microphone is open,
+            // which left the recorder stuck at «Mikrofon wird geprüft …».
+            acquireWakeLock(clinicTake).catch(() => {});
+            showRecordingNotification().catch(() => {});
 
             // Start visualizers
             drawVisualizers();

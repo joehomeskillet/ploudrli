@@ -3090,14 +3090,6 @@
     "storageTooltip": "Storage: {{used}} of {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "If you have questions, contact your administrator.",
-        "footer": "Sent by Speakr. If you have questions, contact your administrator.",
-        "tagline": "Audio transcription and notes",
-        "textFooter": "Sent by Speakr ({{tagline}})."
-      }
-    },
     "flash": {
       "accountUpdated": "Account details saved",
       "adminAccessDenied": "You can't open the admin page.",
@@ -3164,7 +3156,6 @@
       "auto_deletion_disabled": "Automatic archival is not enabled",
       "auto_export_disabled": "Auto-export is not enabled on this server",
       "auto_processing_disabled": "Auto-processing is not enabled",
-      "auto_processing_not_running": "Auto-processing is not running",
       "batch_limit_50": "Maximum 50 recordings per batch",
       "bulk_delete_limit": "Cannot delete more than 100 recordings at once",
       "bulk_reprocess_limit": "Cannot reprocess more than 50 recordings at once",
@@ -3202,7 +3193,6 @@
       "external_ref_pair_required": "external_system and external_ref go together",
       "extracted_audio_too_large": "The extracted audio is {{size}} MB, larger than the {{limit}} MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
       "ffmpeg_missing": "FFmpeg not found on server",
-      "file_monitor_unavailable": "File monitor module not available",
       "file_too_large": "File too large",
       "file_too_large_max": "File too large. Maximum size is {{maxSize}} MB.",
       "filename_too_long": "filename must be 255 characters or fewer",
@@ -3334,7 +3324,6 @@
       "no_api_token": "No API token in this request",
       "no_audio_file": "No audio file",
       "no_chunks_uploaded": "No chunks uploaded yet",
-      "no_configuration_data": "No configuration data provided",
       "no_data_provided": "No data provided",
       "no_fields_given": "No fields given",
       "no_file_provided": "No file provided",
@@ -3503,10 +3492,7 @@
     },
     "apiMessage": {
       "accountUpdated": "Account details updated",
-      "autoProcessingStarted": "Auto-processing started",
-      "autoProcessingStopped": "Auto-processing stopped",
       "chunksProcessed": "Chunks processed",
-      "configUpdatedRestartRequired": "Configuration updated. Restart required to apply changes.",
       "embeddingsProcessedCount": "Processed {{processed}} out of {{total}} recordings.",
       "embeddingsReembeddedCount": "Re-embedded {{processed}} out of {{total}} recordings.",
       "inquireAllProcessed": "Every recording is already prepared for library search",
@@ -3521,7 +3507,6 @@
       "preferencesSaved": "Preferences saved",
       "recordingDeleted": "Recording deleted",
       "recordingStatusReset": "Recording status has been reset.",
-      "scanTriggered": "Scan triggered",
       "speakerDeleted": "Speaker deleted",
       "speakersMerged": "Merged {{count}} speaker(s) into {{name}}",
       "speakersUpdated": "Speakers updated.",

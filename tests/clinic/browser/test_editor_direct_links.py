@@ -36,7 +36,7 @@ with app.app_context():
     init_audio_revision(second, original, 4000)
     db.session.add(workflow.ClinicWorkflowDictation(
         id=second.id, author_user_id=first.author_user_id, pool_id=first.pool_id,
-        assignee_user_id=typist.id, status=workflow.TO_WRITE, audio_seconds=4))
+        assignee_user_id=typist.id, status=workflow.TO_CORRECT, audio_seconds=4))
     db.session.commit()
 """
 
@@ -282,8 +282,12 @@ def test_editor_route_renderings(browser, app_base, role_states, size, theme):
         page.get_by_test_id("filter-search").fill("Kein passendes synthetisches Diktat")
         empty = page.get_by_test_id("empty-state")
         expect(empty).to_be_visible()
-        empty.get_by_role("button").scroll_into_view_if_needed()
+        reset = page.get_by_test_id("reset")
+        expect(reset).to_be_visible()
+        reset.scroll_into_view_if_needed()
         capture(page, f"empty-{size}-{theme}")
+        reset.click()
+        expect(page.get_by_test_id("open-link")).to_have_count(2)
         page.goto(f"{app_base}/#/diktat")
         expect(page.get_by_test_id("clinic-editor-route-error")).to_be_visible()
         capture(page, f"invalid-{size}-{theme}")

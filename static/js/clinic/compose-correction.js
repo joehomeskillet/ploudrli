@@ -31,8 +31,9 @@
 
 import { useCorrectionPlayerPosition } from './correction-player-position.js';
 import { formatDictationReference, STATUS_LABELS } from './worklist-ui.js';
+import { isPrivateRecordingType } from './recordings-ui.js';
 import { createClinicApiClient } from './api-client.js';
-import { SessionTransportNotice } from './compose-settings.js';
+import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { CorrectionAudioPanel, DictationSummary, createCorrectionToolbar, useCorrectionEditor, vTip, createRepeatTranscription, REPEAT_TEXT, insertDocumentChoiceRun } from './correction-editor-ui.js';
 import { LABELS as ALIGN_LABELS, createPlaybackHighlighter, useCorrectionAlignment } from './correction-alignment-ui.js';
@@ -44,15 +45,16 @@ import { useCorrectionSave } from './correction-save-ui.js';
 import { applyReplacements, findMatches, transformSelectionCase } from './correction-toolbar-ui.js';
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
-import { PlaybackGain, usePlaybackGain } from './playback-gain-ui.js';
+import { PlaybackGain, usePlaybackGain, usePlaybackOutput } from './playback-gain-ui.js';
 import { dispatchBinding, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
 import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALOG } from './vocabulary-ui.js';
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
+import { showToast } from '../modules/utils/toast.js';
 
 export const COMPOSE_CORRECTION_VERSION = 1;
 
-const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details']);
+const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details', 'private']);
 const SESSION_FORMATS = Object.freeze([
     { id: 'sdict', label: 'Diktatdatei (.sdict)', mime: 'application/zip' },
     { id: 'rtf', label: 'Formatierter Text (.rtf)', mime: 'application/rtf' },
@@ -70,7 +72,7 @@ function downloadSession(blob, format) {
 
 /**
  * Where a list open event lands.
- * An own author case opened from either list goes to the existing editor.
+ * An own private recording opens read-only. Report author cases go to the existing editor.
  * An explicit details action (including the Aufnahmen arrow) still opens details.
  * A permitted typist reaches the player for audio still to write, and the correction editor
  * for a recognised case or a document. A denied row stays closed (null).
@@ -89,8 +91,11 @@ export function resolveClinicOpenTarget(payload, context) {
     const authorId = payload.author_user_id != null ? payload.author_user_id : payload.authorUserId;
     const hasAuthor = authorId != null && user.id != null && String(user.id) !== '';
     const isAuthor = hasAuthor && String(authorId) === String(user.id);
+    if (mode === 'private') return isAuthor && isPrivateRecordingType(payload.recordingType)
+        ? { surface: 'private', dictationId: id, openMode: null } : null;
     if (mode === 'author_case' && !isAuthor && (hasAuthor || role === 'typist' || role === 'staff')) return null;
-    if (mode === 'author_case' && ctx.view !== 'clinic-recordings' && ctx.view !== 'clinic-worklist') {
+    if (mode === 'author_case' && !['clinic-recordings', 'clinic-worklist'].includes(ctx.view)
+        && !(ctx.view === 'clinic-recording' && isAuthor)) {
         return { surface: 'details', dictationId: id, openMode: null };
     }
     return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
@@ -121,7 +126,7 @@ export const TEXT = Object.freeze({
     playerSubline: 'Aufnahme anhören. Der Text bleibt sichtbar und wird hier nicht umgeschrieben.',
     subline: 'Diktat prüfen, Text korrigieren und mit der Aufnahme abgleichen.',
     toWorklist: 'Zur Arbeitsliste',
-    workspace: 'Editorarbeitsbereich',
+    workspace: 'Schreibplatz',
     dictatedBy: 'Diktiert von',
     pool: 'Schreibdienst',
     editing: 'Bearbeitung',
@@ -345,6 +350,7 @@ export function createCorrectionViewController(options) {
     let knownRevision;
     let disposed = false;
     let active = opts.active !== false;
+    let acquireOnResume = false;
     let opening = null;
     let closing = false;
     const switchingUser = ref(false);
@@ -363,6 +369,7 @@ export function createCorrectionViewController(options) {
     const stepSeconds = v8 ? STEP_SECONDS_V8 : STEP_SECONDS;
     const dictationPath = '/dictations/' + encodeURIComponent(dictationId);
     const asrWait = shallowRef(null);
+    const ownReportDraft = ref(false);
     const asrSkipBusy = ref(false);
     const asrSkipError = ref('');
     const asrSkipStatus = ref('');
@@ -676,12 +683,38 @@ export function createCorrectionViewController(options) {
         return res;
     }
 
+    async function acquireAutomaticLease(isCurrent = () => true) {
+        // A hidden editor can still finish loading. Defer its automatic write until it is visible again.
+        const canSend = () => {
+            if (disposed || closed || asrWait.value || !isCurrent()) return false;
+            if (!active) acquireOnResume = true;
+            return active;
+        };
+        if (!canSend()) return;
+        const res = await client.request(dictationPath + '/leases', { canSend });
+        if (res.outcome === 'ok' && res.data?.may_acquire === true && canSend()) await editor.acquire({ canSend });
+    }
+
     async function refreshAsrWait() {
         const generation = ++waitGeneration;
         const res = await client.request(dictationPath + '/detail');
         if (disposed || generation !== waitGeneration) return;
+        const wasWaiting = Boolean(asrWait.value);
         if (res.outcome === 'ok') {
-            asrWait.value = res.data?.asr_wait_message ? res.data : null;
+            const data = res.data;
+            const axes = data?.status_axes;
+            const isAuthor = data?.author?.user_id != null && String(data.author.user_id) === String(user.id);
+            ownReportDraft.value = isAuthor && data.recording_type === 'bericht' && axes?.workflow === 'neu_angelegt';
+            const pendingAsr = axes?.processing === 'RUNNING' || (axes?.processing === 'PENDING'
+                && (data?.use_speech_recognition === true || ['sitzung', 'patientengespraech'].includes(data?.recording_type)));
+            asrWait.value = data?.asr_wait_message ? data : isAuthor && pendingAsr
+                ? { asr_wait_message: 'Text wird erstellt …', status_axes: axes } : null;
+            if (wasWaiting && !asrWait.value && ready.value && active && !editor.dirty.value) {
+                if (opts.openMode === 'correction') {
+                    await acquireAutomaticLease(() => generation === waitGeneration);
+                }
+                if (!disposed && generation === waitGeneration && !editor.dirty.value) await load({ readOnlyAlignment: true });
+            }
         } else if (res.outcome === 'network') {
             if (asrWait.value) asrWait.value = { ...asrWait.value, can_start_manual: false };
         } else {
@@ -1060,6 +1093,10 @@ export function createCorrectionViewController(options) {
         }
     };
     const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
+    const resumeAutomaticLease = runLease(async () => {
+        await opening;
+        if (ready.value && editor.lease.value.status !== 'held') await acquireAutomaticLease();
+    });
     const leaseButtons = () => editor.availableLeaseActions()
         .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
@@ -1106,10 +1143,7 @@ export function createCorrectionViewController(options) {
         if (opts.openMode === 'correction') {
             await waiting;
             if (disposed) return null;
-            if (!asrWait.value) {
-                const res = await client.request(dictationPath + '/leases');
-                if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
-            }
+            await acquireAutomaticLease();
         }
         // Opening can acquire the write lease while only reading alignment.
         const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
@@ -1136,6 +1170,10 @@ export function createCorrectionViewController(options) {
         if (active) {
             modes.start();
             pedal?.attach();
+            if (acquireOnResume) {
+                acquireOnResume = false;
+                void resumeAutomaticLease();
+            }
         } else {
             pedal?.detach();
             modes.cancelResume();
@@ -1155,7 +1193,7 @@ export function createCorrectionViewController(options) {
             if (disposed) return false;
             const reviewOnClose = typeof opts.onSessionEnd === 'function';
             // A manual save can still be in flight even when the text is clean.
-            if ((!notify || reviewOnClose) && saver.state.value === 'saving'
+            if (saver.state.value === 'saving'
                 && (action !== 'save' || !editor.dirty.value)) {
                 await saver.whenSettled();
                 if (disposed) return false;
@@ -1166,9 +1204,8 @@ export function createCorrectionViewController(options) {
             }
             if (action === 'leave' && hasDraft()) return false;
             if (action === 'save' && !(await saveBeforeClose(allowSuspended))) return false;
-            if ((!navigate || reviewOnClose || !notify) &&
-                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
-                const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
+            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
+                const result = await editor.release({ confirm: true }).catch(() => null);
                 if (disposed) return false;
                 if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
@@ -1176,6 +1213,9 @@ export function createCorrectionViewController(options) {
                 }
                 closeMessage.value = '';
                 if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
+                if (disposed) return false;
+            } else if (navigate && editor.lease.value.status === 'held') {
+                await editor.release();
                 if (disposed) return false;
             }
             if (!navigate || !notify) return true;
@@ -1188,6 +1228,7 @@ export function createCorrectionViewController(options) {
     }
 
     const close = () => endSession(true);
+    const finishReport = (navigate = false) => endSession(navigate, { review: false });
     async function saveBeforeClose(allowSuspended) {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
         // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
@@ -1270,14 +1311,15 @@ export function createCorrectionViewController(options) {
     return {
         vue: V, api, editor, alignment, modes, saver, repeat, gain: () => gain,
         ready, loadGeneration, revisionGeneration, audioEl, gainState, closeMessage, resumeLabel, documentLoading, reloadBusy, reloadMessage, seekDocument,
+        playbackOutput: () => gain?.state.value.available ? gainContext : audioEl.value,
         reviewList, reviewOutstanding, reviewActive, reviewMessage, reviewLoaded, loadReview, moveReview, confirmReview,
         recordingId: () => opts.recordingId || editor.audio.value.recordingId || null,
         peaksKey, peaksFetch, playRange,
         stepSeconds, togglePlayback,
         leaseRun, leaseButtons,
-        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
+        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
-        start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
+        start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, finishReport, dispose, syncRevision,
         hasDraft, depart, prepare, switchingUser,
         fileAction, fileMessage, fileError, saveSession, openSession,
         client: scoped, adoptAudioRevision, bindAudio, bindAlignmentRoot, alignmentRootEl: () => alignmentRoot, alignmentNotice, onSync, onShortcut, onKeydown, onInput, onSelect, onTemplate, seekToResume, getPositionMs, seek,
@@ -1449,7 +1491,7 @@ export const CorrectionBody = {
     components: { DictationSummary, CorrectionAudioPanel, CorrectionWaveform, AudioMarkers, PlaybackTempo, PlaybackGain, UiIcon, FinishOptions },
     directives: { tip: vTip },
     props: BODY_PROPS,
-    emits: ['close'],
+    emits: ['close', 'again'],
     setup(props, ctx) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the correction view');
@@ -1557,6 +1599,31 @@ export const CorrectionBody = {
             return loading.value ? 'ccv-keys' : 'ccv-keys ccv-readonly';
         });
         const m = c.modes;
+        const playbackOutput = usePlaybackOutput(V);
+        function bindEditorAudio(node) {
+            c.bindAudio(node);
+            playbackOutput.bindOutput(c.playbackOutput());
+        }
+        const reportSend = V.ref(null);
+        const reportSubmitted = V.ref(false);
+        let reportRelease;
+        const sendShortcut = V.computed(() => {
+            const binding = keyBindings.bindings.finish;
+            return binding?.startsWith('Pedal:') ? null : binding?.replace(/^Ctrl\+/, 'Control+');
+        });
+        async function sendLater() {
+            if (await c.finishReport(true)) showToast('Der Entwurf bleibt unter «Aufnahmen» gespeichert.');
+        }
+        function onReportSent() {
+            reportSubmitted.value = true;
+            reportRelease = c.finishReport();
+        }
+        async function leaveSentReport(again) {
+            await reportRelease;
+            if (!props.active) return;
+            if (again) ctx?.emit?.('again');
+            else await c.finishReport(true);
+        }
         const finishOptions = V.shallowRef(null);
         const finishWorkflow = createWorkflowActions({ client: c.client, reactive: V.reactive });
         if (typeof V.watch === 'function') {
@@ -1860,6 +1927,11 @@ export const CorrectionBody = {
         const onSectionKeydown = (event) => {
             if (event.defaultPrevented || !event.currentTarget.ownerDocument.hasFocus()) return;
             if (event.isComposing || event.keyCode === 229 || entryModal.entryDialog.value?.contains(event.target)) return;
+            if (props.active && !event.target?.closest?.('dialog[open]') && reportSend.value?.canSend() && dispatchBinding(event, event.currentTarget,
+                keyBindings.bindings, { finish: reportSend.value.sendReviewed })) {
+                event.stopPropagation();
+                return;
+            }
             if (event.key === 'F5' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                 onFinishKeydown(event);
                 return;
@@ -2217,13 +2289,14 @@ export const CorrectionBody = {
             reviewLoaded: c.reviewLoaded, reviewFocused, reviewSpan, reviewMark, setReviewRef, activateReview, onReviewKeydown,
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
+            ...playbackOutput, bindEditorAudio,
+            ownReportDraft: c.ownReportDraft, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             onSectionKeydown, player, audioMarkers, markerMessage, undoKeys, redoKeys, KEY_BINDING_SCOPE,
             ...entryModal, entryListName: 'Eigene Liste', entryCanWrite: canAddPhrase, addSelectedPhrase, canAddPhrase,
-            SessionTransportNotice,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
             blocks, blocksBusy, blocksError, loadBlocks, pickBlock,
             repeatState: c.repeat.state, REPEAT_TEXT,
@@ -2248,7 +2321,8 @@ export const CorrectionBody = {
         };
     },
     template: `
-<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" aria-labelledby="ccv-title" :aria-busy="loading ? 'true' : 'false'"
+<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" :aria-labelledby="reportSubmitted ? 'ccv-report-sent' : 'ccv-title'" :aria-busy="loading ? 'true' : 'false'"
+         :data-report-submitted="reportSubmitted || null"
          @keydown.capture="onSectionKeydown">
   <div class="pagehead">
     <div>
@@ -2268,8 +2342,12 @@ export const CorrectionBody = {
       </slot>
     </div>
   </div>
-  <component :is="SessionTransportNotice" :client="c.client" :vue="vue" />
-  <p v-if="closeMessage" role="alert" class="note" :style="box('error')">{{ closeMessage }}</p>
+  <clinic-report-send v-if="(ownReportDraft || reportSubmitted) && openMode !== 'player' && !openAudioEdits"
+                      ref="reportSend" :client="c.client" :current-user="currentUser" :dictation-id="dictationId"
+                      :active="active" :editor-busy="dirty || saveState === 'saving' || !!fileAction || reloadBusy || sessionReviewOpen"
+                      :text-revision-id="textRevisionId" :shortcut="sendShortcut" :vue="vue"
+                      @sent="onReportSent" @again="leaveSentReport(true)" @overview="leaveSentReport(false)" @later="sendLater" />
+  <p v-if="closeMessage" role="alert" class="note editor-close-error" :style="box('error')">{{ closeMessage }}</p>
   <p class="sr-only" id="ccv-keys">{{ TEXT.keys }}</p>
   <dialog ref="reloadDialog" class="v8-page pool-dialog" aria-labelledby="ccv-reload-title"
           aria-describedby="ccv-reload-message" style="background:var(--surface)" @close="finishReloadPrompt" @keydown.stop>
@@ -2328,15 +2406,17 @@ export const CorrectionBody = {
 
     <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
       <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
+      <p v-if="!asrSkipStatus && ['PENDING', 'RUNNING'].includes(asrWait?.status_axes?.processing)"
+         class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"
-              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
+              class="button" :class="{ primary: !ownReportDraft }" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
               @click="startManualWriting">Manuell schreiben</button>
     </div>
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
-      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
+      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' && !ownReportDraft ? 'primary' : '']"
               :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
@@ -2376,7 +2456,7 @@ export const CorrectionBody = {
                     aria-label="Playerposition zurücksetzen" @click="resetPlayer(); $event.currentTarget.closest('.player-placement').querySelector('.player-move').focus({ preventScroll: true })"><UiIcon name="refresh" /></button>
           </span>
         </span>
-        <audio preload="metadata" hidden :ref="c.bindAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
+        <audio preload="metadata" hidden :ref="bindEditorAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
         <PlaybackTempo v-if="audioEl" ref="player" :audio="audioEl" :step-seconds="c.stepSeconds" :on-sync="c.onSync" :on-toggle="c.togglePlayback" />
         <span class="word-sync-controls">
           <span class="tool-wrap" v-tip="{ label: highlightOn ? TEXT.highlightOn : TEXT.highlightOff }">
@@ -2684,6 +2764,17 @@ export const CorrectionBody = {
     <div v-show="!drawer || drawer === 'options'" style="display: grid; gap: 20px; min-width: 0">
       <section class="panel" :aria-label="TEXT.options">
         <div class="panel-header"><h2>{{ TEXT.options }}</h2></div>
+        <details v-if="audioEl" class="recorder-settings">
+          <summary>Weitere Einstellungen</summary>
+          <div class="field">
+            <label for="ccv-playback-output">Wiedergabegerät</label>
+            <select id="ccv-playback-output" :value="outputId" :disabled="!outputSupported" @change="chooseOutputFromSelect" style="min-height: 44px">
+              <option value="">Systemstandard</option>
+              <option v-for="(device, index) in outputs" :key="device.deviceId" :value="device.deviceId">{{ device.label || 'Ausgabegerät ' + (index + 1) }}</option>
+            </select>
+            <p v-if="!outputSupported">Dieser Browser verwendet den Systemausgang.</p>
+          </div>
+        </details>
         <PlaybackGain v-if="gainState" :state="gainState.value" :controller="c.gain()" />
         <CorrectionAudioPanel v-if="canEdit && audio.status === 'ready'" :client="c.client" :dictation-id="dictationId"
             :lease="c.editor.leaseController" :position="c.getPositionMs" :visible="drawer === 'options'" :open-on-mount="openAudioEdits"
@@ -2716,7 +2807,7 @@ export const CorrectionView = {
     name: 'ClinicCorrectionView',
     components: { CorrectionBody },
     props: BODY_PROPS,
-    emits: ['close'],
+    emits: ['close', 'again'],
     methods: {
         close(reviewVocabulary) { return this.$refs.body?.close(reviewVocabulary); },
     },
@@ -2724,7 +2815,7 @@ export const CorrectionView = {
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :should-review-on-close="shouldReviewOnClose"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active"
-        :register-departure="registerDeparture" @close="$emit('close')">
+        :register-departure="registerDeparture" @close="$emit('close')" @again="$emit('again')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
 };

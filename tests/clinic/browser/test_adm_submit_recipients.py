@@ -66,7 +66,7 @@ def audio(size, theme):
     with wave.open(buffer, "wb") as wav:
         wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         # The real upload deduplicates identical audio for an author.
-        frames = 8000 + support.VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
+        frames = 8000 + support.RECORDER_VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
         wav.writeframes(bytes(frames * 2))
     return {"name": "synthetisch.wav", "mimeType": "audio/wav", "buffer": buffer.getvalue()}
 
@@ -149,7 +149,7 @@ def check_audience_rows(details, facts):
 ])
 def test_send_and_reload_routing_target(browser, recipient_server, audio, size, theme, scenario):
     base = recipient_server
-    width, height = support.VIEWPORTS[size]
+    width, height = support.RECORDER_VIEWPORTS[size]
     state = support.login(browser, base, scenario + "@local.test")
     context = browser.new_context(storage_state=state, viewport={"width": width, "height": height},
                                   **support.theme_context_options(theme))
@@ -157,9 +157,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
     stem = f"{size}-{theme}"
     try:
         page = context.new_page()
-        support._open_shell_view(page, base, "#/aufnahme")
+        support._open_shell_view(page, base, "#/neu")
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id("rec-begin")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
             expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         else:
@@ -180,6 +180,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
+            if width < 768:
+                draft_page.set_viewport_size({"width": 1280, "height": 720})
             support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
             expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
@@ -283,10 +285,19 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             expect(after).not_to_contain_text("angekommen")
         assert workflow_posts == [path + "/send"] * (2 if scenario == "retry" else 1)
         capture(page, view, stem, "receipt")
+        if width < 768:
+            expect(view.get_by_test_id("open-created")).to_have_count(0)
+            page.set_viewport_size({"width": 1280, "height": 720})
         view.get_by_test_id("open-created").click()
         page.get_by_test_id("clinic-dictation-link-detail").click()
         expect(page.get_by_test_id("routing-target")).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         page.reload()
+        expect(page).to_have_url(base + "/#/diktat/details")
+        restored_target = page.get_by_test_id("clinic-dictation-mount").get_by_test_id("routing-target")
+        expect(restored_target).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        expect(restored_target).to_have_text(label)
+        page.get_by_test_id("clinic-dictation-mount").get_by_role("button", name="Zurück zu Aufnahmen", exact=True).click()
+        expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         target = open_details(page, did)
         expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         if os.environ.get("P123_BROWSER_OUT"):
@@ -351,7 +362,7 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
 @pytest.mark.parametrize(("size", "theme", "touch"), [
     (size, theme, size == "390x844") for size in support.VIEWPORTS for theme in support.THEMES
 ] + [("1280x720", "light", True)])
-def test_review_audience_can_be_opened_without_saving(browser, recipient_server, size, theme, touch):
+def test_review_audience_can_be_opened_without_sending(browser, recipient_server, size, theme, touch):
     base = recipient_server
     width, height = support.VIEWPORTS[size]
     context = browser.new_context(storage_state=support.login(browser, base, support.ROLES["author"]),
@@ -360,27 +371,34 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
     context.add_init_script(support.theme_init_script(theme))
     try:
         page = context.new_page()
-        support._open_shell_view(page, base, "#/aufnahme")
+        support._open_shell_view(page, base, "#/neu")
         view = page.get_by_test_id("clinic-recording-view")
-        view.get_by_test_id("rec-start").click()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 1")
-        view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("rec-send")).to_be_enabled()
-        expect(view.get_by_test_id("local-visibility")).to_contain_text("nur auf diesem Gerät")
         writes = []
         page.on("request", lambda req: writes.append(req.url) if req.method in ("PUT", "POST") else None)
+        with page.expect_response(base + "/upload") as saved:
+            view.get_by_test_id("rec-stop").click()
+        assert saved.value.status == 202, saved.value.text()
+        dictation_id = saved.value.json()["dictation_id"]
         if touch:
             assert page.evaluate("matchMedia('(pointer: coarse)').matches")
         if width < 768 or touch:
+            expect(view.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+            expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
             expect(view.get_by_test_id("recipient-audience")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:
-            details = expand_audience(view)
-            expect(details).to_contain_text("konnte nicht bestätigt werden")
-            expect(view.get_by_test_id("rec-send")).to_be_in_viewport(ratio=1)
+            expect(page).to_have_url(base + f"/#/diktat/{dictation_id}")
+            view = page.get_by_role("region", name="Versand ans Sekretariat", exact=True)
+            details = view.get_by_test_id("recipient-audience")
+            expect(details).to_be_visible()
+            expect(details.get_by_text("Mira Schreib", exact=True)).to_be_visible()
+            expect(details.get_by_text("Noah Schreib", exact=True)).to_be_visible()
+            expect(details.get_by_role("listitem")).to_have_count(2)
+            expect(view.get_by_test_id("confirm-send")).to_be_enabled()
         stem = f"{size}-{theme}" + ("-coarse" if touch and width >= 768 else "")
         capture(page, view, stem, "review")
-        assert writes == []
+        assert writes == [base + "/upload"]
     finally:
         context.close()

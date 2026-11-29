@@ -2,16 +2,16 @@ import { createClinicApiClient } from './api-client.js';
 
 const PATH = '/admin/task-models';
 const sections = [
-    { title: 'Transkription', description: 'Überträgt die Aufnahme in Text.', rows: [
-        { id: 'asr_gpu', label: 'GPU-Modell' }, { id: 'asr_cpu', label: 'CPU-Modell' },
+    { title: 'Transkription', rows: [
+        { id: 'asr_gpu', label: 'Modell für die Grafikkarte' }, { id: 'asr_cpu', label: 'Modell für den Prozessor' },
     ] },
-    { title: 'Zusammenfassung', description: 'Fasst das gespeicherte Transkript zusammen.', rows: [
+    { title: 'Zusammenfassung', rows: [
         { id: 'summary', label: 'Textmodell' },
     ] },
 ];
 const sources = {
-    override: 'Hier festgelegt', deployment: 'Installationsvorgabe', service: 'Vom lokalen Dienst',
-    existing_default: 'Bestehender Standard', unset: 'Keine Vorgabe',
+    override: 'Hier festgelegt', deployment: 'Systemvorgabe', service: 'Vorgabe des lokalen Dienstes',
+    existing_default: 'Standardmodell', unset: 'Keine Vorgabe',
 };
 const keys = sections.flatMap(section => section.rows.map(row => row.id));
 
@@ -40,9 +40,9 @@ export default {
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok') {
                     conflict.value = res.status === 409;
-                    error.value = conflict.value ? 'Die Modellwahl wurde zwischenzeitlich geändert. Bitte den aktuellen Stand neu laden.'
-                        : res.status === 403 ? 'Für die Modellwahl fehlt die Administratorberechtigung.'
-                        : res.status === 400 ? 'Mindestens eine Modellkennung ist für den lokalen Dienst ungültig.'
+                    error.value = conflict.value ? 'Die Modellwahl wurde zwischenzeitlich geändert. Bitte laden Sie den aktuellen Stand neu.'
+                        : res.status === 403 ? 'Sie haben keinen Zugriff auf die Modellwahl.'
+                        : res.status === 400 ? 'Der lokale Dienst akzeptiert mindestens eines der Modelle nicht.'
                         : save ? 'Die Modellwahl konnte nicht gespeichert werden.' : 'Die Modellwahl konnte nicht geladen werden.';
                     return;
                 }
@@ -60,22 +60,15 @@ export default {
     },
     template: `
 <section class="v8-page clinic-model-selection" aria-labelledby="model-title">
-    <nav class="cadm-crumb" aria-label="Brotkrumennavigation">
-        <a href="/#/aufnahmen">Speakr</a><span aria-hidden="true">›</span><span>Verwaltung</span>
-        <span aria-hidden="true">›</span><span aria-current="page">Modellwahl</span>
-    </nav>
-    <header class="pagehead"><div><h1 id="model-title">Modellwahl</h1>
-        <p class="subline">Lokale Modelle für neue Verarbeitungsaufträge festlegen.</p>
-    </div></header>
+    <header class="pagehead"><h1 id="model-title">Modellwahl</h1></header>
     <p v-if="busy && !config" role="status" class="note">Modellwahl wird geladen …</p>
     <div v-if="error" class="note warning" role="alert">
-        <span v-text="error"></span> <button v-if="!config || conflict" type="button" :disabled="busy" @click="request()">Neu laden</button>
+        <span v-text="error"></span> <button v-if="!config || conflict" type="button" class="quiet" :disabled="busy" @click="request()">Neu laden</button>
     </div>
     <form v-if="config" @submit.prevent="request(true)">
         <div class="grid equal">
-            <section v-for="section in sections" :key="section.title" class="panel" :aria-label="section.title">
+            <section v-for="section in sections" :key="section.title" :aria-label="section.title">
                 <h2 v-text="section.title"></h2>
-                <p class="subline" v-text="section.description"></p>
                 <div v-for="row in section.rows" :key="row.id" class="model-setting">
                     <div class="model-input">
                         <label :for="'model-' + row.id" v-text="row.label"></label>
@@ -97,15 +90,14 @@ export default {
                         </template>
                     </div>
                     <p :id="'effective-' + row.id" class="model-effective">
-                        <span>{{ config.models[row.id].active ? 'Wirksam' : 'Derzeit inaktiv' }}:</span>
-                        <strong v-text="config.models[row.id].effective || (config.models[row.id].active ? 'Keine Modellkennung gemeldet' : 'Kein Modell aktiv')"></strong>
+                        <span>{{ config.models[row.id].active ? 'In Gebrauch:' : 'Nicht in Gebrauch:' }}</span>
+                        <strong v-text="config.models[row.id].effective || (config.models[row.id].active ? 'Modell unbekannt' : 'Kein Modell aktiv')"></strong>
                         <span v-text="sources[config.models[row.id].source]"></span>
                     </p>
                 </div>
             </section>
         </div>
         <div class="model-save">
-            <p class="t-meta">Ohne eigene Auswahl gilt die Vorgabe der Installation oder des lokalen Dienstes.</p>
             <button type="submit" class="primary" :disabled="busy || !changed || conflict">
                 {{ busy ? 'Wird gespeichert …' : 'Modellwahl speichern' }}
             </button>

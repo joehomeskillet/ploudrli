@@ -62,14 +62,20 @@ def test_the_owner_starts_the_queue_threads(clinic_on, fresh_queue, monkeypatch)
 
 @pytest.fixture
 def election(monkeypatch, tmp_path, fresh_queue):
-    """A private lock directory; `hold()` takes the owner lock like a sibling process."""
+    """`hold()` takes a test owner lock like a sibling process."""
     monkeypatch.setattr(database, '_held_singleton_locks', {})
     monkeypatch.setattr('tempfile.gettempdir', lambda: str(tmp_path))
     monkeypatch.setattr(job_queue, 'start', lambda: None)  # no threads; the election is under test
+    # The startup election already holds the production name beside the test database.
+    name = 'test_job_queue_owner'
+    monkeypatch.setattr(startup, 'JOB_QUEUE_OWNER_LOCK', name)
     with app.app_context():
         url = db.engine.url
-    digest = hashlib.sha256(f'{url}|{startup.JOB_QUEUE_OWNER_LOCK}'.encode()).hexdigest()[:16]
-    path = tmp_path / f'speakr_singleton_{digest}.lock'
+    if url.get_backend_name() == 'sqlite' and url.database not in (None, '', ':memory:'):
+        path = f'{url.database}.{name}.singleton.lock'
+    else:
+        digest = hashlib.sha256(f'{url}|{name}'.encode()).hexdigest()[:16]
+        path = tmp_path / f'speakr_singleton_{digest}.lock'
     handles = []
 
     def hold():

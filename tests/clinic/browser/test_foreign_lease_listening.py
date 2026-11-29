@@ -68,7 +68,7 @@ def test_foreign_lease_allows_listening_without_edits(browser, app_base, role_st
                     control.click()
 
             with page.expect_response(lambda res: res.url == url and res.request.method == "GET") as inspection:
-                press(page.locator(f'[data-row][data-id="{row["dictation_id"]}"]').get_by_test_id("open-row-title"))
+                press(page.get_by_test_id("clinic-worklist-view").locator(f'[data-row][data-id="{row["dictation_id"]}"]'))
             assert inspection.value.json()["may_listen"] is True
             editor = page.get_by_test_id("clinic-correction-view")
             expect(editor).to_have_attribute("data-open-mode", "player")
@@ -112,7 +112,7 @@ def test_foreign_lease_without_listening_keeps_lead_actions(browser, app_base, r
             assert current["held"] and not current["may_listen"] and current["may_take_over"]
             page = lead.new_page()
             page.goto(app_base + "/#/arbeitsliste")
-            page.locator(f'[data-row][data-id="{dictation}"]').get_by_test_id("open-row-title").click()
+            page.get_by_test_id("clinic-worklist-view").locator(f'[data-row][data-id="{dictation}"]').click()
             preview = page.get_by_test_id("detail-panel")
             expect(preview).to_be_visible()
             expect(preview.get_by_test_id("open-dictation")).to_be_disabled()
@@ -142,7 +142,7 @@ def test_protected_row_opens_unlock_before_checking_lease(browser, app_base, rol
             page.on("request", lambda request: leases.append((request.method, page.url))
                     if request.url == path + "/leases" else None)
             page.goto(app_base + "/#/arbeitsliste")
-            page.locator(f'[data-row][data-id="{dictation}"]').get_by_test_id("open-row-title").click()
+            page.get_by_test_id("clinic-worklist-view").locator(f'[data-row][data-id="{dictation}"]').click()
             details = page.get_by_test_id("clinic-detail-view")
             expect(details).to_be_visible()
             expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)

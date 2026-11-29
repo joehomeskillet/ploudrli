@@ -2,7 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900, 1280x720 and the 768x844 desktop boundary and checks:
+Chromium logs in through the login form at 1440x900, 1280x720 and 768x844 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -174,9 +174,9 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             worklist.wait_for(state="visible", timeout=30000)
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
-            author = row.locator('[data-label="Diktiert von"]').inner_text()
-            pool = row.locator('[data-label="Schreibdienst"]').inner_text()
-            row.get_by_test_id("open-row-title").click()
+            author = row.locator('[data-cell="author"]').inner_text().removeprefix('Diktiert von:').strip()
+            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Schreibdienst:').strip()
+            row.click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
@@ -279,9 +279,10 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
     assert "Ressourcen" in out
 
 
-def test_upstream_page_still_renders_the_sidebar(tmp_path):
+def test_stock_organizer_is_not_rendered_with_legacy_boot_config(tmp_path):
     out = _render(tmp_path, False)
     assert 'data-clinic-mode="False"' in out
-    assert "<aside" in out and "emptyState.readyToCapture" in out and "sidebar-content-wrapper" in out and "isMobile ? 'ph-list'" in out
+    for marker in ('<aside', 'emptyState.readyToCapture', 'sidebar-content-wrapper', 'sidebar-open', 'app-header--detail'):
+        assert marker not in out
     assert "clinic-primary-nav" not in out and "clinic-recordings-view" not in out
     assert "nav-clinic-resources" not in out

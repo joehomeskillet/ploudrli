@@ -3,9 +3,9 @@ import { createRecordingViewController, RECORDING_TEMPLATE } from '../../../stat
 
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
-function setup(routable = true) {
+function setup(routable = true, requiresConfirmation = false) {
     const request = vi.fn();
-    const fetchPreflight = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routable })));
+    const fetchPreflight = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routable, requires_confirmation: requiresConfirmation })));
     const recorder = {
         startRecording: vi.fn(), stopRecording: vi.fn(), discardRecording: vi.fn(),
         uploadRecordedAudio: vi.fn().mockResolvedValue({ dictation_id: id }),
@@ -40,7 +40,7 @@ describe('Neue Aufnahme', () => {
     it('generates a local title, saves the draft and retries a confirmed selection without re-uploading', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 10, 27, 9, 3));
-        const { controller, request, recorder } = setup();
+        const { controller, request, recorder } = setup(true, true);
         request.mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: id, etag: '"1"', default_version: 0,
             default_label: 'Schreibdienst', options: [] } })
             .mockResolvedValueOnce({ outcome: 'network' })

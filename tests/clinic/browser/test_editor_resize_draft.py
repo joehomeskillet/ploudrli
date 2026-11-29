@@ -65,13 +65,20 @@ def app_base(tmp_path_factory):
         yield base
 
 
+@pytest.fixture
+def resize_recording_app(tmp_path):
+    source = support.SERVER.replace("server = make_server", SEED + "\nserver = make_server")
+    with support.serve_app(tmp_path, source) as base:
+        yield base
+
+
 def _open_editor(page, editable=True, expected_text=None, worklist=False):
     row = (page.get_by_test_id("clinic-worklist-view").locator("[data-row]") if worklist
            else page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link"))
     expect(row).to_have_count(1)
     dictation = row.get_attribute("data-id")
     assert dictation
-    (row.get_by_test_id("open-row-title") if worklist else row).click()
+    row.click()
     text = page.get_by_test_id("text")
     if expected_text is None:
         expect(text).not_to_have_value("")
@@ -172,11 +179,12 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.get_by_role("button", name="Speichern und verlassen").click()
         expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
         expect(text).to_have_count(0)
+        review = page.get_by_test_id("session-vocabulary-review")
+        expect(review).to_have_count(0)
         assert [body["text"] for body in writes] == [DRAFT, DRAFT]
 
         _open_editor(page, expected_text=DRAFT, worklist=True)
         page.get_by_role("button", name="Bearbeitung beenden", exact=True).click()
-        review = page.get_by_test_id("session-vocabulary-review")
         expect(review).to_be_visible()
         page.set_viewport_size(viewport)
         _expect_suspended(page)
@@ -260,11 +268,13 @@ def test_editor_desktop_visuals(browser, app_base, role_states, size, theme):
 
 
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, role_states, theme):
+def test_running_recording_keeps_its_surface_on_enlargement(browser, resize_recording_app, theme):
+    app_base = resize_recording_app
     desktop = {"width": 1440, "height": 900}
     with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
                                      args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture:
-        with capture.new_context(storage_state=role_states["author"], viewport=desktop,
+        state = support.login(capture, app_base, support.ROLES["author"])
+        with capture.new_context(storage_state=state, viewport=desktop,
                                  **support.theme_context_options(theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
@@ -278,7 +288,6 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             _capture(page, f"ly06-recorder-home-empty-390x844-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
-            page.get_by_test_id("rec-start").click()
             page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
@@ -297,9 +306,14 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             expect(page.get_by_test_id("clinic-primary-nav")).to_have_count(0)
             expect(text).to_be_hidden()
             _capture(page, f"ly06-recorder-active-1440x900-{theme}")
-            page.get_by_test_id("rec-stop").click()
-            page.once("dialog", lambda dialog: dialog.accept())
-            page.get_by_test_id("rec-cancel").click()
+            with page.expect_response(app_base + "/upload") as saved:
+                page.get_by_test_id("rec-stop").click()
+            assert saved.value.status == 202, saved.value.text()
+            saved_id = saved.value.json()["dictation_id"]
+            assert saved_id != dictation
+            detail = page.request.get(f"{app_base}/api/clinic/v1/dictations/{saved_id}/detail")
+            assert detail.ok and detail.json()["status_axes"]["workflow"] == "neu_angelegt"
             expect(text).to_be_visible()
+            expect(text).to_have_value(BASE_TEXT)
             assert page.evaluate("history.state.dictationId") == dictation
             _close_clean_editor(page)

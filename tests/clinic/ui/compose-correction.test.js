@@ -98,6 +98,30 @@ function controllerFor(client, extra = {}) {
 
 const count = (client, method, suffix) => client.calls.filter((c) => c.method === method && c.path.endsWith(suffix)).length;
 
+it.each([['bericht', true], ['notiz', false]])('shows the saved %s in the editor with its recognition state', async (type, recognition) => {
+    const client = fakeClient(base({
+        'GET /dictations/d1/correction': ok(correction({ text: '', text_revision_id: null, links: [] })),
+        'GET /dictations/d1/detail': ok({ dictation_id: 'd1', author: { user_id: user.id }, recording_type: type,
+            use_speech_recognition: recognition, status_axes: { processing: 'PENDING', workflow: 'neu_angelegt' } }),
+    }));
+    const onClose = vi.fn();
+    const view = controllerFor(client, { contract: 'v8', openMode: 'correction', onClose });
+    try {
+        await view.start();
+        expect(view.editor.text.value).toBe('');
+        expect(view.ownReportDraft.value).toBe(type === 'bericht');
+        expect(view.asrWait.value?.asr_wait_message).toBe(recognition ? 'Text wird erstellt …' : undefined);
+        if (type === 'bericht') {
+            expect(await view.finishReport()).toBe(true);
+            expect(onClose).not.toHaveBeenCalled();
+            expect(await view.finishReport(true)).toBe(true);
+            expect(onClose).toHaveBeenCalledWith({ dictationId: 'd1' });
+        }
+    } finally {
+        await view.dispose();
+    }
+});
+
 it('inserts an eligible text block at the selection as one undoable edit', async () => {
     let eligible = true;
     const client = fakeClient(base({
@@ -385,13 +409,13 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
-            'key-bindings-ui', 'vocabulary-ui',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'recorder-phases-ui', 'handmic-webhid',
+            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
-        expect(imports).toHaveLength(20);
+        expect(imports).toHaveLength(21);
         expect(imports.sort()).toEqual(expected);
     });
 
@@ -450,6 +474,29 @@ describe('compose-correction contract', () => {
 });
 
 describe('session-end review', () => {
+    it('defers a pending automatic lease until the editor is visible again', async () => {
+        let allowLease;
+        const permission = new Promise((resolve) => { allowLease = resolve; });
+        const canAcquire = ok({ may_acquire: true });
+        const lookup = vi.fn().mockReturnValueOnce(permission).mockResolvedValue(canAcquire);
+        const client = fakeClient(base({ 'GET /dictations/d1/leases': lookup }));
+        const c = controllerFor(client, { openMode: 'correction', contract: 'v8', pedal: false });
+        try {
+            const opened = c.start();
+            await vi.waitFor(() => expect(lookup).toHaveBeenCalledOnce());
+            c.setActive(false);
+            allowLease(canAcquire);
+            await opened;
+            expect(count(client, 'POST', '/leases')).toBe(0);
+
+            c.setActive(true);
+            await vi.waitFor(() => expect(c.editor.lease.value.status).toBe('held'));
+            expect(count(client, 'POST', '/leases')).toBe(1);
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it('waits for an opening edit lease before releasing it and reviewing', async () => {
         let allowOpen;
         const opening = new Promise((resolve) => { allowOpen = resolve; });

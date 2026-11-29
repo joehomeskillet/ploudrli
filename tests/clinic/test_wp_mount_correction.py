@@ -120,7 +120,8 @@ with app.app_context():
                                      for i in range(16000)))
         data = file.read_bytes()
         original = ClinicOriginal(dictation_id=draft.id, content_hash=hashlib.sha256(data).hexdigest(),
-                                  size_bytes=len(data), storage_key=key, receipt='stored', origin_ref='device:synthetic')
+                                  size_bytes=len(data), storage_key=key, receipt='stored',
+                                  origin_ref='device:asr=off:synthetic')
         db.session.add(original)
         db.session.flush()
         init_audio_revision(draft, original, 1000)
@@ -225,7 +226,7 @@ def _open_from_worklist(page, base):
     view.wait_for(state="visible", timeout=30000)
     row = page.locator("[data-row]").first
     row.wait_for(state="visible", timeout=30000)
-    row.get_by_test_id("open-row-title").click()
+    row.click()
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
     return view
 
@@ -424,7 +425,8 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(files).to_have_attribute('open', '')
         text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
+        # A saved report with ASR disabled opens and acquires the editor lease.
+        expect(editor.get_by_role("region", name="Versand ans Sekretariat", exact=True)).to_be_visible()
         expect(editor.locator('[data-action=release]')).to_be_visible()
         # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
@@ -449,18 +451,19 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
                         expect(files).to_be_hidden()
                     else:
-                        page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
-                        files.evaluate("(element, width) => element.scrollIntoView({"
-                                       " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
                         controls_fit = (
-                            "controls => controls.every(control => {"
-                            " const r = control.getBoundingClientRect();"
-                            " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
-                            " && r.top >= 0 && r.bottom <= innerHeight; })"
+                            """files => {
+                                files.scrollIntoView({ block: 'start', behavior: 'instant' });
+                                return [...files.querySelectorAll('summary, button')].every(control => {
+                                    const r = control.getBoundingClientRect();
+                                    return r.height >= 48 && r.left >= 0 && r.right <= innerWidth
+                                        && r.top >= 0 && r.bottom <= innerHeight;
+                                });
+                            }"""
                         )
                         controls = files.locator('summary, button')
-                        page.wait_for_function(controls_fit, arg=controls.element_handles())
-                        assert controls.evaluate_all(controls_fit)
+                        expect(controls).to_have_count(5)
+                        page.wait_for_function(controls_fit, arg=files.element_handle())
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
                     if width == 390:
