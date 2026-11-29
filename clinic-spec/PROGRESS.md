@@ -4,6 +4,8 @@ Aufnahme, Bearbeitung, Löschung und Verarbeitung erzeugen keine Webhook-Aufträ
 
 ## SA-14 – Automatischen Dateiexport stilllegen
 Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionierte Datei. Chromium hat einen synthetischen Bericht freigegeben und als TXT, DOCX, RTF und ODT heruntergeladen. Die lokalen API-Tests prüfen zusätzlich Originalaudio, Revisionsbindung und Zielberechtigungen. Staging-Prüfung und Referenzabnahme stehen aus.
+## LY-08 – Audiodatei am Desktop bestätigen
+Die Aufnahmeansicht zeigt vor der Übertragung den Dateinamen und das aufgelöste Standardziel. Abbrechen leert die Dateiauswahl. Bestätigen speichert die Aufnahme. Das Einreichen eines Berichts bleibt ein eigener Schritt. Die Prüfung auf der integrierten Staging-Version steht aus.
 ## P-238 – Bewusste Ausgabe aus Live (PAR-LIVE-002 / PAR-EXP-007)
 Aus Live kann die freigegebene Textfassung ausdrücklich kopiert oder als Datei heruntergeladen werden. Arbeitsstand, interne Übergabe und Freigabe bleiben getrennt. Der Empfang in einer anderen Anwendung bleibt unbekannt; WG-LIVE-002 und WG-EXP-007 bleiben offen. Native Abnahme und Staging bleiben ausstehend.
 
@@ -42,6 +44,9 @@ Der Dateirundlauf prüft die Sichtbarkeit des wiederhergestellten wortbezogenen 
 
 ## FX-p05live – Browserregression P05
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
+## RT-03 – Aufnahmevorlagen vor dem Start
+
+Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
 
 ## LY-11 – Aufnahmen in der Arbeitsliste finden
 Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
@@ -56,3 +61,9 @@ Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Co
 Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Stand. Die Verlängerung derselben Sperre ersetzt die gebundenen Versionen nicht. Nach einem Revisionskonflikt kann die Schreibkraft den aktuellen Stand ausdrücklich laden und erneut einreichen.
 ## FX-063517 – Zugängliche Schreibweise im Wortschatz
 Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Auswahlkästchen behält seine eigene Beschriftung.
+
+## FX-0ac108 – Tablet-Layout der Aufnahmeansicht
+Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahmeeinstellungen. Er prüft den langen Text der Stimmsteuerung und die Kopfleiste bei geschlossenem und geöffnetem Seitenmenü, ohne eine Aufnahme zu starten.
+
+## FX-4c70e5 – Synthetische ASR-HTTP-Tests
+Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle prüfen nach dem Zurücksetzen der Transkriptionsumgebung die Übereinstimmung von HTTP-Aufrufen, Job und Sprachprofil-API für GPU-Erfolg und CPU-Ausweichlösung.

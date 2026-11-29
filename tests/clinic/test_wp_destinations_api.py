@@ -19,7 +19,7 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
 from src.clinic import routes_output as ro
-from src.clinic.kis import DisabledAdapter
+from src.clinic.config import CLIENT_CAPABILITIES_FILE, DEV_DEFAULTS_FILE
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
@@ -51,8 +51,14 @@ def case(world, monkeypatch, tmp_path):
     root.mkdir()
     config = tmp_path / 'config'
     config.mkdir()
+    source_config = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
+    for name in ('client-capabilities.json', 'dev.defaults.json'):
+        (config / name).write_bytes((source_config / name).read_bytes())
     (config / 'output-destinations.json').write_text(
         json.dumps(_catalog(root)), encoding='utf-8')
+    defaults_dir = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'config'
+    for name in (CLIENT_CAPABILITIES_FILE, DEV_DEFAULTS_FILE):
+        (config / name).write_bytes((defaults_dir / name).read_bytes())
     monkeypatch.setenv('CLINIC_CONFIG_DIR', str(config))
     with real_app.app_context():
         actor = world['user_a']
@@ -72,7 +78,7 @@ def case(world, monkeypatch, tmp_path):
         db.session.commit()
         yield dict(
             dictation=dictation, audio=audio, context=context, text=text, actor=actor,
-            other=world['user_b'], root=root, config=config, adapter=DisabledAdapter(), jobs={})
+            other=world['user_b'], root=root, config=config, jobs={})
         db.session.rollback()
 
 
@@ -102,7 +108,7 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == 'export' and user.id == d.author_user_id,
-        adapter_for=lambda: case['adapter'], jobs=case['jobs']))
+        jobs=case['jobs']))
 
     def client(uid):
         c = flask.test_client()
