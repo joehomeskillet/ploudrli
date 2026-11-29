@@ -246,7 +246,8 @@ export function createLiveSessionController(options) {
             const res = await client.request(LIVE + '/sessions/' + encodeURIComponent(p.sessionId) + '/phrases', {
                 method: 'POST',
                 idempotencyKey: p.eventId,
-                body: { ...p.wire, generation: p.generation, sequence: p.sequence, event_id: p.eventId },
+                body: { ...p.wire, ...(options.clientId ? { client_id: options.clientId } : {}),
+                    generation: p.generation, sequence: p.sequence, event_id: p.eventId },
             });
             if (res.outcome === 'cancelled' || p.state !== 'final_unsaved') return snapshot();
             if (res.outcome === 'ok') {

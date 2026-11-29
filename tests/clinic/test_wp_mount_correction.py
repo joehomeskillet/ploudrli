@@ -21,6 +21,7 @@ without them they error. Rendered-page and import-graph cases need no browser.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -165,21 +166,11 @@ def _render(tmp_path: Path, clinic: bool) -> str:
     return done.stdout.split("BODY:", 1)[1]
 
 
-@pytest.fixture(scope="module")
-def live_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("w213"))
-
-
-@pytest.fixture(scope="module")
-def file_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("p124"), FILE_AUTHOR)
-
-
-def _serve(tmp, *extra):
+@contextmanager
+def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
-        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
+        proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -193,6 +184,18 @@ def _serve(tmp, *extra):
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def live_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def file_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("p124"), SERVER, FILE_AUTHOR) as server:
+        yield server
 
 
 def _login(browser, base, email):
@@ -302,6 +305,39 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
+
+
+def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, _ = live_server
+    with sync_playwright() as playwright:
+        with _launch(playwright) as browser:
+            page = _login(browser, base, TYPIST)
+            editor = page.get_by_test_id("clinic-correction-view")
+            text = editor.get_by_test_id("text")
+            lease_bar = editor.get_by_test_id("lease-bar")
+            acquire = lease_bar.locator("[data-action=acquire]")
+            review = page.get_by_test_id("session-vocabulary-review")
+            proposal = review.get_by_test_id("session-review-row").filter(has_text="Prüfwortnavigation")
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            text.fill(text.input_value() + " Prüfwortnavigation")
+            editor.get_by_test_id("clinic-correction-back").click()
+            expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+            expect(review).to_have_count(0)
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            lease_bar.locator("[data-action=release]").click()
+            expect(proposal).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(review).to_have_count(0)
+            expect(acquire).to_be_focused()
+            assert not page.js_errors, page.js_errors
 
 
 def test_user_without_rights_gets_denied_state(live_server):
