@@ -330,28 +330,16 @@ def test_generate_summary_accepts_instructions_and_variables(world):
         assert db.session.get(Recording, world["rec"]).prompt_variables == {"client": "Acme"}
 
 
-def _v1_token(user_id):
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
-    plain = f"test-token-{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user_id, token_hash=hash_token(plain), name="rg-v1"))
-    db.session.commit()
-    return plain
-
-
 def _v1_summarize(world, who, body):
-    from src.models import APIToken
-    plain = _v1_token(world[who])
+    from tests.clinic.clinic_support import login
     try:
         with patch("src.services.llm.client", MagicMock()), \
                 patch.object(job_queue, "enqueue", return_value=1) as enq:
-            with app.test_client() as c:
-                resp = c.post(f"/api/v1/recordings/{world['rec']}/summarize", json=body,
-                              headers={"Authorization": f"Bearer {plain}"})
+            with login(world[who]) as c:
+                resp = c.post(f"/api/v1/recordings/{world['rec']}/summarize", json=body)
         assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
         return enq.call_args.kwargs["params"]
     finally:
-        APIToken.query.filter_by(user_id=world[who], name="rg-v1").delete()
         db.session.commit()
 
 

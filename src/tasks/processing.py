@@ -49,12 +49,9 @@ from src.config.app_config import (
     ASR_DIARIZE, ASR_BASE_URL, ASR_RETURN_SPEAKER_EMBEDDINGS,
     transcription_api_key, transcription_base_url, chunking_service, ENABLE_CHUNKING,
 )
-from src.file_exporter import export_recording, ENABLE_AUTO_EXPORT
 from src.services.transcription_tracking import transcription_tracker
-from src.utils.log_filters import loggable_error, loggable_locator, loggable_path
+from src.utils.log_filters import loggable_error, loggable_path
 from src.services import job_control
-
-# Video retention - when enabled, video files keep their video stream for playback
 
 # Prefix-cache-friendly prompts (opt-in, default off).
 #
@@ -299,12 +296,10 @@ def _connector_specs_log(specs):
 def finish_processing(recording_id):
     """The last step of every processing path (#412).
 
-    Marks the recording COMPLETED, then writes the auto-export and builds the
-    Inquire chunks. Every exit of the pipeline calls this (title only, summary,
-    empty or skipped summary, short transcription), so none of them can skip a
-    step. The steps after COMPLETED are best-effort: a failure is logged and
-    the recording stays COMPLETED. The Inquire chunks are built by the index
-    workers, so the worker running this step is free for the next job.
+    Marks the recording COMPLETED and queues the Inquire index, when enabled.
+    Every exit of the pipeline calls this (title only, summary, empty or skipped
+    summary, short transcription). An index queue failure is logged and the
+    recording stays COMPLETED.
     """
     recording = db.session.get(Recording, recording_id)
     if not recording:
@@ -318,11 +313,6 @@ def finish_processing(recording_id):
         if dictation is not None:
             recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
-    if ENABLE_AUTO_EXPORT:
-        try:
-            export_recording(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Auto-export failed for recording {recording_id} (recording stays COMPLETED): {e}")
     if ENABLE_INQUIRE_MODE:
         try:
             queue_inquire_chunks(recording_id)
@@ -609,8 +599,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # enqueue set SUMMARIZING; like the other exits, finish_processing
             # sets COMPLETED and runs the steps that follow it (#412).
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=False, error="LLM client not configured")
             return
 
         recording.status = 'SUMMARIZING'
@@ -625,8 +613,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             recording.summary = "[Summary skipped due to short transcription]"
             db.session.commit()
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
             return
 
         # Prompt levels come from resolve_summary_instructions (owner's view of
@@ -820,8 +806,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # so an export hiccup cannot reach the except below and
             # overwrite a good summary with an error.
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
 
         except RecordingDeletedDuringJob:
             # Not a summary failure: nothing may be written to this id (#597).
@@ -850,44 +834,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # transcription job completed.
             from src.services.error_classification import SummaryStepFailed
             raise SummaryStepFailed(str(e), stored_summary=error_msg) from e
-
-
-def make_retained_video_seekable(recording, filepath):
-    """Remux a retained fragmented MP4 into a regular one, in place (#539).
-
-    A fragmented MP4 (as OBS writes it) makes a browser seek through many
-    small range requests. The stored file is rewritten once, with a stream
-    copy, at the start of the first transcription job, so the upload request
-    does not wait for it; after that the file is no longer fragmented and
-    later runs leave it alone. Only a file in local storage is rewritten,
-    and only when filepath is that stored file: a downloaded copy of an S3
-    object would be rewritten for nothing. Any failure keeps the original.
-
-    Returns True when the stored file was rewritten.
-    """
-    try:
-        from src.services.storage import get_storage_service
-        from src.utils.ffmpeg_utils import remux_fragmented_mp4_in_place
-
-        if not recording.audio_path or not filepath:
-            return False
-        try:
-            stored_path = get_storage_service().resolve_local_filesystem_path(recording.audio_path)
-        except ValueError:
-            return False  # not in local storage
-        if os.path.realpath(stored_path) != os.path.realpath(filepath):
-            return False
-        if not remux_fragmented_mp4_in_place(filepath):
-            return False
-        recording.file_size = os.path.getsize(filepath)
-        db.session.commit()
-        current_app.logger.info(
-            f"Remuxed the fragmented video of recording {recording.id} into a regular MP4 for seeking")
-        return True
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.warning(f"Could not check the retained video of recording {recording.id} for fragments: {loggable_error(e, filepath, recording_id=recording.id)}")
-        return False
 
 
 def extract_audio_from_video(video_filepath, output_format='mp3', cleanup_original=True, allow_debug_copy=True):
@@ -1746,12 +1692,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
         # Tells this recording from a later upload that received its id (#597).
         loaded_created_at = recording.created_at
 
-        # Per-upload override: if keep_audio_only is set on the recording,
-        # treat VIDEO_RETENTION as off for this run regardless of the env
-        # var. Set at upload time (web or v1 API) and persists with the
-        # recording so re-processing/reprocess honours it too.
-        effective_video_retention = _self.VIDEO_RETENTION and not getattr(recording, 'keep_audio_only', False)
-
         try:
             current_app.logger.info(f"Starting connector-based transcription for recording {recording_id}...")
             recording.status = 'PROCESSING'
@@ -1848,128 +1788,31 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     db.session.rollback()
                     current_app.logger.warning(f"Could not cache the decoded duration of recording {recording_id}: {duration_err}")
 
-            # Use codec detection to check if file is a video
-            try:
-                is_video = False if dictation_wav else is_video_file(filepath, timeout=10)
-                if is_video:
-                    current_app.logger.info(f"Video detected for recording {recording_id} ({loggable_path(filepath, recording_id)})")
-            except FFProbeError as e:
-                current_app.logger.warning(f"Failed to probe the file of recording {recording_id} ({loggable_path(filepath, recording_id)}): {loggable_error(e, filepath, original_filename, recording_id=recording_id)}. Falling back to MIME type detection.")
-                video_mime_types = [
-                    'video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm',
-                    'video/avi', 'video/x-ms-wmv', 'video/3gpp'
-                ]
-                is_video = (
-                    actual_content_type.startswith('video/') or
-                    actual_content_type in video_mime_types
-                )
-
-            if is_video and effective_video_retention:
-                # The retained video is what the browser plays: a fragmented
-                # MP4 becomes a regular one before anything reads it (#539).
-                make_retained_video_seekable(recording, filepath)
+            # is_video_file returns False on a failed probe. A legacy video
+            # MIME still requires extraction rather than sending the raw file.
+            is_video = not dictation_wav and (
+                is_video_file(filepath, timeout=10) or actual_content_type.startswith('video/'))
 
             if is_video:
-                if _self.VIDEO_PASSTHROUGH_ASR:
-                    # Video passthrough: send original video directly to ASR without audio extraction
-                    current_app.logger.info(f"Video passthrough: sending original video to ASR (no audio extraction)")
-                    actual_filepath = filepath  # Send video as-is to connector
-                    if effective_video_retention:
-                        # Also keep the video for playback, but preserve the existing
-                        # persistent storage locator: recording.audio_path is a local://
-                        # or s3:// locator set at upload time, not a raw temp path, so
-                        # don't overwrite it. Derive the MIME from the file's actual
-                        # container (we're in the is_video branch, so has_video=True).
-                        from src.utils.mime import resolve_media_mime
-                        recording.mime_type = resolve_media_mime(filepath, has_video=True)
-                        db.session.commit()
-                elif effective_video_retention:
-                    # Video retention: keep original video, extract audio to temp for transcription only
-                    current_app.logger.info(f"Video container detected, retaining video and extracting audio to temp...")
+                # Reprocessing must not replace or rewrite an existing original.
+                try:
+                    audio_filepath, actual_content_type = extract_audio_from_video(
+                        filepath, cleanup_original=False, allow_debug_copy=False)
+                    actual_filepath = audio_filepath
+                    actual_filename = os.path.basename(audio_filepath)
                     try:
-                        audio_filepath, audio_mime_type = extract_audio_from_video(filepath, cleanup_original=False)
-                        # Use extracted audio for transcription processing
-                        actual_filepath = audio_filepath
-                        actual_content_type = audio_mime_type
-                        actual_filename = os.path.basename(audio_filepath)
-
-                        # Keep the original video as the stored media: recording.audio_path
-                        # is a storage locator set at upload time, so don't overwrite it.
-                        # Derive the MIME from the actual container (is_video → has_video=True).
-                        from src.utils.mime import resolve_media_mime
-                        recording.mime_type = resolve_media_mime(filepath, has_video=True)
-                        try:
-                            extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
-                            if extracted_duration and extracted_duration > 0:
-                                recording.audio_duration_seconds = float(extracted_duration)
-                        except Exception as duration_err:
-                            current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
-                        db.session.commit()
-                        current_app.logger.info(f"Video retained (media path unchanged), temp audio extracted: {loggable_path(audio_filepath)}")
-                    except Exception as e:
-                        current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
-                        recording.status = 'FAILED'
-                        recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
-                        db.session.commit()
-                        raise
-                else:
-                    # Legacy/repair fallback path: in the normal upload flow, video containers should
-                    # already be converted/extracted before the Recording is stored. We still handle
-                    # video here for historical records / reprocess jobs where a video object may
-                    # remain in recording.audio_path.
-                    # TODO(storage-cleanup): after migrating legacy video-backed recordings to audio
-                    # objects and normalizing cached durations, this branch should be removable.
-                    current_app.logger.info(f"Video container detected, extracting audio...")
-                    try:
-                        audio_filepath, audio_mime_type = extract_audio_from_video(filepath)
-                        actual_filepath = audio_filepath
-                        actual_content_type = audio_mime_type
-                        actual_filename = os.path.basename(audio_filepath)
-
-                        try:
-                            from src.services.storage import get_storage_service
-                            storage = get_storage_service()
-                            old_audio_locator = recording.audio_path
-                            extracted_key = storage.build_recording_key(actual_filename, recording.id)
-                            stored_audio = storage.upload_local_file(
-                                audio_filepath,
-                                extracted_key,
-                                content_type=audio_mime_type,
-                                delete_source=False,
-                            )
-                            recording.audio_path = stored_audio.locator
-                            recording.mime_type = audio_mime_type
-                            try:
-                                extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
-                                if extracted_duration and extracted_duration > 0:
-                                    recording.audio_duration_seconds = float(extracted_duration)
-                            except Exception as duration_err:
-                                current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
-                            db.session.commit()
-                            current_app.logger.info(f"Audio extracted and stored: {loggable_locator(stored_audio.locator)}")
-
-                            # Best-effort cleanup of previous stored source (e.g. original video)
-                            if old_audio_locator and old_audio_locator != stored_audio.locator:
-                                try:
-                                    storage.delete(old_audio_locator, missing_ok=True)
-                                except Exception as cleanup_err:
-                                    current_app.logger.warning(f"Failed to delete original source after audio extraction: {loggable_error(cleanup_err, old_audio_locator)}")
-                        except Exception:
-                            # Do NOT persist temporary extracted path in DB. Keep previous locator and continue
-                            # processing with the local extracted file for this job only.
-                            recording.mime_type = audio_mime_type
-                            db.session.commit()
-                            current_app.logger.warning(
-                                "Failed to persist extracted audio via storage layer; keeping previous recording.audio_path and continuing with temporary local file",
-                                exc_info=True,
-                            )
-                        current_app.logger.info(f"Audio extracted: {loggable_path(audio_filepath)}")
-                    except Exception as e:
-                        current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
-                        recording.status = 'FAILED'
-                        recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
-                        db.session.commit()
-                        raise  # Re-raise so job queue marks the job as failed
+                        extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
+                        if extracted_duration and extracted_duration > 0:
+                            recording.audio_duration_seconds = float(extracted_duration)
+                    except Exception as duration_err:
+                        current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
+                    db.session.commit()
+                except Exception as e:
+                    current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
+                    recording.status = 'FAILED'
+                    recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
+                    db.session.commit()
+                    raise
 
             # Validate and convert audio format if needed using unified conversion utility
             # This respects:
@@ -1978,42 +1821,36 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # - AUDIO_COMPRESS_UPLOADS setting (lossless compression)
             connector_specs = connector.specifications
             converted_filepath = None  # Track converted file for cleanup and retry
-            video_passthrough_active = is_video and _self.VIDEO_PASSTHROUGH_ASR
+            try:
+                # Check if chunking will be needed (affects which codecs are supported)
+                needs_chunking_check = (
+                    chunking_service and
+                    chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                )
 
-            if video_passthrough_active:
-                # Skip conversion and chunking — ASR backend handles the raw video
-                current_app.logger.info(f"Video passthrough: skipping codec conversion and chunking")
-            else:
-                try:
-                    # Check if chunking will be needed (affects which codecs are supported)
-                    needs_chunking_check = (
-                        chunking_service and
-                        chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                conversion_result = convert_if_needed(
+                    filepath=actual_filepath,
+                    original_filename=actual_filename,
+                    needs_chunking=needs_chunking_check,
+                    is_asr_endpoint=False,  # Using connector architecture
+                    delete_original=False,  # Keep original, we may need it for retry
+                    connector_specs=connector_specs
+                )
+
+                if conversion_result.output_path != actual_filepath:
+                    current_app.logger.info(
+                        f"Audio converted: {conversion_result.original_codec} → {conversion_result.final_codec}, "
+                        f"size: {conversion_result.original_size_mb:.1f}MB → {conversion_result.final_size_mb:.1f}MB"
                     )
-
-                    conversion_result = convert_if_needed(
-                        filepath=actual_filepath,
-                        original_filename=actual_filename,
-                        needs_chunking=needs_chunking_check,
-                        is_asr_endpoint=False,  # Using connector architecture
-                        delete_original=False,  # Keep original, we may need it for retry
-                        connector_specs=connector_specs
-                    )
-
-                    if conversion_result.was_converted:
-                        current_app.logger.info(
-                            f"Audio converted: {conversion_result.original_codec} → {conversion_result.final_codec}, "
-                            f"size: {conversion_result.original_size_mb:.1f}MB → {conversion_result.final_size_mb:.1f}MB"
-                        )
-                        converted_filepath = conversion_result.output_path
-                        actual_filepath = converted_filepath
-                        actual_content_type = conversion_result.mime_type
-                        actual_filename = os.path.basename(converted_filepath)
-                except (FFmpegError, FFmpegNotFoundError) as conv_error:
-                    current_app.logger.error(f"Audio conversion failed: {loggable_error(conv_error, actual_filepath, recording_id=recording_id)}")
-                    raise  # Let the job fail - can't process this file
-                except Exception as e:
-                    current_app.logger.warning(f"Could not validate/convert audio: {loggable_error(e, actual_filepath, recording_id=recording_id)}, proceeding with original file")
+                    converted_filepath = conversion_result.output_path
+                    actual_filepath = converted_filepath
+                    actual_content_type = conversion_result.mime_type
+                    actual_filename = os.path.basename(converted_filepath)
+            except (FFmpegError, FFmpegNotFoundError) as conv_error:
+                current_app.logger.error(f"Audio conversion failed: {loggable_error(conv_error, actual_filepath, recording_id=recording_id)}")
+                raise  # Let the job fail - can't process this file
+            except Exception as e:
+                current_app.logger.warning(f"Could not validate/convert audio: {loggable_error(e, actual_filepath, recording_id=recording_id)}, proceeding with original file")
 
             # Determine if we should diarize
             if diarize is None:
@@ -2033,19 +1870,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # 3. User's CHUNK_LIMIT setting → use their settings
             # 4. Connector defaults (max_file_size, recommended_chunk_seconds)
             # 5. App default (20MB)
-            if video_passthrough_active:
-                should_chunk = False
-                current_app.logger.info(f"Video passthrough: chunking skipped (ASR backend handles internally)")
-            else:
-                current_app.logger.info(f"Chunking service available: {chunking_service is not None}")
-                current_app.logger.info(_connector_specs_log(connector_specs))
+            current_app.logger.info(f"Chunking service available: {chunking_service is not None}")
+            current_app.logger.info(_connector_specs_log(connector_specs))
 
-                if chunking_service:
-                    should_chunk = chunking_service.needs_chunking(actual_filepath, False, connector_specs)
-                    current_app.logger.info(f"Chunking decision: should_chunk={should_chunk}")
-                else:
-                    should_chunk = False
-                    current_app.logger.warning("Chunking service is disabled (ENABLE_CHUNKING=false or service not initialized)")
+            if chunking_service:
+                should_chunk = chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                current_app.logger.info(f"Chunking decision: should_chunk={should_chunk}")
+            else:
+                should_chunk = False
+                current_app.logger.warning("Chunking service is disabled (ENABLE_CHUNKING=false or service not initialized)")
 
             # Retry loop for handling format/codec errors with MP3 conversion
             max_attempts = 2
@@ -2294,14 +2127,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                 except OSError:
                     pass  # Best effort cleanup
 
-            # Clean up temp audio extracted from a video container. This covers
-            # BOTH the video-retention branch and the legacy non-retention
-            # extract branch: in both, audio_filepath is a local temp file
-            # distinct from filepath (the retention branch keeps the video as
-            # filepath; the legacy branch already uploaded the extracted audio
-            # to storage), so the local copy is always safe to remove after
-            # transcription. Previously this was gated on effective_video_retention,
-            # leaking the legacy branch's _audio.* into UPLOAD_FOLDER.
+            # Clean up temporary audio only; leave the stored source alone.
             if dictation_wav:
                 _remove_derived_temp_files(filepath, dictation_wav)
             if is_video and audio_filepath and audio_filepath != filepath:
@@ -2488,9 +2314,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     # error, and a summary reprocess recovers it (#583).
                     log_failure(current_app.logger, logging.ERROR,
                                 f"Auto-summary failed for recording {recording_id}; transcript kept", summary_err)
-                    from src.services.webhook_dispatch import emit_summary_result
-                    emit_summary_result(db.session.get(Recording, recording_id), ok=False,
-                                        error=summary_err.stored_summary)
 
             # Auto-translation: admin setting prevails over the user preference.
             # Both must allow it; the recording status stays untouched.
@@ -2564,7 +2387,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # Clean up derived temp files on the failure path too. The success
             # path removes these below the retry loop, but a raised transcription
             # error skips straight here — previously orphaning the converted MP3
-            # and the retained-video extracted audio (up to one per retry) in
+            # and the audio extracted from a historic video (up to one per retry) in
             # UPLOAD_FOLDER on the local backend.
             _remove_derived_temp_files(filepath, locals().get('converted_filepath'), locals().get('audio_filepath'))
 
@@ -2682,12 +2505,3 @@ def translate_transcription_task(app_context, recording_id, user_id=None, target
 
         translate_transcription(recording, user_id=uid, target_language=lang, progress=progress)
         return recording.id
-
-
-# Hot-applied System Settings (high priority) with environment fallback.
-from src.utils.system_settings import apply_hot_settings
-_SYSTEM_SETTING_MAP = {
-    "VIDEO_RETENTION": ("video_retention", "VIDEO_RETENTION", False),
-    "VIDEO_PASSTHROUGH_ASR": ("video_passthrough_asr", "VIDEO_PASSTHROUGH_ASR", False),
-}
-_self, __getattr__ = apply_hot_settings(__name__, _SYSTEM_SETTING_MAP)

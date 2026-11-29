@@ -3,7 +3,7 @@
 The chunks are stitched by stream copy, so the stitched file is still what the
 browser recorded. Safari records Opus in 2.5 ms frames, which iOS and VLC play
 back distorted, so an audio recording goes through the upload conversion
-before it is transcribed. A video capture is kept as recorded.
+before it is transcribed. Video chunks also go through audio extraction.
 """
 import os
 import shutil
@@ -136,13 +136,25 @@ def test_without_convert_workers_the_stitch_job_converts_the_file(stitched):
     assert enqueue.call_args.kwargs['job_type'] == 'transcribe'
 
 
-def test_a_stitched_video_capture_is_kept_as_recorded(stitched):
+@pytest.mark.parametrize('convert_workers', [0, 1])
+def test_a_stitched_video_capture_is_converted_to_audio(stitched, convert_workers):
+    from src.services.upload_conversion import convert_uploaded_recording
+
     rec, user, metadata = stitched(_video_webm, 'video/webm')
-    stitched_path = rec.audio_path
-    with patch("src.services.job_queue.CONVERT_WORKERS", 1), \
+    assert _probe(rec.audio_path, 'stream=codec_type') == 'audio'
+    with patch("src.services.job_queue.CONVERT_WORKERS", convert_workers), \
          patch("src.services.job_queue.job_queue.enqueue") as enqueue:
         kickoff_transcription_for_stitched(recording_id=rec.id, user_id=user.id, metadata=metadata)
+        if convert_workers:
+            enqueue.assert_called_once()
+            assert enqueue.call_args.kwargs['job_type'] == 'convert'
+            params = enqueue.call_args.kwargs['params']
+            enqueue.reset_mock()
+            convert_uploaded_recording(rec.id, params)
     enqueue.assert_called_once()
     assert enqueue.call_args.kwargs['job_type'] == 'transcribe'
     db.session.expire_all()
-    assert db.session.get(Recording, rec.id).audio_path == stitched_path
+    rec = db.session.get(Recording, rec.id)
+    assert rec.mime_type.startswith('audio/')
+    with get_storage_service().materialize(rec.audio_path) as stored:
+        assert _probe(stored.local_path, 'stream=codec_type') == 'audio'

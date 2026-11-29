@@ -5,7 +5,7 @@
 2. Renaming a person everywhere keeps the recording label maps in step, so
    the next save does not read the voice as removed.
 3. Bulk delete, API v1 batch delete and merge go through the one complete
-   delete (voice samples detached, snippets and jobs removed, webhook sent).
+   delete (voice samples detached, snippets and jobs removed).
 4. API v1 is_archived is per user and parsed strictly.
 5. The vectorised threshold calibration matches the pairwise definition.
 
@@ -189,40 +189,24 @@ def _with_trail(user):
     return rec.id, sample_id
 
 
-def _assert_completely_deleted(rec_id, sample_id, webhook):
+def _assert_completely_deleted(rec_id, sample_id):
     db.session.expire_all()
     assert db.session.get(Recording, rec_id) is None
     assert ProcessingJob.query.filter_by(recording_id=rec_id).count() == 0
     sample = db.session.get(SpeakerVoiceSample, sample_id)
     assert sample is not None and sample.recording_id is None
-    assert any(c.kwargs.get('event_type') == 'recording.deleted' and c.kwargs['data']['recording_id'] == rec_id
-               for c in webhook.call_args_list)
-
-
-def test_bulk_delete_is_a_complete_delete(ctx):
-    user = _user()
-    rec_id, sample_id = _with_trail(user)
-    storage = MagicMock()
-    with patch("src.api.recordings.get_storage_service", return_value=storage), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook:
-        r = _client(user).delete("/api/recordings/bulk", json={"recording_ids": [rec_id]})
-    assert r.status_code == 200, r.get_data(as_text=True)
-    assert r.get_json()["deleted_ids"] == [rec_id]
-    storage.delete.assert_called_once_with("local://recordings/x.mp3", missing_ok=True)
-    _assert_completely_deleted(rec_id, sample_id, webhook)
 
 
 def test_api_v1_batch_delete_is_a_complete_delete(ctx):
     user = _user()
     rec_id, sample_id = _with_trail(user)
     storage = MagicMock()
-    with patch("src.services.storage.get_storage_service", return_value=storage), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook:
+    with patch("src.services.storage.get_storage_service", return_value=storage):
         r = _client(user).delete("/api/v1/recordings/batch", json={"recording_ids": [rec_id]})
     assert r.status_code == 200, r.get_data(as_text=True)
     assert r.get_json()["deleted"] == 1
     storage.delete.assert_called_once_with("local://recordings/x.mp3", missing_ok=True)
-    _assert_completely_deleted(rec_id, sample_id, webhook)
+    _assert_completely_deleted(rec_id, sample_id)
 
 
 def test_merge_deletes_originals_through_the_complete_delete():

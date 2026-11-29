@@ -6,7 +6,7 @@ WhisperX poll, before an LLM call), the WhisperX job is deleted on the
 service, the temp files go and the recording is settled: COMPLETED when a
 transcript is stored, as it was before a canceled reprocess, FAILED with the
 canceled message after a canceled first transcription. A cancel sends no
-webhook and no email.
+webhook.
 
 SHARED-DB: every assertion is scoped to the rows the test created.
 """
@@ -26,7 +26,7 @@ from sqlalchemy import event, text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
 from src.services.job_queue import FairJobQueue, job_queue
@@ -40,7 +40,10 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_webhook', '_emit_completion_webhook', '_emit_started_webhook')
+# Outbound notices (email, webhook) are retired: the queue has none of
+# these senders left, so a cancel cannot send one.
+RETIRED_NOTICES = ('_emit_failure_email', '_emit_completion_email', '_emit_failure_webhook',
+                   '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -72,21 +75,13 @@ def _queue_app():
 
 @pytest.fixture
 def notices():
-    """Every notice the queue can send, as mocks."""
-    patches = [patch.object(job_queue, name) for name in NOTICES]
-    mocks = {name: p.start() for name, p in zip(NOTICES, patches)}
-    with patch('src.services.webhook_dispatch.emit_webhook_event') as raw:
-        mocks['raw'] = raw
-        yield mocks
-    for p in patches:
-        p.stop()
+    """The queue sends no outbound notice; nothing is left to mock."""
+    yield {}
 
 
 def _assert_no_notice(notices):
-    for name in ('_emit_failure_webhook', '_emit_completion_webhook'):
-        assert not notices[name].called, name
-    sent = [call.kwargs.get('event_type') for call in notices['raw'].call_args_list]
-    assert not [e for e in sent if e and ('failed' in e or 'completed' in e or 'cancel' in e)], sent
+    for name in RETIRED_NOTICES:
+        assert not hasattr(job_queue, name), name
 
 
 def _user(admin=False):
@@ -462,7 +457,7 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
     audio = tmp_path / 'm.wav'
     audio.write_bytes(b'audio bytes')
     recording_id = job.recording_id
-    conversion = MagicMock(was_converted=bool(converted), output_path=converted, mime_type='audio/mpeg',
+    conversion = MagicMock(was_converted=bool(converted), output_path=converted or str(audio), mime_type='audio/mpeg',
                            original_codec='wav', final_codec='mp3', original_size_mb=1.0, final_size_mb=0.5)
 
     def run_audio_job(job_row, recording, params, job_type='transcribe'):
@@ -481,7 +476,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
-         patch.object(proc, 'ENABLE_AUTO_EXPORT', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \
@@ -702,6 +696,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
         db.session.commit()
         _mark(job.id)
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_summarization', side_effect=finish_then_cancel):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job.id)
@@ -709,7 +704,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    assert not notices['_emit_failure_webhook'].called
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
@@ -737,11 +732,12 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     class Permanent(Exception):
         permanent = True
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_audio_job', side_effect=Permanent('audio_too_long')):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    assert notices['_emit_failure_webhook'].called  # a failure still reports as before
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):

@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from src.auth.sso import get_sso_config, is_sso_enabled
 from src.clinic import config
 from src.clinic.entra import (
     EntraConfig,
@@ -36,11 +35,6 @@ INVARIANTS = tuple(f"INV-{number:02d}" for number in range(1, 17))
 GROK_FINDINGS = tuple(f"GRK-C{number:02d}" for number in range(1, 10))
 GROK_TESTS = tuple(f"GRK-T-{number:02d}" for number in range(1, 10))
 ORACLE_FIELDS = ("given", "when", "then")
-SSO_ENV = (
-    "ENABLE_SSO", "SSO_CLIENT_ID", "SSO_CLIENT_SECRET",
-    "SSO_DISCOVERY_URL", "SSO_REDIRECT_URI", "SSO_PROVIDER_NAME",
-)
-
 
 def _load(relative: str) -> dict:
     with (SPEC / relative).open(encoding="utf-8") as handle:
@@ -121,13 +115,11 @@ def test_active_profiles_are_local_first_with_entra_prepared_disabled():
     assert {user["login_policy"] for user in fixture["users"]} == {"local_only"}
 
 
-def test_startup_sso_does_not_require_a_provider(monkeypatch):
-    """Positive startup default: stock SSO stays disabled when no env is set."""
-    for name in SSO_ENV:
-        monkeypatch.delenv(name, raising=False)
-    sso = get_sso_config()
-    assert sso["enabled"] is False
-    assert is_sso_enabled() is False
+def test_legacy_api_token_exchange_has_no_route():
+    from src.app import app
+
+    assert 'api_v1.exchange_sso_token' not in app.view_functions
+    assert 'api_v1.get_sso_status' not in app.view_functions
 
 
 def test_unauthorized_and_stale_profiles_cannot_start_entra():

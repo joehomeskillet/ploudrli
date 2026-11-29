@@ -2,10 +2,9 @@
 
 Covers:
   - #322 Markdown transcript export: ?format=md on /download/transcript
-  - #321 Bulk export existing recordings to disk: /api/recordings/export-existing
   - #323 Merge recordings: /api/recordings/merge + src.services.recording_merge
 
-External effects (ffmpeg, storage, job queue, file_exporter) are mocked so the
+External effects (ffmpeg, storage, job queue) are mocked so the
 suite touches no real storage and shells out to nothing.
 
 SHARED-DB: every assertion is scoped to the user/recordings the test created.
@@ -102,67 +101,6 @@ def test_transcript_download_invalid_format_falls_back_to_txt():
         resp = client.get(f"/recording/{rec.id}/download/transcript?format=bogus")
         assert resp.status_code == 200
         assert resp.headers["Content-Type"].startswith("text/plain")
-
-
-# --------------------------------------------------------------------------- #
-# #321 — Bulk export existing recordings
-# --------------------------------------------------------------------------- #
-
-def test_bulk_export_disabled_returns_400():
-    with app.app_context():
-        user = _mk_user()
-        client = app.test_client()
-        _login(client, user)
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", False):
-            resp = client.post("/api/recordings/export-existing")
-        assert resp.status_code == 400
-
-
-def test_bulk_export_exports_completed_recordings():
-    with app.app_context():
-        user = _mk_user()
-        r1 = _mk_recording(user, transcription="a", status="COMPLETED")
-        r2 = _mk_recording(user, summary="s", status="COMPLETED")
-        # Not exportable: no transcription/summary
-        _mk_recording(user, status="COMPLETED", transcription=None, summary=None)
-        # Not exportable: not completed
-        _mk_recording(user, transcription="x", status="PROCESSING")
-        client = app.test_client()
-        _login(client, user)
-
-        exported_ids = []
-
-        def _fake_export(rid):
-            exported_ids.append(rid)
-            return f"/data/exports/user/recording_{rid}.md"
-
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", True), \
-             patch("src.file_exporter.export_recording", side_effect=_fake_export):
-            resp = client.post("/api/recordings/export-existing")
-
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["exported"] == 2
-        assert data["total"] == 2
-        assert set(exported_ids) == {r1.id, r2.id}
-
-
-def test_bulk_export_only_touches_own_recordings():
-    with app.app_context():
-        me = _mk_user()
-        other = _mk_user()
-        mine = _mk_recording(me, transcription="a", status="COMPLETED")
-        _mk_recording(other, transcription="b", status="COMPLETED")
-        client = app.test_client()
-        _login(client, me)
-
-        seen = []
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", True), \
-             patch("src.file_exporter.export_recording", side_effect=lambda rid: seen.append(rid) or "p"):
-            resp = client.post("/api/recordings/export-existing")
-
-        assert resp.status_code == 200
-        assert seen == [mine.id]
 
 
 # --------------------------------------------------------------------------- #

@@ -174,13 +174,12 @@ def _segments(rec):
 
 
 def _save(client, rec, speaker_map, route='update_speakers', transcript=None):
-    with patch('src.api.recordings.export_recording', lambda *a, **k: None, create=True):
-        if route == 'update_speakers':
-            return client.post(f'/recording/{rec.id}/update_speakers',
-                               json={'speaker_map': speaker_map, 'regenerate_summary': False})
-        return client.post(f'/recording/{rec.id}/update_transcript',
-                           json={'transcript_data': transcript if transcript is not None else _segments(rec),
-                                 'speaker_map': speaker_map, 'regenerate_summary': False})
+    if route == 'update_speakers':
+        return client.post(f'/recording/{rec.id}/update_speakers',
+                           json={'speaker_map': speaker_map, 'regenerate_summary': False})
+    return client.post(f'/recording/{rec.id}/update_transcript',
+                       json={'transcript_data': transcript if transcript is not None else _segments(rec),
+                             'speaker_map': speaker_map, 'regenerate_summary': False})
 
 
 @pytest.mark.parametrize('route', ['update_speakers', 'update_transcript'])
@@ -206,8 +205,6 @@ def test_only_the_named_speaker_is_stored(world, route):
     assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
     assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
     assert client.get('/speakers/search?q=speaker').get_json() == []
-    listed = client.get('/api/v1/speakers').get_json()['speakers']
-    assert [s['name'] for s in listed] == ['Dana Lee']
     in_recording = client.get(f'/api/v1/recordings/{rec.id}/speakers').get_json()['speakers']
     by_label = {s['label']: s for s in in_recording}
     # SA-25: no label map is kept (it only served voice training), so the named
@@ -320,9 +317,8 @@ def test_renaming_a_person_back_to_a_label_takes_the_voice_back(world, back_to):
 def test_api_v1_assign_stores_real_names_only(world):
     user, rec = world['user'], world['recording']()
     client = _client(user)
-    with patch('src.file_exporter.ENABLE_AUTO_EXPORT', False):
-        resp = client.put(f'/api/v1/recordings/{rec.id}/speakers/assign',
-                          json={'speaker_map': {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': 'SPEAKER_01'}})
+    resp = client.put(f'/api/v1/recordings/{rec.id}/speakers/assign',
+                      json={'speaker_map': {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': 'SPEAKER_01'}})
     assert resp.status_code == 200, resp.data
     assert resp.get_json()['recording']['participants'] == 'Dana Lee'
     assert _names(user) == ['Dana Lee']
@@ -335,8 +331,6 @@ def test_a_label_cannot_be_created_or_given_as_a_saved_speaker(world, name):
     client = _client(user)
     resp = client.post('/speakers', json={'name': name})
     assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
-    resp = client.post('/api/v1/speakers', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'invalid_parameter'
     assert _names(user) == []
 
     real = Speaker(name='Dana Lee', user_id=user.id)
@@ -344,8 +338,6 @@ def test_a_label_cannot_be_created_or_given_as_a_saved_speaker(world, name):
     db.session.commit()
     resp = client.put(f'/speakers/{real.id}', json={'name': name})
     assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
-    resp = client.put(f'/api/v1/speakers/{real.id}', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'invalid_parameter'
     db.session.expire_all()
     assert _names(user) == ['Dana Lee']
 
@@ -354,9 +346,9 @@ def test_real_names_are_still_created_and_renamed(world):
     user = world['user']
     client = _client(user)
     assert client.post('/speakers', json={'name': 'Speaker Johnson'}).status_code == 201
-    created = client.post('/api/v1/speakers', json={'name': 'A'})
+    created = client.post('/speakers', json={'name': 'A'})
     assert created.status_code == 201
-    assert client.put(f"/api/v1/speakers/{created.get_json()['id']}", json={'name': 'Guest 1'}).status_code == 200
+    assert client.put(f"/speakers/{created.get_json()['id']}", json={'name': 'Guest 1'}).status_code == 200
     assert _names(user) == ['Guest 1', 'Speaker Johnson']
 
 
@@ -382,7 +374,6 @@ def test_a_stored_label_row_is_never_listed_matched_or_linked(world):
     assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
     assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
     assert client.get('/speakers/search?q=SPEAKER').get_json() == []
-    assert [s['name'] for s in client.get('/api/v1/speakers').get_json()['speakers']] == ['Dana Lee']
 
     # Not a voice-match target, not a saved speaker to find, link or count.
     assert [sp.name for sp, _, _ in vp._user_profiles(user.id, None)] == ['Dana Lee']

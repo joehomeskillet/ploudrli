@@ -5,7 +5,7 @@
 
 import * as RawFailedUploads from '../db/failed-uploads.js';
 import * as RawRecordingDB from '../db/recording-persistence.js';
-import { gateFailedUploads, gateRecordingDB, failedRecordingHandling, NOT_STORED_MESSAGE } from '../../clinic/persistence-gate.js';
+import { gateFailedUploads, gateRecordingDB, failedRecordingHandling, NOT_STORED_MESSAGE, persistenceAllowed } from '../../clinic/persistence-gate.js';
 import { getUploadCsrfToken, isCsrfRejection } from '../csrf.js';
 import { shouldSliceUpload, uploadFileInSlices } from '../db/sliced-file-upload.js';
 import { computeUploadTimeout } from '../utils/upload-timeout.js';
@@ -18,7 +18,7 @@ import {
 } from '../utils/upload-join.js';
 import { UPLOAD_ACCEPT, isAcceptedUploadFile, isVideoFileName } from '../utils/upload-file-type.js';
 
-// CLINIC_MODE: no IndexedDB audio copy unless the server device policy allows it.
+// The device must be approved before accessing a local audio copy.
 const FailedUploads = gateFailedUploads(RawFailedUploads);
 const RecordingDB = gateRecordingDB(RawRecordingDB);
 
@@ -587,8 +587,17 @@ export function useUpload(state, utils) {
         fileItem.status = 'uploading';
         fileItem.progress = 5;
         const sliced = shouldSliceUpload(fileItem.file);
+        const assertRetryAllowed = () => {
+            if (fileItem._failedUploadId && !persistenceAllowed()) {
+                const error = new Error('PERSISTENCE_DENIED');
+                error.code = 'PERSISTENCE_DENIED';
+                error.resumable = true;
+                throw error;
+            }
+        };
 
         try {
+            assertRetryAllowed();
             const formData = new FormData();
             if (!sliced) formData.append('file', fileItem.file);
             // A recording made here was checked against the storage quota
@@ -715,6 +724,7 @@ export function useUpload(state, utils) {
             // recording never reaches the server (the IndexedDB retry path
             // would then re-fail with the same stale token).
             const sendUpload = (csrfToken) => new Promise((resolve, reject) => {
+                assertRetryAllowed();
                 const xhr = new XMLHttpRequest();
 
                 fileItem.serverProcessing = false;
@@ -818,6 +828,7 @@ export function useUpload(state, utils) {
                     },
                     onXhr: (xhr) => { fileItem._xhr = xhr; },
                     isCanceled: () => !!fileItem.uploadCanceled,
+                    assertCanSend: assertRetryAllowed,
                 });
             } else {
                 // Refresh the token right before sending, and retry exactly once
@@ -946,6 +957,10 @@ export function useUpload(state, utils) {
             }
 
         } catch (error) {
+            if (error.code === 'PERSISTENCE_DENIED') {
+                uploadQueue.value = uploadQueue.value.filter(item => item !== fileItem);
+                return;
+            }
             if (fileItem.uploadCanceled) {
                 // Stopped by cancelUpload: not a failure, nothing to retry.
                 return;
@@ -988,7 +1003,7 @@ export function useUpload(state, utils) {
                     await handOffExhaustedUpload(fileItem._failedUploadId, fileItem.file);
                 }
             } else if (fileItem.fromInProgressRecording && failedRecordingHandling() === 'notice') {
-                // CLINIC_MODE without a device-policy grant: the audio stays in
+                // Without a device-policy grant the audio stays in
                 // memory only. No IndexedDB copy and no download; say so plainly.
                 showToast?.(NOT_STORED_MESSAGE, 'fa-triangle-exclamation');
             } else if (fileItem.fromInProgressRecording) {
@@ -1192,6 +1207,7 @@ export function useUpload(state, utils) {
             const failed = await FailedUploads.getFailedUploads();
             let queued = 0;
             for (const rec of failed) {
+                if (!persistenceAllowed()) break;
                 if (!rec || !rec.fileData) continue;
                 if ((rec.retryCount || 0) >= MAX_AUTO_RETRIES) {
                     // Records that hit the cap before this hand-off existed (or

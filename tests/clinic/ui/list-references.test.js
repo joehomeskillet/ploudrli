@@ -52,6 +52,7 @@ describe('display-only list references', () => {
         c.toggleChecked(items[0]);
         expect(c.isChecked(items[1])).toBe(false);
         for (const row of items) {
+            c.select(row);
             expect(c.open(row)).toBe(true);
             expect(c.selectedId.value).toBeNull();
         }

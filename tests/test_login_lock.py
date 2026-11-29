@@ -15,7 +15,9 @@ from flask import g
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, db, bcrypt  # noqa: E402
+from src.clinic import identity  # noqa: E402
 from src.models import User, LoginFailure, SystemSetting  # noqa: E402
 from src.services import login_lock  # noqa: E402
 
@@ -36,6 +38,7 @@ def _ctx():
         yield made
         db.session.rollback()
         for u in made:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             u = db.session.get(User, u.id)
             if u:
                 db.session.delete(u)
@@ -59,6 +62,8 @@ def _user(made, password=PW, **extra):
              password=bcrypt.generate_password_hash(password).decode() if password else None,
              email_verified=True, **extra)
     db.session.add(u)
+    db.session.flush()
+    db.session.add(identity.ClinicAccountPolicy(user_id=u.id, status='active', login_policy='local_only'))
     db.session.commit()
     made.append(u)
     return u
@@ -74,7 +79,7 @@ def _login(user_or_email, password, addr=ADDR):
     _forget_current_user()
     email = user_or_email if isinstance(user_or_email, str) else user_or_email.email
     client = app.test_client()
-    resp = client.post('/login', data={'email': email, 'password': password},
+    resp = client.post('/login', headers=csrf_header(client), data={'email': email, 'password': password},
                        environ_base={'REMOTE_ADDR': addr})
     with client.session_transaction() as s:
         signed_in = s.get('_user_id') is not None
@@ -83,6 +88,10 @@ def _login(user_or_email, password, addr=ADDR):
 
 def _rows(user):
     return LoginFailure.query.filter_by(user_id=user.id).all()
+
+
+def _client_failure(user):
+    return LoginFailure.query.filter_by(user_id=user.id, address=ADDR).one()
 
 
 def _as(user):
@@ -99,7 +108,7 @@ def test_fifth_failure_locks_and_correct_password_is_refused(_ctx):
     for _ in range(5):
         resp, signed_in = _login(user, 'wrong')
         assert resp.status_code == 200 and not signed_in
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.locked_until and row.locked_until > datetime.utcnow()
     assert row.failed_count == 0
     resp, signed_in = _login(user, PW)
@@ -108,7 +117,7 @@ def test_fifth_failure_locks_and_correct_password_is_refused(_ctx):
     until = row.locked_until
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.locked_until == until and row.failed_count == 0
 
 
@@ -136,7 +145,7 @@ def test_success_before_maximum_clears_count(_ctx):
     user = _user(_ctx)
     for _ in range(4):
         _login(user, 'wrong')
-    assert _rows(user)[0].failed_count == 4
+    assert _client_failure(user).failed_count == 4
     _, signed_in = _login(user, PW)
     assert signed_in
     db.session.expire_all()
@@ -168,7 +177,7 @@ def test_failure_after_expired_lock_starts_from_one(_ctx):
     db.session.commit()
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.failed_count == 1
     assert not login_lock.is_locked(user.id, ADDR)
 
@@ -180,7 +189,7 @@ def test_stale_failures_are_forgotten(_ctx):
     db.session.commit()
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.failed_count == 1 and row.locked_until is None
 
 

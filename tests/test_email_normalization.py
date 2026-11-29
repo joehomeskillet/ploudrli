@@ -13,8 +13,10 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, db, bcrypt
 from src.models import User
+from src.clinic import identity
 
 app.config['WTF_CSRF_ENABLED'] = False
 
@@ -24,6 +26,8 @@ def _mk_user(stored_email, password='Passw0rd!'):
              password=bcrypt.generate_password_hash(password).decode(),
              email_verified=True)
     db.session.add(u)
+    db.session.flush()
+    db.session.add(identity.ClinicAccountPolicy(user_id=u.id, status='active', login_policy='local_only'))
     db.session.commit()
     return u
 
@@ -44,13 +48,14 @@ def test_find_by_email_is_case_insensitive():
             assert User.find_by_email('  mixed_case_stored@example.com  ').id == u.id
             assert User.find_by_email('nope@example.com') is None
         finally:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u); db.session.commit()
 
 
 # --- login route ---
 
 def _post_login(client, email, password='Passw0rd!'):
-    return client.post('/login', data={'email': email, 'password': password},
+    return client.post('/login', headers=csrf_header(client), data={'email': email, 'password': password},
                         follow_redirects=False)
 
 
@@ -64,6 +69,7 @@ def test_login_succeeds_with_trailing_space_from_autofill():
             with client.session_transaction() as s:
                 assert s.get('_user_id') == str(u.id)
         finally:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u); db.session.commit()
 
 
@@ -77,6 +83,7 @@ def test_login_succeeds_with_mixed_case_input():
             with client.session_transaction() as s:
                 assert s.get('_user_id') == str(u.id)
         finally:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u); db.session.commit()
 
 
@@ -93,6 +100,7 @@ def test_login_succeeds_for_preexisting_mixed_case_stored_user():
             with client.session_transaction() as s:
                 assert s.get('_user_id') == str(u.id)
         finally:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u); db.session.commit()
 
 

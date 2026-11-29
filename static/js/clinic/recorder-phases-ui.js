@@ -127,6 +127,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
         merged = null;
+        const continuing = recovered !== null;
+        const disclaimer = audio.showRecordingDisclaimerModal;
+        const text = audio.recordingDisclaimer;
+        if (continuing && disclaimer && text) {
+            const shown = disclaimer.value;
+            const notice = text.value;
+            disclaimer.value = false;
+            text.value = '';
+            const started = audio.startRecording();
+            text.value = notice;
+            if (shown) disclaimer.value = true;
+            return started;
+        }
         return audio.startRecording();
     }
 
@@ -247,8 +260,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
-                        binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
+                        binding ||= { dictationId: take.id, sequence: 0 };
+                        if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');

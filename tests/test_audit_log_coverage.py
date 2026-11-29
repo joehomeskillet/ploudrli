@@ -59,8 +59,6 @@ AUDITED = {
     'recordings.reprocess_summary': REPROCESSED,
     'recordings.regenerate_title': REPROCESSED,
     'recordings.translate_transcription': REPROCESSED,
-    'recordings.delete_recording': {'recording.deleted'},
-    'recordings.delete_recording_audio': {'recording.audio.deleted'},
     # API v1
     'api_v1.get_recording': VIEWED,
     'api_v1.get_transcript': READ,
@@ -91,18 +89,11 @@ NOT_AUDITED = {
     'recordings.add_tag_to_recording': 'tag assignment',
     'recordings.remove_tag_from_recording': 'tag assignment',
     'recordings.reorder_recording_tags': 'tag order',
-    'api_v1.add_tags_to_recording': 'tag assignment',
-    'api_v1.replace_recording_tags': 'tag assignment',
-    'api_v1.remove_tag_from_recording': 'tag assignment',
     'folders.assign_recording_folder': 'folder assignment',
     'folders.remove_recording_folder': 'folder assignment',
     'recordings.toggle_inbox': 'personal state of the viewer',
     'recordings.toggle_highlight': 'personal state of the viewer',
     'recordings.toggle_archive': 'personal state of the viewer',
-    'api_v1.list_external_refs': 'ids of an integration, no content',
-    'api_v1.add_external_ref': 'ids of an integration, no content',
-    'api_v1.replace_external_refs': 'ids of an integration, no content',
-    'api_v1.delete_external_ref': 'ids of an integration, no content',
     # Processing helpers that store no content of their own
     'recordings.get_summary_prompt': 'the prompt of the owner, not the recording',
     'recordings.save_summary_prompt_route': 'the prompt of the owner, not the recording',
@@ -111,7 +102,6 @@ NOT_AUDITED = {
     'speakers.get_speaker_suggestions': 'names of saved speakers for the dialog',
     # Later phase: questions to a model about a recording
     'recordings.auto_identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
-    'api_v1.identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
     'api_v1.chat_with_recording': 'phase 2: chat events',
 }
 
@@ -175,7 +165,6 @@ ADMIN_AUDITED = {
     'admin.admin_process_recordings_for_inquire': {'admin.inquire.processed'},
     'admin.migrate_existing_recordings_api': {'admin.inquire.processed'},
     'admin.admin_delete_user': {'admin.user.deleted', 'recording.deleted'},
-    'recordings.bulk_delete_recordings': {'recording.deleted'},
     'api_v1.batch_delete_recordings': {'recording.deleted'},
     'recordings.delete_job': {'recording.job.canceled'},
 }
@@ -270,7 +259,7 @@ def test_every_event_of_the_registry_is_recorded_somewhere():
     registry_end = service.index('EVENT_GROUPS = ')
     after_registry = service[registry_end:]
     missing = []
-    for name in audit.EVENTS:
+    for name in audit.EVENTS.keys() - audit.HISTORICAL_EVENTS.keys():
         if f"'{name}'" not in sources and f"'{name}'" not in after_registry:
             missing.append(name)
     assert not missing, f"events that nothing records: {missing}"
@@ -315,29 +304,33 @@ def _wav(tmp_path):
 
 
 def _tour(owner, reader, recording, token):
+    from tests.clinic.clinic_support import csrf_header
     """Reads and changes that carry the marker wherever a user can type."""
     client = client_for(owner)
     base = f'/api/v1/recordings/{recording.id}'
-    headers = bearer(token)
     client.get(f'/api/recordings/{recording.id}')
     client.get(f'/audio/{recording.id}').close()
     client.get(f'/audio/{recording.id}?download=true&name={MARK}').close()
     client.get(f'/recording/{recording.id}/download/transcript?format={MARK}')
     client.get(f'/recording/{recording.id}/download/summary?format={MARK}')
-    client.post('/save', json={'id': recording.id, 'title': f'{MARK} title', 'notes': f'{MARK} notes',
+    headers = csrf_header(client)
+    client.post('/save', headers=headers, json={'id': recording.id, 'title': f'{MARK} title', 'notes': f'{MARK} notes',
                                'summary': f'{MARK} summary', 'participants': f'{MARK} person'})
-    client.post(f'/recording/{recording.id}/update_transcription', json={'transcription': f'{MARK} text'})
-    client.post('/api/tokens', json={'name': f'{MARK} token'})
-    client.post('/admin/settings', json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
-    client.post('/admin/settings', json={'key': 'help_center_label', 'value': f'{MARK} label'})
-    client.post('/api/admin/groups', json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    client.post(f'/recording/{recording.id}/update_transcription', headers=headers, json={'transcription': f'{MARK} text'})
+    client.post('/admin/settings', headers=headers, json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
+    client.post('/admin/settings', headers=headers, json={'key': 'help_center_label', 'value': f'{MARK} label'})
+    client.post('/api/admin/groups', headers=headers, json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
     client.get(f'/admin/audit-log?user={MARK}')
-    anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=headers)
-    anonymous_client().patch(base, json={'title': f'{MARK} api title'}, headers=headers)
-    anonymous_client().put(f'{base}/notes', json={'notes': f'{MARK} api notes'}, headers=headers)
+    denied = anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=bearer(token))
+    assert denied.status_code == 401
+    client = client_for(owner)
+    client.get(f'{base}/transcript?format=text&q={MARK}')
+    headers = csrf_header(client)
+    client.patch(base, headers=headers, json={'title': f'{MARK} api title'})
+    client.put(f'{base}/notes', headers=headers, json={'notes': f'{MARK} api notes'})
     stranger = anonymous_client()
-    stranger.post('/login', data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!'})
-    stranger.post('/login', data={'email': owner.email, 'password': f'{MARK}-Passw0rd!'})
+    stranger.post('/login', headers=csrf_header(stranger), data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!'})
+    stranger.post('/login', headers=csrf_header(stranger), data={'email': owner.email, 'password': f'{MARK}-Passw0rd!'})
     client_for(reader).get(f'/recording/{recording.id}/download/notes?x={MARK}')
 
 
@@ -382,14 +375,17 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     recording.title = f'{MARK} title'
     db.session.commit()
     _tour(owner, reader, recording, token)
-    client_for(owner).delete(f'/recording/{recording.id}')
+    from tests.clinic.clinic_support import csrf_header
+    client = client_for(owner)
+    client.delete(f'/api/v1/recordings/{recording.id}', headers=csrf_header(client))
 
     rows = rows_after(start)
     names = {row.event for row in rows}
     assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded', 'recording.downloaded',
             'recording.edited', 'recording.content.read', 'recording.deleted',
-            'token.created', 'admin.setting.changed',
+            'admin.setting.changed',
             'group.created', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+    assert names.isdisjoint(audit.HISTORICAL_EVENTS)
     dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
     for secret in secrets:
         assert secret not in dump, f'{secret!r} in an audit row'

@@ -109,6 +109,9 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(start).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             start.click()
+            expect(page.get_by_test_id("mode-file")).to_have_count(0)
+            expect(page.get_by_test_id("rec-stop")).to_have_count(0)
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -134,6 +137,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
                 page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
+            assert receipt.value.json()["staff_service_names"] == ["Schreibdienst V860"]
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
 
 
@@ -145,6 +149,7 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")

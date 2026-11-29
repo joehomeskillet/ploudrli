@@ -950,6 +950,7 @@ export function createRecordingViewController(options) {
         const result = machine.restoreTake(take);
         if (result.ok) {
             recordingType = REPORT;
+            useSpeechRecognition = take.useSpeechRecognition ?? true;
             notify();
         }
         return result;

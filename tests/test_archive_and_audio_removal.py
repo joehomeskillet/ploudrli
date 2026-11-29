@@ -152,40 +152,29 @@ def _fake_storage():
     return storage
 
 
-def test_delete_audio_keeps_the_recording(ctx):
+def test_remove_recording_audio_keeps_the_recording(ctx):
+    from src.services.retention import remove_recording_audio
+
     user = _user()
     rec = _rec(user)
     storage = _fake_storage()
     with patch("src.services.retention.get_storage_service", return_value=storage):
-        r = _client(user).post(f'/recording/{rec.id}/delete_audio')
-    assert r.status_code == 200, r.get_data(as_text=True)
+        assert remove_recording_audio(rec) is True
     storage.delete.assert_called_once_with("local://recordings/x.mp3", missing_ok=True)
     db.session.expire_all()
     saved = db.session.get(Recording, rec.id)
     assert saved.audio_deleted_at is not None
     assert saved.summary == "A summary" and "hello" in saved.transcription
-    assert r.get_json()['recording']['audio_deleted_at']
-
-
-def test_delete_audio_refusals(ctx):
-    owner, other = _user(), _user()
-    done, busy = _rec(owner), _rec(owner, status="PROCESSING")
-    storage = _fake_storage()
-    with patch("src.services.retention.get_storage_service", return_value=storage):
-        assert _client(other).post(f'/recording/{done.id}/delete_audio').status_code == 404
-        assert _client(owner).post(f'/recording/{busy.id}/delete_audio').status_code == 409
-        assert _client(owner).post(f'/recording/{done.id}/delete_audio').status_code == 200
-        assert _client(owner).post(f'/recording/{done.id}/delete_audio').status_code == 409
-        with patch("src.api.recordings.USERS_CAN_DELETE", False):
-            assert _client(owner).post(f'/recording/{busy.id}/delete_audio').status_code == 403
-    storage.delete.assert_called_once()
+    assert _client(user).get(f'/api/recordings/{rec.id}').get_json()['audio_deleted_at']
 
 
 def test_audio_removed_filter(ctx):
+    from src.services.retention import remove_recording_audio
+
     user = _user()
     kept, removed = _rec(user), _rec(user)
     with patch("src.services.retention.get_storage_service", return_value=_fake_storage()):
-        _client(user).post(f'/recording/{removed.id}/delete_audio')
+        assert remove_recording_audio(removed) is True
     c = _client(user)
     assert _ids(c, audio_removed='true') & {kept.id, removed.id} == {removed.id}
     # Removing audio does not archive: the recording stays in the main list.
@@ -207,35 +196,28 @@ def test_retention_audio_only_path_uses_the_shared_helper(ctx):
 
 # -------------------------------------------------------------------- API v1
 
-def _token_client(user):
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
-    return app.test_client(), {"Authorization": f"Bearer {raw}"}
-
-
 def test_api_v1_archive_and_delete_audio(ctx):
     user = _user()
     rec = _rec(user)
-    c, h = _token_client(user)
-    r = c.patch(f'/api/v1/recordings/{rec.id}', json={'is_archived': True}, headers=h)
+    c = _client(user)
+    r = c.patch(f'/api/v1/recordings/{rec.id}', json={'is_archived': True})
     assert r.status_code == 200, r.get_data(as_text=True)
-    listed = c.get('/api/v1/recordings', query_string={'archived': 'true', 'per_page': 100}, headers=h).get_json()
+    listed = c.get('/api/v1/recordings', query_string={'archived': 'true', 'per_page': 100}).get_json()
     rows = listed.get('recordings', listed.get('data', []))
     assert any(row['id'] == rec.id and row['is_archived'] for row in rows)
-    unarchived = c.get('/api/v1/recordings', query_string={'archived': 'false', 'per_page': 100}, headers=h).get_json()
+    unarchived = c.get('/api/v1/recordings', query_string={'archived': 'false', 'per_page': 100}).get_json()
     assert all(row['id'] != rec.id for row in unarchived.get('recordings', unarchived.get('data', [])))
 
     with patch("src.services.retention.get_storage_service", return_value=_fake_storage()):
-        r = c.post(f'/api/v1/recordings/{rec.id}/delete-audio', headers=h)
+        r = c.post(f'/api/v1/recordings/{rec.id}/delete-audio')
     assert r.status_code == 200 and r.get_json()['audio_deleted_at']
 
 
 
-def test_delete_audio_removes_a_retained_video(ctx):
+def test_remove_recording_audio_removes_a_retained_video(ctx):
     """With video retention the stored media file IS the video; it goes too."""
+    from src.services.retention import remove_recording_audio
+
     user = _user()
     rec = _rec(user)
     rec.audio_path = "local://recordings/meeting.mp4"
@@ -243,45 +225,7 @@ def test_delete_audio_removes_a_retained_video(ctx):
     db.session.commit()
     storage = _fake_storage()
     with patch("src.services.retention.get_storage_service", return_value=storage):
-        r = _client(user).post(f'/recording/{rec.id}/delete_audio')
-    assert r.status_code == 200
+        assert remove_recording_audio(rec) is True
     storage.delete.assert_called_once_with("local://recordings/meeting.mp4", missing_ok=True)
     db.session.expire_all()
     assert db.session.get(Recording, rec.id).audio_deleted_at is not None
-
-
-# ------------------------------------------------- recordings without an owner
-
-def _ownerless():
-    """A recording left with user_id NULL, as an admin user delete left them (#572)."""
-    rec = _rec(_user())
-    rec.user_id = None
-    db.session.commit()
-    return rec
-
-
-def test_null_owner_delete_audio_hides_the_transcript(ctx):
-    """#581: the owner checks skipped a NULL owner, so anyone could read it."""
-    rec, stranger = _ownerless(), _user()
-    storage = _fake_storage()
-    with patch("src.services.retention.get_storage_service", return_value=storage), \
-            patch("src.api.recordings.USERS_CAN_DELETE", True):
-        r = _client(stranger).post(f'/recording/{rec.id}/delete_audio')
-    assert r.status_code == 404
-    assert r.get_json()["code"] == "recording_not_found"
-    assert "hello" not in r.get_data(as_text=True) and "A summary" not in r.get_data(as_text=True)
-    storage.delete.assert_not_called()
-    db.session.expire_all()
-    assert db.session.get(Recording, rec.id).audio_deleted_at is None
-
-
-def test_null_owner_delete_and_bulk_leave_the_row(ctx):
-    rec, stranger = _ownerless(), _user()
-    client = _client(stranger)
-    with patch("src.api.recordings.USERS_CAN_DELETE", True):
-        assert client.delete(f'/recording/{rec.id}').status_code == 404
-        r = client.delete('/api/recordings/bulk', json={"recording_ids": [rec.id]})
-    assert r.status_code == 200
-    assert rec.id not in r.get_json()["deleted_ids"]
-    db.session.expire_all()
-    assert db.session.get(Recording, rec.id) is not None

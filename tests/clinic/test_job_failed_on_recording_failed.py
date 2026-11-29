@@ -71,10 +71,7 @@ def _run_failing_transcription(queue, message, returns_message):
         return message if returns_message else None
 
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=runner), \
-         patch("src.services.storage.get_storage_service", return_value=_storage()), \
-         patch("os.path.exists", return_value=True), \
-         patch.object(queue, "_emit_started_webhook"), \
-         patch("src.services.webhook_dispatch.emit_webhook_event"):
+         patch("src.services.storage.get_storage_service", return_value=_storage()):
         queue._process_job(job)
     db.session.expire_all()
     return db.session.get(Recording, rid), db.session.get(ProcessingJob, jid)

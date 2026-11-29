@@ -24,9 +24,9 @@ from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, APIToken, Recording, Speaker
+from src.models import User, Recording, Speaker
 from src.utils.dates import to_utc_naive
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 
 def _get_or_create_test_user(suffix=""):
@@ -39,14 +39,6 @@ def _get_or_create_test_user(suffix=""):
         db.session.commit()
         created = True
     return user, created
-
-
-def _create_api_token(user):
-    plaintext = f"test-token-{secrets.token_urlsafe(16)}"
-    token = APIToken(user_id=user.id, token_hash=hash_token(plaintext), name="dtfix-token")
-    db.session.add(token)
-    db.session.commit()
-    return token, plaintext
 
 
 def _cleanup(*objects):
@@ -168,14 +160,13 @@ def test_to_utc_naive_converts_aware_to_utc_and_strips_tz():
 def test_patch_meeting_date_offset_converted_to_utc():
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = Recording(user_id=user.id, title="DT Patch", status="COMPLETED")
         db.session.add(rec)
         db.session.commit()
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.patch(f"/api/v1/recordings/{rec.id}",
-                                headers={"X-API-Token": token},
+                                headers=csrf_header(client),
                                 json={"meeting_date": "2026-07-02T18:00:00+02:00"})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.data}"
             db.session.refresh(rec)
@@ -183,7 +174,7 @@ def test_patch_meeting_date_offset_converted_to_utc():
             assert rec.meeting_date.tzinfo is None, "meeting_date stored zone-aware"
             assert rec.meeting_date == datetime(2026, 7, 2, 16, 0, 0)
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -192,20 +183,19 @@ def test_patch_meeting_date_naive_stored_as_utc_literal():
     """A naive UTC string (what the picker sends via toISOString) is stored as-is."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = Recording(user_id=user.id, title="DT Naive", status="COMPLETED")
         db.session.add(rec)
         db.session.commit()
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.patch(f"/api/v1/recordings/{rec.id}",
-                                headers={"X-API-Token": token},
+                                headers=csrf_header(client),
                                 json={"meeting_date": "2026-07-02T11:30:00"})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.data}"
             db.session.refresh(rec)
             assert rec.meeting_date == datetime(2026, 7, 2, 11, 30, 0)
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 

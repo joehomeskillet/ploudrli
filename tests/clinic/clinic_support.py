@@ -1,11 +1,34 @@
 """Helpers shared by the clinic tests."""
 
+import hashlib
 import json
 
+from flask import g, has_app_context
 from src.app import app
 from src.models import SystemSetting
 
 SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
+
+# Exercise desktop components at narrow widths without changing CSS media queries.
+# The separate recorder-only tests use the real device policy.
+ALLOW_NARROW_DESKTOP_COMPONENTS = """
+const originalMatchMedia = window.matchMedia.bind(window);
+window.matchMedia = query => originalMatchMedia(
+    query === '(max-width: 767px)' ? '(width: 0px)' : query
+);
+"""
+
+
+def hash_legacy_token(token):
+    """Hash a synthetic credential for a historical token row."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def csrf_header(client):
+    """Get a real CSRF token for this client's browser session."""
+    if has_app_context():
+        g.pop('csrf_token', None)
+    return {'X-CSRFToken': client.get('/api/csrf-token').json['csrf_token']}
 
 
 def browser_session(user_id):
@@ -18,6 +41,8 @@ def login(user_id):
     client = app.test_client()
     with client.session_transaction() as sess:
         sess.update(browser_session(user_id))
+    if has_app_context():
+        g.pop('_login_user', None)
     return client
 
 
