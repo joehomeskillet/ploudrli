@@ -790,6 +790,11 @@
     .v8-ui .asr-admin-layout .asr-wait input { max-width: none; }
     .v8-ui .asr-admin-layout .asr-save-actions .primary { width: 100%; }
 }
+@media (max-width: 530px) {
+    .v8-ui .asr-admin-layout [aria-labelledby="asr-config-title"] { gap: var(--sp-2); }
+    .v8-ui .asr-admin-layout .field-grid { row-gap: var(--sp-1); }
+    .v8-ui .asr-admin-layout .asr-save-actions { margin-top: var(--sp-1); }
+}
 
 .cadm .clinic-vocabulary-view .vocabulary-ui > .filterbar { margin-block: 0; }
 .cadm .clinic-vocabulary-view .vocabulary-ui .filterbar label { margin: 0; }
@@ -802,6 +807,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
     align-items: end;
+}
+.v8-ui .vocabulary-ui .voc-filters-can-add {
+    grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
 }
 .v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; }
 .v8-ui .vocabulary-ui .voc-filters :is(input, select) { width: 100%; max-width: none; }
@@ -859,8 +867,7 @@
 @media (max-width: 760px) {
     .v8-ui .voc-entry-table :is(th, td) { padding: var(--sp-1); }
     .v8-ui .voc-entry-table th { text-transform: none; letter-spacing: normal; }
-    .v8-ui .voc-entry-table th:last-child { width: 1%; }
-    .v8-ui .voc-entry-table .actions { flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+    .v8-ui .voc-entry-table .actions { flex-wrap: nowrap; gap: var(--sp-1); }
     .v8-ui .voc-entry-table .actions button.small { padding-inline: var(--sp-1); }
 }
 .v8-ui .voc-editor {
@@ -910,12 +917,17 @@
     .v8-ui .voc-proposal-table th:last-child { width: 36%; }
     .v8-ui .voc-proposal-table :is(.small, .tag) { max-width: 100%; white-space: normal; }
     .cadm .clinic-vocabulary-view > .tabs { flex-wrap: wrap; }
-    .cadm .clinic-vocabulary-view > .tabs > button { flex-shrink: 0; }
+    /* Narrow side padding keeps the four 48 px tabs on one row on phones so the word list stays in view;
+       wrapping remains the fallback for wider labels. */
+    .cadm .clinic-vocabulary-view > .tabs > button { flex: 1 0 auto; padding-inline: var(--sp-1); }
     .v8-ui .vocabulary-ui .voc-filters {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         row-gap: var(--sp-1);
     }
-    .v8-ui .vocabulary-ui .voc-filters .search { grid-column: auto; }
+    .v8-ui .vocabulary-ui .voc-filters > :is(.field, button) { grid-column: span 2; }
+    .v8-ui .vocabulary-ui .voc-filters > :is(.voc-list, .search) { grid-column: span 4; }
+    .v8-ui .vocabulary-ui .voc-filters:not(.voc-filters-can-add) .voc-list { grid-column: 1 / -1; }
+    .v8-ui .vocabulary-ui .voc-add-word { white-space: normal; }
     .v8-ui .vocabulary-ui .voc-filters #voc-pool { min-height: 48px; }
     .cadm .clinic-vocabulary-view .vocabulary-ui { gap: var(--sp-1); }
     .cadm .clinic-vocabulary-view .panel > .vocabulary-ui > .voc-filters { margin-block: 0; }

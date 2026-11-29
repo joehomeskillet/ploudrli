@@ -118,10 +118,15 @@ def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int
             page.route("**/api/config?recording_preflight=1", lambda route: route.fulfill(json={"routable": True}))
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
             start = page.get_by_role("button", name="Sitzung mehrere Personen", exact=True)
+            # Owner decision Q-RD: the recorder opens on a separate four-template picker.
+            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
+                "group", name="Was möchten Sie aufnehmen?", exact=True,
+            )
             expect(new).to_be_visible()
             new.click()
             expect(start).to_be_visible()
             expect(start).to_be_enabled()
+            expect(templates.get_by_role("button")).to_have_count(4)
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
@@ -196,6 +201,36 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             page.locator("[data-testid=archive-back]").click()
             page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
             assert _hash(page) == "#/aufnahmen"
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
+def test_recordings_reachable_while_live_drafts_load(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, dictation = live_server
+    with sync_playwright() as p:
+        browser = _launch(p)
+        try:
+            # Phones only record (MB-01); the FX-a165ab regression runs on the desktop shell.
+            page = _login(browser, base, 1280, 720)
+            _stub(page, dictation)
+            page.goto(base + "/#/aufnahmen")
+            _mounted(page)
+            held = []
+            drafts_url = "**/api/clinic/v1/live/drafts"
+            page.route(drafts_url, lambda route: held.append(route))
+            with page.expect_request(drafts_url):
+                _open_entry(page, "menu-live")
+            try:
+                expect(page.get_by_text("Entwürfe werden geladen …", exact=True)).to_be_visible()
+                page.locator("[data-testid=nav-recordings]").click()
+                expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
+                assert _hash(page) == "#/aufnahmen"
+            finally:
+                for route in held:
+                    route.fulfill(json={"drafts": []})
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

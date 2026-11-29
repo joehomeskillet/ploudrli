@@ -50,6 +50,10 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
+        # SQLite reuses ids: another file may have left a tombstone for the same pair.
+        older = [t.id for t in RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid)]
+        ours = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).filter(
+            RecordingTombstone.id.notin_(older))
         try:
             recording = db.session.get(Recording, rid)
             previous = recording.updated_at
@@ -60,13 +64,13 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
             delete_recording_completely(recording, reason="retention")
             assert db.session.get(Recording, rid) is None
-            tombstone = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).one()
+            tombstone = ours.one()
             assert tombstone.reason == "retention"
             assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         finally:
             WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
             Webhook.query.filter_by(id=hook_id).delete()
-            RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).delete()
+            ours.delete(synchronize_session=False)
             db.session.commit()
 
 

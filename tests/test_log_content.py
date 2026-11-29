@@ -248,7 +248,7 @@ def test_loggable_params_keeps_everything_but_user_text():
 # The error body of a transcription service or an LLM provider can quote what
 # was sent to it. At INFO and above the log has the class, the status and the
 # length; the text is at DEBUG. The text stored on the job and the recording,
-# and sent by email, has the provider's short message without
+# has the provider's short message without
 # what it repeats of the request.
 
 ECHO_PROMPT = "Minutes of the heliotrope-prompt committee."
@@ -355,15 +355,14 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
     assert f"Error generating summary for recording {world.rec}: BadRequestError status=400" in default_log
 
 
-def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
-    """Check the stored error, recording and email."""
+def test_failed_job_stores_the_short_provider_message(world, log):
+    """Check processing_job.error_message and the recording."""
     from src.services.job_queue import job_queue
     from src.services.transcription.exceptions import ProviderError
     job_queue.init_app(app)
     error = ProviderError(
         f"ASR request failed with status 400: {json.dumps(ASR_BODY)}", provider="asr_endpoint", status_code=400)
     error.permanent = True
-    sent = {}
     with app.app_context():
         rec = db.session.get(Recording, world.rec)
         rec.original_filename = ECHO_FILENAME
@@ -375,18 +374,12 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         db.session.commit()
         job_id = job.id
 
-        def email(owner, recording, error_text):
-            sent["email"] = error_text
-            return True
-
-        with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.email.send_transcription_failed_email", side_effect=email):
+        with patch.object(job_queue, "_run_audio_job", side_effect=error):
             job_queue._process_job(job)
         db.session.expire_all()
         job = db.session.get(ProcessingJob, job_id)
         rec = db.session.get(Recording, world.rec)
-        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
-                 "email": sent["email"]}
+        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription}
         assert job.status == "failed" and rec.status == "FAILED"
     for name, text in texts.items():
         assert "status 400" in text and PROVIDER_MESSAGE in text, name
@@ -427,7 +420,7 @@ def test_user_error_text_keeps_the_message_and_removes_echoes():
 #
 # At INFO and above: user, group, tag, speaker and recording ids, and the
 # extension of a file. Usernames, group names, speaker names, the original
-# filename and the email recipient are logged at DEBUG.
+# filename are logged at DEBUG.
 
 GROUP_NAME = "Gyrfalcon-group-marker"
 GROUP_NEW_NAME = "Gyrfalcon-renamed-marker"
@@ -514,21 +507,6 @@ def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
             db.session.commit()
     _assert_only_at_debug(log, "Pipistrelle-speaker-marker", "Noctule-speaker-marker")
     assert f"Renamed speaker {speaker_id} of user {world.user}:" in _default_log(log)
-
-
-def test_email_recipient_is_not_logged_at_info(log):
-    import src.services.email as email
-    address = "condor-recipient-marker@example.org"
-    config = {"from_name": "Speakr", "from_address": "speakr@example.org", "smtp_host": "smtp.test",
-              "smtp_port": 587, "smtp_use_ssl": False, "smtp_use_tls": False, "smtp_username": "u",
-              "smtp_password": "p"}
-    with app.app_context(), patch.object(email, "get_email_config", return_value=config), \
-         patch.object(email, "is_smtp_configured", return_value=True), \
-         patch.object(email, "_load_logo_bytes", return_value=None), \
-         patch.object(email.smtplib, "SMTP", MagicMock()):
-        assert email._send_email(address, "Subject", "<p>body</p>", "body") is True
-    _assert_only_at_debug(log, "condor-recipient-marker")
-    assert "Email sent successfully" in _default_log(log)
 
 
 def test_conversion_and_probe_log_the_extension_and_no_filename_at_info(log, tmp_path):

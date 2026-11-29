@@ -164,8 +164,7 @@ def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
             before = WebhookDelivery.query.count()
             job = job_queue._claim_next_job(SUMMARY_JOBS, "summary")
             assert job is not None and job.id == jid
-            with _llm(_completion(None, "length", 3000, 2990)), \
-                    patch.object(job_queue, "_emit_failure_email"):
+            with _llm(_completion(None, "length", 3000, 2990)):
                 job_queue._process_job(job)
             return WebhookDelivery.query.count() - before
 

@@ -27,8 +27,7 @@ with app.app_context():
 '''
 
 
-@pytest.fixture(scope="module")
-def app_base(tmp_path_factory):
+def _serve_p04_app(tmp_path):
     # P-030 requires explicit grants for each action, including on the author's own draft.
     seed = support.SERVER.replace(
         "server = make_server",
@@ -36,7 +35,12 @@ def app_base(tmp_path_factory):
         "server = make_server",
         1,
     )
-    with support.serve_app(tmp_path_factory.mktemp("p04"), seed) as base:
+    return support.serve_app(tmp_path, seed)
+
+
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    with _serve_p04_app(tmp_path_factory.mktemp("p04")) as base:
         yield base
 
 
@@ -54,12 +58,45 @@ def browser():
             instance.close()
 
 
-def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
-    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
+@pytest.fixture
+def recorder_retry_base(tmp_path):
+    # Chromium's synthetic takes can be identical and resolve to a previously submitted draft.
+    with _serve_p04_app(tmp_path) as base:
+        yield base
+
+
+@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_base, size, theme):
+    app_base = recorder_retry_base
+    width, height = support.VIEWPORTS[size]
+    context = browser.new_context(
+        storage_state=support.login(browser, app_base, support.ROLES["author"]),
+        viewport={"width": width, "height": height},
+        **support.theme_context_options(theme),
+    )
+    context.add_init_script(support.theme_init_script(theme))
     try:
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
+        def capture(state):
+            if out := os.environ.get("P04_ARTIFACTS"):
+                page.wait_for_function(
+                    "dark => document.documentElement.classList.contains('dark') === dark",
+                    arg=theme == "dark",
+                )
+                if state == "review":
+                    page.wait_for_function("""() => {
+                        const audio = document.querySelector('[data-testid="clinic-recording-view"] audio');
+                        return audio?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                            && Number.isFinite(audio.duration) && !audio.seeking && audio.currentTime === 0;
+                    }""")
+                    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                stem = Path(out) / f"pb03-p04-{state}-{size}-{theme}"
+                page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
+                support.save_rendered_dom(page, stem.with_suffix(".html"))
+
         expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
@@ -72,6 +109,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
             "Nur für Sie sichtbar. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
+        capture("empty")
         posts = []
         page.on("request", lambda req: posts.append(req.url)
                 if req.method == "POST" and req.url.startswith(app_base + "/upload") else None)
@@ -83,12 +121,19 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
             }, { flush: 'sync', immediate: true });
         }""")
         view.get_by_test_id("rec-start").click()
+        view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
+        expect(view.get_by_test_id("local-visibility")).to_have_text(
+            "Noch nicht gesendet. Die Aufnahme ist nur in diesem Browser auf diesem Gerät.")
+        assert not posts
+        capture("review")
         page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
         view.get_by_test_id("rec-save-draft").click()
         expect(view.get_by_test_id("status")).to_contain_text("Senden fehlgeschlagen")
         expect(view.get_by_test_id("rec-send")).to_have_text("Erneut sichern")
+        expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
         assert page.url.endswith("/#/neu")
 
         with page.expect_response(app_base + "/upload") as upload:
@@ -98,11 +143,18 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
         assert re.fullmatch(r"Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", receipt["title"]), receipt
         expect(view.get_by_test_id("created-id")).to_have_text(receipt["dictation_id"])
         expect(view.get_by_test_id("submit-draft")).to_be_disabled()
+        expect(view.get_by_test_id("receipt-saved")).to_have_text("Aufnahme gespeichert")
+        expect(view.get_by_test_id("receipt-title")).to_have_text(receipt["title"])
+        expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
+        expect(view.get_by_test_id("draft-metadata")).to_be_visible()
+        capture("saved")
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
         expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
+        expect(view.get_by_test_id("receipt-arrived")).to_have_text("Beim Schreibdienst V860 angekommen")
         expect(view.get_by_role("button", name="Diktat öffnen")).to_be_visible()
+        capture("submitted")
         support.capture_recorder_only(page, "desktop-recorder-sent-1280x720-light")
         assert page.url.endswith("/#/neu")
         assert page.evaluate("window.stockUploadUsed") is False
@@ -122,8 +174,10 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         page.goto(app_base + "/#/neu")
         view = page.get_by_test_id("clinic-recording-view")
         view.get_by_test_id("rec-start-notiz").click()
+        view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
         save = view.get_by_test_id("rec-send")
         expect(save).to_have_text("Speichern")
         with page.expect_response(app_base + "/upload") as upload:
@@ -146,6 +200,167 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
+        expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Nur für Sie")
+        expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
+    finally:
+        context.close()
+
+
+@pytest.fixture(scope="module")
+def recorder_author(browser, app_base):
+    return support.login(browser, app_base, support.ROLES["author"])
+
+
+@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, theme):
+    width, height = support.VIEWPORTS[size]
+    context = browser.new_context(
+        viewport={"width": width, "height": height},
+        storage_state=recorder_author,
+        **support.theme_context_options(theme),
+    )
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        context.add_init_script("""(() => {
+            const devices = navigator.mediaDevices;
+            if (!devices) return;
+            const open = devices.getUserMedia.bind(devices);
+            const enumerate = devices.enumerateDevices.bind(devices);
+            window.microphoneRequests = 0;
+            devices.getUserMedia = constraints => {
+                window.microphoneRequests++;
+                if (window.microphoneError) throw new DOMException('Synthetic microphone error', window.microphoneError);
+                return open(constraints);
+            };
+            devices.enumerateDevices = async () => [
+                ...await enumerate(),
+                {kind: 'audioinput', deviceId: 'synthetic-desk', label: 'Synthetisches Tischmikrofon '.repeat(5)},
+            ];
+        })();""")
+        page = context.new_page()
+        errors = []
+        posts = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: posts.append(request.url)
+                if request.method == "POST" and re.search(r"/(?:upload|send)(?:$|\?)", request.url) else None)
+        support.navigation.show_recording(page, app_base)
+        view = page.get_by_test_id("clinic-recording-view")
+        status = view.get_by_test_id("status")
+        start = view.get_by_test_id("rec-begin")
+        meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
+        bars = view.get_by_test_id("recorder-meter-bars")
+        devices = view.locator(".recorder-devices")
+        settings = view.locator(".recorder-settings")
+        out = os.environ.get("RD01_ARTIFACTS")
+
+        def capture(state):
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow["document"] or overflow["body"]), overflow
+            for target in view.locator("button:visible, summary:visible, a:visible").all():
+                box = target.bounding_box()
+                assert box and box["width"] >= 48 and box["height"] >= 48, target.inner_text()
+            if not out:
+                return
+            stem = Path(out) / f"rd01-{state}-{size}-{theme}"
+            stem.parent.mkdir(parents=True, exist_ok=True)
+            view.evaluate("""el => {
+                for (let node = el; node; node = node.parentElement) node.scrollTop = 0;
+                window.scrollTo(0, 0);
+            }""")
+            page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
+            html = page.evaluate("""staticPath => {
+                const copy = document.documentElement.cloneNode(true);
+                copy.querySelectorAll('script, [name="csrf-token"], [name="csrf_token"]').forEach(node => node.remove());
+                for (const attr of ['href', 'src']) {
+                    copy.querySelectorAll('[' + attr + '^="/static/"]').forEach(node =>
+                        node.setAttribute(attr, staticPath + node.getAttribute(attr).slice(7)));
+                }
+                return '<!doctype html>\\n' + copy.outerHTML;
+            }""", os.path.relpath(support.ROOT / "static", stem.parent))
+            stem.with_suffix(".html").write_text(html, encoding="utf-8")
+
+        expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b" if theme == "dark" else r"^(?!.*\bdark\b)"))
+        capture("vorlagen")
+        tile = view.get_by_test_id("rec-start")
+        tile.focus()
+        page.keyboard.press("Enter")
+        expect(view.get_by_role("heading", name="Bereit zur Aufnahme")).to_be_visible()
+        expect(start).to_be_focused()
+        assert start.evaluate("(el) => getComputedStyle(el).outlineStyle") == "solid"
+        assert page.evaluate("window.microphoneRequests") == 0
+        expect(status).to_have_text("Mikrofon wird beim Start geprüft.")
+        expect(settings).not_to_have_attribute("open", "")
+        expect(meter).to_have_attribute("aria-valuenow", "0")
+        expect(bars.locator(".is-lit")).to_have_count(0)
+        expect(view.get_by_test_id("record-level-caption")).to_be_visible()
+        capture("bereit")
+
+        if size == "390x844":
+            page.set_viewport_size({"width": 320, "height": 640})
+            assert not support.horizontal_overflow(page)["document"]
+            expect(start).to_be_in_viewport()
+            page.set_viewport_size({"width": width, "height": height})
+
+        summary = devices.locator("summary")
+        summary.focus()
+        page.keyboard.press("Space")
+        desk = devices.get_by_role("button", name=re.compile("Synthetisches Tischmikrofon"))
+        expect(desk).to_be_visible()
+        capture("geraetewahl")
+        desk.focus()
+        page.keyboard.press("Enter")
+        expect(summary).to_be_focused()
+        expect(summary).to_contain_text("Synthetisches Tischmikrofon")
+        page.keyboard.press("Space")
+        devices.get_by_role("button", name="Standardmikrofon", exact=True).click()
+        expect(summary).to_have_text("Standardmikrofon")
+        assert page.evaluate("window.microphoneRequests") == 0
+
+        for error in ("NotAllowedError", "NotFoundError"):
+            page.evaluate("error => { window.microphoneError = error; }", error)
+            start.click()
+            expect(view.get_by_role("heading", name="Mikrofon nicht verfügbar")).to_be_visible()
+            expect(start).to_have_text("Mikrofon prüfen und starten")
+            expect(view.get_by_test_id("elapsed")).to_have_count(0)
+            expect(view.get_by_test_id("mode-file")).to_be_visible()
+            if error == "NotAllowedError":
+                expect(view.get_by_text("Erlauben Sie den Mikrofonzugriff", exact=False)).to_be_visible()
+                capture("mikrofon")
+            else:
+                expect(view.get_by_text("Schliessen Sie es erneut an", exact=False)).to_be_visible()
+
+        page.evaluate("window.microphoneError = null")
+        start.click()
+        expect(view.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
+        expect(status).to_have_text("Mikrofon zeichnet auf")
+        expect(view.get_by_test_id("rec-stop")).to_be_focused()
+        expect(meter).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
+        expect(bars.locator(".is-lit").first).to_be_visible()
+        elapsed = view.get_by_test_id("elapsed")
+        expect(elapsed).not_to_have_text("00:00")
+        expect(elapsed).to_have_attribute("aria-live", "off")
+        capture("aufnahme")
+
+        pause = view.get_by_test_id("rec-pause")
+        pause.focus()
+        page.keyboard.press("Enter")
+        expect(view.get_by_role("heading", name="Aufnahme pausiert")).to_be_visible()
+        expect(meter).to_have_attribute("aria-valuenow", "0")
+        frozen = elapsed.inner_text()
+        resume = view.get_by_test_id("rec-resume")
+        expect(resume).to_be_focused()
+        page.locator(".toast__body").filter(has_text="Aufnahme pausiert").wait_for(state="hidden")
+        expect(elapsed).to_have_text(frozen)
+        capture("pause")
+        page.keyboard.press("Space")
+        expect(pause).to_be_focused()
+        expect(elapsed).not_to_have_text(frozen)
+        view.get_by_test_id("rec-stop").click()
+        expect(view.get_by_test_id("rec-send")).to_be_visible()
+        assert posts == []
+        assert errors == []
     finally:
         context.close()
 
@@ -190,6 +405,7 @@ def _check_offline_take(context, base, managed):
     page.evaluate("location.hash = '#/neu'")
     view = page.get_by_test_id('clinic-recording-view')
     view.get_by_test_id('rec-start').click()
+    view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     view.get_by_test_id('rec-stop').click()
     context.set_offline(True)
@@ -515,10 +731,12 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             assert not (overflow['document'] or overflow['body']), overflow
 
         capture('empty')
+        view.get_by_test_id('rec-start').click()
+        view.get_by_text('Aufnahmeeinstellungen', exact=True).click()
         recognition = view.get_by_role('switch', name='Spracherkennung')
         recognition.click()
         expect(recognition).to_have_attribute('aria-checked', 'false')
-        view.get_by_test_id('rec-start').click()
+        view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
         uploads = []
@@ -584,5 +802,103 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         else:
             page.get_by_test_id('nav-recordings').click()
             expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+    finally:
+        context.close()
+
+
+# PB-02: the clinic upload runs through XMLHttpRequest. This fake holds the /upload request back so the
+# test can feed upload events, then lets the real request go to the server.
+_HOLD_UPLOADS = '''() => {
+    const Real = window.XMLHttpRequest;
+    window.__heldUploads = [];
+    window.XMLHttpRequest = class extends Real {
+        open(method, url, ...rest) { this.__url = url; return super.open(method, url, ...rest); }
+        send(body) {
+            if (this.__url !== '/upload') return super.send(body);
+            window.__heldUploads.push({ xhr: this, release: () => Real.prototype.send.call(this, body) });
+        }
+    };
+}'''
+_UPLOAD_EVENT = '''([type, loaded]) => {
+    const { xhr } = window.__heldUploads.at(-1);
+    xhr.upload['on' + type]({ type, loaded, total: 100, lengthComputable: true });
+}'''
+_SLOW = 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.'
+
+
+@pytest.mark.parametrize('theme', support.THEMES)
+@pytest.mark.parametrize('size', support.VIEWPORTS)
+def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base, size, theme):
+    width, height = support.VIEWPORTS[size]
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
+                                  viewport={'width': width, 'height': height}, **support.theme_context_options(theme))
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        page.goto(app_base + '/#/neu')
+        view = page.get_by_test_id('clinic-recording-view')
+        expect(view.get_by_test_id('rec-start')).to_be_enabled()
+        support.OUT_DIR.mkdir(parents=True, exist_ok=True)
+        static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
+
+        def capture(state):
+            stem = support.OUT_DIR / f'pb-02-{state}-{size}-{theme}'
+            page.screenshot(path=stem.with_suffix('.png'), animations='disabled')
+            html = page.evaluate("""staticPath => {
+                const copy = document.documentElement.cloneNode(true);
+                copy.querySelectorAll('script, [name="csrf-token"], [name="csrf_token"]')
+                    .forEach(node => node.remove());
+                copy.querySelectorAll('[href^="/static/"], [src^="/static/"]').forEach(node => {
+                    for (const name of ['href', 'src']) {
+                        const value = node.getAttribute(name);
+                        if (value?.startsWith('/static/')) node.setAttribute(name, staticPath + value.slice(7));
+                    }
+                });
+                copy.querySelectorAll('[src^="blob:"]').forEach(node => node.removeAttribute('src'));
+                return '<!doctype html>\\n' + copy.outerHTML;
+            }""", static_path)
+            stem.with_suffix('.html').write_text(html, encoding='utf-8')
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow['document'] or overflow['body']), overflow
+
+        view.get_by_test_id('rec-start').click()
+        view.get_by_test_id('rec-begin').click()
+        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
+        view.get_by_test_id('rec-stop').click()
+        page.evaluate(_HOLD_UPLOADS)
+        page.clock.install()
+        # Freeze the page clock so only run_for() moves the 10 s watch.
+        page.clock.pause_at(page.evaluate('Date.now()') + 1_000)
+        status = view.get_by_test_id('status')
+        spinners = page.locator('.fa-spin, .fa-spinner, .fa-circle-notch, .animate-spin, [class*="spinner"]')
+        view.get_by_test_id('rec-send').click()
+        page.wait_for_function('window.__heldUploads.length === 1')
+
+        page.evaluate(_UPLOAD_EVENT, ['loadstart', 0])
+        page.evaluate(_UPLOAD_EVENT, ['progress', 60])
+        expect(status).to_have_text('Wird gesendet … 60 %')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('progress')
+
+        page.clock.run_for(9_999)
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        page.clock.run_for(1)
+        expect(view.get_by_test_id('upload-slow')).to_have_text(_SLOW)
+        expect(status).to_have_text('Wird gesendet … 60 %' + _SLOW)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('slow')
+
+        page.evaluate(_UPLOAD_EVENT, ['progress', 80])
+        expect(status).to_have_text('Wird gesendet … 80 %')
+        page.evaluate(_UPLOAD_EVENT, ['load', 100])
+        expect(status).to_have_text('Empfang wird bestätigt …')
+        page.clock.resume()
+        with page.expect_response(app_base + '/upload') as upload:
+            page.evaluate('window.__heldUploads[0].release()')
+        assert upload.value.status == 202, upload.value.text()
+        expect(status).to_have_text('Eingereicht.')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        assert page.evaluate('window.__heldUploads.length') == 1
     finally:
         context.close()

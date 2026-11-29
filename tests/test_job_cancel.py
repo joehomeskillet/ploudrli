@@ -40,7 +40,10 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_email', '_emit_completion_email')
+# Outbound notices (email, webhook) are retired: the queue has none of
+# these senders left, so a cancel cannot send one.
+RETIRED_NOTICES = ('_emit_failure_email', '_emit_completion_email', '_emit_failure_webhook',
+                   '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -72,17 +75,13 @@ def _queue_app():
 
 @pytest.fixture
 def notices():
-    """Every notice the queue can send, as mocks."""
-    patches = [patch.object(job_queue, name) for name in NOTICES]
-    mocks = {name: p.start() for name, p in zip(NOTICES, patches)}
-    yield mocks
-    for p in patches:
-        p.stop()
+    """The queue sends no outbound notice; nothing is left to mock."""
+    yield {}
 
 
 def _assert_no_notice(notices):
-    for name in NOTICES:
-        assert not notices[name].called, name
+    for name in RETIRED_NOTICES:
+        assert not hasattr(job_queue, name), name
 
 
 def _user(admin=False):
