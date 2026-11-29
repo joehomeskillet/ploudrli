@@ -39,7 +39,7 @@ V8_PAGES = {
 
 
 def _v8_names(page) -> list[str]:
-    return [b.inner_text().strip() for b in page.locator("[data-testid^=clinic-v8-panel-]").all()]
+    return [label.strip() for label in page.locator("[data-testid^=clinic-v8-panel-]").all_text_contents()]
 
 
 @pytest.mark.parametrize("live_server", ["statistics_grant"], indirect=True, scope="module")
