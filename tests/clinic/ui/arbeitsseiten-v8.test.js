@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-archive.js';
+import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
@@ -52,6 +54,18 @@ describe('V8 work pages: prototype structure', () => {
             expect(template).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         });
     }
+
+    it('uses Ploudrli in clinic breadcrumbs and settings hints', () => {
+        for (const template of [templates.archive, templates.live, templates.review]) {
+            expect(template).toContain('<span>Ploudrli</span>');
+            expect(template).not.toContain('Speakr');
+        }
+        expect(SETTINGS_TEMPLATE).toContain('<a href="#/aufnahmen">Ploudrli</a>');
+        expect(SETTINGS_TEMPLATE).not.toContain('Speakr');
+        const settingsSource = fs.readFileSync(new URL('../../../static/js/clinic/compose-settings.js', import.meta.url), 'utf8');
+        expect(settingsSource).toContain('Hinweise Sie in Ploudrli erhalten');
+        expect(settingsSource).not.toMatch(/>\s*Speakr\s*<|in Speakr /);
+    });
 
     it('the review page keeps the acceptance state and the confirmation dialog', () => {
         const t = templates.review;
