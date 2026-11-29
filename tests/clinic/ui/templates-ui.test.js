@@ -245,6 +245,28 @@ describe('templates ui', () => {
         expect(view.contentUrl(template.id)).toBe('/api/clinic/v1/templates/pool-template/content' + query);
     });
 
+    it('does not restore case templates from a superseded detail response', async () => {
+        const query = '?dictation_id=case';
+        let finishDetail;
+        let startDetail;
+        const detailStarted = new Promise((resolve) => { startDetail = resolve; });
+        const client = fakeClient({ request: vi.fn()
+            .mockResolvedValueOnce(ok({ items: [ITEMS[0]] }))
+            .mockImplementationOnce(() => new Promise((resolve) => {
+                finishDetail = resolve;
+                startDetail();
+            }))
+            .mockResolvedValueOnce({ outcome: 'permission', status: 403 }) });
+        const manager = createTemplatesManager({ client, listQuery: query });
+        const refresh = manager.refresh();
+        await detailStarted;
+        expect(client.request).toHaveBeenLastCalledWith('/templates/t1' + query);
+        expect(await manager.load()).toMatchObject({ ok: false, code: 'permission' });
+        finishDetail(ok(ITEMS[0]));
+        expect(await refresh).toMatchObject({ ok: false, code: 'cancelled' });
+        expect(manager.state.items).toEqual([]);
+    });
+
     it('matches the server system scope when saving another version', async () => {
         const { client, manager } = await loaded();
         manager.state.items[2].scopeId = '__system__';
