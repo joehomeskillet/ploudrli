@@ -44,14 +44,14 @@ describe('clinic recorder-only mode', () => {
     });
 
     it('shows only the current author’s open recordings and allows sending reports only', async () => {
-        const row = (dictation_id, userId, workflow_status = 'neu_angelegt') => ({
-            dictation_id, dictated_by: { id: userId }, workflow_status,
+        const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type) => ({
+            dictation_id, dictated_by: { id: userId }, workflow_status, recording_type,
         });
         const response = (items, next_cursor) => ({ outcome: 'ok', data: { items, next_cursor } });
         const request = vi.fn()
-            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13), row('sent', 12, 'zu_schreiben'), row('private', 12)], 'page2'))
+            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13, 'neu_angelegt', 'notiz'),
+                row('sent', 12, 'zu_schreiben'), row('private', 12, 'neu_angelegt', 'notiz')], 'page2'))
             .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'bericht', allowed_actions: ['send'] } })
-            .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'notiz', allowed_actions: [] } })
             .mockResolvedValueOnce(response([row('ours', 12), row('next', 12)], null))
             .mockResolvedValueOnce({ outcome: 'permission' });
         const drafts = await loadOpenRecordings({ request }, '12', () => true);
@@ -60,6 +60,6 @@ describe('clinic recorder-only mode', () => {
             { id: 'private', canSend: false, recordingType: 'notiz' },
             { id: 'next', canSend: false, recordingType: 'bericht' },
         ]);
-        expect(request).toHaveBeenNthCalledWith(4, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
+        expect(request).toHaveBeenNthCalledWith(3, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
     });
 });

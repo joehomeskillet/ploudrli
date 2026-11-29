@@ -410,12 +410,12 @@ describe('compose-correction contract', () => {
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
             'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
-            'key-bindings-ui', 'vocabulary-ui',
+            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
-        expect(imports).toHaveLength(20);
+        expect(imports).toHaveLength(21);
         expect(imports.sort()).toEqual(expected);
     });
 
