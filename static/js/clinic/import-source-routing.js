@@ -34,7 +34,7 @@ export const ImportSourceRouting = {
         const access = ref(false), sources = ref([]), authors = ref([]), pools = ref([]);
         const creating = ref(false), choice = ref(null), confirmDeleteId = ref(null);
         const form = ref({}), formElement = ref(null), addButton = ref(null);
-        const notice = ref(''), error = ref(''), errorElement = ref(null), busy = ref(false);
+        const notice = ref(''), error = ref(''), errorElement = ref(null), busy = ref(false), allowDelete = ref(false);
         let retry = null, trigger = null;
 
         function showError(message) {
@@ -79,6 +79,7 @@ export const ImportSourceRouting = {
         function startForm(item, button) {
             creating.value = !item;
             choice.value = item;
+            allowDelete.value = item?.allow_source_delete === true;
             notice.value = '';
             error.value = '';
             retry = null;
@@ -207,6 +208,9 @@ export const ImportSourceRouting = {
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
                 }
+                if (item.can_set_source_delete && allowDelete.value !== (item.allow_source_delete === true)) {
+                    body.allow_source_delete = allowDelete.value;
+                }
                 if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
                     return;
@@ -226,8 +230,9 @@ export const ImportSourceRouting = {
                     sources.value = isCreate ? [...sources.value, saved.data]
                         : sources.value.map((source) => source.id === item.id ? saved.data : source);
                     await load();
-                    notice.value = isCreate ? 'Ordner angelegt.'
-                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.';
+                    notice.value = (isCreate ? 'Ordner angelegt.'
+                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
+                        + ('allow_source_delete' in body ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
                     if (isCreate) {
                         showError('Ein Ordner mit diesem Namen existiert bereits.');
@@ -265,7 +270,7 @@ export const ImportSourceRouting = {
         onMounted(load);
         return {
             access, sources, authors, pools, creating, choice, confirmDeleteId, form,
-            notice, error, errorElement, busy, formElement, addButton, controlStyle: CONTROL_STYLE, fieldStyle: FIELD_STYLE,
+            notice, error, errorElement, busy, allowDelete, formElement, addButton, controlStyle: CONTROL_STYLE, fieldStyle: FIELD_STYLE,
             priorityOptions: PRIORITY_OPTIONS, languageOptions: LANGUAGE_OPTIONS,
             startCreate, edit, cancelForm, onAuthorChange, askRemove, cancelRemove, confirmRemove,
             save, authorName, poolName, priorityLabel, languageLabel,
@@ -275,7 +280,7 @@ export const ImportSourceRouting = {
     <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
       <div class="panel-header flex-wrap">
         <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary"
+        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
                 :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
           Ordner hinzufügen
         </button>
@@ -347,6 +352,13 @@ export const ImportSourceRouting = {
               <small id="isr-profile-hint">Leer lassen für die Standardeinstellung oder Profilkennung eingeben.</small>
             </div>
           </template>
+          <div v-if="!creating && choice.can_set_source_delete" class="field full min-w-0">
+            <label class="inline-flex min-h-12 items-center gap-2">
+              <input v-model="allowDelete" type="checkbox" class="focus-visible:outline-brand-accent" :disabled="busy" aria-describedby="source-delete-hint">
+              Automatisches Löschen von dieser Quelle erlauben
+            </label>
+            <small id="source-delete-hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</small>
+          </div>
         </div>
         <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
           <label class="inline-label min-h-12">
@@ -359,7 +371,7 @@ export const ImportSourceRouting = {
           </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
@@ -396,6 +408,7 @@ export const ImportSourceRouting = {
 
         <template v-if="choice?.id !== source.id">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
+          <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>

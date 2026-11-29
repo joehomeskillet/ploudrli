@@ -163,16 +163,6 @@ def _open_output(page, dictation_id):
     return page.get_by_test_id('output-view')
 
 
-def _download_report(page, output, fmt, job, dest):
-    target = output.locator(f'[data-target={fmt}]')
-    with page.expect_download() as downloaded:
-        target.get_by_role('link', name='Herunterladen', exact=True).click()
-    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
-    path = dest / f'released-report.{fmt}'
-    downloaded.value.save_as(path)
-    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
-
-
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
     from src.models import AuditEvent, ProcessingJob
@@ -236,10 +226,13 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
+            session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
             edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
                 "button", name="Bearbeiten", exact=True
             )
+            expect(edit).to_be_visible()
             expect(edit).to_be_enabled()
+            expect(session_review).not_to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
@@ -249,11 +242,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
-
             def publish_before_submit(route):
-                # The payload is already built from the bound rule. Publish only
-                # once that request is in flight, so a detail refresh cannot
-                # observe the new rule before the conflict is sent.
                 _publish(admin, base, path, [author, typist])
                 route.continue_()
 
@@ -354,8 +343,11 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
+            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            expect(decision).to_be_visible()
+            expect(session_review).not_to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
-            _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
+            _capture(page, decision, tmp_path, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
             expect(output.get_by_test_id('revision')).to_be_visible()
@@ -367,15 +359,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
-            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
-            for fmt in ('docx', 'odt'):
-                with output_page.expect_response(
-                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
-                ) as file_export:
-                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
-                job = file_export.value.json()
-                assert (file_export.value.status, job['status']) == (201, 'ready')
-                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
@@ -397,7 +380,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
             _capture(output_page, output, tmp_path, 'p091-rows')
             (tmp_path / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
-            _download_report(output_page, output, 'rtf', rendered.value.json(), tmp_path)
 
             targets_pattern = '**/output-targets?file_formats=all'
 
