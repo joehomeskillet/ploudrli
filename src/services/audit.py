@@ -85,7 +85,6 @@ EVENTS = {
     'recording.media.played': ('access', _NONE),
     'recording.media.downloaded': ('access', _NONE),
     'recording.downloaded': ('access', frozenset({'part', 'format'})),
-    'recording.exported': ('access', frozenset({'count'})),
     # Changes
     'recording.edited': ('change', frozenset({'fields'})),
     'recording.deleted': ('change', frozenset({'reason'})),

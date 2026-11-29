@@ -249,7 +249,15 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
-            _publish(admin, base, path, [author, typist])
+
+            def publish_before_submit(route):
+                # The payload is already built from the bound rule. Publish only
+                # once that request is in flight, so a detail refresh cannot
+                # observe the new rule before the conflict is sent.
+                _publish(admin, base, path, [author, typist])
+                route.continue_()
+
+            page.route("**/parity/commands", publish_before_submit, times=1)
             with page.expect_response(lambda r: r.url.endswith("/parity/commands") and r.request.method == "POST") as outdated:
                 submit.click()
             assert outdated.value.request.post_data_json["payload"]["acceptance_rule_id"] == rule
