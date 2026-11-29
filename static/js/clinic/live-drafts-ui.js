@@ -189,6 +189,8 @@ const LiveDraftPicker = {
         async function finish(action, { saveFirst = false, discard = false } = {}) {
             let moved = false;
             await run(async () => {
+                // A resume still in flight would reclaim the holder after release and block the next draft.
+                await controller?.settled?.();
                 if (saveFirst && !await save()) return;
                 if (discard && !await archive()) return;
                 if (action.id) {

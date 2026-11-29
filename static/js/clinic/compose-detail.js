@@ -198,7 +198,11 @@ export function createDetailViewController(options) {
     let disposed = false;
     let seq = 0;
 
-    const detailClient = createDetailClient(client, () => { if (!disposed) load(); });
+    const renewalPath = '/dictations/' + encodeURIComponent(dictationId) + '/leases/renew';
+    const detailClient = createDetailClient(client, (_response, path) => {
+        // Renewing the same lease must not replace the bound workflow revisions.
+        if (!disposed && path !== renewalPath) load();
+    });
     const workflow = createWorkflowActions({ client: detailClient, reactive });
 
     // --- lease --------------------------------------------------------------
@@ -586,7 +590,9 @@ const DetailBody = {
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
           <p v-if="leaseActionError" role="alert">{{ leaseActionError }}</p>
-          <component :is="parts.Workflow" v-if="!c.offline()" :wf="c.workflow" />
+          <component :is="parts.Workflow"
+            v-if="!c.offline() && status === 'ready' && !leaseActionBusy && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
+            :wf="c.workflow" />
           <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
             :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"
             :label="TEXT.title" :author="c.header().author" :assignee="c.data.value?.takeover?.display_name" @assigned="c.load()" />
