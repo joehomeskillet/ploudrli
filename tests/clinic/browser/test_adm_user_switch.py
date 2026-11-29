@@ -241,9 +241,19 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, role_s
     assert app_base + '/logout' not in events
     dialog.get_by_role('button', name='Abbrechen').click()
     expect(view.get_by_test_id('rec-send')).to_be_visible()
-    with page.expect_response(lambda res: res.url == app_base + '/upload' and res.status == 202) as upload:
+    receipts = []
+
+    def capture_upload(route):
+        response = route.fetch()
+        if response.status == 202:
+            receipts.append(response.json()['dictation_id'])
+        route.fulfill(response=response)
+
+    # Read the real receipt before the browser can consume it and navigate to login.
+    page.route(app_base + '/upload', capture_upload, times=1)
+    with page.expect_response(lambda res: res.url == app_base + '/upload' and res.status == 202):
         open_switch(page).get_by_role('button', name='Speichern und abmelden').click()
-    saved = upload.value.json()['dictation_id']
+    [saved] = receipts
     expect(page.locator('#clinic-switch-saved')).to_be_visible()
     assert events.index('receipt') < events.index(app_base + '/logout')
     assert events.count(app_base + '/logout') == 1

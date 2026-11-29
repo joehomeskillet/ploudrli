@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Only the matrix needs a completed job, its ASR alignment and a persisted live draft.
+# Only the matrix needs completed and queued jobs, ASR alignment and a persisted live draft.
 # Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
@@ -25,6 +25,9 @@ with app.app_context():
     assert result.row is not None and result.row.state == "succeeded"
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
+    # Opening correction no longer queues word alignment as a side effect.
+    db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
+                                job_type="clinic_alignment", status="queued"))
     db.session.commit()
     DraftStore().create(rec.user_id, dictation.id, "Synthetischer Live-Entwurf", datetime.now(timezone.utc))
 '''
@@ -85,17 +88,16 @@ def show_jobs(page, base):
     count = view.get_by_test_id("job-count")
     jobs = view.get_by_test_id("job-list")
     state_filter = view.get_by_test_id("state-filter")
-    # FX-460e21/FX-004c2b: opening the correction no longer queues an alignment job, and the matrix
-    # seed stores a completed alignment, so only the seeded completed transcription job is listed.
-    expect(count).to_have_text("1")
-    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(count).to_have_text("2")
+    expect(jobs.locator("tbody tr")).to_have_count(2)
+    expect(jobs).to_contain_text("Wartend")
     expect(jobs).to_contain_text("Abgeschlossen")
     state_filter.select_option("completed")
     expect(count).to_have_text("1")
     expect(jobs.locator("tbody tr")).to_have_count(1)
     expect(jobs).to_contain_text("Abgeschlossen")
     state_filter.select_option(index=0)
-    expect(count).to_have_text("1")
+    expect(count).to_have_text("2")
 
 
 def show_activity(page, base):
