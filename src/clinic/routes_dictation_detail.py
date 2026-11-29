@@ -159,7 +159,7 @@ def create_blueprint(
         snap = dictation_snapshot(dictation)
         flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
         if not content_unlocked(current_user.id, dictation.id):
-            if not authorize(current_user, 'listen', dictation):
+            if metadata or not authorize(current_user, 'listen', dictation):
                 abort(404)
             return jsonify(dictation_id=dictation.id, etag=snap['etag'], protection_required=True)
         wait = None
@@ -211,7 +211,7 @@ def create_blueprint(
             author_pool=None if pool is None else dict(id=pool.id, name=pool.name),
             staff_pools=_staff_pools(dictation.pool_id),
             takeover=_person(None if flow is None else flow.assignee_user_id),
-            routing_target=workflow.routing_public(flow),
+            routing_target=workflow.routing_public(flow, named=dictation.author_user_id == current_user.id),
             recording_time=dict(at=at, source='fallback' if fallback else 'recorded'),
             duration_seconds=None if flow is None else flow.audio_seconds,
             priority=None if flow is None else flow.priority,

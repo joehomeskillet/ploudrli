@@ -211,8 +211,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (take?.onSaved) {
-                try { await take.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recoveredTake?.onSaved) {
+                try { await recoveredTake.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {
@@ -245,6 +245,7 @@ export function createRecorderPhases(options) {
     const { recorder, player = null, api = null, authorized = () => true, automaticTitle = false } = options;
     let media = player;
     let capturePending = false;
+    let discardPending = false;
     const listeners = new Set();
     let generation = 0;
     let state = { phase: 'title', title: '', error: null, receipt: null, recordingType: null };
@@ -319,7 +320,7 @@ export function createRecorderPhases(options) {
         const blocked = guard(['title', 'ready']);
         if (blocked || capturePending) return blocked || denied('capture_pending');
         recorder.restoreRecoveredFile(take);
-        set({ phase: 'review', title: take.title || localDictationTitle(), error: null });
+        set({ phase: 'review', title: take.title || localDictationTitle(), error: null, recordingType: 'bericht' });
         return { ok: true };
     }
 
@@ -443,14 +444,18 @@ export function createRecorderPhases(options) {
     async function cancel() {
         if (!authorized()) return denied('unauthorized');
         if (state.phase === 'sending' || state.phase === 'sent') return denied('invalid_phase');
+        if (discardPending) return denied('capture_pending');
         generation += 1;
         media?.pause?.();
         if (state.phase !== 'title' && state.phase !== 'ready') {
+            discardPending = true;
             try {
                 await recorder.discardRecording();
             } catch (e) {
                 set({ error: 'discard_failed' });
                 return denied('discard_failed');
+            } finally {
+                discardPending = false;
             }
         }
         if (api && typeof api.switchContext === 'function') api.switchContext({});
@@ -503,6 +508,12 @@ export function createRecorderPhases(options) {
 
     return {
         getState: () => state,
+        capturePending: () => capturePending || discardPending,
+        clearForSwitch() {
+            media?.pause?.();
+            media = null;
+            set({ phase: 'title', title: '', error: null, receipt: null });
+        },
         subscribe(listener) {
             listeners.add(listener);
             return () => listeners.delete(listener);

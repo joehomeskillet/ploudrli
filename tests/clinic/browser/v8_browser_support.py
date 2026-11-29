@@ -31,7 +31,8 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# The full clinic app has desktop cases. Login and recording are also exercised with touch.
+# The full clinic app has desktop cases. Login and recording are also exercised with touch,
+# including the narrow phone case from HM-20.
 VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
 MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
 RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
@@ -228,9 +229,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
+    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -429,6 +428,32 @@ def horizontal_overflow(page) -> dict:
         " scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth})")
 
 
+def save_rendered_dom(page, path: Path) -> None:
+    # Preserve the rendered styles when Hallmark opens the snapshot without the app server.
+    html = page.evaluate(r"""repo => {
+        const root = document.documentElement.cloneNode(true);
+        for (const node of root.querySelectorAll('script, link[rel=stylesheet], style, meta[name=csrf-token], input[name=csrf_token]')) node.remove();
+        for (const link of root.querySelectorAll('link[href^="/static/"]')) {
+            link.setAttribute('href', repo + link.getAttribute('href'));
+        }
+        const style = document.createElement('style');
+        style.textContent = Array.from(document.styleSheets).map(sheet => {
+            try {
+                const css = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n');
+                return css.replaceAll(/url\("([^"]+)"\)/g, (match, src) => {
+                    const url = new URL(src, sheet.href || document.baseURI);
+                    return url.origin === location.origin && url.pathname.startsWith('/static/')
+                        ? 'url("' + repo + url.pathname + '")' : match;
+                });
+            }
+            catch { return ''; }
+        }).join('\n');
+        root.querySelector('head').append(style);
+        return '<!doctype html>\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, path.parent))
+    path.write_text(html, encoding="utf-8")
+
+
 def write_result(stem: str, payload: dict) -> Path:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"{stem}.json"
@@ -442,6 +467,7 @@ def capture_recorder_only(page, key):
         return
     stem = Path(root) / key
     stem.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("!document.documentElement.classList.contains('app-loading')")
     page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
     rendered = page.evaluate("""root => {
         const snapshot = document.documentElement.cloneNode(true);

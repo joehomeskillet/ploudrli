@@ -614,6 +614,54 @@ describe('save, W10 follow-up, stale revision and retry', () => {
         c.dispose();
     });
 
+    it.each(['network', 'http', 'audio'])('preserves the draft and conflict on a failed %s reload', async (kind) => {
+        let broken = false;
+        const client = fakeClient(base({
+            'POST /dictations/d1/correction/save': fail('conflict', 409, 'veraltet'),
+            'GET /dictations/d1/correction': () => broken && kind !== 'audio' ? fail(kind, 500, '') : ok(correction()),
+            'GET /dictations/d1/audio-revisions/current': () => broken && kind === 'audio'
+                ? fail('network', 0, '') : ok({ revision_id: 'a1' }),
+        }));
+        const c = await openForEdit(client);
+        const draft = '  Lokaler Text\nZweite Zeile.  ';
+        c.setText(draft);
+        await c.save();
+        const { editor, saver } = c;
+        const before = [editor.etag.value, editor.textRevisionId.value, editor.audio.value, saver.conflict.value];
+        broken = true;
+        expect((await c.reloadLatest()).ok).toBe(false);
+        expect(editor.text.value).toBe(draft);
+        expect(editor.dirty.value).toBe(true);
+        expect(editor.canEdit.value).toBe(true);
+        expect(saver.state.value).toBe('conflict');
+        expect([editor.etag.value, editor.textRevisionId.value, editor.audio.value, saver.conflict.value]).toEqual(before);
+        c.dispose();
+    });
+
+    it('waits for the running save and blocks overlapping saves and reloads', async () => {
+        let complete;
+        const client = fakeClient(base({
+            'POST /dictations/d1/correction/save': () => new Promise(resolve => { complete = resolve; }),
+        }));
+        const c = await openForEdit(client);
+        c.setText('Lokaler Text');
+        const save = c.save();
+        const before = count(client, 'GET', '/correction');
+        const reload = c.reloadLatest();
+        expect(await c.reloadLatest()).toMatchObject({ ok: false });
+        expect(await c.save()).toMatchObject({ ok: false });
+        expect(c.setText('Später')).toBe(false);
+        expect(count(client, 'GET', '/correction')).toBe(before);
+        complete(ok({ text_revision_id: 'r2' }));
+        await save;
+        expect((await reload).ok).toBe(true);
+        expect(c.loadGeneration.value).toBe(2);
+        expect(count(client, 'POST', '/correction/save')).toBe(1);
+        expect(c.editor.text.value).toBe(correction().text);
+        expect(c.editor.dirty.value).toBe(false);
+        c.dispose();
+    });
+
     it('keeps the idempotency key when a network failure is retried', async () => {
         let attempt = 0;
         const client = fakeClient(base({
@@ -729,6 +777,40 @@ describe('shared audio element', () => {
         c.onKeydown({ key: 'a' });
         expect(audio.paused).toBe(false);
         c.dispose();
+    });
+
+    it('does not attach a late pedal or resume playback while the editor is hidden', async () => {
+        const stopPedal = vi.fn();
+        const subscribe = vi.fn(() => stopPedal);
+        const c = controllerFor(fakeClient(base()), {
+            pedalOptions: { target: new EventTarget(), webHid: { subscribe }, settings: { mapping: { F9: 'playPause' } } },
+        });
+        try {
+            const opening = c.start();
+            c.setActive(false);
+            await opening;
+            const pedal = await c.pedalReady();
+            expect(pedal.active.value).toBe(false);
+            expect(subscribe).not.toHaveBeenCalled();
+
+            c.setActive(true);
+            expect(pedal.active.value).toBe(true);
+            const audio = new FakeAudio();
+            c.bindAudio(audio);
+            await audio.play();
+            c.onKeydown({ key: 'a' });
+            expect(c.modes.waiting.value).toBe(true);
+            c.setActive(false);
+            expect(stopPedal).toHaveBeenCalledOnce();
+            expect(c.modes.waiting.value).toBe(false);
+            expect(c.onShortcut({ key: 's', ctrlKey: true })).toBe(false);
+            c.setActive(true);
+            c.modes.tick();
+            expect(audio.paused).toBe(true);
+            expect(subscribe).toHaveBeenCalledTimes(2);
+        } finally {
+            c.dispose();
+        }
     });
 
     it('forwards the text area selection to the alignment and the tempo sync to the current word', async () => {

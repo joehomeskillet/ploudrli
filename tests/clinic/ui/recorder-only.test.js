@@ -7,7 +7,7 @@ describe('clinic recorder-only mode', () => {
         const narrow = makeQuery();
         const coarse = makeQuery();
         const matchMedia = vi.fn(query => ({
-            '(max-width: 767px)': narrow,
+            '(width < 768px)': narrow,
             '(pointer: coarse)': coarse,
         })[query]);
         const update = vi.fn();
@@ -49,14 +49,15 @@ describe('clinic recorder-only mode', () => {
         });
         const response = (items, next_cursor) => ({ outcome: 'ok', data: { items, next_cursor } });
         const request = vi.fn()
-            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13), row('sent', 12, 'zu_schreiben')], 'page2'))
-            .mockResolvedValueOnce({ outcome: 'ok', data: { allowed_actions: ['send'] } })
+            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13), row('sent', 12, 'zu_schreiben'), row('private', 12)], 'page2'))
+            .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'bericht', allowed_actions: ['send'] } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'notiz', allowed_actions: [] } })
             .mockResolvedValueOnce(response([row('ours', 12), row('next', 12)], null))
             .mockResolvedValueOnce({ outcome: 'permission' });
         const drafts = await loadOpenRecordings({ request }, '12', () => true);
         expect(drafts.map(({ id, canSend }) => ({ id, canSend }))).toEqual([
             { id: 'ours', canSend: true }, { id: 'next', canSend: false },
         ]);
-        expect(request).toHaveBeenNthCalledWith(3, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
+        expect(request).toHaveBeenNthCalledWith(4, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
     });
 });

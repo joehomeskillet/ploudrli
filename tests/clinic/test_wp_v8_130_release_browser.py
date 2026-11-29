@@ -129,7 +129,7 @@ def _capture(page, focus, dest, state, *, modal=False):
                 page.locator('button.v8-theme').click()
                 avatar.click()
         expect(page.locator('html.dark')).to_have_count(int(theme == 'dark'))
-        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+        for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({'width': width, 'height': height})
             focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             page.screenshot(path=dest / f'{state}-{width}x{height}-{theme}.png', animations='disabled')
@@ -158,9 +158,12 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
-    return page.get_by_test_id('output-view')
+    output = page.get_by_test_id('output-view')
+    expect(output).to_be_visible()
+    return output
 
 
 def test_review_and_release_current_bound_versions(review_scene, tmp_path):
@@ -240,6 +243,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                     edit.click()
             assert acquired.value.ok, acquired.value.text()
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
+            expect(page.get_by_test_id("clinic-detail-view")).to_have_attribute("aria-busy", "false")
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
             def publish_before_submit(route):
@@ -316,8 +320,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             _capture(page, dialog, tmp_path, 'p07-confirm', modal=True)
             page.set_viewport_size({"width": 1440, "height": 900})
             page.screenshot(path=tmp_path / "p07-confirm-1440.png")
-            page.set_viewport_size({"width": 390, "height": 844})
-            page.screenshot(path=tmp_path / "p07-confirm-390.png")
             with Session(engine) as session:
                 recording_id = session.get(ClinicDictation, did).recording_id
                 prior_audit = {item.id: item.to_dict() for item in
