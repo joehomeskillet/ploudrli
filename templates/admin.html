@@ -487,20 +487,10 @@
                     <div class="flex justify-between items-center mb-4">
                         <header class="pagehead"><h1>Systemeinstellungen</h1></header>
 
-                        <button @click="loadSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
+                        <button @click="refreshSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
                     </div>
 
-                    <!-- Transcription Models curation. Single bordered
-                         section (no nested card chrome) — the section
-                         header carries the title + Discover button on
-                         one row; the table fills the panel below; the
-                         action row at the bottom carries Add + Save
-                         + status. The underlying SystemSetting rows
-                         (transcription_models_visible_json,
-                         transcription_default_model) are filtered out
-                         of the settings list below — managed here. -->
-                    <div class="mb-6 border-t border-[var(--border-primary)]">
-                        <!-- Read-only transcription model catalogue. -->
+                    <!-- Read-only transcription model catalogue. -->
                     <div class="mb-6 border-t border-[var(--border-primary)]">
                         <div class="min-w-0 py-3">
                             <h2 class="text-base font-semibold">Modelle für die Aufnahme</h2>
