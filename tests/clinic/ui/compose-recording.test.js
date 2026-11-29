@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { createClinicRecorder, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
@@ -958,7 +958,9 @@ function fakeVue() {
     return {
         hooks,
         ref: (v) => ({ value: v }),
+        reactive: (v) => v,
         computed: (fn) => ({ get value() { return fn(); } }),
+        watch: (source, fn, options) => { if (options?.immediate) void fn(source()); },
         onMounted: (fn) => hooks.mount.push(fn),
         onBeforeUnmount: (fn) => hooks.unmount.push(fn),
     };
@@ -1097,7 +1099,7 @@ describe('view registration and setup', () => {
         expect(emit).toHaveBeenCalledWith('open', { dictationId: 'rec-1' });
         expect(view.m.value.created).toEqual({ dictationId: 'rec-1' });
         view.act('nope');
-        await Vue.hooks.unmount[0]();
+        for (const unmount of Vue.hooks.unmount) await unmount();
     });
 
     it('reviews an attached take without restarting capture and exposes playback errors', async () => {
@@ -1178,10 +1180,12 @@ describe('view registration and setup', () => {
         const player = { duration: 12, currentTime: 0, paused: true,
             play: vi.fn(() => { player.paused = false; }), pause: vi.fn(() => { player.paused = true; }) };
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, player }, {});
-        const doc = { body: {}, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
         const inside = { closest: () => ({ dataset: { recordingType: 'bericht' } }) };
         view.root.value = { ownerDocument: doc, contains: (target) => target === inside };
-        vue.hooks.mount[0]();
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
         const [type, dispatch] = doc.addEventListener.mock.calls[0];
         expect(type).toBe('keydown');
         const press = (key, extra) => dispatch({ key, altKey: true, shiftKey: true, target: inside, preventDefault: vi.fn(), ...extra });
@@ -1216,12 +1220,199 @@ describe('view registration and setup', () => {
         expect(player.play).toHaveBeenCalledTimes(2);
         expect(player.pause).toHaveBeenCalledTimes(2);
         expect(rec.startRecording).toHaveBeenCalledOnce();
-        await vue.hooks.unmount[0]();
+        for (const unmount of vue.hooks.unmount) await unmount();
         expect(doc.removeEventListener).toHaveBeenCalledWith('keydown', dispatch);
+    });
+
+    it('uses an override only when focused and does not fall back to reassigned Space', async () => {
+        const rec = recorder();
+        const vue = fakeVue();
+        const defaults = { record_toggle: 'Alt+Shift+R', play_pause: 'Alt+Shift+Space' };
+        const client = { request: vi.fn(async () => ({ outcome: 'ok', data: {
+            defaults, bindings: { ...defaults, record_toggle: 'Ctrl+K', play_pause: 'Space' }, version: 1,
+        } })) };
+        const view = RecordingView.setup({ client, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const doc = { body: {}, hasFocus: vi.fn(() => false), addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        const report = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'bericht' } }) };
+        const note = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'notiz' } }) };
+        view.root.value = { ownerDocument: doc, contains: (target) => target === report || target === note };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":false}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+        const preventDefault = vi.fn();
+        const press = (key, extra) => dispatch({ key, target: doc.body, preventDefault, ...extra });
+        expect(view.shortcuts.value.privateStart).toBe('Control+K');
+        expect(view.shortcuts.value.start).toBeNull();
+        await press('k', { ctrlKey: true, target: note });
+        doc.hasFocus.mockReturnValue(true);
+        await press('R', { altKey: true, shiftKey: true, target: note });
+        await press('k', { ctrlKey: true, target: report });
+        await press('k', { ctrlKey: true });
+        await press(' ', { code: 'Space' });
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('k', { ctrlKey: true, target: note });
+        expect(preventDefault).toHaveBeenCalledOnce();
+        expect(rec.startRecording).toHaveBeenCalledOnce();
+        expect(view.m.value.phase).toBe('recording');
+        expect(view.m.value.recordingType).toBe('notiz');
+        for (const unmount of vue.hooks.unmount) await unmount();
+    });
+
+    it('uses the saved finish key for the visible draft action and suppresses it during audio editing', async () => {
+        const id = 'draft-7';
+        const category = { id: 's1', name: 'Testbereich', version: 1, categories: ['Rot'], required: true };
+        const vue = fakeVue();
+        const rec = recorder(async () => ({ id: 7, dictation_id: id }));
+        const request = vi.fn(async (path) => ({ outcome: 'ok', data: {
+            '/preferences/key-bindings': { version: 1, defaults: { finish: 'Alt+Shift+Enter' }, bindings: { finish: 'Ctrl+K' } },
+            '/categories': { sets: [category] },
+            [`/dictations/${id}/detail`]: { dictation_id: id, etag: 'version', draft_metadata: { title: 'Bericht' }, allowed_actions: ['send'] },
+            [`/dictations/${id}/acceptance-policy`]: { acceptance_required: false },
+            [`/dictations/${id}/send`]: { dictation_id: id, status: 'vorbereitung_online' },
+        }[path] }));
+        const view = RecordingView.setup({ client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        view.root.value = { ownerDocument: doc, contains: () => false };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+        const preventDefault = vi.fn();
+        const press = () => dispatch({ key: 'k', ctrlKey: true, target: doc.body, preventDefault });
+
+        await toReview(view.c);
+        expect(view.shortcuts.value.send).toBe('Control+K');
+        expect(await press()).toEqual({ ok: true, receipt: { id: 7, dictation_id: id } });
+        expect(view.m.value.created).toEqual({ dictationId: id });
+        expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        view.openAudioEdits();
+        expect(view.editingDraft.value).toBe(id);
+        expect(view.shortcuts.value.send).toBeUndefined();
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).toHaveBeenCalledOnce();
+        view.editingDraft.value = null;
+        view.protection.value = { model: { state: { status: 'busy' } } };
+        expect(view.shortcuts.value.send).toBeNull();
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).toHaveBeenCalledOnce();
+        view.protection.value = null;
+        view.c.selectCategory(category.id, 'Rot');
+        expect(await press()).toEqual({ ok: true });
+        expect(view.m.value.phase).toBe('submitted');
+        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, expect.objectContaining({ method: 'POST', ifMatch: 'version' }));
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        for (const unmount of vue.hooks.unmount) await unmount();
     });
 
     it('throws without Vue', () => {
         expect(() => RecordingView.setup({ currentUser: { id: 1 }, recorder: recorder(), uploadFile() {} }, {}))
             .toThrow('Vue is required');
+    });
+});
+
+describe('upload progress (PB-02)', () => {
+    const emit = (type, detail = {}) => UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(type, { detail }));
+
+    function pendingUploads() {
+        const attempts = [];
+        const uploadFile = vi.fn(() => new Promise((resolve, reject) => { attempts.push({ resolve, reject }); }));
+        return { attempts, uploadFile };
+    }
+
+    async function fileSending(uploadFile) {
+        const made = make({ uploadFile });
+        made.c.setMode('file');
+        made.c.selectFile(audio());
+        made.c.selectFileType('bericht');
+        return { ...made, sending: made.c.sendFile() };
+    }
+
+    it('shows the real percentage and the calm note only after 10 s without new bytes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null, slowUpload: '' });
+        emit('loadstart', { loaded: 0, total: 100, lengthComputable: true });
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: 60, slowUpload: '' });
+        vi.advanceTimersByTime(9_999);
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model()).toMatchObject({
+            uploadPercent: 60, slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
+        });
+        emit('progress', { loaded: 61, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ uploadPercent: 61, slowUpload: '' });
+        emit('load', { loaded: 100, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Empfang wird bestätigt …', uploadPercent: null, slowUpload: '' });
+        vi.advanceTimersByTime(30_000);
+        expect(c.model().slowUpload).toBe('');
+        attempts[0].resolve({ dictation_id: 'd-9' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the calm note when no progress event arrives at all, without a percentage for unknown sizes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        vi.advanceTimersByTime(9_999);
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        emit('progress', { loaded: 10, total: 0, lengthComputable: false });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: null, slowUpload: '' });
+        attempts[0].reject(new Error('timeout'));
+        expect((await sending).code).toBe('no_receipt');
+        expect(c.model()).toMatchObject({ message: TEXT.fileFailed, uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('starts each retry fresh and drops progress after leaving the view', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        emit('progress', { loaded: 90, total: 100, lengthComputable: true });
+        attempts[0].reject(new Error('error'));
+        expect((await sending).code).toBe('no_receipt');
+        const retry = c.sendFile();
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null });
+        emit('progress', { loaded: 20, total: 100, lengthComputable: true });
+        expect(c.model().uploadPercent).toBe(20);
+        await c.dispose();
+        emit('progress', { loaded: 75, total: 100, lengthComputable: true });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+        attempts[1].resolve({ dictation_id: 'd-9' });
+        expect((await retry).code).toBe('stale');
+    });
+
+    it('tracks the microphone take upload the same way', async () => {
+        vi.useFakeTimers();
+        let finish;
+        const rec = recorder(() => new Promise((resolve) => { finish = resolve; }));
+        const { c } = make({ recorder: rec });
+        await toReview(c);
+        const sending = c.send();
+        emit('loadstart', { loaded: 0, total: 200, lengthComputable: true });
+        emit('progress', { loaded: 120, total: 200, lengthComputable: true });
+        expect(c.model()).toMatchObject({ phase: 'sending', message: 'Wird gesendet …', uploadPercent: 60 });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        finish({ id: 'rec-1' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the percentage and the note in the status line, without a spinner', () => {
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-percent"');
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-slow"');
+        expect(RECORDING_TEMPLATE).not.toMatch(/spinner|animate-spin|fa-circle-notch/);
     });
 });

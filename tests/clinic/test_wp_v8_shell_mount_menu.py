@@ -118,10 +118,15 @@ def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int
             page.route("**/api/config?recording_preflight=1", lambda route: route.fulfill(json={"routable": True}))
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
             start = page.get_by_role("button", name="Sitzung mehrere Personen", exact=True)
+            # Owner decision Q-RD: the recorder opens on a separate four-template picker.
+            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
+                "group", name="Was möchten Sie aufnehmen?", exact=True,
+            )
             expect(new).to_be_visible()
             new.click()
             expect(start).to_be_visible()
             expect(start).to_be_enabled()
+            expect(templates.get_by_role("button")).to_have_count(4)
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
