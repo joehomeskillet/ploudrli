@@ -30,6 +30,13 @@ def context_options(size, theme="light"):
     return {**support.recorder_context_options(size), **support.theme_context_options(theme)}
 
 
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    # These tests submit synthetic recordings. Keep them out of the shared browser seed.
+    with support.serve_app(tmp_path_factory.mktemp("recorder-only"), support.SERVER) as base:
+        yield base
+
+
 @pytest.mark.parametrize("path", DESKTOP_ROUTES)
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 def test_desktop_only_path(browser, app_base, role_states, path, size):
@@ -95,7 +102,7 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_test_id("rec-start")).to_be_visible()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
@@ -125,6 +132,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(start).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             start.click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -161,6 +169,7 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")

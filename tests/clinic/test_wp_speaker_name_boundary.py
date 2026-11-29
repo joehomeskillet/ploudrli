@@ -62,12 +62,14 @@ def test_matcher_nobody_consented_changes_nothing(names, clinic_on):
     assert rec.transcription == before
 
 
-def test_matcher_clinic_off_names_everyone(names, clinic_off):
+def test_matcher_without_clinic_mode_still_names_only_consented_user(names, clinic_off):
+    # SA-25: the upstream "name everyone" branch is removed; the retired switch changes nothing.
     consented, other = names
+    vc.grant_consent(actor_user_id=consented.id, user_id=consented.id, statement_text=TEXT)
     rec = _recording()
     mapping = {"SPEAKER_00": consented.username, "SPEAKER_01": other.username}
     assert apply_speaker_names_to_transcription(rec, mapping) is True
-    assert _speakers(rec) == [consented.username, other.username]
+    assert _speakers(rec) == [consented.username, "SPEAKER_01"]
 
 
 def test_contextual_labelling_names_nobody_in_clinic_mode(names, clinic_on):
@@ -82,16 +84,14 @@ def test_contextual_labelling_names_nobody_in_clinic_mode(names, clinic_on):
     assert rec.transcription == before
 
 
-def test_contextual_labelling_clinic_off_still_runs(names, clinic_off):
+def test_contextual_labelling_names_nobody_without_clinic_mode(names, clinic_off):
+    # SA-25: the upstream contextual labelling is removed; the retired switch changes nothing.
     user = SimpleNamespace(id=1, auto_speaker_labelling=True)
     rec = _recording()
-    speaker = SimpleNamespace(name="Dr Synthetic")
-    with patch("src.models.Speaker") as model, \
-            patch("src.services.speaker_identification.identify_speakers_from_transcript",
-                  return_value={"SPEAKER_00": "Dr Synthetic"}) as llm, \
-            patch("src.services.speaker_embedding_matcher.apply_speaker_names_to_transcription",
-                  return_value=True), \
-            patch("src.services.speaker_snippets.create_speaker_snippets"):
-        model.query.filter_by.return_value.order_by.return_value.all.return_value = [speaker]
-        assert apply_contextual_auto_labels(rec, user) == {"SPEAKER_00": "Dr Synthetic"}
-    llm.assert_called_once()
+    before = rec.transcription
+    with patch("src.services.speaker_identification.identify_speakers_from_transcript") as llm, \
+            patch("src.services.speaker_embedding_matcher.apply_speaker_names_to_transcription") as apply:
+        assert apply_contextual_auto_labels(rec, user) == {}
+    llm.assert_not_called()
+    apply.assert_not_called()
+    assert rec.transcription == before

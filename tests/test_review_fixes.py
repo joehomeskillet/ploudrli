@@ -10,6 +10,10 @@
 5. The vectorised threshold calibration matches the pairwise definition.
 
 SHARED-DB: every test uses its own users and removes its recordings.
+
+SA-25: a save no longer trains voice profiles. Tests 2 and 3 seed the voice
+samples and label maps that earlier releases stored; test 7 checks that a
+save does not reach the sample writer at all.
 """
 
 import json
@@ -116,6 +120,25 @@ def _save_names(user, rec, mapping):
     db.session.expire_all()
 
 
+def _named_recording(user, mapping):
+    """A recording named by an earlier release: label map, speakers and one
+    stored voice sample per label."""
+    embeddings = {label: person() for label in mapping}
+    rec = _recording(user, embeddings, names=mapping)
+    rec.speaker_label_map = dict(mapping)
+    for label, name in mapping.items():
+        sp = Speaker.query.filter_by(user_id=user.id, name=name).first()
+        if sp is None:
+            sp = Speaker(user_id=user.id, name=name, use_count=1)
+            db.session.add(sp)
+            db.session.flush()
+        db.session.add(SpeakerVoiceSample(user_id=user.id, speaker_id=sp.id, recording_id=rec.id, label=label,
+                                          embedding=vp.to_bytes(embeddings[label]), dimension=DIM,
+                                          source='confirmed', weight=1.0))
+    db.session.commit()
+    return rec
+
+
 def _samples(user, rec):
     return {s.label: s for s in SpeakerVoiceSample.query.filter_by(user_id=user.id, recording_id=rec.id).all()}
 
@@ -124,8 +147,7 @@ def _samples(user, rec):
 
 def test_global_rename_keeps_the_sample_on_the_next_save(ctx):
     user = _user()
-    rec = _recording(user, {"SPEAKER_00": person(), "SPEAKER_01": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Alice", "SPEAKER_01": "Ben"})
+    rec = _named_recording(user, {"SPEAKER_00": "Alice", "SPEAKER_01": "Ben"})
     alice = Speaker.query.filter_by(user_id=user.id, name="Alice").first()
 
     r = _client(user).put(f"/speakers/{alice.id}", json={"name": "Alicia"})
@@ -142,8 +164,7 @@ def test_stale_label_map_still_keeps_a_renamed_persons_sample(ctx):
     """A recording whose map was not rewritten (for example one only shared
     with the user) still counts the person's current name as present."""
     user = _user()
-    rec = _recording(user, {"SPEAKER_00": person(), "SPEAKER_01": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Alice", "SPEAKER_01": "Ben"})
+    rec = _named_recording(user, {"SPEAKER_00": "Alice", "SPEAKER_01": "Ben"})
     alice = Speaker.query.filter_by(user_id=user.id, name="Alice").first()
     alice.name = "Alicia"
     rec = db.session.get(Recording, rec.id)
@@ -161,8 +182,7 @@ def test_stale_label_map_still_keeps_a_renamed_persons_sample(ctx):
 # ------------------------------------------------ 3. one complete delete
 
 def _with_trail(user):
-    rec = _recording(user, {"SPEAKER_00": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Erin"})
+    rec = _named_recording(user, {"SPEAKER_00": "Erin"})
     db.session.add(ProcessingJob(user_id=user.id, recording_id=rec.id, job_type='transcribe', status='COMPLETED'))
     db.session.commit()
     sample_id = _samples(user, rec)["SPEAKER_00"].id
@@ -271,29 +291,17 @@ def test_vectorised_calibration_matches_the_pairwise_definition(ctx):
         db.session.commit()
 
 
-# ------------------------------------------------ 7. failed training is undone
+# ------------------------------------------------ 7. a save trains nothing
 
-def test_failed_training_is_rolled_back_and_the_rename_still_saves(ctx):
+def test_a_save_never_reaches_the_sample_writer_and_the_rename_still_saves(ctx):
+    # SA-25: the stock training (and its rollback) is removed.
     user = _user()
     rec = _recording(user, {"SPEAKER_00": person(), "SPEAKER_01": person()})
-    real_record = vp.record_sample
-    calls = []
 
-    def fail_second(*args, **kwargs):
-        calls.append(1)
-        if len(calls) == 2:
-            raise RuntimeError("simulated failure after the first sample was flushed")
-        return real_record(*args, **kwargs)
-
-    with patch.object(vp, "record_sample", side_effect=fail_second):
+    with patch.object(vp, "record_sample") as record:
         _save_names(user, rec, {"SPEAKER_00": "Fay", "SPEAKER_01": "Gus"})
 
-    assert len(calls) == 2
+    record.assert_not_called()
     rec = db.session.get(Recording, rec.id)
     assert {s["speaker"] for s in json.loads(rec.transcription)} == {"Fay", "Gus"}
     assert _samples(user, rec) == {}
-    # The map still follows the transcript, so the next save can train.
-    assert rec.speaker_label_map == {"SPEAKER_00": "Fay", "SPEAKER_01": "Gus"}
-
-    _save_names(user, rec, {"Fay": "Fay", "Gus": "Gus"})
-    assert set(_samples(user, rec)) == {"SPEAKER_00", "SPEAKER_01"}

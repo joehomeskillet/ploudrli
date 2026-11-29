@@ -161,6 +161,26 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
             await c.dispose();
         }
     });
+
+    it('starts the focused private recording by handmic when reports lack a route', async () => {
+        const { hid, report } = fixture({ model: 3700 });
+        const { c, recorder } = recordingFixture(hid, {
+            oneButton: true,
+            preflightOnMount: true,
+            focusedRecordingType: () => 'notiz',
+            fetchPreflight: async () => ({ ok: true, json: async () => ({ routable: false }) }),
+        });
+        try {
+            await c.checkRouting();
+            await c.handmic.pair();
+            report(0x80, 0x0100);
+            await vi.waitFor(() => expect(c.model()).toMatchObject({ phase: 'recording', recordingType: 'notiz' }));
+            expect(recorder.startRecording).toHaveBeenCalledOnce();
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it('honors recorder phases and requires a fresh press for capture and EOL actions', async () => {
         const { device, hid, report } = fixture({ model: 3700 });
         const microphone = {

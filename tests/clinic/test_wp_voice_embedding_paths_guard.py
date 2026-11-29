@@ -38,8 +38,9 @@ def env():
         db.session.rollback()
 
 
-def test_diarized_embeddings_kept_with_clinic_mode_off(clinic_off):
-    assert diarized_embeddings_to_store(EMB) == EMB
+def test_diarized_embeddings_dropped_without_clinic_mode(clinic_off):
+    # SA-25: the stock path is removed; the retired switch changes nothing.
+    assert diarized_embeddings_to_store(EMB) is None
     assert diarized_embeddings_to_store({}) is None
 
 
@@ -47,13 +48,14 @@ def test_diarized_embeddings_dropped_in_clinic_mode(clinic_on):
     assert diarized_embeddings_to_store(EMB) is None
 
 
-def test_update_voice_profiles_trains_with_clinic_mode_off(env, clinic_off):
+def test_update_voice_profiles_skips_without_clinic_mode(env, clinic_off):
+    # SA-25: the stock training is removed; the retired switch changes nothing.
     user, _, rec = env
-    stats = {'stored': 1, 'rejected': 0, 'skipped_short': 0}
-    with patch('src.services.voice_profiles.apply_names_to_profiles', return_value=stats) as apply:
-        stored, _ = update_voice_profiles(rec, {}, user)
-    apply.assert_called_once()
-    assert stored == 1
+    with patch('src.services.voice_profiles.apply_names_to_profiles') as apply:
+        stored, _ = update_voice_profiles(rec, {'SPEAKER_00': 'Synthetic Person'}, user)
+    apply.assert_not_called()
+    assert stored == 0
+    assert rec.speaker_embeddings == EMB  # existing data untouched
 
 
 def test_update_voice_profiles_skips_in_clinic_mode(env, clinic_on):
@@ -65,11 +67,12 @@ def test_update_voice_profiles_skips_in_clinic_mode(env, clinic_on):
     assert rec.speaker_embeddings == EMB  # existing data untouched
 
 
-def test_matcher_writes_with_clinic_mode_off(env, clinic_off):
+def test_matcher_writes_nothing_without_clinic_mode(env, clinic_off):
+    # SA-25: the stock averaging is removed; the retired switch changes nothing.
     _, speaker, rec = env
-    update_speaker_embedding(speaker, VEC, rec.id)
-    assert speaker.average_embedding is not None
-    assert speaker.embedding_count == 1
+    assert update_speaker_embedding(speaker, VEC, rec.id) is None
+    assert speaker.average_embedding is None
+    assert not speaker.embedding_count
 
 
 def test_matcher_writes_nothing_in_clinic_mode(env, clinic_on):

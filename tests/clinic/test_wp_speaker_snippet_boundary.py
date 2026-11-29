@@ -52,11 +52,15 @@ def _files(root):
     return sorted((p.name, p.read_bytes()) for p in root.rglob('*') if p.is_file())
 
 
-def test_upstream_extraction_unchanged_with_clinic_mode_off(env, clinic_off):
-    _, _, speaker, rec, _ = env
-    assert create_speaker_snippets(rec.id, MAP) == 2
-    assert SpeakerSnippet.query.filter_by(speaker_id=speaker.id).count() == 2
-    assert [s['recording_id'] for s in get_speaker_snippets(speaker.id)] == [rec.id]
+def test_no_extraction_without_clinic_mode(env, clinic_off):
+    # SA-25: the stock extraction is removed; the retired switch changes nothing.
+    _, _, speaker, rec, root = env
+    before = _files(root)
+    assert create_speaker_snippets(rec.id, MAP) == 0
+    assert SpeakerSnippet.query.count() == 0
+    assert get_speaker_snippets(speaker.id) == []
+    assert json.loads(db.session.get(Recording, rec.id).transcription) == TURNS
+    assert _files(root) == before
 
 
 def test_direct_call_writes_nothing_and_keeps_recording(env, clinic_on):

@@ -133,6 +133,12 @@ def test_short_speech_rejected_before_service(env, monkeypatch):
     assert out["reason"] == "speech_too_short" and out["suggestions"] == []
 
 
-def test_outside_clinic_mode_upstream_unchanged(env, monkeypatch):
+def test_without_clinic_mode_the_clinic_suggestion_still_applies(env, monkeypatch):
+    # SA-25: the upstream None branch is removed; the retired switch changes nothing.
     monkeypatch.delenv("CLINIC_MODE", raising=False)
-    assert si.identify_author_suggestions("x.wav", 12.0, actor_user_id=1) is None
+    def boom(*a, **k):
+        raise AssertionError("service must not be called")
+    monkeypatch.setattr(speaker_client, "embed_with_space", boom)
+    out = si.identify_author_suggestions("x.wav", 0.5, actor_user_id=u2_id(env))
+    assert out["reason"] == "speech_too_short" and out["suggestions"] == []
+    assert out["requires_confirmation"] is True
