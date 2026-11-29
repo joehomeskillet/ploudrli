@@ -197,6 +197,9 @@
                             <ul class="mt-2 space-y-4">
                                 <li v-if="clinicRecorderTake || clinicInterrupted">
                                     <p v-text="clinicRecorderTake ? 'Aufnahme auf diesem Gerät' : 'Unterbrochene Aufnahme'"></p>
+                                    <p v-if="clinicRecorderTake && clinicRecorderType" class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="clinicRecorderType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
@@ -207,15 +210,21 @@
                                 </li>
                                 <li v-for="draft in clinicOffline?.controller.state.drafts" :key="draft.key">
                                     <p>Aufnahme auf diesem Gerät gesichert</p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details kind="bericht"></clinic-recording-type-details>
+                                    </p>
                                     <button class="button !min-h-12" type="button"
                                             :disabled="clinicRecorderTake || clinicRecorderBusy || clinicRecoveryBusy || clinicOffline.controller.state.phase !== 'unlocked'"
                                             @click="openRecoveryRecorder(draft)">Weiter aufnehmen</button>
                                 </li>
                                 <li v-for="row in clinicOpenRecordings" :key="row.id" :data-draft-id="row.id">
-                                    <p v-if="row.recordingType" class="font-semibold break-words" v-text="row.title"></p>
+                                    <p v-if="row.title" class="font-semibold break-words" v-text="row.title"></p>
                                     <p v-text="row.label || 'Gespeicherte Aufnahme'"></p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="row.recordingType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
-                                        <button v-if="row.recordingType" class="button !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
+                                        <button v-if="row.recordingType !== 'bericht'" class="button !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="openRecorderOnlyPrivate(row)">Aufnahme öffnen</button>
                                         <button v-else class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
                                                 @click="openRecorderOnly({ id: row.id, append: true })">Weiter aufnehmen</button>

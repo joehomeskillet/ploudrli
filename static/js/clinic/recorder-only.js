@@ -36,18 +36,18 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
             if (!isCurrent()) return null;
             batch.forEach((item, offset) => {
                 const detail = details[offset];
+                const recordingType = detail?.data?.recording_type ?? item.recording_type ?? 'bericht';
+                if (!Object.hasOwn(RECORDING_TYPES, recordingType)) return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
                 const label = [day, time && 'um ' + time].filter(Boolean).join(' ');
-                if (isPrivateRecordingType(item.recording_type)) {
-                    rows.set(item.dictation_id, { id: item.dictation_id, recordingType: item.recording_type,
-                        title: item.own_title || RECORDING_TYPES[item.recording_type], label, canSend: false });
+                if (isPrivateRecordingType(recordingType)) {
+                    rows.set(item.dictation_id, { id: item.dictation_id, recordingType,
+                        title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false });
                     return;
                 }
-                const type = detail?.data?.recording_type ?? item.recording_type;
-                if (type && type !== 'bericht') return;
                 const canSend = detail?.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
-                rows.set(item.dictation_id, { id: item.dictation_id, label, canSend });
+                rows.set(item.dictation_id, { id: item.dictation_id, label, canSend, recordingType });
             });
         }
         const next = result.data.next_cursor;

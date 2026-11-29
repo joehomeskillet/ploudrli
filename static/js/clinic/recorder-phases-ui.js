@@ -248,7 +248,7 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
                         binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
+                        if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -297,7 +297,7 @@ export function createRecorderPhases(options) {
     let discardPending = false;
     const listeners = new Set();
     let generation = 0;
-    let state = { phase: 'title', title: '', error: null, receipt: null, recordingType: null };
+    let state = { phase: 'title', title: '', error: null, receipt: null, recordingType: null, useSpeechRecognition: null };
 
     function set(patch) {
         state = Object.assign({}, state, patch);
@@ -324,7 +324,7 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(type, recordingOptions) {
+    async function start(type, recordingOptions, useSpeechRecognition = null) {
         const phases = automaticTitle ? ['title', 'ready'] : ['ready'];
         if (state.phase === 'review' && recorder.hasRecoveredAudio?.()) phases.push('review');
         const blocked = guard(phases);
@@ -342,7 +342,7 @@ export function createRecorderPhases(options) {
                 await recorder.discardRecording();
                 return denied('stale');
             }
-            set({ phase: 'recording', title, error: null, recordingType: typed ? type : null });
+            set({ phase: 'recording', title, error: null, recordingType: typed ? type : null, useSpeechRecognition });
             return { ok: true };
         } catch (e) {
             const code = ['NotAllowedError', 'SecurityError'].includes(e?.name) ? 'microphone_denied'
@@ -361,7 +361,7 @@ export function createRecorderPhases(options) {
         if (capturePending) return denied('capture_pending');
         media?.pause?.();
         recorder.openRecordedFile(file);
-        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType });
+        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType, useSpeechRecognition: null });
         return { ok: true };
     }
 
@@ -369,7 +369,8 @@ export function createRecorderPhases(options) {
         const blocked = guard(['title', 'ready']);
         if (blocked || capturePending) return blocked || denied('capture_pending');
         recorder.restoreRecoveredFile(take);
-        set({ phase: 'review', title: take.title || localDictationTitle(), error: null, recordingType: 'bericht' });
+        set({ phase: 'review', title: take.title || localDictationTitle(), error: null, recordingType: 'bericht',
+            useSpeechRecognition: typeof take.useSpeechRecognition === 'boolean' ? take.useSpeechRecognition : null });
         return { ok: true };
     }
 
@@ -479,6 +480,9 @@ export function createRecorderPhases(options) {
         try {
             const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
             if (recordingType != null) metadata.recordingType = recordingType;
+            if (state.useSpeechRecognition === false || (state.useSpeechRecognition === true && uploadOptions)) {
+                metadata.useSpeechRecognition = state.useSpeechRecognition;
+            }
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
@@ -511,14 +515,14 @@ export function createRecorderPhases(options) {
             }
         }
         if (api && typeof api.switchContext === 'function') api.switchContext({});
-        set({ phase: 'title', title: '', error: null, receipt: null, recordingType: null });
+        set({ phase: 'title', title: '', error: null, receipt: null, recordingType: null, useSpeechRecognition: null });
         return { ok: true };
     }
 
     // Reset after `sent` so the next dictation starts clean.
     function reset() {
         if (state.phase !== 'sent') return denied('invalid_phase');
-        set({ phase: 'title', title: '', error: null, receipt: null, recordingType: null });
+        set({ phase: 'title', title: '', error: null, receipt: null, recordingType: null, useSpeechRecognition: null });
         return { ok: true };
     }
 
@@ -565,7 +569,7 @@ export function createRecorderPhases(options) {
         clearForSwitch() {
             media?.pause?.();
             media = null;
-            set({ phase: 'title', title: '', error: null, receipt: null });
+            set({ phase: 'title', title: '', error: null, receipt: null, recordingType: null, useSpeechRecognition: null });
         },
         subscribe(listener) {
             listeners.add(listener);

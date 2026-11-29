@@ -93,15 +93,16 @@ export async function createManagedRecorderDrafts({ client, userId, vue, onLogge
             await controller.restore(dictationId, sequence, ({ value }) => {
                 if (!crypto.unlocked) throw new Error('UNAUTHORIZED');
                 const bytes = Uint8Array.from(atob(value.audio), (character) => character.charCodeAt(0));
-                take = { file: new File([bytes], value.name, { type: value.type }), title: value.title };
+                take = { file: new File([bytes], value.name, { type: value.type }), title: value.title,
+                    useSpeechRecognition: value.useSpeechRecognition };
             });
             return take;
         },
-        async saveTake(binding, file, title) {
+        async saveTake(binding, file, title, useSpeechRecognition) {
             if (!crypto.unlocked || file.size > controller.state.quotaBytes) return false;
             const audio = await audioData(file);
             return navigator.locks.request(prefix, async () => {
-                const result = await controller.saveDraft(binding, { audio, title, name: file.name, type: file.type });
+                const result = await controller.saveDraft(binding, { audio, title, name: file.name, type: file.type, useSpeechRecognition });
                 return result.saved;
             });
         },

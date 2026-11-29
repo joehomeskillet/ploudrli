@@ -92,7 +92,7 @@ describe('post-recording review and mobile delivery', () => {
         confirmUpload({ dictation_id: 'report', recording_type: 'bericht' });
         expect((await stop).ok).toBe(true);
         expect(c.model()).toMatchObject({ saveConfirmed: true, targetAudience: null,
-            phase: 'submitted', confirmedTarget: 'Sekretariat Bern' });
+            phase: 'submitted', confirmedTarget: 'Sekretariat Bern', savedRouting: 'Beim Sekretariat eingegangen' });
         expect(client.request.mock.calls.filter(([path]) => path.endsWith('/send'))).toHaveLength(1);
         await c.dispose();
     });
@@ -104,7 +104,8 @@ describe('post-recording review and mobile delivery', () => {
             client: reportClient(), draftMetadata: true, inlineReview: true, isPhone: () => false,
         } });
         await toReview(c, type);
-        expect(c.model()).toMatchObject({ saveConfirmed: true, canConfirm: false });
+        expect(c.model()).toMatchObject({ saveConfirmed: true, canConfirm: false,
+            savedRouting: type === 'bericht' ? 'Versand ans Sekretariat ausstehend' : 'Nur für mich sichtbar · nicht gesendet' });
         await vi.advanceTimersByTimeAsync(1499);
         expect(onOpen).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
@@ -126,7 +127,8 @@ describe('post-recording review and mobile delivery', () => {
             oneButton: true, preflightOnMount: true, fetchPreflight: async () => ({ ok: true, json: async () => ({ routable: true }) }),
         } });
         await toReview(c, type);
-        expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canConfirm: false });
+        expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canConfirm: false,
+            savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Keine automatische Textumwandlung' });
         expect(await c.sendReviewed()).toMatchObject({ ok: false });
         await vi.advanceTimersByTimeAsync(3000);
         expect(c.model()).toMatchObject({ phase: 'title', created: null, canStart: true });
@@ -158,6 +160,27 @@ describe('post-recording review and mobile delivery', () => {
         expect(c.openCreated()).toBe(false);
         expect(onOpen).not.toHaveBeenCalled();
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        await c.dispose();
+    });
+
+    it.each([
+        ['SUCCEEDED', 'Text erstellt'],
+        ['FAILED', 'Text konnte nicht erstellt werden · Aufnahme gespeichert'],
+    ])('uses the server processing result %s for a saved private take', async (processing, savedText) => {
+        vi.useFakeTimers();
+        const detail = (status) => ({ outcome: 'ok', data: {
+            dictation_id: 'private', status_axes: { processing: status },
+        } });
+        const request = vi.fn().mockResolvedValueOnce(detail('RUNNING')).mockResolvedValueOnce(detail(processing));
+        const rec = recorder(async () => ({ dictation_id: 'private', recording_type: 'notiz', use_speech_recognition: true }));
+        const { c } = make({ recorder: rec, options: { client: { request }, inlineReview: true, isPhone: () => true } });
+        c.selectRecordingType('notiz');
+        c.setSpeechRecognition(true);
+        await toReview(c, 'notiz');
+        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText: 'Text wird erstellt' });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText });
+        expect(request.mock.calls.map(([path]) => path)).toEqual(Array(2).fill('/dictations/private/detail'));
         await c.dispose();
     });
 
@@ -204,13 +227,12 @@ it('requires one of four templates and saves private recordings without sending 
         await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
-        const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition,
+            useSpeechRecognition: false, canChangeSpeechRecognition: false,
             plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
-            recordingType: kind, useSpeechRecognition: requiresRecognition,
+            recordingType: kind, useSpeechRecognition: false,
         }));
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
@@ -220,6 +242,34 @@ it('requires one of four templates and saves private recordings without sending 
         expect(c.model().recordingType).toBeNull();
     }
     expect(request).not.toHaveBeenCalled();
+});
+
+it('resets the start choice by type and locks the chosen setting through a paused take', async () => {
+    const { c, rec } = make({ recorder: recorder(async () => ({ dictation_id: 'd', recording_type: 'sitzung' })),
+        options: { oneButton: true, preflightOnMount: true } });
+    expect(c.model()).toMatchObject({ selectedRecordingType: 'bericht', useSpeechRecognition: true });
+    c.setSpeechRecognition(false);
+    c.selectRecordingType('sitzung');
+    expect(c.model()).toMatchObject({ selectedRecordingType: 'sitzung', useSpeechRecognition: false });
+    c.setSpeechRecognition(true);
+    c.selectRecordingType('patientengespraech');
+    expect(c.model().useSpeechRecognition).toBe(false);
+    c.selectRecordingType('bericht');
+    expect(c.model().useSpeechRecognition).toBe(true);
+    c.selectRecordingType('sitzung');
+    c.setSpeechRecognition(true);
+    expect((await c.start('sitzung')).ok).toBe(true);
+    expect(c.pause().ok).toBe(true);
+    expect(c.model()).toMatchObject({ phase: 'paused', recordingType: 'sitzung', useSpeechRecognition: true });
+    expect(c.setSpeechRecognition(false).ok).toBe(false);
+    expect(c.selectRecordingType('notiz').ok).toBe(false);
+    await c.stop();
+    expect((await c.sendRecording()).ok).toBe(true);
+    expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
+        recordingType: 'sitzung', useSpeechRecognition: true,
+    }));
+    expect(c.another().ok).toBe(true);
+    expect(c.model()).toMatchObject({ selectedRecordingType: 'bericht', useSpeechRecognition: true });
 });
 
 it('keeps the recording type fixed when appending to a saved draft', async () => {
@@ -238,11 +288,12 @@ describe('recording view controller', () => {
         const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
         const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
         await c.checkRouting();
-        const take = { title: 'Synthetischer Entwurf', file: audio() };
+        const take = { title: 'Synthetischer Entwurf', file: audio(), useSpeechRecognition: false };
         expect(c.restoreTake(take)).toEqual({ ok: true });
         expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);
         expect(c.model()).toMatchObject({ phase: 'review', recordingType: 'bericht' });
         expect((await c.saveRecording()).ok).toBe(true);
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({ useSpeechRecognition: false }));
         expect(rec.startRecording).not.toHaveBeenCalled();
     });
 
@@ -278,7 +329,8 @@ describe('recording view controller', () => {
         expect((await c.submit()).ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.startRecording).toHaveBeenCalledOnce();
-        expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
+        expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recordingType: type,
+            useSpeechRecognition: !isPrivate, clientUploadId: expect.any(String) }]]);
         if (isPrivate) {
             expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', localVisibility: '', submittedVisibility: '' });
             expect((await c.submit()).ok).toBe(false);
