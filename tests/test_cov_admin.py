@@ -663,8 +663,7 @@ def test_global_admin_who_is_also_team_admin_sees_dashboard(admin_user):
         _login(c, admin_user)
         resp = c.get('/admin')
         assert resp.status_code == 200
-        assert b'<title>Admin dashboard - Ploudrli</title>' in resp.data
-        assert b'<title>Groups - Ploudrli</title>' not in resp.data
+        assert b'id="clinic-admin-root" v-pre data-mode="admin"' in resp.data
     finally:
         _delete_all(m, g)
 

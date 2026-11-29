@@ -6,27 +6,27 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-def test_upstream_header_has_no_v8_markup(clinic_off, world):
+def test_standalone_headers_mount_without_mode_flag(clinic_off, world):
     from src.app import app
 
     client = app.test_client()
     with client.session_transaction() as session:
         session["_user_id"] = str(world["user_admin"])
         session["_fresh"] = True
-    for path in ("/", "/admin"):
+    for path in ("/account", "/admin"):
         response = client.get(path)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        assert "clinic-v8.css" not in html
-        assert "v8-ui" not in html
-        assert 'data-testid="clinic-pages-menu"' not in html
+        assert "clinic-v8.css" in html
+        assert "v8-ui" in html
+        assert 'data-testid="clinic-pages-menu"' in html
 
-    response = client.get("/account")
+    response = client.get("/")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "clinic-v8.css" in html
-    assert "v8-ui" in html
-    assert 'data-testid="clinic-pages-menu"' in html
+    assert "clinic-v8.css" not in html
+    assert "v8-ui" not in html
+    assert 'data-testid="clinic-pages-menu"' not in html
 
 
 def _contrast(text, background, *, property_name="color", minimum=4.5):

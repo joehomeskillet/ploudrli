@@ -196,7 +196,7 @@
                   <div class="tab-scroll">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
                         <header class="pagehead"><h1>Systemstatistik</h1></header>
-                        
+
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button v-for="d in [7, 30, 90]" :key="d" @click="setStatsDays(d)"
                                     class="btn btn--sm min-h-12 min-w-12" :class="statsDays === d ? 'btn--primary' : 'btn--ghost'"
@@ -437,7 +437,7 @@
                         </table>
                     </div>
                   </div><!-- /.tab-scroll -->
-                  
+
                 </div>
 
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
@@ -486,7 +486,7 @@
                   <div class="tab-scroll">
                     <div class="flex justify-between items-center mb-4">
                         <header class="pagehead"><h1>Systemeinstellungen</h1></header>
-                        
+
                         <button @click="loadSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
                     </div>
 
@@ -577,9 +577,9 @@
                              :key="setting.id" class="py-3 border-b border-[var(--border-primary)]">
                             <div class="flex justify-between items-start gap-2">
                                 <div class="flex-grow min-w-0">
-                                    
+
                                     <h3 class="text-sm font-semibold break-words" v-text='({{ clinic_setting_labels | tojson }})[setting.key] || getSettingLabel(setting)'></h3>
-                                    
+
                                     <p v-if="setting.source === 'env'" class="text-xs text-[var(--text-muted)]">Systemvorgabe</p>
                                 </div>
                                 <div class="ml-4 flex basis-1/3 items-center justify-end gap-2 shrink-0">
@@ -607,11 +607,11 @@
                             </span>
                                             <span v-else-if="isPermissionModeSetting(setting.key)" class="text-[var(--text-primary)]">${ permissionModeLabel(setting.value) }</span>
                                             <span v-else-if="setting.key === 'user_search_scope'" class="text-[var(--text-primary)]">${ userSearchScopeLabel(setting.value) }</span>
-                                            
+
                                             <span v-else-if="setting.key === 'audit_log_store_ip'">
                                                 ${ setting.value === 'off' ? 'Aus' : (setting.value === 'truncated' ? 'Gekürzt' : 'Vollständig') }
                                             </span>
-                                            
+
                                             <span v-else-if="setting.value && setting.value.length > 80" class="text-[var(--text-muted)] italic">${ setting.value.substring(0, 80) }...</span>
                                             <span v-else>${ setting.value || t('adminDashboard.notSet') }</span>
                                         </div>
@@ -633,7 +633,7 @@
                         </div>
                     </details>
                   </div><!-- /.tab-scroll -->
-                  
+
                 </div>
 
 
@@ -690,7 +690,7 @@
                   <div class="tab-scroll">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
                         <header class="pagehead"><h1>Systemprotokoll</h1></header>
-                        
+
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
                                 ${t('buttons.refresh')}
@@ -734,11 +734,11 @@
                                 <option v-for="name in auditGroups" :key="name" :value="name">${ t('auditLog.groups.' + name) }</option>
                             </select>
                         </label>
-                        
+
                         <details class="w-full">
                             <summary class="cursor-pointer text-sm">Weitere Filter</summary>
                             <div class="flex flex-wrap items-end gap-3 mt-2">
-                        
+
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">Aufnahmenummer</span>
                             <input type="number" min="1" v-model.trim="auditFilters.recording_id" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-28" data-audit-filter="recording_id">
@@ -757,10 +757,10 @@
                                 <option v-for="name in auditActorKinds" :key="name" :value="name">${ t('auditLog.actors.' + name) }</option>
                             </select>
                         </label>
-                        
+
                             </div>
                         </details>
-                        
+
                         <button v-if="auditHasFilters" type="button" @click="clearAuditFilters" class="btn btn--sm btn--ghost" data-audit-clear>
                             ${t('auditLog.clear')}
                         </button>
@@ -787,11 +787,11 @@
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-[var(--text-primary)]">${ auditActor(row) }</td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">
-                                            
+
                                             <button type="button" class="text-left underline" @click.stop="toggleAuditRow(row.id)"
                                                     :aria-expanded="auditOpenRow === row.id"
                                                     v-text='({{ clinic_audit_events | tojson }})[row.event] || t("auditLog.groups." + row.event_group)'></button>
-                                            
+
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.recording_id != null ? '#' + row.recording_id : '' }</td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.ip || '' }</td>
@@ -802,9 +802,9 @@
                                     <tr v-if="auditOpenRow === row.id" class="bg-[var(--bg-tertiary)]" data-audit-details>
                                         <td colspan="6" class="px-4 py-3 text-sm text-[var(--text-secondary)]">
                                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
-                                                
+
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">Ereigniscode</dt><dd><code class="text-xs">${ row.event }</code></dd></div>
-                                                
+
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.time')}</dt><dd>${ formatDate(row.created_at) }</dd></div>
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.accessBy')}</dt><dd>${ t('auditLog.actors.' + row.actor_kind) }<span v-if="row.actor_token_id != null"> #${ row.actor_token_id }</span></dd></div>
                                                 <div v-if="row.target_user_id != null" class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.target')}</dt><dd>${ auditUserName(row.target_user_id) }</dd></div>
@@ -836,7 +836,7 @@
                         </button>
                     </div>
                   </div><!-- /.tab-scroll -->
-                  
+
                 </div>
 
                 </div><!-- /.tab-content-wrapper -->
@@ -866,7 +866,7 @@
                 </div>
 
                 <div v-if="editingSetting" class="modal-body space-y-4">
-                    
+
                     <p v-if='({{ clinic_setting_help | tojson }})[editingSetting.key]' class="text-sm text-[var(--text-muted)]"
                        v-text='({{ clinic_setting_help | tojson }})[editingSetting.key]'></p>
                     
@@ -884,9 +884,9 @@
                                 ${ Number(editingSetting.value).toLocaleString(uiLocale()) } ${t('adminDashboard.megabytes')}
                             </span>
                             <span v-else-if="editingSetting.key === 'user_search_scope'">${ userSearchScopeLabel(editingSetting.value) }</span>
-                            
+
                             <span v-else-if="editingSetting.setting_type === 'boolean'">${ editingSetting.value === 'true' ? t('webhooks.enabled') : t('adminDashboard.disabled') }</span>
-                            
+
                             <span v-else-if="editingSetting.key === 'asr_timeout_seconds'">
                                 ${ Number(editingSetting.value).toLocaleString(uiLocale()) } ${t('adminDashboard.seconds')} (${ Math.round(Number(editingSetting.value) / 60) } ${t('adminDashboard.minutes')})
                             </span>
