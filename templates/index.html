@@ -206,6 +206,7 @@
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode"
+                                            :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             @close="closeClinicCorrection">
@@ -246,25 +247,8 @@
                     <clinic-recording-view v-if="currentView === 'clinic-recording'" :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
-                    <clinic-live-view v-else-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-view>
-                    <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
-                        <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
-                        <p class="mt-2">Eigenes offenes Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.</p>
-                        <form class="flex flex-wrap items-end gap-2 mt-3" @submit.prevent="openClinicLive()">
-                            <label class="flex flex-col flex-1 min-w-0 text-sm">Diktat suchen
-                                <input type="text" v-model="clinicLiveDraft" list="clinic-live-choices" data-testid="clinic-live-id" autocomplete="off"
-                                       class="w-full px-2 py-2 border rounded" style="min-height: 2.75rem">
-                            </label>
-                            <button type="submit" data-testid="clinic-live-open" class="primary px-3 py-2 border rounded" style="min-height: 2.75rem"
-                                    :disabled="!clinicLiveChoices.resolve(clinicLiveDraft)">Live-Diktat öffnen</button>
-                        </form>
-                        <datalist id="clinic-live-choices"><option v-for="row in clinicLiveChoices.state.rows" :key="row.id" :value="row.label"></option></datalist>
-                        <p role="status" v-if="clinicLiveChoices.state.loading">Diktate werden geladen …</p>
-                        <p role="status" v-else>Suche in geladenen Diktaten. <span v-text="clinicLiveChoices.state.message"></span></p>
-                        <button type="button" :disabled="clinicLiveChoices.state.loading" @click="clinicLiveChoices.load()">Auswahl neu laden</button>
-                        <button v-if="clinicLiveChoices.state.cursor" type="button" :disabled="clinicLiveChoices.state.loading" @click="clinicLiveChoices.load(true)">Weitere Diktate laden</button>
-                    </section>
+                    <clinic-live-draft-picker v-else-if="currentView === 'clinic-live'" ref="clinicLiveMount" :client="clinicClient"
+                                              :author-id="clinicUser.id" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-draft-picker>
                     <clinic-archive-view v-else-if="currentView === 'clinic-archive'" :client="clinicClient"
                                          @open="openClinicMenuDictation" @back="goClinicView('clinic-recordings')"></clinic-archive-view>
                     <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicUser"></clinic-import-view>
@@ -390,7 +374,7 @@
         tbody tr:last-child td:where(.v8-admin-page *){border-bottom:0}
         tbody tr:hover:where(.v8-admin-page *){background:var(--surface)}
         td strong:where(.v8-admin-page *){display:block;color:var(--v8-text);font-weight:650}
-        td small:where(.v8-admin-page *){display:block;font-size:10px;color:var(--v8-muted);margin-top:3px}
+        td small:where(.v8-admin-page *){display:block;font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:3px}
         .tabs:where(.v8-admin-page *){--burgundy:var(--brand-accent);display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow:auto}
         .tabs button:where(.v8-admin-page *){white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--v8-text-2)}
         .tabs button[aria-selected=true]:where(.v8-admin-page *){color:var(--v8-text);border-bottom-color:var(--burgundy)}
@@ -430,7 +414,7 @@
         .v8-ui .v8-admin-page .note p{margin:6px 0 0}
         .v8-ui .v8-admin-page .table-wrap table{margin:0}
         .v8-ui .v8-admin-page th[scope=row] strong{display:block;color:var(--v8-text);font-weight:650}
-        .v8-ui .v8-admin-page th[scope=row] small{display:block;font-size:10px;font-weight:400;color:var(--v8-muted);margin-top:3px}
+        .v8-ui .v8-admin-page th[scope=row] small{display:block;font-size:var(--ui-label-min);font-weight:400;color:var(--v8-muted);margin-top:3px}
         .v8-ui .v8-admin-page th[scope=row]{font-weight:inherit;padding:13px 14px;border-bottom:1px solid var(--v8-line-2);text-align:left}
         .v8-ui .v8-admin-page tbody tr:last-child th[scope=row]{border-bottom:0}
         .v8-ui .v8-admin-page tbody tr.is-selected{background:var(--v8-s1)}

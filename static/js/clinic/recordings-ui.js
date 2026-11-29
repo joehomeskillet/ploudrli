@@ -198,6 +198,12 @@ export function statusBadge(status) {
     }
 }
 
+const PROCESSING_DETAIL = Object.freeze({
+    QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
+    PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
+    FAILED: 'Transkription fehlgeschlagen',
+});
+
 function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
@@ -257,18 +263,14 @@ export function toViewRow(item, userId) {
     const next = sendAttention === 'unconfirmed'
         ? { label: TEXT.checkReceipt, needsAction: true }
         : nextStep(item, pools, userId);
-    const processingState = String(item.processing_status || '').toUpperCase();
-    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
+    const processingStatus = String(item.processing_status || '').toUpperCase();
+    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingStatus);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
-    else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    else if (processingStatus === 'FAILED') processing = 'Text konnte nicht erstellt werden';
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
-    const processingDetail = !preparing && item.text_created !== true ? ({
-        QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
-        PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
-        FAILED: 'Transkription fehlgeschlagen',
-    })[processingState] : null;
+    const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
