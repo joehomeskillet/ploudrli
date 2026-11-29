@@ -15,8 +15,8 @@ Retry needs the operations role, CSRF, an `Idempotency-Key` equal to the body
 `retry_count`). It runs inside the caller's `run_once` receipt, so a replay with the
 same key returns the stored result, and it enqueues through `JobQueue.enqueue` with a
 stable operation key, so even a second key for the same failed attempt gives one job.
-A job whose outcome is UNKNOWN, or that already carries its own operation key (a
-release or delivery), is never retried here; it goes to reconciliation.
+A job whose outcome is UNKNOWN is refused with RECONCILE_REQUIRED. Retired KIS
+output jobs and jobs carrying their own operation key cannot be retried here.
 
 Mounting `create_blueprint` in src/app.py and listing the two endpoints in
 route_policy are left to the consumer package that mounts the view.
@@ -182,7 +182,7 @@ def retry_job(job_id: int, expected_version: int, *, queue=None) -> dict:
     if _state(job) == "UNKNOWN":
         raise JobProblem(422, "RECONCILE_REQUIRED")
     params = _params(job)
-    if any(params.get(name) for name in _OPERATION_KEYS):
+    if job.job_type == "clinic_output" or any(params.get(name) for name in _OPERATION_KEYS):
         raise JobProblem(422, "NOT_RETRYABLE")
     params["clinic_operation_key"] = f"{RETRY_KEY_PREFIX}{job.id}:{expected_version}"
     try:

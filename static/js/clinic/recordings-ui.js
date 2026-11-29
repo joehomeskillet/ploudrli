@@ -222,7 +222,6 @@ function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
     const act = (step) => ({ label: 'Sie sind dran: ' + step, needsAction: true });
-    if (item.recording_type && item.recording_type !== 'bericht') return wait('Privat gespeichert');
     const writer = (step) => {
         if (item.lease_holder) {
             return mine(item.lease_holder) ? act(step) : wait('In Bearbeitung durch ' + (nameOf(item.lease_holder) || 'eine andere Person'));

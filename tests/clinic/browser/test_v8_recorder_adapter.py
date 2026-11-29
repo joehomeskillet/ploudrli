@@ -108,7 +108,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("send-destination")).to_have_text("Wird gesendet an: Schreibdienst V860")
+        expect(view.get_by_test_id("send-destination")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
+        expect(view.get_by_test_id("local-visibility")).to_have_text(
+            "Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät.")
         page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
         view.get_by_test_id("rec-save-draft").click()
         expect(view.get_by_test_id("status")).to_contain_text("Speichern nicht bestätigt")
