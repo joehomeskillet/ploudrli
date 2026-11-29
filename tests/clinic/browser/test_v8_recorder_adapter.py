@@ -130,11 +130,24 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("open-created")).to_have_attribute(
             "href", f'#/diktat/{receipt["dictation_id"]}')
         view.get_by_test_id("save-draft").click()
-        expect(view.get_by_test_id("submit-draft")).to_be_enabled()
-        view.get_by_test_id("submit-draft").click()
+        submit = view.get_by_test_id("submit-draft")
+        expect(submit).to_be_enabled()
+        expect(submit).to_have_attribute("aria-keyshortcuts", "Alt+Shift+Enter")
+        send_requests = []
+        page.on("request", lambda request: send_requests.append(request.url)
+                if request.method == "POST" and request.url.endswith("/send") else None)
+        submit.focus()
+        page.keyboard.press("Alt+Shift+Enter")
+        expect(view.get_by_test_id("send-default")).to_be_visible()
+        page.keyboard.press("Alt+Shift+Enter")
+        assert not send_requests
+        view.get_by_test_id("send-preview").get_by_role("button", name="Abbrechen", exact=True).click()
+        expect(submit).to_be_focused()
+        submit.click()
         expect(view.get_by_test_id("send-default")).to_be_visible()
         view.get_by_role("button", name="Jetzt einreichen").click()
         expect(view.get_by_text("Eingereicht.", exact=True)).to_be_visible()
+        assert len(send_requests) == 1
         assert page.url.endswith("/#/neu")
         assert page.evaluate("window.stockUploadUsed") is False
         assert posts == [app_base + "/upload"] * 2

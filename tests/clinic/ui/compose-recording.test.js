@@ -976,7 +976,9 @@ function fakeVue() {
     return {
         hooks,
         ref: (v) => ({ value: v }),
+        reactive: (v) => v,
         computed: (fn) => ({ get value() { return fn(); } }),
+        watch: (source, fn, options) => { if (options?.immediate) void fn(source()); },
         onMounted: (fn) => hooks.mount.push(fn),
         onBeforeUnmount: (fn) => hooks.unmount.push(fn),
     };
@@ -1078,7 +1080,7 @@ describe('view registration and setup', () => {
         expect(view.m.value.phase).toBe('recording');
         expect(readLevel.mock.calls.length).toBeGreaterThan(pausedSamples);
         const pauses = cancelFrame.mock.calls.length;
-        await vue.hooks.unmount[0]();
+        for (const unmount of vue.hooks.unmount) await unmount();
         expect(cancelFrame.mock.calls.length).toBeGreaterThan(pauses);
         expect(fetchSpy).not.toHaveBeenCalled();
     });
@@ -1115,7 +1117,7 @@ describe('view registration and setup', () => {
         expect(emit).toHaveBeenCalledWith('open', { dictationId: 'rec-1' });
         expect(view.m.value.created).toEqual({ dictationId: 'rec-1' });
         view.act('nope');
-        await Vue.hooks.unmount[0]();
+        for (const unmount of Vue.hooks.unmount) await unmount();
     });
 
     it('reviews an attached take without restarting capture and exposes playback errors', async () => {
@@ -1181,13 +1183,13 @@ describe('view registration and setup', () => {
 
     it('disables the output control and says so where setSinkId is missing, without touching pedal chords', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
-        const shortcuts = { ...view.shortcuts };
+        const shortcuts = { ...view.shortcuts.value };
         view.bindReview({});
         expect(view.outputSupported.value).toBe(false);
         expect(RECORDING_TEMPLATE).toContain(':disabled="!outputSupported"');
         expect(RECORDING_TEMPLATE).toContain('Systemausgang');
         view.bindReview(null);
-        expect(view.shortcuts).toEqual(shortcuts);
+        expect(view.shortcuts.value).toEqual(shortcuts);
     });
 
     it('dispatches only the enabled recorder chords in the mounted view', async () => {
@@ -1196,10 +1198,12 @@ describe('view registration and setup', () => {
         const player = { duration: 12, currentTime: 0, paused: true,
             play: vi.fn(() => { player.paused = false; }), pause: vi.fn(() => { player.paused = true; }) };
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, player }, {});
-        const doc = { body: {}, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
         const inside = { closest: () => ({ dataset: { recordingType: 'bericht' } }) };
         view.root.value = { ownerDocument: doc, contains: (target) => target === inside };
-        vue.hooks.mount[0]();
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
         const [type, dispatch] = doc.addEventListener.mock.calls[0];
         expect(type).toBe('keydown');
         const press = (key, extra) => dispatch({ key, altKey: true, shiftKey: true, target: inside, preventDefault: vi.fn(), ...extra });
@@ -1234,8 +1238,142 @@ describe('view registration and setup', () => {
         expect(player.play).toHaveBeenCalledTimes(2);
         expect(player.pause).toHaveBeenCalledTimes(2);
         expect(rec.startRecording).toHaveBeenCalledOnce();
-        await vue.hooks.unmount[0]();
+        for (const unmount of vue.hooks.unmount) await unmount();
         expect(doc.removeEventListener).toHaveBeenCalledWith('keydown', dispatch);
+    });
+
+    it('uses an override only when focused and does not fall back to reassigned Space', async () => {
+        const rec = recorder();
+        const vue = fakeVue();
+        const defaults = { record_toggle: 'Alt+Shift+R', play_pause: 'Alt+Shift+Space' };
+        const client = { request: vi.fn(async () => ({ outcome: 'ok', data: {
+            defaults, bindings: { ...defaults, record_toggle: 'Ctrl+K', play_pause: 'Space' }, version: 1,
+        } })) };
+        const view = RecordingView.setup({ client, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const doc = { body: {}, hasFocus: vi.fn(() => false), addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        const report = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'bericht' } }) };
+        const note = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'notiz' } }) };
+        view.root.value = { ownerDocument: doc, contains: (target) => target === report || target === note };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":false}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+        const preventDefault = vi.fn();
+        const press = (key, extra) => dispatch({ key, target: doc.body, preventDefault, ...extra });
+        expect(view.shortcuts.value.privateStart).toBe('Control+K');
+        expect(view.shortcuts.value.start).toBeNull();
+        await press('k', { ctrlKey: true, target: note });
+        doc.hasFocus.mockReturnValue(true);
+        await press('R', { altKey: true, shiftKey: true, target: note });
+        await press('k', { ctrlKey: true, target: report });
+        await press('k', { ctrlKey: true });
+        await press(' ', { code: 'Space' });
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('k', { ctrlKey: true, target: note });
+        expect(preventDefault).toHaveBeenCalledOnce();
+        expect(rec.startRecording).toHaveBeenCalledOnce();
+        expect(view.m.value.phase).toBe('recording');
+        expect(view.m.value.recordingType).toBe('notiz');
+        for (const unmount of vue.hooks.unmount) await unmount();
+    });
+
+    it('opens the visible draft preview with the saved finish key and requires explicit confirmation', async () => {
+        const id = 'draft-7';
+        const category = { id: 's1', name: 'Testbereich', version: 1, categories: ['Rot'], required: true };
+        const vue = fakeVue();
+        const rec = recorder(async () => ({ id: 7, dictation_id: id }));
+        const request = vi.fn(async (path) => ({ outcome: 'ok', data: {
+            '/preferences/key-bindings': { version: 1, defaults: { finish: 'Alt+Shift+Enter' }, bindings: { finish: 'Ctrl+K' } },
+            '/categories': { sets: [category] },
+            [`/dictations/${id}/detail`]: { dictation_id: id, etag: 'version', draft_metadata: { title: 'Bericht' }, allowed_actions: ['send'] },
+            [`/dictations/${id}/acceptance-policy`]: { acceptance_required: false },
+            [`/dictations/${id}/send-preview`]: {
+                dictation_id: id, etag: 'version', default_version: 1, default_label: 'Schreibteam', options: [],
+            },
+            [`/dictations/${id}/send`]: {
+                dictation_id: id, status: 'vorbereitung_online', routing_target: { label: 'Schreibteam' },
+            },
+        }[path] }));
+        const props = { client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, active: true };
+        const view = RecordingView.setup(props, {});
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        view.root.value = { ownerDocument: doc, contains: () => false };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+        const preventDefault = vi.fn();
+        const press = () => dispatch({ key: 'k', ctrlKey: true, target: doc.body, preventDefault });
+
+        await toReview(view.c);
+        expect(view.shortcuts.value.send).toBe('Control+K');
+        props.active = false;
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).not.toHaveBeenCalled();
+        props.active = true;
+        expect(await press()).toEqual({ ok: true, receipt: { id: 7, dictation_id: id } });
+        expect(view.m.value.created).toEqual({ dictationId: id });
+        expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        view.openAudioEdits();
+        expect(view.editingDraft.value).toBe(id);
+        expect(view.shortcuts.value.send).toBeUndefined();
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).toHaveBeenCalledOnce();
+        view.editingDraft.value = null;
+        view.protection.value = { model: { state: { status: 'busy' } } };
+        expect(view.shortcuts.value.send).toBeNull();
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).toHaveBeenCalledOnce();
+        view.protection.value = null;
+        view.c.selectCategory(category.id, 'Rot');
+        expect(await press()).toEqual({ ok: true });
+        expect(view.m.value.sendPreview.default_label).toBe('Schreibteam');
+        expect(view.shortcuts.value.send).toBeNull();
+        expect(await press()).toBeUndefined();
+        expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        expect(await view.c.submit()).toEqual({ ok: true });
+        expect(view.m.value.phase).toBe('submitted');
+        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, expect.objectContaining({
+            method: 'POST', ifMatch: 'version',
+            body: { expected_version: 1, categories: [{ set_id: category.id, version: category.version, value: 'Rot' }] },
+        }));
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        for (const unmount of vue.hooks.unmount) await unmount();
+    });
+
+    it('retries a saved take with the finish key and reuses its submission ID', async () => {
+        const id = 'draft-7';
+        const takeId = '05d0e36d-64bb-41ec-bfd3-52c278e75ca5';
+        const vue = fakeVue();
+        const rec = recorder(async () => ({ dictation_id: id, take_id: takeId }));
+        const detail = vi.fn()
+            .mockResolvedValueOnce({ outcome: 'network' })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: id, etag: 'version' } });
+        const request = vi.fn(async (path) => {
+            if (path.endsWith('/detail')) return detail();
+            if (path.endsWith('/send')) return { outcome: 'ok', data: { dictation_id: id, status: 'zu_schreiben' } };
+            return { outcome: 'ok', data: { sets: [] } };
+        });
+        const view = RecordingView.setup({ client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        view.root.value = { ownerDocument: doc, contains: () => false };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+
+        await toReview(view.c);
+        expect((await view.c.sendRecording()).ok).toBe(false);
+        expect(view.m.value.retryingTake).toBe(true);
+        expect(view.shortcuts.value.send).toBe('Alt+Shift+Enter');
+        expect(await dispatch({ key: 'Enter', altKey: true, shiftKey: true, target: doc.body, preventDefault: vi.fn() }))
+            .toEqual({ ok: true });
+        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, {
+            method: 'POST', body: { take_id: takeId }, idempotencyKey: takeId, ifMatch: 'version', timeoutMs: 20_000,
+        });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        for (const unmount of vue.hooks.unmount) await unmount();
     });
 
     it('throws without Vue', () => {
