@@ -67,26 +67,26 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         _wait_loading_overlay_gone(page)
         listing = page.get_by_test_id('clinic-recordings-view')
         count = listing.get_by_test_id('total-count')
-        expect(count).to_have_text('8 Aufnahmen')
+        expect(count).to_have_accessible_name('8 Aufnahmen')
         listing.get_by_test_id('filter-status').select_option('zu_schreiben')
         listing.get_by_test_id('load-more').click()
         search = listing.get_by_test_id('filter-search')
         search.fill('Testaufnahme')
-        expect(count).to_have_text('16 von 16 geladenen Aufnahmen')
+        expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
         refresh = listing.get_by_role('button', name='Aktualisieren')
-        detail = listing.locator('[data-recording-id="ly13-12"] [data-row-action="details"]')
+        detail = listing.locator('[data-recording-id="ly13-12"]').get_by_test_id('open-link')
 
         refresh.click()
         detail.scroll_into_view_if_needed()
         detail.focus()
         expect(listing.get_by_text('Aufnahmen werden aktualisiert …')).to_be_visible()
-        expect(count).to_have_text('16 von 16 geladenen Aufnahmen')
+        expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
         assert len(held) == 1
         respond(held.pop(), rows(1, 10), 'failed')
         retry = listing.get_by_role('button', name='Erneut laden')
         expect(retry).to_be_visible()
         expect(detail).to_be_focused()
-        expect(count).to_have_text('16 von 16 geladenen Aufnahmen')
+        expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
 
         retry.click()
         detail.scroll_into_view_if_needed()
@@ -95,7 +95,7 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         assert len(held) == 1
         respond(held.pop(), rows(1, 10), 'fresh')
         expect(listing.get_by_test_id('load-error')).to_have_count(0)
-        expect(count).to_have_text('16 Aufnahmen')
+        expect(count).to_have_accessible_name('16 Aufnahmen')
         expect(detail).to_be_focused()
         assert abs(detail.bounding_box()['y'] - y) <= 1
         expect(search).to_have_value('Testaufnahme')
@@ -144,10 +144,9 @@ def test_return_restores_the_loaded_recordings_window(browser, app_base, role_st
         listing.get_by_test_id('load-more').click()
         search = listing.get_by_test_id('filter-search')
         search.fill(source['own_title'])
-        expect(listing.get_by_test_id('total-count')).to_have_text('51 Aufnahmen')
+        expect(listing.get_by_test_id('total-count')).to_have_accessible_name('51 Aufnahmen')
         row = listing.locator(f'[data-recording-id="{dictation_id}"]')
-        action = 'details' if scenario == 'app-back' else 'open'
-        opener = row.locator(f'[data-row-action="{action}"]')
+        opener = row.get_by_test_id('open-link')
         opener.scroll_into_view_if_needed()
         expect(opener).to_be_in_viewport(ratio=1)
         y = opener.bounding_box()['y']
@@ -155,16 +154,18 @@ def test_return_restores_the_loaded_recordings_window(browser, app_base, role_st
         scroll_top = host.evaluate('(node) => node.scrollTop')
         assert scroll_top > 0
         opener.press('Enter')
+        expect(page.get_by_test_id('clinic-correction-view')).to_be_visible()
         if scenario == 'app-back':
+            page.get_by_test_id('clinic-dictation-link-detail').click()
             expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
-        else:
+            page.get_by_test_id('clinic-dictation-back').click()
             expect(page.get_by_test_id('clinic-correction-view')).to_be_visible()
         returning = True
         requests.clear()
         if scenario == 'browser-back':
             page.go_back()
         elif scenario == 'app-back':
-            page.get_by_test_id('clinic-dictation-back').click()
+            page.get_by_test_id('clinic-correction-back').click()
         elif scenario == 'new-input':
             with page.expect_request('**/api/clinic/v1/recordings?**cursor=return-window**'):
                 page.get_by_test_id('clinic-correction-back').click()
@@ -193,7 +194,7 @@ def test_return_restores_the_loaded_recordings_window(browser, app_base, role_st
             expect(opener).to_be_focused()
             assert abs(opener.bounding_box()['y'] - y) <= 1
             assert abs(host.evaluate('(node) => node.scrollTop') - scroll_top) <= 1
-        expect(listing.get_by_test_id('total-count')).to_have_text(
+        expect(listing.get_by_test_id('total-count')).to_have_accessible_name(
             '50 Aufnahmen' if scenario == 'vanished' else '51 Aufnahmen')
         assert requests == [(['zu_schreiben'], None), (['zu_schreiben'], 'return-window')]
 

@@ -56,7 +56,7 @@ def test_dark_worklist_filter(browser, live_server, width, height):
         name = page.get_by_label("Name des Filters")
         expect(name).to_be_visible()
         expect(name).to_have_css("font-size", "14px")
-        expect(name).to_have_css("border-top-color", "rgb(204, 216, 211)")
+        expect(name).to_have_css("border-top-color", "rgb(168, 187, 189)")
     finally:
         page.context.close()
 

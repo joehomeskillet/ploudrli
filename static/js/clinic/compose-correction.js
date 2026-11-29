@@ -1177,6 +1177,9 @@ export function createCorrectionViewController(options) {
                 closeMessage.value = '';
                 if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
+            } else if (navigate && editor.lease.value.status === 'held') {
+                await editor.release();
+                if (disposed) return false;
             }
             if (!navigate || !notify) return true;
             closed = true;

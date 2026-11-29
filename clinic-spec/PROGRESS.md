@@ -100,3 +100,7 @@ Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet
 ## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
 
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
+
+## FX-dev137 – Regressionen nach der Design-Integration
+
+Die Browsermatrix verwendet wieder die Breite des gewählten Viewports. Q-MOBILE begrenzt Geräte mit grobem Zeiger auf die Aufnahme. Der Schreibplatz gibt die Bearbeitungssperre beim Schliessen frei. Die Live-Übergabe behält ihren Schutz beim Benutzerwechsel. Der Arbeitspaketbericht enthält die lokalen Prüfungen mit synthetischen Daten und die offenen Befunde.

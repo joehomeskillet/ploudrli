@@ -742,7 +742,7 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
-.v8-ui .dictation-chrome > .button { flex: none; }
+.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); min-inline-size: 12rem; }
 .v8-ui .dictation-chrome .record-tabs {
   flex: 1;
   min-width: 0;

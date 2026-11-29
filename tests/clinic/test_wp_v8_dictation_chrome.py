@@ -20,6 +20,7 @@ def test_worklist_opens_correction_with_staff_and_navigation(live_server, unavai
             page.goto(base + "/")
             page.get_by_test_id("nav-clinic-worklist").click()
             worklist = page.get_by_test_id("clinic-worklist-view")
+            worklist.get_by_test_id("worklist-table-toggle").click()
             row = worklist.locator(f'[data-row][data-id="{dictation}"]')
             with page.expect_response(detail) as read:
                 row.get_by_test_id("preview-row").click()
@@ -44,8 +45,9 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
             page = _login(browser, base, TYPIST)
             _open_from_worklist(page, base)
             page.set_viewport_size({"width": width, "height": height})
-            nav = page.get_by_test_id("clinic-dictation-nav")
-            back = page.get_by_role("button", name="Zurück zur Arbeitsliste", exact=True)
+            nav = page.get_by_role("navigation", name="Diktat", exact=True)
+            back = page.locator('[data-testid="clinic-correction-back"]:visible, [data-testid="clinic-dictation-back"]:visible')
+            expect(back).to_have_accessible_name("Zurück zur Arbeitsliste")
             editor = page.get_by_test_id("clinic-correction-view")
             expect(editor.locator("dd[data-dictator-name]")).to_have_text("u213")
             expect(editor.locator("dd[data-pool-name]")).to_have_text("Schreibdienst 213")
@@ -58,6 +60,9 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                     tab = nav.get_by_test_id(f"clinic-dictation-link-{view}")
                     tab.click()
                     expect(tab).to_have_attribute("aria-current", "page")
+                    expect(back).to_have_accessible_name(
+                        "Zurück zum Editor" if view == "detail" else "Zurück zur Arbeitsliste"
+                    )
                 expect(back.locator(".fa-arrow-right[aria-hidden=true]")).to_be_visible()
                 for el, initial in zip((back, nav), start):
                     rect = el.bounding_box()
