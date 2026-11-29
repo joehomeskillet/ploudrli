@@ -36,6 +36,7 @@ import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
 import { SessionTransportNotice } from './compose-settings.js';
+import { continueSavedRecording } from './recorder-only.js';
 
 function microphoneChoices(microphone) {
     return (microphone?.inputs || []).filter(({ deviceId }) => deviceId && deviceId !== 'default')
@@ -208,8 +209,12 @@ export function createRecordingViewController(options) {
     let knownMicrophone = null;
     let attemptedMicrophone = '';
 
+    const append = opts.appendDraftId ? continueSavedRecording(client, opts.appendDraftId) : null;
+    const recorder = append
+        ? { ...opts.recorder, uploadRecordedAudio: () => append.append(opts.recorder) }
+        : opts.recorder;
     const machine = createRecorderPhases({
-        recorder: opts.recorder, player: opts.player || null, api: client,
+        recorder, player: opts.player || null, api: client,
         authorized: allowed, automaticTitle: opts.oneButton,
     });
     const listeners = new Set();
@@ -1120,6 +1125,7 @@ export function createRecordingViewController(options) {
         retryTimer = null;
         clearMicrophoneChoice();
         pedal?.detach();
+        void append?.dispose();
         fileGeneration += 1;
         unsubscribeMachine();
         listeners.clear();
@@ -1217,7 +1223,7 @@ export const RECORDING_TEMPLATE = `
          style="display: grid; place-items: center; min-height: min(56dvh, 30rem); padding: var(--ui-space-6) var(--ui-space-4); color: var(--ui-text)">
   <h1 id="crv-title" class="sr-only">{{ c.text.title }}</h1>
   <div style="width: 100%; max-width: 32rem; text-align: center">
-    <component :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
+    <component v-if="!recorderOnly" :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
     <button v-if="m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
             class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
             :aria-checked="m.useSpeechRecognition" @click="c.toggleSpeechRecognition()"
@@ -1274,7 +1280,7 @@ export const RECORDING_TEMPLATE = `
                       :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
             </div>
           </div>
-          <a href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
+          <a v-if="!recorderOnly" href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
              @click.prevent="openFileMode" style="${LINK}; font-size: .875rem">oder Datei hochladen</a>
           <div v-if="microphone" role="group" aria-labelledby="crv-microphone-label"
                style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-2); width: 100%; max-width: 20rem; text-align: left">
@@ -1319,6 +1325,7 @@ export const RECORDING_TEMPLATE = `
             </div>
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
+          <button v-if="m.phase === 'review' && recorder.hasRecoveredAudio?.()" type="button" class="button" style="${TOUCH}" @click="c.start(m.recordingType || 'bericht')">Weiter aufnehmen</button>
           <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
           <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" @click="c.sendRecording()">
@@ -1327,14 +1334,14 @@ export const RECORDING_TEMPLATE = `
           <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
                   data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>
         </div>
-        <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+        <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
                   aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
           <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
                   @click="chooseLocal">Aufnahmedatei öffnen</button>
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
-        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
+        <p v-if="!recorderOnly && m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
         <div v-if="microphone && m.canSwitchMicrophone"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <div ref="microphonePicker" role="group" aria-labelledby="crv-active-microphone-label"
@@ -1426,10 +1433,10 @@ export const RECORDING_TEMPLATE = `
           </details>
           <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
             <button v-if="!['submitted', 'notDraft'].includes(m.phase)" type="button" class="button primary" style="${TOUCH}"
-                    :disabled="!m.canSubmit || m.categoriesLoading" data-testid="submit-draft" @click="c.submit()">{{ c.text.submit }}</button>
-            <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
+                    :disabled="!m.canSubmit || m.categoriesLoading" data-testid="submit-draft" @click="c.submit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
+            <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
             <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
-            <button type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
+            <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
           </fieldset>
         </template>
       </div>
@@ -1443,7 +1450,7 @@ export const RECORDING_TEMPLATE = `
         {{ m.phase === 'review' ? 'Entwurf sichern' : c.text.retrySave }}
       </button>
     </div>
-    <div v-if="!m.isPrivate && m.editableDraftId" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+    <div v-if="!recorderOnly && !m.isPrivate && m.editableDraftId" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
       <button ref="audioEditButton" type="button" class="button" style="${TOUCH}"
               data-testid="edit-created-audio" @click="openAudioEdits">Audio bearbeiten</button>
     </div>
@@ -1454,7 +1461,7 @@ export const RECORDING_TEMPLATE = `
 export const RecordingView = {
     name: 'ClinicRecordingView',
     components: { CorrectionView, DraftSendFields, RequiredCategories },
-    emits: ['open', 'worklist'],
+    emits: ['open', 'worklist', 'take'],
     props: {
         client: { type: Object, default: null },
         currentUser: { type: Object, required: true },
@@ -1464,6 +1471,9 @@ export const RecordingView = {
         authorized: { type: Function, default: null },
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
+        recorderOnly: Boolean,
+        active: { type: Boolean, default: true },
+        target: { type: Object, default: null },
     },
     setup(props, ctx) {
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
@@ -1482,8 +1492,11 @@ export const RecordingView = {
             authorized: () => props.currentUser?.id === accountId && props.authorized?.() !== false,
             oneButton: true,
             draftMetadata: true,
-            draftId: history?.state?.recordingDraftId,
-            onDraft: (id) => history?.replaceState({ ...history.state, recordingDraftId: id }, ''),
+            draftId: props.target ? (props.target.append ? null : props.target.id) : history?.state?.recordingDraftId,
+            appendDraftId: props.target?.append ? props.target.id : null,
+            onDraft: (id) => {
+                if (props.active) history?.replaceState({ ...history.state, recordingDraftId: id }, '');
+            },
             preflightOnMount: true,
             preflightPath: '/api/clinic/v1/recording-takes/preflight',
             onOpen: (payload) => emit('open', payload),
@@ -1498,6 +1511,21 @@ export const RecordingView = {
         const off = c.subscribe(() => {
             tick.value += 1;
             recordLevel.sync(c.machine.getState().phase);
+            const phase = c.machine.getState().phase;
+            if (props.active === false && phase === 'recording') c.machine.pauseActiveMedia(phase);
+            emit('take', {
+                open: ['recording', 'paused', 'review', 'failed', 'sending'].includes(phase),
+                busy: phase === 'sending' || c.model().phase === 'submitting',
+            });
+        });
+        V.watch?.(() => props.active, (active) => {
+            if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
+        });
+        ctx?.expose?.({
+            resumeTake: (send) => {
+                if (c.machine.getState().phase === 'paused') return send ? c.stop() : c.resume();
+            },
+            restoreTake: c.machine.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
         V.watch?.(() => props.authorized?.() !== false, () => c.handmic.sync());
@@ -1632,7 +1660,7 @@ export const RecordingView = {
         };
         function onKeydown(event) {
             const doc = root.value?.ownerDocument;
-            if (!doc || editingDraft.value || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || !event.altKey || !event.shiftKey) return;
+            if (props.active === false || !doc || editingDraft.value || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || !event.altKey || !event.shiftKey) return;
             if (event.target !== doc.body && !root.value.contains(event.target)) return;
             const { mode, phase, controls, created } = m.value;
             if (created || mode !== 'record' || props.authorized?.() === false) return;
@@ -1660,7 +1688,7 @@ export const RecordingView = {
             if (m.value.routing) void c.checkRouting();
         }
         const space = (event) => {
-            if (event.code !== 'Space' || event.repeat || event.defaultPrevented
+            if (props.active === false || event.code !== 'Space' || event.repeat || event.defaultPrevented
                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                 || event.target?.isContentEditable
                 || event.target?.closest?.('a, button, input, select, textarea, audio, summary')) return;
