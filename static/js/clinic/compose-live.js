@@ -36,6 +36,7 @@
 import { createClinicApiClient } from './api-client.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
+import { ReadAloud } from './read-aloud-ui.js';
 
 export const COMPOSE_LIVE_VERSION = 1;
 
@@ -596,6 +597,7 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
+    components: { ReadAloud },
     props: BODY_PROPS,
     emits: ['correct'],
     setup(props, { emit }) {
@@ -744,6 +746,8 @@ const LiveBody = {
             <li v-if="state.session.partial" data-state="partial"><em>{{ state.session.partial }}</em> <small class="tag neutral">{{ TEXT.partial }}</small></li>
           </ul>
         </section>
+        <ReadAloud v-if="userId != null" :client="client" :dictation-id="dictationId"
+          :checkpoint="state.session.checkpoint" />
       </div>
     </div>
     <div class="editor-status"><span>{{ TEXT.saved }}: {{ confirmed.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>

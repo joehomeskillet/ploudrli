@@ -603,7 +603,9 @@ def create_blueprint(
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {'categories', 'take_id', 'override', 'expected_version', 'live_revision'}:
+        if not isinstance(body, dict) or body.keys() - {
+            'categories', 'take_id', 'override', 'expected_version', 'live_revision',
+        }:
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')
