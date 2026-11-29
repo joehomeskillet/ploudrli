@@ -481,7 +481,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
-         patch.object(proc, 'ENABLE_AUTO_EXPORT', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \

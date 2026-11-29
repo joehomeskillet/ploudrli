@@ -215,7 +215,7 @@ def test_query_token_is_refused_on_every_method_when_turned_off(world, monkeypat
         _query_tokens('false')
     with app.test_client() as c:
         for method, path in (('get', '/api/v1/recordings'), ('head', '/api/v1/recordings'),
-                             ('post', '/api/v1/tags'), ('delete', '/api/v1/tags/999999')):
+                             ('post', '/api/v1/webhooks'), ('delete', '/api/v1/recordings/999999')):
             resp = getattr(c, method)(f"{path}?token={world['plain']}")
             assert resp.status_code == 401, method
             assert resp.headers.get('WWW-Authenticate', '').startswith('Bearer')

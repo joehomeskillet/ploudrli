@@ -180,7 +180,7 @@ def _api(world):
 ])
 def test_each_edit_fires_one_recording_updated(world, action, fields):
     c = _session(world["me"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"), \
+    with patch("src.api.recordings.reindex_recording_chunks_async"), \
             patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
         if action == "save_title":
             resp = c.post("/save", json={"id": world["rec"], "title": "Saved"})

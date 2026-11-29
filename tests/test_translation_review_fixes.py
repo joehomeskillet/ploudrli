@@ -284,8 +284,7 @@ def test_an_edit_of_the_translation_itself_is_kept(user):
     client = app.test_client()
     _login(client, user)
     edited = _segments(("SPEAKER_00", 0.0, 2.0, "Hola a todos"), ("SPEAKER_01", 2.0, 4.0, "Buenos días"))
-    with patch('src.api.recordings.export_recording'):
-        resp = client.post(f'/recording/{rid}/update_transcription', json={'transcription_translation': edited})
+    resp = client.post(f'/recording/{rid}/update_transcription', json={'transcription_translation': edited})
     assert resp.status_code == 200
     with app.app_context():
         rec = db.session.get(Recording, rid)

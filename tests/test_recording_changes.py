@@ -106,7 +106,6 @@ def _add_token(uid, scopes=None):
 
 def _no_side_effects():
     return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.file_exporter.export_recording"),
             patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)))
 
 
@@ -114,7 +113,8 @@ WRITE_PATHS = {
     "v1 PATCH": lambda w, c: c.patch(f"/api/v1/recordings/{w['rec']}", json={"title": "New"}, headers=_api(w)),
     "v1 PUT notes": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/notes", json={"notes": "n"}, headers=_api(w)),
     "v1 PUT summary": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/summary", json={"summary": "s"}, headers=_api(w)),
-    "v1 tag add": lambda w, c: c.post(f"/api/v1/recordings/{w['rec']}/tags", json={"tag_ids": [w["tag"]]}, headers=_api(w)),
+    "v1 batch tag add": lambda w, c: c.patch("/api/v1/recordings/batch", headers=_api(w),
+                                             json={"recording_ids": [w["rec"]], "updates": {"add_tag_ids": [w["tag"]]}}),
     "web /save": lambda w, c: c.post("/save", json={"id": w["rec"], "title": "Saved"}),
     "web update_speakers": lambda w, c: c.post(f"/recording/{w['rec']}/update_speakers",
                                                json={"speaker_map": {"SPEAKER_00": {"name": "Jane", "isMe": False}}}),
@@ -129,8 +129,8 @@ WRITE_PATHS = {
 @pytest.mark.parametrize("path", sorted(WRITE_PATHS))
 def test_each_write_path_moves_updated_at(world, path):
     _backdate(world["rec"])
-    a, b, d = _no_side_effects()
-    with a, b, d:
+    index, voices = _no_side_effects()
+    with index, voices:
         resp = WRITE_PATHS[path](world, _session(world["me"]))
     assert resp.status_code in (200, 201), (path, resp.get_data(as_text=True)[:300])
     assert _updated(world["rec"]) > PAST + timedelta(days=1000), path
@@ -141,7 +141,7 @@ def test_tag_removal_moves_updated_at(world):
         db.session.add(RecordingTag(recording_id=world["rec"], tag_id=world["tag"], order=0))
         db.session.commit()
     _backdate(world["rec"])
-    resp = _session(world["me"]).delete(f"/api/v1/recordings/{world['rec']}/tags/{world['tag']}", headers=_api(world))
+    resp = _session(world["me"]).delete(f"/api/recordings/{world['rec']}/tags/{world['tag']}")
     assert resp.status_code == 200
     assert _updated(world["rec"]) > PAST + timedelta(days=1000)
 
