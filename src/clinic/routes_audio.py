@@ -27,7 +27,7 @@ from wtforms.validators import ValidationError
 
 from src.clinic import audio_invalidation, audio_render, audio_revisions, audio_segments, lease, live_session
 from src.clinic.audio_format_choice import FormatError, parse_mime
-from src.clinic.config import client_profile, clinic_mode_enabled
+from src.clinic.config import client_profile
 from src.clinic.decoder import detect_container
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.original_audio_output import export_allowed
@@ -154,8 +154,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

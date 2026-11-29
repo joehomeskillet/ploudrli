@@ -170,11 +170,19 @@ def test_foreign_unknown_and_wrong_revision_are_404_without_leak(scene):
     assert flask.test_client().get(url(data.dictation, data.head)).status_code == 401
 
 
-def test_clinic_mode_off_hides_the_route(scene, monkeypatch):
+@pytest.mark.parametrize('mode', [None, '0', '1'])
+def test_route_ignores_the_retired_switch(scene, monkeypatch, mode):
     flask, data, _ = scene
     client = client_for(flask, data.author)
-    monkeypatch.delenv('CLINIC_MODE')
-    assert client.get(url(data.dictation, data.head)).status_code == 404
+    if mode is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', mode)
+    response = client.get(url(data.dictation, data.head))
+    assert response.status_code == 200 and response.headers['X-Audio-Revision'] == data.head
+    assert client_for(flask, data.other).get(url(data.dictation, data.head)).status_code == 404
+    assert client.get(url(data.dictation, data.foreign_head)).status_code == 404
+    assert flask.test_client().get(url(data.dictation, data.head)).status_code == 401
 
 
 def test_conditional_request_is_answered_without_rendering(scene):
