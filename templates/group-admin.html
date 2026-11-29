@@ -1600,5 +1600,6 @@
             }).observe(host, { attributes: true });
         }
     </script>{% endif %}
+    {% if clinic_mode %}{% include 'components/phone/desktop-only.html' %}{% endif %}
 </body>
 </html>

@@ -31,10 +31,18 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# V8-GATE-21 sizes plus the narrow phone case from HM-20.
-VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720), "390x844": (390, 844), "320x568": (320, 568)}
+# The full clinic app has desktop cases. Login and recording are also exercised with touch.
+VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
+MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
+RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
 THEMES = ("light", "dark")
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+
+
+def recorder_context_options(size: str) -> dict:
+    width, height = RECORDER_VIEWPORTS[size]
+    touch = size in MOBILE_VIEWPORTS
+    return {"viewport": {"width": width, "height": height}, "has_touch": touch, "is_mobile": touch}
 
 # Synthetic roles. "lead" is an administrator of the typists' staff pool group (a team admin who
 # is not a site admin); "typist" holds the pool grant play/edit/release, so the correction view opens.
@@ -452,3 +460,28 @@ def write_result(stem: str, payload: dict) -> Path:
     path = OUT_DIR / f"{stem}.json"
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
+
+
+def capture_recorder_only(page, key):
+    root = os.environ.get("MB01_ARTIFACTS")
+    if not root:
+        return
+    stem = Path(root) / key
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("!document.documentElement.classList.contains('app-loading')")
+    page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
+    rendered = page.evaluate("""root => {
+        const snapshot = document.documentElement.cloneNode(true);
+        snapshot.querySelectorAll('script, meta[http-equiv], meta[name="csrf-token"], input[name="csrf_token"]')
+            .forEach(node => node.remove());
+        snapshot.querySelectorAll('link[href], img[src]').forEach(node => {
+            const attr = node.matches('link') ? 'href' : 'src';
+            const url = new URL(node.getAttribute(attr), location.href);
+            if (url.origin === location.origin && url.pathname.startsWith('/static/')) {
+                node.setAttribute(attr, root + url.pathname);
+                node.removeAttribute('srcset');
+            } else if (node.matches('link[rel="stylesheet"]')) node.remove();
+        });
+        return '<!doctype html>' + snapshot.outerHTML;
+    }""", ROOT.as_uri())
+    stem.with_suffix(".html").write_text(rendered, encoding="utf-8")
