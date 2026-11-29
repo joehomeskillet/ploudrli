@@ -545,6 +545,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicOpenerByEntry = new Map();
             const clinicExactByEntry = new Map();
             const clinicExactTarget = shallowRef(null);
+            let clinicLookupInputVersion = null;
             let clinicWorklistReturn = null;
             let clinicInputVersion = 0;
             const noteClinicInput = () => { clinicInputVersion += 1; };
@@ -557,6 +558,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicViewMount = ref(null);
             const clinicLiveMount = ref(null);
             const clinicOrigin = ref(initialClinicRoute.origin || defaultClinicView);
+            const clinicRecordingWorklist = computed(() => clinicOrigin.value === 'clinic-recordings'
+                ? clinicOpenedRows.get(clinicDictationId.value)?.recordingWorklist : null);
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || isClinicDictationView(currentView.value)
                 ? clinicOrigin.value : currentView.value));
             const clinicDictationViewActive = computed(() => isClinicDictationView(currentView.value));
@@ -667,7 +670,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const opener = previousExact?.opener
                     || (isDictationSurface(previousView) && clinicOpenerByEntry.get(previousEntry?.id));
                 const inputVersion = clinicInputVersion;
-                clinicExactTarget.value = exact ? { id: exact.id, opener: exact.opener,
+                clinicLookupInputVersion = route.view === 'clinic-detail' && sameEntry(clinicEntry, previousExact?.detailsEntry)
+                    ? inputVersion : null;
+                clinicExactTarget.value = exact ? { id: exact.id, opener: exact.opener, detailsEntry: exact.detailsEntry,
                     canFocus: () => clinicInputVersion === inputVersion } : null;
                 clinicListReturn.value = null;
                 if (isDictationSurface(route.view) && !traversing) {
@@ -799,12 +804,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             const requestClinicCorrectionClose = () => navigateClinic({ ...clinicOriginRoute(), reviewOnClose: true });
             const closeClinicCorrection = () => navigateClinic(clinicOriginRoute(), true);
             const goClinicView = (view) => navigateClinic({ view });
-            const locateClinicWorklist = (payload) => {
-                const id = payload?.dictationId;
-                if (recorderOnly.value || currentView.value !== 'clinic-recordings' || !dictationUuid.test(id)) return;
-                const snapshot = clinicListMount.value?.captureReturn?.(payload);
-                const opener = snapshot && { ...snapshot, id, view: 'clinic-recordings', entry: clinicEntry };
-                navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener } });
+            const locateClinicWorklist = () => {
+                const id = clinicDictationId.value;
+                if (recorderOnly.value || currentView.value !== 'clinic-detail' || !dictationUuid.test(id)
+                    || !clinicRecordingWorklist.value?.available) return;
+                const opener = clinicOpenerByEntry.get(clinicEntry.id);
+                navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener, detailsEntry: clinicEntry } });
+            };
+            const restoreClinicLookupFocus = ({ el }) => {
+                if (clinicLookupInputVersion === clinicInputVersion && !recorderOnly.value) el.focus({ preventScroll: true });
+                clinicLookupInputVersion = null;
             };
             const guardClinicHeaderLink = (event) => {
                 if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value && !needsClinicLiveDeparture({}))
@@ -6068,7 +6077,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Clinic worklist (null client and user with CLINIC_MODE off)
                 clinicWorklistEnabled: !!clinicWorklist,
                 clinicClient: clinicWorklist ? clinicWorklist.client : null,
-                clinicExactTarget, locateClinicWorklist,
+                clinicExactTarget, clinicRecordingWorklist, locateClinicWorklist, restoreClinicLookupFocus,
                 clinicUser: clinicWorklist ? clinicWorklist.user : null,
                 clinicStartSelection: clinicWorklist?.startSelection || null,
                 clinicCorrectionId, clinicCorrectionVisible, clinicRecorderSurfaceOnly, clinicOpenMode, clinicCorrectionRow,

@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
@@ -49,8 +48,20 @@ def card(view, dictation_id):
     return view.locator(f'[data-recording-id="{dictation_id}"]')
 
 
-def locate(row):
-    return row.get_by_role("link", name=re.compile("^In Arbeitsliste anzeigen"))
+def open_details(page, row):
+    row.get_by_test_id("open-link").press("Enter")
+    editor = page.get_by_test_id("clinic-correction-view")
+    expect(editor.locator('[data-context-toggle="assignment"]')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+    with page.expect_response(lambda response: response.url.endswith("/leases")
+                              and response.request.method == "GET"):
+        page.get_by_test_id("clinic-dictation-link-detail").click()
+    details = page.get_by_test_id("clinic-detail-view")
+    expect(details.get_by_test_id("detail-header")).to_be_visible()
+    return details
+
+
+def locate(details):
+    return details.get_by_role("button", name="In Arbeitsliste anzeigen", exact=True)
 
 
 def target_id(page, base):
@@ -87,15 +98,16 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
         page.route("**" + FILTERS, lambda route: route.fulfill(json={"items": [FILTER]}))
         page.route(f"**{FILTERS}/{FILTER_ID}", lambda route: route.fulfill(json=FILTER))
         page.route("**" + ROWS + "?**", filtered_rows)
-        support._show_worklist(page, base)
+        support._open_shell_view(page, base, "#/arbeitsliste")
         worklist = page.get_by_test_id("clinic-worklist-view")
         selection = worklist.locator("#wf-select")
-        query = worklist.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer")
-        chip = worklist.locator('[data-chip="open"]')
+        query = worklist.get_by_placeholder("Suchen nach Name, Team oder Fallnummer")
+        status = worklist.get_by_test_id("worklist-status-filter")
+        worklist.get_by_test_id("worklist-table-toggle").click()
         selection.select_option(FILTER_ID)
         query.fill("Stimmprobe")
         query.press("Enter")
-        chip.click()
+        status.select_option("open")
         next_page = worklist.get_by_role("button", name="Nächste Seite")
         expect(next_page).to_be_enabled()
         next_page.click()
@@ -107,13 +119,17 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
 
         page.get_by_test_id("nav-recordings").click()
         recordings = page.get_by_test_id("clinic-recordings-view")
-        source = card(recordings, target)
-        link = locate(source)
-        expect(link).to_be_visible()
         note = recordings.locator("[data-recording-id]").filter(has_text="Synthetische Notiz")
-        expect(note.get_by_test_id("worklist-reason")).to_have_text("Private Aufnahme. Sie erscheint nicht in der Arbeitsliste.")
-        expect(locate(note)).to_have_count(0)
-        source.locator('[data-row-action="details"]').focus()
+        details = open_details(page, note)
+        expect(details.get_by_test_id("worklist-reason")).to_have_text("Private Aufnahme. Sie erscheint nicht in der Arbeitsliste.")
+        expect(locate(details)).to_have_count(0)
+        page.get_by_test_id("clinic-dictation-back").click()
+        page.get_by_test_id("clinic-correction-back").click()
+        details = open_details(page, card(recordings, target))
+        link = locate(details)
+        expect(link).to_be_visible()
+        link.focus()
+        page.keyboard.press("Shift+Tab")
         page.keyboard.press("Tab")
         expect(link).to_be_focused()
         assert link.bounding_box()["height"] >= 48
@@ -122,10 +138,10 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
         row = worklist.locator("[data-row]")
         expect(row).to_have_attribute("data-id", target)
         expect(row).to_be_focused()
-        expect(row).to_have_attribute("aria-selected", "false")
-        expect(row.get_by_role("checkbox")).not_to_be_checked()
+        expect(row.get_by_role("checkbox")).to_have_count(0)
+        expect(worklist.get_by_test_id("detail-panel")).to_have_count(0)
         expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
-        assert not any("/leases" in url or "/protection" in url for url in requests)
+        assert not [url for url in requests if url.endswith(("/leases", "/acquire", "/protection"))]
         assert any(url.endswith(f"{ROWS}?dictation_id={target}") for url in requests)
 
         page.go_back()
@@ -137,7 +153,7 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
         expect(pager).to_contain_text("Seite 2 von 2")
         expect(selection).to_have_value(FILTER_ID)
         expect(query).to_have_value("Stimmprobe")
-        expect(chip).to_have_attribute("aria-pressed", "true")
+        expect(status).to_have_value("open")
         expect(checkbox).to_be_checked()
         expect(worklist.get_by_test_id("bulk-bar")).to_contain_text("1")
         assert not errors, errors
@@ -154,7 +170,7 @@ def test_revoked_assignment_uses_current_scope_and_network_errors_are_distinct(b
         assert item["in_worklist"] is True
         support._show_recordings(page, base)
         recordings = page.get_by_test_id("clinic-recordings-view")
-        link = locate(card(recordings, target))
+        link = locate(open_details(page, card(recordings, target)))
         expect(link).to_be_visible()
         exact_url = base + ROWS + "?dictation_id=" + target
         page.route(exact_url, lambda route: route.abort())
@@ -225,11 +241,11 @@ def test_recordings_worklist_layout(browser, app_base, role_states, size, theme)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         stem = f"{size}-{theme}"
-        if size in support.MOBILE_VIEWPORTS:
+        if size == "390x844":
             for fragment in ("aufnahmen", "arbeitsliste"):
                 support._open_shell_view(page, app_base, "#/" + fragment)
                 expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
-                expect(page.locator('[data-row-action="worklist"]')).to_have_count(0)
+                expect(page.get_by_test_id("recording-worklist-link")).to_have_count(0)
                 capture(page, f"{fragment}-recorder-only-{stem}")
             assert not errors, errors
             return
@@ -239,12 +255,16 @@ def test_recordings_worklist_layout(browser, app_base, role_states, size, theme)
         support._show_recordings(page, app_base)
         expect(page.locator("html.dark")).to_have_count(int(theme == "dark"))
         recordings = page.get_by_test_id("clinic-recordings-view")
-        link = locate(card(recordings, target))
+        capture(page, f"aufnahmen-rows-{stem}")
+        link = locate(open_details(page, card(recordings, target)))
         link.focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        expect(link).to_be_focused()
         expect(link).to_be_in_viewport(ratio=1)
         assert link.evaluate("(el) => getComputedStyle(el).outlineStyle !== 'none'")
-        assert link.evaluate("(el) => getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth")
-        capture(page, f"aufnahmen-rows-{stem}")
+        assert link.evaluate("(el) => el.scrollWidth <= el.clientWidth")
+        capture(page, f"diktatdetails-{stem}")
         link.press("Enter")
         worklist = page.get_by_test_id("clinic-worklist-view")
         expect(worklist.locator("[data-row]")).to_be_focused()

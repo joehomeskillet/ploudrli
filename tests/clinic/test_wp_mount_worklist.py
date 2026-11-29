@@ -466,9 +466,11 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             page.route(re.compile(re.escape(rows_url) + r"(?:\?.*)?$"), serve_rows)
             page.get_by_test_id("nav-clinic-worklist").click()
             view = page.get_by_test_id("clinic-worklist-view")
+            table_toggle = view.get_by_test_id("worklist-table-toggle")
+            table_toggle.click()
             named_filter = view.locator("#wf-select")
-            search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer")
-            open_chip = view.locator('[data-chip="open"]')
+            search = view.get_by_placeholder("Suchen nach Name, Team oder Fallnummer")
+            status = view.get_by_test_id("worklist-status-filter")
             rows = view.locator("[data-row]")
             dictation_id = target["dictation_id"]
             row = view.locator(f'[data-row][data-id="{dictation_id}"]')
@@ -482,7 +484,7 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             with page.expect_response(lambda response: scoped_page(response, 1)) as applied:
                 search.press("Enter")
             assert applied.value.ok
-            open_chip.click()
+            status.select_option("open")
             with page.expect_response(lambda response: scoped_page(response, 2)) as advanced:
                 pager.get_by_role("button", name="Nächste Seite").click()
             assert advanced.value.ok
@@ -521,10 +523,11 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
                         page.get_by_test_id("clinic-correction-back").click()
                 assert restored.value.ok
                 expect(editor).to_be_hidden()
+                expect(table_toggle).to_have_attribute("aria-pressed", "true")
                 expect(pager).to_contain_text("Seite 2 von 2")
                 expect(named_filter).to_have_value(filter_id)
                 expect(search).to_have_value(term)
-                expect(open_chip).to_have_attribute("aria-pressed", "true")
+                expect(status).to_have_value("open")
                 expect(rows).to_have_count(15 if opener_missing else 16)
                 if opener_missing:
                     expect(row).to_have_count(0)

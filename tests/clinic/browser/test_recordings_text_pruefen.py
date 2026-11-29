@@ -79,13 +79,18 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
 
 
 def test_view_only_user_has_no_correction_button(browser, app_base, role_states):
+    path = app_base + '/api/clinic/v1/recordings'
+    with browser.new_context(storage_state=role_states['author']) as author:
+        recordings = author.request.get(path)
+        assert recordings.ok
+        [target] = [row for row in recordings.json()['items'] if row['own_title'] == 'Text wartet auf Prüfung']
     context = browser.new_context(storage_state=role_states['admin'])
     try:
         page = context.new_page()
         support._show_recordings(page, app_base)
-        response = page.request.get(app_base + '/api/clinic/v1/recordings')
+        response = page.request.get(path)
         assert response.ok
-        [item] = [row for row in response.json()['items'] if row['own_title'] == 'Text wartet auf Prüfung']
+        [item] = [row for row in response.json()['items'] if row['dictation_id'] == target['dictation_id']]
         row = page.locator(f'[data-id="{item["dictation_id"]}"]')
         expect(row).to_be_visible()
         card = page.locator('.cl-reference-row').filter(has=row)

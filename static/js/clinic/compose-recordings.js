@@ -223,7 +223,11 @@ export const RecordingsView = {
         }
         function rowContext(id) {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
-            return row && { dictator: row.author, pool: row.poolText };
+            return row && {
+                dictator: row.author,
+                pool: row.poolText,
+                recordingWorklist: { available: row.inWorklist === true, reason: row.worklistReason },
+            };
         }
         function jumpToPending() {
             const heading = root.value?.querySelector('#crv-pending-title');

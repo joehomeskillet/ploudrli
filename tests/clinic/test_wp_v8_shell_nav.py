@@ -206,7 +206,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             assert _hash(page) == f"#/diktat/{dictation}"
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

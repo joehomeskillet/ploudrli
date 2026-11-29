@@ -325,7 +325,14 @@
                     {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView') }}
                     <clinic-detail-view v-if="currentView === 'clinic-detail'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
-                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView"></clinic-detail-view>
+                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView">
+                        <template #recording-worklist>
+                            <button v-if="clinicRecordingWorklist?.available" type="button" class="button" style="min-height:48px"
+                                    data-testid="recording-worklist-link" @click="locateClinicWorklist"
+                                    @vue:mounted="restoreClinicLookupFocus">In Arbeitsliste anzeigen</button>
+                            <p v-else-if="clinicRecordingWorklist?.reason" class="hint" data-testid="worklist-reason" v-text="clinicRecordingWorklist.reason"></p>
+                        </template>
+                    </clinic-detail-view>
                     <clinic-review-view v-else-if="currentView === 'clinic-review'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         @close="closeClinicDictationView" @correct="openClinicEditorFromView"></clinic-review-view>
                     <clinic-output-view v-else-if="currentView === 'clinic-output'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-output-view>
