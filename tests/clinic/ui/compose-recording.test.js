@@ -81,8 +81,13 @@ describe('post-recording review and mobile delivery', () => {
         const rec = recorder(() => new Promise((resolve) => { confirmUpload = resolve; }));
         const client = reportClient();
         const { c } = make({ recorder: rec, options: {
-            client, draftMetadata: true, inlineReview: true, isPhone: () => true,
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, default_secretariat: { names: ['Sekretariat Bern'], version: 1 },
+            }) }),
         } });
+        await c.checkRouting();
+        expect(c.model().mobileDestination).toBe('Geht nach dem Speichern automatisch an: Sekretariat Bern');
         c.setTitle('Bericht');
         await c.start('bericht');
         const stop = c.stop();
@@ -95,6 +100,30 @@ describe('post-recording review and mobile delivery', () => {
             phase: 'submitted', confirmedTarget: 'Sekretariat Bern', savedRouting: 'Beim Sekretariat eingegangen' });
         expect(client.request.mock.calls.filter(([path]) => path.endsWith('/send'))).toHaveLength(1);
         await c.dispose();
+    });
+
+    it.each([
+        [{ routable: false, can_save_report: true },
+            'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.'],
+        [{ routable: true, default_secretariat: { names: ['Sekretariat Bern'], version: 1 } },
+            'Geht nach dem Speichern automatisch an: Sekretariat Bern'],
+    ])('saves a phone report without sending to a default not shown at the start (%j)', async (preflight, notice) => {
+        const client = reportClient({ defaultLabel: 'Sekretariat Nord', defaultVersion: 2 });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => preflight }),
+        } });
+        try {
+            await c.checkRouting();
+            expect(c.model().mobileDestination).toBe(notice);
+            await toReview(c);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, canStartAnother: true,
+                savedRouting: 'Versand ans Sekretariat ausstehend' });
+            expect(client.request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        } finally {
+            await c.dispose();
+        }
     });
 
     it.each(recordingTypes)('opens a saved desktop %s in the editor after showing confirmation', async (type) => {
@@ -177,9 +206,9 @@ describe('post-recording review and mobile delivery', () => {
         c.selectRecordingType('notiz');
         c.setSpeechRecognition(true);
         await toReview(c, 'notiz');
-        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText: 'Text wird erstellt' });
+        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText: 'Text wird erstellt', textPending: true });
         await vi.advanceTimersByTimeAsync(1000);
-        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText });
+        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText, textPending: false });
         expect(request.mock.calls.map(([path]) => path)).toEqual(Array(2).fill('/dictations/private/detail'));
         await c.dispose();
     });
@@ -1373,7 +1402,7 @@ describe('view registration and setup', () => {
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
         expect(Object.keys(RecordingView.props)).toEqual([
             'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
-            'recorderOnly', 'active', 'target',
+            'processingLocationConfirmed', 'recorderOnly', 'active', 'target',
         ]);
         expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
     });
@@ -1391,10 +1420,10 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('c.text.open');
     });
 
-    it('expands the shared record level meter with its browser-only caption', () => {
+    it('expands the shared record level meter with its plain-language caption', () => {
         expect(RECORDING_TEMPLATE).toContain('data-testid="record-level"');
         expect(RECORDING_TEMPLATE).toContain('role="meter"');
-        expect(RECORDING_TEMPLATE).toContain('Browser-Aufnahmepegel · nicht der Windows-Mixer');
+        expect(RECORDING_TEMPLATE).toContain('Bewegen sich die Balken, nimmt das Mikrofon Ihre Stimme auf.');
         expect(RECORDING_TEMPLATE).toContain('Standardmikrofon');
     });
 
@@ -1701,6 +1730,7 @@ describe('view registration and setup', () => {
         try {
             for (const mount of vue.hooks.mount) await mount();
             await vi.waitFor(() => expect(report.m.value.targetAudience).toEqual(serviceAudience));
+            expect(report.m.value.targetTeam).toBe('Sekretariat Bern');
             expect(report.m.value.draft.deadlineText).toBe('03.12.2026');
             const target = { tagName: 'TEXTAREA' };
             const currentTarget = { ownerDocument: { hasFocus: () => true }, contains: (node) => node === target };

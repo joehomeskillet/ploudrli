@@ -31,7 +31,8 @@ import { dispatchBinding, scopedKeyEvent, useKeyBindings } from './key-bindings-
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import {
-    createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable, LABELS, receiptDictationId, UPLOAD_PROGRESS,
+    BACKGROUND_TRANSCRIPTION_HINT, createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
+    LABELS, receiptDictationId, UPLOAD_PROGRESS,
 } from './recorder-phases-ui.js';
 import { createRecordLevelController, RECORD_LEVEL_TEMPLATE } from './record-level-ui.js';
 import { createPedalController } from './pedal-ui.js';
@@ -40,7 +41,6 @@ import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
 import { readAudioRevision } from './correction-editor-ui.js';
-import { SessionTransportNotice } from './compose-settings.js';
 import { continueSavedRecording, watchRecorderOnly } from './recorder-only.js';
 import { usePlaybackOutput } from './playback-gain-ui.js';
 
@@ -62,6 +62,7 @@ const MOBILE_RESET_MS = 3000;
 const EDITOR_OPEN_MS = 1500;
 const SELF_CORRECTION_LABEL = 'Selbst korrigieren';
 const isSelfCorrectionLabel = (label) => label === SELF_CORRECTION_LABEL || label?.startsWith(SELF_CORRECTION_LABEL + ' (');
+const NO_SECRETARIAT = 'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.';
 
 function swissDeadline(value) {
     return value?.split('-').reverse().join('.') || '';
@@ -306,6 +307,8 @@ export function createRecordingViewController(options) {
     let pendingMetadata = null;
     let takeDuration = null;
     let mobileDelivery = null;
+    let defaultSecretariat = null;
+    let takeSecretariat;
     let mobileResetTimer = null;
     let editorOpenTimer = null;
     let textStatusTimer = null;
@@ -440,6 +443,7 @@ export function createRecordingViewController(options) {
         const generation = ++routingGeneration;
         routing = 'routingPending';
         fileTarget = null;
+        defaultSecretariat = null;
         plannedServices = [];
         plannedDirectDestination = '';
         notify();
@@ -453,10 +457,16 @@ export function createRecordingViewController(options) {
         }
         if (state.disposed || !allowed() || generation !== routingGeneration) return;
         const available = preflight?.routable;
+        const names = serviceNames(preflight?.default_secretariat?.names);
+        const version = preflight?.default_secretariat?.version;
+        if (available === true && names.length && Number.isInteger(version) && version > 0) {
+            defaultSecretariat = { label: names.join(', '), version };
+        }
         if (available === true) fileTarget = preflight.file_target;
         plannedServices = available === true ? serviceNames(preflight.staff_service_names) : [];
         plannedDirectDestination = available === true ? directDestination(preflight) : '';
-        routing = available === true ? null : available === false ? 'routingMissing' : 'routingError';
+        const canSave = phone() && preflight?.can_save_report === true;
+        routing = available === true || canSave ? null : available === false ? 'routingMissing' : 'routingError';
         notify();
     }
 
@@ -586,6 +596,7 @@ export function createRecordingViewController(options) {
             if (detail.value?.outcome === 'ok' && current?.dictation_id === id && current.etag) {
                 target.etag = current.etag;
                 target.recordingType = current.recording_type;
+                target.staffPools = current.staff_pools?.map((pool) => pool.name).filter(Boolean) ?? [];
                 target.duration = current.duration_seconds;
                 target.asrStatus = current.status_axes?.processing;
                 target.useSpeechRecognition = current.use_speech_recognition;
@@ -848,6 +859,12 @@ export function createRecordingViewController(options) {
     const chosenTarget = () => sendPreview?.options[selectedTarget];
     const targetLabel = () => chosenTarget()?.label || sendPreview?.default_label || '';
     const targetAudience = () => chosenTarget() ? chosenTarget().audience : sendPreview?.default_audience;
+    const targetTeam = () => {
+        const choice = chosenTarget();
+        const label = targetLabel();
+        if (choice?.mode === 'staff_pool' || (!choice && draft?.staffPools?.includes(label))) return label;
+        return [...new Set((targetAudience() ?? []).flatMap(({ teams }) => teams || []))].join(', ');
+    };
     const canSaveDefault = () => (inlineReview() || desktopFile()) && canSubmit() && !savingDefault && !pendingSend && !!chosenTarget();
 
     function selectTarget(index) {
@@ -995,12 +1012,21 @@ export function createRecordingViewController(options) {
 
     async function sendMobileReport() {
         if (submission === 'submitted') return;
+        if (takeSecretariat === null) {
+            mobileDelivery = 'missing';
+            return;
+        }
         if (!sendPreview || routing || !allowed() || state.disposed) {
             mobileDelivery = 'refused';
             return;
         }
         if (sendPreview.default_version < 1 || !sendPreview.default_label || !Array.isArray(sendPreview.default_audience)) {
             mobileDelivery = 'missing';
+            return;
+        }
+        if (takeSecretariat && takeSecretariat.version !== sendPreview.default_version) {
+            submitError = 'Das Sekretariat hat sich seit dem Aufnahmestart geändert.';
+            mobileDelivery = 'refused';
             return;
         }
         await (categoryRequest || (categoryLoad === null ? loadCategories() : null));
@@ -1074,6 +1100,7 @@ export function createRecordingViewController(options) {
         const forTake = voxEnabled;
         const previousChoice = machine.getState().useSpeechRecognition;
         const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? kind === REPORT : useSpeechRecognition);
+        if (opts.preflightOnMount) takeSecretariat = phone() ? defaultSecretariat : null;
         startingType = kind;
         starting = true;
         notify();
@@ -1190,6 +1217,7 @@ export function createRecordingViewController(options) {
         textStatusReceipt = null;
         takeTextState = null;
         mobileDelivery = null;
+        takeSecretariat = undefined;
         retriedAutomatically = false;
         pendingMetadata = null;
         takeDuration = null;
@@ -1436,6 +1464,9 @@ export function createRecordingViewController(options) {
         const useRecognition = receipt()?.use_speech_recognition ?? draft?.useSpeechRecognition ?? s.useSpeechRecognition
             ?? (created() && !clientUploadId ? null : recognitionRequired() || useSpeechRecognition);
         const asrStatus = takeTextState ?? draft?.asrStatus;
+        const textPending = useRecognition !== false && !['SKIPPED', 'FAILED', 'SUCCEEDED'].includes(asrStatus)
+            && (useRecognition === true || ['PENDING', 'RUNNING'].includes(asrStatus));
+        const secretariat = allowed() && !state.disposed && (starting || s.recordingType ? takeSecretariat : defaultSecretariat);
         const retry = retryingTake();
         const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
@@ -1468,6 +1499,7 @@ export function createRecordingViewController(options) {
             defaultNotice,
             sendPreview,
             targetLabel: targetLabel(),
+            targetTeam: opts.reportEditor && sendPreview ? targetTeam() : '',
             targetAudience: allowed() && !state.disposed && !phone() ? targetAudience() ?? null : null,
             canReviewTarget: canReviewTarget(),
             duration: formatRecordingDuration(draft?.duration ?? receipt()?.audio_duration ?? takeDuration),
@@ -1477,7 +1509,10 @@ export function createRecordingViewController(options) {
             savedText: useRecognition === false || asrStatus === 'SKIPPED' ? 'Keine automatische Textumwandlung'
                 : asrStatus === 'SUCCEEDED' ? 'Text erstellt'
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
-                : useRecognition === true || ['PENDING', 'RUNNING'].includes(asrStatus) ? 'Text wird erstellt' : '',
+                : textPending ? 'Text wird erstellt' : '',
+            textPending,
+            mobileDestination: secretariat ? `Geht nach dem Speichern automatisch an: ${secretariat.label}`
+                : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
             saveStatus: phase() === 'sending' ? 'Wird gespeichert …' : '',
             mobileCompletion: saveConfirmed && mobileDelivery !== null,
             mobileStatus: saveConfirmed && mobileDelivery !== null ? mobileStatus() : '',
@@ -1824,10 +1859,14 @@ const RECORDER_REVIEW = `
       {{ m.savedRouting }}
     </p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
+    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Dauer {{ reviewDuration }}</p>
     <p v-if="recorderOnly && m.privateTake">Sie finden die Aufnahme am Computer unter «Aufnahmen».</p>
     <p v-else-if="recorderOnly && m.phase === 'submitted'">Sie finden den Bericht am Computer unter «Aufnahmen».</p>
-    <p v-else-if="recorderOnly && m.canStartAnother">Sie finden den Entwurf unter «Aufnahmen». {{ m.mobileStatus }}</p>
+    <template v-else-if="recorderOnly && m.canStartAnother">
+      <p>{{ m.mobileStatus }}</p>
+      <p>Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
+    </template>
     <div v-if="recorderOnly" class="recorder-complete-actions recorder-review-bar">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>
@@ -1888,7 +1927,6 @@ export const RECORDING_TEMPLATE = `
          data-testid="clinic-recording-view" aria-labelledby="crv-title">
   <div v-if="postCapture" class="clinic-recording-body recorder-review-body">${RECORDER_REVIEW}</div>
   <div v-else class="clinic-recording-body">
-    <component :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
     <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
     <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
@@ -1933,7 +1971,7 @@ export const RECORDING_TEMPLATE = `
                       <path :d="purposeIcons[type.id]" />
                     </svg>
                     {{ type.label }}
-                    <small class="recorder-routing">
+                    <small v-if="type.id !== 'bericht' || !recorderOnly" class="recorder-routing">
                       <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} Ans Sekretariat</template>
                       <template v-else>${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
                     </small>
@@ -1954,12 +1992,12 @@ export const RECORDING_TEMPLATE = `
                   <span>{{ enabled ? 'Ja' : 'Nein' }}</span>
                 </label>
               </div>
-              <p id="crv-recognition-hint">Die Spracherkennung läuft lokal auf dem Klinikserver. Diese Wahl ändert nicht, wer die Aufnahme sehen kann.</p>
+              <p id="crv-recognition-hint">{{ processingLocationConfirmed === true ? 'Die Spracherkennung läuft auf dem Klinikserver.' : 'Verarbeitungsort noch nicht bestätigt.' }}</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
-              <template v-else-if="recorderOnly">${ENVELOPE_ICON} Wird nach dem Speichern automatisch ans Sekretariat gesendet.</template>
-              <template v-else>${ENVELOPE_ICON} Ans Sekretariat senden Sie im Editor.</template>
+              <template v-else-if="recorderOnly">{{ m.mobileDestination }}</template>
+              <template v-else>${ENVELOPE_ICON} Ans Sekretariat senden Sie am Schreibplatz.</template>
             </p>
             <button type="button" class="button recorder-primary recorder-start" data-testid="rec-begin"
                     :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
@@ -1984,7 +2022,7 @@ export const RECORDING_TEMPLATE = `
             <details class="recorder-settings">
               <summary>
                 <span>Weitere Einstellungen</span>
-                <small class="recorder-settings-summary">Stimmsteuerung {{ m.voxEnabled ? 'ein' : 'aus' }} · Format {{ captureFormat }}</small>
+                <small class="recorder-settings-summary">Stimmsteuerung {{ m.voxEnabled ? 'ein' : 'aus' }}<template v-if="captureFormat !== 'Automatisch'"> · Format {{ captureFormat }}</template></small>
               </summary>
               <div class="recorder-settings-fields">
                 ${VOX_SETTING}
@@ -2011,7 +2049,7 @@ export const RECORDING_TEMPLATE = `
           <div class="recorder-capture-summary">
             <output class="recorder-elapsed" aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed">{{ elapsed }}</output>
             <div v-if="selectedType" class="recorder-capture-choices">
-              <p data-testid="recording-type">{{ selectedType.label }} · {{ m.privateTake ? 'Nur für mich' : recorderOnly ? 'Geht nach dem Speichern ans Sekretariat' : 'Versand im Editor' }}</p>
+              <p data-testid="recording-type">{{ selectedType.label }} · {{ m.privateTake ? 'Nur für mich' : recorderOnly ? m.mobileDestination : 'Versand am Schreibplatz' }}</p>
               <p data-testid="capture-recognition">Automatische Textumwandlung: {{ m.useSpeechRecognition ? 'Ja' : 'Nein' }}</p>
             </div>
           </div>
@@ -2069,7 +2107,6 @@ export const RECORDING_TEMPLATE = `
             ${VOX_SETTING}
           </div>
         </details>
-        <p v-if="recorderScreen" class="recorder-location">Verarbeitungsort nicht bestätigt</p>
       </template>
       <div v-else-if="!m.created && !recorderOnly" style="display: grid; gap: var(--ui-space-3); text-align: left">
         <h2 v-if="!m.file" id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
@@ -2106,6 +2143,7 @@ export const RECORDING_TEMPLATE = `
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
+        <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
         <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
         <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
@@ -2192,6 +2230,8 @@ export const RecordingView = {
         authorized: { type: Function, default: null },
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
+        // The recorder policy is unverified until deployment supplies confirmation.
+        processingLocationConfirmed: Boolean,
         recorderOnly: Boolean,
         active: { type: Boolean, default: true },
         target: { type: Object, default: null },
@@ -2556,7 +2596,6 @@ export const RecordingView = {
             return c.dispose();
         });
         return {
-            SessionTransportNotice,
             c,
             m,
             root,
@@ -2688,6 +2727,7 @@ export const ReportSend = {
     <h2 id="ccv-report-sent" ref="completion" tabindex="-1">Aufnahme gespeichert</h2>
     <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
+    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
     <p v-if="m.confirmedTarget">{{ m.confirmedTarget }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
@@ -2698,13 +2738,13 @@ export const ReportSend = {
   </div>
   <template v-else-if="!m.privateTake && m.authorized">
   <section class="recorder-destination" aria-label="Versandziel und Zugriff">
-    <p data-testid="send-destination"><strong>Geht an:</strong> {{ m.targetLabel || 'Noch nicht bestätigt' }}</p>
+    <p data-testid="send-destination"><strong>Geht an:</strong> {{ m.targetTeam || (m.targetLabel ? 'Sekretariat' : 'Noch nicht bestätigt') }}</p>
     <div v-if="m.targetAudience?.length" data-testid="recipient-audience">
       <p><strong>Anhören und lesen können:</strong></p>
       <ul>
         <li v-for="(entry, index) in m.targetAudience" :key="index">
           <strong>{{ entry.name }}</strong><template v-if="entry.teams.length"> ({{ entry.teams.join(', ') }})</template>
-          · {{ entry.audio && entry.text ? 'Ton und Text' : entry.audio ? 'Ton' : 'Text' }}
+          · {{ entry.audio && entry.text ? 'Ton und Text' : entry.audio ? 'Nur Ton' : 'Nur Text' }}
         </li>
       </ul>
     </div>
@@ -2749,7 +2789,7 @@ export const ReportSend = {
     <div class="actions">
       <button v-if="m.draft?.canSend" type="button" class="button primary" data-testid="confirm-send"
               :disabled="!canSend" :aria-keyshortcuts="canSend ? shortcut : null"
-              @click="sendReviewed">{{ m.retrySend ? 'Erneut senden' : 'Ans Sekretariat senden' }}</button>
+              @click="sendReviewed">{{ m.targetTeam ? 'An ' + m.targetTeam + ' senden' : 'Ans Sekretariat senden' }}</button>
       <button type="button" class="button quiet" data-testid="send-later" :disabled="!canLeave" @click="$emit('later')">Später senden</button>
     </div>
   </template>
