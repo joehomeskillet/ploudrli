@@ -113,3 +113,6 @@ Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
 ## SA-23 – Audio und Aufbewahrung
 Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische ältere MP4- und WebM-Aufnahmen über die Audioableitung ab; die Originaldateien bleiben unverändert. Die generischen Löschrouten entfallen. Klinikarchiv und privater Papierkorb wurden lokal mit synthetischen Daten geprüft. Staging-Abnahme ausstehend.
+
+## SA-53 – Ungenutzte Speakr-Ansichten entfernt
+Sechs alte Detail- und Dialogvorlagen sind entfernt. Die Sprechertests bleiben, da die Hilfsmodule weiterhin geladen werden. Synthetische Browser-Prüfungen bestätigen den Aufruf der Diktatdetails und die Wiedergabe; die Prüfung der Rollenaktionen auf Staging steht aus.
