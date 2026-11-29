@@ -21,6 +21,7 @@ without them they error. Rendered-page and import-graph cases need no browser.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -165,21 +166,11 @@ def _render(tmp_path: Path, clinic: bool) -> str:
     return done.stdout.split("BODY:", 1)[1]
 
 
-@pytest.fixture(scope="module")
-def live_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("w213"))
-
-
-@pytest.fixture(scope="module")
-def file_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("p124"), FILE_AUTHOR)
-
-
-def _serve(tmp, *extra):
+@contextmanager
+def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
-        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
+        proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -193,6 +184,18 @@ def _serve(tmp, *extra):
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def live_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def file_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("p124"), SERVER, FILE_AUTHOR) as server:
+        yield server
 
 
 def _login(browser, base, email):
@@ -401,11 +404,12 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease before loading the document.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()
         expect(text).to_have_value('')

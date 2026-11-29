@@ -27,8 +27,7 @@ with app.app_context():
 '''
 
 
-@pytest.fixture(scope="module")
-def app_base(tmp_path_factory):
+def _serve_p04_app(tmp_path):
     # P-030 requires explicit grants for each action, including on the author's own draft.
     seed = support.SERVER.replace(
         "server = make_server",
@@ -36,7 +35,12 @@ def app_base(tmp_path_factory):
         "server = make_server",
         1,
     )
-    with support.serve_app(tmp_path_factory.mktemp("p04"), seed) as base:
+    return support.serve_app(tmp_path, seed)
+
+
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    with _serve_p04_app(tmp_path_factory.mktemp("p04")) as base:
         yield base
 
 
@@ -58,9 +62,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
     try:
         page = context.new_page()
-        page.goto(app_base + "/#/neu")
+        support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("button")).to_have_count(4)
@@ -136,6 +140,7 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
             page.get_by_role("button", name="In den Papierkorb").click()
         assert trash.value.ok, trash.value.text()
+        assert trash.value.status == 204, trash.value.text()
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
         expect(row).to_have_count(0)
@@ -143,6 +148,8 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Privat gespeichert – Sie müssen nichts tun")
+        expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
 
@@ -279,7 +286,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             author, page = open_page('author', size, theme)
             page.goto(app_base + '/#/neu')
             view = page.get_by_test_id('clinic-recording-view')
-            expect(view.get_by_test_id('rec-start')).to_be_enabled()
+            expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
             view.get_by_test_id('mode-file').click()
             expect(view.locator('#crv-file')).to_be_disabled()
@@ -428,7 +435,8 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         page = context.new_page()
         page.goto(app_base + '/#/neu')
         view = page.get_by_test_id('clinic-recording-view')
-        expect(view.get_by_test_id('rec-start')).to_be_enabled()
+        support._wait_loading_overlay_gone(page)
+        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.locator('html')).to_have_class(re.compile(r'\bdark\b' if theme == 'dark' else r'^(?!.*\bdark\b)'))
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
@@ -454,6 +462,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             assert not (overflow['document'] or overflow['body']), overflow
 
         capture('empty')
+        recognition = view.get_by_role('switch', name='Spracherkennung')
+        recognition.click()
+        expect(recognition).to_have_attribute('aria-checked', 'false')
         view.get_by_test_id('rec-start').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
@@ -482,7 +493,11 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('status')).to_contain_text('weiterhin in diesem Browser')
         expect(send).to_have_text('Erneut senden')
         capture('unconfirmed-upload')
-        with page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup:
+        detail_path = app_base + f'/api/clinic/v1/dictations/{uploads[0]["dictation_id"]}/detail'
+        with (
+            page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup,
+            page.expect_response(detail_path) as draft_detail,
+        ):
             send.click()
         assert lookup.value.json() == uploads[0]
         expect(view.get_by_test_id('created-id')).to_have_text(uploads[0]['dictation_id'])
@@ -491,7 +506,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
         expect(send).to_have_text('Erneut senden')
         expect(view.get_by_role('button', name='Erneut senden', exact=True)).to_have_count(1)
+        expect(view.get_by_text('Diktat-Schutz (optional)', exact=True)).to_have_count(0)
         expect(view.get_by_test_id('send-destination')).to_have_text('Vorgesehen: Schreibdienst V860')
+        assert draft_detail.value.json()['use_speech_recognition'] is False
         assert send.bounding_box()['height'] >= 48
         capture('failure')
 
@@ -507,5 +524,102 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         assert sends == [{'take_id': uploads[0]['take_id']}] * 2
         page.get_by_test_id('nav-recordings').click()
         expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+    finally:
+        context.close()
+
+
+# PB-02: the clinic upload runs through XMLHttpRequest. This fake holds the /upload request back so the
+# test can feed upload events, then lets the real request go to the server.
+_HOLD_UPLOADS = '''() => {
+    const Real = window.XMLHttpRequest;
+    window.__heldUploads = [];
+    window.XMLHttpRequest = class extends Real {
+        open(method, url, ...rest) { this.__url = url; return super.open(method, url, ...rest); }
+        send(body) {
+            if (this.__url !== '/upload') return super.send(body);
+            window.__heldUploads.push({ xhr: this, release: () => Real.prototype.send.call(this, body) });
+        }
+    };
+}'''
+_UPLOAD_EVENT = '''([type, loaded]) => {
+    const { xhr } = window.__heldUploads.at(-1);
+    xhr.upload['on' + type]({ type, loaded, total: 100, lengthComputable: true });
+}'''
+_SLOW = 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.'
+
+
+@pytest.mark.parametrize('theme', support.THEMES)
+@pytest.mark.parametrize('size', support.VIEWPORTS)
+def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base, size, theme):
+    width, height = support.VIEWPORTS[size]
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
+                                  viewport={'width': width, 'height': height}, **support.theme_context_options(theme))
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        page.goto(app_base + '/#/neu')
+        view = page.get_by_test_id('clinic-recording-view')
+        expect(view.get_by_test_id('rec-start')).to_be_enabled()
+        support.OUT_DIR.mkdir(parents=True, exist_ok=True)
+        static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
+
+        def capture(state):
+            stem = support.OUT_DIR / f'pb-02-{state}-{size}-{theme}'
+            page.screenshot(path=stem.with_suffix('.png'), animations='disabled')
+            html = page.evaluate("""staticPath => {
+                const copy = document.documentElement.cloneNode(true);
+                copy.querySelectorAll('script, [name="csrf-token"], [name="csrf_token"]')
+                    .forEach(node => node.remove());
+                copy.querySelectorAll('[href^="/static/"], [src^="/static/"]').forEach(node => {
+                    for (const name of ['href', 'src']) {
+                        const value = node.getAttribute(name);
+                        if (value?.startsWith('/static/')) node.setAttribute(name, staticPath + value.slice(7));
+                    }
+                });
+                copy.querySelectorAll('[src^="blob:"]').forEach(node => node.removeAttribute('src'));
+                return '<!doctype html>\\n' + copy.outerHTML;
+            }""", static_path)
+            stem.with_suffix('.html').write_text(html, encoding='utf-8')
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow['document'] or overflow['body']), overflow
+
+        view.get_by_test_id('rec-start').click()
+        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
+        view.get_by_test_id('rec-stop').click()
+        page.evaluate(_HOLD_UPLOADS)
+        page.clock.install()
+        # Freeze the page clock so only run_for() moves the 10 s watch.
+        page.clock.pause_at(page.evaluate('Date.now()') + 1_000)
+        status = view.get_by_test_id('status')
+        spinners = page.locator('.fa-spin, .fa-spinner, .fa-circle-notch, .animate-spin, [class*="spinner"]')
+        view.get_by_test_id('rec-send').click()
+        page.wait_for_function('window.__heldUploads.length === 1')
+
+        page.evaluate(_UPLOAD_EVENT, ['loadstart', 0])
+        page.evaluate(_UPLOAD_EVENT, ['progress', 60])
+        expect(status).to_have_text('Wird gesendet … 60 %')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('progress')
+
+        page.clock.run_for(9_999)
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        page.clock.run_for(1)
+        expect(view.get_by_test_id('upload-slow')).to_have_text(_SLOW)
+        expect(status).to_have_text('Wird gesendet … 60 %' + _SLOW)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('slow')
+
+        page.evaluate(_UPLOAD_EVENT, ['progress', 80])
+        expect(status).to_have_text('Wird gesendet … 80 %')
+        page.evaluate(_UPLOAD_EVENT, ['load', 100])
+        expect(status).to_have_text('Empfang wird bestätigt …')
+        page.clock.resume()
+        with page.expect_response(app_base + '/upload') as upload:
+            page.evaluate('window.__heldUploads[0].release()')
+        assert upload.value.status == 202, upload.value.text()
+        expect(status).to_have_text('Eingereicht.')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        assert page.evaluate('window.__heldUploads.length') == 1
     finally:
         context.close()

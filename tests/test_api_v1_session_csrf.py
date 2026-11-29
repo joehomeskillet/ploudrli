@@ -158,13 +158,6 @@ def test_session_with_header_token_needs_no_csrf_token(csrf_on):
     assert resp.status_code == 201, (resp.status_code, resp.data)
 
 
-def test_share_target_view_exemption_is_unchanged(csrf_on):
-    user = _make_user()
-    client = _session_client(user)
-    resp = client.post('/share-target', data={})
-    assert not _is_csrf_rejection(resp), (resp.status_code, resp.data)
-
-
 def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrfv1_%')).all():

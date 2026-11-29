@@ -28,7 +28,6 @@ from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 
 from src.clinic import policy
 from src.clinic.audio_revisions import AudioRevisionError, get_revision_edl
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.lease import LeaseConflict, assert_current
 from src.clinic.models import (
     ClinicAudioRevision,
@@ -257,9 +256,8 @@ def add_marker(
     _check_dictation(dictation)
     _require_user(actor_user_id)
     _check_ms(position_ms, "position_ms")
-    if clinic_mode_enabled() or audio_revision_id is not None:
-        _require_marker_write(dictation, actor_user_id, lease_generation)
-        _check_audio_position(dictation, audio_revision_id, position_ms)
+    _require_marker_write(dictation, actor_user_id, lease_generation)
+    _check_audio_position(dictation, audio_revision_id, position_ms)
     if marker_type not in MARKER_TYPES:
         raise CorrectionError("unknown marker_type")
     if (anchor_revision is None) != (anchor_offset is None):
@@ -278,10 +276,9 @@ def add_marker(
     )
     db.session.add(marker)
     db.session.flush()
-    if audio_revision_id is not None:
-        db.session.add(ClinicMarkerAudioBinding(
-            marker_id=marker.id, dictation_id=dictation.id, audio_revision_id=audio_revision_id,
-        ))
+    db.session.add(ClinicMarkerAudioBinding(
+        marker_id=marker.id, dictation_id=dictation.id, audio_revision_id=audio_revision_id,
+    ))
     _log(marker, EVENT_CREATE, actor_user_id, None, position_ms)
     return marker
 
@@ -311,33 +308,27 @@ def _change_marker(
         raise CorrectionError("marker must be a persisted ClinicMarker")
     _require_user(actor_user_id)
     changes = {"deleted_at": _utcnow()} if position_ms is None else {"position_ms": position_ms}
-    if clinic_mode_enabled() or marker.audio_revision_id is not None:
-        dictation = db.session.get(ClinicDictation, marker.dictation_id)
-        if dictation is None:
-            raise CorrectionError("marker dictation does not exist")
-        _require_marker_write(dictation, actor_user_id, lease_generation)
-        db.session.refresh(marker)
-        if (
-            type(expected_version) is not int
-            or marker.deleted_at is not None
-            or marker.version != expected_version
-        ):
-            raise CorrectionConflict("marker changed since it was read")
-        if position_ms is not None:
-            _check_audio_position(dictation, marker.audio_revision_id, position_ms)
-        old = marker.position_ms
-        updated = db.session.execute(db.update(ClinicMarker).where(
-            ClinicMarker.id == marker.id, ClinicMarker.deleted_at.is_(None),
-            _marker_version(marker.id).scalar_subquery() == expected_version,
-        ).values(**changes).execution_options(synchronize_session=False))
-        if updated.rowcount != 1:
-            raise CorrectionConflict("marker changed since it was read")
-        db.session.refresh(marker)
-    else:
-        _check_marker(marker)
-        old = marker.position_ms
-        for name, value in changes.items():
-            setattr(marker, name, value)
+    dictation = db.session.get(ClinicDictation, marker.dictation_id)
+    if dictation is None:
+        raise CorrectionError("marker dictation does not exist")
+    _require_marker_write(dictation, actor_user_id, lease_generation)
+    db.session.refresh(marker)
+    if (
+        type(expected_version) is not int
+        or marker.deleted_at is not None
+        or marker.version != expected_version
+    ):
+        raise CorrectionConflict("marker changed since it was read")
+    if position_ms is not None:
+        _check_audio_position(dictation, marker.audio_revision_id, position_ms)
+    old = marker.position_ms
+    updated = db.session.execute(db.update(ClinicMarker).where(
+        ClinicMarker.id == marker.id, ClinicMarker.deleted_at.is_(None),
+        _marker_version(marker.id).scalar_subquery() == expected_version,
+    ).values(**changes).execution_options(synchronize_session=False))
+    if updated.rowcount != 1:
+        raise CorrectionConflict("marker changed since it was read")
+    db.session.refresh(marker)
     _log(marker, EVENT_DELETE if position_ms is None else EVENT_MOVE, actor_user_id, old, position_ms)
     return marker
 

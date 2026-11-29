@@ -102,7 +102,7 @@ def _hyperlink_style(styles):
 
 def link_base_url():
     """The base for absolute links in a download: APP_BASE_URL when set, else this request's root."""
-    from src.services.email import get_app_base_url
+    from src.config.app_config import get_app_base_url
     return get_app_base_url() or request.url_root.rstrip('/')
 
 
