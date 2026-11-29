@@ -1,9 +1,8 @@
 """Synthetic MockKIS and DisabledAdapter fixtures.
 
-PAR-WF-011, PAR-WF-012, PAR-EXP-001, PAR-EXP-008. A mock receipt is not
-evidence of a real KIS. Only a verified single-use grant makes a staging
-context trusted. UNKNOWN stays blocked until reconcile, and a retry does not
-send a second document. The disabled profile refuses finalize.
+PAR-WF-011, PAR-WF-012, PAR-EXP-001, PAR-EXP-008. A mock is not evidence of a
+real KIS. Only a verified single-use grant makes a staging context trusted.
+Delivery and reconcile are retired. The disabled profile refuses finalize.
 """
 
 import uuid
@@ -14,11 +13,11 @@ import pytest
 
 from src.app import app, db
 from src.clinic import context_grants as grants
-from src.clinic import finalize_gates, kis, lease, revisions, workflow
+from src.clinic import finalize_gates, lease, revisions, workflow
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger
-from src.clinic.kis import DELIVERED, REFUSED, UNKNOWN, DisabledAdapter, MockKisAdapter
+from src.clinic.kis import DisabledAdapter, MockKisAdapter
 from src.clinic.models import (
-    ClinicAudioRevision, ClinicContextRevision, ClinicDelivery, ClinicDictation,
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation,
     ClinicOriginal, ClinicRelease,
 )
 from src.clinic.routes_output import configured_adapter
@@ -125,46 +124,6 @@ def test_only_a_verified_single_use_grant_enables_staging_context(scene):
     with pytest.raises(grants.ContextGrantError, match="grant_replayed"):
         scene.bind(NOW + timedelta(seconds=30))
     assert grants.ClinicContextGrantUse.query.count() == 1
-
-
-def test_ack_and_unknown_receipts_do_not_double_deliver(scene, legacy_kis_delivery):
-    bound = scene.bind(NOW + timedelta(seconds=30))
-    db.session.commit()
-    done = scene.finalize(bound.id, scene.adapter)
-    release = db.session.get(ClinicRelease, done.release_id)
-    assert release.context_revision_id == bound.id
-
-    ack_key = "ack-" + uuid.uuid4().hex
-    ack = kis.deliver(release, bound, scene.adapter, ack_key, NOW)
-    ack_row = ClinicDelivery.query.filter_by(idempotency_key=ack_key, target=scene.adapter.name).one()
-    stored = scene.adapter.documents[ack_key]["payload"]
-    assert ack.outcome == DELIVERED and ack.sent and ack.external_document_id
-    assert ack_row.state == "ACKNOWLEDGED"
-    assert stored["context"]["case_ref"] == FALL_ID
-
-    unknown_adapter = MockKisAdapter(["timeout"])
-    unknown_key = "unk-" + uuid.uuid4().hex
-    first = kis.deliver(release, bound, unknown_adapter, unknown_key, NOW)
-    retry = kis.deliver(release, bound, unknown_adapter, unknown_key, NOW)
-    unknown_row = ClinicDelivery.query.filter_by(
-        idempotency_key=unknown_key, target=unknown_adapter.name,
-    ).one()
-    assert first.outcome == UNKNOWN and first.sent
-    assert retry.outcome == UNKNOWN and retry.replayed and not retry.sent
-    assert unknown_row.state == "UNKNOWN"
-    assert unknown_adapter.deliver_calls == 1 and len(unknown_adapter.documents) == 1
-    assert ack_row.state == "ACKNOWLEDGED" and scene.adapter.deliver_calls == 1
-
-    reconciled = kis.reconcile(unknown_row, unknown_adapter, NOW)
-    after = kis.deliver(release, bound, unknown_adapter, unknown_key, NOW)
-    assert reconciled.outcome == kis.RECONCILED_DELIVERED
-    assert after.outcome == DELIVERED and after.replayed and not after.sent
-    assert unknown_adapter.deliver_calls == 1 and len(unknown_adapter.documents) == 1
-    assert unknown_row.state == "ACKNOWLEDGED"
-
-    refused = kis.deliver(release, bound, DisabledAdapter(), "off-" + uuid.uuid4().hex, NOW)
-    assert refused.outcome == REFUSED and not refused.sent
-    assert ClinicDelivery.query.filter_by(target=DisabledAdapter.name).count() == 0
 
 
 def test_disabled_profile_refuses_finalize(scene, monkeypatch):

@@ -21,7 +21,7 @@ from contextlib import contextmanager
 logger = logging.getLogger(__name__)
 
 from src.clinic.asr_capabilities import CAPABILITY_UNAVAILABLE
-from src.clinic.config import clinic_mode_enabled, kis_delivery_enabled
+from src.clinic.config import clinic_mode_enabled
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
 
@@ -46,10 +46,13 @@ TRANSCRIPTION_JOBS = ['transcribe', 'reprocess_transcription', 'stitch', 'merge'
 SUMMARY_JOBS = ['summarize', 'reprocess_summary', 'translate_transcription']
 # Clinic follow-ups (src/clinic): only enqueued in clinic mode, so upstream
 # behaviour is unchanged. They run on the fast summary workers.
-CLINIC_JOBS = ['clinic_finalize', 'clinic_output', 'clinic_notify', 'clinic_alignment']
+CLINIC_JOBS = ['clinic_finalize', 'clinic_notify', 'clinic_alignment']
+# Persisted KIS writes stay claimable. They are refused before a runner and
+# never enqueued again. No flag puts this type back into CLINIC_JOBS.
+RETIRED_KIS_OUTPUT_JOB = 'clinic_output'
 ASR_TRAINING_JOB = 'asr_training'
 DICTATION_SUMMARY_JOB = "clinic_dictation_summary"
-SUMMARY_JOBS += [*CLINIC_JOBS, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB]
+SUMMARY_JOBS += [*CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB]
 # Building a recording's Inquire chunks (embeddings) has its own workers, so a
 # slow embedding model never holds up a transcription or a summary (#541).
 INDEX_JOBS = ['index_chunks']
@@ -76,20 +79,22 @@ JOB_RUNNERS = {
     'index_chunks': '_run_index_chunks',
     'convert': '_run_convert',
     'clinic_finalize': '_run_clinic_job',
-    'clinic_output': '_run_clinic_job',
     'clinic_notify': '_run_clinic_job',
     'clinic_alignment': '_run_clinic_job',
     ASR_TRAINING_JOB: '_run_asr_training',
 }
 
 # Jobs that run beside a recording's processing: they leave recording.status
-# alone.
-BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
+# alone and send no emails. Retired KIS rows stay in this set so a refusal
+# cannot mark the recording failed or replace its transcript.
+BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
+                   ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
 # also across concurrent retries and after the first job has ended.
 CLINIC_OPERATION_PARAMS = ('clinic_release_id', 'clinic_operation_key')
-# Written to a clinic_output job before its handler runs; see _run_clinic_job.
+# Historical marker on persisted clinic_output rows. Readers still recognise
+# it. The queue never writes it again.
 CLINIC_DELIVERY_STARTED = 'delivery_started'
 
 _CLINIC_HANDLERS = {}
@@ -108,10 +113,10 @@ class ClinicJobRefused(ClinicJobError):
 
 
 class ClinicDeliveryUnknown(ClinicJobRefused):
-    """An output may or may not have been delivered: never resend automatically.
+    """Historical refusal type for a KIS delivery whose outcome was unknown.
 
-    The ledger (src/clinic/output_attempts.py) holds the UNKNOWN claim; only
-    trusted lookup evidence resolves it, not a queue retry.
+    New processing does not raise this. Persisted rows fail as ClinicJobRefused
+    and are not reconciled or resent.
     """
 
 
@@ -441,7 +446,8 @@ class FairJobQueue:
                         # Training intents also leave the recording alone.
                         if (recording and recording.status == 'QUEUED'
                                 and candidate_job.job_type not in CONVERT_JOBS
-                                and candidate_job.job_type not in (ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)):
+                                and candidate_job.job_type not in (ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
+                                and candidate_job.job_type != RETIRED_KIS_OUTPUT_JOB):
                             recording.status = 'PROCESSING'
 
                         db.session.commit()
@@ -554,10 +560,9 @@ class FairJobQueue:
 
             loaded_created_at = None
             try:
-                # Parse job parameters
-                params = json.loads(params_str) if params_str else {}
-
-                # Re-fetch the job in this session context to ensure it's attached
+                # Re-fetch in this session. A claim from another app context
+                # leaves the caller's object stale, and finalization matches
+                # only the attempt read here.
                 job = db.session.get(ProcessingJob, job_id)
                 if not job:
                     logger.error(f"Job {job_id} not found when trying to process")
@@ -565,6 +570,14 @@ class FairJobQueue:
                 # Freeze the running attempt before dispatch. Refresh/rollback
                 # can later put a replacement into the same Python object.
                 attempt = (job.status, job.retry_count, job.started_at, job.created_at)
+
+                if job_type == RETIRED_KIS_OUTPUT_JOB:
+                    # Before JSON parsing and before any runner. Invalid params
+                    # and a historical delivery_started marker both stop here.
+                    raise ClinicJobRefused(f"[{job_id}] KIS delivery is retired; nothing was sent")
+
+                # Parse job parameters
+                params = json.loads(params_str) if params_str else {}
 
                 # Get recording
                 recording = db.session.get(Recording, recording_id)
@@ -1013,38 +1026,21 @@ class FairJobQueue:
     def _run_clinic_job(self, job, recording, params, job_type=None):
         """Run a clinic follow-up through its registered handler (src/clinic).
 
-        Failures carry a correlation id (operation key and job id). A
-        clinic_output job is never retried or recovered into a second
-        delivery: the marker is committed before the handler runs, so a
-        retry, a crash recovery or a failure after the adapter call ends as
-        UNKNOWN for the output ledger instead of a resend.
+        Failures carry a correlation id (operation key and job id).
         """
-        from src.database import db
-
         correlation_id = f"{(clinic_operation_key(params) or ('', 'none'))[1]}:{job.id}"
         if not clinic_mode_enabled():
             raise ClinicJobRefused(f"[{correlation_id}] clinic mode is off")
         handler = _CLINIC_HANDLERS.get(job_type)
         if handler is None:
             raise ClinicJobRefused(f"[{correlation_id}] no handler for {job_type}")
-        output = job_type == 'clinic_output'
-        if output:
-            if params.get(CLINIC_DELIVERY_STARTED):
-                raise ClinicDeliveryUnknown(f"[{correlation_id}] delivery state is UNKNOWN; reconcile, do not resend")
-            if not kis_delivery_enabled():
-                raise ClinicJobRefused(f"[{correlation_id}] KIS delivery is disabled; nothing was sent")
-            job.params = json.dumps({**params, CLINIC_DELIVERY_STARTED: True})
-            db.session.commit()
         try:
-            outcome = handler(params, correlation_id)
+            handler(params, correlation_id)
         except ClinicJobError:
             raise
         except Exception as error:
             logger.error(f"Clinic job {correlation_id} ({job_type}) failed: {describe_error(error)}")
-            cls = ClinicDeliveryUnknown if output else ClinicJobError
-            raise cls(f"[{correlation_id}] {type(error).__name__}") from error
-        if output and outcome == 'UNKNOWN':
-            raise ClinicDeliveryUnknown(f"[{correlation_id}] adapter outcome UNKNOWN; reconcile, do not resend")
+            raise ClinicJobError(f"[{correlation_id}] {type(error).__name__}") from error
 
     def _run_convert(self, job, recording, params, job_type=None):
         """Convert an upload, then queue its transcription (convert worker pool)."""
@@ -1109,6 +1105,8 @@ class FairJobQueue:
         Returns:
             The created job ID
         """
+        if job_type == RETIRED_KIS_OUTPUT_JOB:
+            raise ClinicJobRefused("KIS delivery is retired; nothing was sent")
         with self._app_context():
             from src.database import db
             from src.models import ProcessingJob, Recording

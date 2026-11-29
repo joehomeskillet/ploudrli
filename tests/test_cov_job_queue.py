@@ -31,6 +31,7 @@ from src.services.job_queue import (
     jobs_for_queue,
     JOB_RUNNERS,
     QUEUES,
+    RETIRED_KIS_OUTPUT_JOB,
 )
 
 
@@ -931,6 +932,12 @@ def test_the_queue_method_delegates():
 
 def test_job_runners_covers_every_queued_job_type():
     queued = {jt for jts in QUEUES.values() for jt in jts}
+    # Persisted KIS rows stay on the summary queue so a worker can claim them,
+    # and they have no runner: refusal happens before dispatch.
+    assert RETIRED_KIS_OUTPUT_JOB in queued
+    assert RETIRED_KIS_OUTPUT_JOB in SUMMARY_JOBS
+    assert RETIRED_KIS_OUTPUT_JOB not in JOB_RUNNERS
+    queued.discard(RETIRED_KIS_OUTPUT_JOB)
     assert set(JOB_RUNNERS.keys()) == queued
     assert not (set(JOB_RUNNERS.keys()) - queued)
     assert not (queued - set(JOB_RUNNERS.keys()))
