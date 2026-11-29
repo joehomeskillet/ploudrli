@@ -910,7 +910,9 @@
     .v8-ui .voc-proposal-table th:last-child { width: 36%; }
     .v8-ui .voc-proposal-table :is(.small, .tag) { max-width: 100%; white-space: normal; }
     .cadm .clinic-vocabulary-view > .tabs { flex-wrap: wrap; }
-    .cadm .clinic-vocabulary-view > .tabs > button { flex-shrink: 0; }
+    /* Narrow side padding keeps the four 48 px tabs on one row on phones so the word list stays in view;
+       wrapping remains the fallback for wider labels. */
+    .cadm .clinic-vocabulary-view > .tabs > button { flex: 1 0 auto; padding-inline: var(--sp-1); }
     .v8-ui .vocabulary-ui .voc-filters {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         row-gap: var(--sp-1);
