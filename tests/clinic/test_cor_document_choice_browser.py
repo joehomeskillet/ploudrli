@@ -16,8 +16,9 @@ SEED = r'''
     if WITH_ROWS:
         save_template("Vorlage der Autorin", b"Befund: [[CURSOR]] Schluss", scope="user",
                       scope_id=author.id, mime_type="text/plain", insertion_mark="[[CURSOR]]")
-        save_template("Vorlage des Teams", b"{\\rtf1 \\ul Teamtext\\ulnone}", scope="pool",
-                      scope_id=pool.id, mime_type="application/rtf")
+        save_template("Vorlage des Teams", b"Teamtext", scope="pool", scope_id=pool.id, mime_type="text/plain")
+        save_template("Formatierte Vorlage", b"{\\rtf1 \\ul Vorlagentext\\ulnone}",
+                      scope="pool", scope_id=pool.id, mime_type="application/rtf")
     db.session.commit()
 '''
 
@@ -115,6 +116,7 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             expect(menu.locator('input[type="file"]')).to_have_count(0)
 
             def choose() -> None:
+                expect(menu.get_by_role("button", name="Vorlage des Teams")).to_be_visible()
                 menu.get_by_role("button", name="Vorlage der Autorin").click()
 
             preview, caret = "Befund:  Schluss", 8
@@ -127,9 +129,12 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
                 capture(page, workflow_status, "template-preview")
                 expect(editor).to_have_value(original)
                 expect(workspace).to_have_attribute("data-dirty", "false")
+                menu.get_by_role("button", name="Formatierte Vorlage").click()
+                expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Vorlagentext")
+                expect(menu.get_by_text("Unterstreichung gehört nicht zum freigegebenen Format.")).to_be_visible()
+                capture(page, workflow_status, "formatted-preview")
                 menu.get_by_role("button", name="Vorlage des Teams").click()
                 expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Teamtext")
-                expect(menu.get_by_text("Unterstreichung gehört nicht zum freigegebenen Format.")).to_be_visible()
                 capture(page, workflow_status, "team-preview")
                 page.keyboard.press("Escape")
             else:

@@ -1122,6 +1122,13 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('Standardmikrofon');
     });
 
+    it('keeps local file controls available while routing blocks report uploads but not private uploads', () => {
+        expect(RECORDING_TEMPLATE).toContain('<template v-if="m.mode === \'record\' && !m.created">');
+        expect(RECORDING_TEMPLATE).toContain('<div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)"');
+        expect(RECORDING_TEMPLATE).toMatch(/:data-testid="'file-type-' \+ type\.id" :disabled="!m\.canSelectFile \|\| \(type\.id === 'bericht' && !!m\.routing\)"/);
+        expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!selectedType \|\| !m\.canUpload"/);
+    });
+
     it('samples the injected recorder level only while recording and stops on unmount', async () => {
         const vue = fakeVue();
         const readLevel = vi.fn(() => 0.4);
