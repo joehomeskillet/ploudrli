@@ -601,7 +601,8 @@
 .v8-ui .topnote{display:none}}
 @media(max-width:520px){.v8-ui .topbar{padding:0 12px}
 .v8-ui .brand{font-size:15px}
-.v8-ui .content{padding:10px}}
+.v8-ui .content{padding:10px}
+.v8-ui .wf-panel .searchwrap{max-width:none;min-width:100%;min-height:48px}}
 .v8-ui .skip-link{position:fixed;left:16px;top:-100px;background:var(--surface);color:var(--v8-text);padding:12px;z-index:20;border-radius:8px}
 .v8-ui .skip-link:focus{top:12px}
 .v8-ui .topbar{gap:20px;padding:0 30px;box-shadow:none}
