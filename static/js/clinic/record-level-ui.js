@@ -2,6 +2,7 @@ export const RECORD_LEVEL_TEMPLATE = `
   <div style="display: grid; gap: var(--ui-space-2); width: min(100%, 18rem)">
     <div data-testid="record-level" role="meter" aria-label="Browser-Aufnahmepegel"
          aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(level * 100)"
+         :aria-valuetext="levelInactive ? 'Inaktiv' : undefined"
          aria-describedby="record-level-caption"
          style="height: .5rem; border-radius: var(--ui-radius-sm); background: var(--ui-border); outline: 1px solid var(--ui-text-muted); overflow: hidden">
       <span aria-hidden="true"

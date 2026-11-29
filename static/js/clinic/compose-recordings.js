@@ -48,6 +48,7 @@ export const RecordingsView = {
         if (!V) throw new Error('Vue is required to mount the recordings view');
         const scroller = V.ref(null);
         const root = V.ref(null);
+        const filtersOpen = V.ref(true);
         const trashOpen = V.ref(false);
         const trashItems = V.ref([]);
         const trashBusy = V.ref(false);
@@ -82,7 +83,6 @@ export const RecordingsView = {
             await c.load();
         }
 
-        const typeLabel = kind => RECORDING_TYPES[kind];
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -161,8 +161,9 @@ export const RecordingsView = {
             heading?.focus({ preventScroll: true });
             heading?.scrollIntoView({ block: 'start' });
         }
-        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
+        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, filtersOpen,
+            t: TEXT, periods: PERIODS, types: RECORDING_TYPES, trashOpen, trashItems, trashBusy,
+            trashError, toggleTrash, restore, formatDay };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
@@ -177,6 +178,11 @@ export const RecordingsView = {
               @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"
+              :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i>{{ t.roleFilters }}
+        <span v-if="c.activeFilterCount()" class="count-pill"><span class="cl-sr-only">{{ t.activeFilters }}: </span>{{ c.activeFilterCount() }}</span>
+      </button>
     </div>
   </div>
   <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
@@ -190,7 +196,7 @@ export const RecordingsView = {
     <p v-else-if="!trashBusy && !trashItems.length">Der Papierkorb ist leer.</p>
     <ul v-if="trashItems.length">
       <li v-for="row in trashItems" :key="row.dictation_id">
-        <strong>{{ row.title || typeLabel(row.recording_type) }} · {{ formatDay(row.recorded_day) }}</strong>
+        <strong>{{ row.title || types[row.recording_type] }} · {{ formatDay(row.recorded_day) }}</strong>
         <p>Wird am {{ formatDay(row.purge_day) }} endgültig gelöscht.</p>
         <button type="button" class="btn btn--primary" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
       </li>
@@ -227,7 +233,7 @@ export const RecordingsView = {
         </label>
       </div>
     </div>
-    <div id="crv-role-filters" class="record-role-filters">
+    <div id="crv-role-filters" class="record-role-filters" :data-collapsed="!filtersOpen">
       <label style="position: relative"><span>{{ t.poolId }}</span>
         <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
@@ -323,8 +329,14 @@ export const RecordingsView = {
                    data-testid="recording-next-step" :data-action-needed="r.needsAction ? 'true' : 'false'"><span>{{ r.nextStep }}</span></span>
             <span class="record-source" hidden></span>
             <span class="record-duration">{{ r.duration }}</span>
-            <span class="record-chevron" aria-hidden="true">›</span>
           </button>
+          <div v-if="r.dictationId" class="record-actions">
+            <button v-if="r.canCorrect" type="button" class="btn btn--primary" @click="c.open(r, 'correction')">{{ t.checkText }}</button>
+            <button type="button" class="btn btn--quiet btn--icon record-chevron" :aria-label="t.openDetails"
+                    @click="c.open(r, 'details')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
           <details v-if="r.dictationId" class="cl-id-disclosure" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
             <summary :aria-label="'Kennung anzeigen: ' + r.heading + ' ' + r.reference"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
             <label class="cl-id-value">Vollständige Diktatkennung

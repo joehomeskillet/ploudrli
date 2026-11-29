@@ -52,7 +52,7 @@ import { createWorkflowActions } from './workflow-actions-ui.js';
 
 export const COMPOSE_CORRECTION_VERSION = 1;
 
-const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction']);
+const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details']);
 const SESSION_FORMATS = Object.freeze([
     { id: 'sdict', label: 'Diktatdatei (.sdict)', mime: 'application/zip' },
     { id: 'rtf', label: 'Formatierter Text (.rtf)', mime: 'application/rtf' },
@@ -82,6 +82,7 @@ export function resolveClinicOpenTarget(payload, context) {
     if (!CLINIC_OPEN_MODES.includes(mode)) return null;
     if (payload.dictationId === undefined || payload.dictationId === null || payload.dictationId === '') return null;
     const id = String(payload.dictationId);
+    if (mode === 'details') return { surface: 'details', dictationId: id, openMode: null };
     const user = ctx.user || {};
     const role = String(user.role || ctx.role || '').toLowerCase();
     const authorId = payload.author_user_id != null ? payload.author_user_id : payload.authorUserId;

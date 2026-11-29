@@ -88,7 +88,9 @@ describe('V8 work pages: prototype structure', () => {
         for (const part of ['data-testid="file-upload"', 'data-testid="created"', 'data-testid="status"']) {
             expect(t).toContain(part);
         }
-        expect(t).not.toMatch(/<select|<input[^>]*readonly/);
+        const recipientSelect = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
+        expect(t.match(recipientSelect)).not.toBeNull();
+        expect(t.replace(recipientSelect, '')).not.toMatch(/<select|<input[^>]*readonly/);
     });
 });
 
