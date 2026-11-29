@@ -706,15 +706,6 @@
     "blueprint": "recordings"
   },
   {
-    "rule": "/api/recordings/bulk",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "recordings.bulk_delete_recordings",
-    "blueprint": "recordings"
-  },
-  {
     "rule": "/api/recordings/bulk-reprocess",
     "methods": [
       "OPTIONS",
@@ -851,43 +842,6 @@
     ],
     "endpoint": "tags.update_tag",
     "blueprint": "tags"
-  },
-  {
-    "rule": "/api/tokens",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "tokens.create_token",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "tokens.list_tokens",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens/<int:token_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "tokens.revoke_token",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens/<int:token_id>",
-    "methods": [
-      "OPTIONS",
-      "PATCH"
-    ],
-    "endpoint": "tokens.update_token",
-    "blueprint": "tokens"
   },
   {
     "rule": "/api/transcript-templates",
@@ -1220,16 +1174,6 @@
     "blueprint": "api_v1"
   },
   {
-    "rule": "/api/v1/sso/status",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_sso_status",
-    "blueprint": "api_v1"
-  },
-  {
     "rule": "/api/v1/stats",
     "methods": [
       "GET",
@@ -1237,34 +1181,6 @@
       "OPTIONS"
     ],
     "endpoint": "api_v1.get_stats",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/current",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_current_token",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/current",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.revoke_current_token",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/exchange",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.exchange_sso_token",
     "blueprint": "api_v1"
   },
   {
@@ -1347,30 +1263,12 @@
     "blueprint": "auth"
   },
   {
-    "rule": "/recording/<int:recording_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "recordings.delete_recording",
-    "blueprint": "recordings"
-  },
-  {
     "rule": "/recording/<int:recording_id>/auto_identify_speakers",
     "methods": [
       "OPTIONS",
       "POST"
     ],
     "endpoint": "recordings.auto_identify_speakers",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/recording/<int:recording_id>/delete_audio",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.delete_recording_audio",
     "blueprint": "recordings"
   },
   {
