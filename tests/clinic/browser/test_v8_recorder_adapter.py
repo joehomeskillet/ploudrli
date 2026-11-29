@@ -612,6 +612,10 @@ def _check_offline_take(context, base, managed):
                 support._wait_loading_overlay_gone(recovery)
                 assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")
                 password = recovery.get_by_label('Passwort für gesicherte Aufnahmen')
+                if support.RECORDER_VIEWPORTS[size][0] >= 768:
+                    expect(recovery.get_by_test_id('clinic-recordings-view')).to_be_visible()
+                    expect(password).to_have_count(0)
+                    continue
                 expect(password).to_be_visible()
                 support.capture_recorder_only(recovery, f'recovery-locked-{size}-{theme}')
                 password.fill('synthetic offline passphrase')

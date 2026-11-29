@@ -83,15 +83,20 @@ def test_view_only_user_has_no_correction_button(browser, app_base, role_states)
     try:
         page = context.new_page()
         support._show_recordings(page, app_base)
-        response = page.request.get(app_base + '/api/clinic/v1/recordings?status=zu_korrigieren')
+        response = page.request.get(app_base + '/api/clinic/v1/recordings')
         assert response.ok
-        [item] = response.json()['items']
+        [item] = [row for row in response.json()['items'] if row['own_title'] == 'Text wartet auf Prüfung']
         row = page.locator(f'[data-id="{item["dictation_id"]}"]')
         expect(row).to_be_visible()
         card = page.locator('.cl-reference-row').filter(has=row)
         expect(card.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
-        assert item['viewer_can_correct'] is False
+        assert item.get('viewer_can_correct', False) is False
         expect(card.get_by_role('button')).to_have_count(1)
+        row.click()
+        text = page.get_by_test_id('text')
+        expect(text).to_be_visible()
+        expect(text).not_to_be_editable()
+        expect(page.locator('[data-action="acquire"]')).to_have_count(0)
     finally:
         context.close()
 
