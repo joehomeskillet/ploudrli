@@ -17,9 +17,10 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 MOUNTED = [(p, role, size, theme) for p in support.PAGES if p.mounted
-           for role in p.roles for size in (support.RECORDER_VIEWPORTS if p.page_id in ("P04", "P20") else support.VIEWPORTS)
-           for theme in support.THEMES]
-PROFILE_VIEWPORTS = support.VIEWPORTS
+           for role in p.roles for size in support.LAYOUT_VIEWPORTS for theme in support.THEMES]
+MOUNTED += [(p, role, "820x1180", theme) for p in support.PAGES if p.page_id in ("P04", "P20")
+            for role in p.roles for theme in support.THEMES]
+PROFILE_VIEWPORTS = {**support.LAYOUT_VIEWPORTS, "320x700": (320, 700)}
 
 
 @pytest.fixture(scope="module")
@@ -65,14 +66,15 @@ def firmware_base(request, tmp_path_factory, app_base):
         yield label, base
 
 
-@pytest.mark.parametrize("size", support.VIEWPORTS)
+@pytest.mark.parametrize("size", support.LAYOUT_VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
     label, base = firmware_base
-    width, height = support.VIEWPORTS[size]
+    width, height = support.LAYOUT_VIEWPORTS[size]
     state = support.login(browser, base, support.ROLES["admin"])
     with browser.new_context(viewport={"width": width, "height": height}, storage_state=state,
                              **support.theme_context_options(theme)) as context:
+        support.allow_narrow_desktop_layout(context, width)
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         errors, firmware_requests = [], []
@@ -110,6 +112,10 @@ def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
             panel.scroll_into_view_if_needed()
             page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled")
             stem.with_suffix(".html").write_text(page.content(), encoding="utf-8")
+        if size == "390x844":
+            page.set_viewport_size({"width": 320, "height": height})
+            assert panel.locator(".table-wrap").evaluate_all(
+                "els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
 
 
 def _case_id(case) -> str:
@@ -122,9 +128,17 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
     page_entry, role, size, theme = case
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
-    context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
-                                  **support.theme_context_options(theme))
+    recorder_or_login = page_entry.page_id in ("P04", "P20")
+    if recorder_or_login and size in support.RECORDER_VIEWPORTS:
+        options = support.recorder_context_options(size)
+    else:
+        width, height = support.LAYOUT_VIEWPORTS[size]
+        options = {"viewport": {"width": width, "height": height}, "has_touch": width <= 390}
+    width = options["viewport"]["width"]
+    context = browser.new_context(storage_state=state, **options, **support.theme_context_options(theme))
     try:
+        if not recorder_or_login:
+            support.allow_narrow_desktop_layout(context, width)
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         page.v8_notes = []  # layout findings of the page preparation
@@ -136,7 +150,7 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
                 if r.status >= 400 and not r.url.endswith("/favicon.ico") else None)
 
         if page_entry.page_id == "P04":
-            page_entry.show(page, app_base, recorder_only=size in support.MOBILE_VIEWPORTS)
+            page_entry.show(page, app_base, recorder_only=width < 768 or size in support.MOBILE_VIEWPORTS)
         else:
             page_entry.show(page, app_base)
         page.wait_for_load_state("networkidle")
@@ -147,6 +161,21 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
 
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), full_page=True, animations="disabled", caret="hide")
+
+        (support.OUT_DIR / f"{stem}.html").write_text(page.content(), encoding="utf-8")
+        support.assert_label_floor(page, stem)
+        if width <= 390:
+            support.assert_phone_control_floor(page, stem)
+        if width == 320 and page_entry.page_id == "P05":
+            title = page.locator(".clinic-live-view .document-title")
+            assert title.evaluate("""el => {
+                const count = el.parentElement.querySelector('.tag').getBoundingClientRect();
+                return [...el.children].every(child => {
+                    const text = document.createRange();
+                    text.selectNodeContents(child);
+                    return [...text.getClientRects()].every(rect => rect.right <= count.left);
+                });
+            }""")
 
         diagnostics.extend(page.v8_notes)
         overflow = support.horizontal_overflow(page)
@@ -162,6 +191,8 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         if any(counts.values()):
             support.FINDINGS.append({"case": _case_id(case), "counts": {k: v for k, v in counts.items() if v}})
 
+        if (page_entry.page_id, role) in {("P01", "author"), ("P02", "author"), ("P06", "typist")}:
+            _check_density_states(page, page_entry.page_id, width, stem)
         assert not js_errors, js_errors  # hard: uncaught exceptions
         if strict:
             assert not violations, [v["id"] for v in violations]
@@ -178,6 +209,105 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         context.close()
 
 
+def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
+    def capture(state: str) -> None:
+        support.assert_label_floor(page, stem + state)
+        path = support.OUT_DIR / (stem + state)
+        page.screenshot(path=str(path.with_suffix(".png")), full_page=True, animations="disabled")
+        path.with_suffix(".html").write_text(page.content(), encoding="utf-8")
+
+    def touch_target(target) -> None:
+        if width <= 390:
+            support.assert_touch_target(target)
+
+    if page_id == "P06":
+        search = page.locator('[data-tool="search"]')
+        touch_target(search)
+        search.click()
+        panel = page.get_by_test_id("search-panel")
+        if width == 320:
+            row = panel.locator(".find-row")
+            query = page.get_by_test_id("search-query")
+            assert query.evaluate("el => el.offsetWidth === el.parentElement.clientWidth")
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            for button in row.get_by_role("button").all():
+                touch_target(button)
+        touch_target(panel.locator(".case-option"))
+        capture("_find")
+        search.click()
+        drawer = page.locator('[data-context-toggle="options"]')
+        touch_target(drawer)
+        drawer.click()
+        page.get_by_test_id("context-drawer").wait_for()
+        capture("_drawer")
+        return
+
+    row = page.locator(".worktable tr[data-row]" if page_id == "P02" else ".recording-row").first
+    row.scroll_into_view_if_needed()
+    capture("_rows")
+
+    if page_id == "P02":
+        touch_target(page.locator(".worktable th.check label"))
+        touch_target(page.locator(".worktable td.check label").first)
+        for name in ("filter", "view"):
+            toggle = page.get_by_test_id(f"{name}-toggle")
+            touch_target(toggle)
+            toggle.click()
+            if name == "view":
+                touch_target(page.locator(".cl-check").first)
+            capture(f"_{name}")
+            if name == "view":
+                close = page.get_by_test_id("view-panel").locator(".closebtn")
+                touch_target(close)
+                close.click()
+            else:
+                toggle.click()
+    else:
+        touch_target(page.get_by_test_id("filter-status"))
+
+    search = page.locator("#wf-search") if page_id == "P02" else page.get_by_test_id("filter-search")
+    touch_target(search)
+    search.fill("HM20 Keine solchen Diktate")
+    search.press("Enter")
+    page.get_by_test_id("empty-state").scroll_into_view_if_needed()
+    capture("_empty")
+
+
+@pytest.mark.parametrize("page_id,role", [("P02", "author"), ("P04", "author"), ("P06", "typist")])
+def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id, role):
+    context = browser.new_context(viewport={"width": 768, "height": 1024}, storage_state=role_states[role])
+    try:
+        page = context.new_page()
+        page.v8_notes = []
+        next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
+        if page_id == "P04":
+            page.get_by_test_id("rec-start-sitzung").click()
+            page.get_by_text("Aufnahmeeinstellungen", exact=True).click()
+            label = page.get_by_test_id("vox-status")
+        else:
+            label = page.locator(".v8-page h1:visible").first
+        label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
+        menu = page.locator("[data-user-menu-dropdown]")
+        trigger = page.locator("[data-user-menu-toggle]")
+        for opened in (False, True):
+            if opened:
+                trigger.click()
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow["document"] or overflow["body"]), (page_id, opened, overflow)
+            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar):visible')
+            for control in [label, *controls.all()]:
+                bounds = control.bounding_box()
+                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+            assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            if opened:
+                menu.get_by_role("link").last.click(trial=True)
+            else:
+                for control in controls.all():
+                    control.click(trial=True)
+    finally:
+        context.close()
+
+
 def test_all_v8_pages_are_active():
     assert [p.page_id for p in support.PAGES if p.mounted] == [f"P{n:02d}" for n in range(1, 22)]
     pages = {p.page_id: p for p in support.PAGES}
@@ -186,7 +316,8 @@ def test_all_v8_pages_are_active():
     assert pages["P06"].roles == ("typist",)
     assert pages["P10"].roles == pages["P12"].roles == ("admin",)
     assert pages["P20"].roles == ("anonymous",)
-    assert len(MOUNTED) == 128
+    assert len(MOUNTED) == 244
+    assert {p.page_id for p, _, size, _ in MOUNTED if size == "820x1180"} == {"P04", "P20"}
 
 
 def test_axe_core_available(axe_js):
@@ -220,6 +351,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
     width, height = PROFILE_VIEWPORTS[size]
     with browser.new_context(viewport={"width": width, "height": height}, storage_state=role_states["admin"],
                              **support.theme_context_options(theme)) as context:
+        support.allow_narrow_desktop_layout(context, width)
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         if state == "populated":
@@ -286,6 +418,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         evidence = view.get_by_test_id("capabilities")
         for region in (config, current, evidence):
             expect(region).to_be_visible()
+        expect(view.get_by_role("status").and_(view.get_by_test_id("voice-status"))).to_be_visible()
         left, right, table = [region.bounding_box() for region in (config, current, evidence)]
         if width <= 390:
             assert left["x"] == right["x"] == table["x"]
@@ -311,7 +444,8 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         assert primary.bounding_box()["height"] >= 48
         if width <= 390:
             assert primary.bounding_box()["width"] == config.locator(".asr-save-actions").bounding_box()["width"]
-        if width == 390:
+            if width < 390:
+                primary.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             expect(primary).to_be_in_viewport(ratio=1)
         expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_be_visible()
         if state == "empty":
@@ -417,3 +551,32 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         page.get_by_role("link", name="Wortschatz prüfen", exact=True).click()
         expect(page).to_have_url(app_base + "/admin#/wortschatz")
         expect(page.get_by_role("heading", name="Wortschatz", exact=True)).to_be_visible()
+
+
+def test_p15_mobile_navigation_keeps_central_preferences_and_statistics_controls(browser, tmp_path, monkeypatch):
+    monkeypatch.setenv("CLINIC_PROFILE", "staging")
+    with support.serve_app(tmp_path, support.SERVER) as base:
+        state = support.login(browser, base, support.ROLES["admin"])
+        with browser.new_context(viewport={"width": 390, "height": 844}, storage_state=state) as context:
+            support.allow_narrow_desktop_layout(context, 390)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            support.navigation.show_asr(page, base)
+            nav = page.get_by_test_id("clinic-v8-nav")
+            toggle = page.get_by_test_id("clinic-admin-nav-toggle")
+
+            toggle.click()
+            nav.get_by_role("button", name="Vorgaben", exact=True).click()
+            central = page.get_by_test_id("clinic-central-preferences")
+            expect(central.get_by_label("Einstellung", exact=True)).to_be_visible()
+            expect(toggle).to_have_text("Bereich: Vorgaben")
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+
+            toggle.click()
+            nav.get_by_role("button", name="Aktivität und Audit", exact=True).click()
+            collection = page.get_by_role("region", name="Statistik erfassen", exact=True)
+            expect(collection.get_by_label("Tage aufbewahren", exact=True).first).to_be_visible()
+            expect(toggle).to_have_text("Bereich: Aktivität und Audit")
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            assert not errors, errors

@@ -12,13 +12,13 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
-from src.clinic import caution_rules, caution_words, pools, vocabulary
+from src.clinic import caution_rules, pools, vocabulary
 from src.clinic.routes_vocabulary import PREFIX, VocabularyApi
 from src.database import db
 from src.models import User
 
 from test_pools import _suffix, _user, pool_db as pool_db  # noqa: F401
-from test_wp_caution_words import _scene, clinic_db as clinic_db  # noqa: F401
+from test_wp_caution_words import _inspect, _scene, clinic_db as clinic_db  # noqa: F401
 
 URL = PREFIX + "/caution-words"
 
@@ -170,9 +170,9 @@ def test_effective_list_feeds_the_w11_matcher_and_stays_in_its_pool(clinic_db): 
         s = _scene(pool_a)
         rules = caution_rules.effective_rule_set(pool_a)
         assert (rules.version, rules.words, rules.authorized) == ("g1.p1", ("Embolie", "Verdacht"), True)
-        hits = caution_words.inspect(s.dictation, rules, s.user.id)
+        hits = _inspect(s, rules)
         assert [(h.word, h.offset) for h in hits] == [("Verdacht", 0), ("Verdacht", 56), ("Embolie", 69)]
         assert caution_rules.effective_rule_set(pool_b).words == ("Verdacht",)
-        assert caution_words.inspect(s.dictation, caution_rules.effective_rule_set(pool_b), s.user.id) == []
+        assert _inspect(s, caution_rules.effective_rule_set(pool_b)) == []
     finally:
         _purge()

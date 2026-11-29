@@ -625,7 +625,8 @@ export function createRecordingViewController(options) {
             notify();
             return denied('missing_category');
         }
-        const id = receipt().dictation_id;
+        const { dictation_id: id, take_id: takeId } = receipt();
+        const savedTake = opts.oneButton && state.mode === 'record' && takeId;
         submission = 'checkingTarget';
         submitError = '';
         notify();
@@ -644,9 +645,11 @@ export function createRecordingViewController(options) {
                 sendPreview = data;
                 return { ok: true };
             }
-            handleRefusal(res);
+            if (savedTake && ['network', 'UNKNOWN'].includes(res.outcome)) submitError = TEXT.takeSendFailed;
+            else handleRefusal(res);
             return denied(res.code || 'preview_unavailable');
         } catch {
+            if (savedTake) submitError = TEXT.takeSendFailed;
             return denied('preview_unavailable');
         } finally {
             if (submission === 'checkingTarget') submission = null;
@@ -719,6 +722,7 @@ export function createRecordingViewController(options) {
             return denied(res.code || 'unconfirmed');
         } catch {
             if (takeId && pendingSend) scheduleRetry();
+            else if (takeId) submitError = TEXT.takeSendFailed;
             return denied('unconfirmed');
         } finally {
             if (submission === 'submitting') {
@@ -1056,7 +1060,8 @@ export function createRecordingViewController(options) {
     }
 
     function retryingTake() {
-        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !!pendingSend && !!submitError && !submission;
+        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !submission
+            && Boolean(submitError && (pendingSend || submitError === TEXT.takeSendFailed));
     }
 
     /** Plain snapshot for rendering. */
@@ -1102,7 +1107,7 @@ export function createRecordingViewController(options) {
             title: s.title,
             plannedDestination: oneButtonRecording && !routing && (s.phase === 'review' || retry || (saved && !submission && !submitError)) && destination
                 ? 'Vorgesehen: ' + destination : '',
-            localVisibility: oneButtonRecording && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
+            localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
             recordingReceipt: saved ? {
                 title: typeof saved.title === 'string' && /^Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(saved.title) ? saved.title : '',
@@ -1193,11 +1198,11 @@ export function createRecordingViewController(options) {
     async function dispose() {
         if (state.disposed) return;
         state.disposed = true;
-        clearMicrophoneChoice();
-        pedal?.detach();
         void append?.dispose();
         clearTimeout(retryTimer);
         retryTimer = null;
+        clearMicrophoneChoice();
+        pedal?.detach();
         fileGeneration += 1;
         unsubscribeMachine();
         listeners.clear();
@@ -1352,7 +1357,7 @@ export const RECORDING_TEMPLATE = `
               <p class="recorder-mic-help" aria-live="polite">{{ m.message }}</p>
             </template>
             <button type="button" class="button recorder-primary" :class="{ 'recorder-start': !m.startError || m.starting }"
-                    data-testid="rec-begin" :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
+                    data-testid="rec-begin" :style="!m.startError || m.starting ? 'white-space: nowrap' : undefined" :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
                     :aria-disabled="m.starting || undefined" @click="beginRecording">
               <svg v-if="!m.startError || m.starting" class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.start" /></svg>
               <span>{{ m.startError && !m.starting ? (m.startError === 'start_failed' ? 'Aufnahme erneut starten' : 'Mikrofon prüfen und starten') : labels.start }}</span>
@@ -1546,7 +1551,7 @@ export const RECORDING_TEMPLATE = `
                      :client="client" :dictation-id="m.created.dictationId" />
         </details>
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
-        <p v-if="m.showStatusBySend" role="alert" tabindex="-1" data-testid="status">{{ m.message }}</p>
+        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: var(--ui-space-3) 0">{{ m.message }}</p>
         <p v-if="m.draft && !m.sendPreview && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination">{{ m.plannedDestination }}</p>
         <div v-if="m.sendPreview" data-testid="send-preview" style="display: grid; gap: var(--ui-space-3); margin-bottom: var(--ui-space-3)">
           <h2 ref="previewHeading" tabindex="-1" style="margin: 0">Diktat einreichen</h2>
@@ -1572,7 +1577,7 @@ export const RECORDING_TEMPLATE = `
         <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
           <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
                   type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :disabled="!m.canSubmit || m.categoriesLoading"
-                  @click="c.prepareSubmit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
+                  @click="c.prepareSubmit()">{{ m.retryingTake ? 'Erneut senden' : recorderOnly ? 'Senden' : c.text.submit }}</button>
           <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
           <template v-if="!recorderOnly && !m.sendPreview && m.phase !== 'checkingTarget'">
             <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
@@ -1757,7 +1762,7 @@ export const RecordingView = {
         const focusTarget = V.computed(() => {
             const { mode, phase, created, privateSaved, retryingTake } = m.value;
             if (privateSaved || phase === 'submitted' || phase === 'notDraft') return '[data-testid="open-created"]';
-            if (retryingTake) return '[data-testid="submit-confirm"]';
+            if (retryingTake && m.value.sendPreview) return '[data-testid="submit-confirm"]';
             if (mode === 'record' && !created && ['review', 'failed'].includes(phase)) return '[data-testid="rec-send"]';
             if (created) return '[data-testid="submit-draft"]:not(:disabled), [data-testid="open-created"]';
             if (mode === 'file' && phase !== 'sending') return '#crv-file-types';

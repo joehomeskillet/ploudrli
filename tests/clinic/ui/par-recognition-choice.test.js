@@ -63,6 +63,37 @@ describe('P04 speech recognition choice', () => {
         expect(c.model().useSpeechRecognition).toBe(true);
     });
 
+    it.each(['network', 'throw'])('keeps a saved take retryable when its recipient preview fails (%s)', async (failure) => {
+        const { c, uploadFile, client } = compose();
+        const takeId = 'synthetic-take';
+        uploadFile.mockResolvedValue({ ...receipt, take_id: takeId });
+        if (failure === 'throw') client.request.mockRejectedValueOnce(new TypeError('offline'));
+        else client.request.mockResolvedValueOnce({ outcome: 'network' });
+        client.request
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                ...receipt, etag: 'draft', default_version: 0, default_label: 'Schreibdienst', options: [],
+            } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                ...receipt, status: 'zu_schreiben', routing_target: { label: 'Schreibdienst' },
+            } });
+
+        await c.start('bericht');
+        await c.stop();
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect((await c.prepareSubmit()).code).toBe('preview_unavailable');
+        expect(c.model()).toMatchObject({ retryingTake: true, sendPreview: null, canSubmit: true, message: 'Aufnahme gespeichert. Senden hat nicht geklappt.' });
+        expect((await c.submit()).code).toBe('invalid_phase');
+        expect(client.request).toHaveBeenCalledOnce();
+
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect((await c.submit()).ok).toBe(true);
+        expect(uploadFile).toHaveBeenCalledOnce();
+        expect(client.request).toHaveBeenLastCalledWith('/dictations/synthetic-draft/send', {
+            method: 'POST', body: { expected_version: 0, take_id: takeId },
+            ifMatch: 'draft', idempotencyKey: takeId, timeoutMs: 20_000,
+        });
+    });
+
     it('keeps the uploaded-file opt-out visible at Einreichen and starts another draft with ASR on', async () => {
         const { c, uploadFile } = compose();
         uploadFile.mockRejectedValueOnce(new Error('offline'));

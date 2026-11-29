@@ -65,7 +65,7 @@ export const ENDPOINTS = Object.freeze({
 
 export const TEXT = Object.freeze({
     title: 'Dateien und Geräteimport',
-    subline: 'Importaufträge, Geräteinventar und Klärliste. Dateien ohne eindeutige Zuordnung bleiben sichtbar, bis Autor und Pool ausgewählt wurden.',
+    subline: 'Hier sehen Sie den Stand Ihrer Importaufträge und die gemeldeten Gerätedateien. Nicht zugeordnete Dateien bleiben sichtbar, bis Sie die verantwortliche Person und den passenden Pool auswählen.',
     colSource: 'Quelle',
     colFiles: 'Dateien',
     colStatus: 'Status',

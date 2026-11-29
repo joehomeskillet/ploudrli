@@ -184,16 +184,18 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const chunks = state.audioChunks.value;
             const recovery = recovered;
             const previous = takes.get(chunks);
-            const capture = recordedFile();
-            const file = previous?.file ?? (recovery ? await combineWithRecovery(recovery.file, capture) : capture);
-            const take = previous || {
-                id: clientUploadId || globalThis.crypto.randomUUID(), file, title, recording_type, useSpeechRecognition, clientUploadId,
-            };
+            let take = previous;
+            if (!take) {
+                const capture = recordedFile();
+                const file = recovery ? await combineWithRecovery(recovery.file, capture) : capture;
+                const id = clientUploadId || globalThis.crypto.randomUUID();
+                take = { id, file, title, recording_type, useSpeechRecognition };
+            }
+            const { file } = take;
             takes.set(chunks, take);
-            const metadata = { id: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
             if (take.recording_type !== undefined) metadata.recording_type = take.recording_type;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
-            if (take.clientUploadId !== undefined) metadata.clientUploadId = take.clientUploadId;
             // The managed draft format only supports the report flow.
             const drafts = !take.recording_type || take.recording_type === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);

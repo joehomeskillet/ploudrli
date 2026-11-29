@@ -683,7 +683,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             author, page = open_page('author', size, theme)
             page.goto(app_base + '/#/neu')
             view = page.get_by_test_id('clinic-recording-view')
-            expect(view.get_by_test_id('rec-start')).to_be_enabled()
+            expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
             payload = wav.getvalue()[:-2] + bytes((list(support.RECORDER_VIEWPORTS).index(size), support.THEMES.index(theme)))
             recording = {'name': f'schutz-{size}-{theme}.wav', 'mimeType': 'audio/wav', 'buffer': payload}
@@ -854,7 +854,8 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         page = context.new_page()
         page.goto(app_base + '/#/neu')
         view = page.get_by_test_id('clinic-recording-view')
-        expect(view.get_by_test_id('rec-start')).to_be_enabled()
+        support._wait_loading_overlay_gone(page)
+        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.locator('html')).to_have_class(re.compile(r'\bdark\b' if theme == 'dark' else r'^(?!.*\bdark\b)'))
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
@@ -880,6 +881,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             assert not (overflow['document'] or overflow['body']), overflow
 
         capture('empty')
+        recognition = view.get_by_role('switch', name='Spracherkennung')
+        recognition.click()
+        expect(recognition).to_have_attribute('aria-checked', 'false')
         view.get_by_test_id('rec-start').click()
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
@@ -909,10 +913,16 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('status')).to_contain_text('Speichern nicht bestätigt')
         expect(send).to_have_text('Erneut sichern')
         capture('unconfirmed-upload')
-        with page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup:
+        detail_path = app_base + f'/api/clinic/v1/dictations/{uploads[0]["dictation_id"]}/detail'
+        with (
+            page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup,
+            page.expect_response(detail_path) as draft_detail,
+        ):
             send.click()
         assert lookup.value.json() == uploads[0]
+        assert draft_detail.value.json()['use_speech_recognition'] is False
         expect(view.get_by_test_id('created-id')).to_have_text(uploads[0]['dictation_id'])
+        expect(view.get_by_test_id('send-destination')).to_have_text('Vorgesehen: Schreibdienst V860')
         assert sends == []
         view.get_by_test_id('save-draft').click()
         view.get_by_test_id('submit-draft').click()
@@ -923,10 +933,11 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
         expect(send).to_have_count(0)
         expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
-        retry = preview.get_by_role('button', name='Erneut einreichen', exact=True)
+        retry = view.get_by_role('button', name='Erneut einreichen', exact=True)
         expect(retry).to_have_count(1)
         expect(preview.get_by_test_id('send-default')).to_have_text(
             'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)')
+        expect(view.get_by_text('Diktat-Schutz (optional)', exact=True)).to_have_count(0)
         assert retry.bounding_box()['height'] >= 48
         capture('failure')
 

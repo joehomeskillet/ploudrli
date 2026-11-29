@@ -17,10 +17,13 @@ SEED = '''
     author.username = "Alpha"
     typist.username = "Schreib1"
     group.name = "Schreibdienst Bern"
-    second = pools.create_staff_pool("Schreibdienst Zürich", actor_id=admin.id)
-    pools.link_staff_pool(pool.id, second.id, actor_id=admin.id)
-    db.session.add(GroupMembership(group_id=second.group_id, user_id=typist.id, role="member"))
+    alternate = pools.create_staff_pool("Schreibdienst Zürich", actor_id=admin.id)
+    pools.add_staff_member(alternate.id, typist.id, actor_id=admin.id)
+    pools.link_staff_pool(pool.id, alternate.id, actor_id=admin.id)
+    inactive = user("Inaktive Schreibkraft", "p119-inaktiv@example.test")
     db.session.commit()
+    pools.add_staff_member(staff.id, inactive.id, actor_id=admin.id)
+    identity.set_status(inactive.id, "disabled", actor_id=admin.id)
     pools.allow(author.id, "own", actor_id=admin.id, actions=("play",))
     recipient_defaults.set_default(author.id, "staff_pool", target_ids=[staff.id],
                                    actor_id=author.id, expected_version=0)
@@ -90,21 +93,26 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         expect(preferences.get_by_test_id("clinic-preferences-saved-default")).to_have_text("Schreibdienst Bern")
         expect(preferences.get_by_role("radio")).to_have_count(0)
         expect(preferences.get_by_test_id("clinic-preferences-target")).to_have_count(0)
+        targets = author.request.get(base + DEFAULT_URL).json()["default_targets"]
+        assert targets["persons"] == []
+        assert [team["name"] for team in targets["staff_pools"]] == ["Schreibdienst Bern"]
 
         set_rule(admin_page, view, grants, "staff_pools_only")
         author_page.reload()
         expect(limit).to_contain_text("Nur Schreibteams")
-        expect(preferences.get_by_test_id("clinic-preferences-mode-person")).to_have_count(0)
+        for mode in ("person", "all_eligible", "self_correction"):
+            expect(preferences.get_by_test_id(f"clinic-preferences-mode-{mode}")).to_have_count(0)
         expect(preferences.locator('input[name="clinic-preferences-mode"]')).to_have_count(1)
         expect(preferences.locator('input[name="clinic-preferences-choice"]')).to_have_count(0)
         target = preferences.get_by_test_id("clinic-preferences-target")
         expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreibdienst Bern", "Schreibdienst Zürich"])
         expect(target.locator("option:checked")).to_have_text("Schreibdienst Bern")
-        target.select_option(label="Schreibdienst Zürich")
+        team_id, = target.select_option(label="Schreibdienst Zürich")
         with author_page.expect_response(lambda res: res.url.endswith(DEFAULT_URL) and res.request.method == "PUT") as saved:
             preferences.get_by_test_id("clinic-preferences-save").click()
         assert saved.value.status == 200, saved.value.text()
         assert "choice" not in saved.value.request.post_data_json
+        assert saved.value.json()["target_ids"] == [team_id]
         expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
         expect(limit).to_contain_text("Nur Schreibteams")
@@ -114,15 +122,19 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         set_rule(admin_page, view, grants, "open")
         author_page.reload()
         expect(limit).to_contain_text("Personen und Schreibteams")
+        preferences.get_by_test_id("clinic-preferences-mode-person").check()
+        expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreib1", "lead-v860"])
         self_correction = preferences.get_by_test_id("clinic-preferences-mode-self_correction")
         self_correction.check()
         with author_page.expect_response(lambda res: res.url.endswith(DEFAULT_URL) and res.request.method == "PUT") as saved:
             preferences.get_by_test_id("clinic-preferences-save").click()
         assert saved.value.status == 200, saved.value.text()
+        assert "choice" not in saved.value.request.post_data_json
+        expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
         expect(self_correction).to_be_checked()
         preferences.get_by_test_id("clinic-preferences-mode-person").check()
-        expect(target.locator("option")).to_contain_text(["Bitte wählen", "Schreib1", "lead-v860"])
+        expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreib1", "lead-v860"])
     finally:
         author.close()
         admin.close()
@@ -148,6 +160,8 @@ def test_recipient_choice_visuals(browser, visual_app, theme, width, height):
                 panel, _ = open_grants(page, base)
                 expect(panel.get_by_label("Empfängerwahl beim Versand")).to_have_value("open")
                 expect(panel.get_by_text("Keine Einträge", exact=True)).to_have_count(0)
+                save = panel.get_by_role("button", name="Empfängerwahl übernehmen")
+                assert save.bounding_box()["height"] >= 48
                 capture(page, panel, role, "rows", theme, render_width, height)
                 panel.get_by_label("Benutzer", exact=True).select_option(label="lead-v860")
                 expect(panel.get_by_text("Keine Einträge", exact=True)).to_be_visible()

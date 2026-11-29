@@ -16,9 +16,10 @@
  * stays on screen when the revision conflicts.
  *
  * Reads use GET, additions use POST, recipient choice uses PUT and revocations
- * use DELETE through the shared api client. Every write carries the revision it last read; a conflict
- * keeps the newer server state and never overwrites it. Grant data stays in
- * memory only (no browser storage). Colours come only from the token contract.
+ * use DELETE through the shared api client. Every write carries the revision it
+ * last read; a conflict keeps the newer server state and never overwrites it.
+ * Grant data stays in memory only (no browser storage). Colours come only
+ * from the token contract.
  */
 
 import { surfaceFor } from './tokens.js';
@@ -346,12 +347,12 @@ export const GRANTS_TEMPLATE = `
     <div class="cadm-form">
       <div class="cadm-field cadm-field--wide">
         <label for="grants-recipient-choice">{{ label('clinic.grants.recipientChoice') }}</label>
-        <select id="grants-recipient-choice" class="field" style="min-height: var(--sp-7); border-color: var(--ui-text-muted)" v-model="recipientChoice" :disabled="!state.canEdit || state.status !== 'ready'">
+        <select id="grants-recipient-choice" class="field min-h-12 !border-ui-text-muted" v-model="recipientChoice" :disabled="!state.canEdit || state.status !== 'ready'">
           <option v-for="choice in recipientChoices" :key="choice" :value="choice">{{ label('clinic.grants.recipientChoice.' + choice) }}</option>
         </select>
       </div>
       <div v-if="state.canEdit" class="cadm-form__actions">
-        <button type="submit" class="btn btn--primary" style="min-height: var(--sp-7)" :disabled="state.status !== 'ready' || recipientChoice === state.recipientChoice">{{ label('clinic.grants.recipientChoice.save') }}</button>
+        <button type="submit" class="btn btn--primary !min-h-12" :disabled="state.status !== 'ready' || recipientChoice === state.recipientChoice">{{ label('clinic.grants.recipientChoice.save') }}</button>
       </div>
     </div>
   </form>
