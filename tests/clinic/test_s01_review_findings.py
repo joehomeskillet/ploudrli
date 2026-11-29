@@ -6,10 +6,9 @@ a model or write files.
 """
 
 import pytest
-from flask import session
 from flask_login import login_user
 
-from clinic_support import SECRET_MARKER, browser_session, dump, login
+from clinic_support import SECRET_MARKER, dump, login
 from src.app import app, db
 from src.clinic import config, guard, policy
 from src.clinic.guard import clinic_guard
@@ -21,7 +20,6 @@ from src.models import ProcessingJob, Recording, User
 def _guard(user_id, method, url, **request_args):
     with app.test_request_context(url, method=method, **request_args):
         login_user(db.session.get(User, user_id))
-        session.update(browser_session(user_id))
         return clinic_guard()
 
 

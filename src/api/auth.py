@@ -9,8 +9,7 @@ import os
 import re
 import mimetypes
 from time import time
-from flask import (Blueprint, after_this_request, current_app, flash, g, jsonify, make_response,
-                   redirect, render_template, request, session, url_for)
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response
 from markupsafe import escape
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_wtf import FlaskForm
@@ -25,7 +24,6 @@ from src.clinic.config import clinic_mode_enabled
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import password_check, is_safe_url
 from src.services import audit, login_lock
-from src.services.session_policy import clinic_session_policy_matches, clinic_wants_json
 from src.utils.localization import format_file_size, format_number, translate, api_error, request_language, default_language, LazyTranslation
 from src.auth.sso import (
     init_sso_client,
@@ -241,7 +239,8 @@ def _dummy_password_check(password):
 
 def clinic_session_matches(policy):
     return (session.get('_user_id') == current_user.get_id()
-            and clinic_session_policy_matches(policy))
+            and session.get('clinic_security_version') == policy.security_version
+            and session.get('clinic_provider') == 'local')
 
 
 def clinic_recent_auth(policy):
@@ -263,25 +262,12 @@ def _clear_clinic_session():
     session['_remember'] = 'clear'
 
 
-def expire_clinic_session():
-    _clear_clinic_session()
-    g.clinic_session_expired = True
-    after_this_request(_mark_signed_out)
-
-
 def _clinic_password_error(exc):
     if isinstance(exc, identity.HashBusy):
         return 'hash_busy', 'Bitte später erneut versuchen.', 503
     if isinstance(exc, identity.PasswordPolicyError):
         return exc.code, 'Das Passwort muss 15–128 Zeichen lang sein und darf nicht auf der Sperrliste stehen.', 400
     return 'invalid_recovery_code', 'Der Einmalcode ist ungültig, abgelaufen oder wurde bereits verwendet.', 400
-
-
-def _password_change_error(code, message, status, *, json_message=None):
-    if clinic_wants_json():
-        return jsonify(code=code, error=json_message or message), status
-    flash(message, 'danger')
-    return redirect(url_for('auth.account'))
 
 
 def _clinic_recovery_failed(code):
@@ -1037,32 +1023,23 @@ def change_password():
         user = current_user._get_current_object()
         policy = db.session.get(identity.ClinicAccountPolicy, user.id)
         if not policy or not clinic_session_matches(policy):
-            expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            return jsonify(code='local_password_not_permitted', error='Kein lokaler Passwortwechsel möglich.'), 403
         try:
             user_id = user.id
             version = identity.change_password(user_id, data.get('current_password'), password,
                                                expected_security_version=policy.security_version)
-        except identity.AuthenticationFailed as exc:
+        except identity.AuthenticationFailed:
             db.session.rollback()
-            if exc.password_change_reason == 'stale_session':
-                expire_clinic_session()
-                return current_app.login_manager.unauthorized()
-            message = {
-                'bad_current_password': 'Das aktuelle Passwort ist nicht richtig.',
-                'locked': 'Zu viele Versuche. Bitte später erneut versuchen.',
-            }.get(exc.password_change_reason, 'Dieses Konto meldet sich nicht mit Passwort an.')
-            return _password_change_error('local_password_not_permitted', message, 403,
-                                          json_message='Kein lokaler Passwortwechsel möglich.')
+            return jsonify(code='local_password_not_permitted', error='Kein lokaler Passwortwechsel möglich.'), 403
         except identity.IdentityError as exc:
             db.session.rollback()
             code, message, status = _clinic_password_error(exc)
-            return _password_change_error(code, message, status)
+            return jsonify(code=code, error=message), status
         user = db.session.get(User, user_id, populate_existing=True)
         policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
         if not user or not policy or policy.security_version != version:
-            expire_clinic_session()
-            return current_app.login_manager.unauthorized()
+            _clear_clinic_session()
+            return signed_out_redirect()
         _clinic_sign_in(user, version)
         flash('Das Passwort wurde geändert.', 'success')
         return redirect(url_for('auth.account'))
