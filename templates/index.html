@@ -202,9 +202,9 @@
                 </div>
                 {%- endmacro %}
                 <div v-if="clinicWorklistEnabled && currentView === 'clinic-correction' && clinicCorrectionId"
-                     data-testid="clinic-correction-mount" data-clinic-shell-view ref="clinicCorrectionMount"
+                     data-testid="clinic-correction-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
-                    <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
+                     <clinic-correction-view ref="clinicCorrectionMount" :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode"
                                             :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"

@@ -231,6 +231,15 @@ def _open_from_worklist(page, base):
     return view
 
 
+def _dismiss_session_review(page, ready):
+    from playwright.sync_api import expect
+
+    close = page.get_by_test_id("session-review-close")
+    expect(close.or_(ready).filter(visible=True).first).to_be_visible()
+    if close.is_visible():
+        close.click()
+
+
 def test_typist_opens_corrects_saves_and_returns(live_server):
     from playwright.sync_api import sync_playwright
 
@@ -411,6 +420,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(editor.locator('[data-action=release]')).to_be_visible()
         # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.locator("textarea[data-testid=text]")).to_be_visible()
         expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()

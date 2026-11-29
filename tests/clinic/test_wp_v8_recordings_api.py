@@ -261,11 +261,14 @@ def test_recording_type_filters_before_pending_and_paging(scene):
                              meeting=datetime(2026, 1, 2)).id
     client = client_for(scene, scene.a)
     listed = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
-    assert unknown not in listed
     assert listed == {
         report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
-        **{did: kind for kind, did in private_ids.items()},
+        unknown: "future-type", **{did: kind for kind, did in private_ids.items()},
     }
+    admin_rows = get(client_for(scene, scene.admin), f"?author_id={scene.a}").json["items"]
+    admin_ids = {row["dictation_id"] for row in admin_rows}
+    assert sent_report in admin_ids
+    assert unknown not in admin_ids
     query = "?pending_first=1&limit=1&from=2026-11-01"
     unfiltered = get(client, query).json
     assert (unfiltered["pending_count"], unfiltered["unsent_count"]) == (1, 1)

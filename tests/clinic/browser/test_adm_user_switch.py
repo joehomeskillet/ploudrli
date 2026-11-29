@@ -14,6 +14,13 @@ DRAFT = 'Synthetischer Text für den Benutzerwechsel.'
 
 
 @pytest.fixture(scope='module')
+def app_base(tmp_path_factory):
+    # A successful recording upload leaves a draft in the database.
+    with support.serve_app(tmp_path_factory.mktemp('v8-user-switch'), support.SERVER) as base:
+        yield base
+
+
+@pytest.fixture(scope='module')
 def browser():
     with sync_playwright() as playwright:
         instance = playwright.chromium.launch(
@@ -231,16 +238,17 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, role_s
     expect(view.get_by_test_id('rec-send')).to_be_visible()
     receipts = []
 
-    def capture_receipt(route):
+    def capture_upload(route):
         response = route.fetch()
         if response.status == 202:
-            receipts.append(response.json())
+            receipts.append(response.json()['dictation_id'])
         route.fulfill(response=response)
 
-    page.route(app_base + '/upload', capture_receipt, times=1)
+    # Read the real receipt before the browser can consume it and navigate to login.
+    page.route(app_base + '/upload', capture_upload, times=1)
     with page.expect_response(lambda res: res.url == app_base + '/upload' and res.status == 202):
         open_switch(page).get_by_role('button', name='Speichern und abmelden').click()
-    saved = receipts[0]['dictation_id']
+    [saved] = receipts
     expect(page.locator('#clinic-switch-saved')).to_be_visible()
     assert events.index('receipt') < events.index(app_base + '/logout')
     assert events.count(app_base + '/logout') == 1
