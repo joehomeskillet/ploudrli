@@ -1,4 +1,18 @@
 {% extends 'errors/minimal.html' %}
 
 {% block error_view %}page{% endblock %}
+{% block extra_head %}
+    {% if g.get('clinic_desktop_only_hint') %}
+        <link rel="stylesheet" href="{{ assets }}css/tailwind.css">
+        <script>
+            const errorColorScheme = matchMedia('(prefers-color-scheme: dark)');
+            const applyErrorColorScheme = () => document.documentElement.classList.toggle('dark', errorColorScheme.matches);
+            applyErrorColorScheme();
+            errorColorScheme.addEventListener('change', applyErrorColorScheme);
+        </script>
+    {% endif %}
+{% endblock %}
+{% block extra_body %}
+    {% if g.get('clinic_desktop_only_hint') %}{% include 'components/phone/desktop-only.html' %}{% endif %}
+{% endblock %}
 {% block navigation_cue %}<p class="clinic-error__cue">So geht’s weiter</p>{% endblock %}

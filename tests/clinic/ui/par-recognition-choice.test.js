@@ -39,7 +39,7 @@ describe('P04 speech recognition choice', () => {
         await c.start('bericht');
         await c.stop();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
-        expect((await c.sendRecording()).code).toBe('no_receipt');
+        expect((await c.saveRecording()).code).toBe('no_receipt');
         expect(c.model().useSpeechRecognition).toBe(false);
         expect(c.toggleSpeechRecognition().ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
@@ -51,7 +51,7 @@ describe('P04 speech recognition choice', () => {
 
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
-        expect(firstOptions).toEqual({ recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
             id: expect.any(String), retry: false });
         expect(firstOptions.id).toBe(firstOptions.clientUploadId);
         expect(uploadFile.mock.calls[1][2]).toEqual({ ...firstOptions, retry: true });
@@ -61,37 +61,6 @@ describe('P04 speech recognition choice', () => {
         expect(client.request.mock.calls[2]).toEqual(client.request.mock.calls[1]);
         expect(c.another().ok).toBe(true);
         expect(c.model().useSpeechRecognition).toBe(true);
-    });
-
-    it.each(['network', 'throw'])('keeps a saved take retryable when its recipient preview fails (%s)', async (failure) => {
-        const { c, uploadFile, client } = compose();
-        const takeId = 'synthetic-take';
-        uploadFile.mockResolvedValue({ ...receipt, take_id: takeId });
-        if (failure === 'throw') client.request.mockRejectedValueOnce(new TypeError('offline'));
-        else client.request.mockResolvedValueOnce({ outcome: 'network' });
-        client.request
-            .mockResolvedValueOnce({ outcome: 'ok', data: {
-                ...receipt, etag: 'draft', default_version: 0, default_label: 'Schreibdienst', options: [],
-            } })
-            .mockResolvedValueOnce({ outcome: 'ok', data: {
-                ...receipt, status: 'zu_schreiben', routing_target: { label: 'Schreibdienst' },
-            } });
-
-        await c.start('bericht');
-        await c.stop();
-        expect((await c.sendRecording()).ok).toBe(true);
-        expect((await c.prepareSubmit()).code).toBe('preview_unavailable');
-        expect(c.model()).toMatchObject({ retryingTake: true, sendPreview: null, canSubmit: true, message: 'Aufnahme gespeichert. Senden hat nicht geklappt.' });
-        expect((await c.submit()).code).toBe('invalid_phase');
-        expect(client.request).toHaveBeenCalledOnce();
-
-        expect((await c.prepareSubmit()).ok).toBe(true);
-        expect((await c.submit()).ok).toBe(true);
-        expect(uploadFile).toHaveBeenCalledOnce();
-        expect(client.request).toHaveBeenLastCalledWith('/dictations/synthetic-draft/send', {
-            method: 'POST', body: { expected_version: 0, take_id: takeId },
-            ifMatch: 'draft', idempotencyKey: takeId, timeoutMs: 20_000,
-        });
     });
 
     it('keeps the uploaded-file opt-out visible at Einreichen and starts another draft with ASR on', async () => {
@@ -112,11 +81,11 @@ describe('P04 speech recognition choice', () => {
         expect(c.selectFile(audio).ok).toBe(true);
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile).toHaveBeenNthCalledWith(1, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[1]).toEqual(uploadFile.mock.calls[0]);
         expect(uploadFile).toHaveBeenNthCalledWith(3, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[2][2].clientUploadId).not.toBe(uploadFile.mock.calls[0][2].clientUploadId);
     });

@@ -19,7 +19,7 @@
     </button>
 
     <!-- New Recording Button -->
-    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="currentView !== 'clinic-recording'" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView)" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
     <!-- User menu: the avatar shows the initials -->
     {% if current_user.is_authenticated %}
     {% set _nm = ((current_user.name or current_user.username or '') ~ '')|trim %}
@@ -134,12 +134,21 @@
                 </button>
             </div>
             <hr>
+            {% if request.endpoint == 'recordings.index' or clinic_case_marker %}
+            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem" style="min-height:48px"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Benutzer wechseln</span></button>
+            {% else %}
             <form method="POST" action="/logout" style="margin: 0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="v8-item" role="menuitem"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
             </form>
+            {% endif %}
         </div>
     </div>
+    {% endif %}
+    {% if current_user.is_authenticated and (request.endpoint == 'recordings.index' or clinic_case_marker) %}
+    <form id="clinic-sign-out" method="POST" action="/logout" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
     {% endif %}
 </div>
 {% else %}

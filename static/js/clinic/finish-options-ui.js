@@ -50,7 +50,7 @@ export function createFinishOptionsController({ workflow, client, vue, newKey })
             if (!withOutput) return;
             state.step = 'output';
             output = createOutputViewController({ client, dictationId, vue, newKey });
-            if (!await output.load()) {
+            if (!await output.load({ includePreferences: false })) {
                 state.error = 'Die Ausgabeziele konnten nicht geladen werden.';
             } else if (result.data?.transcript_revision_id !== revision || output.releasedRevisionId.value !== revision) {
                 state.error = 'Die freigegebene Textrevision konnte für die Ausgabe nicht bestätigt werden.';
@@ -106,12 +106,12 @@ export const FinishOptions = {
         const dialog = vue.ref(null);
         const title = vue.ref(null);
         function open() {
-            if (!props.active || props.disabled || !c.open()) return false;
+            if (props.active === false || props.disabled || !c.open()) return false;
             dialog.value.showModal();
             return true;
         }
         function onKeydown(event) {
-            if (!props.active || event.key !== 'F5' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || props.disabled) return;
+            if (props.active === false || event.key !== 'F5' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || props.disabled) return;
             if (event.repeat || c.state.step || open()) event.preventDefault();
         }
         function close() {
@@ -122,7 +122,7 @@ export const FinishOptions = {
             if (finished) emit('finished', receipt);
         }
         vue.watch(() => [c.state.step, c.state.busy], ([step, busy], [previous]) => {
-            if (!props.active) return;
+            if (props.active === false) return;
             if (step && !busy && previous !== step) title.value?.focus();
             else if (step && !busy && !dialog.value?.contains(document.activeElement)) title.value?.focus();
         }, { flush: 'post' });

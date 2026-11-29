@@ -198,15 +198,9 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
         return false;
     }
 
-    async function send(write, reportWriteDenied = false) {
+    async function send(write) {
         const scope = state.scope;
-        const allowed = state.canWrite !== false && (await permitted(write.isEntry || state.canWrite === true));
-        if (scope !== state.scope) return null;
-        if (!allowed) {
-            return reportWriteDenied && state.canWrite !== true
-                ? { outcome: 'permission', message: label('clinic.vocabulary.entryWriteDenied') }
-                : null;
-        }
+        if (state.canWrite === false || !(await permitted(write.isEntry || state.canWrite === true)) || scope !== state.scope) return null;
         const res = await client.request(write.path, { method: write.method || 'POST', body: write.body, idempotencyKey: write.key });
         if (scope !== state.scope) return null;
         if (res.outcome === 'ok') {
@@ -296,7 +290,7 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
         suppress: (id) => toggle(id, 'suppress'),
         reactivate: (id) => toggle(id, 'reactivate'),
         async deleteEntries(entries) {
-            if (!entries.length || entries.length > MAX_BULK) return null;
+            if (state.canWrite === false || !entries.length || entries.length > MAX_BULK) return null;
             const scope = state.scope;
             const res = await send({
                 key: newId(), isEntry: true, path: PATH + '/entries/bulk',
@@ -305,23 +299,24 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
             if (scope === state.scope && (res?.status === 404 || ['network', 'UNKNOWN', 'permission'].includes(res?.outcome))) await search();
             return res;
         },
-        saveEntry(draft) {
-            if (state.canWrite !== true) {
-                return Promise.resolve({ outcome: 'permission', message: label('clinic.vocabulary.entryWriteDenied') });
-            }
+        async saveEntry(draft) {
+            const denied = { outcome: 'permission', message: label('clinic.vocabulary.entryWriteDenied') };
+            if (state.canWrite !== true) return denied;
             const written = canonicalSelection(draft.written);
             const spoken = draft.spoken.trim() ? canonicalSelection(draft.spoken) : null;
             if (!written || (draft.spoken.trim() && !spoken)) {
-                return Promise.resolve({ outcome: 'validation', message: 'Bitte Schreibweise und Sprechform prüfen.' });
+                return { outcome: 'validation', message: 'Bitte Schreibweise und Sprechform prüfen.' };
             }
             const entry = draft.entry;
-            return send({
+            const scope = state.scope;
+            const res = await send({
                 key: newId(), isEntry: true,
                 method: entry ? 'PUT' : 'POST',
                 path: entry ? PATH + '/entries/' + encodeURIComponent(entry.id) : PATH + '/additions',
                 body: entry ? { expected_version: entry.version, written, spoken }
                     : { ...scopeBody(), create_only: true, written, spoken },
-            }, true);
+            });
+            return !res && scope === state.scope && state.canWrite !== true ? denied : res;
         },
         propose,
         proposeSuppression(id) {
@@ -471,7 +466,7 @@ export const VOCABULARY_ENTRY_DIALOG = `
       <p v-if="entryError" role="alert" class="note" :style="entryErrorStyle">{{ entryError }}</p>
       <div class="actions">
         <button type="button" :disabled="entryBusy" @click="closeEntry()">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="entryBusy || entryBlocked || !entryAllowed">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
+        <button type="submit" class="primary" :disabled="entryBusy || entryBlocked || !entryCanWrite">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
       </div>
     </form>
   </dialog>`;
@@ -479,7 +474,7 @@ export const VOCABULARY_ENTRY_DIALOG = `
 export const VOCABULARY_TEMPLATE = `
 <section class="vocabulary-ui v8-page stack" aria-labelledby="voc-title" :aria-busy="state.status === 'loading'">
   <h2 id="voc-title">{{ label('clinic.vocabulary.title') }}</h2>
-  <form class="filterbar voc-filters" @submit.prevent="store.search()">
+  <form class="filterbar voc-filters" :class="{ 'voc-filters-can-add': entryCanWrite }" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
       <select id="voc-pool" class="select" style="min-height: 48px !important" :style="listStyle" :value="state.scope.poolId || ''"
@@ -489,6 +484,8 @@ export const VOCABULARY_TEMPLATE = `
         <option v-for="pool in pools" :key="pool.id" :value="pool.id">{{ pool.name }}</option>
       </select>
     </div>
+    <button v-if="entryCanWrite" ref="addWordButton" type="button" class="primary voc-add-word" style="min-height:48px"
+      aria-haspopup="dialog" @click="openEntry()">Wort hinzufügen</button>
     <div class="field voc-search-field" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-field">Suchen nach</label>
       <select class="select" id="voc-field" v-model="state.query.field">
@@ -499,7 +496,7 @@ export const VOCABULARY_TEMPLATE = `
       <label for="voc-mode">{{ label('clinic.vocabulary.mode') }}</label>
       <select class="select" :style="controlStyle" id="voc-mode" v-model="state.query.mode"><option v-for="mode in modes" :key="mode" :value="mode">{{ enumLabel(mode) }}</option></select>
     </div>
-    <div class="field" style="border:0;padding:0;box-shadow:none;background:none">
+    <div class="field voc-status-filter" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-filter">{{ label('clinic.vocabulary.filter') }}</label>
       <select class="select" :style="controlStyle" id="voc-filter" aria-describedby="voc-asr-suppression" v-model="state.query.filter"><option v-for="filter in filters" :key="filter" :value="filter">{{ enumLabel(filter) }}</option></select>
     </div>
@@ -548,10 +545,10 @@ export const VOCABULARY_TEMPLATE = `
         <th scope="col">Aktion</th>
       </tr></thead>
       <tbody><tr v-for="e in state.entries" :key="e.id">
-        <td class="wrap"><label v-if="state.canWrite" class="voc-select-entry">
+        <td class="wrap" :aria-label="e.written" :aria-labelledby="state.canWrite ? 'voc-written-' + e.id : undefined"><label v-if="state.canWrite" class="voc-select-entry">
           <input type="checkbox" :value="e.id" v-model="selectedIds" :aria-label="'Auswählen: ' + e.written"
             :disabled="state.status === 'loading' || (!selectedIds.includes(e.id) && selectedIds.length >= maxBulk)">
-          <strong>{{ e.written }}</strong>
+          <strong :id="'voc-written-' + e.id">{{ e.written }}</strong>
         </label><strong v-else>{{ e.written }}</strong></td><td class="wrap">{{ e.spoken || '–' }}</td>
         <td><span class="tag" :class="{ error: e.status === 'suppressed' }">{{ enumLabel(e.status) }}</span></td>
         <td v-if="state.canWrite" aria-label="Aktion">
@@ -572,10 +569,9 @@ export const VOCABULARY_TEMPLATE = `
     <slot name="empty" :scope="state.scope" :query="state.query">{{ label('clinic.vocabulary.empty') }} für diese Auswahl. Suche oder Status anpassen.</slot>
   </p>
   <div v-if="state.canWrite" class="actions">
-    <button ref="addWordButton" type="button" class="primary voc-add-word" aria-haspopup="dialog" @click="openEntry()">Wort hinzufügen</button>
     <button type="button" class="small" style="min-height:48px" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
   </div>
-  <p class="voc-entry-notice" role="status">{{ entryNotice }}</p>
+  <span :class="{ 'sr-only': !entryNotice }" role="status">{{ entryNotice }}</span>
   <span :class="{ 'sr-only': !deleteNotice }" role="status">{{ deleteNotice }}</span>
   ${VOCABULARY_ENTRY_DIALOG}
   <dialog ref="deleteDialog" class="voc-entry-dialog" aria-labelledby="voc-delete-title"
@@ -709,6 +705,7 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                 return id ? store.setScope('pool', id) : store.setScope('user');
             }
             const addWordButton = Vue.ref(null);
+            const entryCanWrite = Vue.computed(() => state.canWrite === true);
             const entryModal = useVocabularyEntryDialog(Vue, async (draft) => (
                 await store.saveEntry(draft) || { message: state.message }
             ), 'voc', () => {
@@ -718,8 +715,11 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
             const deleteDraft = Vue.shallowRef([]);
             const deleteBusy = Vue.ref(false);
             const deleteNotice = Vue.ref('');
+            function openEntry(entry) {
+                if (entryCanWrite.value && !deleteDraft.value.length) return entryModal.openEntry(entry);
+            }
             async function openDelete() {
-                if (!state.canWrite || deleteDraft.value.length || state.status === 'loading') return;
+                if (!state.canWrite || entryModal.entryDraft.value || deleteDraft.value.length || state.status === 'loading') return;
                 deleteNotice.value = '';
                 deleteDraft.value = state.entries.filter(({ id }) => selectedIds.value.includes(id));
                 if (!deleteDraft.value.length) return;
@@ -783,6 +783,7 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                 event.target.value = '';
             }
             function addSelected(event) {
+                if (!entryCanWrite.value || deleteDraft.value.length) return;
                 const text = globalThis.getSelection?.()?.toString() || '';
                 event.currentTarget.focus();
                 return entryModal.openSelectedEntry(text);
@@ -835,8 +836,7 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                 proposalDraft, canPropose, submitProposal,
                 importDraft, importFile, fileInput, encoding, duplicateRule, importBusy, importError, importErrorStyle, exportBusy, canImport, importReport,
                 pickFile, runImport, doImport, downloadList,
-                ...entryModal, entryAllowed: Vue.computed(() => state.canWrite === true), entryListName, addWordButton,
-                selectedIds, deleteDialog, deleteDraft, deleteBusy, deleteNotice,
+                ...entryModal, openEntry, entryListName, entryCanWrite, addWordButton, selectedIds, deleteDialog, deleteDraft, deleteBusy, deleteNotice,
                 openDelete, closeDelete, confirmDelete, maxBulk: MAX_BULK, searchFields: SEARCH_FIELDS,
                 encodings: ENCODINGS, duplicateRules: DUPLICATE_RULES, modes: SEARCH_MODES, filters: STATUS_FILTERS, onKey: (e) => handleKey(store, e),
             };

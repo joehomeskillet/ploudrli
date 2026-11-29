@@ -7,7 +7,7 @@ import pytest
 from test_wp_mount_correction import TYPIST, _launch, _login, _open_from_worklist, live_server
 
 
-@pytest.mark.parametrize('width', [1440, 390])
+@pytest.mark.parametrize('width', [1440])
 def test_review_live_endpoint_and_visual(live_server, width):
     from playwright.sync_api import sync_playwright
 

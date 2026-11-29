@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Only the matrix needs a completed job, its ASR alignment and a persisted live draft.
+# Only the matrix needs completed and queued jobs, ASR alignment and a persisted live draft.
 # Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
@@ -25,6 +25,9 @@ with app.app_context():
     assert result.row is not None and result.row.state == "succeeded"
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
+    # Opening correction no longer queues word alignment as a side effect.
+    db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
+                                job_type="clinic_alignment", status="queued"))
     db.session.commit()
     DraftStore().create(rec.user_id, dictation.id, "Synthetischer Live-Entwurf", datetime.now(timezone.utc))
 '''
@@ -82,9 +85,19 @@ def show_jobs(page, base):
     support._click_noting(page, page.get_by_test_id("clinic-dictation-link-jobs"), "Verarbeitung")
     view = page.get_by_test_id("clinic-jobs-view")
     expect(view.get_by_role("heading", name="Aufträge dieses Diktats", exact=True)).to_be_visible()
-    expect(view.get_by_test_id("job-count")).to_have_text("1")
-    expect(view.get_by_test_id("job-list").locator("tbody tr")).to_have_count(1)
-    expect(view.get_by_test_id("job-list")).to_contain_text("Abgeschlossen")
+    count = view.get_by_test_id("job-count")
+    jobs = view.get_by_test_id("job-list")
+    state_filter = view.get_by_test_id("state-filter")
+    expect(count).to_have_text("2")
+    expect(jobs.locator("tbody tr")).to_have_count(2)
+    expect(jobs).to_contain_text("Wartend")
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option("completed")
+    expect(count).to_have_text("1")
+    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option(index=0)
+    expect(count).to_have_text("2")
 
 
 def show_activity(page, base):
@@ -100,11 +113,11 @@ def show_recording(page, base, *, recorder_only=False):
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
     expect(view.get_by_test_id("author")).to_have_count(0)
-    file_link = view.get_by_role("link", name="oder Datei hochladen", exact=True)
-    if recorder_only or page.evaluate("matchMedia('(width < 768px), (pointer: coarse)').matches"):
-        expect(file_link).to_have_count(0)
+    upload = view.get_by_role("link", name="oder Datei hochladen", exact=True)
+    if recorder_only:
+        expect(upload).to_be_hidden()
     else:
-        expect(file_link).to_be_visible()
+        expect(upload).to_be_visible()
     expect(view.get_by_test_id("rec-start")).to_be_visible()
     for kind in ("sitzung", "patientengespraech", "notiz"):
         expect(view.get_by_test_id(f"rec-start-{kind}")).to_be_visible()

@@ -31,11 +31,10 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# Keep recorder-only device cases separate from HM-20 desktop UI layout checks.
+# The full clinic app has desktop cases. Login and recording are also exercised with touch,
+# including the narrow phone case from HM-20.
 VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
-NARROW_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568)}
-LAYOUT_VIEWPORTS = {**VIEWPORTS, **NARROW_VIEWPORTS}
-MOBILE_VIEWPORTS = {"390x844": NARROW_VIEWPORTS["390x844"], "820x1180": (820, 1180)}
+MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
 RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
 THEMES = ("light", "dark")
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
@@ -45,17 +44,6 @@ def recorder_context_options(size: str) -> dict:
     width, height = RECORDER_VIEWPORTS[size]
     touch = size in MOBILE_VIEWPORTS
     return {"viewport": {"width": width, "height": height}, "has_touch": touch, "is_mobile": touch}
-
-def allow_narrow_desktop_layout(context, width: int) -> None:
-    """Exercise responsive CSS on desktop-only views without changing production routing."""
-    if width < 768:
-        context.add_init_script("""(() => {
-            const match = window.matchMedia.bind(window);
-            window.matchMedia = query => match(
-                ['(width < 768px)', '(pointer: coarse)'].includes(query) ? 'not all' : query
-            );
-        })()""")
-
 
 # Synthetic roles. "lead" is an administrator of the typists' staff pool group (a team admin who
 # is not a site admin); "typist" holds the pool grant play/edit/release, so the correction view opens.
@@ -241,9 +229,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
+    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -440,6 +426,32 @@ def horizontal_overflow(page) -> dict:
         "() => ({document: document.documentElement.scrollWidth > innerWidth + 1,"
         " body: document.body.scrollWidth > innerWidth + 1,"
         " scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth})")
+
+
+def save_rendered_dom(page, path: Path) -> None:
+    # Preserve the rendered styles when Hallmark opens the snapshot without the app server.
+    html = page.evaluate(r"""repo => {
+        const root = document.documentElement.cloneNode(true);
+        for (const node of root.querySelectorAll('script, link[rel=stylesheet], style, meta[name=csrf-token], input[name=csrf_token]')) node.remove();
+        for (const link of root.querySelectorAll('link[href^="/static/"]')) {
+            link.setAttribute('href', repo + link.getAttribute('href'));
+        }
+        const style = document.createElement('style');
+        style.textContent = Array.from(document.styleSheets).map(sheet => {
+            try {
+                const css = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n');
+                return css.replaceAll(/url\("([^"]+)"\)/g, (match, src) => {
+                    const url = new URL(src, sheet.href || document.baseURI);
+                    return url.origin === location.origin && url.pathname.startsWith('/static/')
+                        ? 'url("' + repo + url.pathname + '")' : match;
+                });
+            }
+            catch { return ''; }
+        }).join('\n');
+        root.querySelector('head').append(style);
+        return '<!doctype html>\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, path.parent))
+    path.write_text(html, encoding="utf-8")
 
 
 def write_result(stem: str, payload: dict) -> Path:

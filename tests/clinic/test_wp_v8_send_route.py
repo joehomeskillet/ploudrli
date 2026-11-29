@@ -10,7 +10,7 @@ from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
 
-from src.clinic import pools, recipient_defaults, revisions, web_ingest, workflow
+from src.clinic import app_wiring, pools, recipient_defaults, revisions, web_ingest, workflow
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
 from src.database import db
 from src.models import AuditEvent, GroupMembership, ProcessingJob, Recording
@@ -66,6 +66,17 @@ def _exercise_mic_replay(app, author, other):
         return browser.post('/upload', headers=csrf, data={'file': (audio(sample), 'aufnahme.wav'),
                             'from_recorder': 'true', 'clinic_take_id': take_id, 'title': label})
 
+    with app.app_context():
+        pool_id = web_ingest.author_pool_for(author)
+        app_wiring.set_active_author_pool(author, pool_id)
+        pools.remove_author_member(pool_id, author, actor_id=other)
+    denied = upload(clients[0])
+    assert denied.status_code == 403 and denied.json['code'] == 'clinic_author_pool_reselection_required'
+    assert clients[0][0].get(lookup).status_code == 404
+    with app.app_context():
+        assert Recording.query.filter_by(user_id=author, original_filename='aufnahme.wav').count() == 0
+        pools.add_author_member(pool_id, author, actor_id=other)
+
     with patch.object(web_ingest, 'queue_take', side_effect=RuntimeError('queue insert interrupted')):
         assert upload(clients[0]).status_code == 500
     assert clients[0][0].get(lookup).status_code == 404
@@ -94,6 +105,9 @@ def _exercise_mic_replay(app, author, other):
     etag = browser.get(url + '/detail').json['etag']
     headers = {**csrf, 'Idempotency-Key': take_id, 'If-Match': etag}
     assert browser.post(url + '/send', headers=headers, json={'take_id': str(uuid4())}).status_code == 400
+    binding = dict(text_revision_id='text', document_version=0, audio_revision_id='audio', lease_generation=None)
+    assert browser.post(url + '/send', headers=headers, json={'take_id': take_id, 'live_revision': binding}).status_code == 400
+
     def send(actor):
         session, token = actor
         return session.post(url + '/send', headers={**headers, **token}, json={'take_id': take_id})
@@ -211,7 +225,7 @@ def _exercise():
     key = str(uuid4())
     unrouted = post(idle, key=key)
     assert unrouted.status_code == 409 and unrouted.mimetype == 'application/problem+json'
-    assert unrouted.json['detail'] == 'Kein Schreibkräfte-Pool zugeordnet.'
+    assert unrouted.json['detail'] == 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.'
     with app.app_context():
         staff = pools.create_staff_pool('Schreibdienst', actor_id=other)
         pools.link_staff_pool(pool, staff.id, actor_id=other)
@@ -269,6 +283,23 @@ def _exercise():
     assert {row['dictation_id']: row['status'] for row in worklist.json['items']} == {
         idle: workflow.TO_WRITE, asr: workflow.TO_CORRECT, running: workflow.PREP_ONLINE, silent: workflow.DRAFT,
     }
+    with app.app_context():
+        bound = _draft(author, pool, recognition='done')
+        db.session.commit()
+        binding = {
+            'text_revision_id': revisions.current_revision(db.session.get(ClinicDictation, bound)).id,
+            'audio_revision_id': ClinicAudioRevision.query.filter_by(dictation_id=bound).one().id,
+            'document_version': 1,
+            'lease_generation': None,
+        }
+    body = {'expected_version': preview(bound).json['default_version'], 'live_revision': binding}
+    stale = post(bound, body=body)
+    assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
+    binding['document_version'] = 0
+    confirmed = post(bound, body=body)
+    assert confirmed.status_code == 200 and confirmed.json['status'] == workflow.TO_CORRECT, confirmed.json
+    assert confirmed.json['routing_target']['mode'] == 'all_eligible'
+
     with app.app_context():
         mic_author = _user('mic-author')
         pools.add_author_member(pool, mic_author, actor_id=other)

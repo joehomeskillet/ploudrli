@@ -26,6 +26,8 @@ import tempfile
 import time
 import threading
 import uuid
+from importlib.util import find_spec
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -46,25 +48,20 @@ def _reset_process_local_guards():
     in-process test.
     """
     from src.services import webhook_dispatch
-    import src.file_monitor as file_monitor
     webhook_dispatch._dispatcher_thread_started = False
     startup._cleanup_thread_started = False
-    file_monitor.file_monitor = None
 
 
 @pytest.fixture
 def unguarded():
     """Run with the process-local guards down, and put them back after."""
     from src.services import webhook_dispatch
-    import src.file_monitor as file_monitor
     saved = (webhook_dispatch._dispatcher_thread_started,
-             startup._cleanup_thread_started,
-             file_monitor.file_monitor)
+             startup._cleanup_thread_started)
     _reset_process_local_guards()
     yield
     (webhook_dispatch._dispatcher_thread_started,
-     startup._cleanup_thread_started,
-     file_monitor.file_monitor) = saved
+     startup._cleanup_thread_started) = saved
 
 
 # ---------------------------------------------------------------------------
@@ -131,6 +128,44 @@ def test_the_job_queue_is_bound_in_every_process_even_when_it_loses(unguarded):
 
     from src.services.job_queue import job_queue
     assert job_queue._app is not None, "queue was not bound in a non-owner process"
+
+
+def test_legacy_auto_processing_does_not_watch_the_inbox(
+    unguarded, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from src.services.job_queue import job_queue
+
+    inbox = tmp_path / 'legacy-inbox'
+    inbox.mkdir()
+    audio = inbox / 'dictation.wav'
+    audio.write_bytes(b'synthetic dictation')
+    monkeypatch.setenv('ENABLE_AUTO_PROCESSING', 'true')
+    monkeypatch.setenv('AUTO_PROCESS_WATCH_DIR', str(inbox))
+    monkeypatch.setenv('AUTO_PROCESS_MODE', 'admin_only')
+    monkeypatch.setenv('CLINIC_WEB_ONLY', '0')
+    monkeypatch.setenv('SPEAKR_SKIP_BACKGROUND_TASKS', 'false')
+
+    # Win elections so a leftover starter cannot hide behind a lost lock.
+    # Suppress worker execution and queue recovery, not the startup callbacks.
+    with patch('src.utils.database.acquire_singleton_lock', return_value=True) as elect, \
+            patch.object(startup, 'start_job_queue') as start_queue, \
+            patch.object(threading.Thread, 'start', autospec=True) as start_thread, \
+            patch.object(Path, 'iterdir', autospec=True, side_effect=Path.iterdir) as scan, \
+            patch.object(job_queue, 'enqueue') as enqueue:
+        startup.run_startup_tasks(app)
+
+    start_queue.assert_called_once_with(app)
+    assert 'speakr.file_monitor_owner' not in [call.args[1] for call in elect.call_args_list]
+    assert {call.args[0].name for call in start_thread.call_args_list} <= {
+        'AutoDeletionScheduler', 'RecordingSessionCleanup', 'WebhookDispatcher',
+        'VoiceEmbeddingCheck',
+    }
+    assert inbox not in [call.args[0] for call in scan.call_args_list]
+    enqueue.assert_not_called()
+    assert list(inbox.iterdir()) == [audio]
+    assert audio.read_bytes() == b'synthetic dictation'
+    assert 'src.file_monitor' not in sys.modules
+    assert find_spec('src.file_monitor') is None
 
 
 # ---------------------------------------------------------------------------
@@ -237,13 +272,11 @@ def test_three_workers_booting_together_start_each_task_exactly_once():
 
 
 def test_eight_workers_do_not_start_eight_dispatchers():
-    """More workers must not mean more duplication. #384 scaled with the
-    worker count: 3 workers produced 2 ASR submissions of one file, 8 produced 7.
-    """
+    """More workers must not mean more duplication."""
     per_process = _run_workers(8)
     started = [name for r in per_process for name in r['started']]
     for task in ('webhook dispatcher', 'job queue', 'auto-deletion scheduler',
-                 'automated file processing', 'recording-session cleanup'):
+                 'recording-session cleanup'):
         assert started.count(task) == 1, (
             f"{task!r} started {started.count(task)} times across 8 processes: {per_process}")
 

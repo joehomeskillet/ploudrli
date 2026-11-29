@@ -65,12 +65,13 @@ def app_base(tmp_path_factory):
         yield base
 
 
-def _open_editor(page, editable=True, expected_text=None):
-    row = page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link")
+def _open_editor(page, editable=True, expected_text=None, worklist=False):
+    row = (page.get_by_test_id("clinic-worklist-view").locator("[data-row]") if worklist
+           else page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link"))
     expect(row).to_have_count(1)
     dictation = row.get_attribute("data-id")
     assert dictation
-    row.click()
+    (row.get_by_test_id("open-row-title") if worklist else row).click()
     text = page.get_by_test_id("text")
     if expected_text is None:
         expect(text).not_to_have_value("")
@@ -101,10 +102,10 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
     with browser.new_context(storage_state=role_states["author"], viewport=viewport) as context:
         context.add_init_script(POINTER)
         page = context.new_page()
-        support._open_shell_view(page, app_base, "#/aufnahmen")
+        support._open_shell_view(page, app_base, "#/arbeitsliste")
         expect(page.get_by_role("heading", name=HINT)).to_be_visible()
         page.set_viewport_size({**viewport, "width": 768})
-        dictation = _open_editor(page, expected_text=BASE_TEXT)
+        dictation = _open_editor(page, expected_text=BASE_TEXT, worklist=True)
         text = page.get_by_test_id("text")
 
         finish = page.get_by_role("button", name="Fertigstellen", exact=True)
@@ -138,10 +139,10 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.evaluate("setCoarsePointer(true)")
         _expect_suspended(page)
         page.evaluate("history.back()")
-        expect(page).to_have_url(f"{app_base}/#/aufnahmen")
+        expect(page).to_have_url(f"{app_base}/#/arbeitsliste")
         expect(text).to_be_hidden()
         page.evaluate("history.forward()")
-        expect(page).to_have_url(f"{app_base}/#/diktat")
+        expect(page).to_have_url(f"{app_base}/#/diktat/{dictation}")
         page.evaluate("setCoarsePointer(false)")
         expect(text).to_be_visible()
         expect(text).to_have_value(DRAFT)
@@ -161,13 +162,20 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.route(path, lambda route: route.fulfill(status=422, json={"message": "synthetischer Fehler"}))
         page.locator("[data-user-menu-toggle]").click()
         page.get_by_test_id("nav-clinic-settings").click()
+        page.get_by_role("button", name="Speichern und verlassen").click()
         expect(page.get_by_role("alert").filter(has_text="gespeichert").first).to_be_visible()
         expect(text).to_have_value(DRAFT)
-        expect(page).to_have_url(f"{app_base}/#/diktat")
+        expect(page).to_have_url(f"{app_base}/#/diktat/{dictation}")
         assert len(writes) == 1
         page.unroute(path)
-        # Ordinary navigation defers review; explicitly end the editing session to open it.
-        page.get_by_test_id("lease-bar").locator('[data-action="release"]').click()
+        page.evaluate("history.back()")
+        page.get_by_role("button", name="Speichern und verlassen").click()
+        expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+        expect(text).to_have_count(0)
+        assert [body["text"] for body in writes] == [DRAFT, DRAFT]
+
+        _open_editor(page, expected_text=DRAFT, worklist=True)
+        page.get_by_role("button", name="Bearbeitung beenden", exact=True).click()
         review = page.get_by_test_id("session-vocabulary-review")
         expect(review).to_be_visible()
         page.set_viewport_size(viewport)
@@ -175,23 +183,26 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.set_viewport_size({**viewport, "width": 768})
         expect(review).to_be_visible()
         page.get_by_test_id("session-review-close").click()
-        expect(review).to_be_hidden()
-        page.evaluate("history.back()")
-        expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
-        expect(text).to_have_count(0)
-        assert [body["text"] for body in writes] == [DRAFT, DRAFT]
-
-        _open_editor(page, expected_text=DRAFT)
+        expect(text).to_have_value(DRAFT)
+        acquire = page.get_by_test_id("lease-bar").locator('[data-action="acquire"]')
+        expect(acquire).to_be_focused()
+        acquire.click()
+        expect(text).to_be_editable()
         text.fill("Dieser Entwurf bleibt in dieser Sitzung.")
         page.set_viewport_size(viewport)
         page.get_by_role("link", name="Zur Aufnahme").click()
         page.get_by_label("Benutzermenü", exact=True).click()
         page.get_by_role("button", name="Abmelden", exact=True).click()
+        discard = page.get_by_role("button", name="Verwerfen und abmelden")
+        discard.click()
+        discard.click()
         expect(page).to_have_url(f"{app_base}/login")
         page.set_viewport_size({**viewport, "width": 1280})
         page.locator("input[name=email]").fill(support.ROLES["author"])
         page.locator("input[name=password]").fill(support.PASSWORD)
         page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
+        page.wait_for_url(f"{app_base}/")
+        support._wait_loading_overlay_gone(page)
         expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
         _open_editor(page, editable=False, expected_text=DRAFT)
 

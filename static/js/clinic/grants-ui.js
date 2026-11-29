@@ -17,9 +17,8 @@
  *
  * Reads use GET, additions use POST, recipient choice uses PUT and revocations
  * use DELETE through the shared api client. Every write carries the revision it
- * last read; a conflict keeps the newer server state and never overwrites it.
- * Grant data stays in memory only (no browser storage). Colours come only
- * from the token contract.
+ * last read; a conflict keeps the newer server state and never overwrites it. Grant data stays in
+ * memory only (no browser storage). Colours come only from the token contract.
  */
 
 import { surfaceFor } from './tokens.js';
@@ -211,7 +210,7 @@ export function createGrantsStore(client, onChange, options) {
         userId: null,
         revision: null,
         items: [],
-        recipientChoice: null, // no explicit grant; effective choice is open
+        recipientChoice: null, // No explicit administrative grant.
         canEdit,
         failedWrite: null, // kept for retry with the same body and revision
         message: '',
