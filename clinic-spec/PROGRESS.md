@@ -41,3 +41,6 @@ Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den a
 Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
 «Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
+
+## FX-rel64 – Gebundene Abnahmeregel im Diktatdetail
+Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Stand. Die Verlängerung derselben Sperre ersetzt die gebundenen Versionen nicht. Nach einem Revisionskonflikt kann die Schreibkraft den aktuellen Stand ausdrücklich laden und erneut einreichen.

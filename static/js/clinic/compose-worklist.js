@@ -474,17 +474,17 @@ export function cellText(row, key, userId = null) {
 /**
  * Client for the detail modules. Context switches are ignored so a detail
  * module cannot abort the list requests that share the real client, and a
- * successful write is reported to `onWrite`.
+ * successful write is reported to `onWrite`, with its path for requests.
  */
 export function createDetailClient(client, onWrite) {
-    const after = (res, isWrite) => {
-        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res);
+    const after = (res, isWrite, path) => {
+        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res, path);
         return res;
     };
     return {
         async request(path, options) {
             const method = String((options && options.method) || 'GET').toUpperCase();
-            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD');
+            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD', path);
         },
         async command(body, options) {
             return after(await client.command(body, options), true);
