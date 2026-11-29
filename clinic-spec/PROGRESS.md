@@ -133,3 +133,9 @@ Sechs alte Detail- und Dialogvorlagen sind entfernt. Die Sprechertests bleiben, 
 Die Browsermatrix verwendet wieder die Breite des gewählten Viewports. Q-MOBILE begrenzt Geräte mit grobem Zeiger auf die Aufnahme. Der Schreibplatz gibt die Bearbeitungssperre beim Schliessen frei. Die Live-Übergabe behält ihren Schutz beim Benutzerwechsel. Der Arbeitspaketbericht enthält die lokalen Prüfungen mit synthetischen Daten und die offenen Befunde.
 
 Die mobile Startseite verwendet gemäss Q-MOBILE den Titel «Meine offenen Aufnahmen». Die Browserprüfungen folgen der automatischen Speicherung und dem Versand im Schreibplatz oder über das konfigurierte Standardziel auf Mobilgeräten. Die Schaltflächen für Abschluss und Versand erreichen die geforderte Höhe von 48 Pixeln.
+
+## WAVE-ARCH – Archiv, Import und Live-Diktat
+
+P-110 gruppiert das Archiv nach Monat und diktierender Person. Berechtigte Personen können freigegebene Berichte mit Begründung erneut zur Bearbeitung öffnen. P-125 erfasst einen Löschantrag mit Auditnachweis. Aufnahmen, Revisionen und Archivstatus bleiben dabei erhalten.
+
+P-140 ergänzt das vorhandene Importformular um die Sicherungseinstellungen für Administratoren. P-248 bindet Live-Diktate an den gewählten Entwurf und das Browserfenster. P-253 ergänzt eine optionale Bindungsregel und anheftbare Aufnahmebedienelemente. Die lokalen Prüfergebnisse stehen im Arbeitspaketbericht.
