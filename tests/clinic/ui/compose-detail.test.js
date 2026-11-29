@@ -87,7 +87,7 @@ describe('compose-detail contract', () => {
     it('uses German labels, no colour literals, no browser storage and no patient name, title or notes', () => {
         const body = source.slice(source.indexOf('template:'));
         expect(TEXT.author).toBe('Diktiert von');
-        expect(TEXT.pool).toBe('Schreibkräfte-Pool');
+        expect(TEXT.pool).toBe('Schreibdienst');
         expect(TEXT.takeover).toBe('Übernahme');
         expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB/);
@@ -258,6 +258,35 @@ describe('lease, workflow actions and history', () => {
         await Promise.resolve();
         expect(client.calls.filter((x) => x.method === 'GET' && x.path.endsWith('/detail'))).toHaveLength(2);
         c.dispose();
+    });
+
+    it('keeps the acquired acceptance rule across a lease renewal until an explicit reload', async () => {
+        let rule = 'original-rule';
+        const client = fakeClient({
+            'GET /dictations/d1/detail': () => ok(detail({ binding: { acceptanceRuleId: rule } })),
+            'POST /leases': lease(),
+            'POST /leases/renew': lease(),
+            'POST /leases/release': ok({}),
+        });
+        vi.useFakeTimers();
+        const c = controllerFor(client);
+        try {
+            await c.start();
+            rule = 'lease-bound-rule';
+            await c.leaseRun.acquire();
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe(rule);
+
+            rule = 'new-rule';
+            await vi.advanceTimersByTimeAsync(30000);
+            expect(client.calls.some(({ path }) => path.endsWith('/leases/renew'))).toBe(true);
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe('lease-bound-rule');
+
+            await c.load();
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe(rule);
+        } finally {
+            c.dispose();
+            vi.useRealTimers();
+        }
     });
 
     it('opening the editor requests the lease, tells the page and does not release it', async () => {

@@ -1,27 +1,9 @@
-"""Source adapters for Speakr's recording ingestion pipeline.
+"""Source contract for the shared recording ingestion pipeline.
 
-Speakr ingests recordings from more than one origin: an HTTP upload (a
-Werkzeug ``FileStorage``) and a file dropped into the auto-process watch
-directory (a path on disk).  Both feed the same :func:`ingest_uploaded_recording`
-pipeline, but that function historically spoke only ``FileStorage``: it called
-``.filename``, ``.seek``, ``.tell`` and ``.save`` on its input.
-
-This module introduces the seam the ingestion pipeline actually needs: a
-small :class:`RecordingSource` protocol that describes "something we can read
-bytes from and copy to a staging path", plus one adapter per origin.  Two real
-adapters justify the seam; a single one would be a speculative abstraction.
-
-Adapters
---------
-* :class:`FileStorageSource` - wraps a Werkzeug ``FileStorage`` (HTTP upload).
-* :class:`PathSource` - wraps a path on disk (auto-process monitor).
-
-The protocol is structural, so callers may pass either an adapter or a raw
-``FileStorage``; :func:`coerce_source` normalises the latter.
+:func:`coerce_source` normalises Werkzeug ``FileStorage`` uploads and other
+objects that implement the structural :class:`RecordingSource` protocol.
 """
 
-import os
-import shutil
 from typing import Protocol
 
 
@@ -62,44 +44,6 @@ class FileStorageSource:
         self._file.save(destination)
 
 
-class PathSource:
-    """Adapter around a path on disk (the auto-process monitor case)."""
-
-    def __init__(self, path):
-        self._path = str(path)
-        self._handle = None
-
-    @property
-    def filename(self) -> str:
-        return os.path.basename(self._path)
-
-    def _open(self):
-        if self._handle is None or self._handle.closed:
-            self._handle = open(self._path, 'rb')
-        return self._handle
-
-    def seek(self, offset, whence=0):
-        return self._open().seek(offset, whence)
-
-    def tell(self):
-        return self._open().tell()
-
-    def save(self, destination):
-        # Copy the whole file; the ingestion pipeline then owns the staging copy.
-        shutil.copyfile(self._path, destination)
-
-    def close(self):
-        if self._handle is not None and not self._handle.closed:
-            self._handle.close()
-            self._handle = None
-
-    def __del__(self):
-        try:
-            self.close()
-        except Exception:
-            pass
-
-
 _SOURCE_ATTRS = ('filename', 'seek', 'tell', 'save')
 
 
@@ -122,7 +66,7 @@ def coerce_source(uploaded_file=None, source=None):
     candidate = source if source is not None else uploaded_file
     if candidate is None:
         return None
-    if isinstance(candidate, (FileStorageSource, PathSource)):
+    if isinstance(candidate, FileStorageSource):
         return candidate
     if _has_source_contract(candidate):
         # A raw FileStorage (or any duck-typed source) is wrapped so every

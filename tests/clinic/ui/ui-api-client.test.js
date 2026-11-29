@@ -82,6 +82,27 @@ describe('clinic api client', () => {
         expect(writes).toEqual([]);
     });
 
+    it('uses multipart and CSRF for audio segments and tracks only writes', async () => {
+        fetchMock.mockResolvedValue(http({ status: 200, body: { segment_id: 'segment' } }));
+        const client = createClinicApiClient();
+        await client.request('/dictations/d1/templates/t1/preview');
+        expect(client.dictationChanges).toBe(0);
+        const formData = new FormData();
+        formData.append('file', new Blob(['synthetic audio'], { type: 'audio/wav' }), 'synthetic.wav');
+        const row = await client.request('/dictations/d1/audio-segments', { method: 'POST', formData });
+        expect(row.outcome).toBe('ok');
+        const [, init] = fetchMock.mock.calls[1];
+        expect(init.body.get('file').name).toBe('synthetic.wav');
+        expect(init.headers['X-CSRFToken']).toBe('csrf-one');
+        expect(init.headers['Content-Type']).toBeUndefined();
+        expect(client.dictationChanges).toBe(1);
+        await client.request('/dictations/d1/correction/save', { method: 'POST', body: {} });
+        expect(client.dictationChanges).toBe(2);
+        await client.request('/recordings/1/trash', { method: 'POST', body: {} });
+        await client.request('/recordings/1/restore', { method: 'POST', body: {} });
+        expect(client.dictationChanges).toBe(4);
+    });
+
     it('transports a bundle as bytes and keeps route refusals in the usual problem format', async () => {
         const blob = new Blob([new Uint8Array([0, 255, 16])], { type: 'application/zip' });
         fetchMock.mockResolvedValueOnce(new Response(blob));
@@ -251,6 +272,31 @@ describe('clinic api client', () => {
         const client = createClinicApiClient();
         const row = await client.command({ command: 'save_filter' }, { idempotencyKey: 'idem-key-1' });
         expect(row.outcome).toBe('network');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('aborts a stalled recordings request at its deadline', async () => {
+        vi.useFakeTimers();
+        try {
+            fetchMock.mockImplementation((url, { signal }) => new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+            }));
+            const client = createClinicApiClient();
+            const pending = client.request('/recordings', { timeoutMs: 12000 });
+            await vi.advanceTimersByTimeAsync(12000);
+            expect(await pending).toMatchObject({ outcome: 'network', message: 'Die Verbindung ist fehlgeschlagen.' });
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('invalidates the lists after an uncertain send without retrying the send', async () => {
+        fetchMock.mockRejectedValueOnce(new TypeError('response lost'));
+        const client = createClinicApiClient();
+        const response = await client.request('/dictations/d1/send', { method: 'POST', body: {} });
+        expect(response.outcome).toBe('network');
+        expect(client.dictationChanges).toBe(1);
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 

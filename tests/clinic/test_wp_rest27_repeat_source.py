@@ -7,6 +7,7 @@ import wave
 
 import pytest
 
+from clinic_support import browser_session
 from src.app import app
 from src.clinic import alignment, revisions
 from src.clinic.audio_revisions import apply_cut, current_audio_revision
@@ -24,7 +25,7 @@ def _client(dictation, source):
     db.session.commit()
     client = app.test_client()
     with client.session_transaction() as session:
-        session['_user_id'] = str(source.user_id)
+        session.update(browser_session(source.user_id))
         session['_fresh'] = True
     return client, {'lease_generation': held.generation}
 

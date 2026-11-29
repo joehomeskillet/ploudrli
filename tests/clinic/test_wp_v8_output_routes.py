@@ -1,8 +1,7 @@
 """Output routes (V8 P16 backend reachability): targets, export request, export status.
 
-Synthetic data only. The routes are a thin layer over the export, KIS and release
-services; this file proves the binding to the released revision, idempotency,
-the policy gate and the unavailable answer of a disabled KIS adapter.
+Synthetic data only. These tests cover the binding to the released revision,
+idempotency, and the policy gate.
 """
 
 import os
@@ -13,15 +12,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from flask import Flask, jsonify
+from flask import Flask, g, jsonify
 from flask_login import LoginManager, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
-from src.clinic import routes_output as ro
-from src.clinic.kis import DisabledAdapter, MockKisAdapter
+from src.clinic import parity_receipts, routes_history, routes_output as ro
 from src.clinic.models import (
-    ClinicAudioRevision, ClinicContextRevision, ClinicDelivery, ClinicDictation, ClinicOriginal,
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
 from src.clinic.release import create_release
 from src.clinic.revisions import add_human_revision
@@ -50,7 +48,7 @@ def case(world, monkeypatch):
         text = add_human_revision(dictation, None, "Zeile 1\nZeile 2", actor, original_version=original)
         db.session.commit()
         yield dict(dictation=dictation, audio=audio, context=context, text=text, original=original,
-                   actor=actor, other=world["user_b"], adapter=DisabledAdapter(), jobs={})
+                   actor=actor, other=world["user_b"], jobs={})
         db.session.rollback()
 
 
@@ -79,9 +77,13 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == "export" and user.id == d.author_user_id,
-        adapter_for=lambda: case["adapter"], jobs=case["jobs"]))
+        jobs=case["jobs"]))
+    flask.register_blueprint(routes_history.create_blueprint(
+        authorize=lambda user, action, d: action == "history" and user.id == d.author_user_id,
+        run_once=parity_receipts.run_once, dictation_snapshot=lambda _: {}))
 
     def client(uid):
+        g.pop("_login_user", None)
         c = flask.test_client()
         if uid is None:
             return c, {}
@@ -151,7 +153,7 @@ def test_superseded_revision_is_not_exportable(web):
     assert res.status_code == 409 and res.json["code"] == "NOT_RELEASED"
 
 
-def test_targets_follow_release_and_adapter(web, legacy_kis_delivery):
+def test_targets_follow_release(web):
     client, c = web
     cl, _ = client(c["actor"])
     before = cl.get(_base(c) + "/output-targets").json
@@ -163,36 +165,7 @@ def test_targets_follow_release_and_adapter(web, legacy_kis_delivery):
     by_id = {t["id"]: t for t in after["targets"]}
     assert after["released_revision_id"] == c["text"].id
     assert by_id["txt"]["available"] and by_id["docx"]["available"]
-    assert by_id["kis"] == {"id": "kis", "channel": "kis", "available": False, "reason": "kis_unavailable"}
-    c["adapter"] = MockKisAdapter()
-    assert {t["id"]: t for t in cl.get(_base(c) + "/output-targets").json["targets"]}["kis"]["available"]
-
-
-def test_disabled_kis_reports_unavailable_never_success(web, legacy_kis_delivery):
-    client, c = web
-    _release(c)
-    cl, csrf = client(c["actor"])
-    res = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "kis"))
-    assert res.status_code == 503 and res.json["code"] == "KIS_UNAVAILABLE"
-    assert res.json["export_status"] == "unavailable"
-    assert db.session.query(ClinicDelivery).count() == 0
-
-
-def test_mock_kis_delivers_once_per_key_and_status_reads_the_ledger(web, legacy_kis_delivery):
-    client, c = web
-    release = _release(c)
-    c["adapter"] = adapter = MockKisAdapter()
-    cl, csrf = client(c["actor"])
-    headers = _key() | csrf
-    first = cl.post(_base(c) + "/exports", headers=headers, json=_body(c, "kis"))
-    assert first.status_code == 201 and first.json["status"] == "delivered"
-    assert first.json["revision_id"] == c["text"].id and first.json["release_id"] == release.id
-    again = cl.post(_base(c) + "/exports", headers=headers, json=_body(c, "kis"))
-    assert again.status_code == 200 and again.json["id"] == first.json["id"] and again.json["replayed"] is True
-    assert adapter.deliver_calls == 1
-    status = cl.get(_base(c) + f"/exports/{first.json['id']}")
-    assert status.json["status"] == "delivered" and status.json["revision_id"] == c["text"].id
-    assert client(c["other"])[0].get(_base(c) + f"/exports/{first.json['id']}").status_code == 404
+    assert set(by_id) == {"txt", "docx", "clipboard"}
 
 
 def test_http_refusals(web):
@@ -203,6 +176,7 @@ def test_http_refusals(web):
     assert cl.post(url, headers=csrf, json=_body(c)).status_code == 400  # no idempotency key
     assert cl.post(url, headers=_key() | csrf, json={**_body(c), "actor_user_id": 1}).status_code == 400
     assert cl.post(url, headers=_key() | csrf, json=_body(c, "pdf")).status_code == 400
+    assert cl.post(url, headers=_key() | csrf, json=_body(c, ["txt"])).status_code == 400
     foreign = {"revision_id": str(uuid.uuid4()), "format": "txt"}
     assert cl.post(url, headers=_key() | csrf, json=foreign).status_code == 404
     assert cl.post(url, headers=_key(), json=_body(c)).status_code == 403  # no CSRF token
@@ -233,32 +207,6 @@ def test_routes_are_registered_in_clinic_mode(tmp_path):
     line = next(row for row in done.stdout.splitlines() if row.startswith("RULES"))
     for suffix in ("/clipboard/<uuid:revision_id>", "/exports", "/exports/<uuid:job_id>", "/output-targets"):
         assert suffix in line
-
-
-def test_new_key_after_unknown_does_not_send_again(web, legacy_kis_delivery):
-    client, c = web
-    _release(c)
-    c["adapter"] = adapter = MockKisAdapter(script=["timeout"])
-    cl, csrf = client(c["actor"])
-    first = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "kis"))
-    assert first.json["status"] == "unknown"
-    second = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "kis"))
-    assert second.json["status"] == "unknown" and second.json["replayed"] is True
-    assert second.json["id"] == first.json["id"]
-    assert adapter.deliver_calls == 1
-    assert db.session.query(ClinicDelivery).count() == 1
-
-
-def test_new_key_after_delivered_does_not_send_again(web, legacy_kis_delivery):
-    client, c = web
-    _release(c)
-    c["adapter"] = adapter = MockKisAdapter()
-    cl, csrf = client(c["actor"])
-    first = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "kis"))
-    assert first.json["status"] == "delivered"
-    second = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "kis"))
-    assert second.json["status"] == "delivered" and second.json["replayed"] is True
-    assert adapter.deliver_calls == 1
 
 
 def test_real_app_wiring_in_clinic_mode(tmp_path):

@@ -140,6 +140,27 @@ function recordingFixture(hid, options = {}) {
 const ledReport = (red) => Uint8Array.of(2, 0, 0, 0, 0, 0, red, 0, 0);
 
 describe('P-257 compose controllers (synthetic HID reports)', () => {
+    it.each([true, false])('starts a report by handmic only when one-button routing is available (%s)', async (routable) => {
+        const { hid, report } = fixture({ model: 3700 });
+        const { c, recorder } = recordingFixture(hid, {
+            oneButton: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({ routable }) }),
+        });
+        try {
+            await c.checkRouting();
+            await c.handmic.pair();
+            report(0x80, 0x0100);
+            if (routable) {
+                await vi.waitFor(() => expect(c.model().phase).toBe('recording'));
+                expect(c.model().recordingType).toBe('bericht');
+                expect(recorder.startRecording).toHaveBeenCalledOnce();
+            } else {
+                expect(recorder.startRecording).not.toHaveBeenCalled();
+            }
+        } finally {
+            await c.dispose();
+        }
+    });
     it('honors recorder phases and requires a fresh press for capture and EOL actions', async () => {
         const { device, hid, report } = fixture({ model: 3700 });
         const microphone = {
@@ -196,7 +217,7 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
             expect(recorder.stopRecording).toHaveBeenCalledOnce();
             expect(device.sendReport).toHaveBeenLastCalledWith(0, ledReport(0));
             press(0x2000);
-            expect(recorder.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht' });
+            expect(recorder.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recordingType: 'bericht' });
             await vi.waitFor(() => expect(c.model().phase).toBe('failed'));
             input(0x2000);
             expect(recorder.uploadRecordedAudio).toHaveBeenCalledOnce();
@@ -208,13 +229,16 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
         }
     });
 
-    it('starts a report from the hardware record button when the clinic requires a recording type', async () => {
+    it('requires a template selection before hardware can control the take', async () => {
         const { hid, report } = fixture({ model: 3700 });
         const { c, recorder } = recordingFixture(hid, { oneButton: true, preflightOnMount: true });
         try {
             await c.handmic.pair();
             report(0x80, 0x0100);
-            await vi.waitFor(() => expect(c.model().phase).toBe('recording'));
+            expect(c.model().recordingType).toBeNull();
+            expect(recorder.startRecording).not.toHaveBeenCalled();
+            expect((await c.start('bericht')).ok).toBe(true);
+            expect(c.model().phase).toBe('recording');
             expect(c.model().recordingType).toBe('bericht');
             expect(recorder.startRecording).toHaveBeenCalledOnce();
         } finally {
@@ -234,7 +258,7 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
         try {
             await c.handmic.pair();
             c.setTitle('Bericht');
-            await c.start();
+            expect((await c.start('bericht')).ok).toBe(true);
             await c.stop();
             eol();
             await vi.waitFor(() => expect(c.model()).toMatchObject({

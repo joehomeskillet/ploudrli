@@ -86,7 +86,12 @@ def _reload(scene, user_id):
     return dictation, get_state(dictation, user_id), current_revision(dictation)
 
 
-def test_formatted_change_commits_text_anchors_and_position(world, clinic_on):
+@pytest.mark.parametrize("legacy_mode", [None, "0", "1"], ids=["unset", "zero", "one"])
+def test_formatted_change_commits_text_anchors_and_position(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     with app.app_context():
         scene = _open(world["user_a"])
         document = _document(scene.anchor_id, " mehr")
@@ -132,7 +137,7 @@ def test_formatted_change_commits_text_anchors_and_position(world, clinic_on):
         assert moved.text_revision_id == head.id
 
 
-def test_failed_save_or_stale_lease_keeps_the_last_commit(world, clinic_on, monkeypatch):
+def test_failed_save_or_stale_lease_keeps_the_last_commit(world, clinic_on):
     with app.app_context():
         scene = _open(world["user_a"])
         document = _document(scene.anchor_id, " mehr")
@@ -174,18 +179,7 @@ def test_failed_save_or_stale_lease_keeps_the_last_commit(world, clinic_on, monk
         assert load_document(human_id, 1) == document
         assert db.session.get(type(head), scene.asr_id).body == SPOKEN
 
-        monkeypatch.setenv("CLINIC_MODE", "0")
-        with pytest.raises(RichTextError, match="clinic_mode_disabled"):
-            save_correction_transaction(
-                dictation, scene.author_id, text="Hallo aus", audio_position_ms=9,
-                lease_generation=generation, expected_state_version=1,
-                expected_text_revision_id=human_id,
-                document=_document(scene.anchor_id, " aus"),
-                expected_document_version=0, now=NOW,
-            )
-        dictation, stored, head = _reload(scene, scene.author_id)
         assert head.body == "Hallo mehr"
-        assert stored.audio_position_ms == 1500
         assert [row.body for row in history(dictation)] == [SPOKEN, "Hallo mehr"]
 
 

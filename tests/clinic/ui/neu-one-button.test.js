@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRecordingViewController } from '../../../static/js/clinic/compose-recording.js';
+import { createRecordingViewController, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
@@ -24,10 +24,17 @@ describe('Neue Aufnahme', () => {
         expect((await controller.start('bericht')).ok).toBe(false);
         await controller.checkRouting();
         expect(fetchPreflight).toHaveBeenCalledWith('/api/config?recording_preflight=1', { cache: 'no-store' });
+        expect(controller.model().routing).toBe('routingMissing');
         expect(controller.model().message).toBe('Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.');
+        expect(controller.text[controller.model().routing]).toBe(controller.model().message);
+        expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
+        expect((await controller.start()).ok).toBe(false);
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
+        expect(controller.model()).toMatchObject({ recordingType: 'notiz', isPrivate: true });
+        expect(recorder.startRecording).toHaveBeenCalledOnce();
     });
 
     it('generates a local title, saves the draft and retries a confirmed selection without re-uploading', async () => {
@@ -40,6 +47,9 @@ describe('Neue Aufnahme', () => {
             .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: id, status: 'vorbereitung_online',
                 routing_target: { label: 'Schreibdienst' } } });
         await controller.checkRouting();
+        expect(controller.model()).toMatchObject({ recordingType: null, isPrivate: false });
+        expect((await controller.start()).ok).toBe(false);
+        expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('bericht')).ok).toBe(true);
         await controller.stop();
         expect((await controller.sendRecording()).ok).toBe(true);
@@ -67,9 +77,12 @@ describe('Neue Aufnahme', () => {
         recorder.startRecording.mockImplementationOnce(() => new Promise((_resolve, reject) => { deny = reject; }));
         await controller.checkRouting();
         const start = controller.start('bericht');
+        expect(controller.model()).toMatchObject({ starting: true, recordingType: 'bericht' });
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start('notiz')).ok).toBe(false);
         deny(new DOMException('Permission denied', 'NotAllowedError'));
         expect((await start).code).toBe('microphone_denied');
+        expect(controller.model()).toMatchObject({ starting: false, recordingType: null, isPrivate: false });
         expect(controller.model().message).toContain('Website-Einstellungen Ihres Browsers');
         expect(recorder.startRecording).toHaveBeenCalledOnce();
     });

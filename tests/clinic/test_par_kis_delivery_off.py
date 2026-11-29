@@ -3,6 +3,9 @@
 import json
 from unittest.mock import Mock
 
+import pytest
+from flask import current_app
+
 from src.clinic import kis
 from src.clinic.models import ClinicDelivery
 from src.database import db
@@ -11,12 +14,14 @@ from test_wp_v8_clinic_job_handlers import _run, env  # noqa: F401
 from test_wp_v8_output_routes import NOW, _base, _body, _key, _release, case, web  # noqa: F401
 
 
-def test_default_exports_refuse_kis_and_preserve_history(web, monkeypatch):
+@pytest.mark.parametrize('legacy_enabled', ['0', '1'])
+def test_exports_refuse_kis_and_preserve_history(web, monkeypatch, legacy_enabled):
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
-    monkeypatch.delenv('CLINIC_KIS_DELIVERY_ENABLED', raising=False)
+    monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', legacy_enabled)
     client, c = web
     release = _release(c)
-    c['adapter'] = adapter = kis.MockKisAdapter()
+    adapter = kis.MockKisAdapter()
+    monkeypatch.setitem(current_app.extensions, 'clinic_kis_adapter', adapter)
     send = Mock(wraps=adapter.deliver)
     lookup = Mock(wraps=adapter.lookup)
     monkeypatch.setattr(adapter, 'deliver', send)
@@ -28,20 +33,31 @@ def test_default_exports_refuse_kis_and_preserve_history(web, monkeypatch):
     cl, csrf = client(c['actor'])
     base = _base(c)
 
-    refused = cl.post(base + '/exports', headers=_key() | csrf, json=_body(c, 'kis'))
+    key = _key()
+    for request_key in (key, key, _key()):
+        refused = cl.post(base + '/exports', headers=request_key | csrf, json=_body(c, 'kis'))
+        assert (refused.status_code, refused.json['code']) == (400, 'INVALID_PAYLOAD')
     send.assert_not_called()
-    assert (refused.status_code, refused.json['code']) == (503, 'KIS_UNAVAILABLE')
     targets = cl.get(base + '/output-targets')
     assert [t['id'] for t in targets.json['targets']] == ['txt', 'docx', 'clipboard']
-    assert cl.post(base + '/exports', headers=_key() | csrf, json=_body(c)).status_code == 201
-    assert kis.deliver(release, c['context'], adapter, 'new-send', NOW).outcome == kis.REFUSED
-    assert kis.reconcile(receipt, adapter, NOW).outcome == kis.REFUSED
+    assert cl.post(base + '/exports', headers=key | csrf, json=_body(c)).status_code == 201
+    if legacy_enabled == '0':
+        assert kis.deliver(release, c['context'], adapter, 'new-send', NOW).outcome == kis.REFUSED
+        assert kis.reconcile(receipt, adapter, NOW).outcome == kis.REFUSED
     send.assert_not_called()
     lookup.assert_not_called()
 
     status = cl.get(base + f'/exports/{receipt.id}')
-    assert (status.status_code, status.json['status'], status.json['release_id']) == (200, 'unknown', release.id)
-    assert client(c['other'])[0].get(base + f'/exports/{receipt.id}').status_code == 404
+    assert status.status_code == 404
+    history = cl.get(base + '/history')
+    assert history.status_code == 200
+    assert [item for item in history.json['events'] if item['kind'] == 'delivery'] == [{
+        'kind': 'delivery', 'id': receipt.id, 'action': 'delivery',
+        'at': '2026-11-20T09:00:00+00:00', 'state': 'UNKNOWN',
+    }]
+    other, _ = client(c['other'])
+    assert other.get(base + f'/exports/{receipt.id}').status_code == 404
+    assert other.get(base + '/history').status_code == 404
     db.session.refresh(receipt)
     assert (receipt.state, receipt.idempotency_key, receipt.payload_hash, receipt.external_document_id) == (
         'UNKNOWN', 'historical', 'd' * 64, None)

@@ -4,13 +4,21 @@
 
 Der Klinik-Webclient schützt ungespeicherten Text und Ton beim Benutzerwechsel. Lokale synthetische Browserprüfungen decken Abbruch, bestätigtes Verwerfen, Speicherquittung vor der Abmeldung und getrennte Konten ab. Staging und der Referenzvergleich BT-ADM-011 stehen aus.
 
-## Implementierung P-086
+## P-252 – Geltungsbereiche für Textbausteine (PAR-VOC-008)
 
-Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
+Lokale API- und Editor-Tests prüfen persönliche, Pool- und globale Textbausteine: Pool-Mitglieder können freigegebenen Text einfügen, fremde Pools erhalten keinen Zugriff, und Schreibrechte werden separat geprüft. Lokale PNG-Referenzen sind an den Geltungsbereich gebunden. Staging und der vollständige Referenzvergleich BT-VOC-008 bleiben offen.
 
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
+
+## P-123 – Versandziel bestätigen (PAR-ADM-007)
+
+Synthetische Chromium-Tests zeigen vor dem Einreichen die benannte Vorgabe und nur die erlaubten Alternativen. Die Quittung und die erneut geladenen Diktatdetails zeigen dasselbe gespeicherte Ziel. Versanddaten und Pflichtkategorien bleiben Teil des Ablaufs. Staging und Originalsystemvergleich stehen aus.
+
+## Implementierung P-086
+
+Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
 ## FX-e862a3 – Verarbeitung eines geöffneten Diktats
 
@@ -35,6 +43,10 @@ Die Klinik-API erlaubt berechtigten Bearbeitern nach Ablauf der Profilfrist den 
 ## Implementierung P-084
 
 Versionierte Importabsichten werden pro Datei in den bestehenden Klinik-Import übernommen. Synthetische HTTP-/DB-Tests prüfen Metadaten, Poolwahl, Empfänger, die drei ASR-Modi und den unveränderten nicht ausgewählten Inventareintrag. Staging- und Philips-Referenztests für BT-IMP-003 stehen noch aus.
+
+## Implementierung P-086
+
+Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
 ## P-216 – Lokale Inline-Grafiken
 

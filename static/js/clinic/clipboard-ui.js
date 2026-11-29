@@ -64,7 +64,7 @@ export function capabilities(env = {}) {
 
 /**
  * Framework-neutral controller. `state.value` holds { phase, message, surface }.
- * Options: client (createClinicApiClient), dictationId, revisionId, authorized (bool or fn),
+ * Options: client (createClinicApiClient), dictationId, revisionId, binding, authorized (bool or fn),
  * ref (Vue ref factory), clipboard / ClipboardItem / newKey (test seams).
  */
 export function createClipboardCopy(options) {
@@ -72,6 +72,7 @@ export function createClipboardCopy(options) {
     const ref = opts.ref || ((value) => ({ value }));
     const state = ref(view('idle'));
     const base = () => `/dictations/${encodeURIComponent(opts.dictationId)}/clipboard/${encodeURIComponent(opts.revisionId)}`;
+    const binding = opts.releaseId ? `release_id=${encodeURIComponent(opts.releaseId)}` : '';
     const makeKey = opts.newKey || newKey;
     let pending = null;
     let busy = false;
@@ -93,7 +94,7 @@ export function createClipboardCopy(options) {
     }
 
     async function report(key, outcome) {
-        const res = await opts.client.request(`${base()}/outcome`, {
+        const res = await opts.client.request(`${base()}/outcome${binding ? '?' + binding : ''}`, {
             method: 'POST', body: { outcome }, idempotencyKey: key,
         });
         return res.outcome === 'ok';
@@ -110,8 +111,16 @@ export function createClipboardCopy(options) {
         set('working');
         try {
             const key = makeKey();
-            const prepared = await opts.client.request(base(), { idempotencyKey: key });
+            const query = new URLSearchParams({ format });
+            if (binding) query.set('release_id', opts.releaseId);
+            if (opts.binding) query.set('binding', opts.binding);
+            const prepared = await opts.client.request(`${base()}?${query}`, { idempotencyKey: key });
             if (prepared.outcome !== 'ok') return set(failureFor(prepared));
+            if (binding && (!allowed() || prepared.data?.revision_id !== opts.revisionId
+                    || typeof prepared.data?.['text/plain'] !== 'string')) {
+                await report(key, 'denied');
+                return set('stale');
+            }
             const flavors = prepared.data || {};
             const clip = clipboardApi(env);
             const Item = itemClass(env);
@@ -172,6 +181,7 @@ export const ClipboardCopy = {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
         revisionId: { type: String, required: true },
+        binding: { type: String, default: null },
         authorized: { type: Boolean, default: true },
     },
     setup(props) {
@@ -179,6 +189,7 @@ export const ClipboardCopy = {
             client: props.client,
             dictationId: props.dictationId,
             revisionId: props.revisionId,
+            binding: props.binding,
             authorized: () => props.authorized,
         });
         const styleOf = (s) => ({ background: s.background, color: s.color, borderColor: s.border });
