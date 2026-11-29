@@ -682,7 +682,8 @@ export function createRecordingViewController(options) {
                     const detail = draft ? { outcome: 'ok', data: { dictation_id: id, etag: draft.etag } }
                         : await (takeId ? client.request(path + '/detail', deadline) : client.request(path + '/detail'));
                     if (detail.outcome !== 'ok' || detail.data?.dictation_id !== id || !detail.data.etag) {
-                        submitError = detail.message || 'Der aktuelle Diktatstand konnte nicht geladen werden.';
+                        submitError = takeId && ['network', 'UNKNOWN'].includes(detail.outcome)
+                            ? TEXT.takeSendFailed : detail.message || 'Der aktuelle Diktatstand konnte nicht geladen werden.';
                         return denied('detail_unavailable');
                     }
                     etag = detail.data.etag;
@@ -719,6 +720,7 @@ export function createRecordingViewController(options) {
             return denied(res.code || 'unconfirmed');
         } catch {
             if (takeId && pendingSend) scheduleRetry();
+            else if (takeId) submitError = TEXT.takeSendFailed;
             return denied('unconfirmed');
         } finally {
             if (submission === 'submitting') {
@@ -763,6 +765,7 @@ export function createRecordingViewController(options) {
                 recordingType = REPORT;
                 usedLocalFile = true;
                 clientUploadId = null;
+                savingTakeAsDraft = false;
             }
             return localResult(result, result.ok ? TEXT.localOpened : TEXT.localOpenFailed);
         } catch {
@@ -1089,7 +1092,8 @@ export function createRecordingViewController(options) {
     }
 
     function retryingTake() {
-        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !!pendingSend && !!submitError && !submission;
+        return opts.oneButton && state.mode === 'record' && !!receipt()?.take_id && !submission
+            && Boolean(submitError && (pendingSend || submitError === TEXT.takeSendFailed));
     }
 
     /** Plain snapshot for rendering. */
@@ -1140,7 +1144,7 @@ export function createRecordingViewController(options) {
             title: s.title,
             plannedDestination: oneButtonRecording && (!showStatusBySend || retryingTake()) && (s.phase === 'review' || retry || (saved && !submission)) && destination
                 ? (retry || saved || plannedDirectDestination ? 'Vorgesehen: ' : 'Wird gesendet an: ') + destination : '',
-            localVisibility: oneButtonRecording && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
+            localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
             recordingReceipt: saved ? {
                 title: typeof saved.title === 'string' && /^Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(saved.title) ? saved.title : '',
@@ -1275,11 +1279,11 @@ export function createRecordingViewController(options) {
     async function dispose(forSwitch = false) {
         if (state.disposed) return;
         state.disposed = true;
-        clearMicrophoneChoice();
-        pedal?.detach();
         void append?.dispose();
         clearTimeout(retryTimer);
         retryTimer = null;
+        clearMicrophoneChoice();
+        pedal?.detach();
         fileGeneration += 1;
         unsubscribeMachine();
         if (forSwitch) {
@@ -1582,13 +1586,8 @@ export const RECORDING_TEMPLATE = `
         <draft-send-fields v-if="m.draft && !m.retryingTake && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
         <required-categories v-if="!m.retryingTake && !['retryPending', 'submitting'].includes(m.phase) && m.categories.length && m.canSubmit"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
-        <details v-if="m.canSubmit" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
-          <summary style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
-          <component :is="Protection" ref="protection" :key="m.created.dictationId"
-                     :client="client" :dictation-id="m.created.dictationId" />
-        </details>
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
-        <p v-if="m.showStatusBySend" role="alert" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ status }}</p>
+        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ status }}</p>
         <fieldset v-if="m.sendPreview" :disabled="protecting()" data-testid="send-preview" style="display: grid; gap: var(--ui-space-3); margin: 0 0 var(--ui-space-3); border: 0; padding: 0; min-inline-size: 0">
           <h2 ref="previewHeading" tabindex="-1" style="margin: 0">Diktat einreichen</h2>
           <p v-if="m.sendPreview.default_label" style="margin: 0; overflow-wrap: anywhere">
@@ -1620,16 +1619,23 @@ export const RECORDING_TEMPLATE = `
           <p v-if="m.submittedVisibility" role="status" data-testid="submitted-visibility" style="margin: var(--ui-space-2) 0 0">{{ m.submittedVisibility }}</p>
           <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.title }}</a>
         </div>
-        <fieldset v-else-if="!m.directSend && m.phase !== 'retryPending'" class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
-          <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
-                  type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :disabled="!m.canSubmit || m.categoriesLoading"
-                  @click="c.prepareSubmit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
-          <a v-if="!recorderOnly" :href="'#/diktat/' + m.created.dictationId" data-testid="open-created" style="${LINK}" :aria-disabled="protecting()" @click.prevent="!protecting() && c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
-          <template v-if="!m.sendPreview && m.phase !== 'checkingTarget'">
-            <button v-if="!recorderOnly && m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
-            <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
-          </template>
-        </fieldset>
+        <template v-else-if="!m.directSend && !m.retryingTake && m.phase !== 'retryPending'">
+          <details v-if="m.canSubmit" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
+            <summary style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
+            <component :is="Protection" ref="protection" :key="m.created.dictationId"
+                       :client="client" :dictation-id="m.created.dictationId" />
+          </details>
+          <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
+            <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
+                    type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :disabled="!m.canSubmit || m.categoriesLoading"
+                    @click="c.prepareSubmit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
+            <a v-if="!recorderOnly" :href="'#/diktat/' + m.created.dictationId" data-testid="open-created" style="${LINK}" :aria-disabled="protecting()" @click.prevent="!protecting() && c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
+            <template v-if="!m.sendPreview && m.phase !== 'checkingTarget'">
+              <button v-if="!recorderOnly && m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
+              <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
+            </template>
+          </fieldset>
+        </template>
       </div>
     <div v-if="m.mode === 'record'" style="margin-block-start: var(--ui-space-3); font-size: .875rem">
       <button v-if="!m.created && m.handmic.available" type="button" class="button quiet" style="${TOUCH}" data-testid="handmic-pair"
