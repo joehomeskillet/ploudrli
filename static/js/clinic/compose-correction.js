@@ -1246,8 +1246,7 @@ const UiIcon = {
  * and the spacing of the child panels. Tokens only, so light and dark both work.
  */
 const LOCAL_CSS = `
-.v8-ui .editor-page .document-choice{color:var(--v8-text)}
-.v8-ui .editor-page .document-choice[data-inline]{position:static;margin:8px 12px}
+.v8-ui .editor-page .document-choice{position:static;margin:8px 12px;color:var(--v8-text)}
 .v8-ui .document-choice :is(.button,.snippet-option),.v8-ui .editor-page [data-tool=template]{min-height:48px;min-width:48px}
 .v8-ui .document-choice .snippet-option{overflow-wrap:anywhere;display:block}
 .v8-ui .document-choice :is(h3,h4,.document-preview):focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
@@ -1846,7 +1845,7 @@ export const CorrectionBody = {
             if (!current || !sameDraft(current)) return closeChoice(staleChoice);
             const pending = { ...current, preview: null, error: '', busy: true };
             choice.value = pending;
-            const res = await e.previewDocument(templateId);
+            const res = await e.previewTemplate(templateId);
             if (choice.value !== pending) return;
             const data = res.data;
             if (!sameDraft(pending) || (res.outcome === 'ok' && data?.text_revision_id !== pending.revision)) {
@@ -1882,7 +1881,7 @@ export const CorrectionBody = {
             const bytes = document ? size({ text: current.text, document }) + 2 * (size(next) - size(text)) : size(next);
             const tooManyCharacters = document && [...current.text].length - [...text].length + [...next].length > 1_000_000;
             if (tooManyCharacters || bytes > 2 * 1024 * 1024 - 512) {
-                choice.value = { ...current, preview: null, error: 'Der Text wäre zu lang zum Speichern. Wählen Sie eine kürzere Datei oder Vorlage.' };
+                choice.value = { ...current, preview: null, error: 'Der Text wäre zu lang zum Speichern. Wählen Sie eine kürzere Vorlage.' };
                 return;
             }
             closeChoice('', true);
@@ -2225,7 +2224,7 @@ export const CorrectionBody = {
           </dl>
         </div>
 
-        <div v-if="templatesOpen" id="ccv-templates" class="editor-popover document-choice" :data-inline="choice.document ? '' : null" role="dialog" aria-labelledby="ccv-choice-heading" data-testid="template-menu">
+        <div v-if="templatesOpen" id="ccv-templates" class="editor-popover document-choice" role="dialog" aria-labelledby="ccv-choice-heading" data-testid="template-menu">
           <h3 id="ccv-choice-heading" ref="choiceHeading" tabindex="-1" :style="FOCUS">{{ TEXT.templateMenu }}</h3>
           <p>Prüfen Sie den Text in der Vorschau. Erst «Text einfügen» ändert Ihr Diktat.</p>
           <p v-if="choice.draft.start !== choice.draft.end">Der markierte Text wird dabei ersetzt.</p>

@@ -511,13 +511,15 @@ describe('document preview', () => {
         );
         const field = { value: 'Hallo Welt heute', selectionStart: 0, selectionEnd: 0, selectionDirection: 'none' };
         view.setRunRoot({ querySelector: () => field });
+        const opener = {};
         try {
+            view.setTextEl(field);
             await view.c.start();
             await view.c.editor.acquire();
-            await view.toggleChoice();
+            await view.toggleChoice(opener);
             const pending = view.pickTemplate('old');
             view.closeChoice();
-            await view.toggleChoice();
+            await view.toggleChoice(opener);
             await view.pickTemplate('current');
             finishOld(ok({ text: 'Überholte Antwort', text_revision_id: 'r1' }));
             await pending;

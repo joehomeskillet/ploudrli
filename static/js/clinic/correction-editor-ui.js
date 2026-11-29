@@ -208,7 +208,7 @@ export function useCorrectionEditor(options) {
         return { ok: true };
     }
 
-    async function previewDocument(templateId) {
+    async function previewTemplate(templateId) {
         return client.request(base + '/templates/' + encodeURIComponent(templateId) + '/preview');
     }
 
@@ -252,7 +252,7 @@ export function useCorrectionEditor(options) {
     return {
         text, recordingId, textRevisionId, etag, dirty, manual, loading, error, audio, audioSynced, template,
         templates: manager.state, templatesError, lease: leaseState, canEdit, announcement,
-        load, loadTemplates, applyTemplate, previewDocument, setText, dispose, audioSource,
+        load, loadTemplates, applyTemplate, previewTemplate, setText, dispose, audioSource,
         availableLeaseActions: () => leaseActions(leaseState.value),
         ...(opts.exposeLeaseController === true ? { leaseController: lease } : {}),
         acquire: lease.acquire, release: lease.release, takeOver: lease.takeOver,

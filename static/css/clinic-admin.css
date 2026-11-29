@@ -933,7 +933,6 @@
     .cadm .clinic-vocabulary-view .voc-list { grid-column: 1 / -1; }
     .cadm .clinic-vocabulary-view .voc-filters-can-add {
         grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-        row-gap: var(--sp-2);
     }
     .cadm .clinic-vocabulary-view .voc-filters-can-add .voc-list { grid-column: 1 / 3; }
     .cadm .clinic-vocabulary-view .voc-filters .search { grid-column: 1 / -1; }

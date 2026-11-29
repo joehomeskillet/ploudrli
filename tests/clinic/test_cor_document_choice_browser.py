@@ -9,7 +9,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 from test_wp_mount_correction import SERVER, TYPIST, _launch, _live_correction_server, _login, _open_from_worklist
 
 FOREIGN_ID = "f1000000-0000-4000-8000-000000000064"
-SEED = '''
+SEED = r'''
     from src.clinic.presets import save_template
     foreign = save_template("Fremde Vorlage", b"Vertraulich", scope="user", scope_id=stranger.id, mime_type="text/plain")
     foreign.id = "f1000000-0000-4000-8000-000000000064"
@@ -17,17 +17,16 @@ SEED = '''
         save_template("Vorlage der Autorin", b"Befund: [[CURSOR]] Schluss", scope="user",
                       scope_id=author.id, mime_type="text/plain", insertion_mark="[[CURSOR]]")
         save_template("Vorlage des Teams", b"Teamtext", scope="pool", scope_id=pool.id, mime_type="text/plain")
-        save_template("Formatierte Vorlage", rb"{\\rtf1 \\ul Vorlagentext\\ulnone}",
+        save_template("Formatierte Vorlage", b"{\\rtf1 \\ul Vorlagentext\\ulnone}",
                       scope="pool", scope_id=pool.id, mime_type="application/rtf")
     db.session.commit()
 '''
 
 
-def capture(page: Page, state: str) -> None:
+def capture(page: Page, workflow_status: str, state: str) -> None:
     if not (target := os.environ.get("P064_ARTIFACTS")):
         return
-    mode = "document" if page.get_by_test_id("correction-document").count() else "plain"
-    dest = Path(target) / mode
+    dest = Path(target) / workflow_status.lower()
     dest.mkdir(parents=True, exist_ok=True)
     view = page.get_by_test_id("toolbar" if state == "editor-closed" else "template-menu")
     for theme in ("light", "dark"):
@@ -36,9 +35,9 @@ def capture(page: Page, state: str) -> None:
             page.set_viewport_size({"width": width, "height": height})
             view.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
             assert view.evaluate("el => el.scrollWidth === el.clientWidth")
-            if mode == "document" and state != "editor-closed":
+            if state != "editor-closed":
                 assert view.evaluate('''el => el.getBoundingClientRect().bottom <= el.parentElement
-                    .querySelector('[data-testid=correction-document]').getBoundingClientRect().top''')
+                    .querySelector('.writing-surface').getBoundingClientRect().top''')
             targets = view.locator(".button, .snippet-option") if state != "editor-closed" else view.locator("[data-tool=template]")
             for target in targets.all():
                 assert target.evaluate("el => el.offsetWidth >= 48 && el.offsetHeight >= 48")
@@ -81,8 +80,8 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             page = _login(browser, base, TYPIST)
             _open_from_worklist(page, base)
             editor = page.get_by_test_id("text")
-            if os.environ.get("P064_EXPECT_CANONICAL") and workflow_status == "TO_CORRECT":
-                expect(page.get_by_test_id("correction-document").get_by_test_id("text")).to_be_visible()
+            expect(page.locator("textarea.editor").and_(editor)).to_be_visible()
+            expect(page.get_by_test_id("correction-document")).to_have_count(0)
 
             def take_lease() -> None:
                 expect(editor).to_be_visible()
@@ -91,9 +90,6 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
                 expect(editor).to_be_editable()
 
             take_lease()
-            canonical = editor.evaluate("el => el.hasAttribute('data-run-id')")
-            if workflow_status == "TO_WRITE":
-                assert not canonical
 
             def select_text() -> None:
                 editor.focus()
@@ -106,7 +102,7 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             workspace = page.locator(".editor-workspace")
             lease = page.get_by_test_id("lease-bar")
             if with_rows:
-                capture(page, "editor-closed")
+                capture(page, workflow_status, "editor-closed")
             lease_label = lease.inner_text()
             seen = len(page.responses)
             trigger = page.get_by_role("button", name="Vorlage einfügen")
@@ -117,32 +113,34 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             foreign_url = f"{base}/api/clinic/v1/dictations/{did}/templates/{FOREIGN_ID}/preview"
             assert page.request.get(foreign_url).status == 404
 
-            def choose() -> tuple[str, int]:
+            expect(menu.locator('input[type="file"]')).to_have_count(0)
+
+            def choose() -> None:
                 expect(menu.get_by_role("button", name="Vorlage des Teams")).to_be_visible()
                 menu.get_by_role("button", name="Vorlage der Autorin").click()
-                return "Befund:  Schluss", 8
 
+            preview, caret = "Befund:  Schluss", 8
             if with_rows:
                 expect(menu.get_by_role("button", name="Vorlage der Autorin")).to_be_visible()
-            else:
-                expect(menu.get_by_text("Für dieses Diktat sind keine Vorlagen verfügbar.")).to_be_visible()
-            expect(menu.locator('input[type="file"]')).to_have_count(0)
-            capture(page, "rows" if with_rows else "empty")
-            if with_rows:
-                preview, caret = choose()
+                capture(page, workflow_status, "rows")
+                choose()
                 expect(menu.get_by_role("region", name="Vorschau")).to_have_text(preview)
                 expect(menu.get_by_role("heading", name="Vorschau", exact=True)).to_be_focused()
-                capture(page, "template-preview")
+                capture(page, workflow_status, "template-preview")
                 expect(editor).to_have_value(original)
                 expect(workspace).to_have_attribute("data-dirty", "false")
                 menu.get_by_role("button", name="Formatierte Vorlage").click()
                 expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Vorlagentext")
                 expect(menu.get_by_text("Unterstreichung gehört nicht zum freigegebenen Format.")).to_be_visible()
+                capture(page, workflow_status, "formatted-preview")
                 menu.get_by_role("button", name="Vorlage des Teams").click()
                 expect(menu.get_by_role("region", name="Vorschau")).to_have_text("Teamtext")
+                capture(page, workflow_status, "team-preview")
                 page.keyboard.press("Escape")
             else:
+                expect(menu.get_by_text("Für dieses Diktat sind keine Vorlagen verfügbar.")).to_be_visible()
                 expect(menu.get_by_role("button", name="Text einfügen", exact=True)).to_have_count(0)
+                capture(page, workflow_status, "empty")
                 menu.get_by_role("button", name="Abbrechen").click()
             expect(menu).to_have_count(0)
             expect(trigger).to_be_focused()
@@ -157,8 +155,16 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
 
             expect(page.locator('[data-tool="undo"]')).to_have_attribute("aria-disabled", "true")
             if not with_rows:
+                editor.press("End")
+                page.keyboard.insert_text(" Ergänzt.")
+                page.get_by_test_id("save").click()
+                expect(page.get_by_test_id("save-state")).to_have_attribute("data-state", "saved")
+                page.get_by_test_id("clinic-correction-back").click()
+                _open_from_worklist(page, base)
+                expect(editor).to_have_value(original + " Ergänzt.")
                 assert not page.js_errors, page.js_errors
                 return
+
             trigger.click()
             choose()
             insert = menu.get_by_role("button", name="Text einfügen", exact=True)
@@ -184,8 +190,6 @@ def test_case_document_choice(tmp_path: Path, with_rows: bool, workflow_status: 
             page.locator('[data-tool="undo"]').click()
             expect(editor).to_have_value(original)
             assert editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [0, 8]
-            if canonical:
-                assert editor.evaluate("el => el.selectionDirection") == "backward"
             page.get_by_test_id("save").click()
             expect(page.get_by_test_id("save-state")).to_have_attribute("data-state", "saved")
             page.get_by_test_id("clinic-correction-back").click()

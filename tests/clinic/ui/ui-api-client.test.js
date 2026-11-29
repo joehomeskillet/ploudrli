@@ -82,22 +82,27 @@ describe('clinic api client', () => {
         expect(writes).toEqual([]);
     });
 
-    it('keeps a stored template preview read-only and counts multipart audio edits as dictation changes', async () => {
-        fetchMock.mockResolvedValue(http({ status: 200, body: { text: 'Vorschau' } }));
+    it('keeps preview read-only and tracks multipart audio and other dictation writes', async () => {
+        fetchMock.mockResolvedValueOnce(http({ status: 200, body: { text: 'Vorschau' } }));
+        fetchMock.mockResolvedValue(http({ status: 200, body: { segment_id: 'segment' } }));
         const client = createClinicApiClient();
-        const formData = new FormData();
-        const row = await client.request('/dictations/d1/templates/t1/preview');
-        expect(row.outcome).toBe('ok');
+        const preview = await client.request('/dictations/d1/templates/t1/preview');
+        expect(preview).toMatchObject({ outcome: 'ok', data: { text: 'Vorschau' } });
         expect(client.dictationChanges).toBe(0);
-        formData.append('file', 'Synthetischer Ton');
-        await client.request('/dictations/d1/audio-segments', { method: 'POST', formData });
-        const [, init] = fetchMock.mock.calls.at(-1);
-        expect(init.body.get('file')).toBe('Synthetischer Ton');
+        const formData = new FormData();
+        formData.append('file', new Blob(['synthetic audio'], { type: 'audio/wav' }), 'synthetic.wav');
+        const row = await client.request('/dictations/d1/audio-segments', { method: 'POST', formData });
+        expect(row.outcome).toBe('ok');
+        const [, init] = fetchMock.mock.calls[1];
+        expect(init.body.get('file').name).toBe('synthetic.wav');
         expect(init.headers['X-CSRFToken']).toBe('csrf-one');
         expect(init.headers['Content-Type']).toBeUndefined();
         expect(client.dictationChanges).toBe(1);
         await client.request('/dictations/d1/correction/save', { method: 'POST', body: {} });
         expect(client.dictationChanges).toBe(2);
+        await client.request('/recordings/1/trash', { method: 'POST', body: {} });
+        await client.request('/recordings/1/restore', { method: 'POST', body: {} });
+        expect(client.dictationChanges).toBe(4);
     });
 
     it('transports a bundle as bytes and keeps route refusals in the usual problem format', async () => {
