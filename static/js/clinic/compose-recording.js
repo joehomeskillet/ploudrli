@@ -1706,7 +1706,8 @@ export function createRecordingViewController(options) {
             submission = sendPreview = null;
             confirmedTarget = submitError = '';
             plannedServices = [];
-            plannedDirectDestination = '';
+            plannedDirectDestination = defaultNotice = '';
+            confirmedAudience = null;
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);

@@ -644,6 +644,21 @@ describe('recording view controller', () => {
         expect(rec.uploadRecordedAudio).not.toHaveBeenCalled();
     });
 
+    it('clears the saved-default notice when the account switches', async () => {
+        const target = { mode: 'staff_pool', target_ids: ['team-north'], label: 'Nord', audience: [] };
+        const preview = { dictation_id: 'draft-7', etag: 'version', default_version: 1, default_label: 'Süd', options: [target] };
+        const request = vi.fn().mockResolvedValueOnce({ outcome: 'ok', data: preview })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { version: 2, mode: target.mode, target_ids: target.target_ids } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { ...preview, default_version: 2, default_label: 'Nord' } });
+        const { c } = make({ recorder: recorder(), options: { draftId: 'draft-7', client: { request } } });
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        c.selectTarget(0);
+        expect((await c.saveRecipientDefault()).ok).toBe(true);
+        expect(c.model().defaultNotice).toContain('gespeichert');
+        expect(await c.prepare('discard')).toBe(true);
+        expect(c.model()).toMatchObject({ defaultNotice: '', audience: null });
+    });
+
     it.each(['ok', 'permission'])('restores only confirmed audience data on reload (%s)', async (outcome) => {
         const dictation_id = 'draft-7';
         const result = { audience: [{ name: 'Mira', teams: ['Nord'], audio: false, text: true }],
