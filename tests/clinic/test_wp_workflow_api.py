@@ -36,6 +36,9 @@ def world(monkeypatch):
     db.init_app(app)
     from src.services.job_queue import job_queue
 
+    # A worker or lease keeper left running by an earlier test would use this app and
+    # commit on the shared in-memory connection, ending the command's savepoint.
+    job_queue.stop()
     monkeypatch.setattr(job_queue, '_app', app)
     monkeypatch.setattr(job_queue, '_is_owner', False)
 
