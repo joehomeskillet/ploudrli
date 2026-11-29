@@ -30,7 +30,7 @@ def _tables(engine):
 
 
 def _legacy_schema(engine):
-    """Kept tables with rows plus a Speakr push_subscriptions table with rows."""
+    """Kept tables with rows plus the Speakr-only tables with rows."""
     with engine.begin() as connection:
         connection.execute(text('CREATE TABLE "user" (id INTEGER PRIMARY KEY, username VARCHAR(80))'))
         connection.execute(text(
@@ -42,11 +42,17 @@ def _legacy_schema(engine):
             'user_id INTEGER NOT NULL REFERENCES "user"(id), endpoint VARCHAR(500) NOT NULL UNIQUE, '
             "p256dh_key VARCHAR(200) NOT NULL, auth_key VARCHAR(100) NOT NULL)"))
         connection.execute(text("CREATE INDEX ix_push_user ON push_subscriptions (user_id)"))
+        connection.execute(text(
+            "CREATE TABLE inquire_session (id INTEGER PRIMARY KEY, "
+            'user_id INTEGER NOT NULL REFERENCES "user"(id), session_name VARCHAR(200))'))
+        connection.execute(text("CREATE INDEX ix_inquire_user ON inquire_session (user_id)"))
         connection.execute(text("INSERT INTO \"user\" (id, username) VALUES (1, 'synthetic-a'), (2, 'synthetic-b')"))
         connection.execute(text("INSERT INTO recording (id, user_id, title) VALUES (10, 1, 'Diktat A'), (11, 2, 'Diktat B')"))
         connection.execute(text(
             "INSERT INTO push_subscriptions (user_id, endpoint, p256dh_key, auth_key) "
             "VALUES (1, 'https://push.invalid/a', 'k', 'a'), (2, 'https://push.invalid/b', 'k', 'a')"))
+        connection.execute(text(
+            "INSERT INTO inquire_session (user_id, session_name) VALUES (1, 'Frage A'), (2, 'Frage B')"))
 
 
 def _kept_rows(engine):
@@ -59,6 +65,7 @@ def _kept_rows(engine):
 def test_no_model_maps_a_dropped_table():
     assert not set(migration.TABLES) & set(db.metadata.tables)
     assert not hasattr(src.models, "PushSubscription")
+    assert not hasattr(src.models, "InquireSession")
 
 
 def test_fresh_schema_has_nothing_to_drop(engine):
@@ -70,6 +77,9 @@ def test_fresh_schema_has_nothing_to_drop(engine):
     assert _tables(engine) == before
 
 
+DROPS = ["DROP TABLE IF EXISTS push_subscriptions", "DROP TABLE IF EXISTS inquire_session"]
+
+
 @pytest.mark.parametrize("connection_bind", [False, True])
 def test_upgrade_drops_tables_and_keeps_the_rest(engine, connection_bind):
     _legacy_schema(engine)
@@ -77,10 +87,10 @@ def test_upgrade_drops_tables_and_keeps_the_rest(engine, connection_bind):
 
     if connection_bind:
         with engine.begin() as connection:
-            assert migration.upgrade(connection) == ["DROP TABLE IF EXISTS push_subscriptions"]
+            assert migration.upgrade(connection) == DROPS
             assert migration.upgrade(connection) == []
     else:
-        assert migration.upgrade(engine) == ["DROP TABLE IF EXISTS push_subscriptions"]
+        assert migration.upgrade(engine) == DROPS
         assert migration.upgrade(engine) == []
 
     assert _tables(engine) == {"user", "recording"}
@@ -89,7 +99,7 @@ def test_upgrade_drops_tables_and_keeps_the_rest(engine, connection_bind):
     assert indexes == {"ix_recording_user"}
     with engine.connect() as connection:
         leftovers = connection.execute(text(
-            "SELECT name FROM sqlite_master WHERE tbl_name = 'push_subscriptions'")).fetchall()
+            "SELECT name FROM sqlite_master WHERE tbl_name IN ('push_subscriptions', 'inquire_session')")).fetchall()
     assert leftovers == []
 
 
@@ -103,9 +113,10 @@ def test_refuses_to_drop_a_table_a_kept_table_references(engine):
     with pytest.raises(RuntimeError, match="keeper -> push_subscriptions"):
         migration.upgrade(engine)
 
-    assert "push_subscriptions" in _tables(engine)
+    assert {"push_subscriptions", "inquire_session"} <= _tables(engine)
     with engine.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM push_subscriptions")).scalar() == 2
+        assert connection.execute(text("SELECT COUNT(*) FROM inquire_session")).scalar() == 2
 
 
 def test_postgresql_also_drops_the_owned_sequence(monkeypatch):
@@ -126,7 +137,7 @@ def test_postgresql_also_drops_the_owned_sequence(monkeypatch):
             return True
 
         def get_table_names(self):
-            return ["user", "push_subscriptions"]
+            return ["user", "push_subscriptions", "inquire_session"]
 
         def get_foreign_keys(self, table):
             return []
@@ -135,11 +146,12 @@ def test_postgresql_also_drops_the_owned_sequence(monkeypatch):
     monkeypatch.setattr(migration, "inspect", lambda _bind: _Inspector())
     ran = migration.upgrade(bind)
 
-    assert ran == ["DROP TABLE IF EXISTS push_subscriptions", "DROP SEQUENCE IF EXISTS push_subscriptions_id_seq"]
+    assert ran == ["DROP TABLE IF EXISTS push_subscriptions", "DROP SEQUENCE IF EXISTS push_subscriptions_id_seq",
+                   "DROP TABLE IF EXISTS inquire_session", "DROP SEQUENCE IF EXISTS inquire_session_id_seq"]
     assert bind.ran == ran
 
 
-def test_app_start_on_an_upgraded_speakr_database_drops_the_table(tmp_path):
+def test_app_start_on_an_upgraded_speakr_database_drops_the_tables(tmp_path):
     """initialize_database runs the drop on an old Speakr schema; a restart is a no-op."""
     path = str(tmp_path / "speakr.db")
     con = sqlite3.connect(path)
@@ -148,6 +160,7 @@ def test_app_start_on_an_upgraded_speakr_database_drops_the_table(tmp_path):
     con.execute('INSERT INTO "user" (id, username, email, password) VALUES (1, \'synthetic\', \'s@example.invalid\', \'hash\')')
     con.execute("INSERT INTO push_subscriptions (user_id, endpoint, p256dh_key, auth_key) "
                 "VALUES (1, 'https://push.invalid/a', 'k', 'a')")
+    con.execute("INSERT INTO inquire_session (user_id, session_name) VALUES (1, 'Frage')")
     con.commit()
     con.close()
 
@@ -157,7 +170,7 @@ def test_app_start_on_an_upgraded_speakr_database_drops_the_table(tmp_path):
     db.init_app(app)
     with app.app_context():
         initialize_database(app)
-        assert "push_subscriptions" not in inspect(db.engine).get_table_names()
+        assert not set(migration.TABLES) & set(inspect(db.engine).get_table_names())
         initialize_database(app)
         assert migration.upgrade(db.engine) == []
 

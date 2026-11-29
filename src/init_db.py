@@ -331,8 +331,9 @@ def _run_migrations(app, engine):
 
     with _migration_section(app, failures, "drop Speakr-only tables"):
         from src.clinic import migration_drop_speakr_tables
-        if migration_drop_speakr_tables.upgrade(engine):
-            app.logger.info("Dropped Speakr-only tables: %s", ", ".join(migration_drop_speakr_tables.TABLES))
+        dropped = migration_drop_speakr_tables.upgrade(engine)
+        if dropped:
+            app.logger.info("Dropped Speakr-only tables: %s", "; ".join(dropped))
 
     with _migration_section(app, failures, "core recording and user columns"):
         # Add is_inbox column with default value of 1 (True)

@@ -9,15 +9,17 @@ Dropped:
 
 - ``push_subscriptions``: Speakr web push. The model had no route, service or
   script left; the service worker sends no push (see ``static/js/sw.test.js``).
+- ``inquire_session``: Speakr Inquire chat. Its blueprint, model and the
+  speaker-cleanup query are gone; no kept table references it.
 
 Still used, therefore kept (evidence in the SA-DB work-package report):
-``api_token`` (token sign-in, ``src/utils/token_auth.py``, ``src/api/tokens.py``),
-``webhook`` and ``webhook_delivery`` (``src/api/webhooks.py``, dispatcher thread
-in ``src/config/startup.py``), ``export_template`` (``src/api/export_templates.py``,
-foreign keys from ``tag`` and ``folder``), ``recording_external_ref``
-(``src/api/api_v1.py``, ``src/services/external_refs.py``), ``inquire_session``
-(``src/api/inquire.py``) and ``clinic_delivery`` (read-only history in
-``src/clinic/routes_history.py``).
+``api_token``, ``webhook`` and ``webhook_delivery`` (models in ``src/models/``,
+column and index migrations in ``src/init_db.py``, and tests in ``tests/`` and
+``tests/clinic/`` that assert no token is accepted and no webhook is sent;
+dropping them needs a test-migration package), ``export_template``
+(``src/api/export_templates.py``, foreign keys from ``tag`` and ``folder``),
+``recording_external_ref`` (``src/api/api_v1.py``, ``src/services/external_refs.py``)
+and ``clinic_delivery`` (read-only history in ``src/clinic/routes_history.py``).
 
 ``upgrade`` drops what is still there in one transaction and returns the
 statements that ran, so a second run is a no-op and returns ``[]``. It refuses
@@ -32,7 +34,7 @@ from __future__ import annotations
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-TABLES = ("push_subscriptions",)
+TABLES = ("push_subscriptions", "inquire_session")
 
 
 def _blocking_references(inspector, present: list[str]) -> list[str]:
