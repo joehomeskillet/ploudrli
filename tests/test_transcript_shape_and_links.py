@@ -142,7 +142,7 @@ def test_saving_names_links_them(world):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"), \
+    with patch("src.api.recordings.reindex_recording_chunks_async"), \
             patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
         resp = c.post(f"/recording/{world['new']}/update_speakers",
                       json={"speaker_map": {"SPEAKER_02": {"name": "Visitor", "isMe": False}}})
@@ -165,7 +165,7 @@ def test_a_rename_follows_the_link_even_when_the_name_drifted(world):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"):
+    with patch("src.api.recordings.reindex_recording_chunks_async"):
         assert c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"}).status_code == 200
     segs = _stored(world["new"])
     assert (segs[0]["speaker"], segs[0]["speaker_id"]) == ("Dana Lee", world["dana"])
@@ -177,7 +177,7 @@ def test_a_merge_moves_the_links(world):
     from src.services.speaker_merge import merge_speakers
     with app.app_context():
         backfill_all(db.engine)
-        with patch("src.api.recordings.reindex_recording_chunks_async"), patch("src.file_exporter.export_recording"):
+        with patch("src.api.recordings.reindex_recording_chunks_async"):
             merge_speakers(world["dana"], [world["omar"]], world["user"])
     segs = _stored(world["new"])
     assert [(s["speaker"], s.get("speaker_id")) for s in segs[:2]] == [("Dana", world["dana"]), ("Dana", world["dana"])]

@@ -5,7 +5,7 @@
 2. Renaming a person everywhere keeps the recording label maps in step, so
    the next save does not read the voice as removed.
 3. Bulk delete, API v1 batch delete and merge go through the one complete
-   delete (voice samples detached, snippets and jobs removed, webhook sent).
+   delete (voice samples detached, snippets and jobs removed).
 4. API v1 is_archived is per user and parsed strictly.
 5. The vectorised threshold calibration matches the pairwise definition.
 
@@ -175,8 +175,7 @@ def _assert_completely_deleted(rec_id, sample_id, webhook):
     assert ProcessingJob.query.filter_by(recording_id=rec_id).count() == 0
     sample = db.session.get(SpeakerVoiceSample, sample_id)
     assert sample is not None and sample.recording_id is None
-    assert any(c.kwargs.get('event_type') == 'recording.deleted' and c.kwargs['data']['recording_id'] == rec_id
-               for c in webhook.call_args_list)
+    webhook.assert_not_called()
 
 
 def test_bulk_delete_is_a_complete_delete(ctx):

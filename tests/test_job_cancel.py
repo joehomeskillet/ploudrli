@@ -40,8 +40,7 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_webhook', '_emit_failure_email', '_emit_completion_webhook',
-           '_emit_completion_email', '_emit_started_webhook')
+NOTICES = ('_emit_failure_email', '_emit_completion_email')
 
 
 @pytest.fixture(autouse=True)
@@ -84,11 +83,9 @@ def notices():
 
 
 def _assert_no_notice(notices):
-    for name in ('_emit_failure_webhook', '_emit_failure_email', '_emit_completion_webhook',
-                 '_emit_completion_email'):
+    for name in NOTICES:
         assert not notices[name].called, name
-    sent = [call.kwargs.get('event_type') for call in notices['raw'].call_args_list]
-    assert not [e for e in sent if e and ('failed' in e or 'completed' in e or 'cancel' in e)], sent
+    notices['raw'].assert_not_called()
 
 
 def _user(admin=False):
@@ -483,7 +480,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
-         patch.object(proc, 'ENABLE_AUTO_EXPORT', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \
@@ -711,7 +707,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    assert not notices['_emit_failure_webhook'].called
+    notices['raw'].assert_not_called()
 
 
 def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
@@ -743,7 +739,7 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    assert notices['_emit_failure_webhook'].called  # a failure still reports as before
+    notices['raw'].assert_not_called()
 
 
 def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):

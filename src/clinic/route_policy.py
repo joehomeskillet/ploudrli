@@ -86,7 +86,7 @@ _AUTH = _split("""
     api_v1.list_recording_changes api_v1.list_recordings api_v1.list_tags
     api_v1.search_recordings_v1 api_v1.update_auto_summarization api_v1.update_folder
     api_v1.update_tag api_v1.upload_recording
-    export_templates.apply_filename_template export_templates.create_default_export_templates
+    export_templates.create_default_export_templates
     export_templates.create_export_template export_templates.delete_export_template
     export_templates.get_export_templates export_templates.update_export_template
     folders.create_folder folders.delete_folder folders.get_folders folders.update_folder
@@ -108,7 +108,7 @@ _AUTH = _split("""
     recordings.cancel_upload_route recordings.clear_completed_jobs recordings.clear_failed_jobs
     recordings.discard_upload_join recordings.get_archived_recordings
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
-    recordings.get_recordings_paginated recordings.share_target
+    recordings.get_recordings_paginated
     recordings.upload_file
     system.check_deletion_permission system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences
@@ -120,7 +120,7 @@ _AUTH = _split("""
 
 _ADMIN = _split("""
     admin.admin admin.admin_add_user admin.admin_audit_log admin.admin_audit_log_export
-    admin.admin_get_auto_process_status admin.admin_get_daily_token_stats
+    admin.admin_get_daily_token_stats
     admin.admin_get_daily_transcription_stats admin.admin_get_llm_temperatures
     admin.admin_get_monthly_token_stats admin.admin_get_monthly_transcription_stats
     admin.admin_get_settings admin.admin_get_stats admin.admin_get_stats_overview
@@ -170,14 +170,11 @@ _DISABLED = {
         api_v1.api_regenerate_title api_v1.start_summarization""",
     'stock_unversioned_export': """
         recordings.download_notes_word recordings.download_summary_word
-        recordings.download_transcript_with_template recordings.export_existing_recordings""",
+        recordings.download_transcript_with_template""",
     'clinical_user_hard_delete': """
         recordings.delete_recording recordings.delete_recording_audio
         recordings.bulk_delete_recordings api_v1.delete_recording
         api_v1.delete_recording_audio api_v1.batch_delete_recordings admin.admin_delete_user""",
-    'auto_process': """
-        admin.admin_start_auto_process admin.admin_stop_auto_process
-        admin.admin_trigger_auto_process admin.admin_update_auto_process_config""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
     'generic_admin_content_access': """
@@ -235,8 +232,6 @@ _BODY_ROUTES = {
 _EXTRAS: dict[str, dict] = {
     # merge can hard-delete its sources (delete_originals) or their audio.
     'recordings.merge_recordings_endpoint': {'delete_flags': ('delete_originals', 'remove_original_audio')},
-    # exports every recording of the caller: each one needs the export grant.
-    'recordings.export_existing_recordings': {'batch_all': True},
     # scope=all gives an admin the global counts.
     'api_v1.get_stats': {'forbid_args': (('scope', 'all'),)},
 }

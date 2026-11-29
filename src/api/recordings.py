@@ -11,10 +11,9 @@ from datetime import date, datetime, timedelta
 from src.services.llm_settings import get_temperature
 from src.services.job_queue import job_queue
 from src.services import audit
-from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file, Response, current_app, make_response
+from flask import Blueprint, render_template, request, redirect, jsonify, send_file, Response, current_app, make_response
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
-from werkzeug.exceptions import RequestEntityTooLarge
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from urllib.parse import quote
@@ -47,7 +46,6 @@ from src.services.document import (
 )
 from src.services.llm import client, chat_client, call_chat_completion, process_streaming_with_thinking, TokenBudgetExceeded
 from src.services.embeddings import process_recording_chunks
-from src.file_exporter import export_recording
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -368,62 +366,6 @@ def download_notes_word(recording_id):
         return jsonify(api_error('word_document_failed')), 500
 
 
-
-@recordings_bp.route('/api/recordings/export-existing', methods=['POST'])
-@login_required
-def export_existing_recordings():
-    """Export the current user's already-processed recordings to disk.
-
-    Auto-export only fires when a recording finishes processing, so anything
-    transcribed before the feature was enabled never got written. This endpoint
-    lets a user backfill those files to the configured AUTO_EXPORT_DIR on demand.
-    It reuses the same writer as auto-export (`export_recording`), so the output
-    format, per-user directory, and template resolution are all identical.
-    """
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
-
-    if not ENABLE_AUTO_EXPORT:
-        return jsonify(api_error('auto_export_disabled')), 400
-
-    try:
-        # Candidate recordings: owned by the user and holding exportable content.
-        recordings = Recording.query.filter(
-            Recording.user_id == current_user.id,
-            Recording.status == 'COMPLETED'
-        ).filter(
-            (Recording.transcription.isnot(None)) | (Recording.summary.isnot(None))
-        ).all()
-
-        recording_ids = [r.id for r in recordings]
-        total = len(recording_ids)
-
-        exported = 0
-        failed = 0
-        # export_recording opens its own app context and re-fetches by id, so it
-        # is safe to call per-recording from within this request.
-        for rid in recording_ids:
-            try:
-                if export_recording(rid):
-                    exported += 1
-                else:
-                    failed += 1
-            except Exception as e:
-                current_app.logger.error(f"Bulk export failed for recording {rid}: {e}")
-                failed += 1
-
-        # The number of recordings written to the export folder, nothing else.
-        audit.record('recording.exported', details={'count': exported})
-        return jsonify({
-            'exported': exported,
-            'failed': failed,
-            'total': total,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error during bulk export: {e}")
-        return jsonify(api_error('recordings_export_failed')), 500
-
-
 @recordings_bp.route('/api/recordings/merge', methods=['POST'])
 @login_required
 def merge_recordings_endpoint():
@@ -699,10 +641,6 @@ def update_transcript(recording_id):
                 params={'user_id': current_user.id}
             )
             summary_queued = True
-            # Export will happen after summary regenerates
-        else:
-            # Re-export the recording if auto-export is enabled
-            export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -955,12 +893,6 @@ def regenerate_title(recording_id):
         recording.title_source = 'auto'
         audit.record_in_tx('recording.reprocessed', recording=recording, details={'kind': 'title'})
         db.session.commit()
-        # Keep the exported file in step with the new title, as /save does.
-        try:
-            export_recording(recording.id)
-        except Exception as export_error:
-            current_app.logger.warning(f"Export after title regeneration failed for {recording.id}: {export_error}")
-
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
         return jsonify({
@@ -1632,10 +1564,6 @@ def save_metadata():
                      + (['notes'] if 'notes' in data else []))
         db.session.commit()
 
-        # Re-export the recording if auto-export is enabled and editable fields were changed
-        if requires_edit:
-            export_recording(recording_id)
-
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
@@ -1681,9 +1609,6 @@ def update_transcription(recording_id):
                                  'translation' if new_translation is not None else None])
         db.session.commit()
         current_app.logger.info(f"Transcription for recording {recording_id} was updated.")
-
-        # Re-export the recording if auto-export is enabled
-        export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -1906,99 +1831,6 @@ def delete_recording_audio(recording_id):
         return jsonify(api_error('unexpected_error')), 500
 
 
-# Shares per signed-in user (#435): a forced share from another page cannot
-# fill an account or queue paid transcriptions without bound.
-try:
-    from limits import parse as _parse_limit
-    SHARE_TARGET_LIMIT = _parse_limit(os.environ.get('SHARE_TARGET_RATE_LIMIT', '20 per hour'))
-except Exception:
-    SHARE_TARGET_LIMIT = None
-
-
-def _share_target_allowed(user_id):
-    if SHARE_TARGET_LIMIT is None or limiter is None or not getattr(limiter, 'enabled', True):
-        return True
-    return limiter.limiter.hit(SHARE_TARGET_LIMIT, 'share_target', str(user_id))
-
-
-@recordings_bp.route('/share-target', methods=['POST', 'GET'])
-@login_required
-def share_target():
-    """PWA Web Share Target receiver (issue #285).
-
-    Android Chrome / iOS Safari 16.4+ POST a multipart/form-data body to
-    this endpoint when the user picks Speakr from the native share sheet.
-    The file arrives under the field name declared in the manifest
-    (``shared_audio``). Any text/title/url params the share sheet sent
-    become the recording's notes.
-
-    CSRF is exempted at app startup (the share sheet has no way to
-    round-trip a CSRF token). Authentication still happens via the
-    session cookie carried by the browser; unauthenticated visitors hit
-    @login_required and are bounced to the login page. A POST that a
-    browser marks as sent from another site (``Sec-Fetch-Site``) is
-    refused (#435): a share from the operating system's share sheet is
-    marked ``none``, and a page elsewhere could otherwise submit a forged
-    share with the signed-in user's cookies.
-
-    Implementation: save the file to ``UPLOAD_FOLDER``, create a Recording
-    row applying the same user / folder / tag defaults as ``upload_file``
-    where they are unambiguous (no tags / folder context in a share),
-    then enqueue a transcription job through the existing job queue.
-    Redirect the browser to the SPA so the user lands on the recordings
-    list with the new row visible.
-    """
-    if request.method == 'GET':
-        # Some platforms pre-flight with GET. Just land the user on the SPA.
-        return redirect(url_for('recordings.index'))
-
-    # Browsers without Fetch Metadata send no header and are let through.
-    if request.headers.get('Sec-Fetch-Site', '').lower() in ('cross-site', 'same-site'):
-        current_app.logger.warning(
-            f"share-target POST from another site refused for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=cross_site')
-
-    if not _share_target_allowed(current_user.id):
-        current_app.logger.warning(f"share-target rate limit reached for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=rate_limited')
-
-    shared = request.files.get('shared_audio') or request.files.get('file')
-    if not shared or not getattr(shared, 'filename', ''):
-        return redirect(url_for('recordings.index') + '?share_target_error=missing_file')
-
-    # The file goes through the same ingestion as every upload (#412 audit
-    # P13): storage backend (local or S3), file hash and duplicate check,
-    # meeting date, MIME type, title placeholder, recording.created and the
-    # transcription job. A share sheet carries no tag or folder; its title,
-    # text and url become the title and notes.
-    from werkzeug.datastructures import MultiDict
-    form = MultiDict()
-    share_title = (request.form.get('title') or '').strip()
-    if share_title:
-        form['title'] = share_title
-    notes_parts = [(request.form.get(k) or '').strip() for k in ('title', 'text', 'url')]
-    notes_parts = [v for v in notes_parts if v]
-    if notes_parts:
-        form['notes'] = '\n\n'.join(notes_parts)
-
-    try:
-        result = ingest_uploaded_recording(owner=current_user, uploaded_file=shared, form=form,
-                                           processing_source='share_target')
-    except RequestEntityTooLarge:
-        return redirect(url_for('recordings.index') + '?share_target_error=too_large')
-    resp, status = result if isinstance(result, tuple) else (result, result.status_code)
-    data = resp.get_json(silent=True) or {}
-    if status >= 400 or not data.get('id'):
-        current_app.logger.warning(f"share-target ingest failed ({status}): {data.get('error')}")
-        if data.get('code') in ('audio_decode_failed', 'empty_file'):
-            error = 'unreadable'
-        else:
-            error = {413: 'too_large', 507: 'storage_quota'}.get(status, 'save_failed')
-        return redirect(url_for('recordings.index') + f'?share_target_error={error}')
-
-    return redirect(url_for('recordings.index') + f"?share_target=ok&recording_id={data['id']}")
-
-
 @recordings_bp.route('/upload', methods=['POST'])
 @login_required
 def upload_file():
@@ -2078,8 +1910,6 @@ def _ingest_join_part(owner, join, filepath, storage, now, *, original_filename,
         owner, parts, title=title, notes=notes, folder=folder, tags=tags,
         prompt_variables=prompt_variables, transcribe_params=transcribe_params)
     current_app.logger.info(f"Joined {count} uploaded files into recording {recording.id}")
-    from src.services.webhook_dispatch import emit_recording_created
-    emit_recording_created(recording)
     response_data = recording.to_dict(viewer_user=owner)
     response_data['joined_parts'] = count
     if duplicate_warning:
