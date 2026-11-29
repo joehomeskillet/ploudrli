@@ -16,7 +16,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import config, release, revisions, richtext
+from src.clinic import bundle_store, config, release, revisions
 from src.clinic.clipboard_ledger import AuditClipboardLedger
 from src.clinic.kis import LOOKUP_ABSENT, LOOKUP_CONFIRMED, LOOKUP_UNKNOWN
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
@@ -87,7 +87,7 @@ def prepare_clipboard(
         raise OutputAttemptError('unrecognised clipboard format')
     if release_id is not None and text_format != FORMAT_PLAIN:
         raise OutputAttemptError('released clipboard requires plain text')
-    version, doc = (0, None) if release_id else richtext.load_latest_document(revision.id)
+    version, doc, _ = (0, None, None) if release_id else bundle_store.load_text(revision.id)
     attempt = _frozen(dictation, source, actor, request_id, text_format, version, release_id)
     known = ledger.get(attempt.idempotency_key)
     if known is not None and known.payload_hash != attempt.payload_hash:

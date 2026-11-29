@@ -123,6 +123,31 @@ def test_clipboard_copies_both_formats_and_records_them_across_workers(output_ca
         (revision_id, FORMAT_FORMATTED), (revision_id, FORMAT_PLAIN)]
 
 
+def test_imported_bundle_keeps_formatting_and_exact_audio(output_case, client_for, world):
+    dictation_id, _, snapshot, original_wav = output_case
+    client, csrf = client_for(world['user_a'])
+    base = f'/api/clinic/v1/bundles/{dictation_id}'
+    wav = original_wav[:-2] + b'\x00\x00'
+    bundle = richtext_formats.export_document(snapshot, expected_version=1, allowed=True, audio=wav)
+    imported = client.post(base + '/import', data=bundle.bundle, headers=csrf | {
+        'Idempotency-Key': str(uuid4()), 'If-Match': '"1"',
+    })
+    assert imported.status_code == 200 and imported.json['revision'] == 2
+
+    exported = client.get(base + '/export', query_string={'version': 2})
+    assert exported.status_code == 200 and exported.headers['X-Audio-Synced'] == 'true'
+    assert read_bundle(exported.data).files['audio/a.wav'] == wav
+    assert richtext_formats.reload_bundle(exported.data, expected_version=1, allowed=True) == snapshot
+
+    head = revisions.current_revision(db.session.get(ClinicDictation, dictation_id))
+    clipboard = client.get(
+        f'/api/clinic/v1/dictations/{dictation_id}/clipboard/{head.id}?format=formatted',
+        headers={'Idempotency-Key': str(uuid4())},
+    )
+    assert clipboard.status_code == 200
+    assert '<strong>Befund &amp; Verlauf</strong>' in clipboard.json['text/html']
+
+
 def test_clipboard_key_binds_format_and_snapshot(output_case, client_for, world):
     dictation_id, revision_id, snapshot, _ = output_case
     url = f'/api/clinic/v1/dictations/{dictation_id}/clipboard/{revision_id}'
