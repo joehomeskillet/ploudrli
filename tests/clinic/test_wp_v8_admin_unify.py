@@ -117,7 +117,8 @@ def test_membership_removal_runs_through_the_authors_page(live_server, browser):
     page, js_errors = _open_admin(browser, base, "#/diktierende")
     view = page.locator("[data-testid=clinic-v8-view-authors]")
     view.locator("details summary", has_text="Weitere Einstellungen").click()
-    remove = view.get_by_role("button", name="Entfernen")
+    pool = view.locator('section[aria-labelledby="pools-author"] article', has_text="Pool 226")
+    remove = pool.get_by_role("button", name="Entfernen", exact=True)
     remove.first.wait_for(state="visible", timeout=20000)
     assert remove.count() == 2
     remove.first.click()
