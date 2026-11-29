@@ -49,6 +49,7 @@ from src.clinic import pools, recipient_defaults, recognition_state, revisions, 
 from src.clinic import web_ingest, workflow_metadata
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, AcceptancePolicyVersion, PolicyError
 from src.clinic.config import clinic_mode_enabled
+from src.clinic.dictation_roles import display_name
 from src.clinic.routes_categories import CategoryError, check_submission, selection_notes
 from src.clinic.metadata_changes import ChangeError
 from src.clinic.notify_enqueue import record_notice
@@ -60,7 +61,7 @@ from src.clinic.pool_policy import author_pool_ids
 from src.clinic.release import _heads as release_heads, current_audio_id
 from src.clinic.richtext import ClinicRichTextSnapshot
 from src.database import db
-from src.models import Recording, User
+from src.models import Group, Recording, User
 from src.services import audit
 
 PATH = '/api/clinic/v1/dictations/<uuid:dictation_id>'
@@ -514,6 +515,59 @@ def create_blueprint(
 
         return command(dictation_id, 'release', workflow_finalize.PERMISSION, body, apply, created=201)
 
+    @bp.get(f'{PATH}/send-preview')
+    def send_preview(dictation_id: UUID):
+        actor = current_user.id
+        row = db.session.get(ClinicDictation, str(dictation_id))
+        if (row is None or row.author_user_id != actor or authorize(actor, 'clinic.dictate', row) is not True
+                or row.pool_id not in author_pool_ids(actor)):
+            abort(403)
+        item = db.session.get(workflow.ClinicWorkflowDictation, row.id)
+        if item is None or item.status != workflow.DRAFT:
+            return _problem(409, 'NOT_DRAFT')
+        if item.pool_id != row.pool_id:
+            abort(403)
+        if db.session.query(ClinicAudioRevision.id).filter_by(dictation_id=row.id).first() is None:
+            return _problem(409, 'AUDIO_REQUIRED')
+
+        default = recipient_defaults.get_default(actor)
+        version = 0 if default is None else default.version
+        choice = recipient_defaults.effective_choice(default, recipient_defaults.get_choice_grant(actor))
+        default_target = None
+        try:
+            resolved = recipient_defaults.submit(actor, row.pool_id, actor_id=actor, expected_version=version)
+            if resolved.mode == 'self_correction' or pools.routable_staff_pool_ids(row.pool_id):
+                default_target = workflow.routing_target_label(resolved)
+        except recipient_defaults.VersionConflict:
+            return _problem(409, 'STALE_VERSION')
+        except recipient_defaults.RecipientDefaultError as error:
+            if error.code not in ('recipient_not_eligible', 'person_not_allowed', 'choice_disabled'):
+                raise
+
+        options = []
+        if choice != recipient_defaults.CHOICE_DEFAULT_ONLY:
+            available = recipient_defaults.selectable_overrides(actor, row.pool_id)
+            people = User.query.filter(User.id.in_([int(uid) for uid in available['persons']])).all()
+            teams = (db.session.query(pools.ClinicStaffPool.id, Group.name)
+                     .join(pools.ClinicStaffPool.group)
+                     .filter(pools.ClinicStaffPool.id.in_(available['staff_pools'])).all())
+            options.extend({'mode': 'person', 'target_ids': [str(person.id)], 'label': display_name(person)}
+                           for person in people)
+            options.extend({'mode': 'staff_pool', 'target_ids': [team_id], 'label': name}
+                           for team_id, name in teams)
+            if choice == recipient_defaults.CHOICE_OPEN:
+                if teams:
+                    everyone = workflow.RoutingTarget('all_eligible', (), tuple(p.id for p in people), version)
+                    options.append({'mode': everyone.mode, 'target_ids': [], 'label': workflow.routing_target_label(everyone)})
+                own = workflow.RoutingTarget('self_correction', (), (actor,), version)
+                options.append({'mode': own.mode, 'target_ids': [], 'label': workflow.routing_target_label(own)})
+            options = sorted((option for option in options if option['label']), key=lambda option: option['label'].casefold())
+            if default_target is not None:
+                options = [option for option in options
+                           if (option['mode'], tuple(option['target_ids'])) != (resolved.mode, resolved.target_ids)]
+        return jsonify(dictation_id=row.id, etag=_etag(row), default_version=version,
+                       default_label=default_target, options=options)
+
     def take_destination(target, staff_pools):
         if target.mode == 'self_correction':
             return {'direct_destination': 'Eigene Korrektur'}
@@ -611,14 +665,14 @@ def create_blueprint(
                 raise workflow.WorkflowError('audio_required')
             if item.pool_id != row.pool_id or row.pool_id not in author_pool_ids(current_user.id):
                 raise workflow.WorkflowError('forbidden')
-            staff_pools = pools.routable_staff_pools(row.pool_id, now)
-            if not staff_pools:
-                raise workflow.WorkflowError('no_staff_pool')
-            check_submission(current_user.id, selections)
-            destination = workflow.store_routing_target(
+            target = workflow.store_routing_target(
                 db.session(), row.id, actor_id=current_user.id,
                 override=override, expected_version=default_version,
             )
+            staff_pools = pools.routable_staff_pools(row.pool_id, now)
+            if target.mode != 'self_correction' and not staff_pools:
+                raise workflow.WorkflowError('no_staff_pool')
+            check_submission(current_user.id, selections)
             note = selection_notes(current_user.id, selections)
             fields = ['workflow_status', 'workflow_send']
             if note:
@@ -637,10 +691,13 @@ def create_blueprint(
                                   actor_user_id=current_user.id, force=True,
                                   details={'fields': fields}) is None:
                 raise workflow.WorkflowError('audit_unavailable')
-            names = (take_destination(destination, staff_pools) if 'take_id' in body
+            names = (take_destination(target, staff_pools) if 'take_id' in body
                      else {'staff_service_names': pools.staff_service_names(staff_pools)})
-            return {'dictation_id': row.id, 'status': settled.status,
-                    'version': row.version_counter, 'etag': _etag(row), **names}
+            result = {'dictation_id': row.id, 'status': settled.status,
+                      'version': row.version_counter, 'etag': _etag(row), **names}
+            if default_version is not None:
+                result['routing_target'] = workflow.routing_public(item, named=True)
+            return result
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)
 

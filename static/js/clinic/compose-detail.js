@@ -477,11 +477,6 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
-        const assignmentVersion = V.ref(0);
-        function metadataDone() {
-            assignmentVersion.value += 1;
-            return c.load();
-        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;

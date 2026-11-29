@@ -164,6 +164,17 @@
                 </details>
             </header>
         </div>
+        <dialog id="clinic-user-switch" class="v8-page pool-dialog" aria-labelledby="clinic-user-switch-title" aria-describedby="clinic-user-switch-message" style="background:var(--surface)">
+            <h2 id="clinic-user-switch-title" class="mb-2 font-semibold text-lg">Benutzer wechseln</h2>
+            <p id="clinic-user-switch-message" data-switch-message></p>
+            <p role="alert" class="mt-2" hidden></p>
+            <form method="dialog" class="mt-4 flex flex-wrap gap-2">
+                <button type="submit" value="cancel" class="focus-visible:!outline-ui-text" autofocus style="min-height:48px">Abbrechen</button>
+                <button type="submit" value="save" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Speichern und abmelden</button>
+                <button type="submit" value="discard" class="focus-visible:!outline-ui-text" style="min-height:48px" hidden>Verwerfen und abmelden</button>
+                <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
+            </form>
+        </dialog>
         {% else %}
         {% include 'components/header.html' %}
         {% endif %}
@@ -272,17 +283,36 @@
                     </nav>
                 </div>
                 {%- endmacro %}
+                <div v-if="currentView === 'clinic-editor-route-error'" data-clinic-shell-view
+                     data-testid="clinic-editor-route-error" class="flex-1 overflow-y-auto content">
+                    <section class="v8-page" aria-labelledby="clinic-editor-route-title">
+                        <h1 id="clinic-editor-route-title">Diktat konnte nicht geöffnet werden</h1>
+                        <p role="alert" class="mt-2">Der Link ist unvollständig oder ungültig.</p>
+                        <button type="button" class="button primary !min-h-12 mt-4" @click="goClinicView(clinicOrigin)">Zur Übersicht</button>
+                    </section>
+                </div>
+                <dialog ref="clinicDepartureDialog" class="v8-page pool-dialog" aria-labelledby="clinic-departure-title"
+                        aria-describedby="clinic-departure-message" style="background:var(--surface)">
+                    <h2 id="clinic-departure-title" class="mb-2 font-semibold text-lg">Schreibplatz verlassen?</h2>
+                    <p id="clinic-departure-message">Sie haben ungespeicherte Änderungen. Wenn Sie sie verwerfen, bleibt der zuletzt gespeicherte Text erhalten.</p>
+                    <form method="dialog" class="mt-4 flex flex-wrap gap-2">
+                        <button type="submit" value="cancel" class="button focus-visible:!outline-ui-text" autofocus style="min-height:48px">Weiter bearbeiten</button>
+                        <button type="submit" value="save" class="button primary focus-visible:!outline-ui-text" style="min-height:48px">Speichern und verlassen</button>
+                        <button type="submit" value="discard" class="button focus-visible:!outline-ui-text" style="min-height:48px">Änderungen verwerfen</button>
+                    </form>
+                </dialog>
                 <div v-if="clinicWorklistEnabled && clinicCorrectionId" v-show="clinicCorrectionVisible" :inert="!clinicCorrectionVisible"
-                     data-testid="clinic-correction-mount" data-clinic-shell-view ref="clinicCorrectionMount"
+                     data-testid="clinic-correction-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode" :active="clinicCorrectionVisible"
                                             :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
+                                            :register-departure="registerClinicDeparture"
                                             @close="closeClinicCorrection">
-                        <template #back-action="{ close }">
-                            {{ dictation_chrome('clinic-correction-back', 'close') }}
+                        <template #back-action>
+                            {{ dictation_chrome('clinic-correction-back', 'requestClinicCorrectionClose') }}
                         </template>
                     </clinic-correction-view>
                     <!-- end V8 dictation views (v8-70) -->
