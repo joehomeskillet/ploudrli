@@ -24,7 +24,10 @@
 import { surfaceFor } from './tokens.js';
 import { createPoolsStore } from './pools-ui.js';
 
-export const ACTIONS = Object.freeze(['view', 'play', 'edit', 'export', 'audio_export', 'release', 'archive']);
+export const ACTIONS = Object.freeze([
+    'view', 'play', 'edit', 'export', 'audio_export', 'release', 'archive',
+    'delete', 'rename', 'priority', 'reassign', 'reopen',
+]);
 export const SCOPES = Object.freeze(['own', 'pool', 'all']);
 export const EFFECTS = Object.freeze(['allow', 'deny']);
 const RECIPIENT_CHOICES = Object.freeze(['default_only', 'staff_pools_only', 'open']);
@@ -411,7 +414,7 @@ export const GRANTS_TEMPLATE = `
       </div>
       <fieldset>
         <legend>{{ label('clinic.grants.actions') }}</legend>
-        <label v-for="a in actions" :key="a" class="cadm-check">
+        <label v-for="a in actions" :key="a" class="cadm-check min-h-12">
           <input type="checkbox" :value="a" v-model="draft.actions"> {{ label('clinic.grants.action.' + a) }}
         </label>
       </fieldset>
