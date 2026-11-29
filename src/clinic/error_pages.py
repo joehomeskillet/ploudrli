@@ -5,11 +5,10 @@ import re
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from uuid import uuid4
 
-from flask import current_app, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import current_app, g, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException, InternalServerError
 from werkzeug.routing import RequestRedirect
 
-from src.services.session_policy import CLINIC_SESSION_EXPIRED_MESSAGE
 from src.utils.localization import api_error
 from src.utils.security import is_safe_url
 
@@ -216,10 +215,6 @@ def _unexpected_error(error):
 def _unauthorized():
     if wants_json():
         return jsonify(api_error('authentication_required')), 401, {'WWW-Authenticate': 'Bearer'}
-    if g.get('clinic_session_expired'):
-        login = current_app.login_manager
-        flash(CLINIC_SESSION_EXPIRED_MESSAGE, category=login.login_message_category)
-        return redirect(url_for(login.login_view))
     return '', 401
 
 
