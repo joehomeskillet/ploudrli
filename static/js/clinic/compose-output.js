@@ -204,8 +204,8 @@ export function targetView(target, releasedRevisionId) {
 /**
  * Framework-neutral controller. Options: client, dictationId, vue, includeAllFileFormats,
  * includeTemplates, fileOptions, includePreferences,
- * requireRelease (binds requests to a release ID), isCurrent (view is still mounted),
- * newKey / clipboard / ClipboardItem (test seams).
+ * requireRelease (binds requests to a release ID), liveClipboard (opts into live copy),
+ * isCurrent (view is still mounted), newKey / clipboard / ClipboardItem (test seams).
  */
 export function createOutputViewController(options) {
     const opts = options || {};
@@ -650,6 +650,7 @@ export function createOutputViewController(options) {
                 client, dictationId, revisionId: target.revisionId, ref,
                 binding: opts.requireRelease ? undefined : target.binding,
                 releaseId: opts.requireRelease ? releaseId : undefined,
+                live: opts.liveClipboard === true,
                 authorized: () => isReady(version) && clipboardTarget.value === target,
                 clipboard: opts.clipboard, ClipboardItem: opts.ClipboardItem,
             });
