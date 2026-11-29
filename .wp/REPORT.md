@@ -78,3 +78,75 @@ rtk venv/bin/python -m pytest tests/ -q -p no:cacheprovider -n 8 --dist loadfile
 `tests/clinic/ui` has no Python tests, so only `tests/clinic/browser` ran. The full suite was not run; the orchestrator gates.
 
 WP-REPORT: DONE — wave-sa merge resolved (P-110/P-125 unified), step-2 failures fixed, vitest 2044/2044, browser 541 passed, collection OK, verifier passed
+
+## WAVE2-REPAIR-2 — second gate round (on bb93390d3)
+
+Commits: `5ccd6e0e5` (tests and the migration), `94a6d6787` (departure guard, live close link, warm asset harness).
+
+### Causes and fixes
+
+| Failing tests | Cause | Fix |
+|---|---|---|
+| `test_upgrade_path::test_recording_schema_reaches_current_model[*]`, `test_upgrade_mailr_api::test_recording_updated_at_and_tombstones[*]` | SA-56 removed the `recording.export_filename` migration together with the inquire columns. The column is still in the model (auto-export filenames, #348). Upgraded databases missed it, and the `0003_link_transcript_speakers` backfill failed on the missing column. | Code: the `add_column_if_not_exists(engine, 'recording', 'export_filename', 'VARCHAR(500)')` migration is restored in `src/init_db.py`. |
+| `test_ingestion_characterization_upload` (48), `test_ingestion_characterization_entrypoints` (10) | SA-27 made German the default text. Clinic behaviour is now unconditional, so upload responses always carry `can_download_audio` (P-089 audio-export right; `false` for the synthetic uploader). | `tests/fixtures/ingestion_characterization.json` re-recorded with `INGEST_CHAR_RECORD=1` (serial). The diff has only `error` texts (English to German) and added `"can_download_audio": false` lines (+84 −36). No status code, size, job, webhook, storage or flow field changed. |
+| `test_cov_recordings_write` (7), `test_upload_junk_video` (16), `test_translation_progress` (3), `test_auto_process_tags` (2), `test_api_v1_speakers::test_assign_invalid_value_type`, `test_reprocessing_service::test_v1_batch_uses_the_same_checks`, `test_sliced_file_upload::test_a_finalize_abandoned_by_a_dead_worker_can_be_taken_over` | SA-27: the tests set no language and asserted the English default text. | The assertions now name the German text from `static/locales/de.json` (same status codes and error codes). `AUDIO_DECODE_FAILED_MESSAGE` is the English constant that is translated at the HTTP boundary; the two tests compare with the German text instead. |
+| `test_account_language_dropdowns::test_transcription_select_without_a_stored_value_selects_auto_detect` | SA-27: new accounts get `transcription_language='de'`. | The test creates the account with `transcription_language=None`, which is the case it is about. |
+| `test_csrf_error_response::test_same_origin_does_not_replace_a_logout_csrf_token[*]` | SA-17 had inverted this upstream test. The clinic test `tests/clinic/test_wp_identity_login_wire.py::test_same_origin_logout_clears_the_session_when_its_csrf_token_has_expired` (SA-16), `test_service_worker::test_sign_out_with_an_expired_token_from_the_apps_own_page_leaves_the_mark_too` and the code (bb93390d3) require that a same-origin sign-out with an expired token signs out. | The two upstream tests from before SA-17 are restored (`test_sign_out_with_an_expired_token_from_speakr_signs_out`, `test_sign_out_with_only_a_same_site_referer_signs_out`). Cross-site sign-out stays refused (`test_sign_out_from_another_site_is_still_refused`). |
+| `tests/clinic/test_wp_mount_worklist.py::test_ly15_worklist_editor_return_restores_context` (failed in earlier batch gates too) | Code race in the departure guard (`static/js/app.modular.js`). The `close` event of a `<dialog>` is a separate task. A browser back that came after «Weiter bearbeiten» but before that event was handled as a step during the open dialog: the guard restored the editor and, after the cancel, dropped the step. The user's back press did nothing and no dialog appeared. | Code: `restoreClinicView` records such a step as `attempt.followUp` when the departure dialog is already closed but its choice is still pending. `resolveClinicNavigation` then opens a new departure check for it after a cancel. Steps taken while the dialog is open behave as before. |
+| `tests/clinic/test_audit_live_transfer_close_browser.py::test_live_copy_clear_and_close_preserve_saved_originals` | Code: `static/js/clinic/live-drafts-ui.js` kept `linkedId` from `?dictation=`. After «Diktat schliessen» `load()` reopened the linked dictation at once, so the picker never appeared. | Code: `closeAfterCopy` clears `linkedId` before the draft list reloads. |
+| `tests/clinic/test_warm_clinic_asset_update.py` (2) | SA-21 rewrote the shared harness `test_wp_mount_admin.SERVER`. The anchor `port = int(sys.argv[1])` no longer exists, so the static folder was never replaced and the «old» build was never served. | Test harness: the hook now goes before `server = make_server(` and asserts that the anchor exists once. |
+| `tests/clinic/test_wp_v8_notify_enqueue.py::test_mounted_transitions_enqueue_after_commit` (409 `STALE_VERSION`) | P-125 turned `delete` on `/archive` into a non-destructive deletion request fenced by the dictation version (`row.version_counter`), as the workflow UI sends it (`workflow-actions-ui.js` sends the workflow ETag) and as `tests/clinic/test_wfb_delete_request.py` checks. The test sent the archive-book version `:1`. | The test sends the archive-book version for `archive` and the dictation version `:0` for `delete`. The code is consistent with the UI; changing it would break the UI. All notify assertions (7 jobs, events, order) are kept. |
+| `tests/clinic/test_wp_v8_verwaltung_shell.py` (2) | SA-21 seeded two staff pools and a disabled account (`w226disabled`) in the shared harness. The test still assumed an empty pool list and no disabled account. | The test expects the 2 seeded pools, creates the third and opens it, and expects exactly the one disabled account under the «Deaktiviert» filter. All UI assertions are kept. |
+| `tests/clinic/test_wp_live_holder_guard.py::test_batch_refusal_leaves_even_the_uncontested_first_target_unchanged` | SA-56 retired the semantic-index route `/api/recording/<id>/process_chunks`. | The step against that route is removed; the bulk-toggle refusal and the unchanged first target are still asserted. |
+| `tests/clinic/test_wp_v8_queue_hygiene.py::test_real_app_claims_training_intents_and_reports_refusal`, `tests/clinic/test_par_caution_list_admin.py::test_invalid_payloads_csrf_and_clinic_mode`, `tests/clinic/test_par_text_blocks.py::test_session_csrf_and_resource_limits`, `tests/clinic/test_wp_v8_proto_foundation.py::test_admin_omits_clinic_assets_when_the_legacy_flag_is_unset` | Q-STANDALONE: `CLINIC_MODE` no longer exists. These steps asserted the flag-off behaviour (no claim, 404, no clinic assets). | The flag-off steps assert the standalone behaviour: the claim runs unconditionally, the caution list answers 200, text blocks answer 401 for the disabled account, the admin page links `clinic-v8.css` and sets `v8-ui` (renamed to `test_admin_links_clinic_assets_without_requiring_the_legacy_flag`). |
+| `test_startup_single_instance::test_run_startup_tasks_starts_no_background_work_outside_the_election` | SA-26 (82efb8809) starts the queue-owner re-election watch `JobQueueOwnerWatch` in every process that lost the election, without the legacy flag. It is the one intended per-worker thread. | The test allows exactly `['JobQueueOwnerWatch']`. New test `test_the_queue_owner_watch_only_reruns_the_election` checks that `reelect_once` only goes through `start_single_instance` with `JOB_QUEUE_OWNER_LOCK`. |
+| `test_recording_deletion::test_retention_archives_and_preserves_recordings_with_snippets` | SA-26 made clinic retention unconditional: it counts from the clinical release and fails closed without one (`src/clinic/retention_eligibility.py`). The test used a plain recording without clinical state. | Rewritten as `test_retention_preserves_recordings_with_snippets_without_clinical_release`: no archive, no deleted media, snippets, jobs and audio kept, no archive event. Archival of released dictations stays covered in `tests/clinic/test_wfb_finished_retention.py` and `tests/clinic/test_archive.py`. |
+| `test_audit_log_routes::test_the_tab_is_in_the_admin_page_for_site_admins_only` | SA-21 replaced the Speakr admin tabs with the standalone clinic administration. `/admin` is for site admins only, and group leads use `/group-management`. The tab button (`activeTab = 'audit'`), the team-admin `v-if` and the «view activity» link no longer exist. | Rewritten to the clinic page: the site admin page has the audit panel (`data-audit-log`, `activeTab !== 'audit'`). An ordinary account is refused and gets no audit panel. |
+| vitest `static/js/modules/composables/chat-download.test.js`, `chat-threads.test.js`, `static/js/modules/utils/chat-turn.test.js` | SA-56 removed the chat assistant. `composables/chat.js`, `composables/chat-threads.js`, `assistant/chat.js` and `utils/chat-turn.js` no longer exist (`rg` finds no other reference). | Deleted with the feature. |
+
+### Deleted or rewritten upstream tests (allow_upstream_tests)
+
+- Deleted: `static/js/modules/composables/chat-download.test.js`, `static/js/modules/composables/chat-threads.test.js`, `static/js/modules/utils/chat-turn.test.js`. Reason: the chat assistant was removed (SA-56) and the modules are gone.
+- Rewritten: `tests/test_audit_log_routes.py::test_the_tab_is_in_the_admin_page_for_site_admins_only`. Reason: SA-21 standalone administration replaced the Speakr admin tabs.
+- Rewritten: `tests/test_recording_deletion.py::test_retention_archives_and_preserves_recordings_with_snippets` → `test_retention_preserves_recordings_with_snippets_without_clinical_release`. Reason: SA-26 clinical-release retention replaced upload-age retention.
+- Rewritten: `tests/test_startup_single_instance.py::test_run_startup_tasks_starts_no_background_work_outside_the_election` (allows the SA-26 re-election watch) and added `test_the_queue_owner_watch_only_reruns_the_election`. Reason: the clinic re-election watch replaced the one-shot election.
+- Restored: `tests/test_csrf_error_response.py` sign-out tests from before SA-17. Reason: they match the code and the SA-16 clinic test.
+- Changed in the expected text or language only (SA-27 German default, assertions otherwise unchanged): `test_cov_recordings_write`, `test_upload_junk_video`, `test_translation_progress`, `test_auto_process_tags`, `test_api_v1_speakers`, `test_reprocessing_service`, `test_sliced_file_upload`, `test_account_language_dropdowns`, `tests/fixtures/ingestion_characterization.json`.
+
+### Remarks for the owner (not changed)
+
+- `Das Transkript ist bereits auf Italian.`: the German text contains the English language name.
+- The live page still says «Speakr» in places (breadcrumb `Speakr Aufnahmen Live-Diktat`, «Ob das gelingt, kann Speakr nicht feststellen.»).
+
+### Final output (verbatim)
+
+```
+rtk venv/bin/python -m pytest @/tmp/claude-0/wave2-failing-2-current.txt -q -p no:cacheprovider -n 6 --dist loadfile --timeout=180
+116 passed in 63.45s (0:01:03)
+```
+The id file is the brief's 115 ids with the four renamed tests replaced by their new names, plus `test_the_queue_owner_watch_only_reruns_the_election`.
+
+```
+rtk npm test
+ Test Files  209 passed (209)
+      Tests  3088 passed (3088)
+```
+```
+rtk venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec
+"status": "passed", "passed_check_count": 1942, "errors": []
+```
+`clinic-evidence/PROGRESS.md` did not change, so the manifest needed no update.
+
+Regression checks of the changed areas:
+```
+departure guard and live pages: test_wp_v8_shell_mount_menu, test_audit_live_draft_picker_browser, browser/test_editor_direct_links, browser/test_editor_details_draft, test_wp_v8_149_entry_points, test_audit_live_layout_browser, browser/test_wfb_notification_preferences_browser, browser/test_ops008_jobs_retry
+55 passed in 81.43s (0:01:21)
+tests/clinic/test_wp_mount_worklist.py: 7 passed in 42.25s
+tests/clinic/test_audit_live_transfer_close_browser.py: 4 passed in 38.57s
+tests/clinic/test_wp_v8_verwaltung_shell.py: 14 passed in 68.32s
+whole changed test files (audit_log_routes, csrf, startup, recording_deletion, language dropdowns, upgrade path, mailr api, queue hygiene, live holder, notify enqueue, caution list, text blocks, proto foundation, mount admin):
+176 passed, 4 skipped (+ test_csrf_error_response.py 14 passed when rerun with the logging plugin; the one error came from -p no:logging removing caplog)
+```
+Not run: the full gate (`pytest tests/` and `tests/clinic` in gate order). The orchestrator runs it.
+
+WP-REPORT: DONE — 115 gate failures fixed (2 code fixes in JS, 1 restored migration, fixture re-pinned for text/can_download_audio only, upstream tests aligned or rewritten with reasons), ids 116/116, vitest 3088/3088, verifier passed
