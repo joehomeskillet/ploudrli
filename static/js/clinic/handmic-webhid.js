@@ -179,7 +179,7 @@ const CONNECTION_MESSAGES = {
     error: 'Verbindung fehlgeschlagen. Versuchen Sie es erneut oder verwenden Sie die Tastatur.',
 };
 
-export function createHandmicView(hid, { feedback, onCommand, onChange }) {
+export function createHandmicView(hid, { feedback, onCommand, onChange, disconnectedMessage }) {
     let connection = { status: 'disconnected', ledAvailable: false };
     let buttons = [];
     let slide = null;
@@ -223,7 +223,8 @@ export function createHandmicView(hid, { feedback, onCommand, onChange }) {
         return {
             available: Boolean(hid),
             canPair: status !== 'connected' && status !== 'pairing',
-            message: [state.message, detail.trim()].filter(Boolean).join(' '),
+            message: hid && status === 'disconnected' && disconnectedMessage
+                ? disconnectedMessage : [state.message, detail.trim()].filter(Boolean).join(' '),
         };
     }
 
