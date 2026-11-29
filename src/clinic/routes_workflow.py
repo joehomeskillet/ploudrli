@@ -57,7 +57,7 @@ from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicReviewLease,
 )
 from src.clinic.parity_dispatch import JSON, CommandProblem, ParityDispatch, RunOnce
-from src.clinic.pool_policy import author_pool_ids
+from src.clinic.pool_policy import author_pool_ids, decide as decide_pool_access
 from src.clinic.release import _heads as release_heads, current_audio_id
 from src.clinic.richtext import ClinicRichTextSnapshot
 from src.database import db
@@ -94,6 +94,56 @@ _PARITY = {'forbidden': 'POLICY_DENIED', 'not_found': 'POLICY_DENIED',
 
 def _etag(dictation: ClinicDictation) -> str:
     return f'"{dictation.id}:{dictation.version_counter}"'
+
+
+def _recipient_facts(dictation: ClinicDictation, recipient_ids=None) -> dict:
+    from src.clinic.routes_dictation_properties import content_unlocked
+
+    if not dictation.is_report or not content_unlocked(dictation.author_user_id, dictation.id):
+        return {}
+    teams = {}
+    for team in pools.routable_staff_pools(dictation.pool_id):
+        if team.name:
+            for uid in recipient_defaults._member_ids(team.id):
+                teams.setdefault(uid, {})[team.id] = team.name
+    candidates = {*teams, dictation.author_user_id}
+    if recipient_ids is not None:
+        candidates.intersection_update(recipient_ids)
+    facts = {}
+    for user in User.query.filter(User.id.in_(candidates)):
+        if not user.is_active or not content_unlocked(user.id, dictation.id):
+            continue
+        subject = policy.build_subject(user.id)
+        audio = decide_pool_access(subject, 'play', dictation).allowed
+        # The correction-read handler maps to the central "view" action.
+        text = decide_pool_access(subject, 'view', dictation).allowed
+        if audio or text:
+            facts[user.id] = dict(name=display_name(user), teams=teams.get(user.id, {}), audio=audio, text=text)
+    return facts
+
+
+def _recipient_projection(facts: dict, mode: str, team_ids, recipients) -> list[dict]:
+    rows = []
+    for uid in recipients:
+        if uid not in facts:
+            continue
+        person = facts[uid]
+        teams = person['teams']
+        if mode == 'staff_pool':
+            teams = {tid: teams[tid] for tid in team_ids if tid in teams}
+            if not teams:
+                continue
+        rows.append(dict(person, teams=sorted(set(teams.values()), key=str.casefold)))
+    return sorted(rows, key=lambda row: (row['name'].casefold(), row['teams']))
+
+
+def recipient_audience(dictation: ClinicDictation, flow: workflow.ClinicWorkflowDictation | None) -> list[dict] | None:
+    """Show current rights within the saved destination for the dictation's author."""
+    target = None if flow is None else workflow.read_routing_target(flow)
+    if target is None:
+        return None
+    facts = _recipient_facts(dictation, target.recipient_user_ids)
+    return _recipient_projection(facts, target.mode, target.target_ids, target.recipient_user_ids)
 
 
 def _problem(status: int, code: str | None = None, **extra: Any) -> Response:
@@ -565,8 +615,22 @@ def create_blueprint(
             if default_target is not None:
                 options = [option for option in options
                            if (option['mode'], tuple(option['target_ids'])) != (resolved.mode, resolved.target_ids)]
+        facts = _recipient_facts(row) if options or default_target is not None else {}
+        default_audience = None if default_target is None else _recipient_projection(
+            facts, resolved.mode, resolved.target_ids, resolved.recipient_user_ids)
+        for option in options:
+            mode, ids = option['mode'], option['target_ids']
+            if mode == 'person':
+                recipients = (int(ids[0]),)
+            elif mode == 'self_correction':
+                recipients = (actor,)
+            elif mode == 'all_eligible':
+                recipients = map(int, available['persons'])
+            else:
+                recipients = facts
+            option['audience'] = _recipient_projection(facts, mode, ids, recipients)
         return jsonify(dictation_id=row.id, etag=_etag(row), default_version=version,
-                       default_label=default_target, options=options)
+                       default_label=default_target, default_audience=default_audience, options=options)
 
     def take_destination(target, staff_pools):
         if target.mode == 'self_correction':
@@ -709,6 +773,8 @@ def create_blueprint(
                       'version': row.version_counter, 'etag': _etag(row), **names}
             if default_version is not None:
                 result['routing_target'] = workflow.routing_public(item, named=True)
+                # Access confirmed at submission. A replay returns the same facts; the detail view rechecks.
+                result['audience'] = recipient_audience(row, item)
             return result
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)

@@ -362,5 +362,3 @@ def apply_contextual_auto_labels(recording, user):
     without voice embeddings. Always returns an empty map and never raises.
     """
     return {}
-
-

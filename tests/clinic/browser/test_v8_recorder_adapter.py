@@ -128,7 +128,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
         expect(view.get_by_test_id("local-visibility")).to_have_text(
-            "Noch nicht gesendet. Die Aufnahme ist nur in diesem Browser auf diesem Gerät.")
+            "Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät in diesem Browser verfügbar.")
         assert not posts
         capture("review")
         page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
@@ -968,7 +968,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         preview.get_by_role('button', name='Jetzt einreichen').click()
         expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
         expect(send).to_have_count(0)
-        expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Senden hat nicht geklappt.')
+        expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Einreichung nicht bestätigt.')
         retry = preview.get_by_role('button', name='Erneut einreichen', exact=True)
         expect(retry).to_have_count(1)
         expect(view.get_by_text('Diktat-Schutz (optional)', exact=True)).to_have_count(0)
