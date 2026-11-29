@@ -15,8 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
-from src.models import User, APIToken, Recording, Tag
+from src.models import User, APIToken, Recording, Webhook
 from src.utils.token_auth import hash_token
+
+
+WEBHOOK_BODY = {'name': 'test-hook', 'url': 'https://example.invalid/hook',
+                'events': ['recording.created'], 'enabled': False}
 
 
 @pytest.fixture
@@ -87,13 +91,11 @@ def test_session_patch_without_csrf_token_is_rejected(csrf_on):
 
 def test_session_delete_without_csrf_token_is_rejected(csrf_on):
     user = _make_user()
-    tag = Tag(name='keep-me', user_id=user.id)
-    db.session.add(tag)
-    db.session.commit()
+    rec = _recording(user)
     client = _session_client(user)
-    resp = client.delete(f'/api/v1/tags/{tag.id}')
+    resp = client.delete(f'/api/v1/recordings/{rec.id}')
     assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
-    assert db.session.get(Tag, tag.id) is not None
+    assert db.session.get(Recording, rec.id) is not None
 
 
 def test_session_post_to_webhooks_without_csrf_token_is_rejected(csrf_on):
@@ -109,9 +111,11 @@ def test_remember_cookie_without_csrf_token_is_rejected(csrf_on):
     user = _make_user()
     client = app.test_client()
     client.set_cookie(app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'), 'anything')
-    resp = client.post('/api/v1/tags', json={'name': 'from-remember'})
+    rec = _recording(user)
+    resp = client.post(f'/api/v1/recordings/{rec.id}/delete-audio')
     assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
-    assert Tag.query.filter_by(user_id=user.id, name='from-remember').first() is None
+    db.session.refresh(rec)
+    assert rec.audio_deleted_at is None
 
 
 def test_session_patch_with_csrf_token_succeeds(csrf_on):
@@ -133,27 +137,29 @@ def test_session_get_needs_no_csrf_token(csrf_on):
 
 
 @pytest.mark.parametrize('how', ['header', 'query'])
-def test_token_clients_still_need_no_csrf_token(csrf_on, how):
+def test_token_clients_still_need_no_csrf_token(csrf_on, how, monkeypatch):
     user = _make_user()
     plaintext = _make_token(user)
     client = app.test_client()
     if how == 'header':
-        resp = client.post('/api/v1/tags', json={'name': 'tok-header'},
+        monkeypatch.setattr('src.api.webhooks.is_url_safe_for_webhook', lambda *a, **kw: (True, ''))
+        resp = client.post('/api/v1/webhooks', json=WEBHOOK_BODY,
                            headers={'Authorization': f'Bearer {plaintext}'})
         assert resp.status_code == 201, (resp.status_code, resp.data)
     else:
         # #500: ?token= is GET-only; a write with it gets 401, not a CSRF 400.
-        resp = client.post(f'/api/v1/tags?token={plaintext}', json={'name': 'tok-query'})
+        resp = client.post(f'/api/v1/webhooks?token={plaintext}', json=WEBHOOK_BODY)
         assert resp.status_code == 401, (resp.status_code, resp.data)
         assert resp.get_json()['code'] == 'query_token_read_only'
 
 
-def test_session_with_header_token_needs_no_csrf_token(csrf_on):
+def test_session_with_header_token_needs_no_csrf_token(csrf_on, monkeypatch):
     """Automation that also carries a cookie keeps the header-token path."""
     user = _make_user()
     plaintext = _make_token(user)
     client = _session_client(user)
-    resp = client.post('/api/v1/tags', json={'name': 'tok-and-session'},
+    monkeypatch.setattr('src.api.webhooks.is_url_safe_for_webhook', lambda *a, **kw: (True, ''))
+    resp = client.post('/api/v1/webhooks', json=WEBHOOK_BODY,
                        headers={'Authorization': f'Bearer {plaintext}'})
     assert resp.status_code == 201, (resp.status_code, resp.data)
 
@@ -161,7 +167,7 @@ def test_session_with_header_token_needs_no_csrf_token(csrf_on):
 def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrfv1_%')).all():
-            Tag.query.filter_by(user_id=u.id).delete()
+            Webhook.query.filter_by(user_id=u.id).delete()
             Recording.query.filter_by(user_id=u.id).delete()
             APIToken.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
