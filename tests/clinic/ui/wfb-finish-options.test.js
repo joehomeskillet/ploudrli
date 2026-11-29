@@ -56,6 +56,7 @@ it('requires separate selections and uses the same released revision with distin
     check();
     await c.release(true);
     expect(c.state.targets.map(({ id }) => id)).toEqual(['txt', 'docx']);
+    expect(c.state.selected).toEqual({});
     c.state.selected.kis = true;
     await c.exportSelected();
     expect(paths()).toEqual(outputPaths);
