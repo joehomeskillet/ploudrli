@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.clinic.config import clinic_mode_enabled, dev_defaults
+from src.clinic.config import dev_defaults
 
 MANAGED_OFFLINE_PROFILE = 'managed_web_offline'
 USER_UNLOCK_KEY_POLICY = 'encrypted_user_unlock'
@@ -68,7 +68,7 @@ def offline_capability(
     Pass previous=None only for discovery. On reconnect require the draft's
     bound version for comparison; that reference is not a credential.
     """
-    if not clinic_mode_enabled() or browser is None or current is None:
+    if browser is None or current is None:
         return OfflineCapability()
     if (browser.profile != MANAGED_OFFLINE_PROFILE or not browser.browser_id.strip()
             or not browser.account_version.strip() or current.reference.browser != browser):

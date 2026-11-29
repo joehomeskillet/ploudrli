@@ -202,7 +202,7 @@ def test_cancel_during_request_leaves_no_dictation(clinic_on, originals, author)
     assert _dictations(author['id']) == []
 
 
-def test_clinic_mode_off_creates_no_dictation(clinic_off, author):
+def test_upload_creates_dictation_without_legacy_mode_flag(clinic_off, originals, author):
     response = _post(author['id'])
     assert response.status_code == 202, response.get_data(as_text=True)
-    assert _dictations(author['id']) == []
+    assert len(_dictations(author['id'])) == 1

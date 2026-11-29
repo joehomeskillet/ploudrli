@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from src.clinic import workflow as wf
+from src.clinic.models import ClinicDictation
 
 ZONE = ZoneInfo("Europe/Zurich")
 STATUSES = (
@@ -83,6 +84,7 @@ def db(tmp_path):
     path = tmp_path / "workflow.sqlite"
     engine = create_engine("sqlite:///" + path.as_posix())
     wf.create_tables(bind=engine)
+    ClinicDictation.__table__.create(bind=engine)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     try:
         yield session, engine, path
@@ -232,6 +234,8 @@ def test_worklist_groups_by_status_with_count_and_audio_length(db):
             assignee_user_id=assignee,
         )
         row.status = status
+        session.add(ClinicDictation(id=row.id, recording_id=session.query(ClinicDictation).count() + 1,
+                                    author_user_id=author))
         return row
 
     add(1, pool, wf.PREP_OFFLINE, 9)
@@ -242,6 +246,8 @@ def test_worklist_groups_by_status_with_count_and_audio_length(db):
     add(1, pool, wf.DONE, 8)
     add(2, pool, wf.TO_CORRECT, 100)
     add(1, other, wf.TO_CORRECT, 3)
+    private = add(1, pool, wf.DONE, 300)
+    session.get(ClinicDictation, private.id).configured_recording_type = "notiz"
     session.commit()
 
     author = wf.worklist(session, role=wf.ROLE_AUTHOR, user_id=1, pool_id=pool)
