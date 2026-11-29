@@ -123,12 +123,21 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
+        if width < 768:
+            expect(view.get_by_test_id("mode-file")).to_have_count(0)
+            page.set_viewport_size({"width": 1280, "height": 720})
+        expect(view.get_by_test_id("mode-file")).to_be_visible()
         view.get_by_test_id("mode-file").click()
-        view.get_by_label("Audiodatei").set_input_files(audio)
+        view.get_by_test_id("file-type-bericht").click()
+        view.locator("#crv-file").set_input_files(audio)
+        expect(view.get_by_test_id("file-confirmation")).to_be_visible()
         with page.expect_response(base + "/upload") as upload:
             view.get_by_test_id("file-upload").click()
         assert upload.value.ok, upload.value.text()
         did = upload.value.json()["dictation_id"]
+        expect(view.get_by_test_id("created-id")).to_have_text(did)
+        if width < 768:
+            page.set_viewport_size({"width": width, "height": height})
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
@@ -201,11 +210,13 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             assert len(sent) == 2 and sent[0] == sent[1]
         expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + label)
         capture(page, view, stem, "receipt")
+        if width < 768:
+            page.set_viewport_size({"width": 1280, "height": 720})
         view.get_by_test_id("open-created").click()
         page.get_by_test_id("clinic-dictation-link-detail").click()
         expect(page.get_by_test_id("routing-target")).to_have_text(label)
         page.reload()
-        target = open_details(page, did)
+        target = page.get_by_test_id("routing-target")
         expect(target).to_have_text(label)
         capture(page, target, stem, "detail-filled")
         assert page.request.get(path + "/detail").json()["routing_target"] == receipt
