@@ -61,28 +61,28 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES[1].hint).toContain('Einverständnis');
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
+    const fetchPreflight = async () => ({ ok: true, json: async () => ({
+        routable: true, staff_service_names: ['Süd'],
+    }) });
     for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
         const privateRecorder = recorder(async () => ({ dictation_id: 'private', recording_type: kind }));
         privateRecorder.canUseLocalFiles = () => true;
         const { c, rec, onOpen } = make({
             recorder: privateRecorder,
-            options: { oneButton: true, preflightOnMount: true, client: { request },
-                fetchPreflight: async () => ({ ok: true, json: async () => ({
-                    routable: true, staff_service_names: ['Nord'],
-                }) }),
-            },
+            options: { oneButton: true, preflightOnMount: true, fetchPreflight, client: { request } },
         });
         await c.checkRouting();
         expect(c.model().recordingType).toBeNull();
         expect((await c.start()).code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
+        await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
-        expect(c.model().plannedDestination).toBe('');
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition,
+            plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recording_type: kind, useSpeechRecognition: requiresRecognition,
@@ -98,6 +98,20 @@ it('requires one of four templates and saves private recordings without sending 
 });
 
 describe('recording view controller', () => {
+    it('saves a recovered report as a report without starting capture again', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'recovered' }));
+        rec.restoreRecoveredFile = vi.fn();
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
+        const take = { title: 'Synthetischer Entwurf', file: audio() };
+        expect(c.restoreTake(take)).toEqual({ ok: true });
+        expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);
+        expect(c.model()).toMatchObject({ phase: 'review', recordingType: 'bericht' });
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(rec.startRecording).not.toHaveBeenCalled();
+    });
+
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make();
         c.setTitle('Bericht');
@@ -367,7 +381,7 @@ describe('recording view controller', () => {
         expect(c.model().controls.find((b) => b.id === 'send').disabled).toBe(false);
         const out = await c.send();
         expect(out.ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recordingType: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().created).toEqual({ dictationId: 'rec-1' });
         expect(c.model().message).toBe(TEXT.sent);
@@ -415,7 +429,7 @@ describe('recording view controller', () => {
         expect(c.setTitle('Zu spät').code).toBe('invalid_phase');
         release({ dictation_id: 'd-42' });
         expect((await pending).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recordingType: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().titleLocked).toBe(true);
         expect(c.setTitle('Nach Speichern').code).toBe('invalid_phase');
@@ -435,8 +449,8 @@ describe('recording view controller', () => {
         expect(c.model().titleLocked).toBe(false);
         expect(c.setTitle('Korrigierter Titel').ok).toBe(true);
         expect((await c.send()).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recording_type: 'bericht' });
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recordingType: 'bericht' });
     });
 
     it('refuses invalid transitions and a second start', async () => {

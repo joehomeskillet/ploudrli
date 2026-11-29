@@ -280,7 +280,6 @@ export function createRecorderPhases(options) {
         const blocked = guard(phases);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
-        const typed = typeof type === 'string';
         const title = state.title.trim() || localDictationTitle();
         const mine = generation;
         capturePending = true;
