@@ -175,15 +175,14 @@ def _fail_conversion(user, tmp_path, error):
     rid = _upload(user, _webm(tmp_path), "meeting.webm").get_json()["id"]
     original_path = _local_path(db.session.get(Recording, rid).audio_path)
     with patch("src.utils.audio_conversion.convert_if_needed", side_effect=error), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook, \
-         patch.object(job_queue, "_emit_failure_email") as email:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook:
         job = _run_convert_job()
-    return rid, original_path, job, webhook, email
+    return rid, original_path, job, webhook
 
 
 def test_a_failed_conversion_fails_the_recording_without_retries(user, tmp_path):
     with app.app_context():
-        rid, original_path, job, webhook, email = _fail_conversion(
+        rid, original_path, job, webhook = _fail_conversion(
             user, tmp_path, FFmpegError("ffmpeg 7.1 failed on /data/uploads/secret/in.webm"))
 
         assert (job.status, job.retry_count) == ("failed", 1)
@@ -195,12 +194,11 @@ def test_a_failed_conversion_fails_the_recording_without_retries(user, tmp_path)
         # The upload is kept, so the recording can be reprocessed.
         assert os.path.exists(original_path)
         webhook.assert_not_called()
-        email.assert_called_once()
 
 
 def test_a_conversion_that_times_out_says_so(user, tmp_path):
     with app.app_context():
-        rid, _, job, _, _ = _fail_conversion(user, tmp_path, FFmpegTimeoutError("ran past 600 s"))
+        rid, _, job, _ = _fail_conversion(user, tmp_path, FFmpegTimeoutError("ran past 600 s"))
 
         assert (job.status, job.retry_count) == ("failed", 1)
         assert translate("server.apiError.audio_conversion_timeout") in db.session.get(Recording, rid).transcription

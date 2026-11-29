@@ -6,7 +6,7 @@ WhisperX poll, before an LLM call), the WhisperX job is deleted on the
 service, the temp files go and the recording is settled: COMPLETED when a
 transcript is stored, as it was before a canceled reprocess, FAILED with the
 canceled message after a canceled first transcription. A cancel sends no
-webhook and no email.
+webhook.
 
 SHARED-DB: every assertion is scoped to the rows the test created.
 """
@@ -40,7 +40,6 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_email', '_emit_completion_email')
 
 
 @pytest.fixture(autouse=True)
@@ -72,19 +71,11 @@ def _queue_app():
 
 @pytest.fixture
 def notices():
-    """Every notice the queue can send, as mocks."""
-    patches = [patch.object(job_queue, name) for name in NOTICES]
-    mocks = {name: p.start() for name, p in zip(NOTICES, patches)}
     with patch('src.services.webhook_dispatch.emit_webhook_event') as raw:
-        mocks['raw'] = raw
-        yield mocks
-    for p in patches:
-        p.stop()
+        yield {'raw': raw}
 
 
 def _assert_no_notice(notices):
-    for name in NOTICES:
-        assert not notices[name].called, name
     notices['raw'].assert_not_called()
 
 

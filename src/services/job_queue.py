@@ -83,7 +83,7 @@ JOB_RUNNERS = {
 }
 
 # Jobs that run beside a recording's processing: they leave recording.status
-# alone and send no emails.
+# alone.
 BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
@@ -205,7 +205,7 @@ def is_background(job_type: str) -> bool:
     """Whether ``job_type`` runs beside a recording's processing.
 
     Background jobs (translation, Inquire chunks) leave the recording's
-    status untouched and send no emails. Centralising this
+    status untouched. Centralising this
     predicate keeps the "is this a background job" decision in one place
     instead of scattered ``in``/``not in`` membership checks.
     """
@@ -594,7 +594,7 @@ class FairJobQueue:
                 if job is None:
                     # Deleting a recording deletes its jobs: the id may now
                     # be a new upload's, so nothing is reported (#597).
-                    logger.info(f"Job {job_id} is no longer current; no notices sent")
+                    logger.info(f"Job {job_id} is no longer current; skipping finalization")
                     return
                 # A transcription that ended FAILED without raising (no text,
                 # budget used up) must not end as a successful job: the job
@@ -631,20 +631,9 @@ class FairJobQueue:
                 else:
                     logger.info(f"Job {job_id} completed successfully")
 
-                if terminal_error:
-                    try:
-                        self._emit_failure_email(job_type, recording_id, terminal_error)
-                    except Exception as e:
-                        logger.warning(f"Failure email for job {job_id} failed: {e}")
-                elif not is_background(job_type):
-                    try:
-                        self._emit_completion_email(job_type, recording_id)
-                    except Exception as e:
-                        logger.warning(f"Completion email for job {job_id} failed: {e}")
-
             except job_control.JobCanceled:
                 # The owner canceled the job and its code stopped at a safe
-                # point. Not a failure: no retry, no email.
+                # point. Not a failure: no retry.
                 self._finish_canceled(job_id, recording_id, loaded_created_at)
 
             except Exception as e:
@@ -705,8 +694,8 @@ class FairJobQueue:
                 # Check if this is a permanent error that shouldn't be retried
                 is_permanent_error = getattr(e, 'permanent', False) or self._is_permanent_error(error_str)
 
-                # From here on error_str is what is stored, shown, and sent by
-                # email: the provider's short message, without
+                # From here on error_str is what is stored and shown:
+                # the provider's short message, without
                 # what it repeats of the request (src/utils/error_text.py).
                 try:
                     _params = params if isinstance(locals().get('params'), dict) else {}
@@ -782,12 +771,6 @@ class FairJobQueue:
                             logger.error(f"Job {job_id} failed permanently (non-retryable error)")
                         else:
                             logger.error(f"Job {job_id} failed permanently after {MAX_RETRIES} retries")
-
-                        if not is_background(job_type):
-                            try:
-                                self._emit_failure_email(job_type, recording_id, error_str)
-                            except Exception as e:
-                                logger.warning(f"Failure email for job {job_id} failed: {e}")
 
                     db.session.commit()
 
@@ -1429,9 +1412,8 @@ class FairJobQueue:
         message, without raising, when a retry cannot change the outcome: the
         service returned no text (#406, EMPTY_TRANSCRIPT_MESSAGE) or the
         transcription budget was used up (the translated budget message,
-        returned as runner_outcome). The job completes. A recording that is
-        FAILED for another reason (its automatic summary failed, #595) keeps
-        its own notices.
+        returned as runner_outcome). Other recording failures, such as a
+        failed automatic summary (#595), do not count as transcription failures.
         """
         if job_type not in ('transcribe', 'reprocess_transcription'):
             return None
@@ -1448,47 +1430,6 @@ class FairJobQueue:
             if recording.error_message in terminal:
                 return recording.error_message
             return None
-
-    # Only transcription reaches the inbox. A summary finishing is not an
-    # event a user waits on the way they wait on a transcript, and mailing
-    # both would double the volume for no extra signal.
-    _EMAIL_JOB_TYPES = ('transcribe', 'reprocess_transcription')
-
-    def _load_recording_and_owner(self, recording_id: int):
-        from src.database import db
-        from src.models import Recording, User
-        recording = db.session.get(Recording, recording_id)
-        if not recording:
-            return None, None
-        return recording, db.session.get(User, recording.user_id)
-
-    def _emit_completion_email(self, job_type: str, recording_id: int):
-        if job_type not in self._EMAIL_JOB_TYPES:
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_complete_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if getattr(recording, 'status', None) == 'FAILED':
-                # "Transcription ready" would contradict the library (#595).
-                return
-            if send_transcription_complete_email(owner, recording):
-                logger.info(f"Sent completion email for recording {recording_id} to user {owner.id}")
-
-    def _emit_failure_email(self, job_type: str, recording_id: int, error: str):
-        # A failed conversion (#543) or merge (#592) means the transcript
-        # will never come.
-        if job_type not in self._EMAIL_JOB_TYPES + ('convert', 'merge'):
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_failed_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if send_transcription_failed_email(owner, recording, error):
-                logger.info(f"Sent failure email for recording {recording_id} to user {owner.id}")
-
 
 
 # Global job queue instance
