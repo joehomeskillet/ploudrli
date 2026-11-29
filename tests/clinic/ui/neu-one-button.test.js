@@ -59,7 +59,7 @@ describe('Neue Aufnahme', () => {
         expect(controller.model().phase).toBe('submitted');
         expect(recorder.uploadRecordedAudio.mock.calls).toEqual([[{
             title: 'Diktat 27.11.2026 09:03',
-            recordingType: 'bericht',
+            recording_type: 'bericht',
             useSpeechRecognition: true,
             clientUploadId: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i),
         }]]);

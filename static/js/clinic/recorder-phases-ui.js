@@ -420,10 +420,11 @@ export function createRecorderPhases(options) {
         set({ phase: 'sending', error: null });
         let receipt = null;
         let error = 'no_receipt';
-        const recordingType = state.recordingType ?? uploadOptions?.recording_type ?? uploadOptions?.recordingType;
+        const { recordingType: legacyType, recording_type = legacyType, ...options } = uploadOptions || {};
+        const recordingType = state.recordingType ?? recording_type;
         try {
-            const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
-            if (recordingType != null) metadata.recordingType = recordingType;
+            const metadata = { title: state.title.trim() || localDictationTitle(), ...options };
+            if (recordingType != null) metadata.recording_type = recordingType;
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';

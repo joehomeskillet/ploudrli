@@ -398,7 +398,7 @@ export function createRecordingViewController(options) {
         notify();
         let receipt = null;
         try {
-            receipt = await opts.uploadFile(state.file, undefined, { ...uploadOptions(), recordingType });
+            receipt = await opts.uploadFile(state.file, undefined, { ...uploadOptions(), recording_type: recordingType });
         } catch (e) {
             receipt = null;
         }
@@ -770,7 +770,7 @@ export function createRecordingViewController(options) {
     function send() {
         return machine.send({
             ...(opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : {}),
-            ...(recordingType ? { recordingType } : {}),
+            ...(recordingType ? { recording_type: recordingType } : {}),
         });
     }
 

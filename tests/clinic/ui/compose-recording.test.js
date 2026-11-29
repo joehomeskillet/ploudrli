@@ -84,7 +84,7 @@ it('requires one of four templates and saves private recordings without sending 
         expect(c.model().plannedDestination).toBe('');
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
-            recordingType: kind, useSpeechRecognition: requiresRecognition,
+            recording_type: kind, useSpeechRecognition: requiresRecognition,
         }));
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
@@ -153,7 +153,7 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{
-            title: 'Bericht', recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
+            title: 'Bericht', recording_type: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
         }]]);
         if (isPrivate) {
             expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', submittedVisibility: '' });
@@ -367,7 +367,7 @@ describe('recording view controller', () => {
         expect(c.model().controls.find((b) => b.id === 'send').disabled).toBe(false);
         const out = await c.send();
         expect(out.ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().created).toEqual({ dictationId: 'rec-1' });
         expect(c.model().message).toBe(TEXT.sent);
@@ -415,7 +415,7 @@ describe('recording view controller', () => {
         expect(c.setTitle('Zu spät').code).toBe('invalid_phase');
         release({ dictation_id: 'd-42' });
         expect((await pending).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Geänderter Titel', recording_type: 'bericht' });
         expect(c.model().phase).toBe('sent');
         expect(c.model().titleLocked).toBe(true);
         expect(c.setTitle('Nach Speichern').code).toBe('invalid_phase');
@@ -435,8 +435,8 @@ describe('recording view controller', () => {
         expect(c.model().titleLocked).toBe(false);
         expect(c.setTitle('Korrigierter Titel').ok).toBe(true);
         expect((await c.send()).ok).toBe(true);
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recordingType: 'bericht' });
-        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recordingType: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(1, { title: 'Bericht', recording_type: 'bericht' });
+        expect(rec.uploadRecordedAudio).toHaveBeenNthCalledWith(2, { title: 'Korrigierter Titel', recording_type: 'bericht' });
     });
 
     it('refuses invalid transitions and a second start', async () => {
@@ -702,7 +702,7 @@ describe('file upload path', () => {
         expect(c.model()).toMatchObject({ recordingType: type, canUpload: true, isPrivate: type !== 'bericht' });
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile.mock.calls).toEqual([[file, undefined, {
-            recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
+            recording_type: type, useSpeechRecognition: true, clientUploadId: expect.any(String),
         }]]);
         if (type !== 'bericht') {
             expect(c.model()).toMatchObject({ privateSaved: true, canSubmit: false });
