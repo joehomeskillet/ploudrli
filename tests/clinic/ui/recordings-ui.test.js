@@ -40,19 +40,21 @@ describe('recordings view model', () => {
     it.each([
         ['sitzung', 'Sitzung'],
         ['patientengespraech', 'Patientengespräch'],
-        ['notiz', 'Persönliche Notiz'],
+        ['notiz', 'Persönliche Notizen'],
     ])('shows %s as private without hiding transcription progress', (recording_type, typeLabel) => {
         const row = toViewRow(item('1', { recording_type, send_attention: 'unconfirmed', processing_status: 'queued' }), 3);
-        expect(row).toMatchObject({ typeLabel, nextStep: 'Nur für Sie', needsAction: false, sendAttention: null,
+        expect(row).toMatchObject({ typeLabel, typeIcon: expect.stringMatching(/^M/), routingLabel: 'Nur für mich',
+            nextStep: 'Nur für Sie', needsAction: false, sendAttention: null,
             statusClass: '', processing: 'Text wird erstellt', workflowStatus: 'zu_schreiben' });
     });
 
     it('keeps report status and does not infer it for an unrecognised type', () => {
         expect(toViewRow(item('1'), 3).typeLabel).toBe('Bericht');
         const report = toViewRow(item('1', { recording_type: 'bericht', send_attention: 'unconfirmed' }), 3);
-        expect(report).toMatchObject({ typeLabel: 'Bericht', sendAttention: 'unconfirmed', needsAction: true });
+        expect(report).toMatchObject({ typeLabel: 'Bericht', typeIcon: expect.stringMatching(/^M/), routingLabel: 'Sekretariat',
+            sendAttention: 'unconfirmed', needsAction: true });
         const unknown = toViewRow(item('1', { recording_type: 'constructor', send_attention: 'unconfirmed' }), 3);
-        expect(unknown).toMatchObject({ typeLabel: '', sendAttention: null, needsAction: false });
+        expect(unknown).toMatchObject({ typeLabel: '', typeIcon: '', routingLabel: '', sendAttention: null, needsAction: false });
     });
 
     it('keeps the selected type when paging or refreshing and omits it after reset', async () => {

@@ -11,7 +11,10 @@
  * Colours come from tokens.js. Nothing is written to browser storage or URLs.
  */
 
-import { PERIODS, RECORDINGS_PAGE_SIZE, RECORDING_TYPES, TEXT, createRecordingsController, createRecordingsMemory, formatDay } from './recordings-ui.js';
+import {
+    PERIODS, RECORDINGS_PAGE_SIZE, RECORDING_TYPES, TEXT, createRecordingsController, createRecordingsMemory, formatDay,
+    recordingTypePresentation,
+} from './recordings-ui.js';
 
 export const COMPOSE_RECORDINGS_VERSION = 1;
 export { RECORDINGS_PAGE_SIZE, createRecordingsController, createRecordingsMemory };
@@ -21,8 +24,30 @@ export function recordingLabel(row) {
     return row.heading;
 }
 
+export const RecordingTypeDetails = {
+    props: { kind: String },
+    computed: {
+        r() { return recordingTypePresentation(this.kind); },
+    },
+    template: `
+      <template v-if="r.typeLabel">
+        <span class="record-subtitle-item" data-testid="recording-type">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path :d="r.typeIcon" />
+          </svg>
+          {{ r.typeLabel }}
+        </span>
+        <span class="record-subtitle-item" data-testid="recording-routing">
+          <i :class="r.isReport ? 'fa-regular fa-envelope' : 'fa-solid fa-lock'" aria-hidden="true"></i>
+          {{ r.routingLabel }}
+        </span>
+      </template>`,
+};
+
 export const RecordingsView = {
     name: 'ClinicRecordingsView',
+    components: { RecordingTypeDetails },
     emits: ['open'],
     props: {
         client: { type: Object, required: true },
@@ -245,7 +270,7 @@ export const RecordingsView = {
   <div class="page-head recordings-head">
     <div class="hline">
       <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
-      <span v-if="c.state.loaded && !c.state.error && !c.state.denied" role="status" class="count-pill" data-testid="total-count"
+      <span v-if="c.countLabel() && !c.state.denied" role="status" class="count-pill" data-testid="total-count"
             :aria-label="c.countLabel()" :title="c.countLabel()">{{ c.visibleRows().length }}</span>
     </div>
     <a href="/#/neu" data-testid="start-recording" class="button primary">
@@ -270,7 +295,7 @@ export const RecordingsView = {
       </li>
     </ul>
   </section>
-  <!-- The server filters by author, pool, status and period; the search runs over the loaded rows. -->
+  <!-- The server filters by author, pool, status, period and type; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
     <div id="crv-role-filters" class="record-filter-grid">
@@ -355,7 +380,7 @@ export const RecordingsView = {
       <i class="fa-solid fa-magnifying-glass record-empty-icon" aria-hidden="true"></i>
       <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
       <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
-      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
+      <button v-if="c.canReset()" type="button" class="button quiet" style="min-height: var(--ui-touch-min)" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
     <!-- The native row button is the single editor entry point. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
@@ -378,6 +403,7 @@ export const RecordingsView = {
               <span class="record-text">
                 <span class="record-title" :data-testid="r.ownTitle ? 'own-title' : null">{{ recordingLabel(r) }}</span>
                 <span class="record-subtitle" :id="'crv-processing-' + r.key">
+                  <RecordingTypeDetails :kind="r.recordingType" />
                   <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                   <span class="cl-sr-only">Spracherkennung: </span>
                   <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
@@ -414,5 +440,6 @@ export const RecordingsView = {
 
 export function registerRecordingsView(app) {
     app.component('clinic-recordings-view', RecordingsView);
+    app.component('clinic-recording-type-details', RecordingTypeDetails);
     return app;
 }

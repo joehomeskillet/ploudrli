@@ -33,13 +33,12 @@ with app.app_context():
 """
 POINTER = """
 const nativeMatch = window.matchMedia.bind(window);
-const shortTouch = new EventTarget();
-shortTouch.matches = false;
-window.matchMedia = query => query === '(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
-    ? shortTouch : nativeMatch(query);
-window.setShortTouch = active => {
-    shortTouch.matches = active;
-    shortTouch.dispatchEvent(new Event('change'));
+const pointer = new EventTarget();
+pointer.matches = false;
+window.matchMedia = query => query === '(pointer: coarse)' ? pointer : nativeMatch(query);
+window.setCoarsePointer = active => {
+    pointer.matches = active;
+    pointer.dispatchEvent(new Event('change'));
 };
 localStorage.setItem('clinic.pedal.keyboard.v1', JSON.stringify({mapping: {F9: 'playPause'}}));
 """
@@ -63,6 +62,13 @@ WATCH_STORAGE = """
 def app_base(tmp_path_factory):
     source = support.SERVER.replace("server = make_server", SEED + "\nserver = make_server")
     with support.serve_app(tmp_path_factory.mktemp("ly06"), source) as base:
+        yield base
+
+
+@pytest.fixture
+def resize_recording_app(tmp_path):
+    source = support.SERVER.replace("server = make_server", SEED + "\nserver = make_server")
+    with support.serve_app(tmp_path, source) as base:
         yield base
 
 
@@ -137,14 +143,14 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
             else:
                 expect(text).to_be_visible()
                 expect(text).to_have_value(DRAFT)
-        page.evaluate("setShortTouch(true)")
+        page.evaluate("setCoarsePointer(true)")
         _expect_suspended(page)
         page.evaluate("history.back()")
         expect(page).to_have_url(f"{app_base}/#/arbeitsliste")
         expect(text).to_be_hidden()
         page.evaluate("history.forward()")
         expect(page).to_have_url(f"{app_base}/#/diktat/{dictation}")
-        page.evaluate("setShortTouch(false)")
+        page.evaluate("setCoarsePointer(false)")
         expect(text).to_be_visible()
         expect(text).to_have_value(DRAFT)
         expect(text).to_be_editable()
@@ -262,11 +268,13 @@ def test_editor_desktop_visuals(browser, app_base, role_states, size, theme):
 
 
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, role_states, theme):
+def test_running_recording_keeps_its_surface_on_enlargement(browser, resize_recording_app, theme):
+    app_base = resize_recording_app
     desktop = {"width": 1440, "height": 900}
     with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
                                      args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture:
-        with capture.new_context(storage_state=role_states["author"], viewport=desktop,
+        state = support.login(capture, app_base, support.ROLES["author"])
+        with capture.new_context(storage_state=state, viewport=desktop,
                                  **support.theme_context_options(theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
@@ -280,7 +288,6 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             _capture(page, f"ly06-recorder-home-empty-390x844-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
-            page.get_by_test_id("rec-start").click()
             page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
@@ -299,9 +306,14 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             expect(page.get_by_test_id("clinic-primary-nav")).to_have_count(0)
             expect(text).to_be_hidden()
             _capture(page, f"ly06-recorder-active-1440x900-{theme}")
-            page.get_by_test_id("rec-stop").click()
-            page.once("dialog", lambda dialog: dialog.accept())
-            page.get_by_test_id("rec-cancel").click()
+            with page.expect_response(app_base + "/upload") as saved:
+                page.get_by_test_id("rec-stop").click()
+            assert saved.value.status == 202, saved.value.text()
+            saved_id = saved.value.json()["dictation_id"]
+            assert saved_id != dictation
+            detail = page.request.get(f"{app_base}/api/clinic/v1/dictations/{saved_id}/detail")
+            assert detail.ok and detail.json()["status_axes"]["workflow"] == "neu_angelegt"
             expect(text).to_be_visible()
+            expect(text).to_have_value(BASE_TEXT)
             assert page.evaluate("history.state.dictationId") == dictation
             _close_clean_editor(page)

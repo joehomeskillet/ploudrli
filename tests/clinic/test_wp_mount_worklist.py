@@ -200,9 +200,26 @@ def test_browser_login_worklist_row_and_open(live_server):
             # W16: no patient name or ID in the worklist.
             assert "patient" not in view.inner_text().lower()
             table = view.get_by_test_id("worklist-table-toggle")
+            rows = view.locator("[data-row]")
+            expect(table).to_have_attribute("aria-pressed", "false")
+            expect(rows).to_have_count(2)
+            editor = page.get_by_test_id("clinic-correction-view")
+            for method in ("click", "Enter"):
+                card = rows.first
+                dictation_id = card.get_attribute("data-id")
+                if method == "click":
+                    card.click()
+                else:
+                    card.press("Enter")
+                expect(editor.get_by_test_id("text")).to_have_value(re.compile("^Synthetischer Text: "))
+                assert page.evaluate("history.state.dictationId") == dictation_id
+                expect(view.get_by_test_id("detail-panel")).to_have_count(0)
+                expect(page.get_by_role("dialog")).to_have_count(0)
+                page.get_by_test_id("clinic-correction-back").click()
+                expect(view).to_be_visible()
+
             table.press("Enter")
             expect(table).to_have_attribute("aria-pressed", "true")
-            rows = view.locator("[data-row]")
             expect(rows).to_have_count(2)
             first = rows.first
             first.get_by_role("checkbox").press("Space")
@@ -305,6 +322,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     view = page.get_by_test_id("clinic-worklist-view")
                     expect(view).to_be_visible()
                     expect(page.locator("html.dark")).to_have_count(int(theme == "dark"))
+                    view.get_by_test_id("worklist-table-toggle").click()
                     rows = view.locator("[data-row]")
                     count = view.get_by_test_id("result-count")
                     expect(rows).to_have_count(len(visible))
@@ -365,7 +383,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             page.get_by_test_id("clinic-correction-back").click()
                             expect(view).to_be_visible()
 
-                    search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
+                    search = view.get_by_role("searchbox", name="Suche", exact=True)
                     empty_state = view.get_by_test_id("empty-state")
                     for term, matches in (
                         ("Stimmprobe", {"SYN-2071"}),
@@ -390,7 +408,9 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
-                        expect(count).to_have_text("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
+                        expect(count).to_be_visible()
+                        expect(count).to_have_text(str(len(expected)))
+                        expect(count).to_have_accessible_name("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
                         if not expected:
                             expect(empty_state).to_contain_text("Keine Treffer")
 
@@ -400,7 +420,9 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     assert_items(cleared.value, visible)
                     expect(search).to_have_value("")
                     expect(rows).to_have_count(len(visible))
-                    expect(count).to_have_text("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
+                    expect(count).to_be_visible()
+                    expect(count).to_have_text(str(len(visible)))
+                    expect(count).to_have_accessible_name("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
                     if not visible:
                         expect(empty_state).to_contain_text("Keine Diktate")
                     assert_columns()
@@ -469,7 +491,7 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             table_toggle = view.get_by_test_id("worklist-table-toggle")
             table_toggle.click()
             named_filter = view.locator("#wf-select")
-            search = view.get_by_placeholder("Suchen nach Name, Team oder Fallnummer")
+            search = view.get_by_role("searchbox", name="Suche")
             status = view.get_by_test_id("worklist-status-filter")
             rows = view.locator("[data-row]")
             dictation_id = target["dictation_id"]

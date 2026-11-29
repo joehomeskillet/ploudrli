@@ -68,7 +68,7 @@ def test_type_persists_and_reaches_asr(upload_take, api, author, requested, expe
     fields = {} if requested is None else {'recording_type': requested}
     if idempotent_take:
         fields['clinic_take_id'] = str(uuid4())
-    if diarize:
+    if diarize and not idempotent_take:
         fields['use_speech_recognition'] = 'false'
     response = upload(**fields, min_speakers='5', max_speakers='6')
     assert response.status_code == 202, response.get_data(as_text=True)
@@ -96,6 +96,20 @@ def test_type_persists_and_reaches_asr(upload_take, api, author, requested, expe
     assert job.status == 'completed', job.error_message
     [request] = connector.requests
     assert (request.min_speakers, request.max_speakers, request.diarize) == (minimum, maximum, diarize)
+
+
+@pytest.mark.parametrize('kind', ['sitzung', 'patientengespraech'])
+def test_browser_take_can_save_multi_speaker_audio_without_recognition(upload_take, kind):
+    upload, _connector = upload_take
+    fields = {'recording_type': kind, 'clinic_take_id': str(uuid4()), 'use_speech_recognition': 'false'}
+    response = upload(**fields)
+    assert response.status_code == 202, response.get_data(as_text=True)
+    body = response.json
+    assert body['use_speech_recognition'] is False
+    assert body['recording_type'] == kind
+    assert ProcessingJob.query.filter_by(recording_id=body['id']).count() == 0
+    replay = upload(**fields)
+    assert (replay.status_code, replay.json) == (200, body)
 
 
 @pytest.mark.parametrize('invalid', ['', 'BERICHT', 'other', ['bericht', 'other']])

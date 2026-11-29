@@ -174,8 +174,8 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             worklist.wait_for(state="visible", timeout=30000)
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
-            author = row.locator('[data-cell="author"]').text_content().removeprefix("Diktiert von:").strip()
-            pool = row.locator('[data-cell="pool"]').text_content().removeprefix("Schreibdienst:").strip()
+            author = row.locator('[data-cell="author"]').inner_text().removeprefix('Diktiert von:').strip()
+            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Schreibdienst:').strip()
             row.click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")

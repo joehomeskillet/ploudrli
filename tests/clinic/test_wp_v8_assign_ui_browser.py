@@ -81,6 +81,7 @@ def test_assignment_browser(tmp_path):
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     base = f'http://127.0.0.1:{port}'
                     page.goto(base + '/assignment-proof/lead')
+                    page.get_by_test_id('worklist-table-toggle').click()
                     page.get_by_test_id('preview-row').first.click()
                     history = page.get_by_test_id('history-panel')
                     page.keyboard.press('Control+i')
@@ -123,6 +124,7 @@ def test_assignment_browser(tmp_path):
                     expect(page.locator('[data-testid=detail-panel]')).to_have_count(0)
                     expect(page.get_by_text('Zugewiesen an: Qa-visual', exact=True)).to_be_visible()
                     page.goto(base + '/assignment-proof/typist')
+                    page.get_by_test_id('worklist-table-toggle').click()
                     page.get_by_test_id('preview-row').first.click()
                     expect(page.get_by_text('Zugewiesen an: Qa-visual', exact=True)).to_be_visible()
                     expect(page.get_by_role('button', name='Zuweisen', exact=True)).to_have_count(0)

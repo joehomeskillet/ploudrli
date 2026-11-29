@@ -655,12 +655,23 @@ def create_blueprint(
         self_correction = target is not None and target.mode == 'self_correction'
         staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
         if not (self_correction or staff_pools):
-            return jsonify(routable=False)
+            return jsonify(routable=False, can_save_report=True)
         if target is None:
             return jsonify(routable=True)
         destination = take_destination(target, staff_pools)
         if target.recipient_user_ids:
             destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
+        if target.default_version > 0 and not self_correction:
+            if target.mode == 'staff_pool':
+                teams = [pool for pool in staff_pools if pool.id in target.target_ids]
+            elif target.mode == 'person':
+                recipient = target.recipient_user_ids[0]
+                teams = [pool for pool in staff_pools if recipient in rd._member_ids(pool.id)]
+            else:
+                teams = staff_pools
+            names = pools.staff_service_names(teams)
+            if names:
+                destination['default_secretariat'] = {'names': names, 'version': target.default_version}
         return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')

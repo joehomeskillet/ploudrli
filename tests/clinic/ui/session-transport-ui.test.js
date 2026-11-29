@@ -54,16 +54,7 @@ it('mounts the shared status in settings', () => {
     expect(SettingsView.template).toContain('<SessionTransportNotice ');
 });
 
-it('mounts the shared status in recording through its setup binding', () => {
-    const setup = RecordingView.setup({ vue: { ref: Vue.ref, computed: Vue.computed, reactive: Vue.reactive }, currentUser: { id: 7 }, recorder: {}, uploadFile: vi.fn() }, {});
-    expect(setup.SessionTransportNotice).toBe(SessionTransportNotice);
-    expect(RecordingView.template).toContain('<component :is="SessionTransportNotice" ');
-});
-
-it('mounts the shared status in the correction body through its setup binding', () => {
-    const source = readFileSync(new URL('../../../static/js/clinic/compose-correction.js', import.meta.url), 'utf8');
-    expect([...source.matchAll(/from '\.\/compose-settings\.js'/g)]).toHaveLength(1);
-    const setup = CorrectionBody.setup({ vue: Vue, currentUser: { id: 7 }, dictationId: 'd1' }, {});
-    expect(setup.SessionTransportNotice).toBe(SessionTransportNotice);
-    expect(CorrectionBody.template).toContain('<component :is="SessionTransportNotice" ');
+it('keeps the shared device notice off the recorder and writing desk', () => {
+    expect(RecordingView.template).not.toContain('SessionTransportNotice');
+    expect(CorrectionBody.template).not.toContain('SessionTransportNotice');
 });

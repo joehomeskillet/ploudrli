@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RecordingsView } from '../../../static/js/clinic/compose-recordings.js';
+import { RecordingTypeDetails, RecordingsView } from '../../../static/js/clinic/compose-recordings.js';
 import {
     createRecordingsController, createRecordingsMemory, dayHeading, formatLongDay, groupByDay, matchesQuery, periodOf, periodRange,
     shiftDay, toViewRow, TEXT,
@@ -27,6 +27,11 @@ describe('recordings prototype look (V8 P01)', () => {
         expect(tpl).toContain('data-testid="open-link"');
         expect(tpl).toContain('data-testid="filter-status"');
         expect(tpl).toContain('data-testid="filter-period"');
+        expect(tpl).toContain('data-testid="filter-type"');
+        expect(tpl).toMatch(/class="record-subtitle"[\s\S]*<RecordingTypeDetails[\s\S]*data-testid="recording-text-state"/);
+        expect(RecordingTypeDetails.template).toMatch(/data-testid="recording-type"[\s\S]*data-testid="recording-routing"/);
+        expect(RecordingTypeDetails.template).toContain('<path :d="r.typeIcon"');
+        expect(RecordingTypeDetails.template).toContain("'fa-regular fa-envelope' : 'fa-solid fa-lock'");
     });
 
     it('formats day headings relative to the Zurich day', () => {
