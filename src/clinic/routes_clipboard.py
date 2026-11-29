@@ -17,7 +17,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import config, release, revisions, richtext
+from src.clinic import bundle_store, config, release, revisions, richtext
 from src.clinic.clipboard_ledger import AuditClipboardLedger
 from src.clinic.kis import LOOKUP_ABSENT, LOOKUP_CONFIRMED, LOOKUP_UNKNOWN
 from src.clinic.models import ClinicDictation, ClinicRelease, ClinicTranscriptRevision
@@ -57,7 +57,12 @@ def _problem(status: int) -> Response:
 
 
 def client_can_copy() -> bool:
-    return config.client_capabilities()['profiles'][config.client_profile()].get('document_export') is not False
+    try:
+        profile = config.client_profile()
+        profiles = config.client_capabilities().get('profiles') or {}
+    except (FileNotFoundError, config.UnknownClientProfileError):
+        return False
+    return profile in profiles and profiles[profile].get('document_export') is not False
 
 
 def clipboard_binding(
@@ -100,6 +105,7 @@ def prepare_clipboard(
     ledger: MutableMapping[str, OutputAttempt], dictation: ClinicDictation,
     revision: ClinicTranscriptRevision, source: OutputSource, *, actor: int, request_id: str,
     allowed: bool, text_format: str = FORMAT_FORMATTED, expected_binding: str | None = None,
+    release_id: str | None = None,
 ) -> tuple[OutputAttempt, dict[str, str]]:
     """Claim the attempt as UNKNOWN and return it with the requested flavours.
 
@@ -117,11 +123,17 @@ def prepare_clipboard(
     binding = clipboard_binding(revision, source, active)
     if expected_binding is not None and expected_binding != binding:
         raise OutputAttemptError('stale clipboard binding')
-    version, doc = (_released_document(active) if active is not None
-                    else richtext.load_latest_document(revision.id))
+    if release_id is not None and (release_id != binding or text_format != FORMAT_PLAIN):
+        raise OutputAttemptError('live transfer requires the active release and plain text')
+    if active is not None:
+        version, doc = _released_document(active)
+    else:
+        version, doc, _ = bundle_store.load_text(revision.id)
     settings = {'format': text_format}
     if version or active is not None:
         settings['document_version'] = str(version)
+    if release_id is not None:
+        settings['surface'] = 'live_transfer'
     attempt, = freeze_output_attempts(
         dictation, source, source, actor_user_id=actor, request_id=request_id, allowed=allowed,
         mode='accepted' if active is not None else WORKING_COPY, release_id=active.id if active else None,
@@ -150,6 +162,7 @@ def prepare_clipboard(
 def report_clipboard(
     ledger: MutableMapping[str, OutputAttempt], dictation: ClinicDictation,
     revision: ClinicTranscriptRevision, *, actor: int, request_id: str, outcome: str,
+    release_id: str | None = None,
 ) -> OutputAttempt:
     """Apply the browser-reported outcome; a receipt is appended only for `copied`."""
     if outcome not in OUTCOMES:
@@ -162,6 +175,11 @@ def report_clipboard(
     if (claim.source.dictation_id != dictation.id or claim.source.text_revision_id != revision.id
             or claim.source.text_hash != revision.normalised_text_hash):
         raise OutputAttemptError('clipboard outcome names a different revision')
+    settings = dict(claim.format_settings)
+    release_required = settings.get('surface') == 'live_transfer' or (
+        claim.release_id is not None and 'document_version' not in settings)
+    if (release_required or release_id is not None) and release_id != claim.release_id:
+        raise OutputAttemptError('clipboard outcome names a different release')
     result = record_output_result(claim, claim, OUTCOMES[outcome])
     if outcome == 'copied':
         record_output(dictation, revision, actor, CHANNEL_CLIPBOARD, TARGET,
@@ -225,6 +243,16 @@ def create_blueprint(
         response.headers['Cache-Control'] = 'no-store'
         return response
 
+    def requested_release() -> str | None:
+        value = request.args.get('release_id')
+        if value is not None:
+            try:
+                if str(UUID(value)) != value:
+                    raise ValueError
+            except ValueError:
+                abort(400)
+        return value
+
     @bp.get(PATH)
     def prepare(dictation_id: UUID, revision_id: UUID) -> Response:
         dictation, revision = objects(dictation_id, revision_id)
@@ -236,7 +264,7 @@ def create_blueprint(
             claim, flavors = prepare_clipboard(
                 ledger, dictation, revision, source_for(dictation), actor=current_user.id,
                 request_id=key, allowed=True, text_format=text_format,
-                expected_binding=request.args.get('binding'))
+                expected_binding=request.args.get('binding'), release_id=requested_release())
         except (OutputAttemptError, RichTextError):
             return _problem(409)
         except ValueError:
@@ -259,7 +287,7 @@ def create_blueprint(
         try:
             result = report_clipboard(
                 ledger, dictation, revision, actor=current_user.id,
-                request_id=key, outcome=body['outcome'])
+                request_id=key, outcome=body['outcome'], release_id=requested_release())
         except OutputAttemptError:
             return _problem(409)
         db.session.commit()

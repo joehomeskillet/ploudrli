@@ -1045,9 +1045,12 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    A request is API-shaped when it targets an /api/ path, presented an
+    API token in any of the forms token_auth accepts, or explicitly asks
+    for JSON (JSON body, XMLHttpRequest, or an Accept header preferring
+    JSON). The data path prefixes of the clinic error pages (e.g. /admin/)
+    are not used here: a browser page load of such a path keeps the login
+    redirect.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1055,7 +1058,14 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token:
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
+    )
+    if request.path.startswith('/api/') or presented_token or asks_for_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1086,7 +1096,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1139,7 +1148,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1476,9 +1484,8 @@ def register_clinic_audio(flask_app):
     durable (clinic_dictation_protection). The mounted sdict export uses that same current
     revision. A source that cannot be read stays empty and is never replaced by synthetic audio.
     """
-    from flask import abort
     from src.clinic import (app_wiring, bundle_store, config, local_tts, policy, pool_policy,
-                            revisions, richtext, routes_audio, routes_bundle, routes_clipboard, routes_correction,
+                            revisions, routes_audio, routes_bundle, routes_clipboard, routes_correction,
                             routes_correction_documents, routes_dictation_properties, routes_live,
                             routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
@@ -1487,7 +1494,6 @@ def register_clinic_audio(flask_app):
     from src.clinic.ingest import IngestService
     from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
     from src.clinic.models import ClinicDictation
-    from src.clinic.rich_text_doc import RichTextError
     from src.clinic.richtext_graphics import GraphicStore
     from src.clinic.routes_richtext_graphics import create_blueprint as create_graphics_blueprint
 
@@ -1522,21 +1528,8 @@ def register_clinic_audio(flask_app):
 
     def bundle_load(_actor, dictation_id, include_audio):
         dictation = db.session.get(ClinicDictation, dictation_id)
-        if dictation is None:
-            return None
-        loaded = bundle_store.load(dictation, originals_root, load_sources, include_audio=include_audio)
-        if loaded is None:
-            return None
-        head = revisions.current_revision(dictation)
-        if head is not None and db.session.get(bundle_store.ClinicBundleDocument, head.id) is None:
-            try:
-                _, doc = richtext.load_latest_document(head.id)
-            except RichTextError:
-                abort(409)
-            if doc is not None:
-                return routes_bundle.BundleSession(
-                    doc=doc, audio=loaded.audio, version=loaded.version, audio_synced=loaded.audio_synced)
-        return loaded
+        return None if dictation is None else bundle_store.load(
+            dictation, originals_root, load_sources, include_audio=include_audio)
 
     def bundle_persist(actor, dictation_id, doc, audio, expected):
         return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
@@ -1614,7 +1607,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1633,7 +1627,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)

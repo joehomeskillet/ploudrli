@@ -101,8 +101,8 @@ def _check_output(
 
 
 def output_attempt_key(actor_user_id: int, request_id: str, dictation_id: str, channel: str, target: str) -> str:
-    return payload_hash({"actor": actor_user_id, "request": request_id, "dictation": dictation_id,
-                         "channel": channel, "target": target})
+    return payload_hash({'actor': actor_user_id, 'request': request_id, 'dictation': dictation_id,
+                         'channel': channel, 'target': target})
 
 
 def freeze_output_attempts(

@@ -34,17 +34,19 @@ import { formatDictationReference, STATUS_LABELS } from './worklist-ui.js';
 import { createClinicApiClient } from './api-client.js';
 import { SessionTransportNotice } from './compose-settings.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
-import { CorrectionAudioPanel, DictationSummary, createCorrectionToolbar, useCorrectionEditor, vTip, createRepeatTranscription, REPEAT_TEXT } from './correction-editor-ui.js';
+import { CorrectionAudioPanel, DictationSummary, createCorrectionToolbar, useCorrectionEditor, vTip, createRepeatTranscription, REPEAT_TEXT, insertDocumentChoiceRun } from './correction-editor-ui.js';
 import { LABELS as ALIGN_LABELS, createPlaybackHighlighter, useCorrectionAlignment } from './correction-alignment-ui.js';
 import { CorrectionWaveform } from './correction-waveform-ui.js';
 import { createHandmicView } from './handmic-webhid.js';
-import { PlaybackTempo, usePlaybackTempo } from './playback-tempo-ui.js';
+import { PlaybackTempo, TEMPO_MAX, TEMPO_MIN, usePlaybackTempo } from './playback-tempo-ui.js';
 import { MODES, useCorrectionModes } from './correction-modes-ui.js';
 import { useCorrectionSave } from './correction-save-ui.js';
 import { applyReplacements, findMatches, transformSelectionCase } from './correction-toolbar-ui.js';
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
 import { PlaybackGain, usePlaybackGain } from './playback-gain-ui.js';
+import { dispatchBinding, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
+import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALOG } from './vocabulary-ui.js';
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 
@@ -120,15 +122,18 @@ export const TEXT = Object.freeze({
     toWorklist: 'Zur Arbeitsliste',
     workspace: 'Editorarbeitsbereich',
     dictatedBy: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Schreibdienst',
     editing: 'Bearbeitung',
     workerHeld: 'Von Ihnen übernommen',
     workerForeign: 'Von anderer Person übernommen',
     workerLost: 'Übernahme verloren',
     workerFree: 'Noch nicht übernommen',
-    templateMenu: 'Textbaustein einfügen',
+    templateMenu: 'Vorlage einfügen',
+    blocksHeading: 'Textbausteine',
+    blocksMore: 'Weitere Bausteine',
+    blocksFailed: 'Textbaustein konnte nicht geladen werden.',
     openAssignment: 'Zuordnung offen',
-    noPool: 'Kein Pool zugewiesen',
+    noPool: 'Kein Schreibdienst zugeordnet',
     options: 'Wiedergabeoptionen',
     audioUnsynced: 'Text und Audio sind nicht synchronisiert.',
     highlightOn: 'Wortmarkierung ausschalten',
@@ -172,7 +177,6 @@ export const TEXT = Object.freeze({
     closeFailed: 'Schliessen nicht möglich: Die Änderungen konnten nicht gespeichert werden.',
     closeReleaseFailed: 'Das Ende der Bearbeitung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.',
     toolbar: 'Werkzeugleiste',
-    template: 'Vorlage',
     noTemplate: 'Keine Vorlage gewählt',
     seekSelection: 'Zur Auswahl im Audio springen',
     reload: 'Aktuellen Stand laden',
@@ -613,7 +617,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Element holding the aligned words; the highlighter marks [data-link] children and follows them. */
-            function bindAlignmentRoot(node) {
+    function bindAlignmentRoot(node) {
         const root = isNode(node) ? node : null;
         if (root === alignmentRoot) return;
         alignmentRoot = root;
@@ -1245,6 +1249,12 @@ const UiIcon = {
  * and the spacing of the child panels. Tokens only, so light and dark both work.
  */
 const LOCAL_CSS = `
+.v8-ui .editor-page .document-choice{position:static;margin:8px 12px;color:var(--v8-text)}
+.v8-ui .document-choice :is(.button,.snippet-option),.v8-ui .editor-page [data-tool=template]{min-height:48px;min-width:48px}
+.v8-ui .document-choice .snippet-option{overflow-wrap:anywhere;display:block}
+.v8-ui .document-choice :is(h3,h4,.document-preview):focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
+.v8-ui .document-choice .document-preview{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:9lh;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--v8-s2)}
+.v8-ui .document-choice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:transparent;border-color:transparent}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
@@ -1285,7 +1295,9 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .editor-status-right{flex-wrap:wrap;white-space:normal;min-width:0}
 .v8-ui .editor-page .editor-workspace[data-dirty=true] .editor-status>[role=status]{color:var(--v8-text);font-weight:650}
 .v8-ui .editor-page .editor-workspace[data-dirty=true] .status-dot{background:var(--burgundy)}
-.v8-ui .editor-page .shortcut-list kbd{background:var(--v8-s2);color:var(--v8-text);border-color:var(--line)}
+.v8-ui .editor-page .shortcut-list kbd{background:var(--v8-s2);color:var(--v8-text);border-color:var(--line);white-space:normal;overflow-wrap:anywhere}
+.v8-ui .editor-page .shortcut-list dd{min-width:0}
+.v8-ui .editor-page .shortcut-popover .popover-heading button{min-width:48px;min-height:48px}
 .v8-ui .editor-page .live-inline-status .button{min-height:32px;padding:5px 12px;font-size:12px}
 .v8-ui .editor-page .live-inline-status .button:not(.primary){color:var(--v8-text)}
 .v8-ui .editor-page :is(.live-inline-status .button,.alignment-panel .panel-header>button):disabled{background:var(--v8-s2);border-color:var(--line);color:var(--v8-text);opacity:.55;cursor:not-allowed}
@@ -1422,6 +1434,9 @@ export const CorrectionBody = {
             styleEl.textContent = LOCAL_CSS;
             document.head.appendChild(styleEl);
         }
+        // Controller-only callers can supply a minimal Vue facade without reactive/watch.
+        const bindingVue = V.reactive ? V : { reactive: (value) => value, watch: () => () => {}, ...V };
+        const { state: keyBindings } = useKeyBindings(bindingVue, c.client, () => props.currentUser?.id);
         const showDiff = V.ref(false);
         const e = c.editor;
         const a = c.alignment;
@@ -1474,6 +1489,9 @@ export const CorrectionBody = {
 
         // V8 chrome stays shared. In document mode the fields and all edits use the same canonical draft.
         const textEl = V.shallowRef(null);
+        const player = V.shallowRef(null);
+        const audioMarkers = V.shallowRef(null);
+        const markerMessage = V.ref('');
         const runRoot = V.shallowRef(null);
         const rawDocumentText = V.computed(() => doc.doc.value.nodes.map((node) => node.runs.map((run) => run.text).join('')).join('\n'));
         const runRanges = V.computed(() => {
@@ -1531,7 +1549,7 @@ export const CorrectionBody = {
                 if (documentMode.value) {
                     const selected = currentRun.value;
                     const el = selected && runField(selected.run.id);
-                    return { text: rawDocumentText.value,
+                    return { text: rawDocumentText.value, runId: selected?.run.id ?? null,
                         start: el ? selected.start + el.selectionStart : 0, end: el ? selected.start + el.selectionEnd : 0 };
                 }
                 const el = textEl.value;
@@ -1540,7 +1558,11 @@ export const CorrectionBody = {
             write(next) {
                 if (documentMode.value) return;
                 if (c.setText(next.text)) {
-                    later(() => textEl.value?.setSelectionRange(next.start, next.end, next.direction));
+                    later(() => {
+                        const field = textEl.value;
+                        if (next.direction === undefined) field?.setSelectionRange(next.start, next.end);
+                        else field?.setSelectionRange(next.start, next.end, next.direction);
+                    });
                 }
             },
             select(start, end) {
@@ -1551,6 +1573,19 @@ export const CorrectionBody = {
                 const offset = range ? range.start : 0;
                 el.setSelectionRange(Math.max(0, start - offset), end - offset);
             },
+        };
+        const vocabulary = createVocabularyStore(c.client);
+        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
+        const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
+            ? vocabulary.saveEntry(draft)
+            : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => {
+            const field = documentMode.value ? runField(currentRun.value?.run.id) : textEl.value;
+            field?.focus();
+        });
+        const addSelectedPhrase = () => {
+            if (!canAddPhrase.value) return;
+            const { text, start, end } = editorPort.read();
+            return entryModal.openSelectedEntry(text.slice(start, end));
         };
         const tb = createCorrectionToolbar({
             editor: editorPort,
@@ -1587,12 +1622,15 @@ export const CorrectionBody = {
             if (!canEdit.value || !currentRun.value) return false;
             const { node, run } = currentRun.value;
             const field = runField(run.id);
-            if (!field) return false;
-            const start = field.selectionStart;
-            const next = run.text.slice(0, start) + text + run.text.slice(field.selectionEnd);
-            const changed = doc.editRun(node.id, run.id, next);
-            later(() => { field.focus(); field.setSelectionRange(start + text.length, start + text.length); });
-            return changed;
+            if (!field || field.value !== run.text) return false;
+            const before = { runId: run.id, start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
+            const next = run.text.slice(0, before.start) + text + run.text.slice(before.end);
+            if (sanitizePaste(next).changed) return false;
+            const caret = before.start + text.length;
+            const after = { runId: run.id, start: caret, end: caret };
+            if (!doc.editRun(node.id, run.id, next, { before, after })) return false;
+            restoreRunSelection(after);
+            return true;
         }
         function insertManualRun(text = '', before = false) {
             if (!canEdit.value || !currentRun.value) return false;
@@ -1662,6 +1700,7 @@ export const CorrectionBody = {
         if (typeof V.watch === 'function') {
             V.watch(c.loadGeneration, () => { tb.reset(); });
             V.watch(canEdit, () => { tb.refresh(); });
+            V.watch(audioMarkers, () => { markerMessage.value = ''; });
             if (doc) V.watch(doc.doc, () => tb.notifyChange());
             V.watch([followOn, currentLink, highlightOn], ([follow, word, highlight]) => {
                 if (!follow || !word || !highlight || drawer.value) return;
@@ -1700,21 +1739,81 @@ export const CorrectionBody = {
         }
         const setRunRoot = (node) => { runRoot.value = node; };
         const onTextInput = (event) => { c.onInput(event); tb.notifyChange(); };
-        const onTextKeydown = (event) => {
-            c.onKeydown(event);
-            if (event.isComposing) return;
-            if (documentMode.value && (event.ctrlKey || event.metaKey) && !event.altKey) {
+        const onSectionKeydown = (event) => {
+            if (event.defaultPrevented || !event.currentTarget.ownerDocument.hasFocus()) return;
+            if (event.isComposing || event.keyCode === 229 || entryModal.entryDialog.value?.contains(event.target)) return;
+            if (event.key === 'F5' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                onFinishKeydown(event);
+                return;
+            }
+            const inRun = documentMode.value && runRoot.value?.contains(event.target);
+            const inEditor = event.target === textEl.value || inRun;
+            if (inEditor && canAddPhrase.value && !event.shiftKey && event.altKey
+                && (event.ctrlKey || event.metaKey) && !event.getModifierState?.('AltGraph')
+                && (event.key?.toLowerCase() === 'p' || (event.metaKey && event.code === 'KeyP'))) {
+                event.preventDefault();
+                if (!event.repeat) addSelectedPhrase();
+                return;
+            }
+            if (event.repeat) return;
+            if (!event.altKey) {
+                if (!event.shiftKey && Boolean(event.ctrlKey) !== Boolean(event.metaKey) && c.onShortcut(event)) return;
                 const key = event.key.toLowerCase();
+                const mod = Boolean(event.ctrlKey) !== Boolean(event.metaKey);
+                const helpKey = key === 'f1' && !event.ctrlKey && !event.metaKey && !event.shiftKey;
                 const format = FORMAT_KEYS[key];
-                if (format || key === 'z' || key === 'y' || key === 'enter') {
+                if (mod && inRun && (format || key === 'z' || key === 'y' || key === 'enter')) {
                     event.preventDefault();
                     if (format && canEdit.value) doc.toggleFormat(format);
                     else if (key === 'enter') insertParagraph();
                     else if (key === 'z' || key === 'y') historyAction(key === 'y' || event.shiftKey ? 'redo' : 'undo');
                     return;
                 }
+                const editKey = mod && (key === 'z' || key === 'f' || (key === 'm' && event.shiftKey)
+                    || (!event.shiftKey && ['y', 'h', 'enter'].includes(key)));
+                if ((helpKey || (inEditor && editKey)) && tb.shortcut(event)) {
+                    event.preventDefault();
+                    return;
+                }
             }
-            if (tb.shortcut(event)) event.preventDefault();
+            const actions = {};
+            if (canEdit.value && historyState.value.canUndo) actions.undo = () => historyAction('undo');
+            if (canEdit.value && historyState.value.canRedo) actions.redo = () => historyAction('redo');
+            const media = c.audioEl.value;
+            const controls = player.value;
+            const marks = audioMarkers.value;
+            if (e.audio.value.status === 'ready' && media && controls) {
+                actions.play_pause = controls.toggle;
+                if (!media.paused) actions.stop = () => media.pause();
+                const tempo = controls.tempo;
+                if (media.playbackRate < TEMPO_MAX) actions.speed_up = tempo.faster;
+                if (media.playbackRate > TEMPO_MIN) actions.speed_down = tempo.slower;
+                if (Number.isFinite(media.duration)) {
+                    actions.rewind = () => tempo.rewind(c.stepSeconds);
+                    actions.forward = () => tempo.skip(c.stepSeconds);
+                }
+                const position = c.getPositionMs();
+                if (marks && Number.isInteger(position) && position >= 0) {
+                    if (marks.writable && !marks.busy) actions.insert_marker = async () => {
+                        const result = await marks.create({ type: 'SECTION' });
+                        if (marks === audioMarkers.value && result?.message) markerMessage.value = result.message;
+                    };
+                    let previous;
+                    for (const mark of marks.markers) {
+                        if (mark.historical) continue;
+                        if (mark.positionMs < position) previous = mark;
+                        if (mark.positionMs > position) {
+                            actions.next_marker = () => marks.goTo(mark.id);
+                            break;
+                        }
+                    }
+                    if (previous) actions.previous_marker = () => marks.goTo(previous.id);
+                }
+            }
+            if (dispatchBinding(event, event.currentTarget, keyBindings.bindings, actions)) event.stopPropagation();
+        };
+        const onTextKeydown = (event) => {
+            if (!event.defaultPrevented) c.onKeydown(event);
         };
         function onRunSelection(event, nodeId, runId) {
             doc.select(nodeId, runId);
@@ -1750,15 +1849,181 @@ export const CorrectionBody = {
             if (!s.query) return '';
             return s.matches ? (s.current >= 0 ? (s.current + 1) + ' / ' + s.matches : s.matches + ' Treffer') : TEXT.noMatches;
         };
+        const bindingKeys = (id) => {
+            const chord = keyBindings.bindings[id];
+            return chord?.startsWith('Pedal:') ? null : chord;
+        };
+        const undoKeys = () => [bindingKeys('undo'), 'Strg/Cmd+Z'].filter(Boolean).join(' / ');
+        const redoKeys = () => [bindingKeys('redo'), 'Strg/Cmd+Umschalt+Z'].filter(Boolean).join(' / ');
+        const playerBindings = ['play_pause', 'stop', 'rewind', 'forward', 'speed_up', 'speed_down', 'insert_marker', 'next_marker', 'previous_marker'];
         const SHORTCUTS = V.computed(() => [
-            ['Speichern', 'Strg/Cmd+S'], [TEXT.undo, 'Strg/Cmd+Z'], [TEXT.redo, 'Strg/Cmd+Umschalt+Z'],
+            [TEXT.save, 'Strg/Cmd+S'], [TEXT.undo, undoKeys()], [TEXT.redo, redoKeys()],
             [TEXT.paragraph, 'Strg/Cmd+Enter'], [TEXT.marker, 'Strg/Cmd+Umschalt+M'], [TEXT.find, 'Strg/Cmd+F'],
-            ['Vollbild', 'Strg/Cmd+Umschalt+F'], [TEXT.shortcuts, 'F1'], ['Fertigstellen (wenn verfügbar)', 'F5'],
+            ['Markierten Text hinzufügen', 'Strg/Cmd+Alt+P'],
+            ['Vollbild', 'Strg/Cmd+Umschalt+F'], [TEXT.shortcuts, 'F1'],
+            ['Fertigstellen (wenn verfügbar)', 'F5'],
+            ...playerBindings.filter(bindingKeys).map((id) => [KEY_BINDING_LABELS[id], bindingKeys(id)]),
             ...(documentMode.value ? Object.entries(FORMAT_KEYS).map(([key, format]) => [formatName(format), 'Strg/Cmd+' + key.toUpperCase()]) : []),
         ]);
         const WORKER = { held: TEXT.workerHeld, foreign: TEXT.workerForeign, lost: TEXT.workerLost };
         const workerLabel = () => WORKER[e.lease.value.status] || TEXT.workerFree;
-        const templatesOpen = V.ref(false);
+        const choice = V.shallowRef(null);
+        const templatesOpen = V.computed(() => Boolean(choice.value));
+        const choiceHeading = V.shallowRef(null);
+        const previewHeading = V.shallowRef(null);
+        const choiceNotice = V.ref('');
+        const documentEditor = s.document;
+        const choiceDocument = () => documentEditor?.available.value ? documentEditor.doc.value : null;
+        const choiceWritable = () => canEdit.value && e.leaseController.canWrite();
+        let choiceOpener;
+        const staleChoice = 'Der Text oder die Bearbeitung hat sich geändert. Bitte öffnen Sie die Vorschau erneut.';
+        // Text blocks (personal, pool, global) appear in the same choice dialog as templates.
+        const blocks = V.shallowRef({ items: [], next_cursor: null });
+        const blocksBusy = V.ref(false);
+        const blocksError = V.ref('');
+        let blocksGeneration = 0;
+        const resetBlocks = () => {
+            blocksGeneration += 1;
+            blocks.value = { items: [], next_cursor: null };
+            blocksBusy.value = false;
+            blocksError.value = '';
+        };
+        const requestBlock = async (suffix, apply) => {
+            if (!choice.value || blocksBusy.value || !canEdit.value) return;
+            const generation = ++blocksGeneration;
+            blocksBusy.value = true;
+            blocksError.value = '';
+            const response = await c.client.request('/resources/text-blocks' + suffix);
+            if (generation !== blocksGeneration) return;
+            blocksBusy.value = false;
+            if (response.outcome === 'ok' && response.data) apply(response.data);
+            else blocksError.value = TEXT.blocksFailed;
+        };
+        const loadBlocks = (cursor = null) => requestBlock(cursor ? '?cursor=' + encodeURIComponent(cursor) : '',
+            (page) => { blocks.value = page; });
+        const closeChoice = (message = 'Nicht eingefügt. Der Text wurde nicht geändert.', focusEditor = false) => {
+            if (!choice.value) return;
+            const field = choice.value.draft.field || textEl.value;
+            const heading = choiceHeading.value;
+            const restoreFocus = heading?.parentElement?.contains(heading.ownerDocument.activeElement);
+            choice.value = null;
+            resetBlocks();
+            choiceNotice.value = message;
+            if (focusEditor || restoreFocus) {
+                later(() => (focusEditor || choiceOpener?.disabled ? field : choiceOpener)?.focus());
+            }
+        };
+        function readChoiceDraft(opener, document) {
+            if (!document) return editorPort.read();
+            const { nodeId, runId } = documentEditor.selection.value;
+            const node = document.nodes.find((item) => item.id === nodeId && item.runs.length)
+                || document.nodes.find((item) => item.runs.length);
+            const run = node?.runs.find((item) => item.id === runId) || node?.runs[0];
+            const field = run && opener?.closest('.editor-document')?.querySelector('[data-run-id="' + run.id + '"]');
+            if (!field || field.value !== run.text) return null;
+            return { field, nodeId: node.id, runId: run.id, text: run.text,
+                start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
+        }
+        const toggleChoice = async (opener) => {
+            if (choice.value) return closeChoice();
+            if (!choiceWritable()) return;
+            const document = choiceDocument();
+            const draft = readChoiceDraft(opener, document);
+            if (!draft) {
+                choiceNotice.value = 'Wählen Sie zuerst einen Textabschnitt aus.';
+                return;
+            }
+            choiceOpener = opener;
+            choiceNotice.value = '';
+            shortcutsOpen.value = false;
+            choice.value = { draft, document, text: e.text.value, revision: e.textRevisionId.value,
+                generation: e.lease.value.generation, load: c.loadGeneration.value };
+            later(() => choiceHeading.value?.focus());
+            await Promise.all([e.loadTemplates(), loadBlocks()]);
+        };
+        const sameDraft = (current) => choiceWritable()
+            && current.generation === e.lease.value.generation && current.revision === e.textRevisionId.value
+            && current.load === c.loadGeneration.value && current.text === e.text.value && current.document === choiceDocument();
+        async function pickTemplate(templateId) {
+            const current = choice.value;
+            if (!current || !sameDraft(current)) return closeChoice(staleChoice);
+            const pending = { ...current, preview: null, error: '', busy: true };
+            choice.value = pending;
+            const res = await e.previewTemplate(templateId);
+            if (choice.value !== pending) return;
+            const data = res.data;
+            if (!sameDraft(pending) || (res.outcome === 'ok' && data?.text_revision_id !== pending.revision)) {
+                return closeChoice(staleChoice);
+            }
+            const text = typeof data?.text === 'string' ? data.text.replace(/\r\n?/g, '\n') : '';
+            const mark = typeof data?.insertion_mark === 'string' ? data.insertion_mark : '';
+            const at = mark ? text.indexOf(mark) : -1;
+            const preview = at < 0 ? text : text.slice(0, at) + text.slice(at + mark.length);
+            if (res.outcome !== 'ok' || !preview.trim()) {
+                const error = 'Keine Vorschau möglich. Wählen Sie eine andere Vorlage.';
+                choice.value = { ...pending, busy: false, error };
+                return;
+            }
+            const ready = { ...pending, busy: false, preview, caret: at < 0 ? preview.length : at, losses: data.losses };
+            choice.value = ready;
+            later(() => {
+                const heading = previewHeading.value;
+                if (choice.value === ready && heading?.parentElement?.contains(heading.ownerDocument.activeElement)) heading.focus();
+            });
+        }
+        // A block is shown in the same preview as a template; only «Text einfügen» changes the dictation.
+        async function pickBlock(blockId) {
+            const current = choice.value;
+            if (!current || !sameDraft(current)) return closeChoice(staleChoice);
+            const pending = { ...current, preview: null, error: '', busy: true };
+            choice.value = pending;
+            let block = null;
+            await requestBlock('/' + encodeURIComponent(blockId), (data) => { block = data; });
+            if (choice.value !== pending) return;
+            if (!sameDraft(pending)) return closeChoice(staleChoice);
+            const preview = typeof block?.insert_text === 'string' ? block.insert_text.replace(/\r\n?/g, '\n') : '';
+            if (!preview.trim()) {
+                choice.value = { ...pending, busy: false };
+                if (block) blocksError.value = TEXT.blocksFailed;
+                return;
+            }
+            const ready = { ...pending, busy: false, preview, caret: preview.length, losses: [] };
+            choice.value = ready;
+            later(() => {
+                const heading = previewHeading.value;
+                if (choice.value === ready && heading?.parentElement?.contains(heading.ownerDocument.activeElement)) heading.focus();
+            });
+        }
+        function insertChoice() {
+            const current = choice.value;
+            if (!current?.preview) return;
+            if (!sameDraft(current)) return closeChoice(staleChoice);
+            const { draft, document } = current;
+            const { text, start, end } = draft;
+            const next = text.slice(0, start) + current.preview + text.slice(end);
+            if (next === text) return closeChoice('Der ausgewählte Text ist bereits im Diktat.');
+            // A document sends both its structure and its plain text in the correction save.
+            const encoder = new TextEncoder();
+            const size = (value) => encoder.encode(JSON.stringify(value)).length;
+            const bytes = document ? size({ text: current.text, document }) + 2 * (size(next) - size(text)) : size(next);
+            const tooManyCharacters = document && [...current.text].length - [...text].length + [...next].length > 1_000_000;
+            if (tooManyCharacters || bytes > 2 * 1024 * 1024 - 512) {
+                choice.value = { ...current, preview: null, error: 'Der Text wäre zu lang zum Speichern. Wählen Sie eine kürzere Vorlage.' };
+                return;
+            }
+            closeChoice('', true);
+            const caret = start + current.caret;
+            const inserted = document ? insertDocumentChoiceRun(documentEditor, draft, next, caret)
+                : tb.insertText(current.preview, draft, current.caret);
+            if (inserted && document) later(() => draft.field.setSelectionRange(caret, caret));
+            choiceNotice.value = inserted ? 'Text eingefügt. Mit «Rückgängig» stellen Sie den vorherigen Text wieder her.'
+                : 'Dieser Text kann hier nicht unverändert eingefügt werden.';
+        }
+        V.watch?.([canEdit, e.text, e.textRevisionId, e.lease, c.loadGeneration, choiceDocument], () => {
+            if (choice.value && !sameDraft(choice.value)) closeChoice(staleChoice);
+        }, { flush: 'sync' });
+        V.watch?.(() => props.currentUser.id, () => closeChoice());
+        V.onBeforeUnmount?.(() => { choice.value = null; resetBlocks(); });
         const DRAWER_TITLES = { assignment: TEXT.ctxAssignment, marks: TEXT.ctxMarks, options: TEXT.ctxOptions };
         const drawerTitle = () => DRAWER_TITLES[drawer.value] || '';
         const closeDrawer = () => {
@@ -1782,7 +2047,6 @@ export const CorrectionBody = {
         }
         // saveMessage already says "Nicht gespeicherte Änderungen." while dirty; do not repeat it.
         const unsavedSuffix = () => Boolean(e.dirty.value) && !/nicht gespeicherte/i.test(String(s.message.value || ''));
-        const pickTemplate = (id) => { templatesOpen.value = false; if (id) e.applyTemplate(id); };
         const toolStatus = () => (!c.asrWait.value && tbState.value.readOnlyReason) || tbState.value.message || '';
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
@@ -1836,9 +2100,12 @@ export const CorrectionBody = {
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
-            onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
-            repeatState: c.repeat.state, REPEAT_TEXT,
+            onSectionKeydown, player, audioMarkers, markerMessage, undoKeys, redoKeys, KEY_BINDING_SCOPE,
+            ...entryModal, entryAllowed: canAddPhrase, entryListName: 'Eigene Liste', addSelectedPhrase, canAddPhrase,
             SessionTransportNotice,
+            onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
+            blocks, blocksBusy, blocksError, loadBlocks, pickBlock,
+            repeatState: c.repeat.state, REPEAT_TEXT,
             documentMode, doc, setRunRoot, currentRun, selectedNodeIndex, canSeekRun, currentLink, historyState, historyAction,
             FORMATS, formatName, runLabel, insertParagraph, insertManualRun, moveParagraph, documentFeedback, replaceMatches, onRunSelection, onRunInput, onRunPaste, activatePassage,
             text: e.text, canEdit, editAllowed: e.canEdit, dirty: e.dirty, textRevisionId: e.textRevisionId,
@@ -1849,6 +2116,7 @@ export const CorrectionBody = {
             alignStatus: a.status, alignError: a.error,
             revisionAlignment, segments: revisionAlignment.segments, alignAnnouncement: a.announcement,
             saveState: s.state, saveMessage: s.message,
+            choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, insertChoice,
             mode: m.mode, modeStatus: m.status, modeError: m.error, modeAnnouncement: m.announcement,
             backstepSeconds: m.backstepSeconds,
             ready: c.ready, loadGeneration: c.loadGeneration, revisionGeneration: c.revisionGeneration,
@@ -1860,7 +2128,7 @@ export const CorrectionBody = {
     },
     template: `
 <section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" aria-labelledby="ccv-title" :aria-busy="loading ? 'true' : 'false'"
-         @keydown.f5.exact.capture="onFinishKeydown" @keydown="c.onShortcut($event)">
+         @keydown.capture="onSectionKeydown">
   <div class="pagehead">
     <div>
       <div class="hline">
@@ -1937,8 +2205,8 @@ export const CorrectionBody = {
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
-      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
-              :style="[FOCUS, b.id === 'release' && { minHeight: '48px' }]" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
+      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']" :style="FOCUS" style="min-height: 48px"
+              :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
@@ -1978,7 +2246,7 @@ export const CorrectionBody = {
           </span>
         </span>
         <audio preload="metadata" hidden :ref="c.bindAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
-        <PlaybackTempo v-if="audioEl" :audio="audioEl" :step-seconds="c.stepSeconds" :on-sync="c.onSync" :on-toggle="c.togglePlayback" />
+        <PlaybackTempo v-if="audioEl" ref="player" :audio="audioEl" :step-seconds="c.stepSeconds" :on-sync="c.onSync" :on-toggle="c.togglePlayback" />
         <span class="word-sync-controls">
           <span class="tool-wrap" v-tip="{ label: highlightOn ? TEXT.highlightOn : TEXT.highlightOff }">
             <button type="button" class="icon-button" :style="FOCUS" :aria-pressed="String(highlightOn)" :aria-label="highlightOn ? TEXT.highlightOn : TEXT.highlightOff"
@@ -1996,14 +2264,15 @@ export const CorrectionBody = {
         <span v-if="audioSynced === false">{{ TEXT.audioUnsynced + ' ' }}</span>
         <span v-if="alignmentNotice" data-testid="alignment-notice">{{ alignmentNotice + ' ' }}</span>
         <span v-if="pedalStatus" data-testid="pedal-status">{{ pedalStatus }}</span>
+        <span v-if="markerMessage">{{ markerMessage }}</span>
       </p>
 
-      <div class="editor-document" @keydown.esc="shortcutsOpen = false; templatesOpen = false">
+      <div class="editor-document" @keydown.esc="shortcutsOpen = false; closeChoice()">
         <div class="editorbar symbol-toolbar" role="toolbar" :aria-label="TEXT.toolbar" data-testid="toolbar">
           <div class="toolbar-group">
-            <span class="tool-wrap" v-tip="{ label: TEXT.undo, keys: 'Strg/Cmd+Z' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.undo"
+            <span class="tool-wrap" v-tip="{ label: TEXT.undo, keys: undoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.undo"
                     :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /></button></span>
-            <span class="tool-wrap" v-tip="{ label: TEXT.redo, keys: 'Strg/Cmd+Umschalt+Z' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.redo"
+            <span class="tool-wrap" v-tip="{ label: TEXT.redo, keys: redoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.redo"
                     :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><UiIcon name="redo" /></button></span>
           </div>
           <div class="toolbar-group">
@@ -2012,7 +2281,7 @@ export const CorrectionBody = {
             <span class="tool-wrap" v-tip="{ label: TEXT.markerTip, keys: 'Strg/Cmd+Umschalt+M' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.marker"
                     aria-disabled="true" data-tool="marker" @click="tb.insertMarker()"><UiIcon name="marker" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.templateMenu }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.templateMenu"
-                    :aria-expanded="String(templatesOpen)" aria-controls="ccv-templates" :disabled="!canEdit" data-tool="template" @click="templatesOpen = !templatesOpen; shortcutsOpen = false"><UiIcon name="snippet" /></button></span>
+                    :aria-expanded="String(templatesOpen)" aria-haspopup="dialog" :aria-controls="templatesOpen ? 'ccv-templates' : null" :disabled="!canEdit" data-tool="template" @click="toggleChoice($event.currentTarget)"><UiIcon name="snippet" /></button></span>
           </div>
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.find, keys: 'Strg/Cmd+F' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.find"
@@ -2053,7 +2322,7 @@ export const CorrectionBody = {
             <span class="tool-wrap" v-tip="{ label: focusMode ? TEXT.focusOff : TEXT.focusOn }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="focusMode ? TEXT.focusOff : TEXT.focusOn"
                     :aria-pressed="String(focusMode)" data-tool="focus" @click="tb.toggleFocus()"><UiIcon :name="focusMode ? 'unfocus' : 'focus'" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.shortcuts, keys: 'F1' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.shortcuts"
-                    :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; templatesOpen = false"><UiIcon name="keyboard" /></button></span>
+                    :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><UiIcon name="keyboard" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.save, keys: 'Strg/Cmd+S' }"><button type="button" class="icon-button save-button" :class="{ 'has-changes': dirty }" :style="FOCUS"
                     :aria-label="dirty ? TEXT.saveDirty : TEXT.save"
                     :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /></button></span>
@@ -2084,28 +2353,40 @@ export const CorrectionBody = {
           <dl class="shortcut-list">
             <div v-for="row in SHORTCUTS" :key="row[0]"><dt>{{ row[0] }}</dt><dd><kbd>{{ row[1] }}</kbd></dd></div>
           </dl>
+          <p class="hint">{{ KEY_BINDING_SCOPE }}</p>
         </div>
 
-        <div v-if="templatesOpen" id="ccv-templates" class="editor-popover" role="dialog" :aria-label="TEXT.templateMenu" data-testid="template-menu" style="left: 13px">
-          <div class="popover-heading">
-            <strong>{{ TEXT.template }}</strong>
-            <span class="tool-wrap" v-tip="{ label: TEXT.close }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.close" @click="templatesOpen = false"><UiIcon name="close" /></button></span>
-          </div>
-          <div class="snippet-options">
-            <button type="button" class="snippet-option" :style="FOCUS" :disabled="!canEdit" :aria-pressed="String(!template)" @click="pickTemplate('')">
-              <span><strong>{{ TEXT.noTemplate }}</strong></span>
-            </button>
+        <div v-if="templatesOpen" id="ccv-templates" class="editor-popover document-choice" role="dialog" aria-labelledby="ccv-choice-heading" data-testid="template-menu">
+          <h3 id="ccv-choice-heading" ref="choiceHeading" tabindex="-1" :style="FOCUS">{{ TEXT.templateMenu }}</h3>
+          <p>Prüfen Sie den Text in der Vorschau. Erst «Text einfügen» ändert Ihr Diktat.</p>
+          <p v-if="choice.draft.start !== choice.draft.end">Der markierte Text wird dabei ersetzt.</p>
+          <p v-if="templatesError" role="status">{{ templatesError }}</p>
+          <p v-else-if="!templates.loaded" role="status">Vorlagen werden gesucht …</p>
+          <p v-else-if="!templates.items.length">Für dieses Diktat sind keine Vorlagen verfügbar.</p>
+          <div v-if="templates.items.length" class="snippet-options">
             <button v-for="row in templates.items" :key="row.id" type="button" class="snippet-option" :style="FOCUS" :disabled="!canEdit"
-                    :aria-pressed="String(Boolean(template && template.id === row.id))" @click="pickTemplate(row.id)">
-              <UiIcon name="snippet" /><span><strong>{{ row.name }}</strong><small>Version {{ row.version }}</small></span>
-            </button>
+                    @click="pickTemplate(row.id)">{{ row.name }}</button>
           </div>
+          <div v-if="blocks.items.length" class="snippet-options" role="group" :aria-label="TEXT.blocksHeading">
+            <button v-for="row in blocks.items" :key="'block-' + row.id" type="button" class="snippet-option" :style="FOCUS"
+                    :disabled="!canEdit || blocksBusy" @click="pickBlock(row.id)">{{ row.title }}</button>
+            <button v-if="blocks.next_cursor" type="button" class="small" :style="FOCUS" :disabled="!canEdit || blocksBusy"
+                    @click="loadBlocks(blocks.next_cursor)">{{ TEXT.blocksMore }}</button>
+          </div>
+          <p v-if="choice.busy" role="status">Vorschau wird geladen …</p>
+          <p v-if="choice.error" role="alert">{{ choice.error }}</p>
+          <template v-if="choice.preview">
+            <h4 id="ccv-preview-heading" ref="previewHeading" tabindex="-1" :style="FOCUS">Vorschau</h4>
+            <div class="document-preview" role="region" aria-labelledby="ccv-preview-heading" tabindex="0" :style="FOCUS">{{ choice.preview }}</div>
+            <ul v-if="choice.losses?.length"><li v-for="loss in choice.losses" :key="loss.code">{{ loss.detail }}</li></ul>
+          </template>
+          <div class="document-choice-actions">
+            <button v-if="choice.preview" type="button" class="button primary" :style="FOCUS" :disabled="!canEdit" @click="insertChoice">Text einfügen</button>
+            <button type="button" class="button" :style="FOCUS" @click="closeChoice()">Abbrechen</button>
+          </div>
+          <p v-if="blocksError" class="template-meta" role="status">{{ blocksError }}</p>
         </div>
-
-        <p v-if="templatesError" class="template-meta" role="note">{{ templatesError }}</p>
-        <ul v-if="template && template.issues.length" class="template-meta" role="note" aria-label="Hinweise zur Vorlage" style="margin: 0; list-style: none">
-          <li v-for="issue in template.issues" :key="issue.code">{{ issue.message }}</li>
-        </ul>
+        <p v-if="choiceNotice" class="template-meta" role="status">{{ choiceNotice }}</p>
         <p v-if="manual && !asrWait && !asrSkipStatus" class="template-meta" role="note">{{ TEXT.manual }}</p>
         <p v-if="toolStatus()" class="template-meta" role="status" data-testid="toolbar-reason">{{ toolStatus() }}</p>
 
@@ -2131,6 +2412,11 @@ export const CorrectionBody = {
                     :aria-label="TEXT.text" :aria-describedby="canEdit ? 'ccv-keys' : asrWait ? 'ccv-keys ccv-asr-status' : 'ccv-keys ccv-readonly'" data-testid="text"
                     @scroll.passive="editorScroll = $event.target.scrollTop" @input="onTextInput($event)" @keydown="onTextKeydown($event)" @select="followOn = false; c.onSelect($event)"
                     @keyup="c.onSelect($event)" @mouseup="c.onSelect($event)"></textarea>
+        </div>
+        <div v-if="canAddPhrase" class="actions" style="padding-inline:var(--sp-3)">
+          <button type="button" class="small" style="min-height:48px" :style="FOCUS" aria-haspopup="dialog"
+            aria-keyshortcuts="Control+Alt+P Meta+Alt+P" @click="addSelectedPhrase()">Markierten Text hinzufügen</button>
+          <span role="status">{{ entryNotice }}</span>
         </div>
         <section v-if="reviewLoaded || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
           <div class="panel-header" style="flex-wrap: wrap; margin-bottom: 0">
@@ -2259,7 +2545,7 @@ export const CorrectionBody = {
     </div>
     <div v-show="!drawer || drawer === 'marks'" style="display: grid; gap: 20px; min-width: 0">
       <section class="panel">
-        <AudioMarkers :key="'m' + loadGeneration + '-' + revisionGeneration + audio.revisionId" :editor="c.editor" :alignment="revisionAlignment" :client="c.client"
+        <AudioMarkers ref="audioMarkers" :key="'m' + loadGeneration + '-' + revisionGeneration + audio.revisionId" :editor="c.editor" :alignment="revisionAlignment" :client="c.client"
                       :dictation-id="dictationId" :get-position-ms="c.getPositionMs" :seek="c.seek" :vue="c.vue" />
       </section>
     </div>
@@ -2288,6 +2574,7 @@ export const CorrectionBody = {
     </div>
   </div>
   <div role="status" aria-live="polite" class="sr-only">{{ editorAnnouncement }}</div>
+  ${VOCABULARY_ENTRY_DIALOG}
   <component :is="SessionVocabularyReview" v-if="sessionReviewOpen" :client="c.client" :user-id="currentUser.id" :vue="vue"
       skip-empty @close="dismissSessionReview" />
 </section>`,
