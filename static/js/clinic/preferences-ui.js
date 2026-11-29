@@ -482,7 +482,8 @@ const PANEL_TEMPLATE = `
     </fieldset>
     <div v-if="view.targets.length" class="mb-4">
       <label for="clinic-preferences-target" class="mb-1 block text-sm font-medium text-[var(--text-secondary)]">{{ view.labels.target }}</label>
-      <select id="clinic-preferences-target" class="field min-h-12 !border-ui-text-muted" :disabled="busy" data-testid="clinic-preferences-target" v-model="selectedTarget">
+      <select id="clinic-preferences-target" class="field min-h-12 !border-ui-text-muted" :disabled="busy" data-testid="clinic-preferences-target"
+              v-model="selectedTarget">
         <option value="" disabled>Bitte wählen</option>
         <option v-for="x in view.targets" :key="x.value" :value="x.value">{{ x.name }}</option>
       </select>

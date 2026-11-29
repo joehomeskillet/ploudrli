@@ -58,9 +58,10 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
             support._wait_loading_overlay_gone(page)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
 
-        stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{size}_{theme}"
+        stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{role}_{size}_{theme}"
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), animations="disabled")
+        (support.OUT_DIR / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
         # LY-01: no management trigger and no Wi-Fi indicator in the header; flat light header.
         expect(root.get_by_test_id("clinic-pages-menu").locator("summary")).to_have_count(0)
@@ -108,7 +109,9 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
             item.hover()
             _contrast(item.locator("span").first, item)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}_account.png"), animations="disabled")
+        (support.OUT_DIR / f"{stem}_account.html").write_text(page.content(), encoding="utf-8")
 
+        support.assert_label_floor(page, stem + "_account")
         if path == "/":
             link.click()
             expect(page).to_have_url(f"{app_base}/#/neu")
