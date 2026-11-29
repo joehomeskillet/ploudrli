@@ -122,7 +122,7 @@ export function createMetadataEditor({ client, dictationId, hasLease, reactive =
 }
 
 export const MetadataEdit = {
-    props: ['client', 'dictationId', 'vue', 'allowed', 'hasLease'],
+    props: ['client', 'dictationId', 'vue', 'allowed', 'hasLease', 'beforeOpen'],
     emits: ['saved'],
     setup(props, { emit }) {
         const V = props.vue;
@@ -132,6 +132,7 @@ export const MetadataEdit = {
         const editable = (name) => Object.hasOwn(editor.state.draft || {}, name);
         V.onBeforeUnmount(editor.dispose);
         async function open() {
+            if (props.beforeOpen && !await props.beforeOpen()) return;
             if (await editor.open() && dialog.value) dialog.value.showModal();
         }
         function cancel() {

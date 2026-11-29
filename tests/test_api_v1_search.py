@@ -19,8 +19,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, RecordingTag, Tag, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, RecordingTag, Tag, User
+from tests.clinic.clinic_support import login as session_client
 
 NEW_KEYS = [{"speaker": "Dana", "sentence": "Welcome back everyone.", "start_time": 0.0, "end_time": 3.0},
             {"speaker": "Dana", "sentence": "So the budget freeze applies to travel only.", "start_time": 754.2, "end_time": 761.0},
@@ -50,14 +50,9 @@ def world():
         db.session.add_all([tag, sync, old, plain, theirs])
         db.session.commit()
         db.session.add(RecordingTag(recording_id=old.id, tag_id=tag.id, order=0))
-        tokens = {}
-        for who in (me, other):
-            p = f"tok-{secrets.token_urlsafe(16)}"
-            db.session.add(APIToken(user_id=who.id, token_hash=hash_token(p), name="s", scopes=json.dumps(["read"])))
-            tokens[who.id] = p
         db.session.commit()
         ids = dict(me=me.id, other=other.id, tag=tag.id, sync=sync.id, old=old.id, plain=plain.id,
-                   theirs=theirs.id, tokens=tokens)
+                   theirs=theirs.id)
     yield ids
     with app.app_context():
         db.session.rollback()
@@ -66,16 +61,14 @@ def world():
         RecordingTag.query.filter(RecordingTag.recording_id.in_(rec_ids)).delete(synchronize_session=False)
         Recording.query.filter(Recording.id.in_(rec_ids)).delete(synchronize_session=False)
         Tag.query.filter(Tag.user_id.in_(users)).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_(users)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(users)).delete(synchronize_session=False)
         db.session.commit()
 
 
 def _search(world, who="me", **params):
     from urllib.parse import urlencode
-    with app.test_client() as c:
-        return c.get(f"/api/v1/search?{urlencode(params)}",
-                     headers={"Authorization": f"Bearer {world['tokens'][world[who]]}"})
+    with session_client(world[who]) as c:
+        return c.get(f"/api/v1/search?{urlencode(params)}")
 
 
 def _ok(world, **params):

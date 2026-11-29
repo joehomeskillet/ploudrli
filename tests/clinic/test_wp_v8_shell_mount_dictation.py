@@ -43,22 +43,33 @@ def test_view_is_reachable_sets_hash_and_returns_to_origin(live_server, view, ha
         try:
             page = _login(browser, base, TYPIST)
             _open_from_worklist(page, base)
-            link = page.locator(f"[data-testid=clinic-dictation-link-{view}]")
+            editor = page.get_by_test_id("clinic-correction-view")
+            link = editor.get_by_test_id(f"clinic-dictation-link-{view}")
             assert link.inner_text().strip() == label
 
             link.click()
             page.locator(root).first.wait_for(state="visible", timeout=30000)
-            assert page.locator("[data-testid=clinic-correction-view]").count() == 0
+            if view == "detail":
+                editor.wait_for(state="hidden")
+                assert editor.count() == 1
+            else:
+                assert editor.count() == 0
             assert page.evaluate("window.location.hash") == hash_
             # No patient data and no dictation id in the URL or the title (W16).
             assert dictation not in page.url
             assert dictation not in page.title()
             assert page.locator("[data-testid=clinic-dictation-mount]").count() == 1
 
-            # Back returns to the tab the dictation was opened from (the worklist).
-            back = page.locator("[data-testid=clinic-dictation-back]")
-            assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
-            back.click()
+            back = page.get_by_test_id("clinic-dictation-back")
+            if view == "detail":
+                assert back.inner_text().strip() == "Zurück zum Editor"
+                back.click()
+                editor.wait_for(state="visible")
+                assert link.evaluate("el => el === document.activeElement")
+                page.get_by_test_id("clinic-correction-back").click()
+            else:
+                assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
+                back.click()
             page.locator("[data-testid=clinic-worklist-view]").wait_for(state="visible", timeout=20000)
             assert page.locator("[data-testid=clinic-dictation-mount]").count() == 0
             assert page.evaluate("window.location.hash") == "#/arbeitsliste"
@@ -86,7 +97,7 @@ def test_dictation_views_switch_among_each_other_and_back_into_the_editor(live_s
             # "Korrigieren" of the review reopens the editor; the origin tab is kept.
             page.locator("[data-testid=clinic-review-view] [data-testid=correct]").click()
             page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
-            assert page.evaluate("window.location.hash") == "#/diktat"
+            assert page.evaluate("window.location.hash") == f"#/diktat/{dictation}"
             assert page.locator("[data-testid=clinic-correction-back]").inner_text().strip() == "Zurück zur Arbeitsliste"
             assert not page.js_errors, page.js_errors
         finally:
@@ -107,7 +118,8 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             _open_from_worklist(page, base)
             text = page.locator("[data-testid=text]")
             text.wait_for(state="visible", timeout=30000)
-            page.locator("[data-action=acquire]").click()
+            if not text.is_editable():
+                page.locator("[data-action=acquire]").click()
             page.wait_for_function("!document.querySelector('[data-testid=text]').readOnly", timeout=20000)
             text.click()
             text.press("End")
@@ -115,9 +127,17 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             page.wait_for_function("document.querySelector('[data-testid=save-state]').dataset.state === 'unsaved'")
             assert not writes
 
-            page.locator("[data-testid=clinic-dictation-link-detail]").click()
-            page.locator("[data-testid=clinic-detail-view]").wait_for(state="visible", timeout=30000)
-            assert page.get_by_test_id('session-vocabulary-review').count() == 0
+            page.get_by_test_id("clinic-dictation-link-detail").click()
+            page.get_by_test_id("clinic-detail-view").wait_for(state="visible", timeout=30000)
+            assert page.get_by_test_id("session-vocabulary-review").count() == 0
+            page.get_by_test_id("clinic-dictation-back").click()
+            text.wait_for(state="visible", timeout=30000)
+            assert not writes, "opening Details must not save or leave the editor"
+
+            page.get_by_test_id("clinic-dictation-link-review").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
+            page.get_by_test_id("clinic-review-view").wait_for(state="visible", timeout=30000)
+            assert page.get_by_test_id("session-vocabulary-review").count() == 0
             shown = time.monotonic()
             assert not page.get_by_test_id("session-vocabulary-review").is_visible()
             assert writes, "the editor was left without a save request"
@@ -125,7 +145,7 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             stored = page.evaluate(
                 "fetch('/api/clinic/v1/dictations/%s/correction', {credentials: 'same-origin'}).then(r => r.json())" % dictation)
             assert stored["text"].endswith(WORD)
-            assert page.evaluate("window.location.hash") == "#/diktat/details"
+            assert page.evaluate("window.location.hash") == "#/diktat/pruefen"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

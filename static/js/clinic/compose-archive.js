@@ -496,9 +496,9 @@ export const ArchiveView = {
               <tr>
                 <th scope="col">{{ c.text.recorded }}</th>
                 <th scope="col">{{ c.text.author }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.pool }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.archived }}</th>
-                <th scope="col" class="hidden md:table-cell">{{ c.text.retention }}</th>
+                <th scope="col">{{ c.text.pool }}</th>
+                <th scope="col">{{ c.text.archived }}</th>
+                <th scope="col">{{ c.text.retention }}</th>
                 <th scope="col"><span class="sr-only">Aktion</span></th>
               </tr>
             </thead>

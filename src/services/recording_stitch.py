@@ -351,7 +351,8 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
         logger.warning(f"Post-stitch probe failed for {final_path}: {e}")
         probe = None
         probed_duration = None
-    if file_size <= 0 or (probe is not None and probed_duration is not None and probed_duration <= 0.5):
+    if (file_size <= 0 or probe is None
+            or (probed_duration is not None and probed_duration <= 0.5)):
         # Try to clean up the bad output so a retry has a clean slate.
         try:
             if os.path.exists(final_path):
@@ -363,6 +364,26 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
             f'(size={file_size}, duration={probed_duration}); ffmpeg may have '
             'been killed mid-write or run out of disk space'
         )
+
+    # Old sessions can still contain video chunks. Extract before finalizing
+    # the recording, even if its next job is a merge rather than transcription.
+    from src.services.upload_conversion import ConversionFailed, stored_audio_mime
+    from src.utils.audio_conversion import convert_if_needed
+    from src.utils.ffmpeg_utils import FFmpegError
+
+    source_path = final_path
+    try:
+        if probe.get('has_video'):
+            final_path = convert_if_needed(source_path, codec_info=probe, delete_original=False).output_path
+        mime_type = stored_audio_mime(final_path, codec_info=probe if final_path == source_path else None)
+    except (ConversionFailed, FFmpegError) as exc:
+        Path(final_path).unlink(missing_ok=True)
+        Path(source_path).unlink(missing_ok=True)
+        raise StitchError('Could not produce audio from the stitched recording') from exc
+    if final_path != source_path:
+        Path(source_path).unlink()
+        final_filename = os.path.basename(final_path)
+        file_size = os.path.getsize(final_path)
 
     # Parse the user's finalize metadata up front: it drives both the title
     # and the downstream transcribe-job options (tags, ASR settings, etc.).
@@ -388,17 +409,7 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
     recording.original_filename = final_filename
     recording.file_size = file_size
     recording.status = 'PENDING'
-    # The session's mime_type is a client claim; the stitched bytes are
-    # authoritative. Re-derive the MIME from the validation probe above so a
-    # video capture is recognized as video (and vice versa) regardless of
-    # what the client declared — same ffprobe-first policy as the upload
-    # pipeline. Keep the claimed value when the probe was unavailable.
-    if probe is not None:
-        try:
-            from src.utils.mime import resolve_media_mime
-            recording.mime_type = resolve_media_mime(final_path, codec_info=probe)
-        except Exception as e:
-            logger.warning(f"Could not resolve stitched mime for {final_path}: {e}")
+    recording.mime_type = mime_type
     if not recording.meeting_date:
         recording.meeting_date = session.created_at
 
@@ -551,30 +562,18 @@ def kickoff_transcription_for_stitched(
 
     job_params = resolve_transcription_params(recording, overrides)
 
-    # The chunks are stitched by stream copy, so the file is still what the
-    # browser recorded. An audio recording is converted like an upload: Safari
-    # writes 2.5 ms Opus frames that iOS and VLC play back distorted (#495).
-    # A video capture is kept as recorded.
-    if not (recording.mime_type or '').startswith('video/'):
-        from src.services.job_queue import CONVERT_WORKERS
-        convert_params = {'transcribe': job_params}
-        if CONVERT_WORKERS > 0:
-            job_queue.enqueue(
-                user_id=user_id,
-                recording_id=recording_id,
-                job_type='convert',
-                params=convert_params,
-                is_new_upload=True,
-            )
-        else:
-            from src.services.upload_conversion import convert_uploaded_recording
-            convert_uploaded_recording(recording_id, convert_params)
-        return
-
-    job_queue.enqueue(
-        user_id=user_id,
-        recording_id=recording_id,
-        job_type='transcribe',
-        params=job_params,
-        is_new_upload=True,
-    )
+    # Convert the stitched stream before transcription, including audio
+    # extraction for older sessions that still supplied video chunks.
+    from src.services.job_queue import CONVERT_WORKERS
+    convert_params = {'transcribe': job_params}
+    if CONVERT_WORKERS > 0:
+        job_queue.enqueue(
+            user_id=user_id,
+            recording_id=recording_id,
+            job_type='convert',
+            params=convert_params,
+            is_new_upload=True,
+        )
+    else:
+        from src.services.upload_conversion import convert_uploaded_recording
+        convert_uploaded_recording(recording_id, convert_params)

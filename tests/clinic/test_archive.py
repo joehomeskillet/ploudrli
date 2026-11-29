@@ -242,16 +242,15 @@ def test_owner_toggle_archive_is_audited(scene):
     assert len(events(recording)) == 2
 
 
-def test_token_actor_identifies_user_and_token(scene):
+def test_retired_token_cannot_archive_or_create_evidence(scene):
     g.pop('_login_user', None)
     response = app.test_client().patch(f'/api/v1/recordings/{scene["rec_a"]}',
                                       headers={'Authorization': 'Bearer ' + scene['token']},
                                       json={'is_archived': True})
-    assert response.status_code == 200, response.get_data(as_text=True)
-    evidence, = events(db.session.get(Recording, scene['rec_a']))
-    assert evidence.actor_kind == 'api_token'
-    assert evidence.actor_user_id == scene['user_a']
-    assert evidence.actor_token_id == scene['token_id']
+    assert response.status_code == 401, response.get_data(as_text=True)
+    recording = db.session.get(Recording, scene['rec_a'], populate_existing=True)
+    assert not recording.is_archived
+    assert not events(recording)
 
 
 def fail_after_evidence(monkeypatch, recording_id):

@@ -28,7 +28,7 @@ from src.clinic.append_only_guards import (
 from src.models import (
     APIToken, AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
 )
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 from clinic_support import SECRET_MARKER
 
@@ -140,7 +140,7 @@ def world(_queue_table_quiet):
         db.session.add_all([rec_a, rec_b])
         db.session.commit()
         plain = f'tok-{secrets.token_urlsafe(16)}'
-        token = APIToken(user_id=users['a'].id, token_hash=hash_token(plain), name='clinic-test')
+        token = APIToken(user_id=users['a'].id, token_hash=hash_legacy_token(plain), name='clinic-test')
         job_a = ProcessingJob(user_id=users['a'].id, recording_id=rec_a.id, job_type='transcribe', status='queued')
         job_b = ProcessingJob(user_id=users['b'].id, recording_id=rec_b.id, job_type='transcribe', status='queued')
         # a failed new upload: DELETE on it removes its recording as well

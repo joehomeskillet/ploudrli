@@ -361,6 +361,8 @@ def list_recordings(
                                      members_by_pool)
         if shared:
             items[-1]["shared_with_staff_pools"] = shared
+        if attention:
+            items[-1]["send_attention"] = attention
         if assignees[dictation_id] is not None:
             items[-1]["assignee"] = assignees[dictation_id]
         if outcomes[dictation_id] == "completed":

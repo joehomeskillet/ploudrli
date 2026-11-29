@@ -1528,7 +1528,7 @@ def test_a_real_upload_goes_through_the_queue_of_the_instance(browser, desk):
             page.goto(f"{BASE}/")
             token = session.csrf()
             for recording_id in set(uploaded):
-                page.request.delete(f"{BASE}/recording/{recording_id}", headers={"X-CSRFToken": token})
+                page.request.delete(f"{BASE}/api/v1/recordings/{recording_id}", headers={"X-CSRFToken": token})
             for route_name in ("clear-failed", "clear-completed"):
                 page.request.post(f"{BASE}/api/recordings/jobs/{route_name}", headers={"X-CSRFToken": token, "Content-Type": "application/json"})
         finally:

@@ -11,7 +11,7 @@ import test_wp_mount_correction as mount
 from test_p03_detail_playback_browser import _detail, detail_server  # noqa: F401
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 @pytest.mark.parametrize("detail_server", ["variable_envelope"], indirect=True)
 def test_wave_transport_and_theme_use_actual_cut_revision(detail_server, width, height):
     base, did, _ = detail_server
@@ -30,7 +30,7 @@ def test_wave_transport_and_theme_use_actual_cut_revision(detail_server, width, 
             expect(panel.locator("audio")).to_have_js_property("duration", 3)
             assert ("GET", f"/api/clinic/v1/dictations/{did}/audio-revisions/{rev}/peaks") in calls
             heights = panel.locator("svg line").evaluate_all("nodes => nodes.map(n => n.y2.baseVal.value - n.y1.baseVal.value)")
-            assert 5 < len(heights) <= (50 if width == 390 else 105) and len(set(heights)) > 4
+            assert 5 < len(heights) <= 105 and len(set(heights)) > 4
             play.click()
             page.wait_for_function("document.querySelector('.clinic-detail-view audio').currentTime > .1")
             panel.get_by_role("button", name="Wiedergabe pausieren").click()

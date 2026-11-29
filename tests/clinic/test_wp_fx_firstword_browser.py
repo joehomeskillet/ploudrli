@@ -36,8 +36,8 @@ def firstword_scene(request, monkeypatch):
 def open_editor(page, did):
     page.get_by_test_id("nav-clinic-worklist").click()
     worklist = page.get_by_test_id("clinic-worklist-view")
-    worklist.locator(f'[data-row][data-id="{did}"]').dblclick()
-    expect(page).to_have_url(re.compile(r"#/diktat$"))
+    worklist.locator(f'[data-row][data-id="{did}"]').get_by_test_id("open-row-title").click()
+    expect(page).to_have_url(re.compile(rf"#/diktat/{re.escape(did)}$"))
     view = page.get_by_test_id("clinic-correction-view")
     expect(view).to_have_attribute("data-open-mode", "correction")
     return view
@@ -49,7 +49,7 @@ def test_playback_highlights_both_lines(firstword_scene):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
-            page.set_viewport_size({"width": 390, "height": 844})
+            page.set_viewport_size({"width": 1280, "height": 720})
             view = open_editor(page, did)
             field = view.get_by_test_id("text")
             expect(field).to_have_value("Anamnese beginnt\nTherapie folgt")

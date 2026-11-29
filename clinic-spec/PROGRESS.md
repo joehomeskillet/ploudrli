@@ -16,6 +16,8 @@ Ein Hinweis, der unter einem ruhenden Mauszeiger erscheint, läuft automatisch a
 Die Aufnahmeansicht zeigt vor der Übertragung den Dateinamen und das aufgelöste Standardziel. Abbrechen leert die Dateiauswahl. Bestätigen speichert die Aufnahme. Das Einreichen eines Berichts bleibt ein eigener Schritt. Die Prüfung auf der integrierten Staging-Version steht aus.
 ## P-238 – Bewusste Ausgabe aus Live (PAR-LIVE-002 / PAR-EXP-007)
 Aus Live kann die freigegebene Textfassung ausdrücklich kopiert oder als Datei heruntergeladen werden. Arbeitsstand, interne Übergabe und Freigabe bleiben getrennt. Der Empfang in einer anderen Anwendung bleibt unbekannt; WG-LIVE-002 und WG-EXP-007 bleiben offen. Native Abnahme und Staging bleiben ausstehend.
+## LY-16 – Von Aufnahmen zum Eintrag in der Arbeitsliste
+Die Aufnahmekarte kann den berechtigten Arbeitslisteneintrag per Tastatur öffnen und fokussieren. Die Arbeitsliste prüft den aktuellen Zugriff erneut. Beim Wechsel zur normalen Liste bleiben Filter, Suche, Seite und Mehrfachauswahl erhalten. Staging und Persona-Panel folgen nach Integration.
 
 ## P-159 – Recovery-API für PAR-LIVE-003
 Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, gebundenem Text und autorisiertem WAV-Abruf. Beendete Sitzungen sind lesbar, ohne ihren Sprecherlock zu reaktivieren. Synthetische HTTP-/DB-Tests decken 121 Phrasen und Wiedergabe per Range-Request ab. UI-Anschluss, Staging und der unveränderte BT-LIVE-003 stehen noch aus.
@@ -66,6 +68,20 @@ Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den a
 Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## SA-07 – SMTP-Versand entfernt
 Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
+## RT-03 – Aufnahmevorlagen vor dem Start
+
+Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
+
+## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
+«Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
+## LY-10 – Arbeitsliste und Schreibplatz
+Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
+
+## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
+
+Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
+## SA-07 – SMTP-Versand entfernt
+Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
 «Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
 
@@ -74,10 +90,17 @@ Die Aktionen im Diktatdetail warten auf den nach dem Lease-Wechsel geladenen Sta
 ## FX-063517 – Zugängliche Schreibweise im Wortschatz
 Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Auswahlkästchen behält seine eigene Beschriftung.
 
+## SA-22 – Aufnahme und erneute Transkription
+Lokale Audioablage und automatische Downloads erfordern eine ausdrückliche Gerätefreigabe. Neue Aufnahmen bleiben bis zur Übertragung im Arbeitsspeicher. Freigegebene, verschlüsselte Aufnahmen behalten bei unveränderter Wiederherstellung ihre Upload-ID und die gewählte Spracherkennung. Der Schreibplatz meldet eine Einreihung erst nach bestätigter Serverantwort und unterscheidet Fehler der Aufnahme von Fehlern der Bearbeitungssperre. Staging-Abnahme und Persona-Panel folgen nach Integration.
 ## FX-0ac108 – Tablet-Layout der Aufnahmeansicht
 Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahmeeinstellungen. Er prüft den langen Text der Stimmsteuerung und die Kopfleiste bei geschlossenem und geöffnetem Seitenmenü, ohne eine Aufnahme zu starten.
 
+## SA-16 – Lokale Anmeldung
+Ploudrli verwendet die lokale Anmeldeseite mit Klinik-Kontorichtlinien. Der Passwortwechsel bestätigt die Änderung und beendet die anderen Sitzungen des Kontos. Die vorbereiteten Anbieter-Routen sind in der Standardanwendung nicht registriert. Die Prüfung mit einem echten Anbieter und der Staging-Durchlauf stehen aus.
 ## FX-4c70e5 – Synthetische ASR-HTTP-Tests
 Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle prüfen nach dem Zurücksetzen der Transkriptionsumgebung die Übereinstimmung von HTTP-Aufrufen, Job und Sprachprofil-API für GPU-Erfolg und CPU-Ausweichlösung.
 ## FX-f7da61 – Browserregression bei der Live-Übergabe
 Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium-Tests zum leeren Live-Entwurf und zur Übergabe mit korrigiertem Text und Audio bestehen mit synthetischen Daten und unveränderten Assertions.
+
+## SA-23 – Audio und Aufbewahrung
+Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische ältere MP4- und WebM-Aufnahmen über die Audioableitung ab; die Originaldateien bleiben unverändert. Die generischen Löschrouten entfallen. Klinikarchiv und privater Papierkorb wurden lokal mit synthetischen Daten geprüft. Staging-Abnahme ausstehend.

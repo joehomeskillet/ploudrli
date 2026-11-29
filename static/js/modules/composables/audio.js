@@ -82,11 +82,20 @@ export function useAudio(state, utils) {
     // Local state for pending streams and chunk tracking
     let pendingDisplayStream = null;
     let clinicInput = null;
+    let clinicElapsedMs = null;
+    let clinicActiveSince = null;
     let currentChunkIndex = 0;
-    // Carries resume info ({sessionId, mimeType, startIndex, priorSeconds,
-    // priorBytes}) across the disclaimer detour when resuming an existing
-    // server session.
-    let pendingResumeContext = null;
+
+    const updateClinicElapsed = (freeze = false) => {
+        const elapsedMs = clinicElapsedMs + (clinicActiveSince === null ? 0 : performance.now() - clinicActiveSince);
+        if (freeze) {
+            clinicElapsedMs = elapsedMs;
+            clinicActiveSince = null;
+        }
+        recordingTime.value = Math.floor(elapsedMs / 1000);
+        return elapsedMs / 1000;
+    };
+
     // Bytes already uploaded to the server before a resume, so the live size
     // estimate reflects the WHOLE recording, not just the new segment.
     let serverResumePriorBytes = 0;
@@ -172,15 +181,7 @@ export function useAudio(state, utils) {
     let settleClinicDisclaimer = null;
 
     function isClinicRecordingView() {
-        return document.getElementById('app')?.dataset?.clinicMode === 'True' && currentView.value === 'clinic-recording';
-    }
-
-    function _serverRecordingChunksEnabled() {
-        const el = document.getElementById('app');
-        if (!el || !el.dataset) return false;
-        // Clinic recordings use one multipart upload after capture.
-        if (isClinicRecordingView()) return false;
-        return (el.dataset.serverRecordingChunks || '').toLowerCase() === 'true';
+        return currentView.value === 'clinic-recording';
     }
 
     // MediaRecorder timeslice in ms, from the page dataset (env
@@ -504,9 +505,11 @@ export function useAudio(state, utils) {
     // Start recording
     // IMPORTANT: For Firefox, getDisplayMedia MUST be the first async call from user gesture
     const startRecording = async (mode = 'microphone', resumeContext = null) => {
-        if (isPreparingRecording.value || isRecording.value) return false;
+        const startView = currentView.value;
+        const clinicTake = !resumeContext?.sessionId;
+        if (isPreparingRecording.value || isRecording.value
+            || (clinicTake && (!isClinicRecordingView() || mode !== 'microphone'))) return false;
         isPreparingRecording.value = true;
-        const clinicTake = isClinicRecordingView();
 
         try {
             if (clinicTake && mode === 'microphone') {
@@ -553,38 +556,27 @@ export function useAudio(state, utils) {
             if (recordingDisclaimer.value && recordingDisclaimer.value.trim() !== '') {
                 showRecordingDisclaimerModal.value = true;
                 pendingRecordingMode.value = mode;
-                pendingResumeContext = resumeContext;
-                if (!clinicTake) return;
                 const accepted = await new Promise(resolve => { settleClinicDisclaimer = resolve; });
-                if (!accepted || !isClinicRecordingView()) return false;
+                if (!accepted || currentView.value !== startView) return false;
             }
 
             return await startRecordingInternal(mode, resumeContext, clinicTake);
         } finally {
-            if (clinicTake && !isRecording.value) _releaseAudioContext();
+            if (!isRecording.value) {
+                if (clinicTake) _releaseAudioContext();
+                pendingDisplayStream?.getTracks().forEach(track => track.stop());
+                pendingDisplayStream = null;
+            }
+            if (pendingRecordingMode) pendingRecordingMode.value = null;
             isPreparingRecording.value = false;
         }
     };
 
     // Accept recording disclaimer and start recording
-    const acceptRecordingDisclaimer = async () => {
-        if (settleClinicDisclaimer) {
-            showRecordingDisclaimerModal.value = false;
-            settleClinicDisclaimer(true);
-            settleClinicDisclaimer = null;
-            pendingResumeContext = null;
-            return;
-        }
-        if (isPreparingRecording.value || isRecording.value) return;
-        isPreparingRecording.value = true;
+    const acceptRecordingDisclaimer = () => {
         showRecordingDisclaimerModal.value = false;
-        const resumeContext = pendingResumeContext;
-        pendingResumeContext = null;
-        try {
-            await startRecordingInternal(pendingRecordingMode.value || 'microphone', resumeContext);
-        } finally {
-            isPreparingRecording.value = false;
-        }
+        settleClinicDisclaimer?.(true);
+        settleClinicDisclaimer = null;
     };
 
     // Cancel recording disclaimer
@@ -598,7 +590,6 @@ export function useAudio(state, utils) {
             pendingDisplayStream = null;
         }
         pendingRecordingMode.value = null;
-        pendingResumeContext = null;
     };
 
     // Internal start recording function. resumeContext (optional) continues an
@@ -1024,29 +1015,14 @@ export function useAudio(state, utils) {
                 }
             }
 
-            // If server-side chunk streaming is enabled (#287 c/d), open the
-            // session up front so the very first ondataavailable can post
-            // straight to the server. A failure here logs and falls back to
-            // local-only recording — the user's audio is never blocked on
-            // a network round-trip.
-            if (!clinicTake && _serverRecordingChunksEnabled()) {
+            // Only an explicit recovery can continue a server chunk session.
+            // MediaRecorder's header opens a new segment in the existing take.
+            if (resumeContext?.sessionId) {
                 try {
-                    let startIndex = 1;
-                    if (resumeContext && resumeContext.sessionId) {
-                        // RESUME: reuse the existing session; the new
-                        // MediaRecorder's chunks append after what the server
-                        // already has (its header chunk opens a new segment).
-                        serverSessionId = resumeContext.sessionId;
-                        serverSessionMimeType = resumeContext.mimeType || mimeType.split(';')[0];
-                        startIndex = (resumeContext.startIndex && resumeContext.startIndex > 1)
-                            ? resumeContext.startIndex : 1;
-                        console.log('[Recording] Resuming server session', serverSessionId, 'from chunk', startIndex);
-                    } else {
-                        serverSessionMimeType = mimeType.split(';')[0]; // strip codecs= suffix
-                        const session = await ServerSessions.createSession(serverSessionMimeType);
-                        serverSessionId = session.session_id;
-                        console.log('[Recording] Opened server session', serverSessionId);
-                    }
+                    serverSessionId = resumeContext.sessionId;
+                    serverSessionMimeType = resumeContext.mimeType || mimeType.split(';')[0];
+                    const startIndex = Math.max(1, resumeContext.startIndex || 1);
+                    console.log('[Recording] Resuming server session', serverSessionId, 'from chunk', startIndex);
                     serverSessionUploader = ServerSessions.createUploader(serverSessionId, {
                         startIndex,
                         onError: (info) => {
@@ -1062,7 +1038,7 @@ export function useAudio(state, utils) {
                     if (isServerStreamedRecording) isServerStreamedRecording.value = true;
                 } catch (e) {
                     serverSessionLastError = e;
-                    console.warn('[Recording] Could not open server session; falling back to local-only:', e);
+                    console.warn('[Recording] Could not resume server session; falling back to local-only:', e);
                     _resetServerSessionState();
                 }
             }
@@ -1117,12 +1093,15 @@ export function useAudio(state, utils) {
             };
 
             mediaRecorder.value = recorder;
+            const appEl = document.getElementById('app');
             // Timeslice is configurable (RECORDING_CHUNK_SECONDS, default 5s):
             // smaller = finer crash recovery, larger = less server load.
             recorder.start(_recordingChunkMs());
+            clinicElapsedMs = recordingTime.value * 1000;
+            clinicActiveSince = performance.now();
             isRecording.value = true;
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
-            if (!clinicTake) currentView.value = 'recording';
+            if (!clinicTake && !isClinicRecordingView()) currentView.value = 'recording';
             // Dismiss the upload modal while the recording view is on
             // screen so the two don't compete for the same surface.
             showUploadModal.value = false;
@@ -1133,7 +1112,6 @@ export function useAudio(state, utils) {
             // attribute so admins can tune it via env var; defaults to 8h
             // to backstop runaway recordings while allowing genuine
             // long-form meetings/lectures.
-            const appEl = document.getElementById('app');
             const maxHoursAttr = appEl?.dataset?.recordingMaxHours;
             const recordingMaxSeconds = Math.max(60, parseFloat(maxHoursAttr || '8') * 3600);
             // Warn once at 80% of the ceiling (matching the size warning's
@@ -1142,25 +1120,17 @@ export function useAudio(state, utils) {
             // recording restores recordingTime past the mark in one jump and
             // then gets the warning on its first tick.
             let durationWarningShown = false;
-            // Advance the counter by real elapsed wall time instead of by
+            // Advance the counter by elapsed time instead of by
             // tick count (#341): mobile browsers (iOS especially) suspend
             // timers while the screen is locked, so counting ticks makes the
             // displayed duration fall far behind the actual recording even
             // though the audio itself keeps capturing. On return from
             // background the first tick folds in the whole missed interval.
-            let lastTickMs = Date.now();
             recordingInterval.value = setInterval(() => {
-                const nowMs = Date.now();
-                // Freeze the elapsed-time counter while paused (#338). The
-                // interval keeps running so the max-duration closure survives a
-                // pause/resume; it just skips ticking (and absorbs the gap so
-                // paused time never counts).
-                if (isPaused && isPaused.value) { lastTickMs = nowMs; return; }
-                recordingTime.value += Math.max(0, Math.round((nowMs - lastTickMs) / 1000));
-                lastTickMs = nowMs;
-                if (!durationWarningShown && recordingTime.value >= recordingMaxSeconds * 0.8) {
+                const elapsedSeconds = updateClinicElapsed();
+                if (!durationWarningShown && elapsedSeconds >= recordingMaxSeconds * 0.8) {
                     durationWarningShown = true;
-                    const minutesLeft = Math.max(1, Math.round((recordingMaxSeconds - recordingTime.value) / 60));
+                    const minutesLeft = Math.max(1, Math.round((recordingMaxSeconds - elapsedSeconds) / 60));
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationApproaching', { minutes: minutesLeft }))
                             || `Recording will stop automatically in about ${minutesLeft} minutes (maximum duration reached).`,
@@ -1168,7 +1138,7 @@ export function useAudio(state, utils) {
                         7000
                     );
                 }
-                if (recordingTime.value >= recordingMaxSeconds) {
+                if (elapsedSeconds >= recordingMaxSeconds) {
                     stopRecording();
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationReached'))
@@ -1228,6 +1198,7 @@ export function useAudio(state, utils) {
             console.warn('[Recording] pause() failed:', e);
             return;
         }
+        if (clinicActiveSince !== null) updateClinicElapsed(true);
         if (isPaused) isPaused.value = true;
         // The capture tracks stay live while paused, so freeze the level meter —
         // otherwise it would keep animating to incoming (unrecorded) audio.
@@ -1235,7 +1206,7 @@ export function useAudio(state, utils) {
             cancelAnimationFrame(animationFrameId.value);
             animationFrameId.value = null;
         }
-        showToast(
+        if (!state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingPaused')) || 'Recording paused',
             'fa-circle-pause',
             3000
@@ -1254,9 +1225,10 @@ export function useAudio(state, utils) {
             console.warn('[Recording] resume() failed:', e);
             return;
         }
+        if (clinicElapsedMs !== null) clinicActiveSince = performance.now();
         if (isPaused) isPaused.value = false;
         drawVisualizers();  // restart the level meter
-        showToast(
+        if (!state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingResumed')) || 'Recording resumed',
             'fa-circle-play',
             3000
@@ -1267,6 +1239,7 @@ export function useAudio(state, utils) {
     const stopRecording = async () => {
         if (mediaRecorder.value && isRecording.value) {
             mediaRecorder.value.stop();
+            if (clinicActiveSince !== null) updateClinicElapsed(true);
             isRecording.value = false;
             if (isPaused) isPaused.value = false;
             _detachVideoPreview();
@@ -1358,6 +1331,8 @@ export function useAudio(state, utils) {
                 audioBlobURL.value = null;
                 audioChunks.value = [];
                 isRecording.value = false;
+                clinicActiveSince = null;
+                clinicElapsedMs = null;
                 recordingTime.value = 0;
                 if (recordingInterval.value) clearInterval(recordingInterval.value);
                 recordingNotes.value = '';
@@ -1548,6 +1523,8 @@ export function useAudio(state, utils) {
         audioChunks.value = [];
         isRecording.value = false;
         if (isPaused) isPaused.value = false;
+        clinicActiveSince = null;
+        clinicElapsedMs = null;
         recordingTime.value = 0;
         if (recordingInterval.value) clearInterval(recordingInterval.value);
         recordingNotes.value = '';

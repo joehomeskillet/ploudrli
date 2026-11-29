@@ -18,9 +18,9 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
+from src.models import Recording, User
 from src.services.job_queue import job_queue
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
 SEGMENTS = [{"speaker": "SPEAKER_00", "sentence": "Launch moves to Q3.", "start_time": 0.0, "end_time": 2.0},
@@ -43,14 +43,12 @@ def world():
         db.session.commit()
         r = Recording(user_id=u.id, title="Sync", status="COMPLETED", original_filename="s.wav",
                       transcription=json.dumps(SEGMENTS))
-        plain = f"test-token-{secrets.token_urlsafe(16)}"
-        t = APIToken(user_id=u.id, token_hash=hash_token(plain), name="spk")
-        db.session.add_all([r, t])
+        db.session.add(r)
         db.session.commit()
-        ids = dict(user=u.id, rec=r.id, token=t.id)
-    yield ids, plain
+        ids = dict(user=u.id, rec=r.id)
+    yield ids
     with app.app_context():
-        for model, key in ((APIToken, "token"), (Recording, "rec"), (User, "user")):
+        for model, key in ((Recording, "rec"), (User, "user")):
             obj = db.session.get(model, ids[key])
             if obj is not None:
                 db.session.delete(obj)
@@ -64,14 +62,13 @@ def _effects():
 
 @pytest.mark.parametrize("via", ["api_v1", "web"])
 def test_rename_reindexes_the_transcript(world, via):
-    ids, plain = world
+    ids = world
     reindex, voices = _effects()
     with reindex as m_reindex, voices:
         if via == "api_v1":
-            with app.test_client() as c:
+            with session_client(ids["user"]) as c:
                 resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
-                             json={"speaker_map": {"SPEAKER_00": "Jane Doe"}},
-                             headers={"Authorization": f"Bearer {plain}"})
+                             json={"speaker_map": {"SPEAKER_00": "Jane Doe"}})
         else:
             c = _Client(app, app.response_class, use_cookies=True)
             with c.session_transaction() as sess:
@@ -85,12 +82,11 @@ def test_rename_reindexes_the_transcript(world, via):
 
 
 def test_rename_queues_a_new_summary_when_requested(world):
-    ids, plain = world
+    ids = world
     reindex, voices = _effects()
     with reindex, voices, patch.object(job_queue, "enqueue", return_value=3) as enq:
-        with app.test_client() as c:
+        with session_client(ids["user"]) as c:
             resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
-                         json={"speaker_map": {"SPEAKER_01": "Bob"}, "regenerate_summary": True},
-                         headers={"Authorization": f"Bearer {plain}"})
+                         json={"speaker_map": {"SPEAKER_01": "Bob"}, "regenerate_summary": True})
     assert resp.status_code == 200 and resp.get_json()["summary_queued"] is True
     assert enq.call_args.kwargs["job_type"] == "summarize"

@@ -22,7 +22,7 @@ def test_upstream_header_has_no_v8_markup(clinic_off, world):
         assert 'data-testid="clinic-pages-menu"' not in html
 
 
-def _contrast(text, background):
+def _contrast(text, background, *, property_name="color", minimum=4.5):
     def luminance(color):
         channels = map(int, color.removeprefix("rgb(").removesuffix(")").split(","))
         srgb = [channel / 255 for channel in channels]
@@ -31,10 +31,10 @@ def _contrast(text, background):
         ]
         return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
-    low, high = sorted((luminance(text.evaluate("(el) => getComputedStyle(el).color")),
+    low, high = sorted((luminance(text.evaluate("(el, prop) => getComputedStyle(el)[prop]", property_name)),
                         luminance(background.evaluate("(el) => getComputedStyle(el).backgroundColor"))))
     ratio = (high + 0.05) / (low + 0.05)
-    assert ratio >= 4.5, f"{text.inner_text()!r}: {ratio:.2f}:1"
+    assert ratio >= minimum, f"{text.inner_text()!r} {property_name}: {ratio:.2f}:1"
 
 
 @pytest.mark.parametrize("path,role", [
@@ -43,24 +43,30 @@ def _contrast(text, background):
 @pytest.mark.parametrize("size", ["1440x900", "1280x720", "768x1024", "390x844", "320x568"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
-    width, height = (768, 1024) if size == "768x1024" else support.VIEWPORTS[size]
+    width, height = (768, 1024) if size == "768x1024" else support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  storage_state=role_states[role], has_touch=width <= 390, **support.theme_context_options(theme))
+                                  storage_state=role_states[role], has_touch=False, **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(app_base + path).ok
+        if width < 768:
+            if path == "/":
+                support._wait_loading_overlay_gone(page)
+                expect(page.get_by_test_id("clinic-header")).to_have_count(0)
+                header = page.get_by_test_id("clinic-recorder-header")
+                header.get_by_label("Benutzermenü", exact=True).click()
+                expect(header.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+            else:
+                expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            assert not errors, errors
+            return
         root = page.locator("#app" if path == "/" else "#global-header")
         expect(root).to_have_attribute("data-v-app", "")
         if path == "/":
             support._wait_loading_overlay_gone(page)
-        elif width == 320:
-            assert root.locator(".page-header__brand h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-        if path == "/account" and width <= 390:
-            tabs = page.locator("#tabs-container > .tab:visible")
-            assert tabs.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
 
         stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{role}_{size}_{theme}"
@@ -68,58 +74,50 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), animations="disabled")
         (support.OUT_DIR / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
-        details = page.get_by_test_id("clinic-pages-menu")
-        trigger = details.locator("summary")
-        menu = details.locator(".v6-menu")
-        link = menu.get_by_role("link", name="Neue Aufnahme")
-        trigger.focus()
-        trigger.press("Enter")
-        page.keyboard.press("Tab")
-        expect(link).to_be_focused()
-        _contrast(link, menu)
-        _contrast(menu.get_by_role("heading").first, menu)
-        link.hover()
-        _contrast(link, link)
-        page.screenshot(path=str(support.OUT_DIR / f"{stem}_pages.png"), animations="disabled")
-        (support.OUT_DIR / f"{stem}_pages.html").write_text(page.content(), encoding="utf-8")
-        support.assert_label_floor(page, stem)
-        columns = menu.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length")
-        assert columns == (1 if width == 320 else 2)
-        if width <= 768:
-            overflow = support.horizontal_overflow(page)
-            assert not (overflow["document"] or overflow["body"]), overflow
-            links = menu.get_by_role("link").all()
-            for target in [trigger, *links]:
-                target.scroll_into_view_if_needed()
-                bounds = target.bounding_box()
-                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width + 1
-                if width <= 390:
-                    support.assert_touch_target(target)
-            if width == 320:
-                for target in links:
-                    assert target.evaluate("""el => {
-                        const text = document.createRange();
-                        text.selectNodeContents(el);
-                        return text.getClientRects().length === 1;
-                    }"""), target.inner_text()
-        page.keyboard.press("Escape")
-        expect(menu).to_be_hidden()
-        expect(trigger).to_be_focused()
-
-        trigger.click()
-        expect(menu).to_be_visible()
-        page.mouse.click(5, height // 2)
-        expect(menu).to_be_hidden()
+        # LY-01: no management trigger and no Wi-Fi indicator in the header; flat light header.
+        expect(root.get_by_test_id("clinic-pages-menu").locator("summary")).to_have_count(0)
+        assert page.locator("details.v6-admin").count() == 0
+        assert page.locator("[data-clinic-connection], .fa-wifi").count() == 0
+        if path == "/":
+            header = page.locator("header.topbar").first
+            _contrast(header.locator(".topnav button").first, header)
 
         avatar = root.locator("[data-user-menu-toggle]")
-        avatar.click()
         account = root.locator("[data-user-menu-dropdown]")
+        pages = account.get_by_test_id("clinic-pages-menu")
+        status = account.get_by_role("menuitem", name="Verbindungsstatus / Entwürfe")
+        # Keyboard: Enter opens the profile, Tab reaches the first entry, Escape closes and returns focus.
+        avatar.focus()
+        avatar.press("Enter")
         expect(account).to_be_visible()
-        if size == "1440x900":
-            bounds = avatar.bounding_box()
-            menu_bounds = account.bounding_box()
-            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        page.keyboard.press("Tab")
+        expect(account.locator("[data-notifications-toggle]")).to_be_focused()
+        expect(status).to_be_visible()
+        expect(status).to_have_attribute("href", "/#/offline")
+        link = pages.get_by_role("menuitem", name="Neue Aufnahme")
+        _contrast(status.locator("span"), account)
+        _contrast(account.locator(".v8-group").first, account)
+        link.hover()
+        _contrast(link, link)
+        if role == "admin":
+            assert pages.locator("a[data-clinic-admin-link]").count() == 8
+        page.screenshot(path=str(support.OUT_DIR / f"{stem}_profile.png"), animations="disabled")
+        if path != "/":
+            support.capture_recorder_only(page, f"ly01-{path.strip('/')}-{size}-{theme}")
+        page.keyboard.press("Escape")
+        expect(account).to_be_hidden()
+        expect(avatar).to_be_focused()
 
+        avatar.click()
+        expect(account).to_be_visible()
+        page.mouse.click(5, height // 2)
+        expect(account).to_be_hidden()
+
+        avatar.click()
+        expect(account).to_be_visible()
+        bounds = avatar.bounding_box()
+        menu_bounds = account.bounding_box()
+        assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
         for item in (account.locator("[data-notifications-toggle]"), account.locator('a[href="/account"]')):
             item.hover()
             _contrast(item.locator("span").first, item)
@@ -127,18 +125,93 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         (support.OUT_DIR / f"{stem}_account.html").write_text(page.content(), encoding="utf-8")
 
         support.assert_label_floor(page, stem + "_account")
-        if width <= 390:
-            support.assert_phone_control_floor(page, stem)
-            for target in account.locator(":is(a,button):visible").all():
-                support.assert_touch_target(target)
         if path == "/":
-            trigger.click()
-            if width <= 390:
-                link.tap()
-            else:
-                link.click()
+            link.click()
             expect(page).to_have_url(f"{app_base}/#/neu")
-            expect(menu).to_be_hidden()
+            expect(account).to_be_hidden()
         assert not errors, errors
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("role", ["author", "admin"])
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_header_at_desktop_breakpoint(browser, app_base, role_states, role, theme):
+    with browser.new_context(viewport={"width": 768, "height": 900}, storage_state=role_states[role],
+                             **support.theme_context_options(theme)) as context:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        support._show_recordings(page, app_base)
+        assert page.evaluate("matchMedia('(pointer: fine)').matches")
+        header = page.get_by_test_id("clinic-header")
+        nav = header.get_by_test_id("clinic-primary-nav")
+        recordings = nav.get_by_role("button", name="Aufnahmen")
+        worklist = nav.get_by_role("button", name="Arbeitsliste")
+        expect(recordings).to_have_attribute("aria-current", "page")
+        assert recordings.evaluate("el => getComputedStyle(el).boxShadow") != worklist.evaluate(
+            "el => getComputedStyle(el).boxShadow"
+        )
+        assert header.locator(".brand-link").bounding_box()["width"] > 48
+        avatar = header.locator("[data-user-menu-toggle]")
+        assert avatar.bounding_box()["x"] + avatar.bounding_box()["width"] <= 768
+        recordings.focus()
+        page.keyboard.press("Tab")
+        expect(worklist).to_be_focused()
+        assert worklist.evaluate("el => getComputedStyle(el).outlineStyle") != "none"
+        _contrast(worklist, header, property_name="outlineColor", minimum=3)
+        page.keyboard.press("Enter")
+        expect(page).to_have_url(f"{app_base}/#/arbeitsliste")
+        expect(worklist).to_have_attribute("aria-current", "page")
+        avatar.focus()
+        page.keyboard.press("Enter")
+        menu = header.locator("[data-user-menu-dropdown]")
+        expect(menu).to_be_visible()
+        expect(menu.locator(".v8-theme")).to_be_visible()
+        expect(menu.locator("[data-clinic-admin-link]")).to_have_count(8 if role == "admin" else 0)
+        for _ in range(3):
+            page.keyboard.press("Tab")
+        status = menu.get_by_role("menuitem", name="Verbindungsstatus / Entwürfe")
+        expect(status).to_be_focused()
+        _contrast(status, menu, property_name="outlineColor", minimum=3)
+        page.keyboard.press("Enter")
+        expect(page).to_have_url(f"{app_base}/#/offline")
+        expect(menu).to_be_hidden()
+
+
+@pytest.fixture(scope="module", params=("rows", "empty"))
+def header_state(request, tmp_path_factory, browser, app_base, role_states):
+    if request.param == "rows":
+        yield request.param, app_base, role_states
+        return
+    start = support.SERVER.index('    rec = Recording(')
+    end = support.SERVER.index('server = make_server', start)
+    source = support.SERVER[:start] + support.SERVER[end:]
+    with support.serve_app(tmp_path_factory.mktemp("ly01-empty"), source) as base:
+        states = {role: support.login(browser, base, support.ROLES[role]) for role in ("author", "typist")}
+        yield request.param, base, states
+
+
+@pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_shell_header_visuals(browser, header_state, size, theme):
+    state, base, role_states = header_state
+    for fragment, role in (("aufnahmen", "author"), ("arbeitsliste", "typist")):
+        with browser.new_context(storage_state=role_states[role], **support.recorder_context_options(size),
+                                 **support.theme_context_options(theme)) as context:
+            context.add_init_script(support.theme_init_script(theme))
+            page = context.new_page()
+            header = page.get_by_test_id("clinic-header")
+            if size == "390x844":
+                support._open_shell_view(page, base, f"#/{fragment}")
+                expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                expect(header).to_have_count(0)
+            else:
+                show = support._show_recordings if fragment == "aufnahmen" else support._show_worklist
+                show(page, base)
+                expect(header.get_by_role("button", name=fragment, exact=False)).to_have_attribute("aria-current", "page")
+                view = page.get_by_test_id("clinic-recordings-view" if fragment == "aufnahmen" else "clinic-worklist-view")
+                marker = view.locator("[data-row]").first if state == "rows" else view.get_by_test_id("empty-state")
+                expect(marker).to_be_visible()
+                header.locator("[data-user-menu-toggle]").click()
+                expect(header.locator("[data-user-menu-dropdown]")).to_be_visible()
+            support.capture_recorder_only(page, f"ly01-{fragment}-{state}-{size}-{theme}")

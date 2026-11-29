@@ -47,7 +47,7 @@ export function formatWhen(value) {
  * .primary (burgundy, 11px) wins over the page button. These variants restore the prototype values at the
  * view root; they can go once the stylesheet outranks the reset.
  */
-export const V8_PAGE = 'v8-page text-sm [&_.stack]:grid-cols-[minmax(0,1fr)] [&_.field]:border-0 [&_.field]:bg-transparent [&_.field]:rounded-none [&_.field]:p-0 [&_h1]:text-[30px] [&_h1]:leading-[1.2] [&_h1]:font-bold [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] max-[760px]:[&_h1]:text-[26px] [&_h2]:text-base [&_h2]:leading-[1.35] [&_h2]:font-bold [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mb-[10px] [&_button]:text-sm [&_button]:font-semibold [&_button]:px-[13px] [&_button]:py-[9px] [&_p]:mb-3 [&_.subline]:mb-0 [&_.subline]:text-[var(--muted)] [&_.panel_.empty]:min-h-0 [&_.panel_.empty]:block max-[760px]:[&_table]:whitespace-normal max-[760px]:[&_.tag]:whitespace-normal max-[760px]:[&_.small]:min-h-[44px] [&_.primary]:bg-[var(--ink)] [&_.primary]:border-[var(--ink)] [&_.primary]:text-white [&_.primary]:text-sm [&_.primary]:font-semibold [&_.primary]:px-[13px] [&_.primary]:py-[9px] [&_.small]:text-xs [&_.small]:px-[9px] [&_.small]:py-[5px]';
+export const V8_PAGE = 'v8-page text-sm [&_.stack]:grid-cols-[minmax(0,1fr)] [&_.field]:border-0 [&_.field]:bg-transparent [&_.field]:rounded-none [&_.field]:p-0 [&_h1]:text-[30px] [&_h1]:leading-[1.2] [&_h1]:font-bold [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h2]:text-base [&_h2]:leading-[1.35] [&_h2]:font-bold [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mb-[10px] [&_button]:text-sm [&_button]:font-semibold [&_button]:px-[13px] [&_button]:py-[9px] [&_p]:mb-3 [&_.subline]:mb-0 [&_.subline]:text-[var(--muted)] [&_.panel_.empty]:min-h-0 [&_.panel_.empty]:block [&_.primary]:bg-[var(--ink)] [&_.primary]:border-[var(--ink)] [&_.primary]:text-white [&_.primary]:text-sm [&_.primary]:font-semibold [&_.primary]:px-[13px] [&_.primary]:py-[9px] [&_.small]:text-xs [&_.small]:px-[9px] [&_.small]:py-[5px]';
 
 export const ENDPOINTS = Object.freeze({
     intents: '/imports/intents',
@@ -63,7 +63,6 @@ export const ENDPOINTS = Object.freeze({
 });
 
 // Keep the action column readable on narrow screens, even with long source IDs or error codes.
-export const ACTION_TABLE = 'max-md:[&_th]:px-1.5 max-md:[&_td]:px-1.5 max-md:[&_td:first-child]:[overflow-wrap:anywhere]';
 
 export const TEXT = Object.freeze({
     title: 'Dateien und Geräteimport',
@@ -564,14 +563,14 @@ export const IMPORT_TEMPLATE = `
       <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
       <p v-else-if="!c.state.intents.length" class="empty" data-testid="intents-empty">{{ c.text.listEmpty }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE}" aria-label="Importaufträge" data-testid="intent-list">
-          <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col" class="max-md:hidden">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col" class="max-md:hidden">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
+        <table aria-label="Importaufträge" data-testid="intent-list">
+          <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
           <tbody>
             <tr v-for="row in c.state.intents" :key="row.id" data-intent :data-id="row.id">
               <td><strong>{{ row.source_ref }}</strong></td>
-              <td class="max-md:hidden">{{ (row.expected_files || []).length }}</td>
+              <td>{{ (row.expected_files || []).length }}</td>
               <td><span class="tag dot" :class="c.statusView(row.status).tag">{{ c.statusView(row.status).label }}</span></td>
-              <td class="max-md:hidden" :title="row.created_at">{{ c.when(row.created_at) }}</td>
+              <td :title="row.created_at">{{ c.when(row.created_at) }}</td>
               <td>
                 <button v-if="c.retryable(row)" type="button" class="small" data-testid="retry"
                         :disabled="c.isBusy('retry', row.id)" @click="c.retry(row.id)">{{ c.text.retry }}</button>
@@ -591,8 +590,8 @@ export const IMPORT_TEMPLATE = `
       <template v-else>
       <p v-if="c.state.inventory.some(c.canSendDevice)" class="hint">{{ c.text.inventoryNote }}</p>
       <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
-        <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Geräteinventar" data-testid="inventory-list">
-          <thead><tr><th scope="col">Datei</th><th scope="col" class="max-md:w-1/3">EOL</th><th scope="col" class="max-md:hidden">Quelle</th><th scope="col" class="max-md:hidden">Grösse</th><th scope="col" class="max-md:hidden">Aufnahmedatum</th><th scope="col" class="max-md:hidden">Stand</th></tr></thead>
+        <table aria-label="Geräteinventar" data-testid="inventory-list">
+          <thead><tr><th scope="col">Datei</th><th scope="col">EOL</th><th scope="col">Quelle</th><th scope="col">Grösse</th><th scope="col">Aufnahmedatum</th><th scope="col">Stand</th></tr></thead>
           <tbody>
             <tr v-for="(item, i) in c.state.inventory" :key="item.snapshot_id || (item.source_id + '|' + item.snapshot_version + '|' + i)">
               <td class="whitespace-normal break-words">
@@ -603,17 +602,13 @@ export const IMPORT_TEMPLATE = `
                   <strong class="min-w-0">{{ item.relative_path }}</strong>
                 </label>
                 <strong v-else>{{ item.relative_path }}</strong>
-                <div class="md:hidden">
-                  <small>{{ item.source_id }}</small>
-                  <small>{{ c.size(item.size) }}, {{ c.when(item.mtime_utc) }}, Stand {{ item.snapshot_version }}</small>
-                </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
                 <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-ui-text"
                         aria-haspopup="dialog" aria-controls="civ-cleanup" @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
-              <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
-              <td class="max-md:hidden">{{ item.source_id }}</td><td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
-              <td class="max-md:hidden">{{ c.when(item.mtime_utc) }}</td><td class="max-md:hidden">{{ item.snapshot_version }}</td>
+              <td><span class="tag" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
+              <td>{{ item.source_id }}</td><td :title="item.size">{{ c.size(item.size) }}</td>
+              <td>{{ c.when(item.mtime_utc) }}</td><td>{{ item.snapshot_version }}</td>
             </tr>
           </tbody>
         </table>
@@ -621,7 +616,7 @@ export const IMPORT_TEMPLATE = `
       <form v-if="c.state.inventory.some(c.canSendDevice)" class="mt-4" @submit.prevent="c.sendSelected()">
         <fieldset :disabled="c.state.loading || c.state.sending || !c.state.selectedSnapshots.length">
           <legend class="mb-3 font-semibold">Angaben für ausgewählte Dateien</legend>
-          <div class="grid gap-x-4 sm:grid-cols-2">
+          <div class="grid gap-x-4 grid-cols-2">
             <label class="field"><span>Gemeinsamer Titel</span>
               <input v-model="c.state.deviceForm.title" class="!min-h-12 !border-ui-text-muted placeholder:text-ui-text-muted focus-visible:outline-ui-text" maxlength="200" placeholder="Beibehalten">
             </label>
@@ -645,7 +640,7 @@ export const IMPORT_TEMPLATE = `
               </select>
             </label>
           </div>
-          <button type="submit" class="primary !min-h-12 w-full focus-visible:outline-ui-text disabled:!bg-ui-surface disabled:!border-ui-border disabled:!text-ui-text-muted disabled:!opacity-100 sm:w-auto">Ausgewählte senden</button>
+          <button type="submit" class="primary !min-h-12 w-auto focus-visible:outline-ui-text disabled:!bg-ui-surface disabled:!border-ui-border disabled:!text-ui-text-muted disabled:!opacity-100">Ausgewählte senden</button>
         </fieldset>
         <div class="mt-2" role="status">
           {{ c.state.sending ? 'Dateien werden vorgemerkt …' : c.state.deviceNotice || c.state.selectedSnapshots.length + ' ausgewählt' }}
@@ -674,7 +669,7 @@ export const IMPORT_TEMPLATE = `
         <h3 id="civ-firmware-catalog" class="mt-4">{{ c.text.firmwareCatalog }}</h3>
         <p v-if="!c.state.firmware.catalog.length" class="empty" data-testid="firmware-catalog-empty">{{ c.text.firmwareCatalogEmpty }}</p>
         <div v-else class="table-wrap">
-          <table class="${ACTION_TABLE} table-fixed whitespace-normal" aria-labelledby="civ-firmware-catalog" data-testid="firmware-catalog">
+          <table class="table-fixed whitespace-normal" aria-labelledby="civ-firmware-catalog" data-testid="firmware-catalog">
             <thead><tr><th scope="col">{{ c.text.deviceType }}</th><th scope="col">{{ c.text.catalogVersion }}</th></tr></thead>
             <tbody>
               <tr v-for="entry in c.state.firmware.catalog" :key="entry.device_type">
@@ -687,7 +682,7 @@ export const IMPORT_TEMPLATE = `
         <h3 id="civ-firmware-reports" class="mt-4">{{ c.text.firmwareReports }}</h3>
         <p v-if="!c.state.firmware.reports.length" class="empty" data-testid="firmware-reports-empty">{{ c.text.firmwareReportsEmpty }}</p>
         <div v-else class="table-wrap">
-          <table class="${ACTION_TABLE} table-fixed whitespace-normal" aria-labelledby="civ-firmware-reports" data-testid="firmware-comparison">
+          <table class="table-fixed whitespace-normal" aria-labelledby="civ-firmware-reports" data-testid="firmware-comparison">
             <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.firmwareVersions }}</th><th scope="col">{{ c.text.firmwareComparison }}</th></tr></thead>
             <tbody>
               <tr v-for="(item, i) in c.state.firmware.reports" :key="i">
@@ -721,7 +716,7 @@ export const IMPORT_TEMPLATE = `
       <p v-else-if="c.state.unassignedError" class="note warning" role="alert">{{ c.state.unassignedError }}</p>
       <p v-else-if="!c.state.unassigned.length" class="empty" data-testid="clarification-empty">{{ c.text.clarificationEmpty }}</p>
       <div v-else class="table-wrap">
-        <table class="${ACTION_TABLE} max-md:table-fixed" aria-label="Klärliste">
+        <table aria-label="Klärliste">
           <thead><tr><th scope="col">{{ c.text.colFile }}</th><th scope="col">{{ c.text.colAction }}</th></tr></thead>
           <tbody>
             <template v-for="item in c.state.unassigned" :key="item.id">

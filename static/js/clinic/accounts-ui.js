@@ -422,8 +422,6 @@ export const AccountsAdminPanel = {
             status: filters.status || '',
             sortOrder: (filters.sort || 'username') + ':' + (filters.order || 'asc'),
             opener: null,
-            filtersOpen: false,
-            expandedAccount: null,
             limits: LIMITS,
             source: filters.source || '',
             labels: LABELS,
@@ -510,12 +508,8 @@ export const AccountsAdminPanel = {
     <output><code>{{ s.recoveryCode }}</code></output>
     <button type="button" class="btn btn--sm btn--ghost" @click="controller.dismissCode()">{{ labels.dismissCode }}</button>
   </div>
-  <div v-if="s.loaded" class="filterbar cadm-account-filters" :class="{ 'filters-open': filtersOpen }">
+  <div v-if="s.loaded" class="filterbar cadm-account-filters">
     <label class="field search"><span>Suche</span><input type="search" :value="query" @input="query = $event.target.value; browse()" placeholder="Anmeldename oder E-Mail"></label>
-    <button type="button" class="btn btn--ghost cadm-mobile-filter" :aria-expanded="filtersOpen"
-            aria-controls="acc-role-filter acc-status-filter acc-source-filter acc-sort-filter" @click="filtersOpen = !filtersOpen">
-      <i class="fas fa-sliders" aria-hidden="true"></i>Filter und Sortierung<span v-if="role || status || source || sortOrder !== 'username:asc'"> · aktiv</span>
-    </button>
     <label id="acc-role-filter" class="field"><span id="acc-role-label">Rolle</span><select aria-labelledby="acc-role-label" v-model="role" @change="browse()">
       <option value="">Alle Rollen</option><option value="is_admin">{{ labels.roleAdmin }}</option>
       <option value="is_identity_admin">{{ labels.roleIdentity }}</option><option value="none">Keine Administrationsrolle</option>
@@ -547,15 +541,9 @@ export const AccountsAdminPanel = {
         <th scope="col" class="cadm-col-actions"><span class="sr-only">{{ labels.edit }}</span></th>
       </tr></thead>
       <tbody>
-        <tr v-for="a in rows" :key="a.id" :class="{ 'account-open': expandedAccount === a.id }">
+        <tr v-for="a in rows" :key="a.id">
           <th scope="row">
             <strong class="cadm-account-name">{{ a.username }}</strong>
-            <button type="button" class="cadm-account-disclosure" :aria-label="'Kontodetails: ' + a.username"
-                    :aria-expanded="expandedAccount === a.id"
-                    :aria-controls="['email','roles','policy','actions'].map(key => 'acc-' + a.id + '-' + key).join(' ')"
-                    @click="expandedAccount = expandedAccount === a.id ? null : a.id">
-              <i class="fas fa-chevron-right" aria-hidden="true"></i><strong>{{ a.username }}</strong>
-            </button>
             <small v-if="a.name && a.name !== a.username">{{ a.name }}</small>
           </th>
           <td :id="'acc-' + a.id + '-email'" class="cadm-cell--wide" :data-label="labels.email">{{ a.email }}</td>

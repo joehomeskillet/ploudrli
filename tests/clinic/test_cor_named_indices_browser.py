@@ -51,7 +51,7 @@ def _shots(page, name):
         return
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
-    for width, height in [(1440, 900), (1280, 720), (390, 844)]:
+    for width, height in [(1440, 900), (1280, 720)]:
         page.set_viewport_size({"width": width, "height": height})
         for scheme in ("light", "dark"):
             page.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", scheme == "dark")

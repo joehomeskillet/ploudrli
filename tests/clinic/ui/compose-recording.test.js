@@ -61,7 +61,7 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
     const fetchPreflight = async () => ({ ok: true, json: async () => ({
-        routable: true, staff_service_names: ['Süd'],
+        routable: true, staff_service_names: ['Nord'],
     }) });
     for (const kind of ['sitzung', 'patientengespraech', 'notiz']) {
         const privateRecorder = recorder(async () => ({ dictation_id: 'private', recording_type: kind }));
@@ -75,7 +75,6 @@ it('requires one of four templates and saves private recordings without sending 
         expect((await c.start()).code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
-        await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
@@ -96,6 +95,15 @@ it('requires one of four templates and saves private recordings without sending 
     expect(request).not.toHaveBeenCalled();
 });
 
+it('keeps the recording type fixed when appending to a saved draft', async () => {
+    const { c, rec } = make({
+        options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
+    });
+    expect(await c.start('notiz')).toMatchObject({ ok: false });
+    expect(rec.startRecording).not.toHaveBeenCalled();
+    expect((await c.start('bericht')).ok).toBe(true);
+});
+
 describe('recording view controller', () => {
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make({ options: { oneButton: true, preflightOnMount: true } });
@@ -112,7 +120,8 @@ describe('recording view controller', () => {
 
     it.each(recordingTypes)('transfers the chosen %s type and submits only Bericht', async (type) => {
         vi.useFakeTimers();
-        const rec = recorder(async () => ({ dictation_id: 'd-7', recording_type: type }));
+        const rec = recorder(async () => ({ dictation_id: 'd-7', recording_type: type,
+            ...(type === 'bericht' ? { take_id: 'test-report-take' } : {}) }));
         const request = vi.fn()
             .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft', default_version: 0, default_label: 'Schreibdienst Süd', options: [] } })
             .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', status: 'zu_schreiben', routing_target: { label: 'Schreibdienst Süd' } } });
@@ -257,10 +266,12 @@ describe('recording view controller', () => {
         const audience = [{ name: 'Mira Schreib', teams: ['Nord'], audio: false, text: true }];
         const rec = recorder(async () => saved);
         rec.uploadRecordedAudio.mockRejectedValueOnce(new Error('offline'));
+        const preview = { outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft',
+            default_version: 0, default_label: 'Schreibdienst Süd', options: [] } };
         const client = { request: vi.fn()
-            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft', default_version: 0, default_label: 'Schreibdienst Süd', options: [] } })
+            .mockResolvedValueOnce(preview)
             .mockResolvedValueOnce({ outcome: 'conflict', code: 'NO_STAFF_POOL' })
-            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft', default_version: 0, default_label: 'Schreibdienst Süd', options: [] } })
+            .mockResolvedValueOnce(preview)
             .mockResolvedValueOnce({ outcome: 'ok', data: {
                 dictation_id: 'd-7', status: 'zu_schreiben', staff_service_names: ['Nord'],
                 routing_target: { label: 'Schreibdienst Nord' }, audience,
@@ -291,8 +302,8 @@ describe('recording view controller', () => {
         expect(client.request).not.toHaveBeenCalled();
         expect(c.model()).toMatchObject({ phase: 'failed', localVisibility: '', submittedVisibility: '' });
 
-        expect((await c.sendRecording()).ok).toBe(true);
-        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(await c.sendRecording()).toEqual({ ok: true, receipt: saved });
+        expect(await c.prepareSubmit()).toEqual({ ok: true });
         expect(c.model().sendPreview.default_label).toBe('Schreibdienst Süd');
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', availableServices: '' });
@@ -300,7 +311,7 @@ describe('recording view controller', () => {
             localVisibility: '', submittedVisibility: '', showStatusBySend: true, plannedDestination: '',
         });
 
-        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(await c.prepareSubmit()).toEqual({ ok: true });
         const retry = c.submit();
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
         expect(await retry).toEqual({ ok: true });
@@ -319,7 +330,7 @@ describe('recording view controller', () => {
     });
 
     it('does not claim confirmed visibility when sending returns NOT_DRAFT', async () => {
-        const rec = recorder(async () => ({ dictation_id: 'd-7' }));
+        const rec = recorder(async () => ({ dictation_id: 'd-7', take_id: 'test-report-take' }));
         const client = { request: vi.fn()
             .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft', default_version: 0, default_label: 'Schreibdienst Süd', options: [] } })
             .mockResolvedValueOnce({ outcome: 'conflict', code: 'NOT_DRAFT' }) };
@@ -341,7 +352,8 @@ describe('recording view controller', () => {
         } }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } })
             .mockResolvedValueOnce({ outcome: 'ok', data: {
                 dictation_id: id, etag: 'version', default_version: 0, default_label: 'Schreibdienst Süd', options: [],
-            } }).mockResolvedValueOnce({ outcome: 'ok', data: {
+            } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
                 dictation_id: id, status: 'zu_schreiben', routing_target: { label: 'Schreibdienst Süd' },
             } });
         const fetchPreflight = async () => ({ ok: true, json: async () => ({
@@ -351,7 +363,7 @@ describe('recording view controller', () => {
         await c.checkRouting();
         await toReview(c, 'bericht');
         expect(c.model()).toMatchObject({
-            recordActionLabel: 'Entwurf sichern', canSaveRecording: false,
+            recordActionLabel: 'Entwurf sichern',
             plannedDestination: '',
             localVisibility: TEXT.localVisibility, submittedVisibility: '',
         });
@@ -367,7 +379,7 @@ describe('recording view controller', () => {
         ]);
 
         expect((await c.submit()).ok).toBe(false);
-        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(await c.prepareSubmit()).toEqual({ ok: true });
         expect(await c.submit()).toEqual({ ok: true });
         expect(request.mock.calls.map(([path]) => path)).toEqual([
             '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
@@ -443,8 +455,8 @@ describe('recording view controller', () => {
         expect(Object.keys(c)).not.toContain('setPool');
         const sendTarget = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
         const draftForm = RECORDING_TEMPLATE.match(/<form\b[^>]*data-testid="draft-metadata"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
-        const recordingControls = RECORDING_TEMPLATE.replace(draftForm, '').replace(sendTarget, '');
-        expect(recordingControls).not.toMatch(/<select\b|author-picker|pool/i);
+        const recordingControls = draftForm ? RECORDING_TEMPLATE.replace(draftForm, '') : RECORDING_TEMPLATE;
+        expect(recordingControls.replace(sendTarget, '')).not.toMatch(/<select|author-picker|pool/i);
         expect(draftForm.match(/<select\b[^>]*>/gi) || []).toEqual(draftForm ? [
             expect.stringContaining(':value="m.draft.fields.priority"'),
         ] : []);
@@ -665,7 +677,8 @@ describe('recording view controller', () => {
         const { c } = make({ recorder: rec, options: { client: { request } } });
         await c.loadCategories();
         await toReview(c);
-        expect(c.model()).toMatchObject({ recordActionLabel: 'Entwurf sichern', canSaveRecording: false });
+        expect(c.model()).toMatchObject({ recordActionLabel: 'Entwurf sichern' });
+        expect(RECORDING_TEMPLATE).not.toContain('data-testid="rec-save-draft"');
         expect((await c.sendRecording()).ok).toBe(true);
         expect(c.model()).toMatchObject({
             recordActionLabel: TEXT.submit,
@@ -692,7 +705,7 @@ describe('recording view controller', () => {
         await c.checkRouting();
         await toReview(c);
         expect(c.model()).toMatchObject({
-            recordActionLabel: 'Entwurf sichern', canSaveRecording: false, editableDraftId: null,
+            recordActionLabel: 'Entwurf sichern', editableDraftId: null,
             plannedDestination: '',
         });
         expect((await c.sendRecording()).ok).toBe(true);
@@ -1165,8 +1178,11 @@ describe('view registration and setup', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
-        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone']);
-        expect(RecordingView.emits).toEqual(['open', 'worklist']);
+        expect(Object.keys(RecordingView.props)).toEqual([
+            'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
+            'recorderOnly', 'active', 'target',
+        ]);
+        expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
     });
 
     it('has german labels, status live region and touch targets', () => {
@@ -1193,7 +1209,8 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('<template v-if="m.mode === \'record\' && !m.created">');
         expect(RECORDING_TEMPLATE).toContain('<div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)"');
         expect(RECORDING_TEMPLATE).toMatch(/:data-testid="'file-type-' \+ type\.id" :disabled="!m\.canSelectFile \|\| \(type\.id === 'bericht' && !!m\.routing\)"/);
-        expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!selectedType \|\| !m\.canUpload"/);
+        expect(RECORDING_TEMPLATE).toMatch(/id="crv-file"[^>]*:disabled="!selectedType \|\| !m\.canSelectFile"/);
+        expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!m\.canUpload"/);
     });
 
     it('samples the injected recorder level only while recording and stops on unmount', async () => {
@@ -1468,7 +1485,7 @@ describe('view registration and setup', () => {
         for (const unmount of vue.hooks.unmount) await unmount();
     });
 
-    it('uses the saved finish key for the visible draft action and suppresses it during audio editing', async () => {
+    it('opens the visible draft preview with the saved finish key and requires explicit confirmation', async () => {
         const id = 'draft-7';
         const category = { id: 's1', name: 'Testbereich', version: 1, categories: ['Rot'], required: true };
         const vue = fakeVue();
@@ -1485,7 +1502,8 @@ describe('view registration and setup', () => {
                 dictation_id: id, status: 'vorbereitung_online', routing_target: { label: 'Schreibteam Bern' },
             },
         }[path] }));
-        const view = RecordingView.setup({ client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const props = { client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue, active: true };
+        const view = RecordingView.setup(props, {});
         const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
         view.root.value = { ownerDocument: doc, contains: () => false };
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
@@ -1497,6 +1515,10 @@ describe('view registration and setup', () => {
 
         await toReview(view.c);
         expect(view.shortcuts.value.send).toBe('Control+K');
+        props.active = false;
+        expect(await press()).toBeUndefined();
+        expect(preventDefault).not.toHaveBeenCalled();
+        props.active = true;
         expect(await press()).toEqual({ ok: true, receipt: { id: 7, dictation_id: id } });
         expect(view.m.value.created).toEqual({ dictationId: id });
         expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
@@ -1514,11 +1536,60 @@ describe('view registration and setup', () => {
         view.c.selectCategory(category.id, 'Rot');
         expect(await press()).toEqual({ ok: true });
         expect(view.m.value.sendPreview.default_label).toBe('Schreibteam Bern');
+        expect(view.shortcuts.value.send).toBeNull();
+        expect(await press()).toBeUndefined();
         expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
-        expect(view.shortcuts.value.send).toBe('Control+K');
-        expect(await press()).toEqual({ ok: true });
+        expect(await view.c.submit()).toEqual({ ok: true });
         expect(view.m.value.phase).toBe('submitted');
-        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, expect.objectContaining({ method: 'POST', ifMatch: 'version' }));
+        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, expect.objectContaining({
+            method: 'POST', ifMatch: 'version',
+            body: { expected_version: 1, categories: [{ set_id: category.id, version: category.version, value: 'Rot' }] },
+        }));
+        expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
+        for (const unmount of vue.hooks.unmount) await unmount();
+    });
+
+    it('retries the destination preview with the finish key and submits with the take ID', async () => {
+        const id = 'draft-7';
+        const takeId = '05d0e36d-64bb-41ec-bfd3-52c278e75ca5';
+        const vue = fakeVue();
+        const rec = recorder(async () => ({ dictation_id: id, take_id: takeId }));
+        const preview = vi.fn()
+            .mockResolvedValueOnce({ outcome: 'network' })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: id, etag: 'version', default_version: 0, default_label: 'Schreibteam', options: [],
+            } });
+        const request = vi.fn(async (path) => {
+            if (path.endsWith('/detail')) return { outcome: 'ok', data: {
+                dictation_id: id, etag: 'version', draft_metadata: { title: 'Bericht' }, allowed_actions: ['send'],
+            } };
+            if (path.endsWith('/send-preview')) return preview();
+            if (path.endsWith('/send')) return { outcome: 'ok', data: {
+                dictation_id: id, status: 'zu_schreiben', routing_target: { label: 'Schreibteam' },
+            } };
+            return { outcome: 'ok', data: { sets: [] } };
+        });
+        const view = RecordingView.setup({ client: { request }, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
+        const doc = { body: {}, hasFocus: () => true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+        view.root.value = { ownerDocument: doc, contains: () => false };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":true}')));
+        for (const mount of vue.hooks.mount) await mount();
+        await view.c.checkRouting();
+        const [, dispatch] = doc.addEventListener.mock.calls[0];
+
+        await toReview(view.c);
+        expect((await view.c.sendRecording()).ok).toBe(true);
+        expect((await view.c.prepareSubmit()).ok).toBe(false);
+        expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        expect(view.shortcuts.value.send).toBe('Alt+Shift+Enter');
+        expect(await dispatch({ key: 'Enter', altKey: true, shiftKey: true, target: doc.body, preventDefault: vi.fn() }))
+            .toEqual({ ok: true });
+        expect(view.m.value.sendPreview.default_label).toBe('Schreibteam');
+        expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        expect(await view.c.submit()).toEqual({ ok: true });
+        expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, {
+            method: 'POST', body: { expected_version: 0, take_id: takeId }, idempotencyKey: takeId, ifMatch: 'version', timeoutMs: 20_000,
+        });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         for (const unmount of vue.hooks.unmount) await unmount();
     });

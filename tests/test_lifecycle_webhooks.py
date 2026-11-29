@@ -44,12 +44,16 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
     from src.services.recording_deletion import delete_recording_completely
 
     uid, rid = rec
-    with app.app_context(), patch("src.services.webhook_dispatch._global_enabled", return_value=True):
+    with app.app_context():
         hook = Webhook(user_id=uid, name="synthetic", url="https://example.invalid/hook",
                        secret="a" * 40, events=json.dumps(["recording.updated", "recording.deleted"]))
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
+        # SQLite reuses ids: another file may have left a tombstone for the same pair.
+        older = [t.id for t in RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid)]
+        ours = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).filter(
+            RecordingTombstone.id.notin_(older))
         try:
             recording = db.session.get(Recording, rid)
             previous = recording.updated_at
@@ -60,37 +64,36 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
             delete_recording_completely(recording, reason="retention")
             assert db.session.get(Recording, rid) is None
-            tombstone = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).one()
+            tombstone = ours.one()
             assert tombstone.reason == "retention"
             assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         finally:
             WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
             Webhook.query.filter_by(id=hook_id).delete()
-            RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).delete()
+            ours.delete(synchronize_session=False)
             db.session.commit()
 
 
 def test_a_summary_completes_without_a_webhook(rec):
     _, rid = rec
     with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+         patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
+        before = WebhookDelivery.query.count()
         proc.generate_summary_only_task(app.app_context(), rid)
         assert db.session.get(Recording, rid).summary == "## Summary"
         assert db.session.get(Recording, rid).status == "COMPLETED"
-    emit.assert_not_called()
+        assert WebhookDelivery.query.count() == before
 
 
 def test_a_failed_summary_step_raises_without_a_webhook(rec):
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
     with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+         patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
+        before = WebhookDelivery.query.count()
         with pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), rid)
-    calls = [call for call in emit.call_args_list if call.kwargs["event_type"].startswith("recording.summary")]
-    assert calls == []
+        assert WebhookDelivery.query.count() == before
 
 
 @pytest.mark.parametrize("module", [
@@ -102,6 +105,8 @@ def test_a_failed_summary_step_raises_without_a_webhook(rec):
     "services/recording_merge",
     "services/job_queue",
     "tasks/processing",
+    "app",
+    "config/startup",
 ])
 def test_lifecycle_module_has_no_webhook_dispatch_dependency(module):
     tree = ast.parse((ROOT / "src" / f"{module}.py").read_text(encoding="utf-8"))
@@ -114,6 +119,10 @@ def test_lifecycle_module_has_no_webhook_dispatch_dependency(module):
     assert not any(name.endswith("webhook_dispatch") for name in imports)
 
 
+def test_webhook_dispatcher_module_is_gone():
+    assert not (ROOT / "src" / "services" / "webhook_dispatch.py").is_file()
+
+
 def test_merge_enqueues_job_without_a_webhook(rec):
     uid, rid = rec
     from src.services import recording_merge
@@ -123,11 +132,11 @@ def test_merge_enqueues_job_without_a_webhook(rec):
         b = Recording(user_id=uid, title="Sync 2", original_filename="t.wav", status="COMPLETED")
         db.session.add(b)
         db.session.commit()
-        with patch.object(recording_merge, "_validate_sources", return_value=[a, b]), \
-             patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+        before = WebhookDelivery.query.count()
+        with patch.object(recording_merge, "_validate_sources", return_value=[a, b]):
             merged = recording_merge.create_merge_recording(user, [a.id, b.id])
         try:
-            emit.assert_not_called()
+            assert WebhookDelivery.query.count() == before
             assert ProcessingJob.query.filter_by(recording_id=merged.id, job_type="merge").one().status == "queued"
         finally:
             ProcessingJob.query.filter_by(recording_id=merged.id).delete()

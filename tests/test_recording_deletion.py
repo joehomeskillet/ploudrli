@@ -1,4 +1,4 @@
-"""Manual web/API deletion and preserving retention archival.
+"""Retired web deletion, API deletion, and preserving retention archival.
 
 API v1 used to join UPLOAD_FOLDER with the storage locator, which never
 matches a locator such as local://recordings/..., so the media stayed on
@@ -15,24 +15,16 @@ from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
 import pytest
-from flask import g
-from flask.testing import FlaskClient
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, Recording, Speaker, APIToken
+from src.models import User, Recording, Speaker
 from src.models.processing_job import ProcessingJob
 from src.models.speaker_snippet import SpeakerSnippet
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
-
-
-class _Client(FlaskClient):
-    def open(self, *args, **kwargs):
-        g.pop('_login_user', None)
-        return super().open(*args, **kwargs)
 
 
 @pytest.fixture
@@ -81,31 +73,39 @@ def _storage():
 def test_api_v1_delete_removes_media_through_storage_and_children(ctx):
     user = _user()
     rec = _rec_with_children(user)
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
     storage = _storage()
     with patch("src.services.storage.get_storage_service", return_value=storage):
-        r = _Client(app, app.response_class).delete(f'/api/v1/recordings/{rec.id}',
-                                                      headers={"Authorization": f"Bearer {raw}"})
+        r = session_client(user.id).delete(f'/api/v1/recordings/{rec.id}')
     assert r.status_code == 200, r.get_data(as_text=True)
     storage.delete.assert_called_once_with("local://recordings/2026/09/x.webm", missing_ok=True)
     assert _gone(rec.id)
 
 
-def test_web_delete_still_works(ctx):
+@pytest.mark.parametrize(('endpoint', 'method', 'path'), [
+    ('delete_recording', 'DELETE', '/recording/{id}'),
+    ('delete_recording_audio', 'POST', '/recording/{id}/delete_audio'),
+    ('bulk_delete_recordings', 'DELETE', '/api/recordings/bulk'),
+])
+def test_web_destructive_routes_are_absent(ctx, monkeypatch, endpoint, method, path):
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
     user = _user()
     rec = _rec_with_children(user)
-    c = _Client(app, app.response_class)
-    with c.session_transaction() as sess:
-        sess["_user_id"] = str(user.id)
-        sess["_fresh"] = True
+    rec_id = rec.id
+    client = session_client(user.id)
+    headers = csrf_header(client)
     storage = _storage()
-    with patch("src.api.recordings.get_storage_service", return_value=storage):
-        r = c.delete(f'/recording/{rec.id}')
-    assert r.status_code == 200, r.get_data(as_text=True)
-    storage.delete.assert_called_once()
-    assert _gone(rec.id)
+    with patch('src.api.recordings.get_storage_service', return_value=storage), \
+         patch('src.services.retention.get_storage_service', return_value=storage):
+        response = client.open(path.format(id=rec_id), method=method, headers=headers,
+                               json={'recording_ids': [rec_id]})
+    assert response.status_code == 404
+    assert f'recordings.{endpoint}' not in app.view_functions
+    storage.delete.assert_not_called()
+    db.session.refresh(rec)
+    assert rec.audio_path == 'local://recordings/2026/09/x.webm'
+    assert rec.audio_deleted_at is None
+    assert SpeakerSnippet.query.filter_by(recording_id=rec_id).count() == 1
+    assert ProcessingJob.query.filter_by(recording_id=rec_id).count() == 1
 
 
 def test_retention_archives_and_preserves_recordings_with_snippets(ctx):

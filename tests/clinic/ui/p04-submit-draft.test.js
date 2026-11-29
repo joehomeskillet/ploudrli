@@ -184,6 +184,7 @@ describe('P04 draft submission', () => {
         controller.setMode('file');
         controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
+        controller.selectFileType('bericht');
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
@@ -314,6 +315,29 @@ describe('P04 draft metadata confirmation', () => {
             [path + '/send', expect.objectContaining({ method: 'POST', body: { expected_version: 3 }, ifMatch: confirmedEtag, idempotencyKey: uuid })],
         ]);
         expect(upload).toHaveBeenCalledOnce();
+    });
+
+    it('keeps unacknowledged draft metadata on a failed switch and saves it before clearing the account context', async () => {
+        const { controller, request, upload } = setup();
+        let metadata = { outcome: 'network' };
+        request.mockImplementation((url) => ({
+            [path + '/detail']: draftDetail('pending'),
+            [path + '/acceptance-policy']: policy(false),
+            [path + '/leases']: lease,
+            [path + '/metadata']: metadata,
+        }[url]));
+        selectFile(controller);
+        await controller.sendFile();
+        controller.setDraftField('notes', 'Ungesicherte Notiz');
+        expect(controller.hasDraft()).toBe(true);
+        expect(await controller.prepare('leave')).toBe(false);
+        expect(await controller.prepare('save')).toBe(false);
+        expect(controller.model().draft.fields.notes).toBe('Ungesicherte Notiz');
+        metadata = confirmed;
+        expect(await controller.prepare('save')).toBe(true);
+        expect(controller.model()).toMatchObject({ draft: null, created: null, file: null });
+        expect(upload).toHaveBeenCalledOnce();
+        expect(request.mock.calls.some(([url]) => url === path + '/send')).toBe(false);
     });
 
     it('loads policy after recording upload and relocks submission synchronously on a new edit', async () => {

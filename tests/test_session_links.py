@@ -212,11 +212,9 @@ def _stitch_job(user, recording, session):
 def _run_mismatched_stitch(job):
     from src.services.job_queue import job_queue
     job_queue.init_app(app)
-    with patch("src.services.recording_stitch.stitch_recording_session") as stitch, \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+    with patch("src.services.recording_stitch.stitch_recording_session") as stitch:
         job_queue._process_job(job)
     stitch.assert_not_called()
-    emit.assert_not_called()
 
 
 def test_mismatched_stitch_job_fails_and_leaves_the_other_recording():

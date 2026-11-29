@@ -26,11 +26,10 @@ describe('Neue Aufnahme', () => {
         expect(fetchPreflight).toHaveBeenCalledWith('/api/config?recording_preflight=1', { cache: 'no-store' });
         expect(controller.model().routing).toBe('routingMissing');
         expect(controller.model().message).toBe('Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.');
+        expect((await controller.start()).ok).toBe(false);
         expect(controller.text[controller.model().routing]).toBe(controller.model().message);
         expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
-        expect((await controller.start()).ok).toBe(false);
         expect((await controller.start('bericht')).ok).toBe(false);
-        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
         expect(controller.model()).toMatchObject({ recordingType: 'notiz', isPrivate: true });
