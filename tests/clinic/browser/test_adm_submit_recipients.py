@@ -125,6 +125,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
         if mobile:
+            expect(view.get_by_test_id("mode-file")).to_have_count(0)
             csrf = page.request.get(base + "/api/csrf-token").json()["csrf_token"]
             uploaded = page.request.post(base + "/upload", headers={"X-CSRFToken": csrf}, multipart={"file": audio})
             assert uploaded.status == 202, uploaded.text()
@@ -134,7 +135,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             view.get_by_test_id("mode-file").click()
             view.get_by_test_id("file-type-bericht").click()
-            view.get_by_label("Audiodatei", exact=True).set_input_files(audio)
+            view.locator("#crv-file").set_input_files(audio)
+            expect(view.get_by_test_id("file-confirmation")).to_be_visible()
             with page.expect_response(base + "/upload") as upload:
                 view.get_by_test_id("file-upload").click()
             assert upload.value.ok, upload.value.text()

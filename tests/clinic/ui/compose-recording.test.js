@@ -5,8 +5,8 @@ import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
 } from '../../../static/js/clinic/compose-recording.js';
-import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
 import { RECORD_LEVEL_TEMPLATE } from '../../../static/js/clinic/record-level-ui.js';
+import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
 
 function recorder(upload) {
     return {
@@ -744,11 +744,12 @@ describe('file upload path', () => {
         const file = audio();
         c.setMode('file');
         expect(c.model()).toMatchObject({ recordingType: null, canUpload: false, uploadLabel: 'Datei hochladen' });
-        expect(c.selectFile(file).ok).toBe(true);
+        expect(c.selectFile(file).ok).toBe(false);
         expect(c.model().canUpload).toBe(false);
         expect((await c.sendFile()).ok).toBe(false);
         expect(uploadFile).not.toHaveBeenCalled();
         expect(c.selectFileType(type).ok).toBe(true);
+        expect(c.selectFile(file).ok).toBe(true);
         expect(c.model()).toMatchObject({ recordingType: type, canUpload: true, isPrivate: type !== 'bericht' });
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile.mock.calls).toEqual([[file, undefined, { recording_type: type,
@@ -766,11 +767,11 @@ describe('file upload path', () => {
         const { c, uploadFile, onOpen } = make();
         expect(c.selectFile(audio()).code).toBe('invalid_phase');
         expect(c.setMode('file').ok).toBe(true);
+        expect(c.selectFileType('bericht').ok).toBe(true);
         expect(c.selectFile({ name: 'x.txt', size: 3, type: 'text/plain' }).code).toBe('invalid_file');
         expect(c.model().message).toBe(TEXT.fileInvalid);
         expect(c.selectFile(audio()).ok).toBe(true);
         expect(c.model().file).toEqual({ name: 'diktat.wav', size: 1200 });
-        c.selectFileType('bericht');
         expect(c.model().canUpload).toBe(true);
         expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
         const out = await c.sendFile();
@@ -836,13 +837,59 @@ describe('file upload path', () => {
     });
 
     it('cancelFile clears the selection', () => {
-        const { c } = make();
+        const { c, uploadFile } = make();
         c.setMode('file');
         c.selectFileType('bericht');
         c.selectFile(audio());
         expect(c.cancelFile().ok).toBe(true);
         expect(c.model().file).toBeNull();
         expect(c.model().phase).toBe('idle');
+        expect(c.model().fileDestination).toBe('');
+        expect(uploadFile).not.toHaveBeenCalled();
+        expect(c.selectFile(audio()).ok).toBe(true);
+        expect(uploadFile).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['bericht', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Ziel beim Einreichen: Schreibteam Bern'],
+        ['bericht', { mode: 'self_correction', label: 'Eigene Korrektur' }, 'Sie korrigieren den Bericht selbst.'],
+        ['bericht', null, 'Der Schreibdienst konnte noch nicht bestätigt werden.'],
+        ['sitzung', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
+        ['patientengespraech', null, 'Die Aufnahme bleibt bei Ihnen.'],
+        ['notiz', null, 'Nur für Sie sichtbar. Bitte keine Patientendaten.'],
+    ])('uses the matching confirmation copy for %s and target %j', async (type, target, copy) => {
+        const { c, uploadFile } = make({ options: {
+            fetchPreflight: async () => new Response(JSON.stringify({ routable: true, file_target: target })),
+        } });
+        await c.checkRouting();
+        c.setMode('file');
+        c.selectFileType(type);
+        expect(c.selectFile(audio()).ok).toBe(true);
+        expect(c.model().fileDestination).toBe(copy);
+        expect(uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('drops stale preflight results without restoring a cancelled file', async () => {
+        const preflight = vi.fn();
+        const { c, uploadFile } = make({ options: { fetchPreflight: preflight } });
+        const response = label => new Response(JSON.stringify({ routable: true, file_target: { mode: 'staff_pool', label } }));
+        let stale;
+        preflight.mockResolvedValueOnce(response('Bern'))
+            .mockImplementationOnce(() => new Promise(resolve => { stale = resolve; }))
+            .mockResolvedValueOnce(response('Thun'));
+        await c.checkRouting();
+        c.setMode('file');
+        c.selectFileType('bericht');
+        c.selectFile(audio());
+        const pending = c.checkRouting();
+        expect(c.cancelFile().ok).toBe(true);
+        await c.checkRouting();
+        stale(response('Bern'));
+        await pending;
+        expect(c.model().file).toBeNull();
+        expect(c.selectFile(audio()).ok).toBe(true);
+        expect(c.model().fileDestination).toBe('Ziel beim Einreichen: Thun');
+        expect(uploadFile).not.toHaveBeenCalled();
     });
 
     it('does not switch source while a recording is running', async () => {
@@ -1146,7 +1193,7 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
         expect(RECORDING_TEMPLATE).toContain(':aria-pressed="m.recordingType === type.id"');
         expect(RECORDING_TEMPLATE).toContain('@click="c.selectFileType(type.id)"');
-        expect(RECORDING_TEMPLATE).toMatch(/<input id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);
+        expect(RECORDING_TEMPLATE).toMatch(/<input [^>]*id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);
     });
 
     it('emits open and worklist and disposes on unmount', async () => {
@@ -1404,8 +1451,8 @@ describe('upload progress (PB-02)', () => {
     async function fileSending(uploadFile) {
         const made = make({ uploadFile });
         made.c.setMode('file');
-        made.c.selectFile(audio());
         made.c.selectFileType('bericht');
+        made.c.selectFile(audio());
         return { ...made, sending: made.c.sendFile() };
     }
 

@@ -368,6 +368,25 @@ describe('P04 draft metadata confirmation', () => {
         expect(request).toHaveBeenCalledTimes(4);
     });
 
+    it('requires the saved draft version to match the recipient preview before sending', async () => {
+        const { controller, request } = setup();
+        request.mockImplementation((url) => ({
+            [path + '/detail']: draftDetail('pending'),
+            [path + '/acceptance-policy']: policy(false),
+            [path + '/leases']: lease,
+            [path + '/metadata']: confirmed,
+            [path + '/send-preview']: { ...preview, data: { ...preview.data, etag: 'newer' } },
+        }[url]));
+        selectFile(controller);
+        await controller.sendFile();
+        expect((await controller.saveDraft()).ok).toBe(true);
+        expect((await controller.prepareSubmit()).code).toBe('STALE_VERSION');
+        expect(controller.model()).toMatchObject({ canSubmit: false, canConfirm: false, sendPreview: null,
+            draft: { saved: false, stale: true } });
+        expect((await controller.submit()).ok).toBe(false);
+        expect(request).not.toHaveBeenCalledWith(path + '/send', expect.anything());
+    });
+
     it.each(['LEASE_STALE_GENERATION', 'STALE_VERSION'])('keeps the draft and blocks submit on %s', async (code) => {
         const { controller, upload, request } = setup();
         request.mockImplementation((url) => ({

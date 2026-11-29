@@ -237,6 +237,8 @@ export function createRecordingViewController(options) {
     const state = { mode: 'record', file: null, filePhase: 'idle', fileError: null, fileReceipt: null, disposed: false };
     let fileGeneration = 0;
     let switchingUser = false;
+    let routingGeneration = 0;
+    let fileTarget = null;
     let useSpeechRecognition = true;
     let clientUploadId = null;
     let submission = null;
@@ -350,7 +352,8 @@ export function createRecordingViewController(options) {
         && machine.controls().some(({ id, disabled }) => id === 'start' && !disabled);
     const canSelectFile = () => allowed() && !state.disposed && state.mode === 'file'
         && ['idle', 'selected', 'failed'].includes(state.filePhase);
-    const canUploadFile = () => canSelectFile() && recordingType !== null && !reportBlocked()
+    const desktopFile = () => opts.recorderOnly?.() !== true;
+    const canUploadFile = () => desktopFile() && canSelectFile() && recordingType !== null && !reportBlocked()
         && state.filePhase !== 'idle';
     const recognitionRequired = () => ['sitzung', 'patientengespraech'].includes(recordingType);
 
@@ -378,7 +381,9 @@ export function createRecordingViewController(options) {
     }
 
     async function checkRouting() {
+        const generation = ++routingGeneration;
         routing = 'routingPending';
+        fileTarget = null;
         notify();
         let preflight;
         try {
@@ -388,8 +393,9 @@ export function createRecordingViewController(options) {
         } catch {
             // A failed preflight must never enable the report tile.
         }
-        if (state.disposed) return;
+        if (state.disposed || !allowed() || generation !== routingGeneration) return;
         const available = preflight?.routable;
+        if (available === true) fileTarget = preflight.file_target;
         plannedServices = available === true ? serviceNames(preflight.staff_service_names) : [];
         plannedDirectDestination = available === true ? directDestination(preflight) : '';
         routing = available === true ? null : available === false ? 'routingMissing' : 'routingError';
@@ -399,6 +405,7 @@ export function createRecordingViewController(options) {
     function setMode(mode) {
         if (!allowed()) return denied('unauthorized');
         if (!MODES.includes(mode)) return denied('invalid_mode');
+        if (mode === 'file' && !desktopFile()) return denied('recorder_only');
         if (state.disposed || created() || machine.capturePending() || recorderBusy()
             || ['sending', 'sent'].includes(state.filePhase)) return denied('invalid_phase');
         if (mode !== state.mode) {
@@ -422,7 +429,7 @@ export function createRecordingViewController(options) {
     function selectFileType(type) {
         if (!allowed()) return denied('unauthorized');
         if (!validType(type)) return denied('invalid_recording_type');
-        if (!canSelectFile()) return denied('invalid_phase');
+        if (!desktopFile() || !canSelectFile() || state.file) return denied('invalid_phase');
         if (type === REPORT && routing) return denied(routing);
         if (recordingType !== type) clientUploadId = null;
         recordingType = type;
@@ -432,7 +439,7 @@ export function createRecordingViewController(options) {
 
     function selectFile(file) {
         if (!allowed()) return denied('unauthorized');
-        if (!canSelectFile()) return denied('invalid_phase');
+        if (!desktopFile() || !canSelectFile() || !recordingType) return denied('invalid_phase');
         if (file !== state.file) clientUploadId = null;
         if (!isAudioFile(file)) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: 'invalid_file' });
@@ -473,11 +480,19 @@ export function createRecordingViewController(options) {
         if (!allowed()) return denied('unauthorized');
         if (!canSelectFile()) return denied('invalid_phase');
         fileGeneration += 1;
-        recordingType = null;
         resetUploadChoice();
-        Object.assign(state, { file: null, filePhase: 'idle', fileError: null });
+        Object.assign(state, { file: null, filePhase: 'idle', fileError: 'selection_cancelled' });
         notify();
         return { ok: true };
+    }
+
+    function fileDestination() {
+        if (recordingType === 'notiz') return 'Nur für Sie sichtbar. Bitte keine Patientendaten.';
+        if (isPrivate()) return 'Die Aufnahme bleibt bei Ihnen.';
+        if (fileTarget?.mode === 'self_correction') return 'Sie korrigieren den Bericht selbst.';
+        if (typeof fileTarget?.label === 'string' && fileTarget.label.trim()) return `Ziel beim Einreichen: ${fileTarget.label}`;
+        if (routing === 'routingPending') return 'Das Ziel wird geprüft …';
+        return 'Der Schreibdienst konnte noch nicht bestätigt werden.';
     }
 
     function receipt() {
@@ -1116,6 +1131,7 @@ export function createRecordingViewController(options) {
             if (state.filePhase === 'sending') return TEXT.uploading;
             if (state.filePhase === 'sent') return TEXT.sent;
             if (state.filePhase === 'failed') return TEXT.fileFailed;
+            if (state.fileError === 'selection_cancelled') return 'Dateiauswahl abgebrochen.';
             return state.fileError === 'invalid_file' ? TEXT.fileInvalid : '';
         }
         if (!recorderBusy() && noCaptureFormat()) return TEXT.noCaptureFormat;
@@ -1246,12 +1262,13 @@ export function createRecordingViewController(options) {
             controls: machine.controls().map(control =>
                 control.id === 'start' && noCaptureFormat() ? { ...control, disabled: true } : control),
             file: state.file ? { name: String(state.file.name || ''), size: Number(state.file.size) || 0 } : null,
-            canSelectFile: canSelectFile(),
+            canSelectFile: desktopFile() && canSelectFile(),
+            fileDestination: state.file ? fileDestination() : '',
             canUpload: canUploadFile(),
             uploadLabel: recordingType === null ? 'Datei hochladen'
                 : isPrivate() ? (state.filePhase === 'failed' ? 'Erneut speichern' : 'Speichern')
-                    : state.filePhase === 'failed' ? 'Erneut hochladen' : TEXT.upload,
-            canCancelFile: canSelectFile() && Boolean(recordingType || state.file),
+                    : state.filePhase === 'failed' ? 'Erneut hochladen' : 'Jetzt hochladen',
+            canCancelFile: desktopFile() && canSelectFile() && Boolean(state.file),
             canSwitchMode: allowed() && !state.disposed && !created() && !recorderBusy() && !fileBusy,
             canChangeSpeechRecognition: canChangeSpeechRecognition(),
             useSpeechRecognition: draft?.useSpeechRecognition ?? receipt()?.use_speech_recognition
@@ -1621,7 +1638,7 @@ export const RECORDING_TEMPLATE = `
         <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
                   aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
-          <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
+          <button v-if="m.canOpenLocal && !recorderOnly" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
                   @click="chooseLocal">Aufnahmedatei öffnen</button>
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
@@ -1686,22 +1703,35 @@ export const RECORDING_TEMPLATE = `
         </details>
         <p v-if="recorderScreen" class="recorder-location">Verarbeitungsort nicht bestätigt</p>
       </template>
-      <div v-else-if="!m.created" style="display: grid; gap: var(--ui-space-3); text-align: left">
-        <h2 id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
-        <p v-if="routingHint" id="crv-file-routing" role="status" style="margin: 0">{{ routingHint }}</p>
-        <div class="grid equal" role="group" aria-labelledby="crv-file-types" style="${TYPE_GRID}">
+      <div v-else-if="!m.created && !recorderOnly" style="display: grid; gap: var(--ui-space-3); text-align: left">
+        <h2 v-if="!m.file" id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
+        <p v-if="!m.file && routingHint" id="crv-file-routing" role="status" style="margin: 0">{{ routingHint }}</p>
+        <div v-if="!m.file" class="grid equal" role="group" aria-labelledby="crv-file-types" style="${TYPE_GRID}">
           <button v-for="type in recordingTypes" :key="type.id" type="button" class="button"
                   :class="{ accent: m.recordingType === type.id }" :aria-pressed="m.recordingType === type.id"
                   :data-testid="'file-type-' + type.id" :disabled="!m.canSelectFile || (type.id === 'bericht' && !!m.routing)"
                   :aria-describedby="type.id === 'bericht' && routingHint ? 'crv-file-routing' : undefined"
                   @click="c.selectFileType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
         </div>
-        <label for="crv-file">{{ c.text.file }}</label>
-        <input id="crv-file" type="file" accept="audio/*" :disabled="!selectedType || !m.canSelectFile" @change="pick" style="${TOUCH}; max-width: 100%" />
-        <div class="actions">
+        <input ref="filePicker" id="crv-file" type="file" accept="audio/*,.dss,.ds2" hidden aria-label="Datei auswählen"
+               :disabled="!selectedType || !m.canSelectFile" @change="pick" />
+        <div v-if="m.file" data-testid="file-confirmation" style="display: grid; gap: var(--ui-space-2); min-width: 0">
+          <h2 ref="fileHeading" tabindex="-1" style="margin: 0; font-size: 1.25rem">Ausgewählte Datei</h2>
+          <p data-testid="file-name" style="margin: 0; overflow-wrap: anywhere">{{ m.file.name }}</p>
+          <p style="margin: 0">{{ selectedType.label }}</p>
+          <p data-testid="file-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.fileDestination }}</p>
+          <p v-if="!m.isPrivate" style="margin: 0">Der Bericht wird als Entwurf gespeichert. Sie reichen ihn separat ein.</p>
+        </div>
+        <div v-if="m.file" class="actions">
           <button type="button" class="button primary" style="${TOUCH}" data-testid="file-upload"
-                  :disabled="!selectedType || !m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
+                  :disabled="!m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
+                  :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
+        </div>
+        <div v-else class="actions">
+          <button ref="fileChooseButton" type="button" class="button primary" style="${TOUCH}"
+                  :disabled="!selectedType || !m.canSelectFile" @click="filePicker?.click()">Datei auswählen</button>
+          <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-back"
                   :disabled="!m.canSwitchMode" @click="backToRecorder">Zurück zur Aufnahme</button>
         </div>
       </div>
@@ -1820,6 +1850,7 @@ export const RecordingView = {
             player: props.player,
             hid: globalThis.navigator?.hid,
             microphone: props.microphone,
+            recorderOnly: () => props.recorderOnly === true,
             authorized,
             oneButton: true,
             draftMetadata: true,
@@ -1865,6 +1896,25 @@ export const RecordingView = {
         const m = V.computed(() => (tick.value, c.model()));
         V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
+        const filePicker = V.ref(null);
+        const fileHeading = V.ref(null);
+        const fileChooseButton = V.ref(null);
+        V.watch?.(() => props.recorderOnly && m.value.mode === 'file' && m.value.canSwitchMode, (returnToRecording) => {
+            if (returnToRecording) c.setMode('record');
+        });
+        async function pick({ target }) {
+            const file = target.files?.[0];
+            target.value = '';
+            if (file && c.selectFile(file).ok) {
+                await V.nextTick();
+                fileHeading.value?.focus();
+            }
+        }
+        async function cancelSelection() {
+            if (!c.cancelFile().ok) return;
+            await V.nextTick();
+            fileChooseButton.value?.focus();
+        }
         const previewHeading = V.ref(null);
         const submitOpener = V.ref(null);
         V.watch?.(() => !!m.value.sendPreview, (open) => {
@@ -2132,6 +2182,7 @@ export const RecordingView = {
             c,
             m,
             root,
+            filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
             previewHeading, submitOpener,
             recordingTypes, selectedType, chosenType, choosingRecording, preparingRecording,
             recorderScreen, recorderTitle, captureReady, chooseType, beginRecording, openFileMode, routingHint, status,
@@ -2148,6 +2199,7 @@ export const RecordingView = {
             labels: LABELS,
             icons: ICON_PATHS,
             enabled, level, filledMeter, elapsed, previewUrl, localPicker,
+            levelInactive: V.computed(() => m.value.phase !== 'recording'),
             chooseLocal() {
                 if (!c.canOpenLocal()) return;
                 if (m.value.canSaveLocal && !window.confirm('Die aktuelle Aufnahme durch eine Datei ersetzen?')) return;
@@ -2165,14 +2217,7 @@ export const RecordingView = {
             discard: () => {
                 if (window.confirm('Diese Aufnahme verwerfen und neu aufnehmen?')) void c.cancel();
             },
-            backToRecorder: () => {
-                c.cancelFile();
-                c.setMode('record');
-            },
-            pick: (event) => {
-                const files = event && event.target && event.target.files;
-                c.selectFile(files && files[0] ? files[0] : null);
-            },
+            backToRecorder: () => c.setMode('record'),
         };
     },
     template: RECORDING_TEMPLATE,
