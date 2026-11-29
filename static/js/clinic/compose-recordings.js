@@ -387,7 +387,7 @@ export const RecordingsView = {
                     :disabled="!r.dictationId" :aria-label="r.ariaLabel"
                     :aria-describedby="[
                       'crv-workflow-' + r.key, r.typeLabel && 'crv-type-' + r.key,
-                      r.caseDisplay && 'crv-case-' + r.key, r.processing && 'crv-processing-' + r.key,
+                      r.caseDisplay && 'crv-case-' + r.key, (r.processing || r.processingDetail) && 'crv-processing-' + r.key,
                       r.originalStored && 'crv-stored-' + r.key, r.audience && 'crv-audience-' + r.key
                     ].filter(Boolean).join(' ')"
                     @click.prevent="c.open(r)">
@@ -402,9 +402,10 @@ export const RecordingsView = {
                   <span v-else-if="r.isFallback" class="date-fallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip">{{ r.fallbackLabel }}</span>
                 </span>
                 <span v-if="r.typeLabel" :id="'crv-type-' + r.key" class="cl-badge" data-testid="recording-type">{{ r.typeLabel }}</span>
-                <span v-if="r.processing" :id="'crv-processing-' + r.key" class="cl-processing">
+                <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
                   <span class="cl-sr-only">Spracherkennung: </span>
-                  <span data-testid="recording-text-state">{{ r.processing }}</span>
+                  <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span>
+                  <span v-if="r.processing && r.processingDetail" aria-hidden="true"> · </span>
                   <span v-if="r.processingDetail" data-testid="recording-text-detail">{{ r.processingDetail }}</span>
                 </span>
                 <span v-if="r.originalStored" :id="'crv-stored-' + r.key" class="record-subtitle" data-testid="original-stored">{{ t.recordingSaved }} <span aria-hidden="true">✓</span></span>
@@ -440,6 +441,14 @@ export const RecordingsView = {
                  :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
                  @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
               <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
+              <details class="cl-id-disclosure" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
+                <summary class="btn btn--quiet btn--icon" style="min-width: var(--ui-touch-min)"
+                         :aria-label="'Kennung anzeigen: ' + r.heading + ' ' + r.reference"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
+                <label class="cl-id-value" style="display: grid; gap: var(--ui-space-1)">Vollständige Diktatkennung
+                  <textarea readonly rows="2" :value="r.dictationId" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung" style="width: 100%; min-width: 0"></textarea>
+                  <span>Zum Kopieren markieren.</span>
+                </label>
+              </details>
             </div>
           </div>
         </div>

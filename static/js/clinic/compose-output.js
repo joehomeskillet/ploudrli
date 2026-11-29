@@ -6,14 +6,15 @@
  * copy is the existing clipboard-ui module; nothing of it is re-implemented.
  * The view only offers file exports and clipboard copy.
  *
- * Contract (package v8-14, P-063, P-071, src/clinic/routes_output.py, src/clinic/routes_templates.py):
+ * Contract (package v8-14, P-063, P-071, P-190, src/clinic/routes_output.py, src/clinic/routes_templates.py):
  *   GET  /dictations/{id}/output-targets?file_formats=all  -> { released_revision_id, targets: [{ id, channel, available, reason, status?, job_id? }] }
+ *        An available clipboard target includes revision_id, binding and an optional working-copy label.
  *   GET  /templates                                        -> { items: [{ id, name, scope, version, mime_type, content_sha256 }] }
  *   GET  /templates/{template_id}                          -> { id, ..., insertion_mark }
  *   POST /dictations/{id}/exports         body { revision_id, format, template and file options? }, Idempotency-Key -> job
  *   GET  /dictations/{id}/exports/{job}   -> job
  *   GET  /dictations/{id}/exports/{job}/download  -> file attachment
- * Only the released revision is offered for export. A browser retry after an
+ * Only the released revision is offered for file export. A browser retry after an
  * unknown result replays the same body and Idempotency-Key. Server placement
  * is blocked for that revision and format until the user can check the target.
  * A disabled KIS adapter (target unavailable, or 503) is shown
@@ -39,16 +40,19 @@ export const COMPOSE_OUTPUT_VERSION = 1;
 export const TEXT = Object.freeze({
     title: 'Ausgabe',
     eyebrow: 'Arbeitsliste',
-    subline: 'Wählen Sie Dateiformat und Ablageort für die freigegebene Version.',
+    subline: 'Text kopieren oder Dateiformat und Ablageort für die freigegebene Version wählen.',
     colTarget: 'Dateiformat',
     colStatus: 'Status',
     colAction: 'Aktion',
-    clipboardHint: 'Explizite Browseraktion. Es wird nichts automatisch übertragen.',
+    workingCopy: 'Arbeitskopie',
+    withoutRelease: 'Ohne Freigabe',
+    workingCopyHint: 'Kopieren gibt den Text nicht frei.',
+    releasedCopy: 'Freigegebene Version',
     loading: 'Laden …',
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
     revision: 'Ausgegebene Version',
-    notReleased: 'Keine freigegebene Version. Eine Ausgabe ist erst nach der Freigabe möglich.',
+    notReleased: 'Keine freigegebene Version. Dateiausgaben sind erst nach der Freigabe möglich.',
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
     export: 'Ausgabe starten',
@@ -107,6 +111,8 @@ export const TEMPLATE_MIMES = Object.freeze({
 
 export const REASONS = Object.freeze({
     not_released: 'Keine freigegebene Version.',
+    forbidden: 'Keine Berechtigung für diese Ausgabe.',
+    profile: 'Auf diesem Gerät ist die Ausgabe nicht erlaubt.',
     kis_unavailable: 'nicht verfügbar',
 });
 
@@ -186,8 +192,10 @@ export function targetView(target, releasedRevisionId) {
 }
 
 /**
- * Framework-neutral controller. Options: client, dictationId, vue,
- * includeAllFileFormats, includeTemplates, fileOptions, includePreferences, newKey / clipboard / ClipboardItem (test seams).
+ * Framework-neutral controller. Options: client, dictationId, vue, includeAllFileFormats,
+ * includeTemplates, fileOptions, includePreferences,
+ * requireRelease (binds requests to a release ID), isCurrent (view is still mounted),
+ * newKey / clipboard / ClipboardItem (test seams).
  */
 export function createOutputViewController(options) {
     const opts = options || {};
@@ -202,6 +210,9 @@ export function createOutputViewController(options) {
 
     const phase = ref('loading'); // loading | ready | failed
     const releasedRevisionId = ref(null);
+    const clipboardTarget = ref(null);
+    let releaseId = null;
+    let loadVersion = 0;
     const targets = ref([]);
     const results = ref({}); // format -> { phase, label, tone, surface, job, alert? }
     const templates = ref([]); // [{ id, name, scope, version, mime_type, content_sha256 }]
@@ -227,6 +238,8 @@ export function createOutputViewController(options) {
     const exportingSelected = ref(false);
     let clipboard = null;
 
+    const isCurrent = (version) => version === loadVersion && (!opts.isCurrent || opts.isCurrent());
+    const isReady = (version = loadVersion) => isCurrent(version) && phase.value === 'ready';
     const surfaceOf = (name) => surfaceFor(name);
     const supportsTemplates = (format) => Object.hasOwn(TEMPLATE_MIMES, format);
 
@@ -236,6 +249,7 @@ export function createOutputViewController(options) {
 
     function baseExportBody(format, templateId, mode) {
         const body = { revision_id: releasedRevisionId.value, format };
+        if (opts.requireRelease) body.release_id = releaseId;
         if (templateId) Object.assign(body, { template_id: templateId, text_mode: mode });
         return body;
     }
@@ -309,12 +323,19 @@ export function createOutputViewController(options) {
     }
 
     async function load() {
+        const version = ++loadVersion;
         phase.value = 'loading';
-        const query = opts.includeAllFileFormats ? '?file_formats=all' : '';
+        clipboardTarget.value = null;
+        inflight.value = new Set();
+        const params = new URLSearchParams();
+        if (opts.includeAllFileFormats) params.set('file_formats', 'all');
+        if (opts.requireRelease) params.set('mode', 'accepted');
+        const query = params.size ? '?' + params : '';
         const targetReq = client.request(base + '/output-targets' + query);
         const tplReq = includeTemplates ? client.request('/templates') : null;
         const [res, tplRes] = await Promise.all([targetReq, tplReq]);
-        if (res.outcome !== 'ok' || !res.data) {
+        if (!isCurrent(version)) return false;
+        if (res.outcome !== 'ok' || !res.data || (opts.requireRelease && res.data.dictation_id !== dictationId)) {
             phase.value = 'failed';
             return false;
         }
@@ -333,11 +354,25 @@ export function createOutputViewController(options) {
                 templatesFailed.value = true;
             }
         }
-        releasedRevisionId.value = res.data.released_revision_id || null;
+        releaseId = res.data.release_id || null;
+        releasedRevisionId.value = opts.requireRelease && !releaseId ? null : res.data.released_revision_id || null;
         const offered = res.data.targets || [];
-        targets.value = offered.map((t) => targetView(t, releasedRevisionId.value));
+        const copy = offered.find((t) => t.id === 'clipboard' && t.available === true);
+        const hasCopyBinding = typeof copy?.binding === 'string' && Boolean(copy.binding.trim());
+        const hasCopyRevision = typeof copy?.revision_id === 'string' && Boolean(copy.revision_id.trim());
+        let copyRevision = releasedRevisionId.value;
+        if (!opts.requireRelease) {
+            copyRevision = opts.includeAllFileFormats
+                ? (hasCopyRevision && hasCopyBinding ? copy.revision_id : null)
+                : (copy?.revision_id || releasedRevisionId.value);
+        }
+        if (copy && copyRevision) {
+            clipboardTarget.value = { revisionId: copyRevision, binding: copy.binding, label: copy.label };
+        }
+        targets.value = offered.map((t) => targetView(t, t.channel === 'clipboard' ? copyRevision : releasedRevisionId.value));
         if (opts.fileOptions && offered.some((t) => t.channel === 'file' && t.available)) {
             const catalog = await client.request(base + '/output-destinations');
+            if (!isCurrent(version)) return false;
             catalogFailed.value = catalog.outcome !== 'ok' || !Array.isArray(catalog.data?.destinations);
             destinations.value = catalogFailed.value ? [] : catalog.data.destinations;
             if (!destinations.value.some((row) => row.name === destination.value)) destination.value = '';
@@ -359,6 +394,7 @@ export function createOutputViewController(options) {
                 targets.value.push(targetView({ id: 'kis', channel: 'kis', available: false }, releasedRevisionId.value));
             }
             const defaults = await client.request(OUTPUT_PREFERENCES);
+            if (!isCurrent(version)) return false;
             preferences.value = defaults.outcome === 'ok' && Array.isArray(defaults.data?.formats) ? defaults.data : null;
             selected.value = selectableTargets().filter((t) => preferences.value?.formats.includes(preferenceId(t.id))).map((t) => t.id);
             preferenceNotice.value = preferences.value ? '' : TEXT.defaultsLoadFailed;
@@ -424,7 +460,8 @@ export function createOutputViewController(options) {
     /** True when the export of this target may be requested now. */
     function canExport(format) {
         const t = find(format);
-        if (!t?.available || t.channel === 'clipboard' || inflight.value.has(format)) return false;
+        if (!isReady() || !t?.available || t.channel === 'clipboard'
+                || inflight.value.has(loadVersion + '|' + format)) return false;
         if (opts.fileOptions && t.channel === 'file') {
             if (!destination.value) return !downloadUrl(format);
             return !placementUnconfirmed(format)
@@ -436,7 +473,7 @@ export function createOutputViewController(options) {
     function downloadUrl(format) {
         const target = find(format);
         const result = results.value[format];
-        if (!target?.available || target.channel !== 'file' || result?.phase !== 'ready'
+        if (!isReady() || !target?.available || target.channel !== 'file' || result?.phase !== 'ready'
                 || result.job?.kind !== 'file' || !result.job.id || result.job.destination
                 || destination.value || result.selectionKey !== currentSelectionKey(format)) return null;
         return jobDownloadUrl(result.job.id);
@@ -522,17 +559,20 @@ export function createOutputViewController(options) {
 
     async function exportTo(format) {
         if (!canExport(format)) return results.value[format] || null;
+        const version = loadVersion;
+        const inflightId = version + '|' + format;
         const body = exportBody(format);
         const placing = Boolean(body.destination_alias);
         const keyId = JSON.stringify(body);
         const idempotencyKey = placing ? makeKey() : (keys.get(keyId) || makeKey());
         if (!placing) keys.set(keyId, idempotencyKey);
-        inflight.value = new Set([...inflight.value, format]);
+        inflight.value = new Set([...inflight.value, inflightId]);
         showResult(format, resultView('working', 'Wird ausgegeben …', 'processing', null, { selectionKey: keyId }));
         try {
             const res = await client.request(base + '/exports', {
                 method: 'POST', body, idempotencyKey,
             });
+            if (!isReady(version)) return null;
             if (res.outcome === 'ok' && res.data) {
                 if (opts.fileOptions || res.data.status === 'failed') keys.delete(keyId);
                 applyJob(format, res.data, keyId, body.browser_download === true);
@@ -565,43 +605,50 @@ export function createOutputViewController(options) {
                 }
             }
         } catch {
+            if (!isReady(version)) return null;
             if (placing) uncertainPlacements.add(body.revision_id + '|' + format);
             if (currentSelectionKey(format) === keyId) {
                 showResult(format, resultView(placing ? 'unknown' : 'network',
                     placing ? TEXT.placementUnknown : FAILURES.network.label, 'warning', null, { selectionKey: keyId }));
             }
         } finally {
-            inflight.value = new Set([...inflight.value].filter((id) => id !== format));
+            if (inflight.value.has(inflightId)) {
+                inflight.value = new Set([...inflight.value].filter((id) => id !== inflightId));
+            }
         }
         return results.value[format];
     }
 
     /** Reads the status of a started export (reconciliation); never sends a new one. */
     async function refreshStatus(format) {
+        const version = loadVersion;
         const result = results.value[format];
-        if (!result?.job?.id) return null;
+        if (!isReady() || !result?.job?.id) return null;
         const res = await client.request(base + '/exports/' + encodeURIComponent(result.job.id));
+        if (!isReady(version)) return null;
         if (res.outcome === 'ok' && res.data) applyJob(format, res.data, result.selectionKey);
         return results.value[format];
     }
 
-    /** Clipboard controller of the existing module, bound to the released revision. */
+    /** Clipboard controller of the existing module, bound to the offered revision. */
     function clipboardCopy() {
-        if (!releasedRevisionId.value) return null;
-        if (!clipboard || clipboard.revisionId !== releasedRevisionId.value) {
-            clipboard = {
-                revisionId: releasedRevisionId.value,
-                copier: createClipboardCopy({
-                    client, dictationId, revisionId: releasedRevisionId.value, ref,
-                    clipboard: opts.clipboard, ClipboardItem: opts.ClipboardItem,
-                }),
-            };
+        if (!isReady() || !clipboardTarget.value || (opts.requireRelease && !releaseId)) return null;
+        if (!clipboard) {
+            const version = loadVersion;
+            const target = clipboardTarget.value;
+            clipboard = createClipboardCopy({
+                client, dictationId, revisionId: target.revisionId, ref,
+                binding: opts.requireRelease ? undefined : target.binding,
+                releaseId: opts.requireRelease ? releaseId : undefined,
+                authorized: () => isReady(version) && clipboardTarget.value === target,
+                clipboard: opts.clipboard, ClipboardItem: opts.ClipboardItem,
+            });
         }
-        return clipboard.copier;
+        return clipboard;
     }
 
     return {
-        dictationId, phase, releasedRevisionId, targets, results,
+        dictationId, phase, releasedRevisionId, clipboardTarget, targets, results,
         templates, templatesFailed, templateDetails, selectedTemplates, selectedModes,
         previousDownloads, includeTemplates,
         supportsTemplates, templatesFor, selectedTemplateDetail, setTemplate, setTextMode,
@@ -610,7 +657,6 @@ export function createOutputViewController(options) {
         text: TEXT,
         destination, destinations, catalogFailed, nameMode, filename, collisionPolicy, placementUnconfirmed,
         busy: () => inflight.value.size > 0,
-        selected, toggleTarget, preferences, preferenceNotice, savingDefaults, saveDefaults, exportingSelected, exportSelected,
     };
 }
 
@@ -647,10 +693,26 @@ export const OutputView = {
   <p v-if="c.phase.value === 'loading'" class="result-count" role="status" aria-live="polite">{{ TEXT.loading }}</p>
   <div v-else-if="c.phase.value === 'failed'" class="panel" role="alert">
     <p>{{ TEXT.loadFailed }}</p>
-    <button type="button" @click="c.load()">{{ TEXT.reload }}</button>
+    <button type="button" class="!min-h-12" @click="c.load()">{{ TEXT.reload }}</button>
   </div>
   <template v-else>
-    <div class="grid">
+    <div class="grid equal" style="grid-template-columns: minmax(0, 1fr)">
+      <section v-if="c.clipboardTarget.value" class="panel" aria-labelledby="out-clip">
+        <h2 id="out-clip">{{ TEXT.clipboard }}</h2>
+        <div v-if="c.clipboardTarget.value.binding === 'working_copy'" class="note warning">
+          <p><strong>{{ c.clipboardTarget.value.label || TEXT.workingCopy }}</strong> · {{ TEXT.withoutRelease }}</p>
+          <p>{{ TEXT.workingCopyHint }}</p>
+        </div>
+        <p v-else class="text-status">{{ c.clipboardTarget.value.label || TEXT.releasedCopy }}</p>
+        <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12
+                              [&>button:first-child]:!bg-brand-primary [&>button:first-child]:!text-brand-canvas
+                              dark:[&>button:first-child]:!bg-brand-accent-darkmode
+                              [&>button:first-child:hover:not(:disabled)]:brightness-110
+                              [&>button:first-child:active:not(:disabled)]:brightness-90"
+                       :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
+                       :client="client" :dictation-id="dictationId"
+                       :revision-id="c.clipboardTarget.value.revisionId" :binding="c.clipboardTarget.value.binding" />
+      </section>
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
         <p v-if="c.releasedRevisionId.value" class="text-status" style="overflow-wrap: anywhere" data-testid="revision">{{ TEXT.revision }}: {{ c.releasedRevisionId.value }}</p>
@@ -763,11 +825,6 @@ export const OutputView = {
           <span class="tag wait" style="white-space: normal" role="status" :data-phase="c.results.value.kis?.phase">{{ c.results.value.kis?.label || TEXT.kisUnavailable }}</span>
         </div>
         <p v-if="c.targets.value.some((t) => c.downloadUrl(t.id))" class="hint" style="margin-top: 14px">{{ TEXT.downloadHint }}</p>
-      </section>
-      <section v-if="c.releasedRevisionId.value" class="panel" aria-labelledby="out-clip">
-        <h2 id="out-clip">{{ TEXT.clipboard }}</h2>
-        <p class="hint">{{ TEXT.clipboardHint }}</p>
-        <ClipboardCopy class="actions" :client="client" :dictation-id="dictationId" :revision-id="c.releasedRevisionId.value" />
       </section>
     </div>
   </template>

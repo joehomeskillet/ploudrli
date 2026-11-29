@@ -286,6 +286,7 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             _capture(page, f"ly06-recorder-home-empty-390x844-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
             page.get_by_test_id("rec-start").click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")

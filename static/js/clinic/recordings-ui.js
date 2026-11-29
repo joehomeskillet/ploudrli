@@ -33,7 +33,6 @@ export const TEXT = Object.freeze({
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
     searchPlaceholder: 'Titel, Name, Fall-ID',
-    startRecording: 'Aufnahme starten',
     pending: 'Noch nicht beim Schreibdienst',
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     periodAny: 'Gesamter Zeitraum',
@@ -222,7 +221,6 @@ function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
     const act = (step) => ({ label: 'Sie sind dran: ' + step, needsAction: true });
-    if (item.recording_type && item.recording_type !== 'bericht') return wait('Privat gespeichert');
     const writer = (step) => {
         if (item.lease_holder) {
             return mine(item.lease_holder) ? act(step) : wait('In Bearbeitung durch ' + (nameOf(item.lease_holder) || 'eine andere Person'));
@@ -283,14 +281,14 @@ export function toViewRow(item, userId) {
     if (!isReport) next = { label: typeLabel ? TEXT.privateRecording : 'Der nächste Schritt ist nicht bekannt', needsAction: false };
     else if (sendAttention === 'unconfirmed') next = { label: TEXT.checkReceipt, needsAction: true };
     else next = nextStep(item, pools, userId);
-    const processingState = String(item.processing_status || '').toUpperCase();
-    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
+    const processingStatus = String(item.processing_status || '').toUpperCase();
+    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingStatus);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
-    else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    else if (processingStatus === 'FAILED') processing = 'Text konnte nicht erstellt werden';
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
-    const processingDetail = preparing || item.text_created === true ? null : (PROCESSING_DETAIL[processingState] || '');
+    const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const datetime = item.sort_time || item.recorded_at || '';
     const time = formatTime(datetime);

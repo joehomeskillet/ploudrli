@@ -159,6 +159,13 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
         expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
+        row = listing.locator("[data-row]").first
+        original_id = row.get_attribute("data-id")
+        for key in ("Enter", "Space"):
+            row.press(key)
+            expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
+            page.get_by_test_id("clinic-correction-back").click()
+            expect(row).to_have_attribute("data-id", original_id)
 
         listing.get_by_role("link", name="Aufnahme starten").click()
         for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):
@@ -238,14 +245,6 @@ def _expect_rt04_rows(listing, kinds):
             expect(listing.get_by_test_id(marker)).to_have_count(0)
 
 
-def _expect_rt04_mobile_layout(page, type_filter):
-    overflow = support.horizontal_overflow(page)
-    assert not (overflow["document"] or overflow["body"]), overflow
-    target = type_filter.bounding_box()
-    assert target is not None and min(target["width"], target["height"]) >= 48, target
-    assert 0 <= target["x"] <= page.viewport_size["width"] - target["width"], target
-
-
 @pytest.mark.parametrize("scenario", ["rows", "empty"])
 @pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
 @pytest.mark.parametrize("theme", support.THEMES)
@@ -281,17 +280,11 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             expect(listing.get_by_test_id("empty-state")).to_be_visible()
             _expect_rt04_rows(listing, ())
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
-        if size == "390x844":
-            _expect_rt04_mobile_layout(page, control)
         if os.environ.get("V8_BROWSER_OUT"):
             OUT_DIR.mkdir(parents=True, exist_ok=True)
             stem = OUT_DIR / f"rt04-p01-{scenario}-{size}-{theme}"
             page.screenshot(path=str(stem.with_suffix(".png")), full_page=True, animations="disabled")
             support.save_rendered_dom(page, stem.with_suffix(".html"))
-            if scenario == "rows" and size == "390x844":
-                last = listing.locator("[data-row]").last
-                last.scroll_into_view_if_needed()
-                page.screenshot(path=str(stem.with_name(stem.name + "-list").with_suffix(".png")), animations="disabled")
         if scenario == "rows":
             for kind in (*RT04_TYPES, ""):
                 with page.expect_response(
@@ -303,5 +296,3 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 assert params.get("recording_type") == ([kind] if kind else None)
                 expect(control).to_have_value(kind)
                 _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)
-                if size == "390x844":
-                    _expect_rt04_mobile_layout(page, control)

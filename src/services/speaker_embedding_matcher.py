@@ -267,7 +267,7 @@ def apply_speaker_names_to_transcription(recording, speaker_map):
         return False
 
     if not isinstance(segments, list) or not segments:
-        logger.warning(f"Auto-label: Transcription not in expected array format")
+        logger.warning("Auto-label: Transcription not in expected array format")
         return False
 
     # Track which speakers were renamed
@@ -280,7 +280,7 @@ def apply_speaker_names_to_transcription(recording, speaker_map):
             renamed_speakers.add(segment['speaker'])
 
     if not renamed_speakers:
-        logger.warning(f"Auto-label: No speakers matched in segments")
+        logger.warning("Auto-label: No speakers matched in segments")
         return False
 
     logger.info(f"Auto-label: Applied names to {len(renamed_speakers)} speakers")
