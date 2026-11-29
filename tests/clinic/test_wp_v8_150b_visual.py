@@ -58,7 +58,7 @@ def test_g7_asr_consent_desktop_and_denied(tmp_path):
             page.route('**/g7-proof', lambda route: route.fulfill(content_type='text/html', body=HTML))
             page.goto(f'http://127.0.0.1:{server.server_port}/g7-proof')
             expect(page.get_by_role('heading', name='Profilkonfiguration')).to_be_visible()
-            expect(page.get_by_role('cell', name='Negativlexikon', exact=True)).to_be_visible()
+            expect(page.get_by_role('cell', name='Ausgeschlossene Wörter', exact=True)).to_be_visible()
             expect(page.get_by_role('cell', name='Lokale Sprachausgabe', exact=True)).to_be_visible()
             expect(page.get_by_text('Die Spracherkennung läuft ohne Grafikbeschleunigung.', exact=True)).to_be_visible()
             page.screenshot(path=str(proofs / 'asr-consent-desktop.png'), full_page=True)

@@ -4,6 +4,10 @@ Aufnahme, Bearbeitung, Löschung und Verarbeitung erzeugen keine Webhook-Aufträ
 
 ## SA-14 – Automatischen Dateiexport stilllegen
 Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionierte Datei. Chromium hat einen synthetischen Bericht freigegeben und als TXT, DOCX, RTF und ODT heruntergeladen. Die lokalen API-Tests prüfen zusätzlich Originalaudio, Revisionsbindung und Zielberechtigungen. Staging-Prüfung und Referenzabnahme stehen aus.
+## FX-rta93 – Typfilter in Aufnahmen
+
+Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
+
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
 ## FX-037474 – Hover und Fokus für Hinweise
@@ -116,3 +120,9 @@ Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische
 
 ## SA-53 – Ungenutzte Speakr-Ansichten entfernt
 Sechs alte Detail- und Dialogvorlagen sind entfernt. Die Sprechertests bleiben, da die Hilfsmodule weiterhin geladen werden. Synthetische Browser-Prüfungen bestätigen den Aufruf der Diktatdetails und die Wiedergabe; die Prüfung der Rollenaktionen auf Staging steht aus.
+
+## FX-dev137 – Regressionen nach der Design-Integration
+
+Die Browsermatrix verwendet wieder die Breite des gewählten Viewports. Q-MOBILE begrenzt Geräte mit grobem Zeiger auf die Aufnahme. Der Schreibplatz gibt die Bearbeitungssperre beim Schliessen frei. Die Live-Übergabe behält ihren Schutz beim Benutzerwechsel. Der Arbeitspaketbericht enthält die lokalen Prüfungen mit synthetischen Daten und die offenen Befunde.
+
+Die mobile Startseite verwendet gemäss Q-MOBILE den Titel «Meine offenen Aufnahmen». Die Browserprüfungen folgen der automatischen Speicherung und dem Versand im Schreibplatz oder über das konfigurierte Standardziel auf Mobilgeräten. Die Schaltflächen für Abschluss und Versand erreichen die geforderte Höhe von 48 Pixeln.

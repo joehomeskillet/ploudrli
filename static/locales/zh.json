@@ -3090,14 +3090,6 @@
     "storageTooltip": "存储：{{used}} / {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "如有疑问，请联系您的管理员。",
-        "footer": "由 Speakr 发送。如有疑问，请联系您的管理员。",
-        "tagline": "音频转录和笔记",
-        "textFooter": "由 Speakr 发送（{{tagline}}）。"
-      }
-    },
     "flash": {
       "accountUpdated": "账户信息已保存",
       "adminAccessDenied": "您无法打开管理页面。",
@@ -3163,7 +3155,6 @@
       "auto_deletion_disabled": "未启用自动归档",
       "auto_export_disabled": "此服务器未启用自动导出",
       "auto_processing_disabled": "未启用自动处理",
-      "auto_processing_not_running": "自动处理未在运行",
       "batch_limit_50": "每批最多 50 条录音",
       "bulk_delete_limit": "一次不能删除超过 100 条录音",
       "bulk_reprocess_limit": "一次不能重新处理超过 50 条录音",
@@ -3201,7 +3192,6 @@
       "external_ref_pair_required": "external_system 和 external_ref 必须同时提供",
       "extracted_audio_too_large": "提取的音频为 {{size}} MB，超过了 {{limit}} MB 的存储文件上限。请在管理设置中启用分块（ENABLE_CHUNKING=true），或使用更短、码率更低的源视频。",
       "ffmpeg_missing": "服务器上未找到 FFmpeg",
-      "file_monitor_unavailable": "文件监视模块不可用",
       "file_too_large": "文件过大",
       "file_too_large_max": "文件过大。最大大小为 {{maxSize}} MB。",
       "filename_too_long": "filename 不能超过 255 个字符",
@@ -3329,7 +3319,6 @@
       "naming_template_not_found": "未找到命名模板",
       "no_audio_file": "没有音频文件",
       "no_chunks_uploaded": "尚未上传任何分块",
-      "no_configuration_data": "未提供配置数据",
       "no_data_provided": "未提供数据",
       "no_fields_given": "未指定任何字段",
       "no_file_provided": "未提供文件",
@@ -3486,10 +3475,7 @@
     },
     "apiMessage": {
       "accountUpdated": "账户信息已更新",
-      "autoProcessingStarted": "自动处理已启动",
-      "autoProcessingStopped": "自动处理已停止",
       "chunksProcessed": "分块已处理",
-      "configUpdatedRestartRequired": "配置已更新。需要重启才能应用更改。",
       "embeddingsProcessedCount": "已处理 {{total}} 个录音中的 {{processed}} 个。",
       "embeddingsReembeddedCount": "已为 {{total}} 个录音中的 {{processed}} 个重新生成嵌入。",
       "inquireAllProcessed": "所有录音均已为录音库搜索做好准备",
@@ -3504,7 +3490,6 @@
       "preferencesSaved": "偏好设置已保存",
       "recordingDeleted": "录音已删除",
       "recordingStatusReset": "录音状态已重置。",
-      "scanTriggered": "已触发扫描",
       "speakerDeleted": "发言人已删除",
       "speakersMerged": "已将 {{count}} 位发言人合并到 {{name}}",
       "speakersUpdated": "发言人已更新。",

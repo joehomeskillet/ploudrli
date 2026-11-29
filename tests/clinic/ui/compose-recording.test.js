@@ -1404,7 +1404,7 @@ describe('view registration and setup', () => {
             'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
             'processingLocationConfirmed', 'recorderOnly', 'active', 'target',
         ]);
-        expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
+        expect(RecordingView.emits).toEqual(['open', 'worklist', 'overview', 'take']);
     });
 
     it('has german labels, status live region and touch targets', () => {
@@ -1516,7 +1516,7 @@ describe('view registration and setup', () => {
         expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.');
         expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
         expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
-        expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
+        expect(RECORDING_TEMPLATE).toContain('{{ selectedType.recordingNote }}');
         expect(RECORDING_TEMPLATE).toContain(':aria-pressed="m.recordingType === type.id"');
         expect(RECORDING_TEMPLATE).toContain('@click="c.selectFileType(type.id)"');
         expect(RECORDING_TEMPLATE).toMatch(/<input [^>]*id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);

@@ -58,7 +58,8 @@ def test_clinic_pages_link_the_stylesheet_and_set_the_root_class(tmp_path):
     index = _render(tmp_path, True)
     assert index.count("css/clinic-v8.css") == 1  # the header controls do not link it a second time
     assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
-    assert 'class="topbar v8-chrome"' in index and 'data-testid="clinic-primary-nav"' in index
+    assert '<header class="topbar v8-chrome clinic-header" data-testid="clinic-header"' in index
+    assert 'data-testid="clinic-primary-nav"' in index
     admin = _render_admin(tmp_path, True)
     assert admin.count("css/clinic-v8.css") == 1
     assert re.search(r'<body class="[^"]*\bv8-ui\b', admin)

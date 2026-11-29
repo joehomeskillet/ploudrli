@@ -184,15 +184,23 @@ export const ICON_PATHS = Object.freeze({
 });
 
 export const RECORDING_TYPES = Object.freeze([
-    Object.freeze({ id: 'sitzung', label: 'Sitzung', description: 'mehrere Personen', hint: '' }),
+    Object.freeze({
+        id: 'sitzung', label: 'Sitzung', description: 'mehrere Personen', hint: '',
+        recordingNote: 'Für mehrere Personen. Informieren Sie alle Beteiligten vor der Aufnahme.',
+    }),
     Object.freeze({
         id: 'patientengespraech', label: 'Patientengespräch', description: 'meist 2 Personen',
         hint: 'Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.',
+        recordingNote: 'Informieren Sie die Patientin oder den Patienten vor der Aufnahme und holen Sie die Einwilligung ein.',
     }),
-    Object.freeze({ id: 'bericht', label: 'Bericht', description: 'Sie diktieren allein', hint: '' }),
+    Object.freeze({
+        id: 'bericht', label: 'Bericht', description: 'Sie diktieren allein', hint: '',
+        recordingNote: 'Sie diktieren allein.',
+    }),
     Object.freeze({
         id: 'notiz', label: 'Persönliche Notizen', description: 'nur für Sie',
         hint: 'Nur für Sie sichtbar. Bitte keine Patientendaten.',
+        recordingNote: 'Für Ihre eigenen Gedanken. Bitte keine Patientendaten.',
     }),
 ]);
 
@@ -327,7 +335,10 @@ export function createRecordingViewController(options) {
     let takeVoxEnabled = false;
 
     const notifyUi = () => { for (const listener of listeners) listener(); };
-    const handmic = createHandmicView(opts.hid, { feedback: handmicFeedback, onCommand: onHandmicCommand, onChange: notifyUi });
+    const handmic = createHandmicView(opts.hid, {
+        feedback: handmicFeedback, onCommand: onHandmicCommand, onChange: notifyUi,
+        disconnectedMessage: 'Kein Handmikrofon verbunden.',
+    });
     const notify = () => {
         handmic.sync();
         notifyUi();
@@ -1884,7 +1895,7 @@ const RECORDER_REVIEW = `
              @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()" @error="c.machine.playbackFailed()"></audio>
       <p v-if="reviewMediaNotice" role="status">{{ reviewMediaNotice }}</p>
       <p v-if="m.authorized && m.saveStatus" role="status" data-testid="save-status">{{ m.saveStatus }}</p>
-      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus }}<template v-if="m.uploadPercent !== null"> {{ m.uploadPercent }} %</template></p>
+      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus + (m.uploadPercent === null ? '' : ' ' + m.uploadPercent + ' %') }}</p>
       <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
       <details v-if="m.authorized && (reviewAudio || m.handmic.available || m.canOpenLocal || m.canSaveLocal)" class="recorder-settings recorder-review-details">
         <summary>Weitere Einstellungen</summary>
@@ -1928,6 +1939,10 @@ export const RECORDING_TEMPLATE = `
          data-testid="clinic-recording-view" aria-labelledby="crv-title">
   <div v-if="postCapture" class="clinic-recording-body recorder-review-body">${RECORDER_REVIEW}</div>
   <div v-else class="clinic-recording-body">
+    <a v-if="!recorderOnly && preparingRecording && !m.starting" href="#/aufnahmen" class="recorder-overview"
+       @click.prevent="$emit('overview')">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> Zur Übersicht
+    </a>
     <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
     <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
@@ -1971,7 +1986,7 @@ export const RECORDING_TEMPLATE = `
                       <circle v-if="type.id === 'sitzung'" cx="12" cy="7" r="3" />
                       <path :d="purposeIcons[type.id]" />
                     </svg>
-                    {{ type.label }}
+                    <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
                     <small v-if="type.id !== 'bericht' || !recorderOnly" class="recorder-routing">
                       <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} Ans Sekretariat</template>
                       <template v-else>${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
@@ -1980,9 +1995,7 @@ export const RECORDING_TEMPLATE = `
                 </label>
               </div>
             </fieldset>
-            <p id="crv-purpose-note" class="recorder-purpose-note" aria-live="polite">
-              {{ selectedType.description }}<template v-if="selectedType.hint">. {{ selectedType.hint }}</template>
-            </p>
+            <p id="crv-purpose-note" class="recorder-purpose-note" aria-live="polite">{{ selectedType.recordingNote }}</p>
             <fieldset v-if="!target?.append" class="recorder-recognition" :disabled="!m.canChangeSpeechRecognition"
                       aria-describedby="crv-recognition-hint">
               <legend>Automatisch in Text umwandeln?</legend>
@@ -2221,7 +2234,7 @@ export const RECORDING_TEMPLATE = `
 export const RecordingView = {
     name: 'ClinicRecordingView',
     components: { CorrectionView, DraftSendFields, RequiredCategories },
-    emits: ['open', 'worklist', 'take'],
+    emits: ['open', 'worklist', 'overview', 'take'],
     props: {
         client: { type: Object, default: null },
         currentUser: { type: Object, required: true },
@@ -2773,7 +2786,7 @@ export const ReportSend = {
   <required-categories v-if="m.categories.length" :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
   <details v-if="m.draft && m.phase !== 'notDraft'" class="recorder-settings recorder-review-details">
     <summary>Details (optional)</summary>
-    <draft-send-fields :m="m" :c="c" inline @reload="reloadDraft" />
+    <draft-send-fields :m="m" :c="c" :inline="true" @reload="reloadDraft" />
     <p v-if="m.draft.dirty">Speichern Sie Ihre Änderungen vor dem Senden.</p>
     <div v-if="m.authorized" v-show="m.canSubmit && !m.retrySend" class="draft-protection">
       <component :is="Protection" ref="protection" :client="client" :dictation-id="dictationId" />

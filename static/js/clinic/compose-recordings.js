@@ -248,7 +248,7 @@ export const RecordingsView = {
         }
         function rowContext(id) {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
-            return row && { dictator: row.author, pool: row.poolText };
+            return row && { dictator: row.author, pool: row.poolText, inWorklist: row.inWorklist === true };
         }
         function jumpToPending() {
             const heading = root.value?.querySelector('#crv-pending-title');
@@ -266,7 +266,7 @@ export const RecordingsView = {
   <div class="page-head recordings-head">
     <div class="hline">
       <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
-      <span v-if="c.state.loaded && !c.state.error && !c.state.denied" role="status" class="count-pill" data-testid="total-count"
+      <span v-if="c.countLabel() && !c.state.denied" role="status" class="count-pill" data-testid="total-count"
             :aria-label="c.countLabel()" :title="c.countLabel()">{{ c.visibleRows().length }}</span>
     </div>
     <a href="/#/neu" data-testid="start-recording" class="button primary">
@@ -376,7 +376,7 @@ export const RecordingsView = {
       <i class="fa-solid fa-magnifying-glass record-empty-icon" aria-hidden="true"></i>
       <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
       <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
-      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
+      <button v-if="c.canReset()" type="button" class="button quiet" style="min-height: var(--ui-touch-min)" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
     <!-- The native row button is the single editor entry point. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">

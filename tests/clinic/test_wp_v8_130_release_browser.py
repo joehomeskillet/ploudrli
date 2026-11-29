@@ -317,7 +317,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(player).to_be_visible(timeout=30000)
             expect(player).to_have_role("group")
             expect(review.get_by_role("group", name="Wiedergabe")).to_be_visible()
-            expect(review.get_by_role("group", name="Abnahmestand")).to_be_visible()
+            expect(review.get_by_role("group", name="Abnahme", exact=True)).to_be_visible()
             expect(review.get_by_role("group", name="Bearbeitungssperre").get_by_role("status")).to_be_attached(
                 timeout=30000
             )
@@ -378,7 +378,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             dialog.get_by_role("button", name="Schliessen", exact=True).click()
             expect(review).to_have_count(0)
             finished_row = page.locator(f'[data-testid=open-link][data-id="{did}"]')
-            expect(finished_row.get_by_test_id("recording-next-step")).to_have_text("Fertig – Sie müssen nichts tun")
+            expect(finished_row.get_by_test_id("recording-status")).to_have_text("Arbeitsstand: Fertiggestellt")
             assert _get(page, path + "/review")["status"] == "fertiggestellt"
             with Session(engine) as session:
                 row = session.query(ClinicRelease).filter_by(dictation_id=did).one()
@@ -391,7 +391,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
-            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            decision = review.get_by_role('heading', name='Entscheidung', exact=True)
             expect(decision).to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             expect(session_review).not_to_be_visible()

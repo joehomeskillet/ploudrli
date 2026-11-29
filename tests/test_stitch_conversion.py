@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -27,12 +28,14 @@ def _ffmpeg(*args):
 
 
 def _can_encode_webm():
+    probe = Path(tempfile.gettempdir()) / f'_probe_{uuid.uuid4().hex}.webm'
     try:
-        _ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'libopus', '-f', 'webm',
-                os.path.join(tempfile.gettempdir(), f'_probe_{uuid.uuid4().hex}.webm'))
+        _ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'libopus', '-f', 'webm', probe)
         return True
     except (FileNotFoundError, subprocess.CalledProcessError):
         return False
+    finally:
+        probe.unlink(missing_ok=True)
 
 
 pytestmark = pytest.mark.skipif(not _can_encode_webm(), reason="ffmpeg build lacks WebM/Opus encoder")
