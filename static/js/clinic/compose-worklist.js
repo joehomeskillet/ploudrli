@@ -64,6 +64,7 @@ export const HOSTED_CSS = [
     '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .cl-next-actor{display:block;margin-block-start:var(--sp-1);color:var(--v8-text-2);font-size:var(--fs-meta);overflow-wrap:anywhere}',
     '.v8-ui .clinic-worklist-view .worktable{table-layout:auto}',
     '.v8-ui .worktable .prio{max-width:100%;vertical-align:middle}',
     '.v8-ui .worktable .prio::before{flex-shrink:0}',
@@ -83,11 +84,15 @@ export const HOSTED_CSS = [
     // Leave the blank area clickable as part of the row when selection reflows the table.
     '.v8-ui .clinic-worklist-view .worktable .cl-id-disclosure:not([open]){width:fit-content}',
     '.v8-ui .clinic-worklist-view .worktable td.cl-scoped-metadata{white-space:pre-wrap;overflow-wrap:anywhere}',
-    '@container (min-width:1101px){',
+    '@container (min-width:1201px){',
     '  .v8-ui .clinic-worklist-view .worktable{table-layout:auto;min-width:var(--worklist-xml-width, 0px)}',
+    '  .v8-ui .clinic-worklist-view .worktable :is(th,td){padding-inline:var(--sp-1)}',
     '  .v8-ui .clinic-worklist-view .worktable th:not(.check){width:auto;white-space:normal}',
-    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:8rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:10rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:5.5rem}',
+    '  .v8-ui .clinic-worklist-view .worktable .cl-row-reference{white-space:normal;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable td[data-label]{white-space:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable td[data-label="Fällig bis"]{overflow-wrap:normal}',
     '}',
     '.v8-ui .clinic-metadata-dialog{background:var(--surface)}',
     '.v8-ui .clinic-metadata-dialog .field{min-width:0}',
@@ -181,44 +186,47 @@ const SCOPED_METADATA_COLUMNS = [
     { key: 'recipient', label: 'Empfänger' },
 ];
 
-// LY-04 fixed columns derived from fields the worklist already returns for the role.
-const ACTOR_COLUMNS = Object.freeze([
-    { key: 'next_actor', label: 'Wartet auf' },
-    { key: 'assignee_name', label: 'Zuständig' },
-    { key: 'site', label: 'Standort' },
-    { key: 'deadline_at', label: 'Fällig bis' },
-]);
-const ACTOR_EMPTY = Object.freeze(['Nicht zugewiesen', 'Nicht angegeben']);
+const assigneeId = (row) => row.assignee_user_id ?? row.assignee?.id;
+const assigneeName = (row) => row.assignee?.display_name || row.recipient;
 
-const personName = (value) => (value && typeof value === 'object' ? value.display_name || '' : String(value ?? ''));
-
-/** Person in charge: the assigned typist, else the person who took the dictation over. */
-export function responsibleText(row) {
-    return personName(row.assignee) || personName(row.lease_holder) || 'Nicht zugewiesen';
-}
-
-/** Site shown only when the response carries one for this role. */
-export function siteText(row) {
+/** Site from a field the server already returned. A team name is not a site. */
+function siteText(row) {
     const site = row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
     return site ? String(site) : 'Nicht angegeben';
 }
 
-/** True when the response carries a site value for this row. */
-export const hasSite = (row) => siteText(row) !== 'Nicht angegeben';
+const hasSite = (row) => siteText(row) !== 'Nicht angegeben';
 
-/** Who has to act next, from status, assignment, lease and pools of the row; userId marks the signed-in user. */
+// Standort stays out of the table until one loaded row carries a site (Q-41).
+const RESPONSIBILITY_COLUMNS = Object.freeze([
+    { key: 'assignee_name', label: 'Zuständig', text: (row) => assigneeName(row) || (assigneeId(row) == null ? 'Nicht zugewiesen' : 'Nicht angegeben') },
+    { key: 'site', label: 'Standort', text: siteText },
+    { key: 'deadline_at', label: 'Fällig bis' },
+]);
+
+/** Next actor from the workflow state and the current assignment. */
 export function nextActorText(row, userId = null) {
-    const bucket = statusBucket(row.status);
-    if (bucket === 'done') return 'Nichts mehr offen';
-    const author = personName(row.dictated_by);
-    const mine = userId != null && String(row.assignee?.id ?? row.assignee_user_id ?? '') === String(userId);
-    if (row.status === 'abzunehmen') return author ? 'Abnahme durch ' + author : 'Abnahme durch Diktierende';
-    const who = personName(row.assignee) || personName(row.lease_holder);
-    if (row.status === 'zu_korrigieren') return mine ? 'Du korrigierst' : who ? 'Korrektur durch ' + who : 'Korrektur offen';
-    if (mine) return 'Du bist dran';
-    if (who) return 'Schreibt: ' + who;
-    const pools = Array.isArray(row.staff_pools) ? row.staff_pools.map((p) => (p && (p.name || p.id)) || '').filter(Boolean) : [];
-    return pools.length ? 'Schreibdienst ' + pools.join(', ') : 'Noch nicht verteilt';
+    const isViewer = (id) => userId != null && id != null && String(userId) === String(id);
+    const isAuthor = isViewer(row.author_user_id ?? row.dictated_by?.id);
+    if (row.status === 'abzunehmen') {
+        if (isAuthor) return 'Bitte nehmen Sie das Diktat ab';
+        const author = row.dictated_by?.display_name;
+        return author ? 'Abnahme durch ' + author : 'Abnahme durch diktierende Person';
+    }
+    if (row.status === 'abgenommen' || row.status === 'fertiggestellt') return 'Nichts mehr offen';
+    if (row.status === 'in_bearbeitung') {
+        const holder = row.lease_holder?.display_name;
+        return holder ? 'In Bearbeitung bei ' + holder : '';
+    }
+    const correcting = row.status === 'zu_korrigieren';
+    if (!correcting && row.status !== 'zu_schreiben') return '';
+    const assigned = assigneeId(row);
+    const name = assigneeName(row);
+    if (assigned == null && !name) return 'Noch nicht zugeteilt';
+    if (isViewer(assigned)) return correcting ? 'Ihnen zugeteilt – bitte korrigieren' : 'Ihnen zugeteilt – bitte schreiben';
+    if (isAuthor && correcting) return 'Schreibdienst korrigiert – Sie müssen nichts tun';
+    if (!name) return 'Dem Schreibdienst zugeteilt';
+    return (correcting ? 'Korrektur durch ' : 'Schreibt: ') + name;
 }
 
 // Column key to the width class of the V8 worklist table (clinic-v8.css).
@@ -459,11 +467,8 @@ function entryCount(count) {
 }
 
 /** Cell text for one layout column. */
-export function cellText(row, key, userId = null) {
+export function cellText(row, key) {
     const value = row[key];
-    if (key === 'next_actor') return nextActorText(row, userId);
-    if (key === 'assignee_name') return responsibleText(row);
-    if (key === 'site') return siteText(row);
     if (DATE_COLUMNS.includes(key) && value !== null && value !== undefined && value !== '') return formatDateTime(value);
     if (key === 'status') return statusBadge(row).label;
     if (key === 'priority') return formatPriority(value);
@@ -576,7 +581,7 @@ export function createWorklistViewController(options) {
     });
     const cell = (row, key) => {
         const definition = layout.columnOf(key);
-        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key, user.id);
+        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key);
     };
 
     // --- loading ------------------------------------------------------------
@@ -910,11 +915,11 @@ export function createWorklistViewController(options) {
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
-        // Standort appears only when the server returned a site for at least one row (Q-41).
+        // Standort appears only when the loaded response carries a site (Q-41).
         get scopedMetadataColumns() {
             const shown = columns().some((col) => col.key === 'deadline_at');
             const site = worklist.rows.value.some(hasSite);
-            return [...SCOPED_METADATA_COLUMNS, ...ACTOR_COLUMNS.filter((col) =>
+            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter((col) =>
                 !(shown && col.key === 'deadline_at') && (site || col.key !== 'site'))];
         },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
@@ -926,7 +931,8 @@ export function createWorklistViewController(options) {
         searchMetadata: (row) => searchMetadata(row, view.search),
         searchMarkStyle: surfaceStyle('warning', () => ({})),
         referenceLabel: (row) => 'Diktat ' + formatDictationReference(rowKey(row)),
-        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && (cell(row, key) === '–' || ACTOR_EMPTY.includes(cell(row, key))),
+        emptyCell: (row, key) => !ROLE_KEYS.includes(key) && key !== 'status' && cell(row, key) === '–',
+        nextActor: (row) => nextActorText(row, user.id),
         xmlCellLabel: (row, col) => layout.columnOf(col.key)?.type && cell(row, col.key) === ''
             ? `${col.label}: keine Angabe` : null,
         priorityTone: priorityToneOf,
@@ -1137,7 +1143,6 @@ export const WorklistView = {
       </WorklistFiltersPanel>
       <div v-if="c.chipRows.value.length" class="listhead">
         <strong data-testid="list-count">{{ c.shownRows().length }} von {{ c.counts.value.all }} auf dieser Seite ({{ c.worklist.totals.value.formattedTotalDuration }})</strong>
-        <span class="cl-sort-note" data-testid="sort-note">{{ c.sortNote() }}</span>
         <span>{{ c.text.hintSelect }}</span>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
@@ -1198,11 +1203,14 @@ export const WorklistView = {
                       </details>
                     </td>
                     <td v-for="col in c.scopedMetadataColumns" :key="col.key" :data-label="col.label" class="cl-scoped-metadata"
-                        :class="c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ c.cell(item.row, col.key) }}</td>
+                        :class="!col.text && c.emptyCell(item.row, col.key) ? 'cl-empty' : ''">{{ col.text ? col.text(item.row) : c.cell(item.row, col.key) }}</td>
                     <td v-for="col in c.columns()" :key="col.key" :data-label="col.label"
                         :aria-label="c.xmlCellLabel(item.row, col)"
                         :class="[{ 'cl-empty': c.emptyCell(item.row, col.key) }, c.layout.columnOf(col.key)?.type ? 'cl-xml-column' : '']">
-                      <span v-if="col.key === 'status'" class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                      <div v-if="col.key === 'status'">
+                        <span class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                        <small v-if="c.nextActor(item.row)" class="cl-next-actor" data-testid="next-actor">{{ c.nextActor(item.row) }}</small>
+                      </div>
                       <span v-else-if="col.key === 'priority'" class="prio" :class="c.prioClass(item.row)" :title="c.cell(item.row, col.key)"><span>{{ c.cell(item.row, col.key) }}</span></span>
                       <span v-else-if="col.key === 'staff_pools'" class="pool-pill" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>
                       <span v-else-if="col.key === 'dictated_by'" class="entity-name" :title="c.cell(item.row, col.key)">{{ c.cell(item.row, col.key) }}</span>

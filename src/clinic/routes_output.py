@@ -45,7 +45,7 @@ from wtforms.validators import ValidationError
 
 from src.clinic import docx_template, export as export_service, odt_output
 from src.clinic import config, kis, parity_receipts, presets, release
-from src.clinic import routes_templates
+from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
 from src.clinic.config import FALLBACK_CLIENT_PROFILE, clinic_mode_enabled, config_dir, kis_delivery_enabled
 from src.clinic.models import (
@@ -128,6 +128,26 @@ def output_source(dictation: ClinicDictation) -> OutputSource:
     if any(row is None for row in rows):
         raise OutputAttemptError('dictation has no single current revision')
     return bind_output_source(dictation, *rows)
+
+
+def _clipboard_target(dictation, can_export, active, *, include_binding):
+    item = {'id': 'clipboard', 'channel': 'clipboard', 'available': False, 'reason': 'forbidden'}
+    if not can_export:
+        return item
+    if not routes_clipboard.client_can_copy():
+        return dict(item, reason='profile')
+    try:
+        source = output_source(dictation)
+        revision = db.session.get(ClinicTranscriptRevision, source.text_revision_id)
+        binding = routes_clipboard.clipboard_binding(revision, source, active)
+    except OutputAttemptError:
+        return dict(item, reason='no_clipboard_revision')
+    item.update(available=True, reason=None)
+    if include_binding:
+        item.update(revision_id=revision.id, binding=binding)
+        if binding == routes_clipboard.WORKING_COPY:
+            item['label'] = routes_clipboard.WORKING_COPY_LABEL
+    return item
 
 
 def _job_view(job: dict) -> dict:
@@ -473,9 +493,12 @@ def create_blueprint(
             kis_reason = gate or (None if adapter.enabled and adapter.is_mock else 'kis_unavailable')
             listed.append({'id': KIS_FORMAT, 'channel': 'kis', 'available': kis_reason is None,
                            'reason': kis_reason})
-        clipboard_gate = file_gate if released_only or file_gate == 'profile' else ('forbidden' if not can_export else None)
-        listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': clipboard_gate is None,
-                       'reason': clipboard_gate})
+        clipboard_gate = file_gate if released_only else None
+        if clipboard_gate is None:
+            listed.append(_clipboard_target(dictation, can_export, active, include_binding=include_all))
+        else:
+            listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': False,
+                           'reason': clipboard_gate})
         binding = {'release_id': None if active is None else active.id} if released_only else {}
         return jsonify(dictation_id=dictation.id,
                        released_revision_id=None if active is None else active.transcript_revision_id,
