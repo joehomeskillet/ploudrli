@@ -571,13 +571,16 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
 
     it('shows the site column only when the server returns a site for a row', async () => {
         const withoutSite = row('1', { staff_pools: [{ name: 'Bern' }] });
-        const withSite = row('2', { site_label: 'Bern' });
+        const withSite = row('2', { status: 'abgenommen', site_label: 'Bern' });
         const c = controllerFor(fakeClient(base([withoutSite, withSite])));
         await c.start();
         expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
         const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
         expect(site.text(withSite)).toBe('Bern');
         expect(site.text(withoutSite)).toBe('Nicht angegeben');
+        c.setChip('open');
+        expect(c.chipRows.value.map((entry) => entry.dictation_id)).toEqual(['1']);
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Standort');
         c.dispose();
     });
 });
