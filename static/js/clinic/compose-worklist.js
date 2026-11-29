@@ -542,6 +542,7 @@ export function createWorklistViewController(options) {
 
     // --- list modules -------------------------------------------------------
     function rowsPath() {
+        if (options.exactId) return '/worklist/rows?dictation_id=' + encodeURIComponent(options.exactId);
         if (view.page === 1 && !view.filterId && !view.search) return '/worklist/rows';
         const query = new URLSearchParams({ page: String(view.page), page_size: String(PAGE_SIZE) });
         if (view.filterId) query.set('filter_id', view.filterId);
@@ -914,6 +915,10 @@ export function createWorklistViewController(options) {
         filters.state.query = search;
         void filters.select(id, true, { persist: false, apply: false });
         setChip(chip);
+        if (snapshot.checkedIds) {
+            clearChecked();
+            for (const id of snapshot.checkedIds) checked[id] = true;
+        }
         Object.assign(view, { filterId: id, search, page: Number.isSafeInteger(page) && page > 0 ? page : 1 });
         layout.setFilters({ filter_id: id, search });
         layout.setPage(view.page);
@@ -984,7 +989,7 @@ export function createWorklistViewController(options) {
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
         start, dispose, reload, onRefreshKey, assignmentDone, select, open, canOpen, listenOnly, onRowKey,
         openHistory, onHistoryKey, historyVersion, showOpenDenied, rowById,
-        goto, pages, hasNext, applyFilter, restoreRows, canActivateRow,
+        goto, pages, hasNext, applyFilter, restoreRows, canActivateRow, checkedIds: () => Object.keys(checked),
         key: rowKey, cell, badge: statusBadge, dictationLabel, entryCount, text: TEXT,
         searchMetadata: (row) => searchMetadata(row, view.search),
         searchMarkStyle: surfaceStyle('warning', () => ({})),
@@ -1041,7 +1046,7 @@ function buildParts(V, detailClient) {
 export const WorklistView = {
     name: 'ClinicWorklistView',
     components: { WorklistFiltersPanel },
-    emits: ['open'],
+    emits: ['open', 'show-recordings', 'show-worklist'],
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -1052,13 +1057,23 @@ export const WorklistView = {
         intervalMs: { type: Number, default: undefined },
         autoStart: { type: Boolean, default: true },
         returnContext: { type: Object, default: null },
+        exactTarget: { type: Object, default: null },
     },
     setup(props, ctx) {
-        const client = props.caseView ? {
+        const exact = props.exactTarget;
+        const client = props.caseView || exact ? {
             ...props.client,
             get dictationChanges() { return props.client.dictationChanges; },
-            request: (path, options) => props.client.request(path, /^\/worklist\/rows(?:\?|$)/.test(path)
-                ? { ...options, caseView: props.caseView } : options),
+            async request(path, options) {
+                if (!/^\/worklist\/rows(?:\?|$)/.test(path)) return props.client.request(path, options);
+                const response = await props.client.request(path, props.caseView ? { ...options, caseView: props.caseView } : options);
+                if (!exact) return response;
+                // A scoped miss clears the displayed row, including on refresh.
+                if (response.status === 404) return { outcome: 'ok', data: { items: [], total: 0 } };
+                if (response.outcome !== 'ok') return response;
+                const items = response.data.items.filter(row => rowKey(row) === exact.id);
+                return { ...response, data: { items, total: items.length } };
+            },
         } : props.client;
         const snapshots = new WeakMap();
         let opener = null;
@@ -1068,6 +1083,7 @@ export const WorklistView = {
                 ctx?.emit?.('open', payload);
             },
             client,
+            exactId: exact?.id,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
             fetchChanges: props.fetchChanges || undefined,
@@ -1077,7 +1093,7 @@ export const WorklistView = {
         if (!V) throw new Error('Vue is required to mount the worklist view');
         const parts = buildParts(V, c.detailClient);
         const teamNames = V.ref('');
-        const showEmptyNotice = V.computed(() => !props.caseView && c.refresh.hasLoaded.value && !c.loadFailed.value
+        const showEmptyNotice = V.computed(() => !exact && !props.caseView && c.refresh.hasLoaded.value && !c.loadFailed.value
             && c.emptyWorklist.value);
         V.watch?.(showEmptyNotice,
             async (showTeams, _previous, onCleanup) => {
@@ -1095,12 +1111,15 @@ export const WorklistView = {
         const tableScroll = V.ref(null);
         const shellScroll = () => root.value?.closest('[data-clinic-shell-view]');
 
+        const captureList = () => ({
+            page: c.view.page, filterId: c.view.filterId, query: c.view.search, chip: c.view.chip, checkedIds: c.checkedIds(),
+            scrollTop: shellScroll()?.scrollTop ?? 0,
+            scrollLeft: tableScroll.value?.scrollLeft ?? 0,
+        });
+
         function snapshotFor(payload, source) {
             return {
-                dictationId: payload.dictationId, source, previewId: c.selectedId.value,
-                page: c.view.page, filterId: c.view.filterId, query: c.view.search, chip: c.view.chip,
-                scrollTop: shellScroll()?.scrollTop ?? 0,
-                scrollLeft: tableScroll.value?.scrollLeft ?? 0,
+                ...captureList(), dictationId: payload.dictationId, source, previewId: c.selectedId.value,
             };
         }
 
@@ -1163,7 +1182,7 @@ export const WorklistView = {
             restoring = attempt;
             const canRestore = () => restoring === attempt && currentReturn(snapshot);
             attempt.done = (async () => {
-                const response = await c.restoreRows(snapshot, canRestore);
+                const response = await (exact ? c.start() : c.restoreRows(snapshot, canRestore));
                 await V.nextTick?.();
                 if (canRestore() && response) restorePosition(snapshot, response.outcome === 'ok');
                 // Input can invalidate a return before initial list loading has started.
@@ -1183,7 +1202,18 @@ export const WorklistView = {
         }
         V.onMounted?.(() => {
             activate();
-            if (props.autoStart) return restoreReturn() ?? c.start();
+            if (!props.autoStart) return;
+            const returning = restoreReturn();
+            if (returning) return returning;
+            const started = c.start();
+            if (!exact) return started;
+            return started.then(async () => {
+                await V.nextTick();
+                if (!active || !exact.canFocus()) return;
+                const row = Array.from(root.value?.querySelectorAll('[data-row]') || [])
+                    .find(node => node.dataset.id === exact.id);
+                row?.focus();
+            });
         });
         V.onActivated?.(() => {
             activate();
@@ -1212,7 +1242,7 @@ export const WorklistView = {
             return context;
         }
         return { c, parts, rowContext, showOpenDenied: c.showOpenDenied, root, historySummary, showEmptyNotice, teamNames,
-            tableScroll, captureReturn, openRow, openTitle, openPreview, onRowKey };
+            tableScroll, captureList, captureReturn, openRow, openTitle, openPreview, onRowKey };
     },
     template: `
 <section ref="root" class="v8-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
@@ -1224,9 +1254,11 @@ export const WorklistView = {
         <span v-if="c.refresh.hasLoaded.value" class="count-pill" data-testid="result-count">{{ c.entryCount(c.view.total ?? c.counts.value.all) }}</span>
       </div>
       <a v-if="caseView" class="subtitle underline" :href="worklistUrl">Alle Diktate</a>
-      <p v-else class="subtitle">{{ c.text.subline }}</p>
+      <p v-else class="subtitle">{{ exactTarget ? 'Ausgewähltes Diktat' : c.text.subline }}</p>
     </div>
     <div class="page-actions">
+      <button v-if="exactTarget" type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">Zurück zu Aufnahmen</button>
+      <button v-if="exactTarget" type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
       <span v-if="c.refresh.hasLoaded.value" role="status" aria-live="polite" class="last-update" data-testid="last-update">{{ c.updatedLabel() }}</span>
       <button v-if="!c.loadFailed.value" type="button" class="icon-btn" data-testid="refresh-button" aria-keyshortcuts="F5"
               :aria-label="c.text.refresh" :title="c.text.refresh"
@@ -1256,7 +1288,7 @@ export const WorklistView = {
     </div>
     <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>
     <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
-    <section v-if="c.refresh.hasLoaded.value" class="metrics" :aria-label="c.text.summary" data-testid="status-totals">
+    <section v-if="!exactTarget && c.refresh.hasLoaded.value" class="metrics" :aria-label="c.text.summary" data-testid="status-totals">
       <div class="metric"><div><div class="metric-label">{{ c.text.kpiAll }}</div><div class="metric-number" data-kpi="all">{{ c.counts.value.all }}</div></div>
         <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></div></div>
       <div class="metric"><div><div class="metric-label">{{ c.text.kpiOpen }}</div><div class="metric-number" data-kpi="open">{{ c.counts.value.open }}</div></div>
@@ -1267,7 +1299,7 @@ export const WorklistView = {
         <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div></div>
     </section>
     <section v-if="!c.loadFailed.value || c.refresh.hasLoaded.value" class="workspace" :aria-label="c.text.title" style="overflow: visible">
-      <WorklistFiltersPanel :controller="c.filters" :auto-load="!returnContext">
+      <WorklistFiltersPanel v-if="!exactTarget" :controller="c.filters" :auto-load="!returnContext">
         <template #start>
           <span class="viewtitle">{{ c.text.listTitle }}</span>
           <span class="viewhelp" data-testid="sort-note">{{ c.sortNote() }}</span>
@@ -1290,7 +1322,7 @@ export const WorklistView = {
           </span>
         </template>
       </WorklistFiltersPanel>
-      <div v-if="c.chipRows.value.length" class="listhead">
+      <div v-if="!exactTarget && c.chipRows.value.length" class="listhead">
         <strong data-testid="list-count">{{ c.shownRows().length }} von {{ c.counts.value.all }} auf dieser Seite ({{ c.worklist.totals.value.formattedTotalDuration }})</strong>
         <span>{{ c.text.hintSelect }}</span>
       </div>
@@ -1304,7 +1336,8 @@ export const WorklistView = {
             </div>
             <div v-else-if="!c.chipRows.value.length" v-show="!c.loadFailed.value" class="empty v8-empty" data-layout="cl-state" data-testid="empty-state">
               <div class="empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
-              <h2>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
+              <h2 v-if="exactTarget" role="status">Dieses Diktat ist in Ihrer Arbeitsliste nicht verfügbar.</h2>
+              <h2 v-else>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
             </div>
             <table v-else class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys" :style="c.tableStyle()">
               <thead>
@@ -1432,7 +1465,7 @@ export const WorklistView = {
         <strong>{{ c.checkedCount() }} {{ c.text.selected }}</strong>
         <button type="button" class="secondary" @click="c.clearChecked()">{{ c.text.clearSelection }}</button>
       </div>
-      <nav v-if="c.refresh.hasLoaded.value" class="tablefooter" data-layout="cl-pager" aria-label="Seiten">
+      <nav v-if="!exactTarget && c.refresh.hasLoaded.value" class="tablefooter" data-layout="cl-pager" aria-label="Seiten">
         <span aria-live="polite">{{ c.pagerInfo() }}</span>
         <div class="pagination">
           <button type="button" class="icon-button page-icon" :aria-label="c.text.prev" :title="c.text.prev" :disabled="c.view.page <= 1" @click="c.goto(c.view.page - 1)"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7"/></svg></button>

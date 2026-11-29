@@ -124,6 +124,7 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
         empty, populated = draft('Leeres Live-Diktat'), draft('Live-Diktat zur Übergabe')
         db.session.commit()
+        pools.add_author_member(pool.id, author, actor_id=admin)
         pools.allow(typist, 'pool', actor_id=admin, pool_id=pool.id, actions=('play',))
 
     server = make_server('127.0.0.1', 0, app, threaded=True)
@@ -309,16 +310,19 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         assert sends == []
         _capture(page, 'confirm', clips)
         first_attempt = []
+        first_response = []
 
         def lose_receipt(route):
             request = route.request
             first_attempt.append((request.headers['idempotency-key'], request.headers['if-match'], request.post_data_json))
-            assert route.fetch().ok
+            response = route.fetch()
+            first_response.append((response.ok, response.text()))
             route.abort()
 
         page.route(f'{scope}/send', lose_receipt, times=1)
         confirm.click()
         expect(page.get_by_text('Das Einreichen ist noch nicht bestätigt.', exact=False)).to_be_visible()
+        assert first_response and first_response[0][0], first_response
         assert page.request.get(f'{scope}/correction').json()['text'] == corrected_text
         expect(rows.locator('audio')).to_have_count(len(PHRASES))
         retry = page.get_by_role('button', name='Erneut versuchen', exact=True).first

@@ -23,7 +23,7 @@ export function recordingLabel(row) {
 
 export const RecordingsView = {
     name: 'ClinicRecordingsView',
-    emits: ['open'],
+    emits: ['open', 'locate-worklist'],
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -82,7 +82,7 @@ export const RecordingsView = {
                 return;
             }
             trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
-            await c.refresh();
+            await c.refresh({ afterMutation: true });
         }
 
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
@@ -110,12 +110,19 @@ export const RecordingsView = {
         };
         const rowsIn = (list) => Array.from(list.querySelectorAll('[data-recording-id]'));
         const findRow = (list, id) => id && rowsIn(list).find(row => row.dataset.recordingId === id);
-        const rowButton = (row, action) => Array.from(row?.querySelectorAll('[data-row-action]:enabled') || [])
+        const rowButton = (row, action) => Array.from(row?.querySelectorAll('[data-row-action]:not(:disabled)') || [])
             .find(button => button.dataset.rowAction === action);
         const hostTop = () => isWindow(host) ? 0 : host.getBoundingClientRect().top;
         let clickedAction = null;
         function rememberClickedAction(event) {
             clickedAction = event.target.closest('[data-row-action]');
+        }
+
+        function locateWorklist(event, row) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            try { ctx.emit('locate-worklist', { dictationId: row.dictationId }); }
+            finally { clickedAction = null; }
         }
 
         function captureReturn(payload) {
@@ -242,7 +249,7 @@ export const RecordingsView = {
         }
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
-        return { c, rowContext, captureReturn, rememberClickedAction, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
+        return { c, rowContext, captureReturn, rememberClickedAction, locateWorklist, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
             types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
     },
     template: `
@@ -425,6 +432,13 @@ export const RecordingsView = {
                       :aria-describedby="'crv-title-' + r.key" @click="c.open(r, 'details')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
+            </div>
+            <div v-if="r.dictationId" class="record-actions" style="grid-column: 1 / -1">
+              <a v-if="r.inWorklist === true" href="#/arbeitsliste" class="btn btn--quiet cl-load-action"
+                 style="white-space: nowrap" data-row-action="worklist"
+                 :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
+                 @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
+              <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
             </div>
           </div>
         </div>
