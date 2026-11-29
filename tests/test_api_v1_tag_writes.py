@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import Recording, RecordingTag, Tag, User, Webhook, WebhookDelivery
-from tests.clinic.clinic_support import browser_session
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -50,7 +49,8 @@ def world():
 
 def _session(client, user_id):
     with client.session_transaction() as sess:
-        sess.update(browser_session(user_id))
+        sess["_user_id"] = str(user_id)
+        sess["_fresh"] = True
 
 
 def _tags(world):
