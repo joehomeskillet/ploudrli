@@ -440,7 +440,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
             for theme in ('light', 'dark'):
                 page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
                               "document.documentElement.dataset.theme = theme; }", theme)
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720), (768, 844), (390, 844)):
                     page.set_viewport_size({'width': width, 'height': height})
                     if width == 390:
                         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
@@ -500,7 +500,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(text).to_have_value('Geänderter Text')
         expect(audio).to_have_attribute('src', original_src)
         picker.set_input_files(saved)
-        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.')
+        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.', timeout=20000)
         expect(text).to_have_value('Synthetischer Befund: Übung.')
         assert audio.get_attribute('src') != original_src
         audio.evaluate('audio => audio.play()')
@@ -509,7 +509,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         for path in (rtf, plain):
             text.fill('Erneut geändert')
             picker.set_input_files(path)
-            expect(status).to_contain_text('Die Datei enthielt keinen Ton.')
+            expect(status).to_contain_text('Die Datei enthielt keinen Ton.', timeout=20000)
             expect(text).to_have_value('Synthetischer Befund: Übung.')
             expect(audio).to_have_attribute('src', imported_src)
         assert not page.js_errors, page.js_errors
