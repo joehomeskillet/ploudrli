@@ -39,7 +39,7 @@ app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
 
 REAL_CLIENT = httpx.Client
-BASE = 'http://asr.test:9000'
+BASE = 'http://asr.internal:9000'
 RESULT = {
     'text': [],
     'language': 'en',

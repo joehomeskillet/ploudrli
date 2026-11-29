@@ -54,7 +54,7 @@ class _Client:
 
 
 def test_provider_error_carries_the_exception_from_a_long_body():
-    connector = ASREndpointConnector({'base_url': 'http://asr.test:9000', 'timeout': 5})
+    connector = ASREndpointConnector({'base_url': 'http://asr.internal:9000', 'timeout': 5})
     body = '{"detail":"' + TRACEBACK.replace('\n', '\\n') + '"}'
     from src.services.transcription.base import TranscriptionRequest
     import io

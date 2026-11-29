@@ -139,7 +139,6 @@ export const TEXT = Object.freeze({
     history: 'Verlauf',
     close: 'Details schliessen',
     noPool: 'Kein Schreibdienst zugeordnet',
-    eyebrow: 'Aufnahmenverwaltung',
     subline: 'Diktate nach Schreibdienst und diktierender Person bearbeiten.',
     kpiAll: 'Alle Diktate',
     kpiOpen: 'Offen',
@@ -1061,7 +1060,6 @@ export const WorklistView = {
          @keydown.f5.exact.capture="c.onRefreshKey" @keydown="c.onHistoryKey($event)">
   <div class="page-head">
     <div>
-      <div class="eyebrow">{{ c.text.eyebrow }}</div>
       <div class="hline">
         <h1 id="cwv-title" tabindex="-1">{{ caseView ? 'Diktate zum Fall' : c.text.title }}</h1>
         <span v-if="c.refresh.hasLoaded.value" class="count-pill" data-testid="result-count">{{ c.entryCount(c.view.total ?? c.counts.value.all) }}</span>
@@ -1094,7 +1092,7 @@ export const WorklistView = {
   </div>
   <template v-else>
     <div v-if="c.view.assignmentNotice && !c.selectedId.value">
-      <p role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
+      <p role="status">{{ c.view.assignmentNotice }}</p>
       <a v-if="c.view.assignmentTarget" class="secondary clinic-assignment-followup" :href="c.view.assignmentTarget">Diktatdetails öffnen</a>
     </div>
     <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>
