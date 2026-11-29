@@ -211,9 +211,6 @@ export const ImportSourceRouting = {
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
                 }
-                if (item.can_set_source_delete && allowDelete.value !== (item.allow_source_delete === true)) {
-                    body.allow_source_delete = allowDelete.value;
-                }
                 if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
                     return;
