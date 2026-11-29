@@ -20,8 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import (Flask, Response, flash, g, jsonify, make_response, redirect, render_template,
-                   request, send_file, session, url_for)
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -1031,8 +1030,6 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
-    if _clinic_mode_enabled() and '_user_id' in session:
-        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1050,8 +1047,7 @@ def handle_unauthorized():
 
     A request is API-shaped when it targets an /api/ path or presented an
     API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
-    also receive a 401 on form endpoints.
+    deserves a 401 whichever path it hits.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1059,16 +1055,11 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
-    if request.path.startswith('/api/') or presented_token or clinic_json:
+    if request.path.startswith('/api/') or presented_token:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
-
-    if getattr(g, 'clinic_session_expired', False):
-        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
-        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
