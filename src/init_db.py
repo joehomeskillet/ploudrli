@@ -5,19 +5,16 @@ This module handles:
 - Database schema creation
 - Column migrations (adding missing columns to existing tables)
 - Default system settings initialization
-- Existing recordings migration for inquire mode
 """
 
 import os
-import fcntl
-import tempfile
 from contextlib import contextmanager
 
 from sqlalchemy import VARCHAR, text, inspect
 from sqlalchemy.exc import OperationalError
 
 from src.database import db
-from src.models import Recording, TranscriptChunk, SystemSetting, User
+from src.models import Recording, SystemSetting, User
 from src.models.user import USERNAME_MAX_LENGTH
 from src.utils.localization import default_language
 # Registers clinic tables on db.metadata before create_all(). No src/clinic/__init__.py:
@@ -27,7 +24,6 @@ import src.clinic.models  # noqa: F401
 import src.clinic.registry
 import src.clinic.append_only_guards
 import src.clinic.startup
-from src.services.embeddings import process_recording_chunks
 from src.utils import (
     add_column_if_not_exists,
     migrate_column_type,
@@ -40,38 +36,6 @@ from src.utils.database import (drop_index_if_exists, ensure_migration_ledger,
                                 remove_world_access_to_sqlite_files)
 
 # Configuration
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
-
-
-def classify_embedding_identifier_state(current_identifier, stored_identifier, legacy_identifier):
-    """Decide the embedding-identifier compatibility outcome at startup.
-
-    Pure, side-effect-free decision logic extracted from initialize_database.
-    Pre-v0.8.16-alpha instances stored only the bare model name under the
-    legacy 'embedding_model_name' key; such a value is by definition a local
-    sentence-transformers model, so it is wrapped as 'local::<name>' before
-    comparison to avoid a false-positive mismatch warning on first upgrade.
-
-    Returns a 3-tuple (effective_stored, migrated_from_legacy, outcome) where
-    outcome is one of:
-        'first-run'        - nothing stored yet; record the current identifier.
-        'silent-migration' - legacy value matches current; promote to new key.
-        'no-change'        - stored identifier already matches current.
-        'warn-mismatch'    - stored identifier differs from current.
-    """
-    migrated_from_legacy = False
-    if stored_identifier is None and legacy_identifier:
-        stored_identifier = f"local::{legacy_identifier}"
-        migrated_from_legacy = True
-
-    if stored_identifier is None:
-        outcome = 'first-run'
-    elif stored_identifier == current_identifier:
-        outcome = 'silent-migration' if migrated_from_legacy else 'no-change'
-    else:
-        outcome = 'warn-mismatch'
-
-    return stored_identifier, migrated_from_legacy, outcome
 
 
 def _remove_orphaned_user_new(engine, app):
@@ -637,10 +601,7 @@ def _run_migrations(app, engine):
         # means the default theme
         if add_column_if_not_exists(engine, 'user', 'ui_theme', 'VARCHAR(32)'):
             app.logger.info("Added ui_theme column to user table")
-        # The assistant's name (src/utils/assistant_name.py); null means
-        # the default, Ambrose
-        if add_column_if_not_exists(engine, 'user', 'assistant_name', 'VARCHAR(40)'):
-            app.logger.info("Added assistant_name column to user table")
+
 
         # Raised when the password is set, to end the account's sign-ins (#437)
         if add_column_if_not_exists(engine, 'user', 'session_version', 'INTEGER'):
@@ -692,7 +653,7 @@ def _run_migrations(app, engine):
         if add_column_if_not_exists(engine, 'user', 'transcription_initial_prompt', 'TEXT'):
             app.logger.info("Added transcription_initial_prompt column to user table")
 
-        # Per-feature transcript timestamp settings (#304)
+        # Summary transcript timestamp settings (#304)
         if add_column_if_not_exists(engine, 'user', 'summary_include_timestamps', 'BOOLEAN DEFAULT 0'):
             app.logger.info("Added summary_include_timestamps column to user table")
         # Notes given to the summarizer (#440), off by default
@@ -700,10 +661,6 @@ def _run_migrations(app, engine):
             app.logger.info("Added summary_include_notes column to user table")
         if add_column_if_not_exists(engine, 'user', 'summary_timestamp_template_id', 'INTEGER'):
             app.logger.info("Added summary_timestamp_template_id column to user table")
-        if add_column_if_not_exists(engine, 'user', 'chat_include_timestamps', 'BOOLEAN DEFAULT 0'):
-            app.logger.info("Added chat_include_timestamps column to user table")
-        if add_column_if_not_exists(engine, 'user', 'chat_timestamp_template_id', 'INTEGER'):
-            app.logger.info("Added chat_timestamp_template_id column to user table")
 
         # UI/display preferences
         if add_column_if_not_exists(engine, 'user', 'show_timestamps_simple_view', 'BOOLEAN DEFAULT 0'):
@@ -774,14 +731,7 @@ def _run_migrations(app, engine):
         if add_column_if_not_exists(engine, 'user', 'export_filename_template', 'VARCHAR(500)'):
             app.logger.info("Added export_filename_template column to user table")
 
-        # Inquire content availability toggles (agentic inquire). Nullable on
-        # purpose: NULL means "use the admin env default".
-        if add_column_if_not_exists(engine, 'user', 'inquire_allow_summaries', 'BOOLEAN'):
-            app.logger.info("Added inquire_allow_summaries column to user table")
-        if add_column_if_not_exists(engine, 'user', 'inquire_allow_notes', 'BOOLEAN'):
-            app.logger.info("Added inquire_allow_notes column to user table")
-        if add_column_if_not_exists(engine, 'recording', 'export_filename', 'VARCHAR(500)'):
-            app.logger.info("Added export_filename column to recording table")
+
 
         # Update existing records to have proper order values (approximate by tag_id)
         try:
@@ -1106,7 +1056,7 @@ def _run_migrations(app, engine):
             SystemSetting.set_setting(
                 key='transcript_length_limit',
                 value='30000',
-                description='Maximum number of characters to send from transcript to LLM for summarization and chat. Use -1 for no limit.',
+                description='Maximum number of transcript characters sent to the text model for summarization. Use -1 for no limit.',
                 setting_type='integer'
             )
             app.logger.info("Initialized default transcript_length_limit setting")
@@ -1316,70 +1266,6 @@ def _run_migrations(app, engine):
                 SystemSetting.set_setting(key=_key, value=None, description=_desc, setting_type=_type)
                 app.logger.info(f"Initialized {_key} setting")
 
-    with _migration_section(app, failures, "embedding identifier tracking"):
-        # Track the embedding identifier (provider + model) in system_setting
-        # so we can warn when either changes between restarts. Issue #262 —
-        # old vectors will not match a new model's output dimensionality or
-        # semantic space, and inquire mode will silently return wrong results
-        # until users reprocess.
-        try:
-            from src.services.embeddings import EMBEDDING_IDENTIFIER
-            current_identifier = EMBEDDING_IDENTIFIER
-
-            raw_stored_identifier = SystemSetting.get_setting('embedding_identifier', None)
-            # Backwards-compat path: pre-v0.8.16-alpha instances stored only the
-            # bare model name under the legacy 'embedding_model_name' key. Any
-            # such value is by definition a local sentence-transformers model,
-            # so wrap it in the new 'local::<name>' format before comparing.
-            # This prevents a false-positive warning on first upgrade.
-            legacy_model_name = SystemSetting.get_setting('embedding_model_name', None)
-
-            stored_identifier, migrated_from_legacy, outcome = classify_embedding_identifier_state(
-                current_identifier, raw_stored_identifier, legacy_model_name
-            )
-
-            chunk_count = TranscriptChunk.query.filter(TranscriptChunk.embedding.isnot(None)).count()
-
-            if outcome == 'first-run':
-                SystemSetting.set_setting(
-                    key='embedding_identifier',
-                    value=current_identifier,
-                    description='Identifier of the embedding provider and model that produced the stored chunk vectors. Used to detect dimensionality and semantic-space mismatches at startup.',
-                    setting_type='string',
-                )
-                if chunk_count:
-                    app.logger.info(f"Recorded embedding_identifier={current_identifier} (existing {chunk_count} chunks assumed to match)")
-            elif outcome == 'silent-migration':
-                # Same configuration, just promote the value into the new key
-                # so subsequent restarts skip the legacy lookup.
-                SystemSetting.set_setting(
-                    key='embedding_identifier',
-                    value=current_identifier,
-                    description='Identifier of the embedding provider and model that produced the stored chunk vectors. Used to detect dimensionality and semantic-space mismatches at startup.',
-                    setting_type='string',
-                )
-                app.logger.info(
-                    f"Migrated legacy embedding_model_name={legacy_model_name!r} to embedding_identifier={current_identifier!r}"
-                )
-            elif outcome == 'warn-mismatch':
-                if chunk_count:
-                    app.logger.warning(
-                        f"Embedding identifier changed from {stored_identifier!r} to {current_identifier!r} "
-                        f"but {chunk_count} chunks were embedded with the previous configuration. "
-                        "Inquire mode will return wrong results until you reprocess affected recordings."
-                    )
-                SystemSetting.set_setting(
-                    key='embedding_identifier',
-                    value=current_identifier,
-                    description='Identifier of the embedding provider and model that produced the stored chunk vectors. Used to detect dimensionality and semantic-space mismatches at startup.',
-                    setting_type='string',
-                )
-                app.logger.info(f"Updated embedding_identifier in system_setting: {stored_identifier!r} -> {current_identifier!r}")
-            # outcome == 'no-change': stored value already matches current; nothing to do.
-        except Exception as e:
-            db.session.rollback()
-            app.logger.warning(f"embedding_identifier compatibility check skipped: {e}")
-
     with _migration_section(app, failures, "one-shot data cleanups"):
         # One-time email normalization: lowercase (and trim) existing stored
         # emails so they match the normalize-on-write behavior. Login and
@@ -1479,7 +1365,7 @@ def _run_migrations(app, engine):
             app.logger.warning(f"Group folder name index skipped, retried next start: {e}")
 
         # Diarization labels (SPEAKER_00) were stored as saved speakers,
-        # participants and Inquire chunk speakers. Counts only in the log.
+        # participants and historical chunk speakers. Counts only in the log.
         try:
             from src.utils.generic_speaker_cleanup import remove_generic_speakers
             run_once(engine, '0008_remove_generic_speaker_labels',
@@ -1497,63 +1383,6 @@ def _run_migrations(app, engine):
             db.session.rollback()
             app.logger.warning(f"Recording-session text cleanup skipped, retried next start: {e}")
 
-    with _migration_section(app, failures, "inquire mode chunk backfill"):
-        # Process existing recordings for inquire mode (chunk and embed them)
-        # Only run if inquire mode is enabled
-        if ENABLE_INQUIRE_MODE:
-            # Use a file lock to prevent multiple workers from running this simultaneously
-            lock_file_path = os.path.join(tempfile.gettempdir(), 'inquire_migration.lock')
-            
-            try:
-                with open(lock_file_path, 'w') as lock_file:
-                    # Try to acquire exclusive lock (non-blocking)
-                    try:
-                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                        app.logger.info("Acquired migration lock, checking for existing recordings that need chunking for inquire mode...")
-                        
-                        completed_recordings = Recording.query.filter_by(status='COMPLETED').all()
-                        recordings_needing_processing = []
-                        
-                        for recording in completed_recordings:
-                            if recording.transcription:  # Has transcription
-                                chunk_count = TranscriptChunk.query.filter_by(recording_id=recording.id).count()
-                                if chunk_count == 0:  # No chunks yet
-                                    recordings_needing_processing.append(recording)
-                        
-                        if recordings_needing_processing:
-                            app.logger.info(f"Found {len(recordings_needing_processing)} recordings that need chunking for inquire mode")
-                            app.logger.info("Processing first 10 recordings automatically. Use admin API or migration script for remaining recordings.")
-                            
-                            # Process first 10 recordings automatically to avoid long startup times
-                            batch_size = min(10, len(recordings_needing_processing))
-                            processed = 0
-                            
-                            for i in range(batch_size):
-                                recording = recordings_needing_processing[i]
-                                try:
-                                    success = process_recording_chunks(recording.id)
-                                    if success:
-                                        processed += 1
-                                        app.logger.info(f"Processed chunks for recording {recording.id}")
-                                except Exception as e:
-                                    app.logger.warning(f"Failed to process chunks for recording {recording.id}: {e}")
-                            
-                            remaining = len(recordings_needing_processing) - processed
-                            if remaining > 0:
-                                app.logger.info(f"Successfully processed {processed} recordings. {remaining} recordings remaining.")
-                                app.logger.info("Use the admin migration API or run 'python migrate_existing_recordings.py' to process remaining recordings.")
-                            else:
-                                app.logger.info(f"Successfully processed all {processed} recordings for inquire mode.")
-                        else:
-                            app.logger.info("All existing recordings are already processed for inquire mode.")
-                        
-                    except BlockingIOError:
-                        app.logger.info("Migration already running in another worker, skipping...")
-                    
-            except Exception as e:
-                app.logger.warning(f"Error during existing recordings migration: {e}")
-                app.logger.info("Existing recordings can be migrated later using the admin API or migration script.")
-            
     if failures:
         app.logger.error("=" * 72)
         app.logger.error("DATABASE MIGRATION: %d section(s) failed: %s",

@@ -540,13 +540,6 @@ html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 .btn.header-action,
 html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 .btn.header-action.btn--icon { min-height: var(--ctl-h); }
 html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 .btn.header-action.btn--icon { width: var(--ctl-h); }
 html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 .btn--sm { min-height: var(--ctl-h); }
-/* Inquire is a quiet outlined button; New Recording is the one filled button. */
-html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 a.btn[href="/inquire"] {
-    background: var(--bg-secondary) !important;  /* beats the filled-button utilities on this link */
-    color: var(--text-primary) !important;
-    border-color: var(--border-secondary) !important;
-}
-html[data-ui-theme="workspace"] header.flex-shrink-0.z-50 a.btn[href="/inquire"]:hover { background: var(--bg-tertiary) !important; }
 
 html[data-ui-theme="workspace"] main.main-content,
 html[data-ui-theme="workspace"] .main-content { background: var(--bg-secondary); }
@@ -1003,8 +996,6 @@ html[data-ui-theme="workspace"] .fixed.left-80.flex-col button[class*="bg-red"]:
     html[data-ui-theme="workspace"] .ws-segmented button { height: 34px; }
     html[data-ui-theme="workspace"] .fixed.left-80.flex-col { left: 0; }
 }
-
-/* Inquire filter column shares the sidebar vocabulary. */
 html[data-ui-theme="workspace"] .ws-side-inq .ws-inq-head { display: flex; align-items: center; gap: 8px; padding: 10px 8px 0 16px; }
 html[data-ui-theme="workspace"] .ws-side-inq .ws-section { padding: 0 8px 4px; }
 html[data-ui-theme="workspace"] .ws-side-inq .ws-section__head { padding-inline: 8px; }
@@ -1246,50 +1237,11 @@ html[data-ui-theme="workspace"] .float-panel { border-radius: var(--radius-lg); 
 
 /* Bulk and other modal buttons that carry raw Tailwind classes */
 html[data-ui-theme="workspace"] .modal-panel button[class*="bg-red-6"] { background: var(--ws-danger); }
-
-
-/* ---- 8. Chat and Inquire ------------------------------------------------- */
-
-html[data-ui-theme="workspace"] .floating-chat-panel {
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    border: 1px solid var(--border-primary);
-}
-html[data-ui-theme="workspace"] .floating-chat-fab {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-}
 /* The app places the button 24px inside the bottom-right corner of the content area
    (inline style). A strip of 24 + 44 + 4px below the right pane keeps it clear of the
    summary, notes and stats; the strip exists only where the button is shown. */
 @media (min-width: 769px) {
     html[data-ui-theme="workspace"] #rightMainColumn { padding-bottom: 72px; }
-}
-html[data-ui-theme="workspace"] .floating-chat-header { min-height: 40px; padding: 0 8px 0 12px; background: var(--bg-primary); border-bottom: 1px solid var(--border-primary); }
-
-/* Message bubbles: user in an accent container, assistant on a bordered white
-   card (the theme's card: surface, hairline border, 10px radius, the tail
-   corner mirrored from the user's). Unboxed, the answer sat straight on the
-   grey Inquire canvas with no surface of its own. */
-html[data-ui-theme="workspace"] .user-message {
-    background: var(--bg-accent);
-    border: 1px solid var(--border-accent);
-    border-radius: 10px 10px 2px 10px;
-    color: var(--text-primary);
-}
-html[data-ui-theme="workspace"] .ai-message {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-primary);
-    border-radius: 10px 10px 10px 2px;
-    box-shadow: none;
-    padding: 12px 16px;
-}
-html[data-ui-theme="workspace"] .chat-ts-chip {
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    font-family: var(--font-mono);
 }
 
 
@@ -1640,12 +1592,12 @@ html[data-ui-theme="workspace"] .flex-shrink-0.border-t:has(+ #mainContentColumn
 /* Header icon set (styles.css): Search, New and the account menu share the 40x30
    control, and the account menu takes Search's quiet outlined look. */
 html[data-ui-theme="workspace"] { --hdr-icon-w: 40px; --hdr-icon-h: var(--ctl-h); }
-html[data-ui-theme="workspace"] :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+html[data-ui-theme="workspace"] :is(#app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
     background: var(--bg-secondary);
     color: var(--text-primary);
     border-color: var(--border-secondary);
 }
-html[data-ui-theme="workspace"] :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle]:hover { background: var(--bg-tertiary); }
+html[data-ui-theme="workspace"] :is(#app > header, #global-header) .btn.header-action[data-user-menu-toggle]:hover { background: var(--bg-tertiary); }
 
 /* ============================================================================
  * Phone layout (below 768px): the recording page and the recording list.

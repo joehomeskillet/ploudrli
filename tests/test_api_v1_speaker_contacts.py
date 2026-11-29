@@ -59,7 +59,7 @@ def _get_recording_speakers(world, who="owner"):
 
 
 def test_a_rename_through_the_web_api_reaches_the_recordings(world):
-    with patch("src.api.recordings.reindex_recording_chunks_async"), app.test_client() as c:
+    with app.test_client() as c:
         with c.session_transaction() as session:
             session["_user_id"] = str(world["owner"])
             session["_fresh"] = True

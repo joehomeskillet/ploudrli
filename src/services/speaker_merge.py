@@ -113,7 +113,6 @@ def merge_speakers(target_id, source_ids, user_id):
     # Commit all changes
     db.session.commit()
 
-    refresh_renamed_recordings(renamed)
     return target
 
 
@@ -125,7 +124,7 @@ def rename_speaker_in_recordings(user_id, old_name, new_name, speaker_id=None, n
     """Show new_name wherever the user's recordings show old_name.
 
     Covers the transcript segments, the participants list, the diarization
-    label map and the Inquire chunks' speaker column. A segment linked to
+    label map and the historical chunks' speaker column. A segment linked to
     speaker_id follows the link (and is linked to new_speaker_id); a segment
     without a link matches by name, ignoring case and surrounding spaces, as
     saved speakers do. Does not commit.
@@ -190,19 +189,6 @@ def rename_speaker_in_recordings(user_id, old_name, new_name, speaker_id=None, n
         if fields:
             changed.setdefault(recording.id, set()).update(fields)
     return chunks_updated, changed
-
-
-def refresh_renamed_recordings(changed):
-    """Rebuild Inquire chunks after names change in committed recordings.
-
-    The change listener emits recording.updated on commit.
-    changed: {recording id: fields}.
-    """
-    if not changed:
-        return
-    from src.api import recordings as recordings_api
-    for rid in sorted(changed):
-        recordings_api.reindex_recording_chunks_async(rid)
 
 
 def _merge_voice_samples(target, sources):

@@ -20,6 +20,17 @@ export const POOL_TYPES = Object.freeze({
 
 const LABELS = {
     'clinic.pools.title': 'Pools verwalten',
+    'clinic.pools.description': 'Autoren- und Schreibpools mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
+    'clinic.pools.leadTitle': 'Meine Teams',
+    'clinic.pools.leadDescription': 'Hier sehen Sie die Zahlen für die Schreibteams, die Sie leiten.',
+    'clinic.pools.openDictations': 'Offene Diktate',
+    'clinic.pools.linkedAuthorPools': 'Zugeordnete Diktierteams',
+    'clinic.pools.usageUnavailable': 'Nutzungszahlen konnten nicht geladen werden.',
+    'clinic.pools.loading': 'Teams werden geladen …',
+    'clinic.pools.reloaded': 'Aktueller Stand geladen.',
+    'clinic.pools.authorTeams': 'Diktierteams',
+    'clinic.pools.staffTeams': 'Schreibteams',
+    'clinic.pools.noTeams': 'Keine Teams vorhanden.',
     'clinic.pools.noPools': 'Keine Pools vorhanden.',
     'clinic.pools.userId': 'Kontonummer',
     'clinic.pools.author': 'Autorenpools',
@@ -63,8 +74,10 @@ function normalize(list) {
 
 /**
  * @param {{request: Function, command: Function}} client  createClinicApiClient()
+ * @param {Function} [onChange]
+ * @param {{readOnly?: boolean}} [options]
  */
-export function createPoolsStore(client, onChange) {
+export function createPoolsStore(client, onChange, { readOnly = false } = {}) {
     const state = {
         status: 'idle', // idle | loading | ready | denied | stale | error
         revision: null,
@@ -84,19 +97,30 @@ export function createPoolsStore(client, onChange) {
         return res;
     }
 
-    async function load() {
+    async function load(showConfirmation = false) {
         state.status = 'loading';
         state.message = '';
         emit();
         const res = await client.request('/pools');
         if (res.outcome !== 'ok') return fail(res);
         const data = res.data || {};
+        const author = normalize(data[POOL_TYPES.author.listKey]);
+        const staff = normalize(data[POOL_TYPES.staff.listKey]);
+        if (readOnly) {
+            // /pools exposes the viewer's own role; only led staff pools need a counts request.
+            await Promise.all(staff.filter((pool) => pool.memberRoles.some(({ role }) => role === 'lead'))
+                .map(async (pool) => {
+                    const usage = await client.request('/pool-admin/pools/staff/' + encodeURIComponent(pool.id) + '/usage');
+                    pool.usage = usage.outcome === 'ok' && usage.data ? usage.data : null;
+                }));
+        }
         state.revision = Number.isInteger(data.revision) ? data.revision : 0;
-        state.pools.author = normalize(data[POOL_TYPES.author.listKey]);
-        state.pools.staff = normalize(data[POOL_TYPES.staff.listKey]);
+        state.pools.author = author;
+        state.pools.staff = staff;
         state.pendingRemoval = null;
         state.failedWrite = null;
         state.status = 'ready';
+        if (readOnly && showConfirmation) state.message = label('clinic.pools.reloaded');
         emit();
         return res;
     }
@@ -107,6 +131,7 @@ export function createPoolsStore(client, onChange) {
     }
 
     async function send(write) {
+        if (readOnly) return null;
         const res = await client.request(write.path, { method: 'PUT', body: write.body, idempotencyKey: write.key });
         if (res.outcome === 'ok') {
             state.failedWrite = null;
@@ -118,7 +143,7 @@ export function createPoolsStore(client, onChange) {
     }
 
     function save(type, pool, memberUserIds) {
-        if (!POOL_TYPES[type] || !pool || state.revision === null) return Promise.resolve(null);
+        if (readOnly || !POOL_TYPES[type] || !pool || state.revision === null) return Promise.resolve(null);
         const requestId = newId();
         return send({
             key: requestId,
@@ -140,7 +165,7 @@ export function createPoolsStore(client, onChange) {
         },
         requestRemoval(type, poolId, userId) {
             const pool = find(type, poolId);
-            if (!pool || !pool.memberUserIds.includes(userId)) return false;
+            if (readOnly || !pool || !pool.memberUserIds.includes(userId)) return false;
             state.pendingRemoval = { type, poolId, userId };
             emit();
             return true;
@@ -181,32 +206,41 @@ export const POOLS_TEMPLATE = `
 <section class="pools-ui cadm-section" aria-labelledby="pools-title" @keydown="onKey">
   <header class="cadm-panel__head">
     <div>
-      <h2 id="pools-title" class="cadm-title">{{ label('clinic.pools.title') }}</h2>
+      <h2 id="pools-title" class="cadm-title">{{ label(readOnly ? 'clinic.pools.leadTitle' : 'clinic.pools.title') }}</h2>
+      <p class="cadm-desc">{{ label(readOnly ? 'clinic.pools.leadDescription' : 'clinic.pools.description') }}</p>
     </div>
     <div class="cadm-panel__tools">
-      <button type="button" class="btn btn--ghost" @click="store.reload()">{{ label('clinic.pools.reload') }}</button>
-      <button type="button" class="btn btn--primary" v-if="state.failedWrite" @click="store.retry()">{{ label('clinic.pools.retry') }}</button>
+      <button type="button" class="btn btn--ghost min-h-12" :disabled="readOnly && state.status === 'loading'" @click="store.reload(true)"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>{{ label('clinic.pools.reload') }}</span></button>
+      <button type="button" class="btn btn--primary" v-if="!readOnly && state.failedWrite" @click="store.retry()">{{ label('clinic.pools.retry') }}</button>
     </div>
   </header>
-  <div role="status" aria-live="polite">
-    <p v-if="state.status === 'stale' || state.message" class="cadm-status" :style="surfaceStyle">
-      {{ state.status === 'stale' ? label('clinic.pools.stale') : state.message }}
-    </p>
-  </div>
-  <section v-for="type in ['author', 'staff']" :key="type" class="cadm-section" :aria-labelledby="'pools-' + type">
-    <h3 :id="'pools-' + type" class="cadm-subtitle">{{ label(type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff') }}</h3>
-    <p v-if="state.status === 'ready' && !state.pools[type].length" class="cadm-empty">{{ label('clinic.pools.noPools') }}</p>
+  <p role="status" aria-live="polite" :class="readOnly && state.status === 'ready' && !state.message ? 'sr-only' : 'cadm-status'" :style="surfaceStyle">
+    <span v-if="!readOnly">{{ label('clinic.pools.revision') }}: {{ state.revision === null ? '–' : state.revision }}</span>
+    <span v-if="readOnly && state.status === 'loading'">{{ label('clinic.pools.loading') }}</span>
+    <span v-else-if="state.status === 'stale'">{{ label('clinic.pools.stale') }}</span>
+    <span v-else>{{ state.message }}</span>
+  </p>
+  <section v-for="type in (!readOnly || state.status === 'ready' ? ['author', 'staff'] : [])" :key="type" class="cadm-section" :aria-labelledby="'pools-' + type">
+      <h3 :id="'pools-' + type" class="cadm-subtitle">{{ label(readOnly ? (type === 'author' ? 'clinic.pools.authorTeams' : 'clinic.pools.staffTeams') : (type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff')) }}
+      <span class="pill-status pill-status--pending">{{ state.pools[type].length }}</span></h3>
+      <p v-if="state.status === 'ready' && !state.pools[type].length" class="cadm-empty">{{ label(readOnly ? 'clinic.pools.noTeams' : 'clinic.pools.noPools') }}</p>
     <div class="cadm-cards">
       <article v-for="pool in state.pools[type]" :key="pool.id" class="cadm-section">
         <h4 class="cadm-card__title">{{ pool.name }}</h4>
-        <ul class="cadm-chips" :aria-label="label('clinic.pools.members')">
-          <li v-if="!pool.memberUserIds.length" class="cadm-muted">{{ label('clinic.pools.empty') }}</li>
+        <ul v-if="readOnly && pool.usage" class="cadm-chips">
+          <li class="cadm-chip">{{ label('clinic.pools.members') }}: {{ pool.usage.members }}</li>
+          <li class="cadm-chip">{{ label('clinic.pools.openDictations') }}: {{ pool.usage.open_dictations }}</li>
+          <li class="cadm-chip">{{ label('clinic.pools.linkedAuthorPools') }}: {{ pool.usage.links }}</li>
+        </ul>
+        <p v-else-if="readOnly && pool.usage === null" class="cadm-hint">{{ label('clinic.pools.usageUnavailable') }}</p>
+        <ul v-if="!readOnly" class="cadm-chips" :aria-label="label('clinic.pools.members')">
+          <li v-if="!pool.memberUserIds.length" class="cadm-chip cadm-chip--empty">{{ label('clinic.pools.empty') }}</li>
           <li v-for="uid in pool.memberUserIds" :key="uid" class="cadm-chip">
             <span>{{ memberLabel(uid) }}</span>
             <button type="button" class="btn btn--quiet btn--sm" :title="label('clinic.pools.remove')" :aria-label="label('clinic.pools.remove') + ': ' + memberLabel(uid)" @click="store.requestRemoval(type, pool.id, uid)"><i class="fas fa-times" aria-hidden="true"></i></button>
           </li>
         </ul>
-        <form class="cadm-inline" @submit.prevent="addFromDraft(type, pool.id)">
+        <form v-if="!readOnly" class="cadm-inline" @submit.prevent="addFromDraft(type, pool.id)">
           <div class="cadm-field">
             <label :for="'pools-add-' + pool.id">{{ label('clinic.pools.addLabel') }}</label>
             <input :id="'pools-add-' + pool.id" class="field" type="number" min="1" step="1" inputmode="numeric" v-model="drafts[pool.id]">
@@ -216,7 +250,7 @@ export const POOLS_TEMPLATE = `
       </article>
     </div>
   </section>
-  <div v-if="state.pendingRemoval" role="alertdialog" aria-modal="false" aria-labelledby="pools-confirm" class="banner banner--warn cadm-dialog">
+  <div v-if="!readOnly && state.pendingRemoval" role="alertdialog" aria-modal="false" aria-labelledby="pools-confirm" class="banner banner--warn cadm-dialog">
     <p id="pools-confirm">{{ label('clinic.pools.confirmRemove') }}</p>
     <button type="button" class="btn btn--danger btn--sm" @click="store.confirmRemoval()">{{ label('clinic.pools.confirm') }}</button>
     <button type="button" class="btn btn--ghost btn--sm" @click="store.cancelRemoval()">{{ label('clinic.pools.cancel') }}</button>
@@ -224,12 +258,12 @@ export const POOLS_TEMPLATE = `
 </section>`;
 
 /** Vue component definition; pass the Vue global (window.Vue) and an api client. */
-export function createPoolsComponent(Vue, client, accountName = () => null) {
+export function createPoolsComponent(Vue, client, { readOnly = false, accountName = () => null } = {}) {
     return {
         template: POOLS_TEMPLATE,
         setup() {
             const state = Vue.reactive({ status: 'idle', revision: null, pools: { author: [], staff: [] }, pendingRemoval: null, failedWrite: null, message: '' });
-            const store = createPoolsStore(client, (next) => Object.assign(state, next));
+            const store = createPoolsStore(client, (next) => Object.assign(state, next), { readOnly });
             const surfaceStyle = Vue.computed(() => {
                 if (state.status === 'ready') return {};
                 const s = statusSurface(state);
@@ -243,7 +277,7 @@ export function createPoolsComponent(Vue, client, accountName = () => null) {
             }
             Vue.onMounted(() => store.load());
             const memberLabel = (id) => accountName(id) || label('clinic.pools.userId') + ' ' + id;
-            return { state, store, label, surfaceStyle, drafts, addFromDraft, memberLabel, onKey: (e) => handleKey(store, e) };
+            return { state, store, label, surfaceStyle, drafts, addFromDraft, memberLabel, readOnly, onKey: (e) => handleKey(store, e) };
         },
     };
 }

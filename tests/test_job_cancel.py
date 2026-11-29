@@ -16,7 +16,7 @@ import os
 import sys
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,6 +26,7 @@ from sqlalchemy import event, text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.job_lease import LEASE_SECONDS
 from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
@@ -475,7 +476,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'is_video_file', return_value=False), \
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \
@@ -613,7 +613,14 @@ def test_a_chunk_request_canceled_at_its_poll_deletes_its_remote_job(monkeypatch
     assert fake.deleted == ['job0001']
 
 
-def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
+@pytest.fixture
+def local_text_model(monkeypatch):
+    url = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", url)
+    monkeypatch.setattr(proc, "client", MagicMock(base_url=url))
+
+
+def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices, local_text_model):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -623,8 +630,7 @@ def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
         _mark(job_id)                                # while the prompt is built
         return real_prompt(*args, **kwargs)
 
-    with patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'build_summary_prompt', side_effect=prompt_then_cancel), \
+    with patch.object(proc, 'build_summary_prompt', side_effect=prompt_then_cancel), \
          patch.object(proc, 'call_llm_completion') as llm:
         job_queue._process_job(claimed)
     assert not llm.called
@@ -634,7 +640,7 @@ def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
     _assert_no_notice(notices)
 
 
-def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
+def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices, local_text_model):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -646,8 +652,7 @@ def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
         reply.choices[0].finish_reason = 'stop'
         return reply
 
-    with patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'call_llm_completion', side_effect=llm) as call:
+    with patch.object(proc, 'call_llm_completion', side_effect=llm) as call:
         job_queue._process_job(claimed)
     assert call.called
     recording = _fresh(Recording, recording.id)
@@ -740,14 +745,17 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     assert WebhookDelivery.query.count() == deliveries_before
 
 
-def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
+def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices, monkeypatch):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     _claim(job_id, ['reprocess_transcription'])
     _mark(job_id)
+    _fresh(ProcessingJob, job_id).heartbeat_at = datetime.utcnow() - timedelta(seconds=LEASE_SECONDS + 1)
+    db.session.commit()
     bystander = _job(_recording(db.session.get(User, recording.user_id), status='PROCESSING'),
                      status='processing')
 
+    monkeypatch.setattr(job_queue, "_is_owner", True)
     job_queue.recover_orphaned_jobs()
     assert _exists(job_id) is None
     recording = _fresh(Recording, recording.id)

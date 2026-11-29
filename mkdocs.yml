@@ -154,8 +154,6 @@ nav:
       - Recording Audio: user-guide/recording.md
       - Understanding Transcripts: user-guide/transcripts.md
       - Transcript Templates: user-guide/transcript-templates.md
-      - Ambrose: user-guide/ambrose.md
-      - Ask Ambrose: user-guide/inquire-mode.md
       - Sharing Recordings: user-guide/sharing.md
       - Folders: user-guide/folders.md
       - Groups: user-guide/groups.md
@@ -174,8 +172,6 @@ nav:
       - System Settings: admin-guide/system-settings.md
       - Default Prompts: admin-guide/prompts.md
       - Model Configuration: admin-guide/model-configuration.md
-      - Ambrose Settings: admin-guide/ambrose.md
-      - Vector Store: admin-guide/vector-store.md
       - Recording Sessions: admin-guide/recording-sessions.md
       - Webhooks: admin-guide/webhooks.md
       - Mail and notifications: admin-guide/email-setup.md
@@ -211,8 +207,6 @@ nav:
       - Audio aufnehmen: de/user-guide/recording.md
       - Transkripte verstehen: de/user-guide/transcripts.md
       - Transkriptvorlagen: de/user-guide/transcript-templates.md
-      - Ambrose: de/user-guide/ambrose.md
-      - Ambrose fragen: de/user-guide/inquire-mode.md
       - Aufnahmen teilen: de/user-guide/sharing.md
       - Ordner: de/user-guide/folders.md
       - Gruppen: de/user-guide/groups.md
@@ -231,8 +225,6 @@ nav:
       - Systemeinstellungen: de/admin-guide/system-settings.md
       - Standardprompts: de/admin-guide/prompts.md
       - Modellwahl: de/admin-guide/model-configuration.md
-      - Ambrose-Einstellungen: de/admin-guide/ambrose.md
-      - Vektorspeicher: de/admin-guide/vector-store.md
       - Aufnahmesitzungen: de/admin-guide/recording-sessions.md
       - Webhooks: de/admin-guide/webhooks.md
       - E-Mail und Benachrichtigungen: de/admin-guide/email-setup.md

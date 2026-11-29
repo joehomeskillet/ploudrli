@@ -1,9 +1,4 @@
-"""Every API v1 route declares its authentication contract.
-
-Scoped tokens are refused on any route without require_scope, so a new route
-that forgets one is unusable for scoped tokens; this test fails first, with
-the endpoint named. The table is the scope design: change it deliberately.
-"""
+"""The supported API v1 surface requires a signed-in browser session."""
 
 import os
 import sys
@@ -13,47 +8,31 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.app import app
 
 EXPECTED = {
-    "read": {"get_openapi_spec", "get_docs", "get_stats", "get_current_user", "list_recordings", "search_recordings_v1", "get_recording",
-             "get_transcript", "get_summary", "get_notes", "get_recording_status", "get_recording_speakers",
-             "download_audio"},
-    "write": {"update_recording", "replace_notes", "replace_summary", "assign_speakers", "batch_update_recordings"},
-    "process": {"inquire_v1", "api_regenerate_title", "start_transcription", "start_summarization",
-                "chat_with_recording", "batch_transcribe_recordings"},
-    "delete": {"delete_recording", "delete_recording_audio", "batch_delete_recordings"},
-    "": {"get_current_token", "revoke_current_token", "get_capabilities", "exchange_sso_token"},      # any valid token
-    "public": {"get_sso_status"},   # no authentication; a token sent there is ignored
-    "session": {"list_recording_changes"},
+    "get_openapi_spec", "get_docs", "get_stats", "get_current_user", "list_recordings",
+    "search_recordings_v1", "get_recording", "get_transcript", "get_summary", "get_notes",
+    "get_recording_status", "get_recording_speakers", "download_audio", "update_recording",
+    "replace_notes", "replace_summary", "assign_speakers", "batch_update_recordings",
+    "api_regenerate_title", "start_transcription", "start_summarization",
+    "batch_transcribe_recordings", "delete_recording", "delete_recording_audio",
+    "batch_delete_recordings", "get_capabilities", "list_recording_changes",
 }
 
 
-def _actual():
-    found = {}
-    for rule in app.url_map.iter_rules():
-        bp = rule.endpoint.split(".", 1)[0]
-        if bp != "api_v1":
-            continue
-        view = app.view_functions[rule.endpoint]
-        name = rule.endpoint.split(".", 1)[1]
-        scopes = getattr(view, "_required_scopes", None)
-        if getattr(view, "_public_route", False):
-            found[name] = "public"
-            continue
-        if getattr(view, "_session_only_route", False) and scopes is None:
-            found[name] = "session"
-            continue
-        found[name] = None if scopes is None else ",".join(sorted(scopes))
-    return found
+def _v1_rules():
+    return [rule for rule in app.url_map.iter_rules() if rule.endpoint.startswith("api_v1.")]
 
 
-def test_every_v1_route_declares_a_scope():
-    missing = sorted(name for name, scopes in _actual().items() if scopes is None)
-    assert not missing, f"routes without an authentication declaration: {missing}"
+def test_every_v1_route_requires_a_session(monkeypatch):
+    # Isolate session authentication from the independently tested CSRF guard.
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", False)
+    client = app.test_client()
+    urls = app.url_map.bind("localhost")
+    for rule in _v1_rules():
+        for method in rule.methods - {"HEAD", "OPTIONS"}:
+            url = urls.build(rule.endpoint, dict.fromkeys(rule.arguments, 1), method=method)
+            response = client.open(url, method=method, headers={"Accept": "application/json"})
+            assert response.status_code == 401, (rule.endpoint, method, response.status_code)
 
 
-def test_scopes_match_the_design_table():
-    expected = {name: scope for scope, names in EXPECTED.items() for name in names}
-    actual = _actual()
-    assert set(actual) == set(expected), (
-        f"not in table: {sorted(set(actual) - set(expected))}; gone: {sorted(set(expected) - set(actual))}")
-    wrong = {n: (actual[n], expected[n]) for n in actual if actual[n] != expected[n]}
-    assert not wrong, f"scope differs (actual, expected): {wrong}"
+def test_v1_routes_match_the_supported_surface():
+    assert {rule.endpoint.split(".", 1)[1] for rule in _v1_rules()} == EXPECTED

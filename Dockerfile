@@ -183,7 +183,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 EXPOSE 8899
 
 ENTRYPOINT ["docker-entrypoint.sh"]
-# Threaded workers: streaming responses (chat/Inquire SSE, audio/video range
+# Threaded workers: streaming responses (audio/video range
 # requests) hold a request slot for their duration; with sync workers 3 such
 # streams made the whole app unresponsive (#374). gthread gives 3x8 = 24
 # concurrent requests; the app is thread-tolerant (background job threads,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export scoped statistics using CLINIC_MODE and SQLALCHEMY_DATABASE_URI."""
+"""Export scoped statistics using SQLALCHEMY_DATABASE_URI."""
 
 import logging
 import sys

@@ -29,7 +29,7 @@ Restart the application after deployment-environment changes. The model selectio
 
 The `openai_whisper` connector and GPU target reject an empty or non-local base URL in clinic mode. The ASR rule accepts loopback, private and link-local addresses, single-label service names and names ending in `.local`, `.internal`, `.lan` or `.localhost`. The `asr_endpoint` connector does **not** enforce this locality check: operations must keep `ASR_BASE_URL` local. See [local ASR setup](whisperx-setup.md) for fallback, timeouts and service checks.
 
-The text-model rule is stricter. `TEXT_MODEL_BASE_URL` must be local, and every set `CHAT_MODEL_BASE_URL`, `TRANSLATION_MODEL_BASE_URL` and `EMBEDDING_BASE_URL` must also be local. One non-local optional endpoint locks chat, Inquire and generative summaries together.
+`TEXT_MODEL_BASE_URL` and any configured `TRANSLATION_MODEL_BASE_URL` must be local.
 
 For text models, local means loopback (`127.0.0.0/8`, `::1`), private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) or a hostname in `CLINIC_LOCAL_MODEL_HOSTS`. A custom list replaces the defaults. A single-label hostname not on that list does not qualify. URLs containing user information, backslashes or whitespace are rejected. Use an explicit `http` or `https` URL.
 
@@ -43,7 +43,6 @@ TRANSCRIPTION_MODEL=<local-asr-model>
 CLINIC_LOCAL_MODEL_HOSTS=speaches,host.docker.internal,localhost,llm
 TEXT_MODEL_BASE_URL=http://llm:<port>/v1
 TEXT_MODEL_NAME=<local-text-model>
-ENABLE_INQUIRE_MODE=false
 ```
 
 Do not set `TEXT_MODEL_API_KEY` alone. Without an explicit base URL, the legacy client uses a hosted default. No text client is created if both the key and explicit base URL are absent. Some upstream example files still name hosted text services; they are not clinic-ready configurations.

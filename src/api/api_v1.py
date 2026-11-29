@@ -187,7 +187,7 @@ OPENAPI_SPEC = {
             "get": {
                 "tags": ["Recordings"],
                 "summary": "Search titles, participants, notes, summaries and transcripts",
-                "description": "Keyword search over every recording you own, or semantic search through the Inquire index (mode=semantic). Transcript hits carry segment_index, start_time, end_time and speaker.",
+                "description": "Keyword search over every recording you own. Transcript hits carry segment_index, start_time, end_time and speaker.",
                 "parameters": [
                     {"name": "q", "in": "query", "required": True, "schema": {"type": "string"}},
                     {"name": "mode", "in": "query", "required": False, "schema": {"type": "string"}},
@@ -331,9 +331,6 @@ OPENAPI_SPEC = {
         "/recordings/{id}/summarize": {
             "post": {"tags": ["Processing"], "summary": "Queue summarization", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"custom_prompt": {"type": "string"}, "prompt_mode": {"type": "string", "enum": ["replace", "append"], "description": "replace (default): custom_prompt replaces the resolved prompt. append: it is added after the resolved prompt."}, "additional_instructions": {"type": "string", "description": "Added for this run after the prompt that runs."}, "prompt_variables": {"type": "object", "description": "Values for the {{variable}} placeholders; replaces the stored values."}}}}}}, "responses": {"200": {"description": "Job queued"}}}
         },
-        "/recordings/{id}/chat": {
-            "post": {"tags": ["Chat"], "summary": "Chat about recording", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["message"], "properties": {"message": {"type": "string"}, "conversation_history": {"type": "array"}}}}}}, "responses": {"200": {"description": "Chat response"}}}
-        },
         "/recordings/{id}/audio": {
             "get": {"tags": ["Audio"], "summary": "Download audio", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}, {"name": "download", "in": "query", "schema": {"type": "boolean"}}], "responses": {"200": {"description": "Audio file"}}}
         },
@@ -361,7 +358,6 @@ OPENAPI_SPEC = {
         {"name": "Stats", "description": "System statistics for dashboards"},
         {"name": "Recordings", "description": "Recording CRUD operations"},
         {"name": "Processing", "description": "Transcription and summarization"},
-        {"name": "Chat", "description": "Chat with recordings"},
         {"name": "Audio", "description": "Audio file operations"},
         {"name": "Speakers", "description": "Recording speaker operations"},
         {"name": "Batch", "description": "Batch operations"},
@@ -643,9 +639,7 @@ CAPABILITY_FEATURES = {
     'storage_quota': True,
     'changes_feed': True,
     'etags': True,
-    'chat_sources': True,
 }
-# search: {'keyword': True, 'semantic': <Inquire on>} is filled in get_capabilities.
 
 
 def _can_create_groups(user):
@@ -662,18 +656,12 @@ def get_capabilities():
     features = dict(CAPABILITY_FEATURES)
     from src.models import SystemSetting
     features['can_create_groups'] = _can_create_groups(current_user)
-    from src.services.search_v1 import semantic_available
-    features['search'] = {'keyword': True, 'semantic': semantic_available()}
-    features['inquire'] = {
-        'enabled': os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true',
-        'agent': os.environ.get('ENABLE_INQUIRE_AGENT', 'false').lower() == 'true',
-    }
+    features['search'] = {'keyword': True, 'semantic': False}
     return jsonify({
         'speakr_version': get_version(),
         'api_version': '1.1',
         'features': features,
-        # True only when the administrator states that the text, chat and
-        # embedding endpoints all run on machines they control.
+        # True only when the administrator states that the text model endpoints run on machines they control.
         'models_local': os.environ.get('MODELS_ARE_LOCAL', 'false').lower() == 'true',
     })
 
@@ -1094,23 +1082,16 @@ def search_recordings_v1():
     if speaker and is_generic_speaker_label(speaker):
         speaker = None
 
-    use_semantic = mode == 'semantic' or (mode == 'auto' and search_v1.semantic_available())
-    if mode == 'semantic' and not search_v1.semantic_available():
+    if mode == 'semantic':
         return jsonify({'error': translate('server.apiError.semantic_search_unavailable'),
                         'code': 'semantic_unavailable'}), 409
     try:
-        if use_semantic:
-            # The dates are checked the same way in both modes.
-            search_v1.candidate_query(current_user, ['x'], ('title',), **filters)
-            results = search_v1.semantic_search(current_user, q, limit=limit, speaker=speaker, **filters)
-            has_more = False
-        else:
-            results, has_more = search_v1.keyword_search(current_user, q, fields=fields, speaker=speaker,
-                                                         limit=limit, page=page, **filters)
+        results, has_more = search_v1.keyword_search(current_user, q, fields=fields, speaker=speaker,
+                                                     limit=limit, page=page, **filters)
     except search_v1.SearchError as e:
         return jsonify({'error': str(e), 'code': e.code}), e.status
-    return jsonify({'query': q, 'mode_used': 'semantic' if use_semantic else 'keyword',
-                    'results': results, 'page': page if not use_semantic else 1, 'has_more': has_more})
+    return jsonify({'query': q, 'mode_used': 'keyword',
+                    'results': results, 'page': page, 'has_more': has_more})
 
 
 @api_v1_bp.route('/recordings/changes', methods=['GET'])
@@ -1927,145 +1908,6 @@ def start_summarization(recording_id):
         'message': translate('server.apiMessage.summarizationQueued')
     })
 
-
-# =============================================================================
-# Chat with Recording
-# =============================================================================
-
-@api_v1_bp.route('/recordings/<int:recording_id>/chat', methods=['POST'])
-@login_required
-def chat_with_recording(recording_id):
-    """Chat about a recording's content. with_sources: true returns numbered
-    sources with segment, time, speaker and a checked quote (mailr spec G9)."""
-    from src.services.llm import chat_client, call_chat_completion
-    from src.services.citations import parse_sources
-    from src.services.recording_chat import build_chat_messages
-
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return jsonify(api_error('recording_not_found')), 404
-
-    if not recording.transcription:
-        return jsonify(api_error('no_transcription')), 400
-
-    data = request.get_json()
-    if not data or not data.get('message'):
-        return jsonify(api_error('message_required')), 400
-
-    with_sources = data.get('with_sources', False)
-    if not isinstance(with_sources, bool):
-        return jsonify({'error': translate('server.apiError.invalid_with_sources'), 'code': 'invalid_parameter'}), 400
-
-    # Check if chat client is available
-    if chat_client is None:
-        return jsonify(api_error('chat_unavailable')), 503
-
-    messages, segments = build_chat_messages(recording, current_user, data['message'],
-                                             data.get('conversation_history', []), with_sources=with_sources)
-    try:
-        from src.services.llm_settings import get_temperature
-        completion = call_chat_completion(messages, temperature=get_temperature('chat'), user_id=current_user.id)
-        reply = completion.choices[0].message.content
-    except Exception as e:
-        log_failure(current_app.logger, 'error', f"Chat error for recording {recording.id}", e)
-        return jsonify(api_error('chat_failed')), 500
-
-    sources = []
-    if with_sources and segments:
-        reply, sources = parse_sources(reply, segments)
-    return jsonify({'response': reply, 'sources': sources})
-
-
-@api_v1_bp.route('/inquire', methods=['POST'])
-@login_required
-def inquire_v1():
-    """Ask a question across recordings (mailr spec G9).
-
-    Body: question, filters {recording_ids, tag_ids, folder_ids, speakers,
-    date_from, date_to}, mode (rag|agent|auto), stream, history.
-    """
-    import re as _re
-    from flask import Response, stream_with_context
-    from src.api.inquire import inquire_stream
-    from src.services.inquire_agent import agent_enabled
-    if os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() != 'true':
-        return jsonify({'error': translate('server.apiError.inquire_off'), 'code': 'feature_disabled'}), 403
-    body = request.get_json(silent=True) or {}
-    question = (body.get('question') or '').strip()
-    if not question:
-        return jsonify({'error': translate('server.apiError.question_required'), 'code': 'invalid_parameter'}), 400
-    mode = body.get('mode', 'auto')
-    if mode not in ('rag', 'agent', 'auto'):
-        return jsonify({'error': translate('server.apiError.invalid_inquire_mode'), 'code': 'invalid_parameter'}), 400
-    if mode == 'agent' and not agent_enabled():
-        return jsonify({'error': translate('server.apiError.inquire_agent_off'), 'code': 'feature_disabled'}), 403
-    filters = body.get('filters') or {}
-    if not isinstance(filters, dict):
-        return jsonify({'error': translate('server.apiError.invalid_filters'), 'code': 'invalid_parameter'}), 400
-
-    allowed = [rid for (rid,) in db.session.query(Recording.id).filter(Recording.user_id == current_user.id)]
-    if filters.get('recording_ids'):
-        wanted = {int(r) for r in filters['recording_ids'] if str(r).isdigit()}
-        allowed = [rid for rid in allowed if rid in wanted]
-    if not allowed:
-        return jsonify({'answer': 'There are no recordings to search with these filters.', 'citations': [],
-                        'mode_used': 'rag', 'steps': 0, 'usage': None})
-    data = {
-        'message': question,
-        'message_history': body.get('history') or [],
-        'filter_recording_ids': allowed,
-        'filter_tags': filters.get('tag_ids') or [],
-        'filter_folders': filters.get('folder_ids') or [],
-        'filter_speakers': real_speaker_names(filters.get('speakers')),
-        'filter_date_from': filters.get('date_from'),
-        'filter_date_to': filters.get('date_to'),
-    }
-    mode_used = 'agent' if (mode != 'rag' and agent_enabled()) else 'rag'
-    stream = inquire_stream(current_user, data, mode=mode)
-    if body.get('stream'):
-        return Response(stream_with_context(stream), mimetype='text/event-stream')
-
-    answer, steps, error = [], 0, None
-    for chunk in stream:
-        for line in str(chunk).splitlines():
-            if not line.startswith('data: '):
-                continue
-            try:
-                event = json.loads(line[6:])
-            except ValueError:
-                continue
-            if isinstance(event.get('delta'), str):
-                answer.append(event['delta'])
-            if 'error' in event:
-                error = event['error']
-            summary = event.get('agent_summary')
-            if isinstance(summary, dict) and isinstance(summary.get('steps'), int):
-                steps = summary['steps']
-    text = ''.join(answer)
-    if error and not text:
-        return jsonify({'error': error, 'code': 'inquire_failed'}), 502
-
-    # [Title @ 12:34](/recordings/412?t=754) -> [1], for recordings the caller can read.
-    readable = set(allowed)
-    citations, numbers = [], {}
-    link = _re.compile(r'\[([^\]]+)\]\(/recordings/(\d+)(?:\?t=(\d+(?:\.\d+)?))?\)')
-
-    def _cite(match):
-        rid = int(match.group(2))
-        if rid not in readable:
-            return match.group(1)
-        t = float(match.group(3)) if match.group(3) else None
-        key = (rid, t)
-        if key not in numbers:
-            rec = db.session.get(Recording, rid)
-            numbers[key] = len(citations) + 1
-            citations.append({'n': numbers[key], 'recording_id': rid, 'title': rec.title if rec else None,
-                              'start_time': t, 'quote': None,
-                              'url': f'/recordings/{rid}' + (f'?t={match.group(3)}' if match.group(3) else '')})
-        return f'[{numbers[key]}]'
-
-    text = link.sub(_cite, text)
-    return jsonify({'answer': text, 'citations': citations, 'mode_used': mode_used, 'steps': steps, 'usage': None})
 
 
 # =============================================================================

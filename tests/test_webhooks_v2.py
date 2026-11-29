@@ -69,8 +69,7 @@ def _session(uid):
 @pytest.mark.parametrize("action", ["save_title", "tag_add", "put_notes", "speaker_rename", "v1_patch"])
 def test_edits_succeed_without_recording_updated_delivery(world, action):
     c = _session(world["me"])
-    with patch("src.api.recordings.reindex_recording_chunks_async"), \
-            patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
+    with patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
         if action == "save_title":
             resp = c.post("/save", json={"id": world["rec"], "title": "Saved"})
         elif action == "tag_add":

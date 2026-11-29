@@ -10,7 +10,7 @@ Im Browser können Sie ein Diktat aufnehmen, die lokale Abschrift mit dem Audio 
 - **Schreiben oder prüfen:** [Abschrift öffnen und korrigieren](transcripts.md), [Vorlagen prüfen](transcript-templates.md) oder [mit der Tastatur arbeiten](keyboard-shortcuts.md).
 - **Zusammenarbeiten:** [Diktat übergeben](sharing.md), [Pools verstehen](groups.md) und [Einträge in Listen finden](folders.md).
 - **Arbeitsplatz einrichten:** [Einstellungen](settings.md), [Browserinstallation und Offlinegrenzen](pwa.md), [Mobilgeräte und Geräteimport](companion-apps.md).
-- **Funktion der Originalversion gesucht?** Zu [Ambrose](ambrose.md), [aufnahmeübergreifenden Fragen](inquire-mode.md), [API-Tokens](api-tokens.md) und der [API-Referenz](api-reference.md).
+- **Funktion der Originalversion gesucht?** Zu [API-Tokens](api-tokens.md) und der [API-Referenz](api-reference.md).
 
 Ein sichtbarer Listeneintrag, Abspielrecht, Bearbeitungssperre, Freigaberecht und Originalaudio-Export sind getrennt. Arbeiten Sie mit Ihrem zugewiesenen Konto und den dort angezeigten Diktaten.
 

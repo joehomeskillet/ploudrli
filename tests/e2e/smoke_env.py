@@ -10,7 +10,6 @@ Used two ways:
 Changes to the example, and why:
 - DISABLE_VOICE_EMBEDDING_CHECK=true: no ASR service runs in this test, and
   the check would only log a warning about it.
-- ENABLE_INQUIRE_MODE=true: so the Inquire page is loaded as well.
 - SECRET_KEY: a fixed test value.
 """
 
@@ -22,7 +21,6 @@ EXAMPLE = os.path.join(ROOT, "config", "env.whisperx.example")
 
 OVERRIDES = {
     "DISABLE_VOICE_EMBEDDING_CHECK": "true",
-    "ENABLE_INQUIRE_MODE": "true",
     "SECRET_KEY": "browser-smoke-test",
 }
 

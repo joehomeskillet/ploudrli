@@ -170,10 +170,21 @@ def test_start_refusals_are_separate_codes():
     assert ProcessingJob.query.filter_by(job_type=JOB_TYPE).count() == 0
 
 
-def test_clinic_mode_off_hides_the_routes(monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_schedule_is_admin_only_and_read_only(monkeypatch, legacy_mode):
     admin = _scene()
-    monkeypatch.delenv("CLINIC_MODE")
-    assert login(admin.id).get(P + "/schedule").status_code == 404
+    author = _user(admin=False)
+    db.session.commit()
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
+
+    url = P + "/schedule"
+    assert login(author.id).get(url).status_code == 403
+    response = login(admin.id).get(url)
+    assert (response.status_code, response.json) == (200, {"runs": []})
+    assert ProcessingJob.query.filter_by(job_type=JOB_TYPE).count() == 0
 
 
 def test_module_makes_no_network_import():

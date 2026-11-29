@@ -2,7 +2,7 @@
 
 Before the rule of src/utils/speaker_labels.py was applied everywhere, a
 label such as SPEAKER_00 could become a saved speaker, a participant, the
-speaker name of an Inquire chunk or a stored Ask filter. This module removes
+speaker name of a historical transcript chunk. This module removes
 what those releases left behind:
 
 - ``speaker`` rows whose name is a label, with their voice samples
@@ -11,8 +11,7 @@ what those releases left behind:
   (the visible speaker label of the segment is not touched);
 - labels in ``recording.participants``;
 - labels in ``transcript_chunk.speaker_name`` (set to NULL; the chunk text
-  keeps the label inline);
-- labels in ``inquire_session.filter_speakers``.
+  keeps the label inline).
 
 A row is kept when a person entered contact details for it (email or
 aliases): that is data somebody typed, and deleting it is their decision.
@@ -41,7 +40,7 @@ COUNT_KEYS = (
     'speakers_removed', 'speakers_with_voice_profile', 'voice_samples_removed', 'snippets_removed',
     'recordings_unlinked', 'segments_unlinked',
     'recordings_participants_cleaned', 'participant_labels_removed',
-    'chunks_cleared', 'chunk_recordings', 'inquire_sessions_cleaned',
+    'chunks_cleared', 'chunk_recordings',
 )
 
 
@@ -92,7 +91,7 @@ def plan(engine):
     tables = _tables(engine)
     counts = dict.fromkeys(COUNT_KEYS, 0)
     out = {'counts': counts, 'kept_speaker_ids': [], 'speakers': [], 'transcripts': [],
-           'participants': [], 'chunk_names': [], 'sessions': [], 'users_affected': 0}
+           'participants': [], 'chunk_names': [], 'users_affected': 0}
 
     with engine.connect() as conn:
         removable = {}
@@ -174,19 +173,6 @@ def plan(engine):
                     'SELECT DISTINCT recording_id FROM transcript_chunk WHERE speaker_name = :n'), {'n': name}))
             counts['chunk_recordings'] = len(recordings)
 
-        if 'inquire_session' in tables and _has_columns(engine, 'inquire_session', 'filter_speakers'):
-            for sid, stored in conn.execute(text(
-                    'SELECT id, filter_speakers FROM inquire_session WHERE filter_speakers IS NOT NULL')).fetchall():
-                try:
-                    names = json.loads(stored)
-                except (TypeError, ValueError):
-                    continue
-                if not isinstance(names, list):
-                    continue
-                kept = [n for n in names if not is_generic_speaker_label(n)]
-                if len(kept) != len(names):
-                    out['sessions'].append({'id': sid, 'old': stored, 'new': json.dumps(kept)})
-                    counts['inquire_sessions_cleaned'] += 1
     return out
 
 
@@ -250,11 +236,6 @@ def apply(engine, planned):
             done['chunks_cleared'] += conn.execute(
                 text('UPDATE transcript_chunk SET speaker_name = NULL WHERE speaker_name = :n'), {'n': name}).rowcount
 
-    for item in planned['sessions']:
-        with engine.begin() as conn:
-            done['inquire_sessions_cleaned'] += conn.execute(
-                text('UPDATE inquire_session SET filter_speakers = :new WHERE id = :id AND filter_speakers = :old'),
-                {'new': item['new'], 'id': item['id'], 'old': item['old']}).rowcount
     return done
 
 
@@ -273,9 +254,8 @@ def summary_lines(counts, kept_speaker_ids=(), users_affected=None, dry_run=Fals
         f"{counts['segments_unlinked']} in {counts['recordings_unlinked']} recording(s)",
         f"Recordings whose participants lose a label: {counts['recordings_participants_cleaned']} "
         f"({counts['participant_labels_removed']} label(s))",
-        f"Inquire chunks whose speaker name is cleared: {counts['chunks_cleared']}"
+        f"Historical transcript chunks whose speaker name is cleared: {counts['chunks_cleared']}"
         + (f" (in {counts['chunk_recordings']} recording(s))" if dry_run else ''),
-        f"Stored Ask sessions whose speaker filter loses a label: {counts['inquire_sessions_cleaned']}",
     ]
     if kept_speaker_ids:
         lines.append(
@@ -292,10 +272,10 @@ def remove_generic_speakers(engine, logger=None):
         logger.info(
             "Diarization labels removed from the speaker stores: %s saved speaker(s), %s voice sample(s), "
             "%s snippet(s); %s segment link(s) in %s recording(s); participants of %s recording(s); "
-            "%s Inquire chunk(s); %s stored Ask filter(s)",
+            "%s historical transcript chunk(s)",
             done['speakers_removed'], done['voice_samples_removed'], done['snippets_removed'],
             done['segments_unlinked'], done['recordings_unlinked'], done['recordings_participants_cleaned'],
-            done['chunks_cleared'], done['inquire_sessions_cleaned'])
+            done['chunks_cleared'])
         if planned['kept_speaker_ids']:
             logger.warning(
                 "%s saved speaker(s) are named like a diarization label and were kept because they have an "

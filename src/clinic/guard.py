@@ -48,6 +48,13 @@ def _page_refusal(refused):
     return refused
 
 
+def refuse_admin_page():
+    """Brand a page refusal even when the app-wide clinic error hook is absent."""
+    from src.clinic.error_pages import _finish_error
+
+    return _finish_error(_page_refusal(_refuse(403, 'forbidden')))
+
+
 def _protected_not_found():
     response = _refuse(404, 'not_found')
     response.headers['Cache-Control'] = 'no-store'
@@ -272,10 +279,7 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
-        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
-            return _page_refusal(refused)
-        return refused
+        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
 
     if not current_user.is_authenticated:
         return _unauthenticated()

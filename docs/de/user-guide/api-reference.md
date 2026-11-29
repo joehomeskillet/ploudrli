@@ -157,18 +157,6 @@ POST /api/v1/recordings/{id}/summarize
 **Scope:** `process`
 
 ```http
-POST /api/v1/recordings/{id}/chat
-```
-
-**Scope:** `process`
-
-```http
-POST /api/v1/inquire
-```
-
-**Scope:** `process`
-
-```http
 GET /api/v1/recordings/{id}/audio
 ```
 

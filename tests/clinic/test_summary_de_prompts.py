@@ -64,10 +64,10 @@ def test_explicit_output_language_wins(monkeypatch, cache):
     assert "French" in t_system + t_user and "German" not in t_system + t_user
 
 
-def test_without_clinic_mode_no_language_directive(monkeypatch):
+def test_without_clinic_mode_summary_demands_german(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     system, user = prompts.build_summary_prompt(TRANSCRIPT, "", "x", None, False)
-    assert "German" not in system + user
+    assert "in German" in system + user
 
 
 def test_chat_default_language_in_clinic_mode(monkeypatch):
@@ -77,7 +77,7 @@ def test_chat_default_language_in_clinic_mode(monkeypatch):
     assert effective_output_language('') == 'German'
     assert effective_output_language('Spanish') == 'Spanish'
     monkeypatch.delenv('CLINIC_MODE')
-    assert effective_output_language(None) is None
+    assert effective_output_language(None) == 'German'
 
 
 def test_clinic_mode_selects_the_german_defaults(monkeypatch):

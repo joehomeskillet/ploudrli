@@ -239,8 +239,7 @@
         const form = event.target;
         if (!isSignOutForm(form)) return;
         if (confirmed.has(form)) {
-            // The second pass: the form is sent, and the other listeners
-            // (the chat threads' own clearing) run.
+            // The second pass submits the form and lets other listeners run.
             confirmed.delete(form);
             return;
         }

@@ -41,18 +41,22 @@ def _login(client, user):
         browser["_user_id"] = str(user.id)
 
 
-def _cli(session, actor, destination, *extra, **env):
+def _cli(session, actor, destination, *extra, clinic_mode="true", **env):
+    child_env = {"SPEAKR_SKIP_BACKGROUND_TASKS": "true",
+                 "SQLALCHEMY_DATABASE_URI": str(session.bind.url), **env}
+    if clinic_mode is not None:
+        child_env["CLINIC_MODE"] = clinic_mode
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--actor-id", str(actor.id), "--role", "statistics",
          "--output", str(destination), *extra],
         cwd=Path(session.bind.url.database).parent,
-        env={"CLINIC_MODE": "true", "SPEAKR_SKIP_BACKGROUND_TASKS": "true",
-             "SQLALCHEMY_DATABASE_URI": str(session.bind.url), **env},
+        env=child_env,
         stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
     )
 
 
-def test_granted_download_matches_headless_cli_byte_for_byte(world, client, tmp_path):
+@pytest.mark.parametrize("clinic_mode", [None, "false"], ids=["unset", "false"])
+def test_granted_download_matches_headless_cli_byte_for_byte(world, client, tmp_path, clinic_mode):
     session, actor, author, _ = world
     grant = grant_aggregate(actor.id, "author", author_ids=[author.id], session=session)
     _login(client, actor)
@@ -66,7 +70,8 @@ def test_granted_download_matches_headless_cli_byte_for_byte(world, client, tmp_
 
     out = tmp_path / "cli.csv"
     run = _cli(session, actor, out, "--start", "2026-03-01", "--end", "2026-04-01",
-               "--group-by", "author", "--expected-version", str(grant.version))
+               "--group-by", "author", "--expected-version", str(grant.version),
+               clinic_mode=clinic_mode)
     assert run.returncode == 0, run.stderr
     assert run.stdout == b""
     assert out.read_bytes() == result.data == (
@@ -98,7 +103,9 @@ def test_download_requires_active_session_and_current_grant(world, client, tmp_p
 
     monkeypatch.setenv("CLINIC_MODE", "false")
     assert client.get(PATH).status_code == 404
-    assert _cli(session, actor, out, CLINIC_MODE="false").returncode == 3
+    run = _cli(session, actor, out, clinic_mode="false")
+    assert run.returncode == 3
+    assert run.stderr.splitlines()[-1] == b"no_grant"
     assert not out.exists()
 
 

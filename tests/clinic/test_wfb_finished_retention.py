@@ -225,9 +225,9 @@ def test_owner_tag_period_also_starts_at_release(cases, monkeypatch):
     assert snapshot(rows[1][0])['retention_archived_at'] is not None
 
 
-def test_clinic_off_keeps_upload_age_behavior(cases, monkeypatch):
+def test_upload_age_never_overrides_missing_release(cases, monkeypatch):
     row, _, _ = cases(status=workflow.TO_CORRECT, released_at=None)
     monkeypatch.delenv('CLINIC_MODE')
     stats = retention.process_auto_deletion()
-    assert stats['archived'] == 1 and stats['errors'] == 0, stats
-    assert snapshot(row)['retention_archived_at'] is not None
+    assert stats['archived'] == 0 and stats['errors'] == 0, stats
+    assert snapshot(row)['retention_archived_at'] is None

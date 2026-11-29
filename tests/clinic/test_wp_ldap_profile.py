@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from src.app import app, db
-from src.clinic import config, identity, ldap_profile
+from src.clinic import identity, ldap_profile
 from src.models import User
 
 ISSUER = "https://idp.example.invalid/ldap"
@@ -125,21 +125,24 @@ def test_profile_rejections(extra, code):
     assert raised.value.code == code
 
 
-def test_local_startup_stays_independent(monkeypatch):
+@pytest.mark.parametrize("legacy_mode", [None, "0"], ids=["unset", "false"])
+def test_local_startup_stays_independent(monkeypatch, legacy_mode):
     def refuse_socket(*_args, **_kwargs):
         raise AssertionError("directory socket")
 
     monkeypatch.setattr(socket, "socket", refuse_socket)
     monkeypatch.setattr(socket, "create_connection", refuse_socket)
-    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     missing = ldap_profile.local_startup_ready(None)
     assert missing["ready"] is True
     assert missing["directory_contacted"] is False
-    assert missing["clinic_mode"] is config.clinic_mode_enabled()
+    assert missing["clinic_mode"] is True
     assert missing["profile_enabled"] is False
     assert missing["profile_error"] is None
 
-    monkeypatch.setenv("CLINIC_MODE", "1")
     broken = ldap_profile.local_startup_ready({"provider": "sam", "bind_password": "secret"})
     assert broken["ready"] is True
     assert broken["directory_contacted"] is False

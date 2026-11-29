@@ -3,6 +3,19 @@
 
 Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
 
+## SA-43 – Klinikressourcen und ASR-Administration
+Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherigen Modusschalter. Die Freigabe für echtes ASR-Training und die Prüfung auf Staging bleiben offen.
+
+## SA-27 – Klinikstandards für Sprache, Transkript und Audit
+Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
+
+## SA-20 – Konto und Anmeldung
+Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Die Staging-Abnahme steht aus.
+
+## SA-26 – Klinikverarbeitung und Aufbewahrung
+
+Die Queue startet mit Leases und übernimmt verwaiste Aufträge. ASR bewahrt bereits angenommene Korrekturen. Titel und Zusammenfassung laufen über die lokale Modellkonfiguration in der Summary-Queue. Die Aufbewahrungsfrist beginnt mit der aktuellen klinischen Freigabe. Staging-Abnahme und Persona-Panel folgen nach Integration.
+
 ## SA-09 – Webhook-Auslöser im Aufnahme-Lebenszyklus stilllegen
 Aufnahme, Bearbeitung, Löschung und Verarbeitung erzeugen keine Webhook-Aufträge mehr. Lokale Tests prüfen Cursor, Löschmarkierungen, Queue-Abschluss und In-App-Meldungen. Chromium bestätigt mit synthetischen Daten die Statusaktualisierung in der Aufnahmeliste und die Navigation aus In-App-Meldungen. Die Staging-Prüfung steht aus.
 
@@ -11,6 +24,16 @@ Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionier
 ## FX-rta93 – Typfilter in Aufnahmen
 
 Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
+## SA-56 – Assistent und semantischer Index
+
+Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Die Staging-Abnahme steht aus.
+
+## SA-46 – Unbenutzte Oberflächenbausteine
+
+Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Die Staging-Abnahme steht aus.
+
+## SA-45 – Organizer- und System-API
+Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Die Staging-Abnahme steht aus.
 
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.

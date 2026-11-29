@@ -143,10 +143,10 @@ def render_llm(template_key, transcript_key):
 
 # Recorded from the code before the shared renderer (see the module docstring).
 EXPECTED_USER = {
-    'none/basic': '[Alice]: Hello there.\n[Bob]: Hi back.',
-    'none/missing': '[Unknown]: No speaker.\n[Carol]: \n[Dan]: No times.',
-    'none/over_an_hour': '[Alice]: Late.\n[Bob]: Later.\n[Eve]: Day.',
-    'none/unicode': '[Zoë]: Grüße, 你好 ✓',
+    'none/basic': '[00:00:01] [Alice]: Hello there.\n[00:00:04] [Bob]: Hi back.',
+    'none/missing': '[00:00:00] [Unknown]: No speaker.\n[00:00:02] [Carol]: \n[00:00:00] [Dan]: No times.',
+    'none/over_an_hour': '[00:59:59] [Alice]: Late.\n[01:02:05] [Bob]: Later.\n[23:59:59] [Eve]: Day.',
+    'none/unicode': '[00:00:00] [Zoë]: Grüße, 你好 ✓',
     'none/empty_list': '',
     'none/plain_text': 'Just some words, not JSON.',
     'none/json_object': '{"speaker": "Alice", "sentence": "Not a list."}',

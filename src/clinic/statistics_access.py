@@ -25,7 +25,6 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from src.clinic import statistics_grants
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.policy import Decision, RecordingFacts, Subject, decide
 from src.clinic.statistics import StatisticsQuery, StatisticsResult, summarize
@@ -37,7 +36,6 @@ StatisticsAccessError = statistics_grants.StatisticsGrantError
 
 def version_of(user_id: int, *, session: Session | None = None) -> int:
     """Grant-set version for ``user_id``. Unknown accounts are version 0."""
-    _require_clinic()
     return statistics_grants.version_of(user_id, session=session)
 
 
@@ -51,7 +49,6 @@ def grant_aggregate(
     session: Session | None = None,
 ) -> AggregateGrant:
     """Store one author or author-pool aggregate grant and bump the version."""
-    _require_clinic()
     return statistics_grants.grant_aggregate(
         user_id, scope, author_ids=author_ids, pool_ids=pool_ids,
         expected_version=expected_version, session=session,
@@ -66,7 +63,6 @@ def revoke_aggregate(
     session: Session | None = None,
 ) -> int:
     """Remove one grant. The next read no longer includes its dictations."""
-    _require_clinic()
     return statistics_grants.revoke_aggregate(
         user_id, grant_id, expected_version=expected_version, session=session,
     )
@@ -82,7 +78,6 @@ def read_aggregates(
     expected_version: int | None = None,
 ) -> StatisticsResult:
     """Aggregates inside the account's current grants. Nothing is loaded before the checks."""
-    _require_clinic()
     user_id = _user_id(user_id)
     if role != "statistics":
         raise StatisticsAccessError("not_statistics")
@@ -105,14 +100,8 @@ def recording_access(user_id: int, action: str, recording: RecordingFacts) -> De
     from an empty grant list, so export, playback and the other recording
     actions stay denied unless the caller holds a separate recording grant.
     """
-    _require_clinic()
     user_id = _user_id(user_id)
     return decide(Subject(user_id=user_id), action, recording)
-
-
-def _require_clinic() -> None:
-    if not clinic_mode_enabled():
-        raise StatisticsAccessError("clinic_mode_off")
 
 
 def _user_id(user_id: int) -> int:

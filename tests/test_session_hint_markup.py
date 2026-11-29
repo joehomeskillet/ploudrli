@@ -22,7 +22,7 @@ def test_interceptor_feeds_the_hint():
 
 
 def test_hint_script_loaded_before_interceptor_on_both_pages():
-    for page in ('index.html', 'inquire.html'):
+    for page in ('index.html',):
         html = _read('templates', page)
         hint = html.index('js/session-hint.js')
         assert hint < html.index('js/csrf-refresh.js'), page

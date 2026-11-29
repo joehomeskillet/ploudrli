@@ -204,13 +204,11 @@ def start_job_queue(app):
     status = job_queue.get_queue_status()
     t_queue = status['transcription_queue']
     s_queue = status['summary_queue']
-    i_queue = status['index_queue']
     c_queue = status['convert_queue']
     app.logger.info(
         f"Job queues started: "
         f"transcription ({t_queue['workers']} workers, {t_queue['queued']} queued), "
         f"summary ({s_queue['workers']} workers, {s_queue['queued']} queued), "
-        f"index ({i_queue['workers']} workers, {i_queue['queued']} queued), "
         f"convert ({c_queue['workers']} workers, {c_queue['queued']} queued)"
     )
 
@@ -354,9 +352,8 @@ def run_startup_tasks(app):
         queue_started = start_single_instance(
             app, JOB_QUEUE_OWNER_LOCK,
             lambda: start_job_queue(app), 'job queue')
-        from src.clinic.config import clinic_mode_enabled
-        if not queue_started and clinic_mode_enabled():
-            # Clinic: take over when the owner dies (src/clinic/queue_owner.py).
+        if not queue_started:
+            # Take over when the elected owner dies.
             from src.clinic.queue_owner import start_reelection_watch
             start_reelection_watch(app)
 

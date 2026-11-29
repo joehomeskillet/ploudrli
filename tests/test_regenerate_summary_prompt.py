@@ -33,6 +33,9 @@ app.config["WTF_CSRF_ENABLED"] = False
 TRANSCRIPT = "Speaker 1: " + "we agreed on the plan for the launch. " * 5
 
 
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
+
+
 @pytest.fixture
 def world():
     with app.app_context():
@@ -307,7 +310,8 @@ def test_an_automatic_summary_still_uses_the_owners_prompt(world):
             seen.append("\n".join(m["content"] for m in messages))
             return MagicMock(choices=[MagicMock(message=MagicMock(content="## Summary", reasoning=None))])
 
-        with patch.object(proc, "client", MagicMock()), patch.object(proc, "call_llm_completion", side_effect=fake), \
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), patch.object(proc, "call_llm_completion", side_effect=fake), \
                 patch.object(proc, "finish_processing"):
             proc.generate_summary_only_task(app.app_context(), world["rec"], user_id=world["editor"])
         assert "OWNER TAG" in seen[0] and "EDITOR TAG" not in seen[0]

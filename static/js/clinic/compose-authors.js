@@ -444,7 +444,7 @@ export const AuthorsView = {
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
         const controller = createAuthorsController({ client: props.client, reactive: (o) => Vue.reactive(o) });
-        const poolsComponent = Vue.markRaw(createPoolsComponent(Vue, props.client, controller.accountName));
+        const poolsComponent = Vue.markRaw(createPoolsComponent(Vue, props.client, { accountName: controller.accountName }));
         const surfaceStyle = (kind) => style(kind);
         function openPoolCard({ currentTarget }) {
             const heading = currentTarget.ownerDocument.getElementById(currentTarget.getAttribute('aria-controls'));

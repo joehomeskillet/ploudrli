@@ -60,7 +60,8 @@ afterEach(() => {
 
 describe('useAudio clinic recording clock', () => {
     it('accumulates subsecond active segments on the same recorder, ignoring pauses and wall-clock jumps', async () => {
-        const { audio, state } = setup();
+        const { audio, state, showToast } = setup();
+        state.recorderOnly.value = false;
         await audio.startRecording();
         const recorder = state.mediaRecorder.value;
         expect(recorder.state).toBe('recording');
@@ -82,6 +83,7 @@ describe('useAudio clinic recording clock', () => {
         audio.resumeRecording();
         expect(state.mediaRecorder.value).toBe(recorder);
         expect(recorder.state).toBe('recording');
+        expect(showToast).not.toHaveBeenCalled();
         const wallTime = Date.now();
         vi.setSystemTime(wallTime + 60 * 60 * 1000);
         vi.advanceTimersByTime(900);

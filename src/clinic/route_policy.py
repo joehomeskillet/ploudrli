@@ -77,6 +77,7 @@ _PUBLIC = _split("""
 """)
 
 _AUTH = _split("""
+    admin.group_management
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
     auth.update_auto_speaker_labelling auth.update_auto_summarization
     api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
@@ -106,7 +107,7 @@ _AUTH = _split("""
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
     recordings.get_recordings_paginated
     recordings.upload_file
-    system.check_deletion_permission system.get_config system.get_system_info
+    system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences
     tags.create_tag tags.delete_tag tags.get_tags tags.update_tag
     templates.create_default_templates templates.create_transcript_template
@@ -130,20 +131,6 @@ _ADMIN = _split("""
 """)
 
 _DISABLED = {
-    'internal_sharing': """
-        groups.add_team_member groups.create_team
-        groups.delete_team groups.get_team groups.get_teams groups.remove_team_member
-        groups.update_team groups.update_team_member
-        tags.create_group_tag tags.get_group_tags folders.create_group_folder
-        folders.get_group_folders admin.group_management""",
-    'chat': """
-        recordings.chat_with_transcription recordings.download_chat_word
-        api_v1.chat_with_recording""",
-    'inquire': """
-        inquire.create_inquire_session inquire.download_inquire_conversation
-        inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
-        inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
-        admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
     'speaker_identification': """
         speakers.clear_speaker_embeddings speakers.create_speaker
         speakers.delete_all_speakers speakers.delete_speaker speakers.delete_voice_sample
@@ -163,8 +150,6 @@ _DISABLED = {
         api_v1.batch_delete_recordings admin.admin_delete_user""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
-    'generic_admin_content_access': """
-        admin.migrate_existing_recordings_api""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.
@@ -183,9 +168,9 @@ _RECORDING = {
     'edit': """
         api_v1.assign_speakers api_v1.replace_notes
         api_v1.replace_summary api_v1.start_transcription api_v1.update_recording
-        folders.assign_recording_folder folders.remove_recording_folder
+        folders.assign_recording_folder
         recordings.add_tag_to_recording recordings.remove_tag_from_recording
-        recordings.reorder_recording_tags recordings.process_recording_chunks_endpoint
+        recordings.reorder_recording_tags
         recordings.reprocess_transcription recordings.reset_status
         recordings.save_summary_prompt_route recordings.toggle_archive
         recordings.toggle_deletion_exempt recordings.toggle_highlight

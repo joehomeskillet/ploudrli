@@ -28,9 +28,7 @@ from src.clinic.append_only_guards import (
 from src.models import (
     APIToken, AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
 )
-from tests.clinic.clinic_support import hash_legacy_token
-
-from clinic_support import SECRET_MARKER
+from tests.clinic.clinic_support import SECRET_MARKER, hash_legacy_token
 
 # Claim takes a queued row and the orphan sweep requeues a processing row.
 # Each pytest process has its own database (root conftest), so a file lock
@@ -101,7 +99,7 @@ def clinic_off(monkeypatch):
 
 @pytest.fixture
 def legacy_kis_delivery(monkeypatch):
-    """Opt into the retired path only for synthetic compatibility tests."""
+    """Set the retired flag. It cannot enable a KIS write."""
     monkeypatch.setenv('CLINIC_MODE', '1')
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
     monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', '1')

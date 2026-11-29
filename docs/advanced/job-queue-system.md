@@ -13,6 +13,6 @@ Separate worker limits apply to transcription, summary, indexing and conversion.
 
 ## Worker limits
 
-The process reads `JOB_QUEUE_WORKERS` (transcription, default 2), `SUMMARY_QUEUE_WORKERS` (2), `INDEX_QUEUE_WORKERS` (1) and `CONVERT_QUEUE_WORKERS` (2) at startup. Fair scheduling shares turns across users. Stitching a recording occupies the transcription category before recognition. For a capacity test, submit two permitted synthetic recordings from separate accounts, observe the order and durations, then repeat under the same load after changing one limit.
+The process reads `JOB_QUEUE_WORKERS` (transcription, default 2), `SUMMARY_QUEUE_WORKERS` (2) and `CONVERT_QUEUE_WORKERS` (2) at startup. Fair scheduling shares turns across users. Stitching a recording occupies the transcription category before recognition. For a capacity test, submit two permitted synthetic recordings from separate accounts, observe the order and durations, then repeat under the same load after changing one limit.
 
 Original reference for upstream Speakr: [archived upstream page](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/advanced/job-queue-system.md).

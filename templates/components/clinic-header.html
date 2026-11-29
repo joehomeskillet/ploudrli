@@ -28,13 +28,6 @@
     </nav>
     {% endif %}
     <span class="topspacer"></span>
-    {% if clinic_header_inquire %}
-    <!-- Mobile Sidebar Toggle -->
-    <button type="button" @click="isMobileSidebarOpen = !isMobileSidebarOpen"
-            class="top-icon lg:!hidden" :aria-label="t('sidebar.filters')">
-        <i class="fas fa-bars" aria-hidden="true"></i>
-    </button>
-    {% endif %}
     {% if not clinic_header_guest %}
     <div class="contents{% if clinic_header_standalone %} global-header-controls{% endif %}">
         {% include 'components/header-controls.html' %}

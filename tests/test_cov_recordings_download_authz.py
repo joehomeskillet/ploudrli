@@ -44,7 +44,6 @@ def _login(client, user_id):
 @pytest.mark.parametrize("method,suffix", [
     ("get", "/download/transcript"),
     ("get", "/download/summary"),
-    ("post", "/download/chat"),
     ("get", "/download/notes"),
 ])
 def test_download_endpoints_reject_non_owner(method, suffix):

@@ -1,8 +1,7 @@
 """Startup warnings for content sent over plain http to another machine.
 
 Audio goes to the transcription service; transcripts, notes and questions go
-to the text model, the chat model, the translation model and the embedding
-service. With an http:// address, that content crosses the network in clear
+to the text model and the translation model. With an http:// address, that content crosses the network in clear
 text. One line per service is logged at startup when its address uses http://
 and the host is on another machine.
 
@@ -34,9 +33,7 @@ SERVICE_URLS = (
     ('transcription service', 'ASR_BASE_URL'),
     ('transcription service', 'TRANSCRIPTION_BASE_URL'),
     ('text model', 'TEXT_MODEL_BASE_URL'),
-    ('chat model', 'CHAT_MODEL_BASE_URL'),
     ('translation model', 'TRANSLATION_MODEL_BASE_URL'),
-    ('embedding service', 'EMBEDDING_BASE_URL'),
 )
 
 _DOCKER_HOST_NAMES = frozenset({'host.docker.internal', 'gateway.docker.internal'})

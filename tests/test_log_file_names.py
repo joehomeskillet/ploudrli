@@ -175,14 +175,17 @@ def test_retention_audio_removal_logs_the_stored_file_without_its_name(user, log
 
 
 def test_retention_run_logs_no_file_name(user, log):
-    """The whole retention run, in both deletion modes."""
+    """The archive log stays private with either legacy retention setting."""
     from datetime import datetime, timedelta
     import src.services.retention as retention
+    from tests.clinic.conftest import _purge_clinic_rows
+    from tests.test_cov_retention import approve_for_retention
     for mode in ('audio_only', 'full_recording'):
         recording = _upload(user)
         recording.status = 'COMPLETED'
         recording.created_at = datetime.utcnow() - timedelta(days=400)
         db.session.commit()
+        approve_for_retention(recording)
         recording_id = recording.id
         log.clear()
         with patch.object(retention, 'ENABLE_AUTO_DELETION', True), \
@@ -190,10 +193,12 @@ def test_retention_run_logs_no_file_name(user, log):
              patch.object(retention, 'DELETION_MODE', mode):
             stats = retention.process_auto_deletion()
         assert 'error' not in stats, stats
+        assert stats['archived'] == 1
         default_log = _assert_no_name(log)
         assert any(LABEL.search(l) and LABEL.search(l).group(1) == str(recording_id)
                    for l in default_log.splitlines()), default_log
-        Recording.query.filter_by(user_id=user).delete(synchronize_session=False)
+        _purge_clinic_rows()
+        Recording.query.filter_by(user_id=user).delete(synchronize_session='fetch')
         db.session.commit()
 
 
