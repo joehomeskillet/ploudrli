@@ -1,4 +1,7 @@
 # Fortschritt V4
+## FX-116b0b – Pausenhinweis auf schmalen Bildschirmen
+Ein Hinweis, der unter einem ruhenden Mauszeiger erscheint, läuft automatisch ab. Gezieltes Hover und Tastaturfokus halten den Hinweis offen.
+
 ## LY-08 – Audiodatei am Desktop bestätigen
 Die Aufnahmeansicht zeigt vor der Übertragung den Dateinamen und das aufgelöste Standardziel. Abbrechen leert die Dateiauswahl. Bestätigen speichert die Aufnahme. Das Einreichen eines Berichts bleibt ein eigener Schritt. Die Prüfung auf der integrierten Staging-Version steht aus.
 ## P-238 – Bewusste Ausgabe aus Live (PAR-LIVE-002 / PAR-EXP-007)
@@ -62,3 +65,5 @@ Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahme
 
 ## FX-4c70e5 – Synthetische ASR-HTTP-Tests
 Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle prüfen nach dem Zurücksetzen der Transkriptionsumgebung die Übereinstimmung von HTTP-Aufrufen, Job und Sprachprofil-API für GPU-Erfolg und CPU-Ausweichlösung.
+## FX-f7da61 – Browserregression bei der Live-Übergabe
+Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium-Tests zum leeren Live-Entwurf und zur Übergabe mit korrigiertem Text und Audio bestehen mit synthetischen Daten und unveränderten Assertions.

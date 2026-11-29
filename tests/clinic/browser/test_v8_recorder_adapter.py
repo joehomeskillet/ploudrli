@@ -158,11 +158,11 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
-        expect(view.get_by_test_id("send-default")).to_have_text(
-            "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)")
-        view.get_by_role("button", name="Jetzt einreichen").click()
-        expect(view.get_by_test_id("status")).to_have_text(
-            "Eingereicht. Ziel: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)")
+        preview = view.get_by_test_id("send-preview")
+        label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+        expect(preview.get_by_test_id("send-default")).to_have_text(label)
+        preview.get_by_role("button", name="Jetzt einreichen").click()
+        expect(view.get_by_test_id("status")).to_have_text(f"Eingereicht. Ziel: {label}")
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
         expect(view.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
         expect(view.get_by_role("link", name="Diktat öffnen")).to_be_visible()

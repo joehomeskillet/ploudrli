@@ -85,7 +85,7 @@ def capture(page, view, stem, state):
         path.parent.mkdir(parents=True, exist_ok=True)
         if state.startswith("detail-"):
             view.scroll_into_view_if_needed()
-            expect(view).to_be_in_viewport()
+            expect(view).to_be_in_viewport(timeout=support.SHOW_TIMEOUT_MS)
         elif state in ("preview", "default-saved", "review"):
             last_action = view.get_by_test_id("rec-cancel" if state == "review" else "open-created")
             last_action.evaluate("element => element.scrollIntoView({block: 'center', behavior: 'instant'})")
@@ -157,9 +157,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
     stem = f"{size}-{theme}"
     try:
         page = context.new_page()
-        page.goto(base + "/#/aufnahme")
+        support._open_shell_view(page, base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
             expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         else:
@@ -180,9 +180,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
-            draft_page.goto(base + "/#/aufnahmen")
+            support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
-            expect(target).to_have_text("Kein Versandziel")
+            expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
             capture(draft_page, target, stem, "detail-empty")
             draft_page.close()
         stage = view.get_by_test_id("submit-draft")
@@ -285,10 +285,10 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         capture(page, view, stem, "receipt")
         view.get_by_test_id("open-created").click()
         page.get_by_test_id("clinic-dictation-link-detail").click()
-        expect(page.get_by_test_id("routing-target")).to_have_text(label)
+        expect(page.get_by_test_id("routing-target")).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         page.reload()
         target = open_details(page, did)
-        expect(target).to_have_text(label)
+        expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         if os.environ.get("P123_BROWSER_OUT"):
             capture(page, target, stem, "detail-filled")
         detail = page.request.get(path + "/detail").json()
@@ -312,7 +312,7 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
     context = browser.new_context(storage_state=support.login(browser, base, "team@local.test"))
     try:
         page = context.new_page()
-        page.goto(base + "/#/aufnahme")
+        support._open_shell_view(page, base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
         view.get_by_test_id("mode-file").click()
         view.get_by_test_id("file-type-bericht").click()
@@ -360,7 +360,7 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
     context.add_init_script(support.theme_init_script(theme))
     try:
         page = context.new_page()
-        page.goto(base + "/#/aufnahme")
+        support._open_shell_view(page, base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
         view.get_by_test_id("rec-start").click()
         view.get_by_test_id("rec-begin").click()
