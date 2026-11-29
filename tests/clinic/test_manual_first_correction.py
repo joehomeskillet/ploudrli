@@ -276,9 +276,7 @@ server.serve_forever()
 def _open_from_worklist(page, base):
     page.goto(base + "/")
     page.get_by_test_id("nav-clinic-worklist").click()
-    page.get_by_test_id("clinic-worklist-view").locator("[data-row]").first.dblclick()
-    details = page.get_by_test_id("clinic-detail-view")
-    details.get_by_role("button", name="Im Schreibplatz öffnen", exact=True).click()
+    page.get_by_test_id("clinic-worklist-view").get_by_test_id("open-row-title").first.click()
     page.get_by_test_id("clinic-correction-view").wait_for(state="visible", timeout=30000)
 
 
@@ -375,7 +373,7 @@ def _asr_wait_artifacts(page, state):
     out = Path(output)
     initial_size = page.viewport_size
     initial_dark = page.evaluate("document.documentElement.classList.contains('dark')")
-    sizes = ((390, 844),) if state == 'baseline' else ((1440, 900), (1280, 720), (390, 844))
+    sizes = ((1440, 900),) if state == 'baseline' else ((1440, 900), (1280, 720))
     page.mouse.move(0, 0)
     for width, height in sizes:
         page.set_viewport_size({'width': width, 'height': height})

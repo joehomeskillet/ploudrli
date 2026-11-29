@@ -19,13 +19,63 @@ const make = (client, extra = {}) => createRecordingsController({ client, curren
 
 describe('recordings view model', () => {
     it.each([
+        [true, {}, true, null],
+        [false, { recording_type: 'notiz' }, false, 'Private Aufnahme.'],
+        [false, { workflow_status: 'zu_archivieren' }, false, 'Zur Archivierung.'],
+        [false, { send_attention: 'unconfirmed' }, false, 'Grund unbekannt.'],
+        [undefined, {}, null, 'ist unbekannt.'],
+    ])('projects worklist membership %s independently of workflow', (in_worklist, fields, allowed, reason) => {
+        const row = toViewRow(item('1', { in_worklist, ...fields }), 3);
+        expect(row.inWorklist).toBe(allowed);
+        if (reason) expect(row.worklistReason).toContain(reason);
+        else expect(row.worklistReason).toBeNull();
+    });
+
+    it('keeps the capture label searchable when a custom title is displayed', () => {
+        const view = toViewRow(item('1', { case_display: null, capture_label: 'Aufnahme bei Visite', own_title: 'Befund' }));
+        expect(view.heading).toBe('Befund');
+        expect(view.searchText).toContain('aufnahme bei visite');
+    });
+
+    it.each([
+        ['sitzung', 'Sitzung'],
+        ['patientengespraech', 'Patientengespräch'],
+        ['notiz', 'Persönliche Notiz'],
+    ])('shows %s as private without hiding transcription progress', (recording_type, typeLabel) => {
+        const row = toViewRow(item('1', { recording_type, send_attention: 'unconfirmed', processing_status: 'queued' }), 3);
+        expect(row).toMatchObject({ typeLabel, nextStep: 'Nur für Sie', needsAction: false, sendAttention: null,
+            statusClass: '', processing: 'Text wird erstellt', workflowStatus: 'zu_schreiben' });
+    });
+
+    it('keeps report status and does not infer it for an unrecognised type', () => {
+        expect(toViewRow(item('1'), 3).typeLabel).toBe('Bericht');
+        const report = toViewRow(item('1', { recording_type: 'bericht', send_attention: 'unconfirmed' }), 3);
+        expect(report).toMatchObject({ typeLabel: 'Bericht', sendAttention: 'unconfirmed', needsAction: true });
+        const unknown = toViewRow(item('1', { recording_type: 'constructor', send_attention: 'unconfirmed' }), 3);
+        expect(unknown).toMatchObject({ typeLabel: '', sendAttention: null, needsAction: false });
+    });
+
+    it('keeps the selected type when paging or refreshing and omits it after reset', async () => {
+        const client = fakeClient([ok([item('1')], 'first'), ok([item('2')], 'filtered'), ok([]), ok([]), ok([])]);
+        const c = make(client);
+        await c.start();
+        c.state.draft.recording_type = 'notiz';
+        await c.applyFilters();
+        await c.loadMore();
+        await c.load();
+        await c.resetFilters();
+        const params = client.request.mock.calls.map(([path]) => new URLSearchParams(path.split('?')[1]));
+        expect(params.map(p => p.get('recording_type'))).toEqual([null, 'notiz', 'notiz', 'notiz', null]);
+        expect(params.map(p => p.get('cursor'))).toEqual([null, null, 'filtered', null, null]);
+    });
+    it.each([
         ['aufgabe', 'Aufgabe geplant'],
         ['neu_angelegt', 'Entwurf bei Dr. Muster'],
         ['vorbereitung_offline', 'Das System bereitet das Diktat vor'],
         ['vorbereitung_online', 'Das System bereitet das Diktat vor'],
-        ['zu_schreiben', 'Beim Schreibdienst Pool A'],
-        ['zu_korrigieren', 'Beim Schreibdienst Pool A'],
-        ['in_bearbeitung', 'Beim Schreibdienst Pool A'],
+        ['zu_schreiben', 'Schreibdienst ist zuständig'],
+        ['zu_korrigieren', 'Schreibdienst ist zuständig'],
+        ['in_bearbeitung', 'Schreibdienst ist zuständig'],
         ['abzunehmen', 'Wartet auf die zuständige Person zur Abnahme'],
         ['abgenommen', 'Wartet auf die zuständige Person zur Freigabe'],
         ['fertiggestellt', 'Fertig'],
@@ -73,6 +123,16 @@ describe('recordings view model', () => {
         expect(toViewRow(item('1', { processing_status: 'queued' })).processing).toBe('Text wird erstellt');
         expect(toViewRow(item('1', { text_created: true })).processing).toBe('Text erstellt');
     });
+    it.each([
+        ['queued', 'Transkription wartet'],
+        ['processing', 'Transkription läuft'],
+        ['failed', 'Transkription fehlgeschlagen'],
+        ['completed', ''],
+    ])('shows the processing detail for %s without changing the next step', (processing_status, detail) => {
+        const row = toViewRow(item('1', { processing_status }));
+        expect(row.processingDetail).toBe(detail);
+        expect(row.nextStep).toBe(toViewRow(item('1')).nextStep);
+    });
     it('formats the day as de-CH and keeps unknown days explicit', () => {
         expect(formatDay('2026-11-20')).toBe('Freitag, 20.11.2026');
         expect(formatDay(null)).toBe('Ohne Datum');
@@ -108,7 +168,7 @@ describe('recordings view model', () => {
         expect(row.poolText).toBe('Pool A, Pool B');
         expect(row.leaseHolder).toBe('Frau Typ');
         const none = toViewRow(item('2', { staff_pools: [], dictated_by: null }));
-        expect(none.poolText).toBe('Kein Pool zugewiesen');
+        expect(none.poolText).toBe('Kein Schreibteam zugeordnet');
         expect(none.leaseHolder).toBe('–');
         expect(none.author).toBe('Unbekannt');
     });
@@ -117,6 +177,11 @@ describe('recordings view model', () => {
         const row = toViewRow(item('1', { title: 'Mustermann Hans', patient_name: 'Hans', notes: 'geheim' }));
         expect(JSON.stringify(row)).not.toMatch(/Mustermann|Hans|geheim/);
         expect(row.caseDisplay).toBe('F-100');
+    });
+
+    it('shows a private recording without asking the author to send it', () => {
+        const row = toViewRow(item('1', { workflow_status: 'neu_angelegt', recording_type: 'notiz' }), 3);
+        expect(row).toMatchObject({ sendAttention: null, needsAction: false, nextStep: 'Nur für Sie' });
     });
 
     it('builds the query path and drops empty filters', () => {
@@ -133,6 +198,49 @@ describe('recordings view model', () => {
 });
 
 describe('recordings controller', () => {
+    it('puts open owned dictations first once each and keeps them visible during a search', async () => {
+        const unsent = item('1', { workflow_status: 'neu_angelegt', send_attention: 'unsent' });
+        const unconfirmed = item('2', { workflow_status: 'vorbereitung_offline', send_attention: 'unconfirmed' });
+        const confirmed = item('3', { workflow_status: 'vorbereitung_online' });
+        const foreign = item('4', { dictated_by: { id: 9 }, send_attention: 'unsent' });
+        const unknown = item('5', { workflow_status: 'unknown', send_attention: 'unknown' });
+        const response = ok([unsent, unconfirmed, confirmed, foreign, unknown]);
+        Object.assign(response.data, { pending_count: 2, unsent_count: 1 });
+        const client = fakeClient([response]);
+        const c = make(client, { currentUser: { id: 3, role: 'typist' }, pendingFirst: true });
+        await c.start();
+        expect(client.request.mock.calls[0][0]).toBe('/recordings?limit=50&pending_first=1');
+        const [pending, ...days] = c.groups();
+        expect(pending.title).toBe('Noch nicht beim Schreibdienst');
+        expect(pending.rows.map((row) => [row.key, row.nextStep])).toEqual([
+            ['1', 'Sie sind dran: Diktat an den Schreibdienst senden'],
+            ['2', 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.'],
+        ]);
+        expect(days.flatMap((day) => day.rows.map((row) => row.key))).toEqual(['3', '4', '5']);
+        expect(c.pendingLabel()).toBe('2 Diktate warten auf Versand oder Bestätigung.');
+        c.state.query = 'absent';
+        expect(c.groups().flatMap((group) => group.rows.map((row) => row.key))).toEqual(['1', '2']);
+    });
+
+    it('hides stale counts on failure and never restores pending dictations for another account', async () => {
+        const open = ok([item('1', { workflow_status: 'neu_angelegt', send_attention: 'unsent' })]);
+        Object.assign(open.data, { pending_count: 1, unsent_count: 1 });
+        const memory = createRecordingsMemory();
+        const client = fakeClient([open, { outcome: 'network' }, open, ok([])]);
+        const first = make(client, { memory, currentUser: { id: 3 } });
+        await first.start();
+        expect(first.pendingLabel()).toBe('Sie haben 1 Diktat, das noch nicht gesendet ist.');
+        await first.load();
+        expect(first.pendingLabel()).toBe('');
+        expect(first.groups()[0].rows[0].key).toBe('1');
+        await first.load();
+        first.dispose();
+        const other = make(client, { memory, currentUser: { id: 4 } });
+        await other.start();
+        expect(other.pendingLabel()).toBe('');
+        expect(other.groups()).toEqual([]);
+    });
+
     it('loads, appends via next_cursor and skips duplicates', async () => {
         const client = fakeClient([ok([item('1'), item('2')], 'c1'), ok([item('2'), item('3')], null)]);
         const c = make(client);
@@ -144,6 +252,88 @@ describe('recordings controller', () => {
         expect(c.state.nextCursor).toBeNull();
         expect(await c.loadMore()).toBeNull();
         expect(client.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not remember a failed or malformed first response as an empty result', async () => {
+        const memory = createRecordingsMemory();
+        const client = fakeClient([{ outcome: 'network' }, { outcome: 'ok', data: {} }, ok([])]);
+        const first = make(client, { memory });
+        await first.start();
+        expect(first.state.loaded).toBe(false);
+        expect(first.state.error).toBeTruthy();
+        expect(first.countLabel()).toBe('');
+        first.dispose();
+        expect(memory.snapshot).toBeNull();
+
+        const reopened = make(client, { memory });
+        await reopened.start();
+        expect(reopened.state.loaded).toBe(false);
+        expect(reopened.countLabel()).toBe('');
+        await reopened.retry();
+        expect(reopened.state.loaded).toBe(true);
+        expect(reopened.state.error).toBeNull();
+        expect(reopened.countLabel()).toBe('0 Aufnahmen');
+    });
+
+    it('refreshes after a restore even while the first list request is pending', async () => {
+        let finishFirstPage;
+        const firstPage = new Promise((resolve) => { finishFirstPage = resolve; });
+        const client = { request: vi.fn().mockReturnValueOnce(firstPage).mockResolvedValueOnce(ok([item('2')])) };
+        const c = make(client);
+        const pending = c.load();
+        expect(c.refresh()).toBeNull();
+        await c.refresh({ afterMutation: true });
+        finishFirstPage(ok([item('1')]));
+        await pending;
+        expect(c.visibleRows().map(row => row.key)).toEqual(['2']);
+        expect(c.state.loading).toBe(false);
+    });
+
+    it('refreshes both loaded pages atomically and retries with fresh cursors and applied filters', async () => {
+        const client = fakeClient([ok([item('1')], 'old'), ok([item('2')], 'third'),
+            ok([item('3', { dictated_by: { id: 99, display_name: 'Extra' } })], 'fresh'), { outcome: 'network' },
+            ok([item('3')], 'retry'), ok([item('3'), item('2')])]);
+        const c = make(client);
+        c.state.draft.pool_id = '4';
+        await c.applyFilters();
+        await c.loadMore();
+        c.state.query = 'muster';
+        expect(c.countLabel()).toBe('2 von 2 geladenen Aufnahmen');
+
+        const refreshing = c.refresh();
+        expect(c.state.loading).toBe(true);
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        await refreshing;
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        expect(c.state.nextCursor).toBe('third');
+        expect(c.options.authors.some(author => author.value === '99')).toBe(false);
+        await c.retry();
+        expect(c.state.error).toBeNull();
+        expect(c.state.query).toBe('muster');
+        expect(c.visibleRows().map(row => row.key)).toEqual(['3', '2']);
+        expect(c.countLabel()).toBe('2 Aufnahmen');
+        expect(client.request.mock.calls.slice(2).map(([url]) => url)).toEqual([
+            '/recordings?limit=50&pool_id=4', '/recordings?limit=50&cursor=fresh&pool_id=4',
+            '/recordings?limit=50&pool_id=4', '/recordings?limit=50&cursor=retry&pool_id=4',
+        ]);
+    });
+
+    it('retries a failed next page without restarting the list and clears the snapshot on permission loss', async () => {
+        const memory = createRecordingsMemory();
+        const client = fakeClient([ok([item('1')], 'next'), { outcome: 'network' }, ok([item('2'), item('1')]),
+            { outcome: 'permission' }]);
+        const c = make(client, { memory });
+        await c.start();
+        await c.loadMore();
+        await c.retry();
+        expect(client.request.mock.calls.at(-1)[0]).toBe('/recordings?limit=50&cursor=next');
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        await c.refresh();
+        expect(c.state.denied).toBe(true);
+        expect(c.countLabel()).toBe('');
+        expect(c.visibleRows()).toEqual([]);
+        expect(c.options.authors).toEqual([]);
+        expect(memory.snapshot).toBeNull();
     });
 
     it('a filter change resets the cursor and rows', async () => {
