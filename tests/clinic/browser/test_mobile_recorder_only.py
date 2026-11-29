@@ -149,10 +149,17 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
                 page.get_by_test_id("save-draft").click()
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
+            send.click()
+            expect(page.get_by_test_id("send-default")).to_have_text(
+                "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+            )
+            support.capture_recorder_only(page, f"recorder-send-preview-{size}-{theme}")
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                send.click()
+                page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("status")).to_have_text(
+                "Eingereicht. Ziel: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+            )
             assert receipt.value.json()["staff_service_names"] == ["Schreibdienst V860"]
             expect(page.get_by_test_id("receipt-services")).to_have_text(
                 "Für diesen Bericht verfügbar: Schreibdienst V860"
@@ -181,10 +188,14 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
             page.get_by_test_id("rec-stop").click()
-            page.get_by_role("button", name="Speichern", exact=True).click()
+            with page.expect_response(app_base + "/upload") as upload:
+                page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
+            assert upload.value.status == 202, upload.value.text()
+            assert upload.value.json()["recording_type"] == "notiz"
             expect(page.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
+            support.capture_recorder_only(page, f"recorder-private-saved-{size}-light")
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
 
