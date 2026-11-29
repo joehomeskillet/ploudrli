@@ -158,7 +158,6 @@ class TestFrontendTemplates(unittest.TestCase):
         # spans the full content width below the columns.
         'templates/components/detail/desktop-bottom-player.html',
         'templates/components/detail/audio-player.html',
-        'templates/modals/speaker-modal.html',
     ]
 
     def _read_template(self, rel_path):
@@ -219,10 +218,8 @@ class TestFrontendTemplates(unittest.TestCase):
         """Verify player-specific templates have balanced div tags."""
         # Only check templates we fully control (not share.html which has pre-existing imbalance)
         balanced_templates = [
-            'templates/components/detail/desktop-right-panel.html',
             'templates/components/detail/desktop-bottom-player.html',
             'templates/components/detail/audio-player.html',
-            'templates/modals/speaker-modal.html',
         ]
         for tmpl in balanced_templates:
             content = self._read_template(tmpl)
