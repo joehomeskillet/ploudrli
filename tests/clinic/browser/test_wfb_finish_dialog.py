@@ -22,7 +22,7 @@ FAILED = "Datei konnte nicht erzeugt werden."
 DOWNLOAD = "Herunterladen"
 SEED = """
 from datetime import datetime, timezone
-from src.clinic import export, revisions
+from src.clinic import export, revisions, vocabulary
 from src.clinic.context_grants import ClinicContextGrantUse
 from src.clinic.models import ClinicContextRevision
 
@@ -47,6 +47,8 @@ with app.app_context():
                    verified_at=datetime.now(timezone.utc), nonce_digest=uuid.uuid4().hex.ljust(64, "0")))
     pools.allow(target.author_user_id, "own", actor_id=User.query.filter_by(is_admin=True).one().id,
                 actions=("edit", "release", "export"))
+    vocabulary.submit_review_item(user_id=target.author_user_id, dictation_id=target.id,
+                                  written_form="Synthetikwort", origin=vocabulary.ORIGIN_SESSION)
     db.session.commit()
 """
 
@@ -83,10 +85,19 @@ def _open(page: Page, base: str, mount: str) -> str:
     else:
         row.click()
         page.get_by_test_id(f"clinic-dictation-link-{mount}").click()
+        target = page.get_by_test_id("output-view" if mount == "output" else "clinic-review-view")
+        _dismiss_session_review(page, target)
         if mount == "review":
             view = page.get_by_test_id("clinic-review-view")
             expect(view).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     return path
+
+
+def _dismiss_session_review(page: Page, target: Locator) -> None:
+    close = page.get_by_test_id("session-review-close")
+    expect(target.or_(close).filter(visible=True).first).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+    if close.is_visible():
+        close.click()
 
 
 def _open_dialog(page: Page, mount: str, path: str) -> Locator:
@@ -111,6 +122,11 @@ def _open_dialog(page: Page, mount: str, path: str) -> Locator:
         expect(text).not_to_be_editable()
         expect(start).to_be_disabled()
         acquire = lease_bar.locator('[data-action="acquire"]')
+        session_review = page.get_by_test_id("session-vocabulary-review")
+        expect(session_review).to_be_visible()
+        expect(acquire).to_be_disabled()
+        session_review.get_by_test_id("session-review-close").click()
+        expect(session_review).not_to_be_visible()
         with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as lease:
             acquire.click()
         assert lease.value.ok, lease.value.text()
@@ -177,9 +193,10 @@ def _export(page: Page, path: str, dialog: Locator, submit: Locator, revision: s
 def _close_finished(page: Page, dialog: Locator, mount: str) -> None:
     dialog.get_by_role("button", name="Schliessen", exact=True).click()
     expect(dialog).not_to_be_visible()
+    status = _recording(page).get_by_test_id("recording-next-step")
+    _dismiss_session_review(page, status)
     expect(page.get_by_test_id(f"clinic-{mount}-view")).not_to_be_visible()
     expect(page).to_have_url(re.compile(r"/#/aufnahmen$"))
-    status = _recording(page).get_by_test_id("recording-next-step")
     expect(status).to_have_text("Fertig – Sie müssen nichts tun")
     expect(status).to_have_attribute("data-action-needed", "false")
 

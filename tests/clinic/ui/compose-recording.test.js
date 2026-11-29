@@ -305,6 +305,7 @@ describe('recording view controller', () => {
 
         expect(await c.sendRecording()).toEqual({ ok: true });
         expect(await c.prepareSubmit()).toEqual({ ok: true });
+        expect(c.model().sendPreview.default_label).toBe('Schreibdienst Nord');
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '', availableServices: '' });
         expect(c.model()).toMatchObject({
@@ -1153,7 +1154,7 @@ describe('view registration and setup', () => {
 
     it('keeps local file controls available while routing blocks report uploads but not private uploads', () => {
         expect(RECORDING_TEMPLATE).toContain('<template v-if="m.mode === \'record\' && !m.created">');
-        expect(RECORDING_TEMPLATE).toContain('<div v-if="m.canOpenLocal || m.canSaveLocal"');
+        expect(RECORDING_TEMPLATE).toContain('<div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)"');
         expect(RECORDING_TEMPLATE).toMatch(/:data-testid="'file-type-' \+ type\.id" :disabled="!m\.canSelectFile \|\| \(type\.id === 'bericht' && !!m\.routing\)"/);
         expect(RECORDING_TEMPLATE).toMatch(/data-testid="file-upload"\s+:disabled="!selectedType \|\| !m\.canUpload"/);
     });
