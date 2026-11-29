@@ -314,7 +314,8 @@ export function createLeaseAdapter(editor, vue) {
  */
 export function createCorrectionViewController(options) {
     const opts = options || {};
-    const scoped = scopedClient(opts.client || createClinicApiClient());
+    const base = opts.client || createClinicApiClient();
+    const scoped = scopedClient(base);
     const client = scoped;
     const user = opts.currentUser || {};
     if (opts.dictationId === undefined || opts.dictationId === null || opts.dictationId === '') throw new Error('dictationId is required');
@@ -343,6 +344,8 @@ export function createCorrectionViewController(options) {
     let disposed = false;
     let opening = null;
     let closing = false;
+    const switchingUser = ref(false);
+    let leaseOperation = null;
     let closed = false;
     const stops = [];
     const audioListeners = [];
@@ -732,6 +735,11 @@ export function createCorrectionViewController(options) {
     }
 
     async function save() {
+        if (switchingUser.value) return { ok: false, code: 'cancelled', message: '' };
+        return saveRevision();
+    }
+
+    async function saveRevision() {
         if (doc && (!ready.value || documentLoading.value)) return { ok: false, state: saver.state.value };
         const res = await saver.save();
         if (res && res.ok) await syncRevision();
@@ -839,11 +847,12 @@ export function createCorrectionViewController(options) {
 
     /** Conflict choice: keep the local text on the newest server revision. */
     function keepMine() {
-        return saver.keepMine();
+        if (!switchingUser.value) return saver.keepMine();
     }
 
     /** Conflict choice: adopt the server text; the new revision's alignment is loaded again. */
     async function takeServer() {
+        if (switchingUser.value) return;
         const res = await saver.takeServer();
         if (res && res.ok) {
             knownRevision = editor.textRevisionId.value;
@@ -854,13 +863,14 @@ export function createCorrectionViewController(options) {
     }
 
     function setText(next) {
-        if (asrWait.value || fileAction.value || doc?.available.value || documentLoading.value) return false;
+        if (switchingUser.value || asrWait.value || fileAction.value || doc?.available.value || documentLoading.value) return false;
         const accepted = editor.setText(next);
         if (accepted) saver.touch();
         return accepted;
     }
 
     async function reloadLatest() {
+        if (switchingUser.value) return;
         if (documentLoading.value) return { ok: false, code: 'loading' };
         documentLoading.value = Boolean(doc);
         let res;
@@ -1030,7 +1040,16 @@ export function createCorrectionViewController(options) {
 
 
     // --- lifecycle ------------------------------------------------------------
-    const leaseRun = { acquire: editor.acquire, release: () => endSession(false), takeOver: editor.takeOver };
+    const runLease = (fn) => async () => {
+        if (disposed || switchingUser.value || leaseOperation) return;
+        leaseOperation = fn();
+        try {
+            return await leaseOperation;
+        } finally {
+            leaseOperation = null;
+        }
+    };
+    const leaseRun = { acquire: runLease(editor.acquire), release: runLease(() => endSession(false)), takeOver: runLease(editor.takeOver) };
     const leaseButtons = () => editor.availableLeaseActions()
         .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
@@ -1153,7 +1172,55 @@ export function createCorrectionViewController(options) {
         }
     }
 
+    async function saveBeforeClose() {
+        // A save can settle an older pending operation and leave newer text dirty (reconcile first),
+        // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
+        // A save already in flight (autosave follow-up) is awaited, not counted as a failure or a pass.
+        for (let pass = 0; editor.dirty.value;) {
+            const res = pass > CLOSE_EXTRA_SAVES ? null : await saveRevision();
+            if (disposed) return false;
+            if (res && res.state === 'saving') {
+                await saver.whenSettled();
+                if (disposed) return false;
+                continue;
+            }
+            pass += 1;
+            if (!res || !res.ok) {
+                closeMessage.value = TEXT.closeFailed;
+                return false;
+            }
+        }
+        return true;
+    }
+
     const close = () => endSession(true);
+
+    const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
+
+    async function prepare(action) {
+        if (disposed || closing || fileAction.value || !['save', 'discard', 'leave'].includes(action)) return false;
+        if (action === 'leave' && hasDraft()) return false;
+        closing = switchingUser.value = true;
+        const resumeAutosave = saver.pauseAutosave();
+        try {
+            await opening;
+            await leaseOperation;
+            await saver.whenSettled();
+            if (disposed || (action === 'leave' && hasDraft())) return false;
+            if (action === 'save' && !(await saveBeforeClose())) return false;
+            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
+                const result = await editor.release({ confirm: true });
+                if (disposed || !result?.released) return false;
+            }
+            await dispose();
+            return true;
+        } catch {
+            return false;
+        } finally {
+            if (!disposed) resumeAutosave();
+            closing = switchingUser.value = false;
+        }
+    }
 
     /** Stops every timer, listener and request, releases a held lease and clears clinical data held in memory. */
     function dispose() {
@@ -1168,9 +1235,11 @@ export function createCorrectionViewController(options) {
         const handmicClosed = handmic?.dispose().catch((error) => console.warn('WebHID close failed', error));
         if (pedal) { pedal.detach(); pedal = null; }
         pedalStatus.value = '';
+        audioEl.value?.pause?.();
         unbindAudio();
         audioEl.value = null;
         const released = holdsLease ? editor.release() : null; // writes stop first, then the server is told
+        const releases = Promise.allSettled([released, handmicClosed, ...releaseState(base).pending]);
         modes.dispose();
         saver.dispose();
         alignment.dispose();
@@ -1181,8 +1250,7 @@ export function createCorrectionViewController(options) {
             doc.reset({ text: '' });
             doc.available.value = false;
         }
-        Promise.resolve(released).catch(() => {});
-        return handmicClosed;
+        return releases;
     }
 
     return {
@@ -1196,6 +1264,7 @@ export function createCorrectionViewController(options) {
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
+        hasDraft, prepare, switchingUser,
         fileAction, fileMessage, fileError, saveSession, openSession,
         client: scoped, adoptAudioRevision, bindAudio, bindAlignmentRoot, alignmentRootEl: () => alignmentRoot, alignmentNotice, onSync, onShortcut, onKeydown, onInput, onSelect, onTemplate, seekToResume, getPositionMs, seek,
         handmic, handmicModel,
@@ -1387,6 +1456,8 @@ export const CorrectionBody = {
     setup(props, ctx) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the correction view');
+        const registerSwitch = V.inject?.('clinicUserSwitch', null);
+        let unregisterSwitch;
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const leaseBar = V.ref(null);
@@ -1424,10 +1495,14 @@ export const CorrectionBody = {
             createAudioContext: props.createAudioContext || undefined,
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
-        if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
-            c.dispose();
+        V.onMounted?.(() => {
+            unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
+            c.start();
+        });
+        V.onBeforeUnmount?.(() => {
+            unregisterSwitch?.();
             dismissSessionReview();
+            return c.dispose();
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');
@@ -1444,7 +1519,8 @@ export const CorrectionBody = {
         const s = c.saver;
         const doc = s.document;
         const documentMode = V.computed(() => Boolean(doc?.available.value));
-        const canEdit = V.computed(() => e.canEdit.value && !c.asrWait.value && !c.documentLoading.value && !c.fileAction.value);
+        const canEdit = V.computed(() => e.canEdit.value && !c.asrWait.value && !c.documentLoading.value
+            && !c.fileAction.value && !c.switchingUser.value);
         const loading = V.computed(() => e.loading.value || c.documentLoading.value);
         const editorDescription = V.computed(() => {
             if (canEdit.value) return 'ccv-keys';

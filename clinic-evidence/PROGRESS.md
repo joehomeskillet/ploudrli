@@ -1,5 +1,9 @@
 # Speakr V8: geprüfte Änderungen im Klinik-Webclient
 
+## P-234 – Sicherer Benutzerwechsel (PAR-ADM-011)
+
+Der Klinik-Webclient schützt ungespeicherten Text und Ton beim Benutzerwechsel. Lokale synthetische Browserprüfungen decken Abbruch, bestätigtes Verwerfen, Speicherquittung vor der Abmeldung und getrennte Konten ab. Staging und der Referenzvergleich BT-ADM-011 stehen aus.
+
 ## P-252 – Geltungsbereiche für Textbausteine (PAR-VOC-008)
 
 Lokale API- und Editor-Tests prüfen persönliche, Pool- und globale Textbausteine: Pool-Mitglieder können freigegebenen Text einfügen, fremde Pools erhalten keinen Zugriff, und Schreibrechte werden separat geprüft. Lokale PNG-Referenzen sind an den Geltungsbereich gebunden. Staging und der vollständige Referenzvergleich BT-VOC-008 bleiben offen.
