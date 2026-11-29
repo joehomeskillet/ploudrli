@@ -96,9 +96,12 @@ def test_header_menu_points_at_admin_and_the_old_hashes_redirect_a_site_admin(li
     page.goto(base + "/#/aufnahmen")
     page.locator(".app-loading-overlay").first.wait_for(state="detached", timeout=30000)
     page.locator("[data-user-menu-toggle]").first.click()
-    links = page.locator("[data-testid=clinic-pages-menu] a[data-clinic-admin-link]")
-    hrefs = [links.nth(i).get_attribute("href") for i in range(links.count())]
-    assert len(hrefs) == 8 and all(h.startswith("/admin#/") for h in hrefs), hrefs
+    links = page.locator('[data-user-menu-dropdown] a[href^="/admin"]')
+    assert links.count() == 1
+    assert links.get_attribute("href") == "/admin"
+    links.click()
+    page.wait_for_url(base + "/admin")
+    page.get_by_test_id("clinic-v8-view-users").wait_for(state="visible", timeout=20000)
     # The old shell hash forwards a site admin to the same page below /admin.
     page.goto(base + "/#/verwaltung/benutzer")
     page.wait_for_url(re.compile(r"/admin#/benutzer$"), timeout=20000)

@@ -46,9 +46,10 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
         return active.left >= bounds.left - 1 && active.right <= bounds.right + 1;
     }"""
     page.wait_for_function(expect_in_nav)
-    menu = page.get_by_test_id("clinic-pages-menu")
     page.locator("[data-user-menu-toggle]").first.click()
-    menu.get_by_role("menuitem", name="Schreibkräfte-Pools").click()
+    menu = page.locator("[data-user-menu-dropdown]")
+    menu.locator('a[href="/admin"]').click()
+    nav.get_by_role("button", name="Schreibkräfte-Pools").click()
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibkräfte-Pools"]
     page.goto(base + "/admin")
