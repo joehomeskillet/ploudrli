@@ -85,7 +85,6 @@ export const RecordingsView = {
             await c.refresh({ afterMutation: true });
         }
 
-        const typeLabel = kind => RECORDING_TYPES[kind];
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -251,7 +250,7 @@ export const RecordingsView = {
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
         return { c, rowContext, captureReturn, rememberClickedAction, locateWorklist, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
+            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view"

@@ -588,14 +588,16 @@ def create_blueprint(
             target = recipient_defaults.submit(author_id, pool_id, actor_id=author_id)
         except recipient_defaults.RecipientDefaultError:
             target = None
-        if target is not None and target.mode == 'self_correction':
-            return jsonify(routable=True, **take_destination(target, []))
-        staff_pools = pools.routable_staff_pools(pool_id)
-        if not staff_pools:
+        self_correction = target is not None and target.mode == 'self_correction'
+        staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
+        if not (self_correction or staff_pools):
             return jsonify(routable=False)
         if target is None:
             return jsonify(routable=True)
-        return jsonify(routable=True, **take_destination(target, staff_pools))
+        destination = take_destination(target, staff_pools)
+        if target.recipient_user_ids:
+            destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
+        return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
     def recording_take(take_id: UUID):
@@ -699,12 +701,14 @@ def create_blueprint(
                                   actor_user_id=current_user.id, force=True,
                                   details={'fields': fields}) is None:
                 raise workflow.WorkflowError('audit_unavailable')
-            names = (take_destination(target, staff_pools) if 'take_id' in body
-                     else {'staff_service_names': pools.staff_service_names(staff_pools)})
             result = {'dictation_id': row.id, 'status': settled.status,
-                      'version': row.version_counter, 'etag': _etag(row), **names}
+                      'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
                 result['routing_target'] = workflow.routing_public(item, named=True)
+            if 'take_id' in body:
+                result.update(take_destination(target, staff_pools))
+            else:
+                result['staff_service_names'] = pools.staff_service_names(staff_pools)
             return result
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)

@@ -141,15 +141,15 @@ describe('clinic recorder upload', () => {
         const { recorder, stock, upload } = stoppedTake();
         const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'notiz' };
         upload.mockResolvedValueOnce({ id: 42 }).mockResolvedValueOnce(receipt);
-        await expect(recorder.uploadRecordedAudio({ title: 'Original', recording_type: 'notiz' }))
+        await expect(recorder.uploadRecordedAudio({ title: 'Original', recordingType: 'notiz', clientUploadId: 'first-take' }))
             .rejects.toThrow('no_receipt');
         expect(stock.clearRecording).not.toHaveBeenCalled();
-        await expect(recorder.uploadRecordedAudio({ title: 'Edited', recording_type: 'bericht' }))
+        await expect(recorder.uploadRecordedAudio({ title: 'Edited', recordingType: 'bericht', clientUploadId: 'second-take' }))
             .resolves.toEqual(receipt);
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: expect.any(String), clientUploadId: metadata.id, retry: false, recording_type: 'notiz' });
+        expect(metadata).toEqual({ id: 'first-take', retry: false, clientUploadId: 'first-take', recordingType: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
     });
 
@@ -202,7 +202,7 @@ describe('clinic recorder upload', () => {
         await expect(recorder.uploadRecordedAudio({ title: 'Test', recordingType: 'bericht', clientUploadId: 'new-id' }))
             .resolves.toBe(receipt);
         expect(upload).toHaveBeenCalledWith(file, 'Test', {
-            id: 'stored-id', clientUploadId: 'stored-id', retry: true, recording_type: 'bericht', useSpeechRecognition: false,
+            id: 'stored-id', clientUploadId: 'stored-id', retry: true, recordingType: 'bericht', useSpeechRecognition: false,
         });
         expect(onSaved).toHaveBeenCalledOnce();
     });
