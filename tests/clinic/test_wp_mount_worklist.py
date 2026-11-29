@@ -300,6 +300,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         expected = visible & matches
                         assert_items(pending.value, expected)
                         expect(rows).to_have_count(len(expected))
+                        expect(rows.locator(".titletext strong")).to_have_count(len(expected))
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)

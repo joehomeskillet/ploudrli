@@ -1682,10 +1682,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

@@ -189,18 +189,12 @@ const SCOPED_METADATA_COLUMNS = [
 const assigneeId = (row) => row.assignee_user_id ?? row.assignee?.id;
 const assigneeName = (row) => row.assignee?.display_name || row.recipient;
 
-/** Site from a field the server already returned. A team name is not a site. */
-function siteText(row) {
-    const site = row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
-    return site ? String(site) : 'Nicht angegeben';
-}
+// A staff team name does not identify the site.
+const siteName = (row) => row.site_label || (row.site && typeof row.site === 'object' ? row.site.name : row.site);
 
-const hasSite = (row) => siteText(row) !== 'Nicht angegeben';
-
-// Standort stays out of the table until one loaded row carries a site (Q-41).
 const RESPONSIBILITY_COLUMNS = Object.freeze([
     { key: 'assignee_name', label: 'Zuständig', text: (row) => assigneeName(row) || (assigneeId(row) == null ? 'Nicht zugewiesen' : 'Nicht angegeben') },
-    { key: 'site', label: 'Standort', text: siteText },
+    { key: 'site', label: 'Standort', text: (row) => String(siteName(row) || 'Nicht angegeben') },
     { key: 'deadline_at', label: 'Fällig bis' },
 ]);
 
@@ -917,10 +911,10 @@ export function createWorklistViewController(options) {
         // The fixed due-date column steps aside when the layout already shows deadline_at.
         // Standort appears only when the loaded response carries a site (Q-41).
         get scopedMetadataColumns() {
-            const shown = columns().some((col) => col.key === 'deadline_at');
-            const site = worklist.rows.value.some(hasSite);
-            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter((col) =>
-                !(shown && col.key === 'deadline_at') && (site || col.key !== 'site'))];
+            const hasDeadlineColumn = columns().some((col) => col.key === 'deadline_at');
+            const hasSite = worklist.rows.value.some(siteName);
+            return [...SCOPED_METADATA_COLUMNS, ...RESPONSIBILITY_COLUMNS.filter(({ key }) =>
+                !(hasDeadlineColumn && key === 'deadline_at') && (hasSite || key !== 'site'))];
         },
         detailRequest: (id) => id === detailId ? pendingDetail : null,
         refreshIfChanged: () => loadedRevision !== client.dictationChanges ? reload() : null,
@@ -1103,7 +1097,7 @@ export const WorklistView = {
   </div>
   <template v-else>
     <div v-if="c.view.assignmentNotice && !c.selectedId.value">
-      <p role="status">{{ c.view.assignmentNotice }}</p>
+      <p role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
       <a v-if="c.view.assignmentTarget" class="secondary clinic-assignment-followup" :href="c.view.assignmentTarget">Diktatdetails öffnen</a>
     </div>
     <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>

@@ -564,7 +564,7 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
         const c = controllerFor(fakeClient(base([row('1')])));
         await c.start();
-        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Zuständig');
         expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
         expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
         expect(WorklistView.template.match(/data-testid="sort-note"/g)).toHaveLength(1);
@@ -580,12 +580,16 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
     });
 
     it('shows the site column only when the server returns a site for a row', async () => {
-        const c = controllerFor(fakeClient(base([row('1'), row('2', { status: 'abgenommen', site_label: 'Bern' })])));
+        const withoutSite = row('1', { staff_pools: [{ name: 'Bern' }] });
+        const withSite = row('2', { status: 'abgenommen', site_label: 'Bern' });
+        const c = controllerFor(fakeClient(base([withoutSite, withSite])));
         await c.start();
         expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
         expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
         const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
         expect(site.text(c.worklist.rows.value[1])).toBe('Bern');
+        expect(site.text(withSite)).toBe('Bern');
+        expect(site.text(withoutSite)).toBe('Nicht angegeben');
         c.setChip('open');
         expect(c.chipRows.value.map((entry) => entry.dictation_id)).toEqual(['1']);
         expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Standort');
