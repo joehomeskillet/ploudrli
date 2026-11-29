@@ -675,11 +675,6 @@
                         <i class="fas fa-key"></i><span data-i18n="accountTabs.apiTokens">API tokens</span>
                     </a>
                     {% endif %}
-                    {% if not clinic_mode %}
-                    <a href="#" id="tab-webhooks" class="tab">
-                        <i class="fas fa-link"></i><span data-i18n="accountTabs.webhooks">Webhooks</span>
-                    </a>
-                    {% endif %}
                     <a href="#" id="tab-about" class="tab">
                         <i class="fas fa-info-circle"></i><span data-i18n="accountTabs.about">About</span>
                     </a>
@@ -2240,83 +2235,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                     </div>
                     {% endif %}
 
-                    <!-- Webhooks Tab Content -->
-                    {% if not clinic_mode %}
-                    <div id="content-webhooks" class="hidden tab-content">
-                      <div class="tab-scroll">
-                        <div class="space-y-6">
-                            <div class="flex items-center justify-between flex-wrap gap-3">
-                                <div>
-                                    <h2 class="text-2xl font-semibold text-[var(--text-primary)]" data-i18n="webhooks.title">Webhooks</h2>
-                                    <p class="text-sm text-[var(--text-muted)] mt-1" data-i18n="webhooks.subtitle">Get an HTTP request when a recording changes. Requests are signed with HMAC-SHA256 so receivers can check them.</p>
-                                </div>
-                                <button id="webhook-create-btn" class="inline-flex items-center gap-2 px-3 py-2 bg-[var(--bg-button)] text-[var(--text-button)] rounded-md hover:bg-[var(--bg-button-hover)] text-sm">
-                                    <i class="fas fa-plus"></i><span data-i18n="webhooks.addNew">Add webhook</span>
-                                </button>
-                            </div>
-
-                            <div id="webhook-list" class="space-y-3">
-                                <p class="text-sm text-[var(--text-muted)]" data-i18n="webhooks.loading">Loading…</p>
-                            </div>
-
-                            <!-- Add/edit modal -->
-                            <div id="webhook-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" data-shortcut-scope="dialog">
-                                <div class="bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto">
-                                    <div class="flex items-center justify-between p-4 border-b border-[var(--border-primary)]">
-                                        <h3 id="webhook-modal-title" class="text-lg font-medium text-[var(--text-primary)]" data-i18n="webhooks.modalTitleNew">New webhook</h3>
-                                        <button id="webhook-modal-close" class="text-[var(--text-muted)] hover:text-[var(--text-primary)]" aria-label="Close" data-i18n-aria-label="common.close"><i class="fas fa-times"></i></button>
-                                    </div>
-                                    <form id="webhook-form" class="p-4 space-y-4">
-                                        <input type="hidden" id="webhook-id-input" value="">
-                                        <div>
-                                            <label class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="webhooks.nameLabel">Name</label>
-                                            <input id="webhook-name-input" type="text" required maxlength="100" placeholder="n8n production" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm">
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="webhooks.urlLabel">URL</label>
-                                            <input id="webhook-url-input" type="url" required maxlength="500" placeholder="https://n8n.example.com/webhook/..." class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm">
-                                            <label class="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                                                <input id="webhook-allow-http-input" type="checkbox" class="rounded border-[var(--border-secondary)]">
-                                                <span data-i18n="webhooks.allowHttp">Allow http:// (intranet endpoints only)</span>
-                                            </label>
-                                        </div>
-                                        <div>
-                                            <span class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="webhooks.eventsLabel">Events</span>
-                                            <div id="webhook-events-checkboxes" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                                        </div>
-                                        <label class="flex items-center gap-2 text-sm">
-                                            <input id="webhook-enabled-input" type="checkbox" checked class="rounded border-[var(--border-secondary)]">
-                                            <span data-i18n="webhooks.enabled">Enabled</span>
-                                        </label>
-                                        <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-primary)]">
-                                            <button type="button" id="webhook-modal-cancel" class="px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)]" data-i18n="buttons.cancel">Cancel</button>
-                                            <button type="submit" class="px-3 py-2 bg-[var(--bg-button)] text-[var(--text-button)] rounded-md hover:bg-[var(--bg-button-hover)] text-sm" data-i18n="webhooks.saveButton">Save webhook</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-
-                            <!-- One-time secret display -->
-                            <div id="webhook-secret-banner" class="hidden p-4 bg-[var(--bg-success-light)] border border-[var(--border-success)] rounded-lg">
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-key text-[var(--text-success-strong)] mt-1"></i>
-                                    <div class="flex-1 min-w-0">
-                                        <p class="text-sm font-medium text-[var(--text-success-strong)]" data-i18n="webhooks.secretBannerTitle">Copy this secret now. It won't be shown again.</p>
-                                        <p class="text-xs text-[var(--text-muted)] mt-1" data-i18n="webhooks.secretBannerHint">Each request carries Speakr-Signature: sha256=&lt;hex&gt;, the HMAC-SHA256 of the raw body with this secret.</p>
-                                        <div class="mt-2 flex items-center gap-2">
-                                            <code id="webhook-secret-value" class="flex-1 px-2 py-1 bg-[var(--bg-tertiary)] text-[var(--text-primary)] rounded text-xs font-mono break-all"></code>
-                                            <button id="webhook-secret-copy" class="px-3 py-1 text-xs bg-[var(--bg-button)] text-[var(--text-button)] rounded hover:bg-[var(--bg-button-hover)]" data-i18n="webhooks.copy">Copy</button>
-                                            <button id="webhook-secret-dismiss" class="px-3 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]" data-i18n="buttons.close">Close</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                      </div>
-                      <div class="tab-footer"></div>
-                    </div>
-                    {% endif %}
-
                     <div id="content-about" class="hidden tab-content">
                       <div class="tab-scroll">
                         <!-- About — kept lean: identity strip + the two
@@ -2675,7 +2593,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                             <label class="flex items-start gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" class="token-scope-box mt-0.5" value="upload"> <span><span class="font-medium text-[var(--text-primary)]">upload</span>: <span data-i18n="account.tokensTab.scopeUpload">Upload recordings</span></span></label>
                             <label class="flex items-start gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" class="token-scope-box mt-0.5" value="process"> <span><span class="font-medium text-[var(--text-primary)]">process</span>: <span data-i18n="account.tokensTab.scopeProcess">Transcribe, summarize, chat and other model calls</span></span></label>
                             <label class="flex items-start gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" class="token-scope-box mt-0.5" value="delete"> <span><span class="font-medium text-[var(--text-primary)]">delete</span>: <span data-i18n="account.tokensTab.scopeDelete">Delete recordings, audio, tags, folders and speakers</span></span></label>
-                            <label class="flex items-start gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" class="token-scope-box mt-0.5" value="webhooks"> <span><span class="font-medium text-[var(--text-primary)]">webhooks</span>: <span data-i18n="account.tokensTab.scopeWebhooks">Manage webhooks</span></span></label>
                             <label class="flex items-start gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" class="token-scope-box mt-0.5" value="account"> <span><span class="font-medium text-[var(--text-primary)]">account</span>: <span data-i18n="account.tokensTab.scopeAccount">Change account settings</span></span></label>
                         </div>
                         <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.tokensTab.scopeHelp">Give an integration only the access it needs, and an expiry date. Scoped tokens work only in the Authorization header, and only on the API.</p>
@@ -3142,7 +3059,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             const tabOrganize = document.getElementById('tab-organize');
             const tabTemplates = document.getElementById('tab-templates');
             const tabTokens = document.getElementById('tab-tokens');
-            const tabWebhooks = document.getElementById('tab-webhooks');
             const tabAbout = document.getElementById('tab-about');
             const tabPreferences = document.getElementById('tab-preferences');
             const contentAccount = document.getElementById('content-account');
@@ -3154,14 +3070,13 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             const contentTags = document.getElementById('content-tags');
             const contentTemplates = document.getElementById('content-templates');
             const contentTokens = document.getElementById('content-tokens');
-            const contentWebhooks = document.getElementById('content-webhooks');
             const contentAbout = document.getElementById('content-about');
 
 
             // Simplified tab switching
             const tabSpeakers = document.getElementById('tab-speakers');
 
-            // Prompts, Speakers, API tokens and Webhooks are not rendered in CLINIC_MODE: skip what is absent.
+            // Prompts, Speakers and API tokens are not rendered in CLINIC_MODE: skip what is absent.
             const tabs = [
                 { tab: tabAccount, content: contentAccount, name: 'account' },
                 { tab: tabPreferences, content: contentPreferences, name: 'preferences' },
@@ -3170,7 +3085,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                 { tab: tabOrganize, content: contentOrganize, name: 'organize' },
                 { tab: tabTemplates, content: contentTemplates, name: 'templates' },
                 { tab: tabTokens, content: contentTokens, name: 'tokens' },
-                { tab: tabWebhooks, content: contentWebhooks, name: 'webhooks' },
                 { tab: tabAbout, content: contentAbout, name: 'about' }
             ].filter(({ tab, content }) => tab && content);
 
@@ -3196,8 +3110,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                     loadTemplates();
                 } else if (targetName === 'tokens') {
                     loadTokensTab();
-                } else if (targetName === 'webhooks') {
-                    loadWebhooks();
                 } else if (targetName === 'about') {
                     loadSystemInfo();
                 } else if (targetName === 'prompts') {
@@ -3309,13 +3221,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                 tabTokens.addEventListener('click', (e) => {
                     e.preventDefault();
                     showTokensTab();
-                });
-            }
-
-            if (tabWebhooks) {
-                tabWebhooks.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    switchToTab('webhooks');
                 });
             }
 
@@ -7880,9 +7785,6 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
         }
     });
     </script>
-
-    <!-- Webhooks tab logic (#275) -->
-    {% if not clinic_mode %}<script src="{{ url_for('static', filename='js/account-webhooks.js', v=app_version) }}"></script>{% endif %}
 
     <script>
         // Timezone select (#412): every zone the browser knows; "Automatic"

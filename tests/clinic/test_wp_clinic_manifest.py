@@ -25,9 +25,9 @@ def test_manifest_response_by_mode(monkeypatch, clinic_mode):
     response = client.get(MANIFEST_URL)
     assert response.status_code == 200
     manifest = response.json
+    assert 'share_target' not in manifest
     assert manifest['name'] == manifest['short_name'] == 'Ploudrli'
     assert all(icon['src'].startswith('/static/img/brand/') for icon in manifest['icons'])
-    assert 'share_target' not in manifest
     upstream = json.loads((Path(app.static_folder) / 'manifest.json').read_text(encoding='utf-8'))
     assert manifest['name'] == manifest['short_name'] == 'Ploudrli'
     assert all(shortcut['icons'][0]['src'] == '/static/img/brand/icon-192.png'

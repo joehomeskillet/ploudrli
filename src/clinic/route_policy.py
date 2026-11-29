@@ -86,7 +86,7 @@ _AUTH = _split("""
     api_v1.list_recording_changes api_v1.list_recordings api_v1.list_tags
     api_v1.search_recordings_v1 api_v1.update_auto_summarization api_v1.update_folder
     api_v1.update_tag api_v1.upload_recording
-    export_templates.apply_filename_template export_templates.create_default_export_templates
+    export_templates.create_default_export_templates
     export_templates.create_export_template export_templates.delete_export_template
     export_templates.get_export_templates export_templates.update_export_template
     folders.create_folder folders.delete_folder folders.get_folders folders.update_folder
@@ -148,11 +148,6 @@ _DISABLED = {
         inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
         inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
         admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
-    'user_webhooks': """
-        webhooks.create_webhook webhooks.delete_webhook webhooks.get_delivery
-        webhooks.get_webhook webhooks.list_deliveries webhooks.list_webhooks
-        webhooks.replay_delivery webhooks.rotate_secret webhooks.test_fire
-        webhooks.update_webhook""",
     'personal_api_tokens': """
         tokens.create_token tokens.list_tokens tokens.revoke_token tokens.update_token
         api_v1.exchange_sso_token api_v1.get_current_token api_v1.revoke_current_token""",
@@ -170,7 +165,7 @@ _DISABLED = {
         api_v1.api_regenerate_title api_v1.start_summarization""",
     'stock_unversioned_export': """
         recordings.download_notes_word recordings.download_summary_word
-        recordings.download_transcript_with_template recordings.export_existing_recordings""",
+        recordings.download_transcript_with_template""",
     'clinical_user_hard_delete': """
         recordings.delete_recording recordings.delete_recording_audio
         recordings.bulk_delete_recordings api_v1.delete_recording
@@ -232,8 +227,6 @@ _BODY_ROUTES = {
 _EXTRAS: dict[str, dict] = {
     # merge can hard-delete its sources (delete_originals) or their audio.
     'recordings.merge_recordings_endpoint': {'delete_flags': ('delete_originals', 'remove_original_audio')},
-    # exports every recording of the caller: each one needs the export grant.
-    'recordings.export_existing_recordings': {'batch_all': True},
     # scope=all gives an admin the global counts.
     'api_v1.get_stats': {'forbid_args': (('scope', 'all'),)},
 }

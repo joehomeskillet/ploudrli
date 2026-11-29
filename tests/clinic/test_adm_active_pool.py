@@ -72,8 +72,7 @@ def _exercise() -> None:
 
     def upload(client, headers, sample, *, take_id=None):
         with patch('src.services.recording_ingestion.get_duration', return_value=None), \
-             patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-             patch('src.services.webhook_dispatch.emit_webhook_event'):
+             patch('src.services.recording_ingestion.get_creation_date', return_value=None):
             return client.post('/upload', headers=headers, data={
                 'file': (BytesIO(b'\x03ds2' + bytes([sample]) * 2048), f'p146-{sample}.ds2'),
                 'client_upload_id': f'p146-{uuid4().hex}', 'use_speech_recognition': 'false',
