@@ -12,6 +12,15 @@
     font-size: var(--fs-body);
 }
 
+/* Ploudrli layout (SDD 1.4): the page sits flat on the canvas under every account theme; themes/cards.css
+   would otherwise frame main with a border, radius and margin. Specificity (0,3,2) beats the theme rules. */
+html[data-ui-theme] body .v8-ui main.main-content {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
 /* Flatten the list shell even when the selected account theme frames other pages. */
 html[data-ui-theme] body .v8-ui .main-content:has(> .content > .clinic-list-page) {
     padding: 0;
