@@ -1052,20 +1052,7 @@ def handle_unauthorized():
     are not used here: a browser page load of such a path keeps the login
     redirect.
     """
-    presented_token = bool(
-        request.headers.get('Authorization', '').startswith('Bearer ')
-        or request.headers.get('X-API-Token')
-        or request.headers.get('API-Token')
-        or request.args.get('token')
-    )
-    asks_for_json = (
-        request.is_json
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-        or request.accept_mimetypes.best_match(
-            ('text/html', 'application/json', 'application/problem+json')
-        ) in {'application/json', 'application/problem+json'}
-    )
-    if request.path.startswith('/api/') or presented_token or asks_for_json:
+    if _clinic_errors.wants_json():
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
