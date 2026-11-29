@@ -16,9 +16,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.clinic.identity import ClinicAccountPolicy
 from src.models import User
-from tests.clinic.clinic_support import browser_session
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -39,12 +37,9 @@ def signed_in():
         db.session.commit()
         client = app.test_client()
         with client.session_transaction() as sess:
-            sess.update(browser_session(user.id), _fresh=True)
+            sess["_user_id"] = str(user.id)
+            sess["_fresh"] = True
         yield client
-        policy = db.session.get(ClinicAccountPolicy, user.id)
-        if policy is not None:
-            db.session.delete(policy)
-            db.session.flush()
         db.session.delete(db.session.get(User, user.id))
         db.session.commit()
     app.config["WTF_CSRF_ENABLED"] = previous
