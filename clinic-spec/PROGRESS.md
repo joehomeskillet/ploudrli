@@ -133,3 +133,7 @@ Sechs alte Detail- und Dialogvorlagen sind entfernt. Die Sprechertests bleiben, 
 Die Browsermatrix verwendet wieder die Breite des gewählten Viewports. Q-MOBILE begrenzt Geräte mit grobem Zeiger auf die Aufnahme. Der Schreibplatz gibt die Bearbeitungssperre beim Schliessen frei. Die Live-Übergabe behält ihren Schutz beim Benutzerwechsel. Der Arbeitspaketbericht enthält die lokalen Prüfungen mit synthetischen Daten und die offenen Befunde.
 
 Die mobile Startseite verwendet gemäss Q-MOBILE den Titel «Meine offenen Aufnahmen». Die Browserprüfungen folgen der automatischen Speicherung und dem Versand im Schreibplatz oder über das konfigurierte Standardziel auf Mobilgeräten. Die Schaltflächen für Abschluss und Versand erreichen die geforderte Höhe von 48 Pixeln.
+
+## WAVE-TESTS – Abgleich mit dem aktuellen Klinikstand
+
+Die Aufnahmenliste zeigt bei laufender Texterstellung auch, ob die Transkription wartet oder läuft. Der Schreibplatz fordert fehlende Wortzeiten erst an, wenn die aktuelle Audiofassung geladen ist. Die Browser-Fixture für die Live-Übergabe legt die Autorenpool-Mitgliedschaft einmal an. Paketentscheide und Prüfausgaben stehen in `.wp/REPORT.md`.
