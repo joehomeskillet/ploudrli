@@ -1073,14 +1073,17 @@ export function createCorrectionViewController(options) {
     }
 
     async function open() {
-        if (v8) await refreshAsrWait();
-        if (disposed) return null;
-        if (opts.openMode === 'correction' && !asrWait.value) {
-            const res = await client.request('/dictations/' + encodeURIComponent(dictationId) + '/leases');
-            if (!disposed && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
+        const waiting = v8 && refreshAsrWait();
+        if (opts.openMode === 'correction') {
+            await waiting;
+            if (disposed) return null;
+            if (!asrWait.value) {
+                const res = await client.request(dictationPath + '/leases');
+                if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
+            }
         }
         // Opening can acquire the write lease while only reading alignment.
-        const res = await load({ readOnlyAlignment: true });
+        const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
         if (!disposed && !res?.ok && opts.openMode === 'correction'
             && editor.lease.value.status === 'held') await editor.release();
         return res;
@@ -1130,19 +1133,15 @@ export function createCorrectionViewController(options) {
                     return false;
                 }
             }
-            if ((!navigate || reviewOnClose) &&
-                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
+            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
                 const result = await editor.release({ confirm: reviewOnClose }).catch(() => null);
                 if (disposed) return false;
-                if (!result?.released) {
+                if ((!navigate || reviewOnClose) && !result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
                     return false;
                 }
                 closeMessage.value = '';
                 if (reviewOnClose) await opts.onSessionEnd(navigate);
-                if (disposed) return false;
-            } else if (editor.lease.value.status === 'held') {
-                await editor.release();
                 if (disposed) return false;
             }
             if (!navigate) return true;
@@ -1393,13 +1392,13 @@ export const CorrectionBody = {
         const leaseBar = V.ref(null);
         const sessionReviewOpen = V.ref(false);
         let finishSessionReview;
+        let stayInEditor = false;
         function dismissSessionReview() {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            if (!finish) return;
-            finish();
-            V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
+            finish?.();
+            if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const c = createCorrectionViewController({
             client: props.client || undefined,
@@ -1414,6 +1413,7 @@ export const CorrectionBody = {
                 // Lease release has already queued the proposals. The host can defer review during navigation.
                 if (navigate && !props.shouldReviewOnClose()) return;
                 return new Promise((resolve) => {
+                    stayInEditor = !navigate;
                     finishSessionReview = resolve;
                     sessionReviewOpen.value = true;
                 });
@@ -1445,6 +1445,12 @@ export const CorrectionBody = {
         const doc = s.document;
         const documentMode = V.computed(() => Boolean(doc?.available.value));
         const canEdit = V.computed(() => e.canEdit.value && !c.asrWait.value && !c.documentLoading.value && !c.fileAction.value);
+        const loading = V.computed(() => e.loading.value || c.documentLoading.value);
+        const editorDescription = V.computed(() => {
+            if (canEdit.value) return 'ccv-keys';
+            if (c.asrWait.value) return 'ccv-keys ccv-asr-status';
+            return loading.value ? 'ccv-keys' : 'ccv-keys ccv-readonly';
+        });
         const m = c.modes;
         const finishOptions = V.shallowRef(null);
         const finishWorkflow = createWorkflowActions({ client: c.client, reactive: V.reactive });
@@ -2052,7 +2058,7 @@ export const CorrectionBody = {
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
             await V.nextTick();
-            const field = documentMode.value ? runRoot.value?.querySelector('textarea') : textEl.value;
+            const field = documentMode.value ? runRoot.value?.querySelector('textarea.document-run') : textEl.value;
             field?.focus();
         }
         const fileInput = V.shallowRef(null);
@@ -2110,7 +2116,7 @@ export const CorrectionBody = {
             documentMode, doc, setRunRoot, currentRun, selectedNodeIndex, canSeekRun, currentLink, historyState, historyAction,
             FORMATS, formatName, runLabel, insertParagraph, insertManualRun, moveParagraph, documentFeedback, replaceMatches, onRunSelection, onRunInput, onRunPaste, activatePassage,
             text: e.text, canEdit, editAllowed: e.canEdit, dirty: e.dirty, textRevisionId: e.textRevisionId,
-            loading: V.computed(() => e.loading.value || c.documentLoading.value), error: e.error, manual: e.manual,
+            loading, editorDescription, error: e.error, manual: e.manual,
             lease: e.lease, audio: e.audio, audioSynced: e.audioSynced,
             template: e.template, templates: e.templates, templatesError: e.templatesError,
             editorAnnouncement: e.announcement,
@@ -2199,7 +2205,7 @@ export const CorrectionBody = {
     <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
       <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"
-              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || Boolean(fileAction)"
+              class="button primary" :style="FOCUS" :disabled="asrSkipBusy || loading || sessionReviewOpen || Boolean(fileAction)"
               @click="startManualWriting">Manuell schreiben</button>
     </div>
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
@@ -2398,7 +2404,7 @@ export const CorrectionBody = {
             <div v-for="(node, nodeIndex) in doc.doc.value.nodes" :key="node.id" :data-node-id="node.id" class="document-paragraph" role="group" :aria-label="'Absatz ' + (nodeIndex + 1)">
               <textarea v-for="(run, runIndex) in node.runs" :key="run.id" class="document-run" :data-run-id="run.id" :rows="Math.min(6, run.text.split('\\n').length)"
                         :data-testid="nodeIndex === 0 && runIndex === 0 ? 'text' : null" :value="run.text" :readonly="!canEdit" :aria-readonly="String(!canEdit)"
-                        :placeholder="!text && canEdit ? TEXT.startTyping : null" :aria-label="runLabel(run, nodeIndex, runIndex)" :aria-describedby="canEdit ? 'ccv-keys' : asrWait ? 'ccv-keys ccv-asr-status' : 'ccv-keys ccv-readonly'"
+                        :placeholder="!text && canEdit ? TEXT.startTyping : null" :aria-label="runLabel(run, nodeIndex, runIndex)" :aria-describedby="editorDescription"
                         :data-playing="highlightOn && run.id === currentLink ? 'true' : null"
                         :style="{ ...FOCUS, fontSize: fontPx + 'px', fontWeight: run.bold ? 'bold' : null, fontStyle: run.italic ? 'italic' : null, textDecoration: run.underline ? 'underline' : null }"
                         @focus="onRunSelection($event, node.id, run.id)" @pointerdown="onRunSelection($event, node.id, run.id)" @select="onRunSelection($event, node.id, run.id)"
@@ -2410,7 +2416,7 @@ export const CorrectionBody = {
             <div class="word-backdrop-content" :style="{ fontSize: fontPx + 'px', transform: 'translateY(' + (-editorScroll) + 'px)' }">{{ text.slice(0, inlineWord.start) }}<mark ref="reviewMark" data-active-word :data-review-span="reviewSpan ? '' : null" :style="reviewSpan ? { background: 'var(--ui-hover)', boxShadow: 'inset 0 -2px 0 var(--brand-accent)' } : null">{{ text.slice(inlineWord.start, inlineWord.end) }}</mark>{{ text.slice(inlineWord.end) }}</div>
           </div>
           <textarea v-if="!documentMode" class="editor" :ref="setTextEl" :style="{ ...FOCUS, fontSize: fontPx + 'px' }" :value="text" :readonly="!canEdit" :aria-readonly="String(!canEdit)"
-                    :aria-label="TEXT.text" :aria-describedby="canEdit ? 'ccv-keys' : asrWait ? 'ccv-keys ccv-asr-status' : 'ccv-keys ccv-readonly'" data-testid="text"
+                    :aria-label="TEXT.text" :aria-describedby="editorDescription" data-testid="text"
                     @scroll.passive="editorScroll = $event.target.scrollTop" @input="onTextInput($event)" @keydown="onTextKeydown($event)" @select="followOn = false; c.onSelect($event)"
                     @keyup="c.onSelect($event)" @mouseup="c.onSelect($event)"></textarea>
         </div>

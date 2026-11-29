@@ -55,13 +55,14 @@ def export_client(monkeypatch):
     app = Flask(__name__)
     app.config.update(TESTING=True, SECRET_KEY="synthetic-export-fidelity")
     LoginManager(app).user_loader(lambda uid: User(int(uid)))
-    state = {"graphic": PNG, "requested": [], "include_audio": []}
+    state = {"session": BundleSession(_document(), WAV, 4), "graphic": PNG, "requested": [], "include_audio": []}
 
     def load(actor, dictation_id, include_audio):
-        if actor != 7 or dictation_id != DID:
-            return None
-        state["include_audio"].append(include_audio)
-        return BundleSession(_document(), WAV if include_audio else b"", 4)
+        if actor == 7 and dictation_id == DID:
+            state["include_audio"].append(include_audio)
+            saved = state["session"]
+            return BundleSession(saved.doc, saved.audio if include_audio else b"", saved.version)
+        return None
 
     def load_graphic(actor, dictation_id, object_id):
         state["requested"].append((actor, dictation_id, object_id))
