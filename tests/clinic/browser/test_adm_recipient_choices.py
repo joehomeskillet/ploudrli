@@ -51,7 +51,7 @@ def open_grants(page, base, user="Alpha"):
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
     expect(nav).to_be_attached()
     _expand_admin_nav(page)
-    nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    nav.get_by_role("button", name="Benutzer", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     view = users.get_by_role("region", name="Fachrechte", exact=True)

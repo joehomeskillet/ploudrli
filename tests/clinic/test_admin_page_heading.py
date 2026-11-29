@@ -29,8 +29,8 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
         nav = page.get_by_test_id("clinic-v8-nav")
         notice = nav.get_by_test_id("clinic-admin-withheld")
         expect(notice).to_be_visible()
-        assert "Aktivität und Audit" in notice.inner_text()
-        button = nav.get_by_role("button", name="Benutzer und Rollen", exact=True)
+        assert "Diktatverlauf und Statistik" in notice.inner_text()
+        button = nav.get_by_role("button", name="Benutzer", exact=True)
         button.focus()
         button.press("Tab")
         pools = nav.get_by_test_id("clinic-v8-panel-admin-pools")
@@ -43,7 +43,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_be_visible()
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Aktivität und Audit")
+    expect(denied).to_contain_text("Diktatverlauf und Statistik")
     expect(denied).to_contain_text("nicht freigegeben")
     assert denied.bounding_box()["y"] < height
     assert not errors, errors

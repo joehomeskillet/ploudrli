@@ -27,8 +27,7 @@ export const SELECTABLE_POLICIES = ['local_only'];
 const BASE = '/admin/users';
 
 export const LABELS = Object.freeze({
-    title: 'Konten der Autoren und Schreibkräfte',
-    description: 'Anmeldekonten anlegen, bearbeiten, sperren und Einmalcodes ausstellen. Diktate und Pools werden hier nicht vergeben.',
+    title: 'Konten',
     list: 'Konten',
     create: 'Konto anlegen',
     createTitle: 'Neues Konto',
@@ -43,7 +42,7 @@ export const LABELS = Object.freeze({
     disable: 'Deaktivieren',
     reactivate: 'Reaktivieren',
     recovery: 'Einmalcode ausstellen',
-    recoveryCode: 'Einmalcode (wird nur jetzt angezeigt)',
+    recoveryCode: 'Dieser Einmalcode wird nur einmal angezeigt.',
     dismissCode: 'Code ausblenden',
     username: 'Benutzername',
     email: 'E-Mail-Adresse',
@@ -58,8 +57,8 @@ export const LABELS = Object.freeze({
     cancel: 'Abbrechen',
     reload: 'Erneut laden',
     retry: 'Erneut versuchen',
-    noImplicitAccess: 'Identitätsrollen geben keinen Zugriff auf Diktate. Fachrechte werden separat erteilt.',
-    entraNote: 'Entra ist vorbereitet, aber noch nicht aktiviert.',
+    noImplicitAccess: 'Administrationsrollen geben keinen Zugriff auf Diktate.',
+    entraNote: 'Die Anmeldung mit Entra ist noch nicht verfügbar.',
     statuses: { active: 'Aktiv', disabled: 'Deaktiviert', pending_activation: 'Aktivierung ausstehend' },
     policies: { local_only: 'Nur lokal', local_and_entra: 'Lokal und Entra', entra_only: 'Nur Entra',
         device_only: 'Nur Gerät', [MISSING_POLICY_FILTER]: 'Keine Anmelderichtlinie' },
@@ -74,8 +73,8 @@ export const LABELS = Object.freeze({
         username_required: 'Bitte einen Benutzernamen eingeben.',
         invalid_username_length: 'Der Benutzername muss 2 bis 120 Zeichen lang sein.',
         email_required: 'Bitte eine E-Mail-Adresse eingeben.',
-        admin_recovery_forbidden: 'Administratorkonten werden nur über die Serverkonsole wiederhergestellt. Ein Einmalcode kann hier nicht ausgestellt werden.',
-        conflict: 'Das Konto wurde inzwischen geändert oder die Änderung ist nicht möglich. Der aktuelle Stand wurde geladen; Ihre Eingaben wurden verworfen.',
+        admin_recovery_forbidden: 'Wenden Sie sich für die Wiederherstellung eines Administratorkontos an die IT.',
+        conflict: 'Der aktuelle Kontostand wurde geladen. Geben Sie Ihre Änderungen erneut ein.',
         permission: 'Keine Berechtigung für diese Aktion.',
         network: 'Die Verbindung ist fehlgeschlagen. Bitte erneut versuchen.',
         UNKNOWN: 'Das Ergebnis ist unbekannt. Bitte Konten neu laden und prüfen.',
@@ -471,7 +470,7 @@ export const AccountsAdminPanel = {
             if (!row) return false;
             if (status === 'disabled' && !await confirmDialog({
                 title: 'Konto deaktivieren',
-                message: `Konto „${row.username}“ wirklich deaktivieren? Die Anmeldung wird gesperrt; Diktate und Auditgeschichte bleiben erhalten.`,
+                message: `Nach der Deaktivierung kann sich «${row.username}» nicht mehr anmelden.`,
                 confirmLabel: LABELS.disable,
                 cancelLabel: LABELS.cancel,
                 danger: true,
@@ -486,21 +485,19 @@ export const AccountsAdminPanel = {
         if (!this.s.filters.sort) await this.browse();
     },
     template: `
-<section class="cadm-panel" aria-labelledby="acc-title" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
-  <header class="cadm-panel__head">
+<section class="cadm-panel" :class="{ 'border-0 p-0': embedded }" aria-labelledby="acc-title" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
+  <h2 v-if="embedded" id="acc-title" class="sr-only">{{ labels.list }}</h2>
+  <header v-if="!embedded" class="cadm-panel__head">
     <div>
-      <h2 id="acc-title" class="cadm-title">{{ embedded ? 'Lokale Konten' : labels.title }}</h2>
-      <p v-if="!embedded" class="cadm-desc">{{ labels.description }}</p>
+      <h2 id="acc-title" class="cadm-title">{{ labels.title }}</h2>
     </div>
-    <div v-if="!embedded" class="cadm-panel__tools">
-      <button type="button" class="btn btn--primary" :disabled="s.busy" @click="openEditor($event)">
-        <i class="fas fa-user-plus" aria-hidden="true"></i><span>{{ labels.create }}</span>
-      </button>
+    <div class="cadm-panel__tools">
+      <button type="button" class="btn btn--primary" :disabled="s.busy" @click="openEditor($event)">{{ labels.create }}</button>
     </div>
   </header>
-  <p v-if="!embedded" class="banner banner--info"><i class="fas fa-info-circle" aria-hidden="true"></i><span>{{ labels.noImplicitAccess }}</span></p>
+  <p v-if="!embedded" class="cadm-hint">{{ labels.noImplicitAccess }}</p>
   <div v-if="s.error" role="alert" class="banner banner--danger">
-    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i><span>{{ s.message }}</span>
+    <span>{{ s.message }}</span>
     <button type="button" class="btn btn--sm btn--ghost" v-if="s.error === 'network' || s.error === 'UNKNOWN'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
   <div v-if="s.recoveryCode" role="status" class="cadm-code">
@@ -509,7 +506,7 @@ export const AccountsAdminPanel = {
     <button type="button" class="btn btn--sm btn--ghost" @click="controller.dismissCode()">{{ labels.dismissCode }}</button>
   </div>
   <div v-if="s.loaded" class="filterbar cadm-account-filters">
-    <label class="field search"><span>Suche</span><input type="search" :value="query" @input="query = $event.target.value; browse()" placeholder="Anmeldename oder E-Mail"></label>
+    <label class="field search"><span>Suche</span><input type="search" :value="query" @input="query = $event.target.value; browse()" placeholder="Benutzername oder E-Mail"></label>
     <label id="acc-role-filter" class="field"><span id="acc-role-label">Rolle</span><select aria-labelledby="acc-role-label" v-model="role" @change="browse()">
       <option value="">Alle Rollen</option><option value="is_admin">{{ labels.roleAdmin }}</option>
       <option value="is_identity_admin">{{ labels.roleIdentity }}</option><option value="none">Keine Administrationsrolle</option>
@@ -531,7 +528,7 @@ export const AccountsAdminPanel = {
     </select></label>
   </div>
   <button v-if="s.loaded && filterActive" type="button" class="btn btn--sm btn--ghost" @click="resetFilters">Filter zurücksetzen</button>
-  <p v-if="s.loaded" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
+  <p v-if="s.loaded && (rows.length || filterActive)" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
   <div v-if="rows.length" class="cadm-tablewrap cadm-tablewrap--stack">
     <table class="cadm-table cadm-table--stack cadm-account-table" :aria-label="labels.list">
       <thead><tr>
@@ -549,8 +546,8 @@ export const AccountsAdminPanel = {
           <td :id="'acc-' + a.id + '-email'" class="cadm-cell--wide" :data-label="labels.email">{{ a.email }}</td>
           <td :id="'acc-' + a.id + '-roles'" :data-label="labels.roles">
             <span class="cadm-badges">
-              <span v-if="a.is_admin" class="pill-status pill-status--info">{{ labels.roleAdmin }}</span>
-              <span v-if="a.is_identity_admin" class="pill-status pill-status--processing">{{ labels.roleIdentity }}</span>
+              <span v-if="a.is_admin">{{ labels.roleAdmin }}</span>
+              <span v-if="a.is_identity_admin">{{ labels.roleIdentity }}</span>
               <span v-if="!a.is_admin && !a.is_identity_admin" class="cadm-muted">{{ labels.noRole }}</span>
             </span>
           </td>
@@ -596,17 +593,8 @@ export const AccountsAdminPanel = {
           <label for="acc-account-note">{{ labels.accountNote }}</label>
           <textarea id="acc-account-note" class="field" rows="4" maxlength="4000" v-model="s.draft.account_note"></textarea>
         </div>
-      <div v-for="limit in limits" :key="limit.key" class="cadm-field">
-        <label :for="'acc-' + limit.key">{{ limit.label }}</label>
-        <input :id="'acc-' + limit.key" class="field" type="number" min="1" max="2147483647" step="1"
-          :placeholder="s.draft.mode === 'create' && limit.key === 'storage_quota_mb' ? 'Systemstandard' : 'Unbegrenzt'" v-model="s.draft[limit.key]">
-      </div>
       <template v-if="s.draft.mode === 'edit'">
-        <div class="cadm-field cadm-field--wide">
-          <p class="cadm-hint">Zuletzt aktiv: {{ seen(s.base.last_seen_at) }} · Diktate: {{ s.base.recordings_count }} · Speicher: {{ (s.base.storage_used / 1048576).toLocaleString('de-CH', { maximumFractionDigits: 1 }) }} MB</p>
-          <p class="cadm-hint">Diesen Monat: {{ s.base.current_token_usage }} Token · {{ s.base.current_transcription_usage_minutes }} Minuten transkribiert</p>
-          <label v-if="s.base.login_locked" class="cadm-check"><input type="checkbox" v-model="s.draft.unlock_login"> Anmeldesperre aufheben</label>
-        </div>
+        <label v-if="s.base.login_locked" class="cadm-check cadm-field--wide"><input type="checkbox" v-model="s.draft.unlock_login"> Anmeldesperre aufheben</label>
         <div class="cadm-field">
           <label for="acc-policy">{{ labels.loginPolicy }}</label>
           <select id="acc-policy" class="field" v-model="s.draft.login_policy" :disabled="!s.base.login_policy" aria-describedby="acc-entra">
@@ -622,8 +610,22 @@ export const AccountsAdminPanel = {
           <label class="cadm-check"><input type="checkbox" v-model="s.draft.is_identity_admin"> {{ labels.isIdentityAdmin }}</label>
         </fieldset>
       </template>
+      <details class="cadm-field--wide" :open="s.error === 'invalid_profile'">
+        <summary>Weitere Einstellungen</summary>
+        <div class="cadm-form mt-3">
+          <div v-for="limit in limits" :key="limit.key" class="cadm-field">
+            <label :for="'acc-' + limit.key">{{ limit.label }}</label>
+            <input :id="'acc-' + limit.key" class="field" type="number" min="1" max="2147483647" step="1"
+              :placeholder="s.draft.mode === 'create' && limit.key === 'storage_quota_mb' ? 'Systemstandard' : 'Unbegrenzt'" v-model="s.draft[limit.key]">
+          </div>
+          <div v-if="s.draft.mode === 'edit'" class="cadm-field cadm-field--wide">
+            <p class="cadm-hint">Zuletzt aktiv: {{ seen(s.base.last_seen_at) }} · Diktate: {{ s.base.recordings_count }} · Speicher: {{ (s.base.storage_used / 1048576).toLocaleString('de-CH', { maximumFractionDigits: 1 }) }} MB</p>
+            <p class="cadm-hint">Diesen Monat: {{ s.base.current_token_usage }} Token · {{ s.base.current_transcription_usage_minutes }} Minuten transkribiert</p>
+          </div>
+        </div>
+      </details>
       <div class="cadm-form__actions">
-        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ embedded ? 'Speichern und schließen' : labels.ok }}</button>
+        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ embedded ? 'Speichern und schliessen' : labels.ok }}</button>
         <button type="button" class="btn btn--ghost" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
         <button type="button" class="btn btn--quiet" @click="controller.cancel()">{{ labels.cancel }}</button>
       </div>

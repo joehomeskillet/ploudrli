@@ -286,10 +286,9 @@ describe('vocabulary ui', () => {
         await store.search({ filter: 'active' });
         expect(store.state.entries).toEqual([reactivated]);
         expect(VOCABULARY_TEMPLATE).toContain('<p id="voc-asr-suppression" class="note">');
-        expect(VOCABULARY_TEMPLATE).toContain("label('clinic.vocabulary.asrSuppressionUnavailable')");
+        expect(VOCABULARY_TEMPLATE).not.toContain("label('clinic.vocabulary.asrSuppressionUnavailable')");
         expect(VOCABULARY_TEMPLATE).toContain("label('clinic.vocabulary.asrSuppressionDetail')");
-        expect(label('clinic.vocabulary.asrSuppressionUnavailable')).toBe('ASR-Wortunterdrückung nicht verfügbar');
-        expect(label('clinic.vocabulary.asrSuppressionDetail')).toContain('weiterhin erkennen');
+        expect(label('clinic.vocabulary.asrSuppressionDetail')).toBe('Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.');
     });
 
     it('stale version keeps the newer server state and does not retry', async () => {

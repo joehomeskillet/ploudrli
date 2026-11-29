@@ -105,7 +105,7 @@ def show_activity(page, base):
     show_dictation_tab(page, "activity", "history")
     history = page.get_by_test_id("history-section").locator(".clinic-history")
     expect(history.locator(".clinic-history-item").first).to_be_visible()
-    expect(history).to_contain_text("Automatische Transkription")
+    expect(history).to_contain_text("Text automatisch erstellt")
 
 
 def show_recording(page, base, *, recorder_only=False):
@@ -191,7 +191,7 @@ def show_vocabulary(page, base):
 def show_commands(page, base):
     support._open_shell_view(page, base, "#/verwaltung/befehle-vorlagen")
     view = page.get_by_test_id("clinic-commands-templates-view")
-    expect(view.get_by_role("heading", name="Befehlsübersicht", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Gespeicherte Befehle", exact=True)).to_be_visible()
     expect(view.get_by_role("status")).to_have_text("Noch keine Sprachbefehle vorhanden.")
 
 

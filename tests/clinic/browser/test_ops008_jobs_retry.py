@@ -83,7 +83,9 @@ def test_admin_requeues_failed_job(browser: Browser, tmp_path: Path, monkeypatch
             failed = view.get_by_role("row").filter(has_text="Audiodatei beschädigt")
             expect(failed).to_contain_text("Fehlgeschlagen", timeout=support.SHOW_TIMEOUT_MS)
             expect(view).not_to_contain_text("synthetic private detail")
-            expect(view.get_by_test_id("stuck-ids")).to_have_text("Hängende Aufträge: 22")
+            view.get_by_text("Details zur Verarbeitung", exact=True).click()
+            expect(view.get_by_test_id("stuck-ids")).to_be_visible()
+            expect(view.get_by_test_id("stuck-ids")).to_have_text("Ohne Fortschritt: 22")
             expect(view.get_by_test_id("oldest-queued-age")).to_be_visible()
             with page.expect_response(lambda r: r.url.endswith("/jobs/11/retry") and r.request.method == "POST") as retry:
                 failed.get_by_role("button", name="Erneut versuchen, Auftrag 11", exact=True).click()

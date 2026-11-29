@@ -3714,11 +3714,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                             // Withheld only when the API refuses the account (401/403); a missing route or a network error leaves the page to show its own state.
                             clinicAdminViews.forEach((entry, index) => { access[entry.view] = results[index].outcome !== 'permission'; });
                             clinicAdminAccess.value = access;
-                            // Menu entries of withheld pages are hidden (header-controls.html).
-                            document.querySelectorAll('[data-clinic-admin-link]').forEach((link) => {
-                                const entry = clinicAdminViews.find((item) => item.view === link.getAttribute('data-clinic-admin-link'));
-                                link.hidden = !!entry && !access[entry.view];
-                            });
                             return access;
                         });
                 }
@@ -3735,7 +3730,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             if (clinicMenu) {
                 watch(currentView, (view) => { if (clinicAdminViews.some((entry) => entry.view === view)) probeClinicAdmin(); }, { flush: 'sync', immediate: true });
-                if (appRootElement.dataset.clinicAdmin === 'True') onMounted(() => { probeClinicAdmin(); });
             }
             // end V8 Verwaltung views (v8-114)
             const uiComposable = useUI(state, utils, processedTranscription);

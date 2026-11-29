@@ -153,7 +153,7 @@ describe('columns ui', () => {
         const reactive = vi.fn((v) => v);
         const composable = useColumnsEditor({ reactive }, { client: fakeClient() });
         expect(reactive).toHaveBeenCalled();
-        expect(composable.labels.title).toBe('Metadatenspalten');
+        expect(composable.labels.title).toBe('Spalten');
         const comp = columnsComponent({ reactive }, { client: fakeClient() });
         expect(comp.template).toContain('role="region"');
         expect(comp.template).toContain('aria-labelledby');

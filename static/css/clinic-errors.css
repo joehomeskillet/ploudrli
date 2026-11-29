@@ -23,6 +23,16 @@
     --error-action: var(--brand-cream);
     --error-on-action: var(--brand-primary);
   }
+
+  /* Error pages follow the system theme without depending on JavaScript. */
+  .clinic-error .clinic-header {
+    --surface: var(--error-canvas);
+    --v8-text: var(--error-text);
+    --line: var(--error-border);
+  }
+
+  .clinic-error .clinic-header .dark\:hidden { display: none; }
+  .clinic-error .clinic-header .dark\:block { display: block; }
 }
 
 html,
@@ -32,7 +42,7 @@ body {
 
 .clinic-error {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr;
   min-height: 100vh;
   min-height: 100svh;
   margin: 0;
@@ -65,18 +75,11 @@ body {
 
 .clinic-error__content {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto;
   gap: var(--ui-space-8);
   min-width: 0;
   padding: clamp(var(--ui-space-6), 5vh, 3rem) var(--error-gutter) var(--ui-space-6);
   overflow-wrap: anywhere;
-}
-
-.clinic-error__brand {
-  display: block;
-  width: 10rem;
-  max-width: 100%;
-  height: auto;
 }
 
 .clinic-error main {
@@ -169,8 +172,10 @@ body {
 @media (min-width: 56.25rem) {
   .clinic-error {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
+
+  .clinic-error .clinic-header { grid-column: 1 / -1; }
 
   .clinic-error__panel {
     justify-content: start;
