@@ -253,11 +253,11 @@ def _check_setting_write():
 
 def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
-    if not clinic_mode_enabled():
-        return None
     expired = enforce_clinic_session()
     if expired is not None:
         return expired
+    if not clinic_mode_enabled():
+        return None
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():

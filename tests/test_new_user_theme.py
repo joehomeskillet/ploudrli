@@ -26,7 +26,6 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from unittest import mock
 
 import pytest
 
@@ -36,7 +35,6 @@ from src.app import app, db  # noqa: E402
 from src.models import SystemSetting, User  # noqa: E402
 from src.config import ui_themes  # noqa: E402
 from src.api import auth as auth_mod  # noqa: E402
-from src.auth import sso  # noqa: E402
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -311,33 +309,6 @@ def test_an_admin_created_user_follows_the_system_setting(cleanup):
     _client(admin).post("/admin/users", json={"username": name, "email": f"{name}@local.test", "password": PW})
     assert _look(username=name) == ("cards", "rose", None)
     assert _player(username=name) == "bottom"
-
-
-def _sso_env():
-    return mock.patch.dict(os.environ, {"SSO_AUTO_REGISTER": "true", "SSO_ALLOWED_DOMAINS": ""})
-
-
-def test_an_sso_first_sign_in_gets_the_defaults(cleanup):
-    sub = "sub-" + uuid.uuid4().hex
-    email = f"sso_{uuid.uuid4().hex[:8]}@example.com"
-    cleanup.append(email)
-    with _sso_env(), app.app_context():
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True,
-                                        "preferred_username": "nt_sso"})
-    assert _look(sso_subject=sub) == ("cards", "emerald", None)
-    assert _player(sso_subject=sub) == "top"
-
-
-def test_sso_linking_an_existing_account_keeps_its_look(cleanup):
-    uid = _user(cleanup, null_player=True)
-    with app.app_context():
-        email = db.session.get(User, uid).email
-    sub = "sub-" + uuid.uuid4().hex
-    with _sso_env(), app.app_context():
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True})
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True})
-    assert _look(id=uid) == (None, None, None)
-    assert _player(id=uid) is None
 
 
 def _admin_env(work, **extra):

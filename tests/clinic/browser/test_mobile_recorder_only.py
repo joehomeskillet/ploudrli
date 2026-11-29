@@ -125,6 +125,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             support.capture_recorder_only(page, f"recorder-picker-{size}-{theme}")
             start.click()
             expect(page.get_by_test_id("mode-file")).to_have_count(0)
+            expect(page.get_by_test_id("rec-stop")).to_have_count(0)
             begin = page.get_by_test_id("rec-begin")
             expect(begin).to_have_accessible_name("Aufnahme starten")
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
