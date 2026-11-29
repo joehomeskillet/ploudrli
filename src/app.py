@@ -706,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1045,10 +1045,27 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    Use the same request negotiation as the clinic error pages, including
-    API token headers and clients that explicitly ask for JSON.
+    A request is API-shaped when it targets an /api/ path, presented an
+    API token in any of the forms token_auth accepts, or explicitly asks
+    for JSON (JSON body, XMLHttpRequest, or an Accept header preferring
+    JSON). The data path prefixes of the clinic error pages (e.g. /admin/)
+    are not used here: a browser page load of such a path keeps the login
+    redirect.
     """
-    if _clinic_errors.wants_json():
+    presented_token = bool(
+        request.headers.get('Authorization', '').startswith('Bearer ')
+        or request.headers.get('X-API-Token')
+        or request.headers.get('API-Token')
+        or request.args.get('token')
+    )
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
+    )
+    if request.path.startswith('/api/') or presented_token or asks_for_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1664,13 +1681,6 @@ if _clinic_mode_enabled():
     app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
-
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
 
 # File monitor and scheduler initialization functions below
 
