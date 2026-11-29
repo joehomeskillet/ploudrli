@@ -115,7 +115,12 @@ def test_t087_parallel_callbacks(users, config, key, race):
     assert entra.ClinicExternalIdentity.query.count() == 1
 
 
-def test_callback_binding_policy_and_provider_retry(users, config, key, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", [None, "0"], ids=["unset", "false"])
+def test_callback_binding_policy_and_provider_retry(users, config, key, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     admin, first, other, device = users
     for user, actor in ((first, other), (device, admin)):
         with pytest.raises(entra.LinkError):
@@ -166,9 +171,6 @@ def test_callback_binding_policy_and_provider_retry(users, config, key, monkeypa
     assert intents.unlink(link_id, user_id=first, revoked_by=admin, expected_version=1).status == "revoked"
     assert identity.security_version_of(first) == 3
     assert db.session.get(identity.ClinicAccountPolicy, first).login_policy == "entra_only"
-    monkeypatch.delenv("CLINIC_MODE")
-    with pytest.raises(entra.EntraDisabled):
-        start(config, None)
 
 
 def test_stale_version_and_expired_intent(users, config, key, monkeypatch):

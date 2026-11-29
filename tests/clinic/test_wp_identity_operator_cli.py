@@ -20,7 +20,6 @@ BOOTSTRAP = ["bootstrap", "--username", "test_operator", "--email", "operator@ex
 
 @pytest.fixture
 def cli(monkeypatch):
-    monkeypatch.setenv("CLINIC_MODE", "1")
     monkeypatch.setattr(app.cli, "commands", app.cli.commands.copy())
     identity_cli.register_identity_commands(app)
 
@@ -37,14 +36,17 @@ def terminal(monkeypatch):
     monkeypatch.setattr(identity_cli.getpass, "getpass", lambda _: PASSWORD)
 
 
-def test_disabled_and_redirected_commands_never_prompt(cli, monkeypatch):
-    monkeypatch.setattr(identity_cli.getpass, "getpass", lambda _: pytest.fail("unexpected prompt"))
-    assert "interaktives Terminal" in cli(*BOOTSTRAP).stderr
-    monkeypatch.delenv("CLINIC_MODE")
-    assert "Klinikmodus ist deaktiviert" in cli(*BOOTSTRAP).stderr
+@pytest.mark.parametrize("legacy_mode", [None, "0"], ids=["unset", "false"])
+def test_commands_register_and_redirected_terminal_never_prompts(cli, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     app.cli.commands.pop("clinic-identity")
     identity_cli.register_identity_commands(app)
-    assert "clinic-identity" not in app.cli.commands
+    assert "clinic-identity" in app.cli.commands
+    monkeypatch.setattr(identity_cli.getpass, "getpass", lambda _: pytest.fail("unexpected prompt"))
+    assert "interaktives Terminal" in cli(*BOOTSTRAP).stderr
 
 
 def test_bootstrap_fails_closed_without_hidden_input_and_can_retry(cli, terminal, monkeypatch):

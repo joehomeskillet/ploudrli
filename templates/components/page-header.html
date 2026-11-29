@@ -8,7 +8,7 @@
        set page_label_key = 'nav.account'    (i18n key for the label)
        include 'components/page-header.html'
 #}
-{% if clinic_mode %}
+{% if clinic_admin_header or clinic_mode %}
 <div class="v8-ui sticky top-0 z-50 shrink-0">
     {% with clinic_header_standalone = true %}{% include 'components/clinic-header.html' %}{% endwith %}
 </div>
