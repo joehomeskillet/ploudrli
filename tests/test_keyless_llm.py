@@ -77,10 +77,8 @@ def test_without_a_model_the_call_says_so(monkeypatch):
         llm.call_llm_completion([{"role": "user", "content": "hi"}])
 
 
-@pytest.mark.parametrize('configured,expected', [(True, 'isAutoIdentifying || false'), (False, 'isAutoIdentifying || true')])
-def test_identify_from_conversation_is_disabled_without_a_model(monkeypatch, configured, expected):
-    """The button reads names from the conversation with the text model; voice
-    matches need no model and appear as suggestions anyway."""
+@pytest.mark.parametrize('configured', [True, False])
+def test_identify_from_conversation_is_absent_with_or_without_a_model(monkeypatch, configured):
     import secrets
     from src.app import app, db
     from src.models import User
@@ -97,7 +95,7 @@ def test_identify_from_conversation_is_disabled_without_a_model(monkeypatch, con
                 sess['_user_id'] = str(u.id)
             page = client.get('/')
             assert page.status_code == 200
-            assert expected in page.get_data(as_text=True)
+            assert 'isAutoIdentifying' not in page.get_data(as_text=True)
         finally:
             db.session.delete(u)
             db.session.commit()
