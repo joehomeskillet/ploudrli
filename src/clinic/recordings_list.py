@@ -313,6 +313,7 @@ def list_recordings(
                 dictation, outcomes=outcomes, detailed=True).upper()
                 if outcomes[dictation_id] != "none" else recording.status),
             "workflow_status": entry.row["status"],
+            "in_worklist": routes_worklist.is_worklist_candidate(entry),
             "archived_at": None if archived is None else _iso(archived),
             "duration_ms": None if seconds is None else round(seconds * 1000),
             "case_display": contexts.get(dictation_id),
@@ -320,8 +321,6 @@ def list_recordings(
         })
         if attention:
             items[-1]["send_attention"] = attention
-        if not dictation.is_report:
-            items[-1]["recording_type"] = dictation.recording_type
         if dictation_id in stored:
             items[-1]["original_stored"] = True
         shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],

@@ -7,10 +7,13 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-# Only the matrix needs a completed job and its ASR alignment. Keep other scenarios' seed unchanged.
+# Only the matrix needs a completed job, its ASR alignment and a persisted live draft.
+# Keep other scenarios' seed unchanged.
 MATRIX_SEED = '''
 with app.app_context():
+    from datetime import datetime, timezone
     from src.clinic.alignment_ingest import store_asr_alignment
+    from src.clinic.draft_store import DraftStore
     from src.clinic.revisions import current_revision
     from src.models import ProcessingJob
     rec = Recording.query.filter_by(title="Synthetisch").one()
@@ -23,6 +26,7 @@ with app.app_context():
     db.session.add(ProcessingJob(recording_id=rec.id, user_id=rec.user_id,
                                 job_type="transcribe", status="completed"))
     db.session.commit()
+    DraftStore().create(rec.user_id, dictation.id, "Synthetischer Live-Entwurf", datetime.now(timezone.utc))
 '''
 
 
@@ -32,9 +36,11 @@ def show_detail(page, base):
     expect(row).to_have_count(1, timeout=support.SHOW_TIMEOUT_MS)
     page.v8_dictation_id = str(UUID(row.get_attribute("data-id")))
     support._click_noting(page, row, "synthetic recording")
+    editor = page.get_by_test_id("clinic-correction-view")
+    expect(editor).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     show_dictation_tab(page, "detail", "detail")
     view = page.get_by_test_id("clinic-detail-view")
-    expect(view.get_by_test_id("author")).to_have_text("author-v860")
+    expect(view.get_by_test_id("author")).to_have_text("author-v860", timeout=support.SHOW_TIMEOUT_MS)
     expect(view.get_by_test_id("pool")).to_have_text("Schreibdienst V860")
     expect(view.get_by_test_id("status-axes")).to_be_visible()
 
@@ -76,9 +82,20 @@ def show_jobs(page, base):
     support._click_noting(page, page.get_by_test_id("clinic-dictation-link-jobs"), "Verarbeitung")
     view = page.get_by_test_id("clinic-jobs-view")
     expect(view.get_by_role("heading", name="Aufträge dieses Diktats", exact=True)).to_be_visible()
-    expect(view.get_by_test_id("job-count")).to_have_text("1")
-    expect(view.get_by_test_id("job-list").locator("tbody tr")).to_have_count(1)
-    expect(view.get_by_test_id("job-list")).to_contain_text("Abgeschlossen")
+    count = view.get_by_test_id("job-count")
+    jobs = view.get_by_test_id("job-list")
+    state_filter = view.get_by_test_id("state-filter")
+    # FX-460e21/FX-004c2b: opening the correction no longer queues an alignment job, and the matrix
+    # seed stores a completed alignment, so only the seeded completed transcription job is listed.
+    expect(count).to_have_text("1")
+    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option("completed")
+    expect(count).to_have_text("1")
+    expect(jobs.locator("tbody tr")).to_have_count(1)
+    expect(jobs).to_contain_text("Abgeschlossen")
+    state_filter.select_option(index=0)
+    expect(count).to_have_text("1")
 
 
 def show_activity(page, base):
@@ -102,14 +119,29 @@ def show_recording(page, base):
 
 def show_live(page, base):
     support._open_shell_view(page, base, "#/live")
-    choices = page.locator("#clinic-live-choices option")
+    picker = page.get_by_test_id("clinic-live-picker")
+    choices = picker.get_by_test_id("live-draft-open")
     expect(choices).to_have_count(1, timeout=support.SHOW_TIMEOUT_MS)
-    page.get_by_test_id("clinic-live-id").fill(choices.get_attribute("value"))
-    support._click_noting(page, page.get_by_test_id("clinic-live-open"), "Live-Diktat öffnen")
+    draft = choices.and_(picker.get_by_role("button", name="Synthetischer Live-Entwurf", exact=True))
+    with page.expect_response(lambda response: response.url.endswith("/switch") and
+                              response.request.method == "POST") as switched:
+        support._click_noting(page, draft, "Synthetischer Live-Entwurf")
+    assert switched.value.ok, switched.value.text()
     view = page.get_by_test_id("clinic-live-view")
-    expect(view.get_by_role("heading", name="Live-Diktat", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Live-Diktat", exact=True)).to_be_visible()
+    expect(view.get_by_test_id("live-draft-text")).to_have_value("Anamnese Husten seit drei Tagen.")
     expect(view.get_by_test_id("live-controls")).to_be_visible()
-    expect(view.get_by_test_id("live-caption")).to_be_visible()
+    expect(view.get_by_test_id("live-announcement")).to_have_text("Live-Diktat pausiert.")
+    # The matrix reuses one author for subsequent viewport/theme cases: release the
+    # selection without closing the editor that is about to be photographed.
+    holder = switched.value.json()
+    csrf = page.request.get(base + "/api/csrf-token").json()["csrf_token"]
+    released = page.request.post(base + f"/api/clinic/v1/live/sessions/{holder['session_id']}/pause",
+                                 headers={"X-CSRF-Token": csrf}, data={
+                                     "client_id": switched.value.request.post_data_json["tab_id"],
+                                     "generation": holder["generation"], "release": True,
+                                 })
+    assert released.ok, released.text()
 
 
 def show_archive(page, base):
@@ -139,7 +171,7 @@ def show_vocabulary(page, base):
     support._show_resources(page, base)
     support._open_shell_view(page, base, "#/verwaltung/wortschatz")
     view = page.get_by_test_id("clinic-vocabulary-view")
-    expect(view.get_by_role("heading", name="Wortschatz", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Wortschatz", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
     expect(view.get_by_role("tabpanel").get_by_test_id("empty")).to_be_visible()
 
 

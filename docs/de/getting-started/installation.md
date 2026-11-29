@@ -70,6 +70,8 @@ Der Upstream-Dienst berücksichtigt diese Dateiendungen unabhängig von der Gro�
 
 Terminieren Sie TLS am Proxy und veröffentlichen Sie am App-Container nur den privaten Zugang. Begrenzen Sie den Zugriff auf Konfiguration und Sicherungen. Verwenden Sie auf etwaigen Repliken denselben Sitzungsschlüssel. Datenbank-, Instanz- und Uploadpfade benötigen passende Rechte für den tatsächlichen Containerprozess. Audiodateien gehören auf einen dauerhaften Speicher.
 
+Sie können die öffentliche HTTPS-Adresse samt Pfadpräfix über `APP_BASE_URL` setzen. Erzeugte Dokumente verwenden diese Adresse für absolute Links. Bleibt die Einstellung leer, verwenden sie die URL der Anfrage.
+
 Halten Sie vor einem Update laufenden Image-Digest und Quellcommit fest. Sichern Sie Datenbank und Audio konsistent und stellen Sie beides in einer getrennten Testumgebung wieder her. Bauen Sie den Kandidaten vom vorgesehenen `main`-Commit. Geben Sie ihm eine eigene Testdatenbank und eigene Volumes. Prüfen Sie Anmeldung, Wiedergabe, neuen Testentwurf, lokale Erkennung und gespeicherte Korrektur. Lassen Sie beim Wechsel aktive Aufträge abschließen und genau einen Queue-Eigentümer arbeiten. Bewahren Sie das alte Image und die passende Sicherung bis zur erfolgreichen Abnahme auf.
 
 Messen Sie für die Kapazitätsplanung Aufnahmegrößen, Wachstum von Upload- und Datenbankspeicher sowie Wartezeit und Erkennungsdauer. Prüfen Sie typische gleichzeitige Last, bevor Sie Workerzahlen erhöhen. Siehe [Verarbeitungsaufträge](../advanced/job-queue-system.md) und [Speicherverwaltung](../admin-guide/storage.md).

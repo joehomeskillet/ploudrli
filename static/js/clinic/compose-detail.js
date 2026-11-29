@@ -198,7 +198,11 @@ export function createDetailViewController(options) {
     let disposed = false;
     let seq = 0;
 
-    const detailClient = createDetailClient(client, () => { if (!disposed) load(); });
+    const renewalPath = '/dictations/' + encodeURIComponent(dictationId) + '/leases/renew';
+    const detailClient = createDetailClient(client, (_response, path) => {
+        // Renewing the same lease must not replace the bound workflow revisions.
+        if (!disposed && path !== renewalPath) load();
+    });
     const workflow = createWorkflowActions({ client: detailClient, reactive });
 
     // --- lease --------------------------------------------------------------
@@ -461,6 +465,11 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }
@@ -472,11 +481,6 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
-        const assignmentVersion = V.ref(0);
-        function metadataDone() {
-            assignmentVersion.value += 1;
-            return c.load();
-        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;
@@ -561,7 +565,9 @@ const DetailBody = {
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="c.leaseRun" />
-          <component :is="parts.Workflow" v-if="!c.offline()" :wf="c.workflow" />
+          <component :is="parts.Workflow"
+            v-if="status === 'ready' && leaseState?.status !== 'acquiring' && leaseState?.status !== 'releasing'"
+            :wf="c.workflow" />
           <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
             :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"
             :label="TEXT.title" :author="c.header().author" :assignee="c.data.value?.takeover?.display_name" @assigned="c.load()" />
