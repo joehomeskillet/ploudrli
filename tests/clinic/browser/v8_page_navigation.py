@@ -184,7 +184,7 @@ def show_vocabulary(page, base):
 def show_commands(page, base):
     support._open_shell_view(page, base, "#/verwaltung/befehle-vorlagen")
     view = page.get_by_test_id("clinic-commands-templates-view")
-    expect(view.get_by_role("heading", name="Befehlsübersicht", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Gespeicherte Befehle", exact=True)).to_be_visible()
     expect(view.get_by_role("status")).to_have_text("Noch keine Sprachbefehle vorhanden.")
 
 

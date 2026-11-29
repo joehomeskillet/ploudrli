@@ -246,7 +246,7 @@ describe('author pool creation and assignment (PAR-ADM-002)', () => {
 
     it('explains multiple memberships as allowed, not as a one-pool rule', () => {
         expect(LABELS.ruleMultiPool).toContain('mehreren Autorenpools');
-        expect(LABELS.multiMembership).not.toContain('einen Autorenpool je Benutzer');
+        expect(LABELS.ruleMultiPool).toContain('gelten die Ressourcen und Sichtregeln aller Pools');
         expect(AUTHORS_TEMPLATE).toContain('labels.ruleMultiPool');
         expect(AUTHORS_TEMPLATE).not.toContain('labels.ruleOnePool');
     });

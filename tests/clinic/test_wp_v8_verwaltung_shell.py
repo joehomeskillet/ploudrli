@@ -1,7 +1,7 @@
 """Verwaltung inside the clinic shell (v8-114; V8 P10 to P18, DESIGN_SYSTEM section 1).
 
 The administration pages share /admin#/<page>. The original shell URLs forward there, and the header menu
-"Verwaltung & Seiten" opens them directly, with the breadcrumb Ploudrli > Verwaltung > <page>. Visibility follows the probe rule of
+"Verwaltung & Seiten" opens them directly, with the current page marked in the sidebar. Visibility follows the probe rule of
 templates/admin.html: a GET the API authorises; a page is withheld when the API answers 403.
 
 Reuses the harness of test_wp_mount_admin (real Flask app in a child process, throwaway SQLite database, synthetic users
@@ -24,17 +24,17 @@ _FIXTURES = (browser, live_server)
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# view id -> (hash route, label in menu and breadcrumb, heading the page component renders)
+# view id -> (hash route, sidebar label, heading the page component renders)
 PAGES = {
-    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibkräfte-Pools", "Schreibkräfte-Pools"),
-    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende und Autorenpools", "Diktierende und Autorenpools"),
-    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer und Rollen", "Benutzer und Rollen"),
+    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibpools", "Schreibkräfte-Pools"),
+    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
+    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),
     "clinic-admin-commands": ("#/verwaltung/befehle-vorlagen", "Befehle und Vorlagen", "Befehle und Vorlagen"),
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
     "clinic-admin-import": ("#/verwaltung/import", "Import", "Dateien und Geräteimport"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/aktivitaet", "Aktivität und Audit", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/aktivitaet", "Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
 # Pages with a menu entry in components/header-controls.html (Dateien und Geräteimport keeps its own entry /#/import).
 MENU_PAGES = [view for view in PAGES if view != "clinic-admin-import"]
@@ -47,7 +47,8 @@ def _grant_statistics(page):
 
 
 def _canonical(base, legacy_hash):
-    return base + "/admin" + legacy_hash.replace("#/verwaltung/", "#/")
+    hash_part = legacy_hash.replace("#/verwaltung/", "#/")
+    return base + "/admin" + ("#/diktatverlauf" if hash_part == "#/aktivitaet" else hash_part)
 
 
 def _mounted(page):
@@ -72,7 +73,7 @@ def _open_from_menu(page, view):
     page.locator(f"a[data-clinic-admin-link={view}]").click()
 
 
-def test_every_page_is_reachable_by_hash_with_breadcrumb_as_admin(live_server, browser):
+def test_every_page_is_reachable_by_hash_with_sidebar_location_as_admin(live_server, browser):
     base, _ids = live_server
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
     _grant_statistics(page)
@@ -80,10 +81,9 @@ def test_every_page_is_reachable_by_hash_with_breadcrumb_as_admin(live_server, b
         page.goto(base + "/" + route)
         _mounted(page)
         shell = _wait_page(page, view)
-        crumb = shell.locator("[data-testid=clinic-admin-breadcrumb]")
-        expect(crumb.get_by_role("link", name="Ploudrli", exact=True)).to_have_attribute("href", "/#/aufnahmen")
-        expect(crumb.locator('[aria-current="page"]')).to_have_text(label)
-        assert [t.strip() for t in crumb.locator("a, span").all_inner_texts()] == ["Ploudrli", "›", "Verwaltung", "›", label]
+        expect(shell.get_by_test_id("clinic-admin-breadcrumb")).to_have_count(0)
+        current = page.get_by_test_id("clinic-v8-nav").locator('[aria-current="page"]')
+        expect(current).to_have_text(label)
         assert page.url == _canonical(base, route)
         # The primary tabs stay in the header; neither is the current page.
         assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").count() == 0
@@ -100,10 +100,10 @@ def test_every_menu_entry_opens_its_page(live_server, browser):
         _open_from_menu(page, view)
         _wait_page(page, view)
         assert page.url == _canonical(base, PAGES[view][0])
-    # Browser back returns to the previous page, the breadcrumb link to Aufnahmen.
+    # Browser back returns to the previous page, the brand link to Aufnahmen.
     page.go_back()
     _wait_page(page, MENU_PAGES[-2])
-    _shell(page, MENU_PAGES[-2]).locator("[data-testid=clinic-admin-breadcrumb] a").click()
+    page.locator("#global-header").get_by_role("link", name="Ploudrli", exact=True).click()
     page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
     assert not js_errors, js_errors
 
@@ -116,7 +116,7 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
         _mounted(page)
         shell = _wait_page(page, view)
         assert shell.locator(".pagehead .eyebrow").count() == 0
-        assert shell.get_by_test_id("clinic-admin-breadcrumb").get_by_text("Verwaltung", exact=True).is_visible()
+        expect(page.get_by_test_id("clinic-v8-nav").locator('[aria-current="page"]')).to_have_text(PAGES[view][1])
         assert shell.locator(".pagehead h1").count() == 1
         assert shell.locator(".pagehead .subline").count() == 1
         shell.locator(".stats .stat").first.wait_for(state="visible", timeout=30000)
@@ -162,11 +162,11 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     page.locator("[data-user-menu-toggle]").first.click()
     page.wait_for_function("document.querySelector('a[data-clinic-admin-link=clinic-admin-activity]').hidden", timeout=30000)
     assert page.locator("a[data-clinic-admin-link=clinic-admin-pools]").is_visible()
-    page.goto(_canonical(base, PAGES["clinic-admin-activity"][0]))
+    page.goto(base + "/admin#/aktivitaet")
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Aktivität und Audit")
+    expect(denied).to_contain_text("Diktatverlauf und Statistik")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()
@@ -188,7 +188,7 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Benutzer und Rollen")
+    expect(denied).to_contain_text("Benutzer")
     assert page.url == _canonical(base, PAGES["clinic-admin-users"][0])
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
     assert not js_errors, js_errors
@@ -201,7 +201,7 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     _mounted(page)
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
-    assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
+    expect(_shell(page, "clinic-admin-users")).to_have_attribute("aria-label", "Benutzer")
     page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator("a[data-clinic-admin-link]").count() == 0
     assert not js_errors, js_errors
@@ -439,7 +439,7 @@ def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, bro
     apply, cancel = (editor.get_by_role('button',name=k,exact=True) for k in ('Übernehmen','Abbrechen'))
     assert apply.bounding_box()['y'] == cancel.bounding_box()['y']
     expect(editor.get_by_role('button', name='OK', exact=True)).to_have_count(0)
-    expect(editor.get_by_role('button', name='Speichern und schließen', exact=True)).to_be_visible()
+    expect(editor.get_by_role('button', name='Speichern und schliessen', exact=True)).to_be_visible()
     cancel.click()
     shell.get_by_role('button', name='Fachrechte', exact=True).click()
     rights = shell.get_by_role('region',name='Fachrechte',exact=True)

@@ -366,8 +366,10 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             expect(toggle).to_have_attribute("aria-expanded", "true")
             expect(nav.get_by_role("button", name="Sprachprofile", exact=True)).to_have_attribute("aria-current", "page")
             assert nav.locator(".cadm-nav__label").all_text_contents() == [
-                "Konten und Pools", "Inhalte", "Richtlinien", "Betrieb", "System",
+                "Personen", "Diktate", "Betrieb", "Auswertungen",
             ]
+            nav.locator("summary", has_text="Weitere Einstellungen").click()
+            nav.locator("summary", has_text="Protokolle").click()
             assert nav.evaluate("""nav => {
                 const bounds = nav.getBoundingClientRect();
                 return nav.scrollWidth <= nav.clientWidth && bounds.left >= 0 && bounds.right <= innerWidth &&
@@ -381,7 +383,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
                     });
             }""")
             _capture_profile(page, proof.with_name(proof.name + "-navigation"))
-            nav.get_by_role("group", name="Richtlinien").evaluate(
+            nav.get_by_role("group", name="Diktate").evaluate(
                 "node => node.scrollIntoView({block: 'start', behavior: 'instant'})"
             )
             page.screenshot(path=proof.with_name(proof.name + "-navigation-bottom").with_suffix(".png"),
