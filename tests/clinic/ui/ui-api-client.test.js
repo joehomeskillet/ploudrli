@@ -100,6 +100,21 @@ describe('clinic api client', () => {
         expect(client.dictationChanges).toBe(1);
     });
 
+    it('sends a PNG with its own content type and rejects competing byte bodies', async () => {
+        fetchMock.mockResolvedValue(http({ status: 200, body: { id: 'graphic' } }));
+        const client = createClinicApiClient();
+        const png = new Blob(['image'], { type: 'image/png' });
+        const path = '/dictations/d1/graphics';
+
+        expect((await client.request(path, { method: 'POST', png, rawBody: new Blob() })).outcome).toBe('validation');
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect((await client.request(path, { method: 'POST', png })).outcome).toBe('ok');
+        expect(fetchMock).toHaveBeenCalledWith('/api/clinic/v1' + path, expect.objectContaining({
+            body: png,
+            headers: expect.objectContaining({ 'Content-Type': 'image/png', 'X-CSRFToken': 'csrf-one' }),
+        }));
+    });
+
     it('posts a parity command with the existing CSRF transport', async () => {
         fetchMock.mockResolvedValue(http({
             status: 200,

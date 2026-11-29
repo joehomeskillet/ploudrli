@@ -461,11 +461,6 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
-        const assignmentVersion = V.ref(0);
-        function metadataDone() {
-            assignmentVersion.value += 1;
-            return c.load();
-        }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }
@@ -477,6 +472,11 @@ const DetailBody = {
             if (active && active !== doc.body && !root.value.contains(active)) return;
             c.onHistoryKey(event);
         };
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.onMounted === 'function') {
             V.onMounted(() => {
                 const host = root.value && typeof root.value.closest === 'function' ? root.value.closest('[data-clinic-shell-view]') : null;
@@ -524,8 +524,8 @@ const DetailBody = {
   <template v-if="c.header()">
     <header class="record-detail-heading" data-testid="detail-header">
       <div>
-        <div class="eyebrow">{{ c.header().recordingTime }}</div>
         <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
+        <p>{{ c.header().recordingTime }}</p>
         <p>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
         <div class="head-actions">
           <button type="button" class="primary" data-testid="open-editor"
