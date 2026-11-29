@@ -127,6 +127,8 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             recognition = page.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True)
             recognition.get_by_role("radio", name="Nein", exact=True).check()
+            expect(page.get_by_test_id("mode-file")).to_have_count(0)
+            expect(page.get_by_test_id("rec-stop")).to_have_count(0)
             start.click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()

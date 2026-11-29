@@ -9,51 +9,15 @@ Run with: python tests/test_video_retention.py
 """
 
 import os
-import re
 import sys
 import json
 import unittest
-from unittest.mock import patch, MagicMock
 from pathlib import Path
 
 # Find project root
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(TEST_DIR)
 sys.path.insert(0, PROJECT_ROOT)
-
-
-class TestVideoRetentionConfig(unittest.TestCase):
-    """Test that VIDEO_RETENTION env var is read correctly everywhere."""
-
-    ALL_FILES = [
-        'src/app.py',
-        'src/tasks/processing.py',
-        'src/api/system.py',
-        'src/services/recording_ingestion.py',
-    ]
-
-    def _read_file(self, rel_path):
-        with open(os.path.join(PROJECT_ROOT, rel_path), 'r') as f:
-            return f.read()
-
-    def test_env_var_read_in_all_entry_points(self):
-        """VIDEO_RETENTION env var is read in all files that need it."""
-        for rel_path in self.ALL_FILES:
-            content = self._read_file(rel_path)
-            self.assertIn("VIDEO_RETENTION", content, f"VIDEO_RETENTION missing from {rel_path}")
-
-    def test_exposed_in_api_config(self):
-        """VIDEO_RETENTION is exposed in the /api/config response."""
-        content = self._read_file('src/api/system.py')
-        self.assertIn("'video_retention': _self.VIDEO_RETENTION", content)
-
-    def test_default_is_false(self):
-        """All VIDEO_RETENTION reads default to 'false'."""
-        for rel_path in self.ALL_FILES:
-            content = self._read_file(rel_path)
-            match = re.search(r"VIDEO_RETENTION\s*=\s*os\.environ\.get\('VIDEO_RETENTION',\s*'(\w+)'\)", content)
-            if match:
-                self.assertEqual(match.group(1), 'false', f"Default should be 'false' in {rel_path}")
 
 
 class TestProcessingPipelineVideoRetention(unittest.TestCase):
@@ -64,38 +28,12 @@ class TestProcessingPipelineVideoRetention(unittest.TestCase):
         with open(os.path.join(PROJECT_ROOT, 'src/tasks/processing.py'), 'r') as f:
             cls.content = f.read()
 
-    def test_video_retention_true_preserves_stored_media_reference(self):
-        """When VIDEO_RETENTION=True, the persistent media reference is left untouched."""
-        self.assertIn('Video retained (media path unchanged)', self.content)
-        self.assertNotIn('recording.audio_path = filepath', self.content)
 
-    def test_video_retention_true_extracts_without_cleanup(self):
-        """When VIDEO_RETENTION=True, extract_audio_from_video is called with cleanup_original=False."""
-        self.assertIn('extract_audio_from_video(filepath, cleanup_original=False)', self.content)
 
-    def test_video_retention_false_extracts_with_cleanup(self):
-        """When VIDEO_RETENTION=False, extract_audio_from_video is called with default cleanup."""
-        self.assertIn('extract_audio_from_video(filepath)', self.content)
 
-    def test_effective_video_retention_combines_env_and_per_recording_flag(self):
-        """The processing task derives `effective_video_retention` from
-        BOTH the env var AND the per-recording keep_audio_only flag.
-        This is what lets a single upload opt out of retention even when
-        VIDEO_RETENTION is on globally."""
-        self.assertIn(
-            "effective_video_retention = _self.VIDEO_RETENTION and not getattr(recording, 'keep_audio_only', False)",
-            self.content,
-        )
 
     def test_temp_audio_cleanup_after_transcription(self):
-        """Temp audio extracted from a video container is cleaned up after
-        transcription.
-
-        The cleanup condition was broadened to cover BOTH the retention branch
-        and the legacy non-retention extract branch (the latter previously
-        leaked its _audio.* into UPLOAD_FOLDER), so it no longer gates on
-        effective_video_retention.
-        """
+        """Temp audio extracted from an historic video is cleaned up after transcription."""
         self.assertIn('is_video and audio_filepath and audio_filepath != filepath', self.content)
         self.assertIn('Cleaned up temp audio extracted from video', self.content)
 
@@ -104,13 +42,6 @@ class TestProcessingPipelineVideoRetention(unittest.TestCase):
         # Find the initialization line
         self.assertIn('audio_filepath = None', self.content)
 
-    def test_video_mime_type_set_for_retention(self):
-        """When retaining video, mime_type is derived from the file's actual
-        container via the shared probe-driven resolver (not a guess, which
-        mislabels ambiguous containers like .webm as audio/webm and hid the
-        video player in the UI)."""
-        self.assertIn('recording.mime_type = resolve_media_mime(filepath, has_video=True)', self.content)
-        self.assertNotIn("mimetypes.guess_type(filepath)[0] or 'video/mp4'", self.content)
 
     def test_duration_uses_recording_audio_path(self):
         """Duration logic prefers cached DB values and local probe candidates."""
@@ -136,15 +67,6 @@ class TestUploadHandlerVideoRetention(unittest.TestCase):
             with open(os.path.join(PROJECT_ROOT, rel_path), 'r') as f:
                 cls.content += f.read()
 
-    def test_upload_handler_parses_keep_audio_only_form_field(self):
-        """The shared upload core parses the `keep_audio_only` form field.
-        Without this parse, the per-upload override is silently ignored."""
-        self.assertIn(
-            "form.get('keep_audio_only', 'false').lower() == 'true'",
-            self.content,
-        )
-        self.assertIn('keep_audio_only_flag', self.content)
-        self.assertIn('effective_audio_only', self.content)
 
     def test_upload_handler_uses_separate_size_limit_for_audio_only_video(self):
         """Per option-B semantics, the size gate uses the larger video
@@ -169,23 +91,9 @@ class TestUploadHandlerVideoRetention(unittest.TestCase):
         self.assertIn('chunking_will_handle_large_audio', self.content)
 
     def test_upload_handler_persists_keep_audio_only_on_recording(self):
-        """The recording row stores the effective audio-only flag so the
-        processing task and reprocess flows honour it."""
+        """The recording row still exposes the compatibility flag."""
         self.assertIn('keep_audio_only=effective_audio_only', self.content)
 
-    def test_upload_handler_skips_conversion_for_video_retention(self):
-        """Upload handler skips convert_if_needed for videos when retention
-        is on AND the per-upload keep_audio_only override is off.
-
-        The exact decision string changed when the per-upload override
-        landed; this test pins the new shape.
-        """
-        # The decision must factor in keep_audio_only_flag so a single
-        # upload can opt out of retention even when VIDEO_RETENTION=True.
-        self.assertIn('VIDEO_RETENTION and not keep_audio_only_flag', self.content)
-        # And the "skip conversion" log line is still the marker that
-        # the keep-video branch was taken.
-        self.assertIn('skipping conversion', self.content)
 
     def test_upload_handler_has_video_from_codec_info(self):
         """Upload handler reads has_video from codec_info probe."""
@@ -200,32 +108,7 @@ class TestUploadHandlerVideoRetention(unittest.TestCase):
         proc_content = open(os.path.join(PROJECT_ROOT, 'src/tasks/processing.py')).read()
         # After the video extraction block, convert_if_needed runs on actual_filepath
         self.assertIn('conversion_result = convert_if_needed(\n'
-                      '                        filepath=actual_filepath,', proc_content)
-
-
-class TestSharedIngestionVideoRetention(unittest.TestCase):
-    """The shared ingestion path owns the video retention guard."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.ingest = ''
-        for rel_path in ('src/api/recordings.py', 'src/services/recording_ingestion.py'):
-            with open(os.path.join(PROJECT_ROOT, rel_path), 'r') as f:
-                cls.ingest += f.read()
-
-    def test_video_retention_skips_conversion(self):
-        """Shared ingestion skips conversion when retention/passthrough applies."""
-        self.assertIn('VIDEO_RETENTION and not keep_audio_only_flag', self.ingest)
-        self.assertIn('VIDEO_PASSTHROUGH_ASR', self.ingest)
-        self.assertIn('skipping conversion', self.ingest)
-
-    def test_shared_ingestion_owns_the_keep_video_decision(self):
-        """The shared ingestion path decides whether to keep the video."""
-        self.assertIn('keep_video_for_this_upload = (', self.ingest)
-
-    def test_no_video_retention_param_in_convert_call(self):
-        """convert_if_needed should NOT receive a video_retention parameter."""
-        self.assertNotIn('video_retention=VIDEO_RETENTION', self.ingest)
+                      '                    filepath=actual_filepath,', proc_content)
 
 
 class TestAudioConversionNotModified(unittest.TestCase):
@@ -275,7 +158,6 @@ class TestFrontendTemplates(unittest.TestCase):
         # spans the full content width below the columns.
         'templates/components/detail/desktop-bottom-player.html',
         'templates/components/detail/audio-player.html',
-        'templates/modals/speaker-modal.html',
     ]
 
     def _read_template(self, rel_path):
@@ -336,10 +218,8 @@ class TestFrontendTemplates(unittest.TestCase):
         """Verify player-specific templates have balanced div tags."""
         # Only check templates we fully control (not share.html which has pre-existing imbalance)
         balanced_templates = [
-            'templates/components/detail/desktop-right-panel.html',
             'templates/components/detail/desktop-bottom-player.html',
             'templates/components/detail/audio-player.html',
-            'templates/modals/speaker-modal.html',
         ]
         for tmpl in balanced_templates:
             content = self._read_template(tmpl)
@@ -383,67 +263,13 @@ class TestLocalization(unittest.TestCase):
                 self.fail(f"Invalid JSON in {locale_file}: {e}")
 
 
-class TestVideoRetentionMatrix(unittest.TestCase):
-    """
-    Test the complete 2x2 matrix of (VIDEO_RETENTION x is_video) scenarios
-    by analyzing the code flow statically.
-    """
-
-    def _read_file(self, rel_path):
-        with open(os.path.join(PROJECT_ROOT, rel_path), 'r') as f:
-            return f.read()
-
-    def test_processing_has_both_branches(self):
-        """processing.py has both retention=on and retention=off branches
-        for video. After the per-upload keep_audio_only override landed,
-        the decision is `effective_video_retention` (derived from the env
-        var AND the recording's keep_audio_only field) rather than
-        VIDEO_RETENTION directly.
-        """
-        content = self._read_file('src/tasks/processing.py')
-        # The effective flag must be derived from both the env var and
-        # the per-recording override.
-        self.assertIn('effective_video_retention = _self.VIDEO_RETENTION and not', content)
-        # And it must be the gate inside the is_video block.
-        self.assertIn('elif effective_video_retention:', content)
-        # The else branch (extract audio + delete original) must still
-        # follow somewhere.
-        lines = content.split('\n')
-        found_retention_branch = False
-        found_else_after = False
-        for line in lines:
-            if 'elif effective_video_retention:' in line:
-                found_retention_branch = True
-            elif found_retention_branch and line.strip().startswith('else:'):
-                found_else_after = True
-                break
-        self.assertTrue(found_else_after, "Missing else branch after effective_video_retention check in processing.py")
-
-    def test_shared_ingestion_has_both_branches(self):
-        """Shared ingestion has both video retention and normal conversion paths."""
-        ingest = (self._read_file('src/api/recordings.py')
-                  + self._read_file('src/services/recording_ingestion.py'))
-        self.assertIn('keep_video_for_this_upload = (', ingest)
-        self.assertIn('convert_if_needed(', ingest)
-
-    def test_upload_and_processing_skip_for_video_retention(self):
-        """Upload and processing honour retention and the keep_audio_only override."""
-        for rel_path, marker in [
-            # Upload handler (its conversion step): per-upload override factored in.
-            ('src/services/recording_ingestion.py', 'VIDEO_RETENTION and not keep_audio_only_flag'),
-            # Processing task: effective flag (env var AND per-recording).
-            ('src/tasks/processing.py', 'elif effective_video_retention:'),
-        ]:
-            content = self._read_file(rel_path)
-            self.assertIn(marker, content, f"Missing video retention guard in {rel_path}")
-
+class TestTranscriptionConversion(unittest.TestCase):
     def test_convert_if_needed_always_runs_on_transcription_audio(self):
         """Processing pipeline always runs convert_if_needed on audio before transcription."""
-        content = self._read_file('src/tasks/processing.py')
-        # The convert_if_needed call on actual_filepath happens AFTER the video
-        # extraction block, regardless of VIDEO_RETENTION setting
+        content = (Path(PROJECT_ROOT) / 'src/tasks/processing.py').read_text()
+        # Conversion runs after historic-video audio extraction.
         video_block_pos = content.find('if is_video:')
-        convert_pos = content.find('convert_if_needed(\n                        filepath=actual_filepath,')
+        convert_pos = content.find('convert_if_needed(\n                    filepath=actual_filepath,')
         self.assertGreater(convert_pos, video_block_pos,
                           "convert_if_needed must run after video extraction block")
 

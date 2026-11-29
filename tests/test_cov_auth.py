@@ -5,12 +5,10 @@ These exercise the HTTP-facing auth blueprint: login (success/failure/logout),
 the /account handler's two distinct persistence branches (personal-info vs
 preferences — the branch where a past bug routed ``ui_language`` to the wrong
 column), password change (success + wrong-current-password rejection),
-registration gating (ALLOW_REGISTRATION + REGISTRATION_ALLOWED_DOMAINS), the
-SSO callback paths (OIDC client mocked), and auth-required routes redirecting
-when unauthenticated.
+and redirects for auth-required routes when unauthenticated.
 
 Hermetic & offline: conftest.py points the app at a throwaway SQLite DB and
-sets safe env defaults; SSO/OIDC and SMTP effects are patched. CSRF is disabled
+sets safe env defaults. CSRF is disabled
 per test_client.
 
 Run (pytest, isolated temp DB from conftest.py):
@@ -22,14 +20,16 @@ import sys
 import uuid
 import contextlib
 from unittest import mock
-from flask import redirect
+from flask import g
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, db  # noqa: E402
 from src.models import User, SystemSetting  # noqa: E402
+from src.clinic import identity  # noqa: E402
 from src.api import auth as auth_mod  # noqa: E402
 
 
@@ -63,6 +63,7 @@ def cleanup_users(app_ctx):
         )
     )
     for u in q.all():
+        identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
         db.session.delete(u)
     db.session.commit()
 
@@ -87,6 +88,9 @@ def _mk_user(cleanup, password=GOOD_PW, sso_subject=None, is_admin=False,
     u = User(username=username, email=email, password=hashed, sso_subject=sso_subject,
              is_admin=is_admin, email_verified=email_verified, **extra)
     db.session.add(u)
+    db.session.flush()
+    db.session.add(identity.ClinicAccountPolicy(user_id=u.id, status='active',
+                   login_policy='local_only' if password else 'entra_only'))
     db.session.commit()
     _track(cleanup, u)
     return u
@@ -98,6 +102,8 @@ def _client_logged_in_as(user):
     with client.session_transaction() as s:
         s['_user_id'] = str(user.id)
         s['_fresh'] = True
+        s.update(clinic_provider='local', clinic_security_version=0)
+    g.pop('_login_user', None)
     yield client
 
 
@@ -173,7 +179,7 @@ def _envset(**overrides):
 def test_login_success_sets_session_and_redirects(cleanup_users):
     user = _mk_user(cleanup_users)
     client = app.test_client()
-    resp = client.post('/login', data={'email': user.email, 'password': GOOD_PW})
+    resp = client.post('/login', headers=csrf_header(client), data={'email': user.email, 'password': GOOD_PW})
     assert resp.status_code == 302
     assert '/login' not in resp.headers['Location']
     with client.session_transaction() as s:
@@ -183,7 +189,7 @@ def test_login_success_sets_session_and_redirects(cleanup_users):
 def test_login_wrong_password_no_session(cleanup_users):
     user = _mk_user(cleanup_users)
     client = app.test_client()
-    resp = client.post('/login', data={'email': user.email, 'password': 'wrong-password'})
+    resp = client.post('/login', headers=csrf_header(client), data={'email': user.email, 'password': 'wrong-password'})
     assert resp.status_code == 200  # re-renders login form
     with client.session_transaction() as s:
         assert '_user_id' not in s
@@ -191,7 +197,7 @@ def test_login_wrong_password_no_session(cleanup_users):
 
 def test_login_unknown_user_no_session(cleanup_users):
     client = app.test_client()
-    resp = client.post('/login', data={
+    resp = client.post('/login', headers=csrf_header(client), data={
         'email': uuid.uuid4().hex[:8] + '@nobody.com', 'password': GOOD_PW})
     assert resp.status_code == 200
     with client.session_transaction() as s:
@@ -201,7 +207,7 @@ def test_login_unknown_user_no_session(cleanup_users):
 def test_login_respects_safe_next(cleanup_users):
     user = _mk_user(cleanup_users)
     client = app.test_client()
-    resp = client.post('/login?next=/recordings', data={'email': user.email, 'password': GOOD_PW})
+    resp = client.post('/login?next=/recordings', headers=csrf_header(client), data={'email': user.email, 'password': GOOD_PW})
     assert resp.status_code == 302
     assert resp.headers['Location'].endswith('/recordings')
 
@@ -209,7 +215,7 @@ def test_login_respects_safe_next(cleanup_users):
 def test_login_rejects_unsafe_next(cleanup_users):
     user = _mk_user(cleanup_users)
     client = app.test_client()
-    resp = client.post('/login?next=//evil.com', data={'email': user.email, 'password': GOOD_PW})
+    resp = client.post('/login?next=//evil.com', headers=csrf_header(client), data={'email': user.email, 'password': GOOD_PW})
     assert resp.status_code == 302
     assert 'evil.com' not in resp.headers['Location']
 
@@ -225,7 +231,7 @@ def test_logout_clears_session(cleanup_users):
     user = _mk_user(cleanup_users)
     with _client_logged_in_as(user) as client:
         # Logout is POST-only (CSRF-protected) so a cross-site GET can't force it.
-        resp = client.post('/logout')
+        resp = client.post('/logout', headers=csrf_header(client))
         assert resp.status_code == 302
         with client.session_transaction() as s:
             assert '_user_id' not in s
@@ -241,16 +247,15 @@ def test_logout_rejects_get(cleanup_users):
             assert s.get('_user_id') == str(user.id)  # still logged in
 
 
-LOGIN_FAILED = "Wrong email or password."
-PASSWORD_LOGIN_DISABLED = "Sign in with SSO. Password sign-in is turned off."
+LOGIN_FAILED = "Anmeldung fehlgeschlagen."
 
 
 def _post_login(email, password):
-    """POST /login, counting bcrypt checks (#534)."""
-    real = auth_mod.bcrypt.check_password_hash
-    with mock.patch.object(auth_mod.bcrypt, 'check_password_hash', side_effect=real) as check:
+    """POST /login, counting password verifications (#534)."""
+    g.pop("_login_user", None)
+    with mock.patch.object(identity, "verify_password", wraps=identity.verify_password) as check:
         client = app.test_client()
-        resp = client.post('/login', data={'email': email, 'password': password})
+        resp = client.post('/login', headers=csrf_header(client), data={'email': email, 'password': password})
         with client.session_transaction() as s:
             signed_in = '_user_id' in s
     return resp, check, signed_in
@@ -258,7 +263,7 @@ def _post_login(email, password):
 
 def test_login_sso_only_user_gets_the_generic_failure(cleanup_users):
     # User with no local password: password login refused with the same
-    # message and the same bcrypt cost as an unknown address (#534).
+    # message and the same verification count as an unknown address (#534).
     user = _mk_user(cleanup_users, password=None, sso_subject="sub-" + uuid.uuid4().hex)
     resp, check, signed_in = _post_login(user.email, GOOD_PW)
     assert resp.status_code == 200
@@ -281,43 +286,6 @@ def test_login_wrong_password_checks_the_stored_hash(cleanup_users):
     assert LOGIN_FAILED in resp.get_data(as_text=True)
     assert check.call_count == 1
     assert check.call_args.args[0] == user.password
-
-
-@contextlib.contextmanager
-def _password_login_disabled():
-    with mock.patch.object(auth_mod, 'is_sso_enabled', return_value=True), \
-         mock.patch.object(auth_mod, 'get_sso_config',
-                           return_value={'disable_password_login': True, 'provider_name': 'SSO'}), \
-         mock.patch.object(auth_mod, 'init_sso_client', return_value=None):
-        yield
-
-
-@pytest.mark.parametrize("who", ["unknown", "sso_only", "user_right_pw", "user_wrong_pw", "admin_wrong_pw"])
-def test_password_login_disabled_answers_everyone_alike(cleanup_users, who):
-    # With password login disabled, only an admin with the correct password
-    # signs in; every other attempt gets the same message (#534).
-    if who == "unknown":
-        email, pw = uuid.uuid4().hex[:8] + '@nobody.com', GOOD_PW
-    elif who == "sso_only":
-        email, pw = _mk_user(cleanup_users, password=None, sso_subject="sub-" + uuid.uuid4().hex).email, GOOD_PW
-    elif who == "admin_wrong_pw":
-        email, pw = _mk_user(cleanup_users, is_admin=True).email, 'wrong-password'
-    else:
-        email = _mk_user(cleanup_users).email
-        pw = GOOD_PW if who == "user_right_pw" else 'wrong-password'
-    with _password_login_disabled():
-        resp, check, signed_in = _post_login(email, pw)
-    assert not signed_in
-    assert PASSWORD_LOGIN_DISABLED in resp.get_data(as_text=True)
-    assert check.call_count == 1
-
-
-def test_password_login_disabled_still_admits_an_admin(cleanup_users):
-    admin = _mk_user(cleanup_users, is_admin=True)
-    with _password_login_disabled():
-        resp, check, signed_in = _post_login(admin.email, GOOD_PW)
-    assert resp.status_code == 302
-    assert signed_in
 
 
 # ---------------------------------------------------------------------------
@@ -621,58 +589,58 @@ def test_account_ajax_returns_json(cleanup_users):
 def test_change_password_success(cleanup_users):
     user = _mk_user(cleanup_users)
     uid = user.id
-    new_pw = "Brand-New-Pw9!"
+    new_pw = "Brand new synthetic password 9!"
     with _client_logged_in_as(user) as client:
-        resp = client.post('/change_password', data={
+        resp = client.post('/change_password', headers=csrf_header(client), data={
             'current_password': GOOD_PW,
             'new_password': new_pw,
             'confirm_password': new_pw,
         })
         assert resp.status_code == 302
     refreshed = db.session.get(User, uid)
-    assert auth_mod.bcrypt.check_password_hash(refreshed.password, new_pw)
-    assert not auth_mod.bcrypt.check_password_hash(refreshed.password, GOOD_PW)
+    assert identity.verify_password(refreshed.password, new_pw)[0]
+    assert not identity.verify_password(refreshed.password, GOOD_PW)[0]
 
 
 def test_change_password_wrong_current_rejected(cleanup_users):
     user = _mk_user(cleanup_users)
     uid = user.id
     with _client_logged_in_as(user) as client:
-        resp = client.post('/change_password', data={
+        resp = client.post('/change_password', headers=csrf_header(client), data={
             'current_password': 'not-the-real-one',
-            'new_password': "Another-Pw9!",
-            'confirm_password': "Another-Pw9!",
+            'new_password': "Another synthetic password 9!",
+            'confirm_password': "Another synthetic password 9!",
         })
         assert resp.status_code == 302
     refreshed = db.session.get(User, uid)
     # Password unchanged.
-    assert auth_mod.bcrypt.check_password_hash(refreshed.password, GOOD_PW)
+    assert identity.verify_password(refreshed.password, GOOD_PW)[0]
 
 
 def test_change_password_mismatch_confirmation_rejected(cleanup_users):
     user = _mk_user(cleanup_users)
     uid = user.id
     with _client_logged_in_as(user) as client:
-        client.post('/change_password', data={
+        client.post('/change_password', headers=csrf_header(client), data={
             'current_password': GOOD_PW,
-            'new_password': "Another-Pw9!",
-            'confirm_password': "Different-Pw9!",
+            'new_password': "Another synthetic password 9!",
+            'confirm_password': "Different synthetic password 9!",
         })
     refreshed = db.session.get(User, uid)
-    assert auth_mod.bcrypt.check_password_hash(refreshed.password, GOOD_PW)
+    assert identity.verify_password(refreshed.password, GOOD_PW)[0]
 
 
 def test_change_password_weak_new_rejected(cleanup_users):
     user = _mk_user(cleanup_users)
     uid = user.id
     with _client_logged_in_as(user) as client:
-        client.post('/change_password', data={
+        client.post('/change_password', headers=csrf_header(client), data={
             'current_password': GOOD_PW,
             'new_password': "weak",
             'confirm_password': "weak",
         })
     refreshed = db.session.get(User, uid)
-    assert auth_mod.bcrypt.check_password_hash(refreshed.password, GOOD_PW)
+    assert identity.verify_password(refreshed.password, GOOD_PW)[0]
 
 
 def test_change_password_sso_only_user_redirected_to_reset(cleanup_users):
@@ -680,9 +648,9 @@ def test_change_password_sso_only_user_redirected_to_reset(cleanup_users):
     user = _mk_user(cleanup_users, password=None, sso_subject="sub-" + uuid.uuid4().hex)
     uid = user.id
     with _client_logged_in_as(user) as client:
-        resp = client.post('/change_password', data={
-            'new_password': "Brand-New-Pw9!",
-            'confirm_password': "Brand-New-Pw9!",
+        resp = client.post('/change_password', headers=csrf_header(client), data={
+            'new_password': "Brand new synthetic password 9!",
+            'confirm_password': "Brand new synthetic password 9!",
         })
         assert resp.status_code == 302
     refreshed = db.session.get(User, uid)
@@ -691,158 +659,8 @@ def test_change_password_sso_only_user_redirected_to_reset(cleanup_users):
 
 def test_change_password_requires_login():
     client = app.test_client()
-    resp = client.post('/change_password', data={})
+    resp = client.post('/change_password', headers=csrf_header(client), data={})
     assert resp.status_code in (302, 401)
-
-
-# ---------------------------------------------------------------------------
-# SSO callback paths (OIDC client mocked)
-# ---------------------------------------------------------------------------
-
-@contextlib.contextmanager
-def _sso_on():
-    with mock.patch.object(auth_mod, 'is_sso_enabled', return_value=True), \
-            mock.patch.object(auth_mod, 'init_sso_client', return_value=mock.MagicMock()), \
-            mock.patch.object(auth_mod, 'get_sso_config',
-                              return_value={'provider_name': 'Keycloak', 'redirect_uri': 'https://app/cb'}):
-        yield
-
-
-def test_sso_callback_disabled_redirects_to_login():
-    with mock.patch.object(auth_mod, 'is_sso_enabled', return_value=False):
-        client = app.test_client()
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
-
-
-def test_sso_callback_success_logs_in_user(cleanup_users):
-    sub = "sub-" + uuid.uuid4().hex
-    user = _mk_user(cleanup_users, password=None, sso_subject=sub)
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_access_token.return_value = {'userinfo': {'sub': sub}}
-    with _sso_on(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth), \
-            mock.patch.object(auth_mod, 'create_or_update_sso_user', return_value=user):
-        client = app.test_client()
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/login' not in resp.headers['Location']
-        with client.session_transaction() as s:
-            assert s.get('_user_id') == str(user.id)
-
-
-def test_sso_callback_token_error_redirects_to_login():
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_access_token.side_effect = Exception("boom")
-    with _sso_on(), mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth):
-        client = app.test_client()
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
-
-
-def test_sso_callback_missing_subject_redirects_to_login():
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_access_token.return_value = {'userinfo': {}}  # no 'sub'
-    with _sso_on(), mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth):
-        client = app.test_client()
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
-
-
-def test_sso_callback_permission_error_redirects_to_login():
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_access_token.return_value = {'userinfo': {'sub': 'sub-' + uuid.uuid4().hex}}
-    with _sso_on(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth), \
-            mock.patch.object(auth_mod, 'create_or_update_sso_user',
-                              side_effect=PermissionError("domain not allowed")):
-        client = app.test_client()
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
-
-
-def test_sso_callback_links_to_target_user(cleanup_users):
-    target = _mk_user(cleanup_users)
-    uid = target.id
-    sub = "sub-" + uuid.uuid4().hex
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_access_token.return_value = {'userinfo': {'sub': sub, 'name': 'Linked'}}
-    with _sso_on(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth), \
-            mock.patch.object(auth_mod, 'update_user_profile_from_claims'):
-        client = app.test_client()
-        with client.session_transaction() as s:
-            s['_user_id'] = str(uid)
-            s['_fresh'] = True
-            s['sso_link_user_id'] = uid
-        resp = client.get('/auth/sso/callback')
-        assert resp.status_code == 302
-        assert '/account' in resp.headers['Location']
-    refreshed = db.session.get(User, uid)
-    cleanup_users["subjects"].add(sub)
-    assert refreshed.sso_subject == sub
-    assert refreshed.sso_provider == 'Keycloak'
-
-
-def test_sso_login_disabled_redirects():
-    with mock.patch.object(auth_mod, 'is_sso_enabled', return_value=False):
-        client = app.test_client()
-        resp = client.get('/auth/sso/login')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
-
-
-def test_sso_login_does_not_store_unsafe_next(cleanup_users):
-    # auth.py:249 open-redirect guard — a dangerous ?next must NOT be
-    # persisted to session['sso_next'] (it would be honoured after the
-    # IdP round-trip). Both an absolute and a scheme-relative target.
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_redirect.return_value = redirect("https://idp.example/authorize")
-    with _sso_on(), mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth):
-        for evil in ('http://evil.com', '//evil.com'):
-            client = app.test_client()
-            resp = client.get('/auth/sso/login', query_string={'next': evil})
-            assert resp.status_code == 200
-            with client.session_transaction() as s:
-                assert s.get('sso_next') != evil
-                assert 'sso_next' not in s
-
-
-def test_sso_login_stores_safe_next(cleanup_users):
-    # The safe-path companion: a local relative target IS stored.
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_redirect.return_value = redirect("https://idp.example/authorize")
-    with _sso_on(), mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth):
-        client = app.test_client()
-        resp = client.get('/auth/sso/login', query_string={'next': '/recordings'})
-        assert resp.status_code == 200
-        with client.session_transaction() as s:
-            assert s.get('sso_next') == '/recordings'
-
-
-def test_sso_unlink_with_password(cleanup_users):
-    user = _mk_user(cleanup_users, sso_subject="sub-" + uuid.uuid4().hex, sso_provider='Keycloak')
-    uid = user.id
-    with _client_logged_in_as(user) as client:
-        resp = client.post('/auth/sso/unlink')
-        assert resp.status_code == 302
-    refreshed = db.session.get(User, uid)
-    assert refreshed.sso_subject is None
-
-
-def test_sso_unlink_without_password_blocked(cleanup_users):
-    sub = "sub-" + uuid.uuid4().hex
-    user = _mk_user(cleanup_users, password=None, sso_subject=sub)
-    uid = user.id
-    with _client_logged_in_as(user) as client:
-        resp = client.post('/auth/sso/unlink')
-        assert resp.status_code == 302
-    refreshed = db.session.get(User, uid)
-    assert refreshed.sso_subject == sub  # still linked
 
 
 # ---------------------------------------------------------------------------
@@ -883,67 +701,6 @@ def test_update_auto_speaker_labelling_persists(cleanup_users):
     refreshed = db.session.get(User, uid)
     assert refreshed.auto_speaker_labelling is True
     assert refreshed.auto_speaker_labelling_threshold == 'high'
-
-
-# ---------------------------------------------------------------------------
-# SSO client initialization on the login route (auth.py:243-244)
-# ---------------------------------------------------------------------------
-
-@contextlib.contextmanager
-def _sso_enabled_with_config():
-    """SSO enabled + a usable config, WITHOUT patching the client helpers so
-    each test controls get_sso_client / init_sso_client itself."""
-    with mock.patch.object(auth_mod, 'is_sso_enabled', return_value=True), \
-            mock.patch.object(auth_mod, 'get_sso_config',
-                              return_value={'provider_name': 'Keycloak',
-                                            'redirect_uri': 'https://app/cb'}):
-        yield
-
-
-def test_sso_login_uses_cached_client_without_reinit():
-    # auth.py:243 — when get_sso_client() returns a client, the `or` must
-    # short-circuit and init_sso_client must NOT be called. The `or`->`and`
-    # mutation would call init_sso_client (and use ITS return value instead).
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_redirect.return_value = redirect("https://idp.example/authorize")
-    with _sso_enabled_with_config(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=oauth), \
-            mock.patch.object(auth_mod, 'init_sso_client') as init_mock:
-        client = app.test_client()
-        resp = client.get('/auth/sso/login')
-        assert resp.status_code == 200
-        init_mock.assert_not_called()
-        oauth.sso.authorize_redirect.assert_called_once()
-
-
-def test_sso_login_inits_client_when_none_cached():
-    # auth.py:243 — get_sso_client() None ⇒ init_sso_client IS invoked and its
-    # client is used. Under `or`->`and`, `None and init_sso_client(...)`
-    # short-circuits, init is never called, and the route bails to /login.
-    oauth = mock.MagicMock()
-    oauth.sso.authorize_redirect.return_value = redirect("https://idp.example/authorize")
-    with _sso_enabled_with_config(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=None), \
-            mock.patch.object(auth_mod, 'init_sso_client', return_value=oauth) as init_mock:
-        client = app.test_client()
-        resp = client.get('/auth/sso/login')
-        assert resp.status_code == 200
-        init_mock.assert_called_once()
-        oauth.sso.authorize_redirect.assert_called_once()
-
-
-def test_sso_login_bails_to_login_when_client_unavailable():
-    # auth.py:244 — when neither a cached nor a freshly-initialized client is
-    # available (both None), `if not oauth` must redirect to login. The
-    # `if not oauth`->`if oauth` mutation would instead fall through and
-    # dereference None (no 302-to-login).
-    with _sso_enabled_with_config(), \
-            mock.patch.object(auth_mod, 'get_sso_client', return_value=None), \
-            mock.patch.object(auth_mod, 'init_sso_client', return_value=None):
-        client = app.test_client()
-        resp = client.get('/auth/sso/login')
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
 
 
 if __name__ == "__main__":

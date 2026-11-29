@@ -98,14 +98,10 @@ def test_access_is_for_site_admins_only(created):
         assert client_for(group_admin).get(path).status_code == 403
         assert client_for(admin).get(path).status_code == 200
 
-        full, _ = api_token(admin)
-        assert anonymous_client().get(path, headers=bearer(full)).status_code == 200
-        user_full, _ = api_token(user)
-        assert anonymous_client().get(path, headers=bearer(user_full)).status_code == 403
-        for scopes in ('["read"]', '["read", "write", "account"]'):
-            scoped, _ = api_token(admin, scopes=scopes)
-            resp = anonymous_client().get(path, headers=bearer(scoped))
-            assert resp.status_code == 403 and resp.get_json()['code'] == 'insufficient_scope'
+        legacy, _ = api_token(admin)
+        response = anonymous_client().get(path, headers={**bearer(legacy), 'Accept': 'application/json'})
+        assert response.status_code == 401 and response.is_json
+
 
 
 def test_only_get_is_routed():

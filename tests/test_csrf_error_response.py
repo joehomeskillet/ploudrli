@@ -107,15 +107,16 @@ def _signed_in(client):
         return bool(sess.get('_user_id'))
 
 
-def test_sign_out_with_an_expired_token_from_speakr_signs_out(client):
-    r = _form(client, '/logout', {'Origin': 'http://localhost'})
-    assert r.status_code == 302 and r.headers['Location'].endswith('/login')
-    assert not _signed_in(client)
-
-
-def test_sign_out_with_only_a_same_site_referer_signs_out(client):
-    r = _form(client, '/logout', {'Referer': 'http://localhost/recordings'})
-    assert r.status_code == 302
+@pytest.mark.parametrize('headers', [
+    {'Origin': 'http://localhost'},
+    {'Referer': 'http://localhost/recordings'},
+])
+def test_same_origin_does_not_replace_a_logout_csrf_token(client, headers):
+    _form(client, '/logout', headers)
+    assert _signed_in(client)
+    token = client.get('/api/csrf-token').get_json()['csrf_token']
+    response = client.post('/logout', data={'csrf_token': token}, headers={**FORM, **headers})
+    assert response.status_code == 302 and response.headers['Location'].endswith('/login')
     assert not _signed_in(client)
 
 

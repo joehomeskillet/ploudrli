@@ -78,7 +78,7 @@ describe('explicit repeat with the active editor proof', () => {
 function legacy(clinic) {
     vi.stubGlobal('Vue', { nextTick: async () => {} });
     vi.stubGlobal('document', {
-        getElementById: () => ({ dataset: { clinicMode: clinic ? 'True' : 'False' } }),
+        getElementById: () => ({ dataset: clinic === undefined ? {} : { clinicMode: clinic ? 'True' : 'False' } }),
         querySelector: () => ({ getAttribute: () => 'csrf' }),
     });
     const state = { showReprocessModal: ref(false), reprocessType: ref(null), reprocessRecording: ref(null),
@@ -106,7 +106,7 @@ describe('legacy reprocess dialog', () => {
         vi.stubGlobal('fetch', fetchFn);
         vi.spyOn(globalThis, 'setInterval').mockReturnValue(1);
         vi.spyOn(globalThis, 'clearInterval').mockImplementation(() => {});
-        const { c, state, utils } = legacy(true);
+        const { c, state, utils } = legacy();
         await c.openReprocessModal('transcription');
         expect(state.showReprocessModal.value).toBe(true);
         Object.assign(state.asrReprocessOptions, { language: 'fr', hotwords: '  Hint  ', initial_prompt: ' Prompt ',
@@ -145,17 +145,46 @@ describe('legacy reprocess dialog', () => {
         expect(utils.showToast).toHaveBeenCalled();
         c.stopReprocessingPoll(42);
     });
-    it.each(['otherRecording', 'lostLease', 'dirty', 'disposed', 'nonclinic'])('does not attach a proof for %s', async (reason) => {
+    it.each(['otherRecording', 'lostLease', 'dirty', 'disposed', 'invalidGeneration'])('does not attach a proof for %s', async (reason) => {
         const { session, editor } = fixture();
         if (reason === 'otherRecording') editor.recordingId.value = 43;
         if (reason === 'lostLease') editor.lease.value.writable = false;
         if (reason === 'dirty') editor.dirty.value = true;
         if (reason === 'disposed') session.dispose();
-        const { c } = legacy(reason !== 'nonclinic');
+        if (reason === 'invalidGeneration') editor.lease.value.generation = 0;
+        const { c } = legacy(false);
         const fetchFn = vi.fn(async () => new Response('{"error":"refused"}', { status: 400 }));
         vi.stubGlobal('fetch', fetchFn);
         await c.reprocessTranscription(42, 'de');
         expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({ language: 'de' });
+    });
+    it.each([
+        ['reprocess_audio_unavailable', REPEAT_TEXT.audioUnavailable],
+        ['reprocess_source_invalid', REPEAT_TEXT.sourceInvalid],
+    ])('reports %s without claiming a new job', async (code, message) => {
+        const response = () => new Response(JSON.stringify({ code }), { status: 409 });
+        const { session } = fixture(response());
+        vi.stubGlobal('fetch', vi.fn(async () => response()));
+        const { c, state, utils } = legacy();
+        const poll = vi.spyOn(globalThis, 'setInterval');
+        await c.reprocessTranscription(42);
+        expect(utils.setGlobalError).toHaveBeenCalledWith(message);
+        expect(utils.showToast).not.toHaveBeenCalled();
+        expect(poll).not.toHaveBeenCalled();
+        expect(state.recordings.value[0].status).toBe('COMPLETED');
+        expect(await session.submit()).toEqual({ ok: false, message });
+    });
+    it.each(['{}', '{"success":false}', '<html>login</html>'])('keeps unconfirmed 2xx replies unknown (%s)', async (body) => {
+        const { c, state, utils } = legacy();
+        const fetchFn = vi.fn(async () => new Response(body));
+        vi.stubGlobal('fetch', fetchFn);
+        const poll = vi.spyOn(globalThis, 'setInterval');
+        await c.reprocessTranscription(42);
+        expect(fetchFn).toHaveBeenCalledOnce();
+        expect(utils.setGlobalError).toHaveBeenCalledWith(REPEAT_TEXT.unknown);
+        expect(utils.showToast).not.toHaveBeenCalled();
+        expect(poll).not.toHaveBeenCalled();
+        expect(state.recordings.value[0].status).toBe('COMPLETED');
     });
     it.each(['network', 'html'])('keeps %s failures truthful without retrying', async (failure) => {
         const { c, state, utils } = legacy(true);

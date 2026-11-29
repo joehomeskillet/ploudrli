@@ -18,9 +18,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
+from src.models import Recording, User
 from src.services.job_queue import job_queue
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to next quarter."
 
@@ -34,14 +34,12 @@ def world():
         db.session.commit()
         r = Recording(user_id=u.id, title="Sync", status="COMPLETED", original_filename="s.wav",
                       audio_path="local://s.wav", transcription=TRANSCRIPT, summary="Old summary")
-        plain = f"test-token-{secrets.token_urlsafe(16)}"
-        t = APIToken(user_id=u.id, token_hash=hash_token(plain), name="reproc")
-        db.session.add_all([r, t])
+        db.session.add(r)
         db.session.commit()
-        ids = dict(user=u.id, rec=r.id, token=t.id)
-    yield ids, plain
+        ids = dict(user=u.id, rec=r.id)
+    yield ids
     with app.app_context():
-        for model, key in ((APIToken, "token"), (Recording, "rec"), (User, "user")):
+        for model, key in ((Recording, "rec"), (User, "user")):
             obj = db.session.get(model, ids[key])
             if obj is not None:
                 db.session.delete(obj)
@@ -54,15 +52,15 @@ def _storage(exists=True):
     return patch("src.services.storage.get_storage_service", return_value=s)
 
 
-def _post(plain, path, body=None):
-    with app.test_client() as c:
-        return c.post(path, json=body or {}, headers={"Authorization": f"Bearer {plain}"})
+def _post(uid, path, body=None):
+    with session_client(uid) as c:
+        return c.post(path, json=body or {}, headers=csrf_header(c))
 
 
 def test_v1_transcribe_clears_old_results_like_the_web_route(world):
-    ids, plain = world
+    ids = world
     with _storage(), patch.object(job_queue, "enqueue", return_value=7) as enq:
-        resp = _post(plain, f"/api/v1/recordings/{ids['rec']}/transcribe", {"language": "de"})
+        resp = _post(ids["user"], f"/api/v1/recordings/{ids['rec']}/transcribe", {"language": "de"})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     assert enq.call_args.kwargs["job_type"] == "reprocess_transcription"
     assert enq.call_args.kwargs["params"]["language"] == "de"
@@ -72,28 +70,28 @@ def test_v1_transcribe_clears_old_results_like_the_web_route(world):
 
 
 def test_v1_transcribe_refuses_a_recording_already_processing(world):
-    ids, plain = world
+    ids = world
     with app.app_context():
         db.session.get(Recording, ids["rec"]).status = "PROCESSING"
         db.session.commit()
     with _storage(), patch.object(job_queue, "enqueue") as enq:
-        resp = _post(plain, f"/api/v1/recordings/{ids['rec']}/transcribe")
+        resp = _post(ids["user"], f"/api/v1/recordings/{ids['rec']}/transcribe")
     assert resp.status_code == 400
     enq.assert_not_called()
 
 
 def test_v1_transcribe_refuses_missing_audio(world):
-    ids, plain = world
+    ids = world
     with _storage(exists=False), patch.object(job_queue, "enqueue") as enq:
-        resp = _post(plain, f"/api/v1/recordings/{ids['rec']}/transcribe")
+        resp = _post(ids["user"], f"/api/v1/recordings/{ids['rec']}/transcribe")
     assert resp.status_code == 404
     enq.assert_not_called()
 
 
 def test_v1_summarize_supports_append_mode_and_clears_old_results(world):
-    ids, plain = world
+    ids = world
     with patch("src.services.llm.client", object()), patch.object(job_queue, "enqueue", return_value=8) as enq:
-        resp = _post(plain, f"/api/v1/recordings/{ids['rec']}/summarize",
+        resp = _post(ids["user"], f"/api/v1/recordings/{ids['rec']}/summarize",
                      {"custom_prompt": "Focus on dates", "prompt_mode": "append"})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     params = enq.call_args.kwargs["params"]
@@ -103,23 +101,23 @@ def test_v1_summarize_supports_append_mode_and_clears_old_results(world):
 
 
 def test_v1_summarize_refuses_a_failed_transcription(world):
-    ids, plain = world
+    ids = world
     with app.app_context():
         db.session.get(Recording, ids["rec"]).transcription = "Transcription failed: ASR service unreachable"
         db.session.commit()
     with patch("src.services.llm.client", object()), patch.object(job_queue, "enqueue") as enq:
-        resp = _post(plain, f"/api/v1/recordings/{ids['rec']}/summarize")
+        resp = _post(ids["user"], f"/api/v1/recordings/{ids['rec']}/summarize")
     assert resp.status_code == 400
     enq.assert_not_called()
 
 
 def test_v1_batch_uses_the_same_checks(world):
-    ids, plain = world
+    ids = world
     with app.app_context():
         db.session.get(Recording, ids["rec"]).status = "SUMMARIZING"
         db.session.commit()
     with _storage(), patch.object(job_queue, "enqueue") as enq:
-        resp = _post(plain, "/api/v1/recordings/batch/transcribe", {"recording_ids": [ids["rec"]]})
+        resp = _post(ids["user"], "/api/v1/recordings/batch/transcribe", {"recording_ids": [ids["rec"]]})
     assert resp.status_code == 200
     assert resp.get_json()["results"][0] == {"id": ids["rec"], "success": False,
                                              "error": "Recording is already being processed"}
@@ -139,7 +137,7 @@ def _call(ids, overrides=None):
 
 
 def test_transcription_reprocess_keeps_results_when_settings_lookup_fails(world):
-    ids, _ = world
+    ids = world
     with app.app_context(), _storage(), \
             patch("src.services.transcription_defaults.resolve_transcription_params",
                   side_effect=RuntimeError("settings unavailable")), \
@@ -154,7 +152,7 @@ def test_transcription_reprocess_keeps_results_when_settings_lookup_fails(world)
 
 def test_transcription_reprocess_is_not_left_queued_when_enqueue_fails(world):
     from src.services.reprocessing import ReprocessError
-    ids, _ = world
+    ids = world
     with app.app_context(), _storage(), \
             patch.object(job_queue, "enqueue", side_effect=RuntimeError("database is locked")):
         with pytest.raises(ReprocessError) as exc:

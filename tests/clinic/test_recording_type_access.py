@@ -16,7 +16,6 @@ from src.clinic.retention_eligibility import eligible_for_retention
 from src.clinic.recording_type import PRIVATE_WEB_SOURCE
 from src.database import db
 from src.models import ProcessingJob, Recording, Webhook, WebhookDelivery
-from src.services.webhook_dispatch import enqueue_event
 from test_wp_v8_assignment_route import ROOT, _client, _dictation, _staff_pool, _user
 
 API = '/api/clinic/v1'
@@ -30,7 +29,9 @@ def test_private_recording_access_through_real_app(tmp_path):
            'CLINIC_KIS_DELIVERY_ENABLED': '1', 'SPEAKR_SKIP_BACKGROUND_TASKS': 'true',
            'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1', 'PYTHONPATH': str(ROOT),
            'SQLALCHEMY_DATABASE_URI': f'sqlite:///{tmp_path / "access.db"}',
-           'UPLOAD_FOLDER': str(tmp_path / 'uploads')}
+           'UPLOAD_FOLDER': str(tmp_path / 'uploads'),
+           'ENABLE_AUTO_EXPORT': 'true', 'AUTO_EXPORT_DIR': str(tmp_path / 'legacy-exports'),
+           'AUTO_EXPORT_TRANSCRIPTION': 'true'}
     result = subprocess.run([sys.executable, str(Path(__file__).resolve())], cwd=ROOT,
                             env=env, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -98,11 +99,11 @@ def _seed(app):
 
 
 def _exercise():
-    from src import file_exporter
     from src.app import app
     from src.clinic import policy
     from src.clinic.models import ClinicRelease
     from src.init_db import initialize_database
+    from src.tasks.processing import finish_processing
 
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
     with app.app_context():
@@ -209,25 +210,18 @@ def _exercise():
         db.session.add(Webhook(user_id=author, name='Synthetic', url='https://example.invalid/hook',
                                events='["recording.updated"]'))
         db.session.commit()
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': source}) == 0
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': pending_id}) == 0
         assert WebhookDelivery.query.count() == 0
         report_recording = db.session.get(Recording, db.session.get(ClinicDictation, report).recording_id)
         report_recording.transcription = 'Synthetischer Bericht'
         report_id = report_recording.id
         db.session.commit()
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': report_id}) == 1
-    with patch.object(file_exporter, 'ENABLE_AUTO_EXPORT', True), \
-            patch.object(file_exporter, 'AUTO_EXPORT_TRANSCRIPTION', True), \
-            patch.object(file_exporter, 'get_export_directory',
-                         return_value=Path(app.config['UPLOAD_FOLDER'])) as output:
-        for kind in PRIVATE:
-            assert file_exporter.export_recording(rows[kind][1]) is None
-        assert file_exporter.export_recording(source) is None
-        assert file_exporter.export_recording(pending_id) is None
-        output.assert_not_called()
-        exported = file_exporter.export_recording(report_id)
-        assert exported is not None and 'Synthetischer Bericht' in Path(exported).read_text(encoding='utf-8')
+        assert WebhookDelivery.query.count() == 0
+        assert report_recording.export_filename is None
+        finish_processing(report_id)
+        assert WebhookDelivery.query.count() == 0
+        assert report_recording.status == 'COMPLETED' and report_recording.completed_at is not None
+        assert not Path(os.environ['AUTO_EXPORT_DIR']).exists()
+        assert report_recording.export_filename is None
 
     _exercise_trash(app, browser, headers, other_clients,
                     author, rows['notiz'], report, report_id, source, job, revision)
@@ -275,7 +269,9 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
 
     assert browser.post(f'{collection}/{report}/trash', headers=headers).status_code == 404
     assert browser.delete('/api/recordings/bulk', headers=headers,
-                          json={'recording_ids': [report_id]}).status_code == 403
+                          json={'recording_ids': [report_id]}).status_code == 404
+    with app.app_context():
+        assert db.session.get(Recording, report_id) is not None
     for client, csrf in other_clients:
         assert client.post(path + '/trash', headers=csrf).status_code == 404
         assert client.post(path + '/restore', headers=csrf).status_code == 404

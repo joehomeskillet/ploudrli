@@ -46,10 +46,7 @@ def wants_json() -> bool:
         view = getattr(view, '__wrapped__', None)
     if (request.path in _DATA_PATHS or request.path.startswith(_DATA_PREFIXES)
             or request.blueprint == 'recording_sessions' or request.is_json
-            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-            or request.headers.get('Authorization', '').startswith('Bearer ')
-            or request.headers.get('X-API-Token') or request.headers.get('API-Token')
-            or request.args.get('token')):
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'):
         return True
     return request.accept_mimetypes.best_match(
         ('text/html', 'application/json', 'application/problem+json')
@@ -217,7 +214,7 @@ def _unexpected_error(error):
 
 def _unauthorized():
     if wants_json():
-        return jsonify(api_error('authentication_required')), 401, {'WWW-Authenticate': 'Bearer'}
+        return jsonify(api_error('authentication_required')), 401
     return '', 401
 
 

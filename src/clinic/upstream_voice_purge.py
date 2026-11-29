@@ -17,7 +17,6 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.database import db
 from src.models import Recording, Speaker, SpeakerSnippet, SpeakerVoiceSample, TranscriptChunk, User
@@ -145,9 +144,6 @@ def _plan(root: Path | None, fd: int | None):
 def purge_upstream_voice(*, actor_user_id: int, sample_store: Path | None = None,
                          dry_run: bool = True, expected_version: str | None = None) -> PurgeInventory:
     """Preview counts, or apply a matching preview. Never discover paths outside the store."""
-    if not clinic_mode_enabled():
-        raise PermissionError('clinic_mode_required')
-
     def record(phase: str, outcome: str = 'success') -> None:
         audit.EVENTS.setdefault(_EVENT, ('admin', frozenset({'operation', 'phase', 'counts'})))
         if audit.record_in_tx(_EVENT, force=True, actor_kind='system', actor_user_id=actor_user_id,

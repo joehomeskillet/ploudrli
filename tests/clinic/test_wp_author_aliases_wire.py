@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from flask import Flask
 
-from src.app import app, db, register_clinic_operations
+from src.app import app, csrf, db, register_clinic_operations
 from src.clinic import agent_channel as ch
 from src.clinic import import_centre as ic
 from src.clinic.author_aliases import add_author_alias
@@ -23,10 +23,12 @@ def machine(clinic_on, monkeypatch, tmp_path):
     monkeypatch.setenv('CLINIC_AGENT_MASTER_SECRET', SECRET.decode('ascii'))
     monkeypatch.setenv('CLINIC_ORIGINALS_ROOT', str(tmp_path))
     flask = Flask(__name__)
-    flask.config.update(TESTING=True, SQLALCHEMY_DATABASE_URI=app.config['SQLALCHEMY_DATABASE_URI'],
+    flask.config.update(TESTING=True, WTF_CSRF_ENABLED=True,
+                        SQLALCHEMY_DATABASE_URI=app.config['SQLALCHEMY_DATABASE_URI'],
                         SQLALCHEMY_ENGINE_OPTIONS=app.config.get('SQLALCHEMY_ENGINE_OPTIONS', {}))
     flask.extensions['clinic_run_once'] = lambda: None
     db.init_app(flask)
+    csrf.init_app(flask)
     register_clinic_operations(flask)
     with app.app_context():
         yield {'client': flask.test_client(), 'root': tmp_path}

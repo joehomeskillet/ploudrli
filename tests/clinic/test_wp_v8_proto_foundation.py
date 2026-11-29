@@ -65,13 +65,17 @@ def test_clinic_pages_link_the_stylesheet_and_set_the_root_class(tmp_path):
     assert re.search(r'<body class="[^"]*\bv8-ui\b', admin)
 
 
-def test_upstream_pages_have_no_stylesheet_and_no_root_class(tmp_path):
+def test_index_links_clinic_stylesheet_without_requiring_the_legacy_flag(tmp_path):
     index = _render(tmp_path, False)
+    assert index.count("css/clinic-v8.css") == 1
+    assert re.search(r'id="app"[^>]*class="[^"]*\bv8-ui\b', index, re.S)
+    assert '@click="switchToUploadView"' not in index
+
+
+def test_admin_omits_clinic_assets_when_the_legacy_flag_is_unset(tmp_path):
     admin = _render_admin(tmp_path, False)
-    for out in (index, admin):
-        assert "clinic-v8" not in out
-        assert "v8-ui" not in out
-    assert "switchToUploadView" in index
+    assert "clinic-v8" not in admin
+    assert "v8-ui" not in admin
 
 
 def test_every_rule_is_scoped_under_the_root_class():
