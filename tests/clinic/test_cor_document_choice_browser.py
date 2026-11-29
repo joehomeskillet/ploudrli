@@ -31,7 +31,7 @@ def capture(page: Page, workflow_status: str, state: str) -> None:
     view = page.get_by_test_id("toolbar" if state == "editor-closed" else "template-menu")
     for theme in ("light", "dark"):
         page.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", theme == "dark")
-        for width, height in ((1440, 900), (1280, 720)):
+        for width, height in ((1440, 900), (1280, 720), (390, 844)):
             page.set_viewport_size({"width": width, "height": height})
             view.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
             assert view.evaluate("el => el.scrollWidth === el.clientWidth")

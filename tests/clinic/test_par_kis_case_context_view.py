@@ -17,7 +17,7 @@ MARKER = 'data-clinic-case-view'
 HANDOFF = '/?fall_id=' + FALL
 ROWS = '/api/clinic/v1/worklist/rows'
 SIGNING_KEY = 'local-synthetic-case-view-test-key'
-SIZES = ((1440, 900), (1280, 720))
+SIZES = ((1440, 900), (1280, 720), (768, 844))
 
 SEED = r'''
 from datetime import datetime, timedelta, timezone

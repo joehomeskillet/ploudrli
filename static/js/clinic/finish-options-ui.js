@@ -105,13 +105,14 @@ export const FinishOptions = {
         const c = createFinishOptionsController({ ...props, vue });
         const dialog = vue.ref(null);
         const title = vue.ref(null);
+        const isActive = () => props.active !== false;
         function open() {
-            if (props.active === false || props.disabled || !c.open()) return false;
+            if (!isActive() || props.disabled || !c.open()) return false;
             dialog.value.showModal();
             return true;
         }
         function onKeydown(event) {
-            if (props.active === false || event.key !== 'F5' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || props.disabled) return;
+            if (!isActive() || event.key !== 'F5' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || props.disabled) return;
             if (event.repeat || c.state.step || open()) event.preventDefault();
         }
         function close() {
@@ -122,11 +123,11 @@ export const FinishOptions = {
             if (finished) emit('finished', receipt);
         }
         vue.watch(() => [c.state.step, c.state.busy], ([step, busy], [previous]) => {
-            if (props.active === false) return;
+            if (!isActive()) return;
             if (step && !busy && previous !== step) title.value?.focus();
             else if (step && !busy && !dialog.value?.contains(document.activeElement)) title.value?.focus();
         }, { flush: 'post' });
-        vue.watch(() => props.active, (active) => {
+        vue.watch(isActive, (active) => {
             if (!active && dialog.value?.open) dialog.value.close();
             else if (active && c.state.step && dialog.value) dialog.value.showModal();
         }, { flush: 'post' });
