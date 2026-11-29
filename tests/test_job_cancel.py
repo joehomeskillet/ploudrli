@@ -745,7 +745,7 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     assert WebhookDelivery.query.count() == deliveries_before
 
 
-def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
+def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices, monkeypatch):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     _claim(job_id, ['reprocess_transcription'])
@@ -755,6 +755,7 @@ def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
     bystander = _job(_recording(db.session.get(User, recording.user_id), status='PROCESSING'),
                      status='processing')
 
+    monkeypatch.setattr(job_queue, "_is_owner", True)
     job_queue.recover_orphaned_jobs()
     assert _exists(job_id) is None
     recording = _fresh(Recording, recording.id)
