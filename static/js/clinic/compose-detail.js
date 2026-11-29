@@ -600,6 +600,9 @@ const DetailBody = {
           <div class="metadata-pair"><dt>{{ TEXT.priority }}</dt><dd>{{ c.header().priority }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.deadline }}</dt><dd>{{ c.header().deadline }}</dd></div>
           <div v-if="c.header().caseId" class="metadata-pair"><dt>{{ TEXT.caseId }}</dt><dd data-testid="case-id">{{ c.header().caseId }}</dd></div>
+          <div v-if="status === 'ready'" class="metadata-pair">
+            <dt>Vollständige Diktatkennung</dt><dd class="break-all" data-testid="full-dictation-id">{{ dictationId }}</dd>
+          </div>
         </dl>
         <component :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
           :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease" @saved="metadataDone" />

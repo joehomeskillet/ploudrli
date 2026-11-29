@@ -5,8 +5,8 @@
  * Data comes from GET /api/clinic/v1/recordings (contract of package v8-01).
  * The server puts the viewer's pending sends first, then sorts by recording
  * time descending. This module keeps that order and groups the remaining rows
- * by the Zurich day the server supplies. Only the contract fields are read: no patient name,
- * title or notes. Nothing is written to browser storage or to URLs; filter,
+ * by the Zurich day the server supplies. Search reads only fields in the list contract,
+ * including the visible title. Nothing is written to browser storage or to URLs; filter,
  * loaded pages and scroll offset live in a memory object handed in by the
  * page (or the module default) so they survive a re-mount.
  */
@@ -48,6 +48,11 @@ export const TEXT = Object.freeze({
     privateRecording: 'Nur für Sie',
     checkText: 'Text prüfen',
     openDetails: 'Details öffnen',
+    recording: 'Aufnahme',
+    recordingNumber: 'Aufnahmenummer',
+    recordingSaved: 'Aufnahme gespeichert',
+    visibleTo: 'Sichtbar für',
+    unknownStatus: 'Status unbekannt',
     noMatchLoaded: 'Keine Treffer in den geladenen Aufnahmen.',
     searchLoadedHint: 'Die Suche durchsucht nur die bereits geladenen Aufnahmen. Lade weitere Aufnahmen, um mehr zu finden.',
     resultOf: '{n} von {m} Aufnahmen',
@@ -67,14 +72,14 @@ export const TEXT = Object.freeze({
     stale: 'Hier sehen Sie den zuletzt geladenen Stand.',
     denied: 'Keine Berechtigung für diese Ansicht.',
     open: 'Öffnen',
-    time: 'Aufnahmezeit',
+    time: 'Zeit',
     author: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Schreibteam',
     lease: 'Übernahme',
     status: 'Status',
     duration: 'Dauer',
     caseId: 'Fallnummer',
-    noPool: 'Kein Schreibdienst zugeordnet',
+    noPool: 'Kein Schreibteam zugeordnet',
     noAuthor: 'Unbekannt',
     none: '–',
     apply: 'Filter anwenden',
@@ -82,9 +87,9 @@ export const TEXT = Object.freeze({
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
     authorId: 'Diktiert von',
-    poolId: 'Schreibdienst',
+    poolId: 'Schreibteam',
     authorAny: 'Alle Diktierenden',
-    poolAny: 'Alle Schreibdienste',
+    poolAny: 'Alle Schreibteams',
     statusAny: 'Alle Status',
     range: 'Zeitraum',
     countOne: '1 Aufnahme',
@@ -215,7 +220,7 @@ function nextStep(item, pools, userId) {
         if (item.assignee) {
             return mine(item.assignee) ? act(step) : wait(nameOf(item.assignee) ? 'Bei ' + nameOf(item.assignee) : 'Einer anderen Person zugeteilt');
         }
-        if (pools.length) return wait('Beim Schreibdienst ' + pools.join(', '));
+        if (pools.length) return wait('Schreibdienst ist zuständig');
         return wait('Wartet auf eine Zuteilung');
     };
     switch (item.workflow_status) {
@@ -259,6 +264,8 @@ export function toViewRow(item, userId) {
     const typeLabel = Object.hasOwn(RECORDING_TYPES, kind) ? RECORDING_TYPES[kind] : '';
     const isReport = kind === 'bericht';
     const pools = (isReport && Array.isArray(item.staff_pools) ? item.staff_pools : []).map((p) => p && p.name).filter(Boolean);
+    const sharedTeams = (isReport && Array.isArray(item.shared_with_staff_pools) ? item.shared_with_staff_pools : [])
+        .map((pool) => pool?.name).filter(Boolean);
     const badge = statusBadge(item.workflow_status);
     const own = userId != null && String(item.dictated_by?.id) === String(userId);
     const sendAttention = isReport && own && ['unsent', 'unconfirmed'].includes(item.send_attention) ? item.send_attention : null;
@@ -275,9 +282,12 @@ export function toViewRow(item, userId) {
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
     const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
-    const time = formatTime(item.sort_time || item.recorded_at);
-    const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
+    const datetime = item.sort_time || item.recorded_at || '';
+    const time = formatTime(datetime);
     const ownTitle = typeof item.own_title === 'string' ? item.own_title.trim() : '';
+    const fallbackText = source === 'imported' ? TEXT.fallbackImportedText : (source === 'created' ? TEXT.fallbackCreatedText : '');
+    const provenance = fallbackText || (fallback ? TEXT.dictation : TEXT.recording);
+    const heading = ownTitle || item.capture_label || provenance + ' · ' + formatDay(item.day) + (datetime ? ', ' + time : '');
     const reference = formatDictationReference(item.dictation_id);
     const authorName = nameOf(item.dictated_by) || TEXT.noAuthor;
     const poolText = pools.length ? pools.join(', ') : TEXT.noPool;
@@ -288,11 +298,11 @@ export function toViewRow(item, userId) {
         reference,
         day: item.day || null,
         time,
-        datetime: item.sort_time || item.recorded_at || '',
+        datetime,
         typeLabel,
         isReport,
         statusClass: isReport ? (Object.hasOwn(STATUS_TINT, item.workflow_status) ? STATUS_TINT[item.workflow_status] : 'neu') : '',
-        ariaLabel: [heading + (!item.case_display && !item.capture_label && reference ? ' ' + reference : ''), TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ' ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
+        ariaLabel: [heading, reference && TEXT.recordingNumber + ' ' + reference, TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ': ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
             seconds === null ? '' : formatAudioDuration(seconds)].filter(Boolean).join(', '),
         isFallback: fallback,
         fallbackLabel: fallback ? TEXT.fallbackBadge : '',
@@ -300,9 +310,12 @@ export function toViewRow(item, userId) {
         author: nameOf(item.dictated_by) || TEXT.noAuthor,
         authorId: item.dictated_by && item.dictated_by.id != null ? String(item.dictated_by.id) : '',
         pools,
-        poolText: pools.length ? pools.join(', ') : TEXT.noPool,
+        poolText,
+        originalStored: item.original_stored === true,
+        audience: sharedTeams.length ? (own ? 'Sie' : 'Diktierende Person')
+            + ' und ' + (sharedTeams.length === 1 ? 'Schreibteam ' : 'Schreibteams ') + sharedTeams.join(', ') : '',
         leaseHolder: nameOf(item.lease_holder) || TEXT.none,
-        status: badge.label,
+        status: Object.hasOwn(STATUS_LABELS, item.workflow_status) ? badge.label : TEXT.unknownStatus,
         statusStyle: badge.style,
         nextStep: next.label,
         needsAction: next.needsAction,
@@ -317,9 +330,10 @@ export function toViewRow(item, userId) {
         heading,
         captureLabel: item.capture_label || '',
         hasLease: isReport && nameOf(item.lease_holder) !== null,
-        fallbackText: source === 'imported' ? TEXT.fallbackImportedText : (source === 'created' ? TEXT.fallbackCreatedText : ''),
-        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display,
-            !item.case_display && item.capture_label, ownTitle, '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
+        fallbackText,
+        searchText: [nameOf(item.dictated_by), pools.join(' '), item.case_display, heading,
+            !item.case_display && item.capture_label,
+            '#' + item.dictation_id, item.dictation_id].filter(Boolean).join(' ').toLowerCase(),
     };
 }
 

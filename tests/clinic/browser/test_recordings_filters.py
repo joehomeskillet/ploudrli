@@ -9,7 +9,7 @@ from playwright.sync_api import expect
 
 import v8_browser_support as support
 from test_recordings_pending import _save_rendered_dom
-from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone
+from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_script
 
 
 @pytest.fixture(scope="module")
@@ -26,6 +26,7 @@ FILTERS = {
     "period": "Zeitraum",
     "pool": "Schreibdienst",
     "author": "Diktiert von",
+    "type": "Art",
 }
 
 
@@ -110,7 +111,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         assert filtered.value.ok
         params = parse_qs(urlparse(filtered.value.url).query)
         assert params == {
-            "limit": ["50"], "status": [first["workflow_status"]],
+            "limit": ["50"], "pending_first": ["1"], "status": [first["workflow_status"]],
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
@@ -122,7 +123,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as reset:
             listing.get_by_test_id("reset").click()
         assert reset.value.ok
-        assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"]}
+        assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
         expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")

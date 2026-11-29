@@ -42,6 +42,12 @@ def _refuse(status: int, code: str, **extra: Any):
     return response
 
 
+def _page_refusal(refused):
+    if request.method in {'GET', 'HEAD'} and current_user.is_authenticated:
+        g.clinic_desktop_only_hint = True
+    return refused
+
+
 def _protected_not_found():
     response = _refuse(404, 'not_found')
     response.headers['Cache-Control'] = 'no-store'
@@ -271,11 +277,10 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        if request.method in {'GET', 'HEAD'} and current_user.is_authenticated and request.endpoint in {
-            'admin.group_management', 'inquire.inquire',
-        }:
-            g.clinic_desktop_only_hint = True
-        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
+        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
+            return _page_refusal(refused)
+        return refused
 
     if not current_user.is_authenticated:
         return _unauthenticated()
