@@ -321,8 +321,6 @@ def list_recordings(
             "case_display": contexts.get(dictation_id),
             "own_title": (recording.title or None) if dictation.author_user_id == subject.user_id else None,
         })
-        if not dictation.is_report:
-            items[-1]["recording_type"] = dictation.recording_type
         if dictation_id in stored:
             items[-1]["original_stored"] = True
         shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],

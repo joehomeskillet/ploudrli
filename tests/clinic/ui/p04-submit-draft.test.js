@@ -195,6 +195,7 @@ describe('P04 draft submission', () => {
         controller.setMode('file');
         controller.selectFileType('bericht');
         controller.selectFile({ name: 'test.wav', size: 20 });
+        controller.selectFileType('bericht');
         await controller.sendFile();
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })

@@ -26,7 +26,6 @@ Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionier
 Die Aufnahmekarte kann den berechtigten Arbeitslisteneintrag per Tastatur öffnen und fokussieren. Die Arbeitsliste prüft den aktuellen Zugriff erneut. Beim Wechsel zur normalen Liste bleiben Filter, Suche, Seite und Mehrfachauswahl erhalten. Staging und Persona-Panel folgen nach Integration.
 ## LY-08 – Audiodatei am Desktop bestätigen
 Die Aufnahmeansicht zeigt vor der Übertragung den Dateinamen und das aufgelöste Standardziel. Abbrechen leert die Dateiauswahl. Bestätigen speichert die Aufnahme. Das Einreichen eines Berichts bleibt ein eigener Schritt. Die Prüfung auf der integrierten Staging-Version steht aus.
-
 ## P-159 – Recovery-API für PAR-LIVE-003
 Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, gebundenem Text und autorisiertem WAV-Abruf. Beendete Sitzungen sind lesbar, ohne ihren Sprecherlock zu reaktivieren. Synthetische HTTP-/DB-Tests decken 121 Phrasen und Wiedergabe per Range-Request ab. UI-Anschluss, Staging und der unveränderte BT-LIVE-003 stehen noch aus.
 
@@ -99,3 +98,7 @@ Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle
 Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium-Tests zum leeren Live-Entwurf und zur Übergabe mit korrigiertem Text und Audio bestehen mit synthetischen Daten und unveränderten Assertions.
 ## SA-16 – Lokale Anmeldung
 Ploudrli verwendet die lokale Anmeldeseite mit Klinik-Kontorichtlinien. Der Passwortwechsel bestätigt die Änderung und beendet die anderen Sitzungen des Kontos. Die vorbereiteten Anbieter-Routen sind in der Standardanwendung nicht registriert. Die Prüfung mit einem echten Anbieter und der Staging-Durchlauf stehen aus.
+
+## RX-152 – Aufnahmeansicht nach Ploudrli 1.5.2
+
+Bericht ist in der Aufnahmeansicht vorausgewählt. Vier Radiofelder mit Piktogrammen wählen den Aufnahmezweck. Die Aufnahme beginnt mit einer ausdrücklichen Startaktion. Die Mikrofonwahl und die weiteren Einstellungen stehen am Desktop neben dem Aufnahmebereich und auf dem Handy darunter. Die Prüfprotokolle stehen im Arbeitspaketbericht.

@@ -82,7 +82,20 @@ export function useAudio(state, utils) {
     // Local state for pending streams and chunk tracking
     let pendingDisplayStream = null;
     let clinicInput = null;
+    let clinicElapsedMs = null;
+    let clinicActiveSince = null;
     let currentChunkIndex = 0;
+
+    const updateClinicElapsed = (freeze = false) => {
+        const elapsedMs = clinicElapsedMs + (clinicActiveSince === null ? 0 : performance.now() - clinicActiveSince);
+        if (freeze) {
+            clinicElapsedMs = elapsedMs;
+            clinicActiveSince = null;
+        }
+        recordingTime.value = Math.floor(elapsedMs / 1000);
+        return elapsedMs / 1000;
+    };
+
     // Carries resume info ({sessionId, mimeType, startIndex, priorSeconds,
     // priorBytes}) across the disclaimer detour when resuming an existing
     // server session.
@@ -1117,9 +1130,13 @@ export function useAudio(state, utils) {
             };
 
             mediaRecorder.value = recorder;
+            const appEl = document.getElementById('app');
+            const useClinicClock = appEl?.dataset?.clinicMode === 'True';
             // Timeslice is configurable (RECORDING_CHUNK_SECONDS, default 5s):
             // smaller = finer crash recovery, larger = less server load.
             recorder.start(_recordingChunkMs());
+            clinicElapsedMs = useClinicClock ? recordingTime.value * 1000 : null;
+            clinicActiveSince = useClinicClock ? performance.now() : null;
             isRecording.value = true;
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
             if (!clinicTake) currentView.value = 'recording';
@@ -1133,7 +1150,6 @@ export function useAudio(state, utils) {
             // attribute so admins can tune it via env var; defaults to 8h
             // to backstop runaway recordings while allowing genuine
             // long-form meetings/lectures.
-            const appEl = document.getElementById('app');
             const maxHoursAttr = appEl?.dataset?.recordingMaxHours;
             const recordingMaxSeconds = Math.max(60, parseFloat(maxHoursAttr || '8') * 3600);
             // Warn once at 80% of the ceiling (matching the size warning's
@@ -1142,25 +1158,27 @@ export function useAudio(state, utils) {
             // recording restores recordingTime past the mark in one jump and
             // then gets the warning on its first tick.
             let durationWarningShown = false;
-            // Advance the counter by real elapsed wall time instead of by
+            // Advance the counter by elapsed time instead of by
             // tick count (#341): mobile browsers (iOS especially) suspend
             // timers while the screen is locked, so counting ticks makes the
             // displayed duration fall far behind the actual recording even
             // though the audio itself keeps capturing. On return from
             // background the first tick folds in the whole missed interval.
-            let lastTickMs = Date.now();
+            let lastTickMs = useClinicClock ? null : Date.now();
             recordingInterval.value = setInterval(() => {
-                const nowMs = Date.now();
-                // Freeze the elapsed-time counter while paused (#338). The
-                // interval keeps running so the max-duration closure survives a
-                // pause/resume; it just skips ticking (and absorbs the gap so
-                // paused time never counts).
-                if (isPaused && isPaused.value) { lastTickMs = nowMs; return; }
-                recordingTime.value += Math.max(0, Math.round((nowMs - lastTickMs) / 1000));
-                lastTickMs = nowMs;
-                if (!durationWarningShown && recordingTime.value >= recordingMaxSeconds * 0.8) {
+                let elapsedSeconds;
+                if (useClinicClock) {
+                    elapsedSeconds = updateClinicElapsed();
+                } else {
+                    const nowMs = Date.now();
+                    if (isPaused && isPaused.value) { lastTickMs = nowMs; return; }
+                    recordingTime.value += Math.max(0, Math.round((nowMs - lastTickMs) / 1000));
+                    lastTickMs = nowMs;
+                    elapsedSeconds = recordingTime.value;
+                }
+                if (!durationWarningShown && elapsedSeconds >= recordingMaxSeconds * 0.8) {
                     durationWarningShown = true;
-                    const minutesLeft = Math.max(1, Math.round((recordingMaxSeconds - recordingTime.value) / 60));
+                    const minutesLeft = Math.max(1, Math.round((recordingMaxSeconds - elapsedSeconds) / 60));
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationApproaching', { minutes: minutesLeft }))
                             || `Recording will stop automatically in about ${minutesLeft} minutes (maximum duration reached).`,
@@ -1168,7 +1186,7 @@ export function useAudio(state, utils) {
                         7000
                     );
                 }
-                if (recordingTime.value >= recordingMaxSeconds) {
+                if (elapsedSeconds >= recordingMaxSeconds) {
                     stopRecording();
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationReached'))
@@ -1228,6 +1246,7 @@ export function useAudio(state, utils) {
             console.warn('[Recording] pause() failed:', e);
             return;
         }
+        if (clinicActiveSince !== null) updateClinicElapsed(true);
         if (isPaused) isPaused.value = true;
         // The capture tracks stay live while paused, so freeze the level meter —
         // otherwise it would keep animating to incoming (unrecorded) audio.
@@ -1254,6 +1273,7 @@ export function useAudio(state, utils) {
             console.warn('[Recording] resume() failed:', e);
             return;
         }
+        if (clinicElapsedMs !== null) clinicActiveSince = performance.now();
         if (isPaused) isPaused.value = false;
         drawVisualizers();  // restart the level meter
         if (!state.recorderOnly?.value) showToast(
@@ -1267,6 +1287,7 @@ export function useAudio(state, utils) {
     const stopRecording = async () => {
         if (mediaRecorder.value && isRecording.value) {
             mediaRecorder.value.stop();
+            if (clinicActiveSince !== null) updateClinicElapsed(true);
             isRecording.value = false;
             if (isPaused) isPaused.value = false;
             _detachVideoPreview();
@@ -1358,6 +1379,8 @@ export function useAudio(state, utils) {
                 audioBlobURL.value = null;
                 audioChunks.value = [];
                 isRecording.value = false;
+                clinicActiveSince = null;
+                clinicElapsedMs = null;
                 recordingTime.value = 0;
                 if (recordingInterval.value) clearInterval(recordingInterval.value);
                 recordingNotes.value = '';
@@ -1548,6 +1571,8 @@ export function useAudio(state, utils) {
         audioChunks.value = [];
         isRecording.value = false;
         if (isPaused) isPaused.value = false;
+        clinicActiveSince = null;
+        clinicElapsedMs = null;
         recordingTime.value = 0;
         if (recordingInterval.value) clearInterval(recordingInterval.value);
         recordingNotes.value = '';

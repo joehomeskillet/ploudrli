@@ -6,26 +6,21 @@ import { RecordingsView, registerRecordingsView } from '../../../static/js/clini
 describe('recordings view component', () => {
     const tpl = RecordingsView.template;
 
-    it('declares the open and worklist emits and German labelled controls', () => {
-        expect(RecordingsView.emits).toEqual(['open', 'locate-worklist']);
-        for (const text of ['t.author', 't.pool', 't.lease', 't.loadMore', 't.apply', 't.reset', 't.authorId', 't.poolId', 't.from', 't.to']) {
+    it('declares the open event and German labelled controls', () => {
+        expect(RecordingsView.emits).toEqual(['open']);
+        for (const text of ['t.author', 't.pool', 't.loadMore', 't.apply', 't.reset', 't.authorId', 't.poolId', 't.from', 't.to']) {
             expect(tpl).toContain(text);
         }
         expect(tpl).toContain('data-testid="load-more"');
-        expect(tpl).toContain('@click.prevent="c.open(r)"');
+        expect(tpl).toContain('@click="c.open(r)"');
     });
 
-    it('renders three separate role cells and the fallback marker in a single responsive list', () => {
-        for (const cell of ['data-cell="author"', 'data-cell="pool"', 'data-cell="lease"']) expect(tpl).toContain(cell);
-        expect(tpl.match(/data-testid="fallback"/g)).toHaveLength(2);
-        expect(tpl).toContain('r.fallbackTip');
+    it('renders the two role cells and one editor action in the responsive list', () => {
+        for (const cell of ['data-cell="author"', 'data-cell="pool"']) expect(tpl).toContain(cell);
         expect(tpl.match(/data-testid="open-link"/g)).toHaveLength(1);
         expect(tpl).toContain('class="record-filter-grid"');
-        expect(tpl).toContain('class="record-column-head record-row-frame"');
-        expect(tpl).toContain('{{ t.recordingNumber }} {{ r.reference }}');
-        expect(tpl).toContain('{{ t.caseId }} {{ r.caseDisplay }}');
-        expect(tpl).not.toContain('<details v-if="r.dictationId"');
-        expect(tpl.indexOf('class="record-actions"')).toBeGreaterThan(tpl.indexOf('</button>', tpl.indexOf('data-testid="open-link"')));
+        expect(tpl).toContain('record-column-head');
+        expect(tpl).not.toMatch(/r\.(reference|caseDisplay)|data-cell="lease"|class="record-actions"/);
     });
 
     it('keeps the visible title, workflow, processing and verified facts independent', () => {
@@ -46,7 +41,7 @@ describe('recordings view component', () => {
             statusClass: 'neu', nextStep: 'Der nächste Schritt ist nicht bekannt',
             processing: 'Text konnte nicht erstellt werden',
         });
-        expect(row.ariaLabel).toMatch(/^Testaufnahme, Aufnahmenummer #abcd1234…abcd,/);
+        expect(row.ariaLabel).toMatch(/^Testaufnahme, Diktiert von Angela, Schreibdienst: Nord/);
         const shared = { ...item, original_stored: true, shared_with_staff_pools: [{ name: 'Nord' }] };
         expect(toViewRow(shared, 1)).toMatchObject({ originalStored: true, audience: 'Sie und Schreibteam Nord' });
         expect(toViewRow(shared, 2).audience).toBe('Diktierende Person und Schreibteam Nord');

@@ -1,6 +1,7 @@
 """Desktop recordings, recorder-only routing and recording entry in the mounted clinic app."""
 
 import json
+import json
 import os
 import re
 from urllib.parse import parse_qs, urlparse, urlsplit
@@ -9,17 +10,8 @@ import pytest
 from playwright.sync_api import expect
 
 import v8_browser_support as support
+from test_recordings_pending import _save_rendered_dom
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_script
-
-
-FILTERS = {
-    "search": "Aufnahmen durchsuchen",
-    "status": "Status",
-    "period": "Zeitraum",
-    "pool": "Schreibteam",
-    "author": "Diktiert von",
-    "type": "Art",
-}
 
 
 @pytest.fixture(scope="module")
@@ -27,6 +19,17 @@ def app_base(tmp_path_factory):
     # The filter checks must start without leases left by other recordings modules.
     with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
         yield base
+
+
+
+FILTERS = {
+    "search": "Suche",
+    "status": "Status",
+    "period": "Zeitraum",
+    "pool": "Schreibdienst",
+    "author": "Diktiert von",
+    "type": "Art",
+}
 
 
 def measure(page, listing, name):
@@ -137,7 +140,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         author = first["dictated_by"]
         expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
         expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
-        listing.get_by_label("Schreibteam", exact=True).fill(pool["name"])
+        listing.get_by_label("Schreibdienst", exact=True).fill(pool["name"])
         listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
         for label in ("Von", "Bis"):
             date = listing.get_by_label(label, exact=True)
@@ -257,6 +260,7 @@ def _expect_rt04_mobile_layout(page, type_filter):
 @pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, theme):
+    width, _ = support.RECORDER_VIEWPORTS[size]
     with browser.new_context(
         storage_state=rt04_states[scenario], **support.recorder_context_options(size),
         **support.theme_context_options(theme),
@@ -296,8 +300,8 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             OUT_DIR.mkdir(parents=True, exist_ok=True)
             stem = OUT_DIR / f"rt04-p01-{scenario}-{size}-{theme}"
             page.screenshot(path=str(stem.with_suffix(".png")), full_page=True, animations="disabled")
-            support.save_rendered_dom(page, stem.with_suffix(".html"))
-            if scenario == "rows" and size == "390x844":
+            _save_rendered_dom(page, stem.with_suffix(".html"))
+            if scenario == "rows" and width <= 390:
                 last = listing.locator("[data-row]").last
                 last.scroll_into_view_if_needed()
                 page.screenshot(path=str(stem.with_name(stem.name + "-list").with_suffix(".png")), animations="disabled")

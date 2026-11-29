@@ -22,7 +22,7 @@ describe('display-only list references', () => {
         expect(row.reference).toBe('#12345678…9abc');
         expect(JSON.stringify(row)).not.toMatch(/Hidden title|Hidden note/);
         expect(row.dictationId).toBe(ids[0]);
-        expect(toViewRow(items[0]).ariaLabel).toContain('Aufnahmenummer #12345678…9abc');
+        expect(toViewRow(items[0]).ariaLabel).not.toContain('12345678');
     });
 
     it('opens both recordings by complete ID despite a display collision and rejects absent IDs', async () => {

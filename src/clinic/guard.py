@@ -43,8 +43,8 @@ def _refuse(status: int, code: str, **extra: Any):
 
 
 def _page_refusal(refused):
-    if request.method == 'GET' and current_user.is_authenticated:
-        g.clinic_recorder_only_hint = True
+    if request.method in {'GET', 'HEAD'} and current_user.is_authenticated:
+        g.clinic_desktop_only_hint = True
     return refused
 
 

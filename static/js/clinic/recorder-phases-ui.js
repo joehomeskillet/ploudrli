@@ -33,12 +33,12 @@ function reportUpload(event) {
  * Retries once with a fresh token when the server rejects the CSRF token, like
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
-export async function postClinicUpload(body, size, timeout = computeUploadTimeout(size)) {
+export async function postClinicUpload(body, size) {
     const post = (token) => new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
         xhr.open('POST', '/upload');
-        xhr.timeout = timeout;
+        xhr.timeout = computeUploadTimeout(size);
         if (token) xhr.setRequestHeader('X-CSRFToken', token);
         xhr.onload = () => resolve(xhr);
         xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
@@ -116,8 +116,8 @@ export function formatRecordingDuration(seconds) {
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null, recordingFormats = []) {
     let samples;
-    const retained = new WeakMap();
     const takes = new WeakMap();
+    const retained = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
     let recovered = null;
@@ -126,6 +126,7 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     function startRecording({ voxEnabled = false } = {}) {
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
+        merged = null;
         return audio.startRecording();
     }
 
@@ -212,6 +213,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const url = URL.createObjectURL(file);
             if (state.audioBlobURL.value) URL.revokeObjectURL(state.audioBlobURL.value);
             gatedTake = null;
+            recovered = null;
+            merged = null;
             state.audioChunks.value = [file];
             state.audioBlobURL.value = url;
         },
@@ -222,25 +225,25 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             merged = null;
             await audio.clearRecording();
         },
-        async uploadRecordedAudio({ title, recordingType, recording_type = recordingType, useSpeechRecognition, clientUploadId }) {
+        async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
             const recovery = recovered;
             const capture = recordedFile();
             const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             const previous = takes.get(chunks);
             const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
-            const take = previous || { id, title, recording_type, useSpeechRecognition };
+            const take = previous || { id, title, recordingType, useSpeechRecognition };
             takes.set(chunks, take);
             const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
-            if (take.recording_type !== undefined) metadata.recording_type = take.recording_type;
+            if (take.recordingType !== undefined) metadata.recording_type = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
-            const drafts = !take.recording_type || take.recording_type === 'bericht' ? offlineDrafts() : null;
+            const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
                 receipt = await uploadFile(file, take.title, metadata);
-                if (!hasUploadReceipt(receipt, take.recording_type)) throw new Error('no_receipt');
+                if (!hasUploadReceipt(receipt, take.recordingType)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
@@ -285,6 +288,7 @@ function localDictationTitle() {
  * @param {object} [options.player]  media element with currentTime and play().
  * @param {object} [options.api]     clinic api client; switchContext() is called on reset.
  * @param {() => boolean} [options.authorized]
+ * @param {string} [options.recordingTypeOption] Recorder-specific type key.
  */
 export function createRecorderPhases(options) {
     const {
@@ -323,25 +327,25 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(recordingType = null, recordingOptions) {
+    async function start(type, recordingOptions) {
         const phases = automaticTitle ? ['title', 'ready'] : ['ready'];
         if (state.phase === 'review' && recorder.hasRecoveredAudio?.()) phases.push('review');
         const blocked = guard(phases);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
+        const typed = typeof type === 'string';
         const title = state.title.trim() || localDictationTitle();
         const mine = generation;
         capturePending = true;
         if (state.phase === 'review') media?.pause?.();
         set({ error: null });
         try {
-            const options = typeof recordingType === 'string' || recordingType === null ? recordingOptions : recordingType;
-            if (await recorder.startRecording(options) === false) return denied('start_cancelled');
+            if (await recorder.startRecording(typed ? recordingOptions : type ?? recordingOptions) === false) return denied('start_cancelled');
             if (mine !== generation) {
                 await recorder.discardRecording();
                 return denied('stale');
             }
-            set({ phase: 'recording', title, error: null, recordingType: typeof recordingType === 'string' ? recordingType : null });
+            set({ phase: 'recording', title, error: null, recordingType: typed ? type : null });
             return { ok: true };
         } catch (e) {
             const code = ['NotAllowedError', 'SecurityError'].includes(e?.name) ? 'microphone_denied'

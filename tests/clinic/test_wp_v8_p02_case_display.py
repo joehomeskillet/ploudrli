@@ -22,6 +22,7 @@ def test_bound_case_in_worklist_heading(review_scene):
             page.goto(base + "/#/arbeitsliste")
             heading = page.locator(f'tr[data-row][data-id="{did}"] .titletext strong')
             expect(heading).to_have_text("Fallnummer SYN-0492")
+            expect(heading).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
             expect(heading).to_have_count(0)

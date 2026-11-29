@@ -135,14 +135,15 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             else:
                 start.click()
             _mounted(page)
-            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-start"))
+            recorder = page.get_by_test_id("clinic-recording-view")
+            recorder_start = recorder.get_by_test_id("rec-start").get_by_role("radio")
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            templates = page.get_by_test_id("clinic-recording-view").get_by_role(
+            templates = recorder.get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
-            expect(templates.get_by_role("button")).to_have_count(4)
-            expect(templates.get_by_test_id("rec-start-sitzung")).to_be_enabled()
+            expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_test_id("rec-start-sitzung").get_by_role("radio")).to_be_enabled()
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)

@@ -231,19 +231,21 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             if (name == "group-management") != (role == "author"):
                 continue
             response = page.goto(app_base + path)
-            denied = name in ("group-management", "inquire")
-            if denied:
+            refused = name in ("group-management", "inquire")
+            if refused:
                 assert response.status == 403
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
-                if name == "admin":
+                if refused:
+                    expect(page.get_by_role("heading", name="Kein Zugriff")).to_be_visible()
+                    expect(page.get_by_role("link", name="Zur Startseite")).to_be_visible()
+                elif name == "admin":
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
-                if denied:
-                    expect(page.get_by_role("heading", name="Kein Zugriff", exact=True)).to_be_visible()
+                if refused:
                     expect(page.get_by_text("Fehler 403", exact=True)).to_be_visible()
-            dark = ("getComputedStyle(document.documentElement).colorScheme === 'dark'" if denied
+            dark = ("getComputedStyle(document.documentElement).colorScheme === 'dark'" if refused
                     else "document.documentElement.classList.contains('dark')")
             assert page.evaluate(dark) == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
@@ -255,6 +257,5 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             page.goto(app_base + "/#/neu")
             expect(page.get_by_test_id("rec-start")).to_be_enabled()
             support.capture_recorder_only(page, f"desktop-recorder-{size}-{theme}")
-            report.click()
             expect(page.get_by_test_id("rec-begin")).to_be_enabled()
             support.capture_recorder_only(page, f"desktop-recorder-ready-{size}-{theme}")
