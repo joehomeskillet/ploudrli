@@ -113,7 +113,8 @@ def _render(status: int) -> str:
         href, label = start, 'Zur Startseite'
     view = dict(status=status, title=title, message=message, note=note,
                 request_id=reference, action_href=href, action_label=label,
-                assets=url_for('static', filename=''))
+                assets=url_for('static', filename=''),
+                recorder_only_hint=g.get('clinic_recorder_only_hint', False))
     # The minimal fallback is rendered without context processors (they may be
     # the failure), so it gets the versioned stylesheet URL's value directly.
     from src.app import _app_version

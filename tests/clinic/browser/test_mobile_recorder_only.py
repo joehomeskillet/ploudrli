@@ -50,6 +50,18 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
 
 
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+def test_forbidden_admin_path_keeps_mobile_hint_and_json_denial(browser, app_base, role_states, size):
+    with browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+        page = context.new_page()
+        assert page.goto(app_base + "/admin").status == 403
+        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Zur Aufnahme", exact=True)).to_be_visible()
+        refusal = context.request.get(app_base + "/admin", headers={"Accept": "application/json"})
+        assert refusal.status == 403
+        assert refusal.json()["code"] == "forbidden"
+
+
 @pytest.mark.parametrize("role", tuple(support.ROLES))
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
@@ -190,17 +202,25 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/#/arbeitsliste", "arbeitsliste", '[data-testid="clinic-worklist-view"]'),
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
-            ("/group-management", "group-management", "pre"),
-            ("/inquire", "inquire", "pre"),
+            ("/group-management", "group-management", '[data-error-view="page"]'),
+            ("/inquire", "inquire", '[data-error-view="page"]'),
         ):
-            page.goto(app_base + path)
+            response = page.goto(app_base + path)
+            denied = name in ("group-management", "inquire")
+            if denied:
+                assert response.status == 403
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
                 if name == "admin":
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
-            assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
+                if denied:
+                    expect(page.get_by_role("heading", name="Kein Zugriff", exact=True)).to_be_visible()
+                    expect(page.get_by_text("Fehler 403", exact=True)).to_be_visible()
+            dark = ("getComputedStyle(document.documentElement).colorScheme === 'dark'" if denied
+                    else "document.documentElement.classList.contains('dark')")
+            assert page.evaluate(dark) == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
 
     if not mobile:

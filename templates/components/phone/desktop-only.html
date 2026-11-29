@@ -1,41 +1,21 @@
-{% if disabled_page_problem %}
-<!doctype html>
-<html lang="de">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Ploudrli</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
-    <style>
-        /* Hallmark · V8 */
-        html, body { overflow-x: clip; }
-        .feature-refusal { max-width: 90rem; margin-inline: auto; padding: var(--ui-space-4); }
-        .feature-refusal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-        [data-recorder-only-hint] a:focus-visible { outline: 3px solid var(--ui-text); outline-offset: 4px; }
-    </style>
-    <script>
-        document.documentElement.classList.toggle('dark', localStorage.getItem('darkMode') === 'true');
-    </script>
-</head>
-<body class="min-h-screen bg-brand-canvas text-ui-text">
-<main class="feature-refusal" aria-label="Zugriff verweigert">
-    <p class="mb-2 text-xl font-semibold">Diese Seite ist gesperrt.</p>
-    <pre>{{ disabled_page_problem|tojson }}</pre>
-</main>
-{% endif %}
 {% if desktop_only_inline %}
 <div v-if="currentView === 'clinic-desktop-only'" data-clinic-shell-view class="flex-1 overflow-y-auto">
 {% else %}
-{% if not v8_css_linked %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
+{% if not v8_css_linked and not desktop_only_error %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 <style>
+    {% if desktop_only_error %}/* Hallmark · V8 */{% endif %}
     body[data-recorder-only] > :not([data-recorder-only-hint]) { display: none !important; }
+    {% if desktop_only_error %}
+    body.clinic-error[data-recorder-only] { display: block; padding: var(--ui-space-8) var(--ui-space-4); }
+    .clinic-error > [data-recorder-only-hint] { margin-inline: auto; text-align: center; }
+    .clinic-error > [data-recorder-only-hint] h1 { font-size: 1.25rem; line-height: 1.5; letter-spacing: normal; }
+    {% endif %}
 </style>
-<main hidden data-recorder-only-hint class="v8-ui v8-focus flex-1 overflow-y-auto">
+<main hidden data-recorder-only-hint{% if not desktop_only_error %} class="v8-ui v8-focus flex-1 overflow-y-auto"{% endif %}>
 {% endif %}
-    <div class="v8-page px-4 py-8 text-center">
+    <div{% if not desktop_only_error %} class="v8-page px-4 py-8 text-center"{% endif %}>
         <h1 tabindex="-1" class="mb-6 text-xl font-semibold">Diese Seite ist nur am Computer verfügbar.</h1>
-        <a class="button primary !min-h-12" href="{{ url_for('recordings.index', _anchor='/aufnahme') }}">Zur Aufnahme</a>
+        <a class="{{ 'clinic-error__action' if desktop_only_error else 'button primary !min-h-12' }}" href="{{ url_for('recordings.index', _anchor='/aufnahme') }}">Zur Aufnahme</a>
     </div>
 {% if desktop_only_inline %}
 </div>
@@ -45,8 +25,4 @@
     import { mountDesktopOnlyHint } from {{ url_for('static', filename='js/clinic/recorder-only.js', v=app_version)|tojson }};
     mountDesktopOnlyHint(document.querySelector('[data-recorder-only-hint]'));
 </script>
-{% endif %}
-{% if disabled_page_problem %}
-</body>
-</html>
 {% endif %}
