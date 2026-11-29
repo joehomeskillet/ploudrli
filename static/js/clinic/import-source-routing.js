@@ -391,7 +391,7 @@ export const ImportSourceRouting = {
                      :disabled="busy" aria-describedby="source-delete-hint">
               Automatisches Löschen von dieser Quelle erlauben
             </label>
-            <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</p>
+            <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Ploudrli die sichere Übernahme und Sicherung bestätigt hat.</p>
           </div>
         </div>
         <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">

@@ -4,6 +4,7 @@ import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-a
 import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
+import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
 import { PHASES } from '../../../static/js/clinic/recorder-phases-ui.js';
 import { createLiveSessionComponent } from '../../../static/js/clinic/live-session-ui.js';

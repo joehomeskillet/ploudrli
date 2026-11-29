@@ -1,59 +1,55 @@
-# TAIL-LIVE — Report
+# TAIL-FEAT report
 
-Branch `clinic/tail-live`, base fork/dev `eb4f77431`. Not pushed.
+Worktree `.claude/worktrees/tail-feat`, branch `clinic/tail-feat`, base fork/dev `eb4f77431`. Not pushed.
 
-New commits:
-- `adc29e4d3` clinic(J-94523c): show Ploudrli in the remaining live and settings views
-- `02e635eb5` clinic(J-5ebb8d): load shared style tokens once per page (cherry-pick -x of `ccacfa833`)
-- `51c018c34` clinic(J-bfd684): cover rollback when the author pool lookup fails on upload
+## Packages
 
-| Package | Result | Reason | Commits |
+| package | result | reason | commits |
 |---|---|---|---|
-| J-5ebb8d | landed (partly), rest dropped (obsolete) | `ccacfa833`: dev still had `@import './tokens.css'` in styles.css while every page template already links tokens.css, so tokens loaded twice. Cherry-picked. `41c8a1a3b`: manifest sync for an old PROGRESS.md (obsolete). Its `endpoint="auth.login"` fixture change is not needed: `test_par_directory_identity_fixtures.py` passes on dev (4 passed). | landed `02e635eb5`; dropped `41c8a1a3b` |
-| J-705d43 | dropped (already met) | dev's `test_recordings_after_send.py` already waits for the loaded editor (`aria-busy=false`) and uses a long timeout before the detail check. | `72c307079` |
-| J-a56e76 | dropped (already met) | `e1b5d56b0`: dev's compose-recordings.js shows the text state and the transcription phase separately (`recording-text-state`, `recording-transcription-phase`). `707d879e1`: the targeted mobile row rule no longer exists; the recordings list was rebuilt (`.clinic-list-page .recording-row`). | `e1b5d56b0`, `707d879e1` |
-| J-19e23f | dropped (already met) | dev's `test_wfb_finish_dialog.py` already expects the automatic lease on row click and the current download label. | `30d81852f` |
-| J-b514bd | dropped (already met / obsolete) | Private drafts without pool: dev creates no workflow row when the pool is empty (`web_ingest.py`), `owner_id` already captured. Typed-start, trash response and recognition checks exist in dev's rewritten recorder tests. `app_wiring` import in `_active_pool` is present. Login field borders: dev has no `!border-ui-text-muted` on the login fields anymore. Manifest and merge-reconcile commits are obsolete. | `6dfd058c5`, `f021c260e`, `705c485aa`, `e5e8117a0`, `1c66a4b56`, `0cae3a7df`, `708ba1509`, `3c828548c`, `12bfc6e02` |
-| J-f4e3e4 | dropped (already met) | P-248 is part of dev's `d893df528` (live binding, same `test_audit_live_binding_browser.py`). The resize wait exists in dev's `test_wp_mount_correction.py` (`wait_for_function(controls_fit, …)`). | `c6c96e44e`, `406d8d86c` |
-| J-45cff6 | dropped (already met) | P-253 landed in dev as `d893df528` + `c7c857869` (binding, pinning, layout test). | `c6c96e44e`, `9aed7c069`, `66a394082` |
-| J-5bbf91 | dropped (already met) | Only P-248, in dev via `d893df528`. | `c6c96e44e` |
-| J-0ee389 | dropped (already met) | Finish dialog loads output without preferences (`includePreferences: false`), download label `Herunterladen`, session-review close in the release test, lease/session test flow, and the `send` capability (`dictation.is_report`) are all in dev. | `c65790af3`, `d5e46d291`, `b97fb8f8f` |
-| J-f09653 | dropped (already met) | `routes_clipboard.client_can_copy()` in dev already catches `FileNotFoundError`. The editor/recorder test alignments exist in other form. The extra destinations assertion (`clipboard` unavailable) contradicts dev's test environment, which has a clipboard profile: tried, failed with `assert True is False`, reverted. `641fa8c31`: session-review close and `defineAsyncComponent` stub are in dev. | `85a85f8b7`, `641fa8c31` |
-| J-b8b749 | dropped (already met / obsolete) | `53bc82e7c` file rename is in dev. `e9455ff46` manifest (obsolete). `43fc6bec7`: `includePreferences` in dev; the radio priority and button categories were superseded by dev's draft form (select with touch size, inline read-only view, Swiss deadline). `007422c0f`: dev's `canSubmit` requires saved draft metadata for every `draftMetadata` take, which covers reopened takes. `0ffb9f320`: vocabulary cell `aria-label` in dev; pool test rewritten. `58bfe8cca`: the vocabulary panel CSS was rebuilt. | `53bc82e7c`, `e9455ff46`, `43fc6bec7`, `0ffb9f320`, `007422c0f`, `58bfe8cca` |
-| J-bfd684 | landed (test), rest dropped | `3305f0ce8`: dev already looks up the author pool inside the try block; the parametrized rollback test was missing and is now added. `925c82bce`: `get_one` and the `moment` rewrite change no behaviour (both error paths answer 500; `_time_source` makes the two `moment` forms equal) — obsolete. `692e23c1f`/`fedc98bfe` cancel out; dev has the final label. `c47eca081`: dev has `:aria-label="TEXT.downloadLabel"`. `9a850f4db`: upload progress test rewritten in dev. P-248 in dev. | landed `51c018c34`; dropped `c6c96e44e`, `c47eca081`, `692e23c1f`, `925c82bce`, `fedc98bfe`, `9a850f4db` |
-| J-94523c | landed (partly), rest dropped (already met) | P-056, P-110, P-125, FX-dfbf3a (`requestMissingAlignment`, `canRequestAlignment`) and J-7c6bda are in dev. BR-04 reached dev only for archive, review and import; the live breadcrumb, the settings breadcrumb and the notification hint still said “Speakr”. Re-implemented on current code with a vitest check. Offline and model selection have no breadcrumb anymore. | landed `adc29e4d3`; dropped `42ab5ed59`, `e5f7ced90`, `593c054ac`, `9e73200ab`, `3a67fbdce` (`7363e58d1` re-implemented) |
-| J-56e111 | dropped (already met) | `tests/clinic/browser/test_wfb_notification_preferences_browser.py` exists in dev. | `53bc82e7c` |
-| J-494904 | dropped (already met) | Same single commit as J-56e111. | `53bc82e7c` |
-| J-c68693 | dropped (already met) | dev's tests already use `RECORDER_VIEWPORTS`, the desktop-only hint on phones in recipient settings, the worklist start link, `menu-archive` and the longer timeouts. | `e80d57ffa`, `503242bf5` |
+| P-047 | landed | `grants-ui.js` ACTIONS lacked delete/rename/priority/reassign/reopen although `policy.py` and the labels already had them. Cherry-picked with the browser action-matrix test. The test's review-page anchor `Revisionsnachweis` no longer exists on dev, so it now waits for the `Entscheidung` region. | 977ea149b, 6ce864d70 (source f7bc64b01) |
+| P-127 | dropped (obsolete) | Builds on `attach_document` in `document_ingest.py`. SA-04 (8b6ff09a9, "retire attachment and external document intake") removed that function and its intake on purpose. | – (9866bf3e9) |
+| P-156 | landed | Backend `/imports/devices` (`device_inventory_view.get_device_report_view`) and `/admin/agents` exist on dev, but the UI was missing. Re-applied on the current import view: the device panel (model filter, driver, capabilities) and station register/enable. Dev's title `Import`, file inventory, device send and firmware panels stay. The device panel has its own empty text `devicesEmpty`. `clinicImportUser` is now passed in `app.modular.js` and `index.html`. | 6feb92c4e (source 7886086fb) |
+| P-213 | landed | PAR-COR-009 requires reserving a phrase for later vocabulary review, and a proposal is not a published entry. Dev only had a direct "Markierten Text hinzufügen" to the own list; the `/vocabulary-proposal` route had no UI. Re-applied: `correction-vocabulary-ui.js`, a button and feedback in the Schreibplatz. The import-count contract went from 21 to 22 because one module was added; the exact module list stays asserted. The browser test now uses dev's single transcript field `data-testid="text"` instead of the old paragraph groups. It no longer checks the empty-field placeholder, which this package did not add and dev does not render. | 57c96f85f (source 42fb0256a) |
+| PB-04 | blocked | Autosave of encrypted recorder chunks while recording (6cb06269c, 80b4cb58d). Dev rebuilt the recorder with a different offline design: `createClinicRecorder(..., offlineDrafts, recordingFormats)` keeps a take only after a failed upload (`saveTake`/`removeTake`, report type only), and it adds recovery/continue (`restoreRecoveredFile`) and the VOX gate. Chunk autosave during capture is not in dev. Putting it in means redesigning how chunk records fit the managed-draft take store and the recovery flow. That is a new work package with a design decision, not a cherry-pick. | – |
+| BR-04 | landed | Archive, review and import already say Ploudrli on dev. The live and settings breadcrumbs and four user-facing hints (live transfer ×2, notification settings, source delete hint) still said Speakr. The vitest test covers the breadcrumbs. | aadae7c6d (re-implemented, source 7363e58d1) |
+| P-040 | dropped (already met) | Dev already acquires the lease on a writing open (`acquireAutomaticLease`, `par-open-lease.test.js`) and keeps alignment reads side-effect free (`readOnlyAlignment`). 4066a6fd2 (P17 expects an alignment job queued on open) contradicts dev's decision that open does not queue alignment. Dev's seed adds the queued job explicitly. | – (4015696eb, 26162d799, 4066a6fd2) |
+| P-075 | dropped (obsolete) | It changed `test_par_author_to_export.py` to an explicit-editing flow (read-only open, then "Bearbeiten"). Dev uses acquire-on-open and the SB submit flow (report-send). Dev's test already covers the current journey. | – (93b36fc6d) |
+| HM-02 | dropped (already met / obsolete) | 62f22162d: the archive filter submit already has inline `color: var(--v8-on-ink)` (already met). 2a3f8e5a7: `MATRIX_SEED` already stores the ASR alignment (already met). ca78b13d1: the phone two-row topbar compaction is obsolete: mobile = recorder only (`recorder-header`), and dev has its own ≤530px topbar rule. | – |
+| FX-fa9ed7 | dropped (already met) | `finish-options-ui.js` already calls `output.load({ includePreferences: false })`. | – (067741ee2) |
+| FX-dfbf3a | dropped (already met) | `canRequestAlignment`, `requestMissingAlignment` and the `loadedmetadata` listener are already in dev. | – (3a67fbdce) |
+| FX-20ed48 | dropped (already met) | The `dropfolders` fixture already deletes all ProcessingJob rows (`test_wp_dropfolder_autosend_wiring.py` l. 30–33). The test passes on dev (3 passed). | – (5125dae20) |
+| J-a01a40 | dropped (already met) | Dev replaced the approach: `guard._page_refusal` sets `g.clinic_desktop_only_hint`, and `refuse_admin_page` renders through `_finish_error`. The desktop-only page is now a component (`desktop_only_inline`). | – (b92a95756) |
 
-No test of remaining behaviour was weakened. clinic-spec/PROGRESS.md was not changed, so the build manifest was not touched.
+No change to clinic-evidence/PROGRESS.md, so build-manifest.json was not touched. No test of behaviour that stays was weakened. No Speakr feature was removed.
 
-Environment note: `static/css/tailwind.css` was missing in the worktree, contrary to the brief. Without it, browser tests failed because hidden modals intercepted clicks (also with `02e635eb5` reverted). I ran `scripts/build_css.sh` once; after that all browser tests passed.
+Environment note: `static/css/tailwind.css` was missing in the worktree, contrary to the brief, so browser tests skipped. I ran `scripts/build_css.sh` once (generated file, not committed).
+
+Not done: no screenshots or staging check of the new import device panel and the "Vokabular vormerken" button. They need the orchestrator's visual check before deploy. No persona panel run for the changed import and Schreibplatz flows.
 
 ## Checks
 
-`rtk node --check static/js/clinic/compose-live.js` — no output, exit 0.
-`rtk node --check static/js/clinic/compose-settings.js` — no output, exit 0.
+`rtk node --check` on static/js/app.modular.js, static/js/clinic/{compose-correction,compose-import,compose-live,compose-settings,correction-vocabulary-ui,grants-ui,import-source-routing,live-transfer-ui}.js: no output, exit 0 for each.
 
-`rtk npx vitest run tests/clinic/ui`
+`rtk npx vitest run tests/clinic/ui`:
 ```
  Test Files  145 passed (145)
-      Tests  2045 passed (2045)
-   Start at  21:19:27
-   Duration  9.57s (transform 52.14s, setup 0ms, collect 236.61s, tests 10.55s, environment 71ms, prepare 31.75s)
+      Tests  2054 passed (2054)
+   Start at  21:30:24
+   Duration  9.11s (transform 48.46s, setup 0ms, collect 214.09s, tests 10.14s, environment 78ms, prepare 33.60s)
 ```
 
-`rtk venv/bin/python -m pytest tests/clinic/test_wp_v8_web_ingest.py tests/clinic/test_par_directory_identity_fixtures.py tests/clinic/test_audit_live_binding_browser.py tests/clinic/test_audit_live_layout_browser.py tests/clinic/browser/test_wfb_notification_preferences_browser.py tests/clinic/test_cor_document_choice_browser.py -q -p no:cacheprovider -n 6 --dist loadfile --timeout=180` (after building tailwind.css)
+`rtk venv/bin/python -m pytest tests/clinic/browser/test_adm_action_matrix.py tests/clinic/test_cor_vocabulary_proposal_browser.py tests/clinic/test_cor_vocabulary_proposal_api.py tests/clinic/test_wp_mount_correction.py tests/clinic/test_wp_v8_admin_mount.py tests/clinic/test_wp_v8_shell_mount_menu.py tests/clinic/test_wp_v8_verwaltung_shell.py tests/clinic/browser/test_import_source_routing.py -q -p no:cacheprovider -n 6 --dist loadfile --timeout=180`:
 ```
-................................                                         [100%]
-32 passed in 158.56s (0:02:38)
-```
-
-`rtk venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec`
-```
-  "status": "passed",
-  "passed_check_count": 1942,
-  "errors": [],
+57 passed in 131.56s (0:02:11)
 ```
 
-The full suite was not run (orchestrator gate).
+Additionally: `tests/clinic/test_wp_dropfolder_autosend_wiring.py` on dev before changes: `3 passed in 2.16s`.
+
+`rtk venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec`:
+```
+"status": "passed",
+"passed_check_count": 1942,
+"errors": [],
+```
+
+The full suite was not run (the orchestrator gates).
