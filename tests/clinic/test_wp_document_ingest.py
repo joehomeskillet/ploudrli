@@ -1,11 +1,9 @@
-"""Document attachments bound to one explicit dictation (w034).
+"""Bounded template parsing and refusal of external documents.
 
-Synthetic documents only. The authorization callback is injected. No device,
-ASR or word-processor evidence is claimed here.
+Synthetic files only.
 """
 from __future__ import annotations
 
-import hashlib
 import uuid
 import zipfile
 from io import BytesIO
@@ -14,7 +12,8 @@ import pytest
 
 from src.app import app, db
 from src.clinic import document_ingest as di
-from src.clinic.document_ingest import DocumentIngestError, attach_document, parse_document
+from src.clinic.batch_ingest import REJECTED, BatchFile, ingest_batch
+from src.clinic.document_ingest import DocumentIngestError, parse_document
 from src.clinic.ingest import IngestService
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.revisions import add_human_revision, current_revision, history
@@ -54,30 +53,16 @@ RTF = rb"{\rtf1\ansi\ansicpg1252\deff0 Befund \'e4hnlich.\par Zweiter Absatz.}"
 def ctx(tmp_path):
     with app.app_context():
         suffix = uuid.uuid4().hex[:10]
-        users = [User(username=f"{n}{suffix}", email=f"{n}{suffix}@example.invalid", password="x")
-                 for n in ("a", "b")]
-        db.session.add_all(users)
-        db.session.commit()
-        author, other = users
+        author = User(username=f"a{suffix}", email=f"a{suffix}@example.invalid", password="x")
+        db.session.add(author)
+        db.session.flush()
         recording = Recording(user_id=author.id, status="PENDING", is_inbox=False)
         db.session.add(recording)
         db.session.flush()
         dictation = ClinicDictation(recording_id=recording.id, author_user_id=author.id)
         db.session.add(dictation)
         db.session.commit()
-        yield IngestService(tmp_path), dictation.id, author.id, other.id
-
-
-def _allow_author(dictation, actor):
-    return dictation.author_user_id == actor
-
-
-def _attach(c, data, name, *, actor=None, version=0, authorize=_allow_author):
-    service, dictation_id, author, _other = c
-    return attach_document(
-        service, dictation_id=dictation_id, actor_user_id=actor or author, data=data,
-        filename=name, expected_version=version, authorize=authorize,
-    )
+        yield IngestService(tmp_path), dictation.id, author.id
 
 
 def test_parse_all_four_formats():
@@ -123,73 +108,47 @@ def test_xml_entity_bomb_and_size_limits(monkeypatch):
     assert exc.value.code == "too_large"
 
 
-def test_document_only_binds_original_text_and_actor(ctx):
-    service, dictation_id, author, _ = ctx
-    data = _docx("Befund unauffällig")
-    receipt = _attach(ctx, data, "b.docx")
-    assert receipt.work_state == di.WORK_DOCUMENT_ONLY and receipt.replayed is False
-    original = db.session.get(ClinicOriginal, receipt.original_id)
-    assert original.dictation_id == dictation_id
-    assert original.origin_ref == f"document:docx:{author}"
-    assert service.file_path(original.storage_key).read_bytes() == data
-    assert original.content_hash == hashlib.sha256(data).hexdigest()
+@pytest.mark.parametrize(("name", "data"), [
+    ("brief.txt", b"Synthetic note"),
+    ("brief.rtf", RTF),
+    ("brief.docx", _docx("Synthetischer Befund")),
+    ("brief.odt", _odt("Synthetischer Befund")),
+    ("brief.pdf", b"%PDF-1.4"),
+    ("bild.png", b"\x89PNG\r\n\x1a\n"),
+])
+@pytest.mark.parametrize("existing_audio", [False, True])
+def test_external_document_never_persists(ctx, name, data, existing_audio):
+    service, dictation_id, author = ctx
     dictation = db.session.get(ClinicDictation, dictation_id)
-    head = current_revision(dictation)
-    assert head.id == receipt.revision_id and head.body == "Befund unauffällig"
-    assert head.original_version_id == original.id
-    assert dictation.version_counter == 1
+    original = revision = None
+    if existing_audio:
+        original = ClinicOriginal(
+            dictation_id=dictation_id, content_hash="a" * 64, size_bytes=4, storage_key="audio",
+            receipt="{}", origin_ref="agent:x",
+        )
+        db.session.add(original)
+        db.session.flush()
+        revision = add_human_revision(dictation, None, "Korrigiert", author, original_version=original)
+        dictation.version_counter = 1
+        db.session.commit()
+    originals_before = {row.id for row in ClinicOriginal.query.all()}
+    dictations_before = ClinicDictation.query.count()
 
+    for _ in range(2):  # Same batch key and bytes must still be rejected on retry.
+        outcome, = ingest_batch(
+            service, batch_id="external-document", actor_user_id=author,
+            files=[BatchFile(name, data, author)], authorize_target=lambda *_: True,
+        )
+        assert (outcome.status, outcome.code) == (REJECTED, "unsupported")
+        assert outcome.original_id is None and outcome.dictation_id is None
 
-def test_unauthorized_and_missing_leave_no_trace(ctx):
-    service, dictation_id, _author, other = ctx
-    with pytest.raises(DocumentIngestError) as exc:
-        _attach(ctx, b"text", "a.txt", actor=other)
-    assert exc.value.code == "forbidden"
-    with pytest.raises(DocumentIngestError) as exc:
-        attach_document(service, dictation_id="missing", actor_user_id=other, data=b"t",
-                        filename="a.txt", expected_version=0, authorize=_allow_author)
-    assert exc.value.code == "not_found"
-    assert db.session.query(ClinicOriginal).filter_by(dictation_id=dictation_id).count() == 0
-
-
-def test_stale_version_is_refused(ctx):
-    with pytest.raises(DocumentIngestError) as exc:
-        _attach(ctx, b"text", "a.txt", version=3)
-    assert exc.value.code == "stale_version"
-    assert db.session.query(ClinicOriginal).count() == 0
-
-
-def test_retry_replays_and_failed_parse_keeps_state(ctx):
-    first = _attach(ctx, b"Text eins", "a.txt")
-    again = _attach(ctx, b"Text eins", "a.txt", version=0)
-    assert again.replayed is True and again.original_id == first.original_id
-    assert again.revision_id == first.revision_id
-    with pytest.raises(DocumentIngestError) as exc:
-        _attach(ctx, b"plain", "b.docx", version=1)
-    assert exc.value.code == "format_mismatch"
-    dictation = db.session.get(ClinicDictation, ctx[1])
-    assert len(history(dictation)) == 1 and dictation.version_counter == 1
-
-
-def test_document_never_replaces_a_correction(ctx):
-    _service, dictation_id, author, _ = ctx
-    first = _attach(ctx, b"Erste Fassung", "a.txt")
-    dictation = db.session.get(ClinicDictation, dictation_id)
-    original = db.session.get(ClinicOriginal, first.original_id)
-    add_human_revision(dictation, current_revision(dictation), "Korrigiert", author,
-                       original_version=original)
-    db.session.commit()
-    with pytest.raises(DocumentIngestError) as exc:
-        _attach(ctx, b"Neue Datei", "n.txt", version=1)
-    assert exc.value.code == "text_exists"
-    assert current_revision(dictation).body == "Korrigiert"
-    assert db.session.query(ClinicOriginal).filter_by(dictation_id=dictation_id).count() == 1
-
-
-def test_document_with_existing_audio_original(ctx):
-    service, dictation_id, _author, _ = ctx
-    db.session.add(ClinicOriginal(
-        dictation_id=dictation_id, content_hash="a" * 64, size_bytes=4, storage_key="k",
-        receipt="{}", origin_ref="agent:x"))
-    db.session.commit()
-    assert _attach(ctx, b"Text", "a.txt").work_state == di.WORK_WITH_AUDIO
+    db.session.expire_all()
+    assert {row.id for row in ClinicOriginal.query.all()} == originals_before
+    assert ClinicDictation.query.count() == dictations_before
+    assert list(service.root.iterdir()) == []
+    assert dictation.version_counter == int(existing_audio)
+    assert history(dictation) == ([revision] if existing_audio else [])
+    if existing_audio:
+        head = current_revision(dictation)
+        assert head.id == revision.id and head.body == "Korrigiert"
+        assert head.original_version_id == original.id
