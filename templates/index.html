@@ -279,6 +279,10 @@
                                 :class="{ active: currentView === link.view }" :aria-current="currentView === link.view ? 'page' : null"
                                 @click="openClinicDictationView(link.view)" v-text="link.label"></button>
                     </nav>
+                    {% if back_id == 'clinic-dictation-back' %}
+                    <a v-if="clinicCanLocateWorklist" href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"
+                       data-testid="clinic-dictation-worklist-link" @click="locateClinicWorklist">In Arbeitsliste anzeigen</a>
+                    {% endif %}
                 </div>
                 {%- endmacro %}
                 <div v-if="currentView === 'clinic-editor-route-error'" data-clinic-shell-view
