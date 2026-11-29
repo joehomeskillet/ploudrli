@@ -169,6 +169,44 @@ def test_unauthenticated_is_401_and_contract_shape(scene):
     assert "PATIENT-TITLE-SECRET" not in text and "PAT-SECRET" not in text and "patient" not in text.lower()
 
 
+def test_membership_matches_worklist_across_pages_and_roles(scene):
+    with app.app_context():
+        author = db.session.get(User, scene.a)
+        typist = db.session.get(User, scene.typist)
+        own = _dictation(author, pool_id=scene.pool_a)
+        assigned = _dictation(author, pool_id=scene.pool_a, assignee=typist)
+        archived = _dictation(author, pool_id=scene.pool_a, status=workflow.TO_ARCHIVE)
+        private = Recording(user_id=author.id, title="Private Aufnahme", status="COMPLETED")
+        db.session.add(private)
+        db.session.flush()
+        note = ClinicDictation(recording_id=private.id, author_user_id=author.id, configured_recording_type="notiz")
+        db.session.add(note)
+        db.session.commit()
+        own_id, assigned_id, archived_id, note_id = own.id, assigned.id, archived.id, note.id
+
+    author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
+    for client, expected in ((author_client, {own_id: True, assigned_id: True, note_id: False}),
+                             (typist_client, {assigned_id: True})):
+        cards = {row["dictation_id"]: row["in_worklist"] for row in get(client).json["items"]}
+        assert cards == expected
+        members = {did for did, member in cards.items() if member is True}
+        first = client.get(WORKLIST_ROWS, query_string={"page_size": 1}).json
+        assert first["total"] == len(members)
+        for did in members:
+            exact = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
+            assert exact.status_code == 200 and exact.json["items"][0]["dictation_id"] == did
+        if client is author_client:
+            later = client.get(WORKLIST_ROWS, query_string={"page_size": 1, "page": 2}).json["items"][0]
+            assert later["dictation_id"] != first["items"][0]["dictation_id"]
+            assert cards[later["dictation_id"]] is True
+
+    assert get(author_client, "?status=zu_archivieren").json["items"][0]["in_worklist"] is False
+    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, own_id)):
+        miss = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
+        assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
+        assert did not in miss.get_data(as_text=True)
+
+
 def test_pending_first_is_owned_filter_independent_and_pageable(scene):
     with app.app_context():
         author = db.session.get(User, scene.a)
@@ -283,44 +321,6 @@ def test_invalid_recording_type_filter_returns_problem(scene, kind):
     assert response.status_code == 400
     assert response.mimetype == "application/problem+json"
     assert response.json["code"] == "INVALID_PAYLOAD"
-
-
-def test_membership_matches_worklist_across_pages_and_roles(scene):
-    with app.app_context():
-        author = db.session.get(User, scene.a)
-        typist = db.session.get(User, scene.typist)
-        own = _dictation(author, pool_id=scene.pool_a)
-        assigned = _dictation(author, pool_id=scene.pool_a, assignee=typist)
-        archived = _dictation(author, pool_id=scene.pool_a, status=workflow.TO_ARCHIVE)
-        private = Recording(user_id=author.id, title="Private Aufnahme", status="COMPLETED")
-        db.session.add(private)
-        db.session.flush()
-        note = ClinicDictation(recording_id=private.id, author_user_id=author.id, configured_recording_type="notiz")
-        db.session.add(note)
-        db.session.commit()
-        own_id, assigned_id, archived_id, note_id = own.id, assigned.id, archived.id, note.id
-
-    author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
-    for client, expected in ((author_client, {own_id: True, assigned_id: True, note_id: False}),
-                             (typist_client, {assigned_id: True})):
-        cards = {row["dictation_id"]: row["in_worklist"] for row in get(client).json["items"]}
-        assert cards == expected
-        members = {did for did, member in cards.items() if member is True}
-        first = client.get(WORKLIST_ROWS, query_string={"page_size": 1}).json
-        assert first["total"] == len(members)
-        for did in members:
-            exact = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
-            assert exact.status_code == 200 and exact.json["items"][0]["dictation_id"] == did
-        if client is author_client:
-            later = client.get(WORKLIST_ROWS, query_string={"page_size": 1, "page": 2}).json["items"][0]
-            assert later["dictation_id"] != first["items"][0]["dictation_id"]
-            assert cards[later["dictation_id"]] is True
-
-    assert get(author_client, "?status=zu_archivieren").json["items"][0]["in_worklist"] is False
-    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, own_id)):
-        miss = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
-        assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
-        assert did not in miss.get_data(as_text=True)
 
 
 def test_assignee_and_asr_confirmed_text_are_optional_list_fields(scene):
