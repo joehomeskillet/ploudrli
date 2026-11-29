@@ -71,10 +71,8 @@ def _run_failing_transcription(queue, message, returns_message):
         return message if returns_message else None
 
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=runner), \
-         patch("src.services.storage.get_storage_service", return_value=_storage()), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+         patch("src.services.storage.get_storage_service", return_value=_storage()):
         queue._process_job(job)
-    emit.assert_not_called()
     db.session.expire_all()
     return db.session.get(Recording, rid), db.session.get(ProcessingJob, jid)
 
@@ -96,8 +94,9 @@ def test_clinic_mode_on_ends_the_job_failed_with_the_recording_error(
 
 
 @pytest.mark.parametrize("message,returns_message", CASES)
-def test_clinic_mode_off_keeps_the_upstream_outcome(clinic_off, queue, message, returns_message):
+def test_terminal_asr_stays_failed_without_legacy_flag(clinic_off, queue, message, returns_message):
     rec, job = _run_failing_transcription(queue, message, returns_message)
     assert (rec.status, rec.error_message) == ("FAILED", message)
-    assert job.status == "completed"
-    assert job.error_message is None
+    assert job.status == "failed"
+    assert job.error_message == message
+    assert job.completed_at is not None

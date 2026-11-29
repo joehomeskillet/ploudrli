@@ -30,7 +30,7 @@ from collections.abc import Callable
 from datetime import timezone
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
@@ -40,7 +40,6 @@ from src.clinic.asr_capabilities import AsrCapability, AsrCapabilityRegistry, Ca
 from src.clinic.asr_job_profile import CLINIC_ASR_PARAM, PROMPTS_ENABLED, asr_capability_target
 from src.clinic.asr_wait_policy import profile_wait_view
 from src.clinic.audio_format_choice import FormatError, choose_upload_format, sample_rate_for
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import ProcessingJob
 
@@ -82,8 +81,6 @@ def _problem(code: str, **extra: Any):
 
 
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("unauthenticated")

@@ -1,8 +1,8 @@
 """w119: clinic append-only semantics for ordinary audit pruning.
 
-Synthetic rows only. With CLINIC_MODE on, prune_audit_events removes nothing
+Synthetic rows only. Application pruning removes nothing
 and reports the retention boundary, also with a database guard installed.
-With it off, upstream pruning is unchanged. The separately privileged retention
+The separately privileged retention
 process is only planned, never executed.
 """
 
@@ -124,16 +124,17 @@ def test_clinic_pruning_issues_no_delete_with_guard_installed(clinic_on, delete_
     assert _present(ids) == ids
 
 
-def test_upstream_pruning_unchanged_when_clinic_off(clinic_off, ctx):
-    marker = _marker()
-    aged, archived, recent = (_append(marker), _append(marker, event_name='recording.archived'),
-                              _append(marker, days=1))
-    removed = audit.prune_audit_events()
-    assert removed >= 1
-    assert _present([aged, archived, recent]) == [archived, recent]
-    pruned = db.session.execute(audit.filtered_query({'event': 'audit.pruned'}).where(
-        AuditEvent.__table__.c.id > recent)).all()
-    assert len(pruned) == 1 and pruned[0].details['count'] == removed
+def test_historical_prune_event_is_still_filterable(clinic_off, ctx):
+    archived = _append(_marker(), event_name='recording.archived')
+    details = {'count': 2, 'cutoff': '2023-01-01T00:00:00'}
+    legacy = audit.record_in_tx('audit.pruned', actor_kind='system', details=details)
+    db.session.commit()
+    assert audit.prune_audit_events() == 0
+    assert _present([archived, legacy.id]) == [archived, legacy.id]
+    table = AuditEvent.__table__
+    rows = db.session.execute(audit.filtered_query({'event': 'audit.pruned'}).where(
+        table.c.id >= legacy.id)).all()
+    assert [(row.id, row.details, row.actor_kind) for row in rows] == [(legacy.id, details, 'system')]
 
 
 @pytest.mark.parametrize('policy', [

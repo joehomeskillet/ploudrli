@@ -472,11 +472,11 @@ describe('the help', () => {
             { keys: ['Escape'], scope: 'global', group: 'general', label: 'close', run: () => {} },
             { keys: ['Escape'], scope: 'global', group: 'general', label: 'close', help: false, run: () => {} },
             { keys: ['x'], scope: 'global', group: 'hidden', label: 'x', help: false, run: () => {} },
-            { keys: ['y'], scope: 'global', group: 'other', label: 'y', params: { name: 'Ambrose' }, run: () => {} },
+            { keys: ['y'], scope: 'global', group: 'other', label: 'y', params: { name: 'Test' }, run: () => {} },
         ]);
         expect(registry.help()).toEqual([
             { group: 'general', rows: [{ label: 'close', params: undefined, keys: [{ caps: ['Esc'], sequence: false }] }] },
-            { group: 'other', rows: [{ label: 'y', params: { name: 'Ambrose' }, keys: [{ caps: ['y'], sequence: false }] }] },
+            { group: 'other', rows: [{ label: 'y', params: { name: 'Test' }, keys: [{ caps: ['y'], sequence: false }] }] },
         ]);
         expect(registry.help(['general']).map((entry) => entry.group)).toEqual(['general']);
     });

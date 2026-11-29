@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 
 from src.clinic import policy
 from src.clinic.admin_dictations import AdminDictationsPage, query_dictations
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.recording_type import is_private_source
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import Recording, User
@@ -38,11 +37,6 @@ _CONTENT_ACTIONS = {
     "audio": ("play", "recording.media.played", None),
     "transcript": ("view", "recording.content.read", {"part": "transcript"}),
 }
-
-
-def _require_clinic() -> None:
-    if not clinic_mode_enabled():
-        raise AdminDictationAccessError("clinic_mode_off")
 
 
 def _is_active_site_admin(session: Session, user: User) -> bool:
@@ -68,7 +62,6 @@ def list_dictations(session: Session, user: User, spec) -> AdminDictationsPage:
     Anonymous, author, typist, statistics-only, team-admin-only and revoked-admin
     callers receive ``admin_only`` before the query is invoked.
     """
-    _require_clinic()
     if not _is_active_site_admin(session, user):
         raise AdminDictationAccessError("admin_only")
     return query_dictations(session, spec)
@@ -105,7 +98,6 @@ def _decide_content(
     session: Session, user: User, recording_id: int, part: str
 ) -> tuple[policy.Decision, Recording | None]:
     """Shared decision logic for ``open_content`` and ``can_open_content``; writes no audit row."""
-    _require_clinic()
     if part not in _CONTENT_ACTIONS:
         raise AdminDictationAccessError("unknown_part")
     action = _CONTENT_ACTIONS[part][0]

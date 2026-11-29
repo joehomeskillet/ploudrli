@@ -195,9 +195,13 @@ def test_profile_change_during_run_records_nothing(clinic_db):
     assert moved.value.code == "stale_version" and _runs(author) == []
 
 
-def test_clinic_mode_off_refuses(clinic_db, monkeypatch):
+@pytest.mark.parametrize("legacy_flag", [None, "0", "1"])
+def test_training_runner_ignores_legacy_mode_flag(clinic_db, monkeypatch, legacy_flag):
     author, manifest = _scene()
-    monkeypatch.delenv("CLINIC_MODE")
-    with pytest.raises(TrainingScheduleError) as off:
-        _run(author, manifest, Provider())
-    assert off.value.code == "clinic_mode_required"
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_flag)
+    provider = Provider()
+    assert _run(author, manifest, provider)["state"] == COMPLETED
+    assert provider.calls == 1 and len(_runs(author)) == 1

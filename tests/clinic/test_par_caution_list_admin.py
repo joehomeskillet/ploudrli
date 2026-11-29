@@ -156,8 +156,9 @@ def test_invalid_payloads_csrf_and_clinic_mode(world, monkeypatch):
     assert admin.get(URL + "?scope=pool").status_code == 400
     assert admin.post(URL + "/preview", headers=ah, json={"pool_id": world["pool"].id, "text": 5}).status_code == 400
     assert _publish_global(admin, ah, [], 0).status_code == 201  # an empty list is allowed
-    monkeypatch.delenv("CLINIC_MODE")
-    assert admin.get(URL + "?scope=global").status_code == 404
+    # Q-STANDALONE: the route no longer depends on the removed CLINIC_MODE switch.
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    assert admin.get(URL + "?scope=global").status_code == 200
 
 
 def test_effective_list_feeds_the_w11_matcher_and_stays_in_its_pool(clinic_db):  # noqa: F811

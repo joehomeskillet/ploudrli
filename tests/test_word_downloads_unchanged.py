@@ -63,14 +63,8 @@ _BODY = (
     "```\n"
 )
 
-_CHAT_MESSAGES = [
-    {"role": "user", "content": "What was discussed?"},
-    {"role": "assistant", "content": "The **roadmap**.", "thinking": "hidden-reasoning"},
-    {"role": "system", "content": "A note."},
-    {"role": "user", "content": "予算は？"},
-    {"role": "assistant", "content": "予算は **増額** です。", "thinking": "考え中"},
-    {"role": "user"},
-]
+
+
 
 _TITLES = {"ascii": "Weekly Sync", "japanese": "週次会議"}
 
@@ -154,9 +148,6 @@ def _client(user_id):
 
 def _download(user_id, rid, kind):
     client = _client(user_id)
-    if kind == "chat":
-        with patch("src.utils.timezones.now_local", return_value=datetime(2026, 3, 5, 16, 7)):
-            return client.post(f"/recording/{rid}/download/chat", json={"messages": _CHAT_MESSAGES})
     return client.get(f"/recording/{rid}/download/{kind}")
 
 
@@ -171,7 +162,7 @@ def _normalise(value, suffix):
     return value
 
 
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 @pytest.mark.parametrize("title_key", ["ascii", "japanese"])
 def test_word_download_unchanged(recordings, kind, title_key):
     user_id, ids, suffix = recordings
@@ -217,7 +208,7 @@ def _effective_fonts(doc, paragraph, run):
     return ascii_font, east_asia
 
 
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 @pytest.mark.parametrize("title_key", ["ascii", "japanese"])
 def test_every_text_run_resolves_to_arial(recordings, kind, title_key):
     user_id, ids, _ = recordings
@@ -232,7 +223,7 @@ def test_every_text_run_resolves_to_arial(recordings, kind, title_key):
     assert checked > 5
 
 
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 def test_styles_carry_no_theme_fonts(recordings, kind):
     user_id, ids, _ = recordings
     doc = Document(io.BytesIO(_download(user_id, ids["ascii"], kind).data))
@@ -245,26 +236,14 @@ def test_styles_carry_no_theme_fonts(recordings, kind):
         assert not [a for a in fonts.attrib if a.endswith("Theme") or a.endswith("theme")], name
 
 
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 def test_no_empty_spacer_paragraphs(recordings, kind):
     user_id, ids, _ = recordings
     doc = Document(io.BytesIO(_download(user_id, ids["ascii"], kind).data))
     assert [p.style.name for p in _all_paragraphs(doc) if not p.text.strip()] == []
 
 
-def test_chat_links_are_absolute_hyperlinks(recordings):
-    user_id, ids, _ = recordings
-    messages = [{"role": "assistant", "content": "See [Standup @ 0:09](/recordings/3?t=9) and [x](javascript:void0)."}]
-    for env, base in (({"APP_BASE_URL": "https://speakr.example.com/"}, "https://speakr.example.com"),
-                      ({"APP_BASE_URL": ""}, "http://localhost")):
-        with patch.dict(os.environ, env):
-            resp = _client(user_id).post(f"/recording/{ids['ascii']}/download/chat", json={"messages": messages})
-        paragraph = [p for p in Document(io.BytesIO(resp.data)).paragraphs if p.text.startswith("See ")][0]
-        assert paragraph.text == "See Standup @ 0:09 and x."
-        assert [(h.text, h.url) for h in paragraph.hyperlinks] == [("Standup @ 0:09", base + "/recordings/3?t=9")]
-
-
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 def test_non_ascii_filename_logs_rfc2231_header_at_debug_only(recordings, kind, caplog):
     """The file name is made from the recording title, so it is not in the default log."""
     user_id, ids, _ = recordings
@@ -276,7 +255,7 @@ def test_non_ascii_filename_logs_rfc2231_header_at_debug_only(recordings, kind, 
     assert not any("週次会議" in r.getMessage() for r in caplog.records if r.levelno >= logging.INFO)
 
 
-@pytest.mark.parametrize("kind", ["summary", "notes", "chat"])
+@pytest.mark.parametrize("kind", ["summary", "notes"])
 def test_rfc2231_failure_falls_back_to_recording_id(recordings, kind):
     user_id, ids, _ = recordings
     rid = ids["japanese"]
@@ -526,93 +505,4 @@ EXPECTED = {'summary-ascii': {'status': 200,
                     'tables': [[[[['Normal', 'Name', [['Name', None, None, True, None]]]],
                                  [['Normal', '担当', [['担当', None, None, True, None]]]]],
                                 [[['Normal', 'Ada', [['Ada', None, None, None, None]]]],
-                                 [['Normal', '予算', [['予算', None, None, None, None]]]]]]]},
- 'chat-ascii': {'status': 200,
-                'content_type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'disposition': 'attachment; filename="chat-Weekly-Sync.docx"',
-                'paragraphs': [['Title',
-                                'Chat Conversation: Weekly Sync',
-                                [['Chat Conversation: Weekly Sync', None, None, None, None]]],
-                               ['Normal',
-                                'Recording Date: 2026-03-03 14:00',
-                                [['Recording Date: 2026-03-03 14:00', None, None, None, None]]],
-                               ['Normal',
-                                'Chat Export Date: 2026-03-05 16:07',
-                                [['Chat Export Date: 2026-03-05 16:07', None, None, None, None]]],
-                               ['Conversation Role', 'You:', [['You:', None, None, True, None]]],
-                               ['Normal',
-                                'What was discussed?',
-                                [['What was discussed?', None, None, None, None]]],
-                               ['Conversation Role', 'Assistant:', [['Assistant:', None, None, True, None]]],
-                               ['Normal',
-                                '[Model Reasoning]\nhidden-reasoning',
-                                [['[Model Reasoning]\n', None, None, None, True],
-                                 ['hidden-reasoning', None, None, None, True]]],
-                               ['Normal',
-                                'The roadmap.',
-                                [['The ', None, None, None, None],
-                                 ['roadmap', None, None, True, None],
-                                 ['.', None, None, None, None]]],
-                               ['Conversation Role', 'System:', [['System:', None, None, True, None]]],
-                               ['Normal', 'A note.', [['A note.', None, None, None, None]]],
-                               ['Conversation Role', 'You:', [['You:', None, None, True, None]]],
-                               ['Normal', '予算は？', [['予算は？', None, None, None, None]]],
-                               ['Conversation Role', 'Assistant:', [['Assistant:', None, None, True, None]]],
-                               ['Normal',
-                                '[Model Reasoning]\n考え中',
-                                [['[Model Reasoning]\n', None, None, None, True],
-                                 ['考え中', None, None, None, True]]],
-                               ['Normal',
-                                '予算は 増額 です。',
-                                [['予算は ', None, None, None, None],
-                                 ['増額', None, None, True, None],
-                                 [' です。', None, None, None, None]]],
-                               ['Conversation Role', 'You:', [['You:', None, None, True, None]]]],
-                'tables': []},
- 'chat-japanese': {'status': 200,
-                   'content_type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                   'disposition': 'attachment; '
-                                  "filename*=utf-8''chat-%E9%80%B1%E6%AC%A1%E4%BC%9A%E8%AD%B0.docx",
-                   'paragraphs': [['Title',
-                                   'Chat Conversation: 週次会議',
-                                   [['Chat Conversation: 週次会議', None, None, None, None]]],
-                                  ['Normal',
-                                   'Recording Date: 2026-03-03 14:00',
-                                   [['Recording Date: 2026-03-03 14:00', None, None, None, None]]],
-                                  ['Normal',
-                                   'Chat Export Date: 2026-03-05 16:07',
-                                   [['Chat Export Date: 2026-03-05 16:07', None, None, None, None]]],
-                                  ['Conversation Role', 'You:', [['You:', None, None, True, None]]],
-                                  ['Normal',
-                                   'What was discussed?',
-                                   [['What was discussed?', None, None, None, None]]],
-                                  ['Conversation Role',
-                                   'Assistant:',
-                                   [['Assistant:', None, None, True, None]]],
-                                  ['Normal',
-                                   '[Model Reasoning]\nhidden-reasoning',
-                                   [['[Model Reasoning]\n', None, None, None, True],
-                                    ['hidden-reasoning', None, None, None, True]]],
-                                  ['Normal',
-                                   'The roadmap.',
-                                   [['The ', None, None, None, None],
-                                    ['roadmap', None, None, True, None],
-                                    ['.', None, None, None, None]]],
-                                  ['Conversation Role', 'System:', [['System:', None, None, True, None]]],
-                                  ['Normal', 'A note.', [['A note.', None, None, None, None]]],
-                                  ['Conversation Role', 'You:', [['You:', None, None, True, None]]],
-                                  ['Normal', '予算は？', [['予算は？', None, None, None, None]]],
-                                  ['Conversation Role',
-                                   'Assistant:',
-                                   [['Assistant:', None, None, True, None]]],
-                                  ['Normal',
-                                   '[Model Reasoning]\n考え中',
-                                   [['[Model Reasoning]\n', None, None, None, True],
-                                    ['考え中', None, None, None, True]]],
-                                  ['Normal',
-                                   '予算は 増額 です。',
-                                   [['予算は ', None, None, None, None],
-                                    ['増額', None, None, True, None],
-                                    [' です。', None, None, None, None]]],
-                                  ['Conversation Role', 'You:', [['You:', None, None, True, None]]]],
-                   'tables': []}}
+                                 [['Normal', '予算', [['予算', None, None, None, None]]]]]]]}}

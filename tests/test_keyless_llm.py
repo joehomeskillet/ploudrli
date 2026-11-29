@@ -43,46 +43,9 @@ def env(monkeypatch):
     return configure
 
 
-def test_without_any_key_chat_uses_the_main_client(env):
-    main = env()
-    assert llm._build_chat_client() is main
-    assert llm.get_chat_config()["model_name"] == "text-model"
-
-
-def test_a_keyless_chat_server_gets_its_own_client(env):
-    env(chat_url="http://chat.lan/v1", chat_name="chat-model")
-    chat = llm._build_chat_client()
-    assert isinstance(chat, _FakeOpenAI)
-    assert chat.kwargs["base_url"] == "http://chat.lan/v1" and chat.kwargs["api_key"] == "not-needed"
-    assert llm.get_chat_config()["model_name"] == "chat-model"
-
-
-def test_the_text_key_never_goes_to_another_server(env):
-    env(text_key="sk-text", text_url="https://openrouter.ai/api/v1", chat_url="http://chat.lan/v1", chat_name="chat-model")
-    assert llm.get_chat_config()["api_key"] is None
-    assert llm._build_chat_client().kwargs["api_key"] == "not-needed"
-
-
-def test_a_chat_model_on_the_text_server_shares_the_key_and_client(env):
-    main = env(text_key="sk-text", chat_key="sk-text", chat_name="chat-model")
-    assert llm.get_chat_config()["api_key"] == "sk-text"
-    assert llm._build_chat_client() is main
-
-
-def test_a_chat_model_with_its_own_key(env):
-    env(text_key="sk-text", chat_key="sk-chat", chat_name="chat-model")
-    chat = llm._build_chat_client()
-    assert chat.kwargs["api_key"] == "sk-chat" and chat.kwargs["base_url"] == "http://llm.lan/v1"
-
-
-def test_a_chat_name_alone_keeps_the_text_model(env):
-    env(text_key="sk-text", chat_name="chat-model")
-    assert llm.get_chat_config()["model_name"] == "text-model"
-
-
 _PROBE = (
     "import json, src.services.llm as l; "
-    "print(json.dumps([l.TEXT_MODEL_CONFIGURED, l.client is not None, l.chat_client is not None]))"
+    "print(json.dumps([l.TEXT_MODEL_CONFIGURED, l.client is not None]))"
 )
 
 
@@ -100,10 +63,9 @@ def _clients(**env):
 
 
 @pytest.mark.parametrize("env,expected", [
-    ({}, [False, False, False]),                                              # nothing set: nothing is sent
-    ({"TEXT_MODEL_BASE_URL": "http://llm.lan/v1"}, [True, True, True]),       # local server, no key
-    ({"TEXT_MODEL_API_KEY": "sk-x"}, [True, True, True]),                     # hosted default with a key
-    ({"CHAT_MODEL_NAME": "c", "CHAT_MODEL_BASE_URL": "http://chat.lan/v1"}, [False, False, True]),
+    ({}, [False, False]),                                              # nothing set: nothing is sent
+    ({"TEXT_MODEL_BASE_URL": "http://llm.lan/v1"}, [True, True]),       # local server, no key
+    ({"TEXT_MODEL_API_KEY": "sk-x"}, [True, True]),                     # hosted default with a key
 ])
 def test_a_model_is_configured_only_when_set(env, expected):
     assert _clients(**env) == expected
@@ -115,10 +77,8 @@ def test_without_a_model_the_call_says_so(monkeypatch):
         llm.call_llm_completion([{"role": "user", "content": "hi"}])
 
 
-@pytest.mark.parametrize('configured,expected', [(True, 'isAutoIdentifying || false'), (False, 'isAutoIdentifying || true')])
-def test_identify_from_conversation_is_disabled_without_a_model(monkeypatch, configured, expected):
-    """The button reads names from the conversation with the text model; voice
-    matches need no model and appear as suggestions anyway."""
+@pytest.mark.parametrize('configured', [True, False])
+def test_identify_from_conversation_is_absent_with_or_without_a_model(monkeypatch, configured):
     import secrets
     from src.app import app, db
     from src.models import User
@@ -135,7 +95,7 @@ def test_identify_from_conversation_is_disabled_without_a_model(monkeypatch, con
                 sess['_user_id'] = str(u.id)
             page = client.get('/')
             assert page.status_code == 200
-            assert expected in page.get_data(as_text=True)
+            assert 'isAutoIdentifying' not in page.get_data(as_text=True)
         finally:
             db.session.delete(u)
             db.session.commit()

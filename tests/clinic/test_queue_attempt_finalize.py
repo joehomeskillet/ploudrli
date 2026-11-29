@@ -112,14 +112,8 @@ def test_stale_queue_outcomes_leave_replacement_untouched(prepared, monkeypatch,
     _, source, _ = prepared
     job = _repeat(source)
     claimed = _claim(job.id)
-    from src.services import webhook_dispatch
-    emit = Mock()
-    monkeypatch.setattr(webhook_dispatch, 'emit_webhook_event', emit)
-    methods = ('_emit_completion_email', '_emit_failure_email', '_release_remote_task')
-    notices = [Mock() for _ in methods]
-    for name, notice in zip(methods, notices):
-        monkeypatch.setattr(job_queue, name, notice)
-    notices.append(emit)
+    release_remote_task = Mock()
+    monkeypatch.setattr(job_queue, '_release_remote_task', release_remote_task)
     expected = {}
 
     def replace():
@@ -158,5 +152,4 @@ def test_stale_queue_outcomes_leave_replacement_untouched(prepared, monkeypatch,
     current = db.session.get(ProcessingJob, claimed.id)
     assert {column.name: getattr(current, column.name) for column in ProcessingJob.__table__.columns} == expected
     assert (source.status, source.transcription, source.error_message) == before_recording
-    for notice in notices:
-        notice.assert_not_called()
+    release_remote_task.assert_not_called()

@@ -1,8 +1,4 @@
-"""German is the default language in clinic mode only.
-
-With CLINIC_MODE off the upstream defaults (English) stay in force; explicitly
-chosen languages (including NULL = auto-detection) are never overwritten.
-"""
+"""German defaults do not overwrite explicit or persisted preferences."""
 
 import re
 import uuid
@@ -22,17 +18,17 @@ def _saved_user(**kwargs):
     return db.session.get(User, user_id)
 
 
-def test_default_language_follows_clinic_mode(clinic_on):
+def test_default_language_with_clinic_mode(clinic_on):
     assert default_language() == 'de'
     with app.test_request_context('/'):
         assert request_language() == 'de'
     assert translate('nav.adminDashboard') == translate('nav.adminDashboard', 'de')
 
 
-def test_default_language_is_english_without_clinic_mode(clinic_off):
-    assert default_language() == 'en'
+def test_default_language_is_german_without_clinic_mode(clinic_off):
+    assert default_language() == 'de'
     with app.test_request_context('/'):
-        assert request_language() == 'en'
+        assert request_language() == 'de'
 
 
 def test_new_user_languages_are_german_in_clinic_mode(clinic_on):
@@ -46,13 +42,13 @@ def test_new_user_languages_are_german_in_clinic_mode(clinic_on):
             db.session.rollback()
 
 
-def test_new_user_languages_stay_upstream_without_clinic_mode(clinic_off):
+def test_new_user_languages_are_german_without_clinic_mode(clinic_off):
     with app.app_context():
         try:
             saved = _saved_user()
-            assert saved.transcription_language is None
-            assert saved.output_language is None
-            assert saved.ui_language == 'en'
+            assert saved.transcription_language == 'de'
+            assert saved.output_language == 'German'
+            assert saved.ui_language == 'de'
         finally:
             db.session.rollback()
 
@@ -81,9 +77,9 @@ def test_login_page_honours_browser_language_in_clinic_mode(clinic_on):
     assert re.search(r'<html[^>]*\blang="en"', response.get_data(as_text=True))
 
 
-def test_login_page_is_english_without_clinic_mode(clinic_off):
+def test_login_page_is_german_without_clinic_mode(clinic_off):
     response = app.test_client().get('/login')
-    assert re.search(r'<html[^>]*\blang="en"', response.get_data(as_text=True))
+    assert re.search(r'<html[^>]*\blang="de"', response.get_data(as_text=True))
 
 
 def test_error_messages_are_german_in_clinic_mode(clinic_on):
@@ -93,6 +89,6 @@ def test_error_messages_are_german_in_clinic_mode(clinic_on):
         assert api_error('recording_not_found', 'en') != german
 
 
-def test_error_messages_are_english_without_clinic_mode(clinic_off):
+def test_error_messages_are_german_without_clinic_mode(clinic_off):
     with app.test_request_context('/'):
-        assert api_error('recording_not_found') == api_error('recording_not_found', 'en')
+        assert api_error('recording_not_found') == api_error('recording_not_found', 'de')

@@ -1,25 +1,4 @@
 /* ============================================================================
- * UI theme "cards": friendly, tonal and polished.
- *
- * The page is a tinted surface, the sidebar a column of recording cards, the
- * main pane one raised card. Accent appears as soft containers (a tint of the
- * colour scheme's colour); the only filled accent control on a screen is the
- * primary action. Loaded after tailwind.css (includes/ui_theme.html), and every
- * rule sits under html[data-ui-theme="cards"], so a single Tailwind utility
- * loses without !important.
- *
- * Colour contract (docs/advanced/ui-themes.md): the accent and focus variables
- * (--bg-accent*, --bg-button*, --text-accent, --border-accent, --border-focus,
- * --ring-focus) come from the active colour scheme and are not set here. The
- * theme's own --c-* tokens are derived from --bg-button, so all six schemes
- * and both modes follow.
- *
- * Sections: 1 tokens, 2 controls, 3 shell, 4 sidebar and rows, 5 recording
- * detail, 6 chat, 7 dialogs, 8 Inquire, 9 menus,
- * 10 sign-in pages, 11 phone.
- * ========================================================================= */
-
-/* ============================================================================
  * 1. Tokens
  * ========================================================================= */
 html[data-ui-theme="cards"] {
@@ -337,32 +316,32 @@ html[data-ui-theme="cards"] .dropdown-menu {
  *    main card with a generous radius.
  * ========================================================================= */
 html[data-ui-theme="cards"] #app { background: var(--c-bg); }
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) {
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) {
     background: var(--brand-primary);
     color: var(--brand-canvas);
     border-bottom: 1px solid rgba(0, 0, 0, 0.2);
     min-height: 64px !important; /* the header's min-height is an inline style */
 }
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input) { font-weight: 700; letter-spacing: -0.01em; color: var(--brand-canvas); }
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) .btn--icon { border-radius: var(--c-r-pill); color: var(--brand-canvas); }
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) .btn--icon:hover { background: rgba(247, 246, 242, 0.12); color: var(--brand-canvas); }
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input) { font-weight: 700; letter-spacing: -0.01em; color: var(--brand-canvas); }
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) .btn--icon { border-radius: var(--c-r-pill); color: var(--brand-canvas); }
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) .btn--icon:hover { background: rgba(247, 246, 242, 0.12); color: var(--brand-canvas); }
 
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
     color: var(--c-text) !important;
 }
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
     background-color: var(--ui-hover) !important;
     color: var(--c-text) !important;
 }
 
-html[data-ui-theme="cards"].dark :is(#app > header, #inquire-app > header, #global-header) {
+html[data-ui-theme="cards"].dark :is(#app > header, #global-header:where(:not(.clinic-header))) {
     background: var(--brand-canvas);
     color: var(--ui-text);
     border-bottom: 1px solid var(--ui-border);
 }
-html[data-ui-theme="cards"].dark :is(#app > header, #inquire-app > header, #global-header) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input) { color: var(--ui-text); }
-html[data-ui-theme="cards"].dark :is(#app > header, #inquire-app > header, #global-header) .btn--icon { color: var(--ui-text); }
-html[data-ui-theme="cards"].dark :is(#app > header, #inquire-app > header, #global-header) .btn--icon:hover { background: var(--ui-hover); color: var(--ui-text); }
+html[data-ui-theme="cards"].dark :is(#app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, span:not([class*="bg-"]):not([class*="badge"]), button, .header-action, input) { color: var(--ui-text); }
+html[data-ui-theme="cards"].dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn--icon { color: var(--ui-text); }
+html[data-ui-theme="cards"].dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn--icon:hover { background: var(--ui-hover); color: var(--ui-text); }
 
 html[data-ui-theme="cards"] .sidebar {
     background: transparent;
@@ -758,48 +737,7 @@ html[data-ui-theme="cards"] #rightMainColumn { container-type: inline-size; }
 /* ============================================================================
  * 6. Chat: modern bubble conversation, floating card with a calm header.
  * ========================================================================= */
-html[data-ui-theme="cards"] .floating-chat-panel {
-    background: var(--c-surface);
-    border: 1px solid var(--c-divider);
-    border-radius: var(--c-r-lg);
-    box-shadow: var(--c-e3);
-    overflow: hidden;
-}
-html[data-ui-theme="cards"] .floating-chat-header { background: var(--c-surface); border-bottom: 1px solid var(--c-divider); }
-html[data-ui-theme="cards"] .floating-chat-header-title { font-weight: 700; font-size: var(--c-fs-md); }
-html[data-ui-theme="cards"] .floating-chat-messages { background: var(--c-surface-2); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 /* The answers keep their height and the list scrolls (flex items would shrink and clip). */
-html[data-ui-theme="cards"] .floating-chat-messages > * { flex-shrink: 0; }
-html[data-ui-theme="cards"] .floating-chat-input { background: var(--c-surface); border-top: 1px solid var(--c-divider); padding: 12px; }
-html[data-ui-theme="cards"] .floating-chat-input .field { border-radius: var(--c-r-lg); background: var(--c-surface-2); }
-html[data-ui-theme="cards"] .floating-chat-input .btn--primary.btn--icon { border-radius: 50%; width: 42px; min-height: 42px; flex: none; }
-html[data-ui-theme="cards"] .floating-chat-fab {
-    background: var(--c-primary-c); color: var(--c-on-primary-c);
-    box-shadow: var(--c-e3); border-radius: var(--c-r-lg);
-    transition: transform var(--c-dur) var(--c-ease), box-shadow var(--c-dur) var(--c-ease), opacity var(--c-dur) var(--c-ease);
-}
-html[data-ui-theme="cards"] .floating-chat-fab:hover { transform: translateY(-2px); }
-html[data-ui-theme="cards"] .user-message,
-html[data-ui-theme="cards"] .ai-message,
-html[data-ui-theme="cards"] .chat-messages .message {
-    border: 0;
-    box-shadow: none;
-    font-size: var(--c-fs-md);
-    line-height: 1.55;
-    max-width: 86%;
-}
-html[data-ui-theme="cards"] .user-message {
-    background: var(--c-primary-c); color: var(--c-on-primary-c);
-    border-radius: 18px 18px 6px 18px;
-    padding: 10px 14px; margin-inline-start: auto;
-}
-html[data-ui-theme="cards"] .ai-message {
-    background: var(--c-surface); color: var(--c-text);
-    border: 1px solid var(--c-divider);
-    border-radius: 18px 18px 18px 6px;
-    padding: 10px 14px; box-shadow: var(--c-e1);
-}
-html[data-ui-theme="cards"] .chat-ts-chip { background: var(--c-primary-c); color: var(--c-on-primary-c); border-color: transparent; }
 
 /* ============================================================================
  * 7. Modals and menus: 24px dialogs, scrim that keeps context, bottom sheets
@@ -834,11 +772,6 @@ html[data-ui-theme="cards"] .modal-panel--danger .modal-header { border-bottom-c
     }
     html[data-ui-theme="cards"] .modal-panel .modal-header { padding-top: 24px; }
 }
-
-/* ============================================================================
- * 8. Inquire: filter column of tonal chip groups, conversation card.
- * ========================================================================= */
-html[data-ui-theme="cards"] #inquire-app { background: var(--c-bg); }
 html[data-ui-theme="cards"] .inq-side {
     background: transparent;
     border-right: 0;
@@ -907,22 +840,10 @@ html[data-ui-theme="cards"] .inq-chip:not(:has(> span:not(.inq-chip__label))) { 
         box-shadow: var(--c-e1);
     }
 }
-html[data-ui-theme="cards"] .inq-side + div .inquire-conversation-header { background: var(--c-surface); border-bottom: 1px solid var(--c-divider); min-height: 52px; }
 html[data-ui-theme="cards"] .inq-side + div .overflow-y-auto.p-6 { background: var(--c-surface-2); }
 html[data-ui-theme="cards"] .inq-side + div > .border-t:last-child { background: var(--c-surface); border-top: 1px solid var(--c-divider); }
 html[data-ui-theme="cards"] .inq-side + div > .border-t:last-child .field { border-radius: var(--c-r-lg); background: var(--c-surface-2); padding: 12px 16px; }
 html[data-ui-theme="cards"] .inq-side + div > .border-t:last-child .btn--primary.btn--icon { border-radius: 50%; }
-html[data-ui-theme="cards"] #inquire-app .surface-raised.max-w-md { border-radius: var(--c-r-md); }
-html[data-ui-theme="cards"] .inq-side + div .chat-message { max-width: min(46rem, 88%); }
-html[data-ui-theme="cards"] .chat-message .prose a[href^="/recordings/"]:not(.citation-refs *) {
-    background-color: var(--c-primary-c); color: var(--c-on-primary-c); border-color: transparent;
-    font-weight: 600;
-}
-html[data-ui-theme="cards"] .chat-message .citation-refs { border-top-color: var(--c-divider); }
-html[data-ui-theme="cards"] .chat-message .citation-refs__label { text-transform: none; letter-spacing: 0; font-size: 12px; }
-html[data-ui-theme="cards"] .chat-message .prose code { background: var(--c-surface-3); color: var(--c-text); }
-html[data-ui-theme="cards"] .chat-message.ai-message .prose h2,
-html[data-ui-theme="cards"] .chat-message.ai-message .prose h3 { font-weight: 700; }
 
 /* ============================================================================
  * 9. Menus.
@@ -1015,7 +936,7 @@ html[data-ui-theme="cards"] .speaker-run > .speaker-tablet-group { padding: 0; }
 
 /* header controls: the install button and the dark-mode switch carry their
    colours in shared markup (an inline style, and text-white on the accent tint) */
-html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) .btn[style*="#16a34a"] {
+html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) .btn[style*="#16a34a"] {
     /* !important: the colours are an inline style attribute */
     background: var(--c-ok-c) !important;
     color: var(--c-on-ok-c) !important;
@@ -1027,11 +948,8 @@ html[data-ui-theme="cards"] #rightMainColumn table.w-full th.px-3,
 html[data-ui-theme="cards"] #rightMainColumn table.w-full td.px-3 { padding-left: 8px; padding-right: 8px; }
 /* below ~300px of pane the table cannot fit: let the card scroll sideways instead of cutting columns */
 html[data-ui-theme="cards"] #rightMainColumn div:has(> table.w-full.text-sm) { overflow-x: auto; }
-
-/* Phones: the tool icons under the header and the header's Inquire and New buttons keep the
-   design's heights (icon buttons 38px tall, header buttons 40px) instead of the 30px of btn--sm. */
 @media (max-width: 767px) {
-    html[data-ui-theme="cards"] :is(#app > header, #inquire-app > header, #global-header) .btn.header-action.btn--sm { min-height: 40px; }
+    html[data-ui-theme="cards"] :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action.btn--sm { min-height: 40px; }
 }
 
 /* ---- Round 3 QA fixes ------------------------------------------------------ */

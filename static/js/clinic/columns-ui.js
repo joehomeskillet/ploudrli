@@ -39,8 +39,8 @@ const XML_PATH = /^[A-Za-z_][A-Za-z0-9_.-]*(\/[A-Za-z_][A-Za-z0-9_.-]*){0,7}$/;
 const RESERVED = Object.freeze(['constructor', 'prototype', '__proto__']);
 
 export const LABELS = Object.freeze({
-    title: 'Metadatenspalten',
-    list: 'Spaltendefinitionen',
+    title: 'Spalten',
+    list: 'Vorhandene Spalten',
     label: 'Bezeichnung',
     displayType: 'Anzeigetyp',
     xmlPath: 'XML-Pfad',
@@ -77,7 +77,7 @@ const REASONS = Object.freeze({
     permission: 'Keine Berechtigung für diese Aktion.',
     validation: 'Die Eingabe wurde vom Server abgelehnt.',
     failure: 'Das Speichern ist fehlgeschlagen.',
-    endpoint_missing: 'Die Spaltendefinitionen sind serverseitig noch nicht verfügbar.',
+    endpoint_missing: 'Die Spalten konnten nicht geladen werden.',
 });
 
 // Keyboard states: Enter saves the focused row, Escape reverts it.
@@ -378,68 +378,76 @@ export function columnsComponent(vue, options) {
         template: `
 <section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
   <header class="pagehead">
-    <div>
-      <h1 id="clinic-col-title">${LABELS.title}</h1>
-      <p class="subline">Bezeichnung, Anzeigetyp und XML-Pfad der Metadatenspalten festlegen.</p>
-    </div>
+    <h1 id="clinic-col-title">${LABELS.title}</h1>
   </header>
-  <section class="panel" aria-labelledby="clinic-col-list-title">
-    <h2 id="clinic-col-list-title">Spaltenübersicht</h2>
+  <div>
     <p v-if="editor.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">Spalten werden geladen.</p>
     <p v-else-if="editor.state.loaded && !editor.state.fields.length" role="status" class="empty">Keine Spalten vorhanden.</p>
-    <form class="mb-4 flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1 max-sm:[&>button]:w-full" aria-label="${LABELS.create}" @submit.prevent="submit">
-      <label>
-        <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.name}</span>
-        <input type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
-      </label>
-      <label>
-        <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.label}</span>
-        <input type="text" class="field" v-model="draft.label" maxlength="128" required>
-      </label>
-      <label>
-        <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.displayType}</span>
-        <select class="field" v-model="draft.displayType">
-          <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
-        </select>
-      </label>
-      <label>
-        <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.xmlPath}</span>
-        <input type="text" class="field font-mono" v-model="draft.xmlPath" maxlength="${MAX_XML_PATH}">
-      </label>
-      <label>
-        <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.displayFormat}</span>
-        <input type="text" class="field font-mono" v-model="draft.displayFormat" maxlength="${MAX_FORMAT}">
-      </label>
+    <form class="mb-4 space-y-3" aria-label="${LABELS.create}" @submit.prevent="submit">
+      <div class="grid gap-3 sm:grid-cols-3">
+        <label>
+          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.name}</span>
+          <input type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
+        </label>
+        <label>
+          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
+          <input type="text" class="field" v-model="draft.label" maxlength="128" required>
+        </label>
+        <label>
+          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayType}</span>
+          <select class="field" v-model="draft.displayType">
+            <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
+          </select>
+        </label>
+      </div>
+      <details>
+        <summary class="cursor-pointer">Weitere Einstellungen</summary>
+        <div class="mt-2 grid gap-3 sm:grid-cols-2">
+          <label>
+            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.xmlPath}</span>
+            <input type="text" class="field font-mono" v-model="draft.xmlPath" maxlength="${MAX_XML_PATH}">
+          </label>
+          <label>
+            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayFormat}</span>
+            <input type="text" class="field font-mono" v-model="draft.displayFormat" maxlength="${MAX_FORMAT}">
+          </label>
+        </div>
+      </details>
       <button type="submit" class="btn btn--primary" :disabled="editor.state.status === 'processing'">${LABELS.add}</button>
       <p v-if="feedback.message" role="status" class="basis-full text-sm" :class="feedback.ok ? 'text-[var(--text-muted)]' : 'text-[var(--danger)]'">{{ feedback.message }}</p>
     </form>
     <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="grid gap-3">
-      <li v-for="row in editor.state.fields" :key="row.name" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4" @keydown.enter.prevent="editor.save(row.name)" @keydown.esc="editor.revert(row.name)">
-        <p class="mb-3 font-mono text-xs text-[var(--text-muted)]">{{ row.name }}</p>
-        <div class="flex flex-wrap items-end gap-3 [&>label]:min-w-[11rem] [&>label]:flex-1 max-sm:[&>button]:w-full">
+      <li v-for="row in editor.state.fields" :key="row.name" class="space-y-3 border-t border-ui-border py-3" @keydown.enter.prevent="editor.save(row.name)" @keydown.esc="editor.revert(row.name)">
+        <div class="grid gap-3 sm:grid-cols-2">
           <label>
-            <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.label}</span>
+            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
             <input type="text" class="field" :value="row.label" :disabled="!row.available || !row.readable || !row.active" @change="editor.setLabel(row.name, $event.target.value)">
           </label>
           <label>
-            <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.displayType}</span>
+            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayType}</span>
             <select class="field" :value="row.displayType" :disabled="!row.available || !row.readable || !row.active" @change="editor.setDisplayType(row.name, $event.target.value)">
               <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
             </select>
           </label>
-          <label>
-            <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.xmlPath}</span>
-            <input type="text" class="field font-mono" :value="row.xmlPath" maxlength="${MAX_XML_PATH}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setXmlPath(row.name, $event.target.value)">
-          </label>
-          <label>
-            <span class="mb-1 block text-xs font-medium text-[var(--text-muted)]">${LABELS.displayFormat}</span>
-            <input type="text" class="field font-mono" :value="row.displayFormat" maxlength="${MAX_FORMAT}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setDisplayFormat(row.name, $event.target.value)">
-          </label>
-          <button type="button" class="btn btn--primary" :disabled="!row.available || !row.readable || !row.active || row.stale" @click="editor.save(row.name)">${LABELS.save}</button>
         </div>
+        <details>
+          <summary class="cursor-pointer" @keydown.enter.stop>Weitere Einstellungen</summary>
+          <p class="mt-2 text-sm text-ui-text-muted">${LABELS.name} {{ row.name }}</p>
+          <div class="mt-2 grid gap-3 sm:grid-cols-2">
+            <label>
+              <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.xmlPath}</span>
+              <input type="text" class="field font-mono" :value="row.xmlPath" maxlength="${MAX_XML_PATH}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setXmlPath(row.name, $event.target.value)">
+            </label>
+            <label>
+              <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayFormat}</span>
+              <input type="text" class="field font-mono" :value="row.displayFormat" maxlength="${MAX_FORMAT}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setDisplayFormat(row.name, $event.target.value)">
+            </label>
+          </div>
+        </details>
+        <button type="button" class="btn btn--ghost" :disabled="!row.available || !row.readable || !row.active || row.stale" @click="editor.save(row.name)">${LABELS.save}</button>
       </li>
     </ul>
-  </section>
+  </div>
 </section>`,
     };
 }

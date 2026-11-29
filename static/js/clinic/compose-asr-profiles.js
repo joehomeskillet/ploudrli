@@ -31,22 +31,20 @@ export const KINDS = Object.freeze(['language_model', 'acoustic']);
 
 export const TEXT = Object.freeze({
     title: 'Sprachprofile',
-    subline: 'Wählen Sie das Sprachprofil für Diktate mit Headset oder Aufnahmegerät.',
     denied: 'Kein Zugriff. Bitte anmelden.',
     voiceTitle: 'Eigenes Stimmprofil (freiwillig)',
-    voiceHint: 'Das Stimmprofil wird nur mit Ihrer Einwilligung erstellt und kann jederzeit widerrufen werden.',
-    capabilityTitle: 'Fähigkeiten und Nachweise',
+    capabilityTitle: 'Spracherkennung im Detail',
     capabilityColumns: Object.freeze({ name: 'Fähigkeit', status: 'Status' }),
     pronunciation: 'Aussprachetraining',
     proven: 'Nachgewiesen',
     unavailable: 'Nicht verfügbar',
     capabilityUnknown: 'Nicht ermittelt',
     trainingTitle: 'Optimierung',
-    trainingDenied: 'Keine Rechte für die Optimierung. Nur Administratoren dürfen Läufe vorbereiten und starten.',
+    trainingDenied: 'Die Optimierung ist der Verwaltung vorbehalten.',
     capabilityHeading: 'Nachgewiesene Anpassung',
-    scheduleHeading: 'Zeitplan',
+    scheduleHeading: 'Material auswählen',
     noAdaptation: 'Keine Anpassung nachgewiesen.',
-    wordListHint: 'Eine Wortliste ist ein Hinweis, keine Anpassung.',
+    wordListHint: 'Wortlisten allein verändern das Sprachprofil nicht.',
     kind: 'Art',
     kindLabels: Object.freeze({ language_model: 'Sprachmodell (nur Text)', acoustic: 'Akustik (Text und Audio)' }),
     prepare: 'Material prüfen',
@@ -60,12 +58,12 @@ export const TEXT = Object.freeze({
     manifestItems: 'Freigegebene Korrekturen',
     manifestExcluded: 'Ausgeschlossen',
     manifestCapability: 'Aussprachetraining im Manifest',
-    noMaterial: 'Mindestdaten fehlen: Es gibt keine freigegebenen Korrekturen für diese Art.',
+    noMaterial: 'Für diese Optimierung fehlen freigegebene Korrekturen.',
     columns: Object.freeze({ id: 'Lauf', kind: 'Art', items: 'Beispiele', state: 'Status' }),
 });
 
 const RUN_STATES = Object.freeze({
-    queued: 'In Warteschlange', running: 'Läuft', cancelled: 'Abgebrochen',
+    queued: 'Wartet', running: 'Läuft', cancelled: 'Abgebrochen',
     completed: 'Abgeschlossen', failed: 'Fehlgeschlagen', none: 'Kein Lauf',
 });
 
@@ -74,14 +72,14 @@ const RUN_TAGS = Object.freeze({
 });
 
 const START_NOTICES = Object.freeze({
-    scheduled: 'Lauf eingeplant.',
-    already_scheduled: 'Für dieses Material läuft bereits ein Lauf.',
-    failed: 'Der Lauf konnte nicht eingeplant werden.',
+    scheduled: 'Optimierung eingeplant.',
+    already_scheduled: 'Für dieses Material ist bereits eine Optimierung eingeplant.',
+    failed: 'Die Optimierung konnte nicht eingeplant werden.',
 });
 
 const ERROR_MESSAGES = Object.freeze({
     stale_version: 'Der Profilstand ist veraltet. Bitte neu laden.',
-    profile_missing: 'Es ist kein Serverprofil vorhanden.',
+    profile_missing: 'Es ist kein Sprachprofil gespeichert.',
     unauthorized: TEXT.trainingDenied,
     invalid_payload: 'Die Eingabe ist ungültig.',
     kind_invalid: 'Die Art ist ungültig.',
@@ -340,7 +338,6 @@ const CONSENT_TEMPLATE = `
 <section class="panel" role="region" :aria-label="view.title" data-testid="voice-consent"
   :aria-busy="view.loading || view.busy">
   <h2>{{ view.title }}</h2>
-  <p class="hint">{{ hint }}</p>
   <p v-if="view.loading" class="text-status" role="status">Einwilligung wird geladen …</p>
   <p v-if="view.notice" role="status" aria-live="polite">{{ view.notice }}</p>
   <p v-if="view.error" role="alert" class="asr-feedback-error">{{ view.error.message }}
@@ -362,12 +359,11 @@ const CONSENT_TEMPLATE = `
 </section>`;
 
 const TRAINING_TEMPLATE = `
-<section class="panel" role="region" :aria-label="text.trainingTitle" data-testid="training">
-  <h2>{{ text.trainingTitle }}</h2>
-  <p class="hint" data-testid="word-list-hint">{{ text.wordListHint }}</p>
+<details class="panel" data-testid="training">
+  <summary>{{ text.trainingTitle }}</summary>
   <p v-if="view.denied" role="alert" class="asr-feedback-error" data-testid="training-denied">{{ view.deniedMessage }}</p>
   <template v-else>
-    <h3>{{ text.capabilityHeading }}</h3>
+    <p class="hint" data-testid="word-list-hint">{{ text.wordListHint }}</p>
     <div class="table-wrap" style="overflow-x:auto">
     <table :aria-label="text.capabilityHeading" data-testid="adaptation-capabilities">
       <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
@@ -390,7 +386,7 @@ const TRAINING_TEMPLATE = `
     </div>
     <div class="actions">
       <button type="button" class="button" :disabled="view.busy" @click="controller.prepare()">{{ text.prepare }}</button>
-      <button type="button" class="button" :disabled="!view.canStart" @click="controller.start()">{{ text.start }}</button>
+      <button type="button" class="primary" :disabled="!view.canStart" @click="controller.start()">{{ text.start }}</button>
     </div>
     <p v-if="view.manifest" class="result-count" data-testid="manifest">{{ text.manifestItems }}: {{ view.manifest.items }}, {{ text.manifestExcluded }}: {{ view.manifest.excluded }}</p>
     <p v-if="view.empty" class="hint" data-testid="training-empty">{{ text.noRuns }}</p>
@@ -411,14 +407,14 @@ const TRAINING_TEMPLATE = `
     </table>
     </div>
   </template>
-</section>`;
+</details>`;
 
 const CAPABILITY_TEMPLATE = `
-<section class="panel" :class="{ 'asr-evidence': profile }" role="region" :aria-label="text.capabilityTitle" data-testid="capabilities">
+<section class="panel" :class="{ 'asr-evidence': profile }" :aria-label="text.capabilityTitle" data-testid="capabilities">
   <h2>{{ text.capabilityTitle }}</h2>
   <div class="table-wrap" style="overflow-x:auto">
   <table :aria-label="text.capabilityTitle">
-    <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ profile ? 'Nachweis / Grenze' : text.capabilityColumns.status }}</th></tr></thead>
+    <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
     <tbody>
       <tr v-for="c in profile?.ready && !profile.error ? profile.capabilities : []" :key="c.name">
         <td>{{ asrCapabilityLabel(c.name) }}</td><td><span class="tag" :class="c.proven ? '' : 'wait'">{{ c.label }}</span></td>
@@ -427,18 +423,18 @@ const CAPABILITY_TEMPLATE = `
     </tbody>
   </table>
   </div>
-  <p v-if="profile?.ready && !profile.error && !profile.capabilities.length" class="hint">Für dieses Sprachprofil fehlen Nachweise zur Spracherkennung.</p>
+  <p v-if="profile?.ready && !profile.error && !profile.capabilities.length" class="hint">Keine weiteren Angaben zum Sprachprofil.</p>
 </section>`;
 
 export function createSections(Vue) {
     const surfaceStyle = (s) => ({ background: s.background, color: s.color, borderColor: s.border });
 
-    function usePanel(controller, extra) {
+    function usePanel(controller) {
         const view = Vue.shallowRef(controller.view());
         const off = controller.subscribe(() => { view.value = controller.view(); });
         Vue.onMounted(() => controller.load());
         Vue.onBeforeUnmount(() => { off(); if (controller.dispose) controller.dispose(); });
-        return { view, controller, surfaceStyle, text: TEXT, ...extra };
+        return { view, controller, surfaceStyle, text: TEXT };
     }
 
     const consent = {
@@ -446,7 +442,7 @@ export function createSections(Vue) {
         props: { client: { type: Object, required: true } },
         template: CONSENT_TEMPLATE,
         setup(props) {
-            return usePanel(createVoiceConsentController({ client: props.client }), { hint: TEXT.voiceHint });
+            return usePanel(createVoiceConsentController({ client: props.client }));
         },
     };
 
@@ -489,11 +485,7 @@ export function createSections(Vue) {
 export const ASR_PROFILES_TEMPLATE = `
 <div class="v8-page clinic-asr-profiles-view" :class="{ 'asr-admin-layout': adminClient }">
   <div class="pagehead">
-    <div>
-      <h1>${TEXT.title}</h1>
-      <p class="subline">${TEXT.subline}</p>
-      <p v-if="adminClient" class="subline">Ihr Gerät sendet Aufnahmen an Speakr. Die Erkennung ist lokal vorgesehen.</p>
-    </div>
+    <h1>${TEXT.title}</h1>
     <div class="head-actions"></div>
   </div>
   <p v-if="state.denied" role="alert" class="note burgundy" data-testid="denied">${TEXT.denied}</p>

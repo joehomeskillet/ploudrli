@@ -26,9 +26,9 @@ describe('PAR-ASR-004 training capability panel', () => {
         const view = createTrainingController({ client: clientWith(unavailable, []) }).view();
         expect(view.kinds.map((kind) => kind.value)).toEqual(['language_model', 'acoustic']);
         expect(view.capabilities.map((row) => row.value)).toEqual(['language_model', 'acoustic']);
-        expect(TEXT.wordListHint).toContain('Wortliste');
+        expect(TEXT.wordListHint).toContain('Wortlisten');
         expect(TEXT.wordListHint.toLowerCase()).not.toContain('training');
-        expect(TEXT.subline.toLowerCase()).not.toContain('training');
+        expect(TEXT.subline).toBeUndefined();
     });
 
     it('shows an unverified capability as unavailable and not as adaptation after a run starts', async () => {

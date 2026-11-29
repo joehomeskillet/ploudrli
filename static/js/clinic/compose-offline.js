@@ -32,35 +32,33 @@ export const COMPOSE_OFFLINE_VERSION = 1;
 export const MANAGED_PROFILE = 'managed_web_offline';
 
 export const PROFILE_LABELS = Object.freeze({
-    managed_web_online: 'Verwaltetes Web, nur online',
+    managed_web_online: 'Verwaltetes Gerät, nur online',
     byod_internal: 'Eigenes Gerät, nur online',
     kis_webview: 'KIS-Ansicht, nur online',
-    managed_web_offline: 'Verwaltetes Web, Offline freigegeben',
+    managed_web_offline: 'Verwaltetes Gerät, offline nutzbar',
 });
 
 export const TEXT = Object.freeze({
     title: 'Offline und Wiederherstellung',
-    eyebrow: 'Betrieb',
-    subline: 'Lokale Entwürfe, Sperrzustand und Verbindung sichtbar behandeln. Es gelten nur freigegebene Profile.',
-    draftsAndRecovery: 'Entwürfe und Wiederanlauf',
-    connectionAndCheck: 'Verbindung und Prüfung',
+    draftsAndRecovery: 'Lokale Entwürfe',
+    connectionAndCheck: 'Verbindung',
     nextStep: 'Aktion',
     unlockSection: 'Entsperren',
     profile: 'Profil',
     connection: 'Verbindung',
     online: 'Online',
     offlineBadge: 'Offline',
-    offline: 'Offline. Serverpflichtige Aktionen sind nicht möglich.',
-    lastContact: 'Letzter bestätigter Serverkontakt',
-    noContact: 'noch keiner in dieser Sitzung',
+    offline: 'Ohne Verbindung können Sie Entwürfe nicht wiederherstellen.',
+    lastContact: 'Zuletzt verbunden',
+    noContact: 'Noch nicht verbunden',
     checking: 'Freigabe wird geprüft …',
-    denied: 'Offline-Speicherung ist nicht freigegeben. Es wird nichts lokal gespeichert und es gibt keine lokale Wiederherstellung. Bereits auf dem Server bestätigte Daten bleiben über die Arbeitsliste erreichbar.',
-    noStorage: 'Kein lokaler Speicher bereitgestellt. Es wird nichts gespeichert.',
+    denied: 'Für dieses Gerät sind lokale Entwürfe gesperrt. Gespeicherte Diktate finden Sie in der Arbeitsliste.',
+    noStorage: 'Dieser Browser kann keine lokalen Entwürfe speichern.',
     drafts: 'Lokale Entwürfe',
     draftsUnavailable: 'Lokale Entwürfe sind in diesem Zustand nicht verfügbar.',
-    noDrafts: 'Keine lokalen Entwürfe gefunden. Das sagt nichts über Daten auf dem Server.',
+    noDrafts: 'Keine lokalen Entwürfe gefunden.',
     draft: 'Entwurf',
-    sequence: 'Sequenz',
+    sequence: 'Fassung',
     locked: 'Gesperrt. Zum Wiederherstellen entsperren.',
     unlocked: 'Entsperrt. Entwürfe können wiederhergestellt werden.',
     passphrase: 'Passphrase',
@@ -72,12 +70,12 @@ export const TEXT = Object.freeze({
     cancel: 'Abbrechen',
     refresh: 'Neu prüfen',
     logout: 'Abmelden und lokale Entwürfe löschen',
-    logoutHelp: 'Lokale Entwürfe werden endgültig gelöscht. Auf dem Server gespeicherte Daten bleiben erhalten.',
+    logoutHelp: 'Beim Abmelden werden lokale Entwürfe endgültig gelöscht. Gespeicherte Diktate bleiben erhalten.',
     loggedOut: 'Abgemeldet. Alle lokalen Entwürfe wurden gelöscht.',
     restored: 'Entwurf wiederhergestellt.',
     discarded: 'Entwurf lokal gelöscht. Der Serverstand bleibt unverändert.',
     unsaved: 'Nicht lokal gespeichert: nur im Arbeitsspeicher.',
-    unreachable: 'Server nicht erreichbar oder Sitzung abgelaufen. Lokale Entwürfe bleiben erhalten. Später neu prüfen oder neu anmelden.',
+    unreachable: 'Lokale Entwürfe bleiben erhalten. Prüfen Sie die Verbindung oder melden Sie sich erneut an.',
     used: 'Belegt',
     of: 'von',
     bytes: 'Bytes',
@@ -86,7 +84,6 @@ export const TEXT = Object.freeze({
     discardWarn: 'Nur die lokale Kopie wird gelöscht. Auf dem Server bestätigte Daten bleiben erhalten.',
     unlockFailed: 'Entsperren fehlgeschlagen.',
     restoreFailed: 'Wiederherstellung nicht möglich.',
-    keys: 'Tastatur: Eingabetaste im Passphrase-Feld entsperrt.',
 });
 
 const ERROR_TEXT = Object.freeze({
@@ -289,7 +286,7 @@ export function createOfflineViewController(options) {
     }
 
     /** Re-checks the grant, decrypts one draft and hands it to the caller. The value is not kept. */
-    async function restore(dictationId, sequence) {
+    async function restore(dictationId, sequence, receive = opts.onRestore) {
         if (state.phase !== 'unlocked' || !state.online) return null;
         try {
             const auth = await authorize();
@@ -298,7 +295,7 @@ export function createOfflineViewController(options) {
             state.lastContact = now();
             const value = await store.load({ dictationId, sequence });
             say(TEXT.restored, 'success');
-            if (typeof opts.onRestore === 'function') opts.onRestore({ dictationId, sequence, value });
+            if (typeof receive === 'function') receive({ dictationId, sequence, value });
             return true;
         } catch (e) {
             say(messageFor(e && e.code, TEXT.restoreFailed), 'error');
@@ -365,7 +362,7 @@ export function createOfflineViewController(options) {
 
 // Class bundles for the V8 look: the app's utility reset wins over the element rules of clinic-v8.css, so headings and the
 // primary button carry their sizes here.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
+const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
     + '[&_h2]:font-sans [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)]';
 const CONTROLS = '[&_button]:!min-h-12 [&_button]:px-[13px] [&_input]:!min-h-12 '
     + '[&_:is(a,button,input):focus-visible]:outline-[color:var(--v8-text)]';
@@ -423,16 +420,11 @@ export const OfflineView = {
         return { c, s, TEXT, HEADINGS, CONTROLS, PRIMARY, DANGER, noticeClass, profileLabel, contact, submit, confirmLogout };
     },
     template: `
-<section class="clinic-offline v8-page [overflow-wrap:anywhere] max-[375px]:[&_.panel]:px-2 max-[280px]:[&_.keyvalues>div]:!grid-cols-1"
+<section class="clinic-offline v8-page [overflow-wrap:anywhere]"
          :class="[HEADINGS, CONTROLS]" aria-labelledby="clinic-offline-title">
-  <nav class="breadcrumb flex-wrap" aria-label="Brotkrumennavigation">
-    <a href="#/aufnahmen">Speakr</a><span aria-hidden="true">›</span><span>{{ TEXT.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ TEXT.title }}</span>
-  </nav>
   <div class="pagehead">
-    <div>
-      <h1 id="clinic-offline-title">{{ TEXT.title }}</h1>
-      <p class="subline">{{ TEXT.subline }}</p>
-    </div>
+    <h1 id="clinic-offline-title">{{ TEXT.title }}</h1>
+    <a href="#/aufnahmen" class="button quiet">Zu den Aufnahmen</a>
   </div>
   <div class="grid max-[960px]:!grid-cols-1">
     <section class="panel" aria-labelledby="clinic-offline-drafts">
@@ -477,20 +469,14 @@ export const OfflineView = {
       <h2 id="clinic-offline-connection">{{ TEXT.connectionAndCheck }}</h2>
       <dl class="keyvalues">
         <div><dt>{{ TEXT.profile }}</dt><dd data-testid="profile">{{ profileLabel() }}</dd></div>
-        <div><dt>{{ TEXT.connection }}</dt><dd data-testid="connection"><span class="tag dot" :class="s.online ? 'neutral' : 'wait'">{{ s.online ? TEXT.online : TEXT.offlineBadge }}</span></dd></div>
+        <div><dt>{{ TEXT.connection }}</dt><dd data-testid="connection">{{ s.online ? TEXT.online : TEXT.offlineBadge }}</dd></div>
         <div><dt>{{ TEXT.lastContact }}</dt><dd>{{ contact() }}</dd></div>
       </dl>
       <p role="status" aria-live="polite" data-testid="notice" :class="noticeClass()">{{ s.phase === 'checking' ? TEXT.checking : s.notice }}</p>
       <div v-if="!s.loggedOut" class="mt-4">
         <div class="actions">
-          <button type="button" :class="PRIMARY" data-testid="refresh" :disabled="s.busy" @click="c.refresh()">{{ TEXT.refresh }}</button>
+          <button type="button" data-testid="refresh" :disabled="s.busy" @click="c.refresh()">{{ TEXT.refresh }}</button>
         </div>
-        <div class="actions mt-4">
-          <button type="button" :class="DANGER" data-testid="logout" :disabled="s.busy"
-                  class="!inline-block max-w-full whitespace-normal !text-sm max-[375px]:!px-2 max-[375px]:!text-[13px]"
-                  aria-describedby="clinic-offline-logout-help" @click="confirmLogout()">{{ TEXT.logout }}</button>
-        </div>
-        <p id="clinic-offline-logout-help" class="hint !mt-2">{{ TEXT.logoutHelp }}</p>
       </div>
       <template v-if="s.phase === 'locked' || s.phase === 'unlocked'">
         <div v-if="s.phase === 'locked'" class="mt-4" role="group" :aria-label="TEXT.unlockSection">
@@ -503,7 +489,15 @@ export const OfflineView = {
         </div>
         <div v-else class="actions mt-4"><button type="button" data-testid="lock" @click="c.lock()">{{ TEXT.lock }}</button></div>
       </template>
-      <p class="hint mt-4">{{ TEXT.keys }}</p>
+      <details v-if="!s.loggedOut" class="mt-4">
+        <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+        <p id="clinic-offline-logout-help" class="hint">{{ TEXT.logoutHelp }}</p>
+        <div class="actions">
+          <button type="button" :class="DANGER" data-testid="logout" :disabled="s.busy"
+                  class="!inline-block max-w-full whitespace-normal !text-sm"
+                  aria-describedby="clinic-offline-logout-help" @click="confirmLogout()">{{ TEXT.logout }}</button>
+        </div>
+      </details>
     </section>
   </div>
 </section>`,

@@ -18,7 +18,7 @@ each is treated today, as evidence for a decision about them:
 - ``in_participants``: one of the labels is listed in
   ``recording.participants``, the field the speaker filter of the recording
   list matches;
-- ``chunk_speaker``: one of the labels is the ``speaker_name`` of an Inquire
+- ``chunk_speaker``: one of the labels is the ``speaker_name`` of a historical transcript
   chunk of the recording, so the label is offered and matched as a speaker
   in Ask;
 - ``saved_speaker``: the owner has a saved speaker (speaker library) whose
@@ -155,7 +155,7 @@ def summary_lines(result, with_ids=False):
         lines += [
             f"    with no named speaker at all (as the service left them): {c['only_labels']}",
             f"    label listed in participants (matched by the speaker filter): {c['in_participants']}",
-            f"    label stored as the speaker of an Inquire chunk (offered in Ask): {c['chunk_speaker']}",
+            f"    label stored as the speaker of a historical transcript chunk: {c['chunk_speaker']}",
             f"    label is a saved speaker of the owner (speaker library): {c['saved_speaker']}",
             f"    label on a segment linked to a saved speaker: {c['linked_segments']}",
             f"    label is a key of the stored voice embeddings: {c['embedding_keys']}",

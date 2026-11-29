@@ -13,6 +13,7 @@ import {
     neighborRow,
     registerWorklistView,
     statusBadge,
+    nextActorText,
 } from '../../../static/js/clinic/compose-worklist.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -205,6 +206,39 @@ describe('list behaviour', () => {
         expect(c.view.filterId).toBe('f1');
         await c.applyFilter(null, '');
         expect(c.refresh.isRunning.value).toBe(true);
+        c.dispose();
+    });
+
+    it('resets paging independently when clearing search or resetting a saved filter', async () => {
+        const filter = { id: 'f1', name: 'Nur offene', spec: { all: [], any: [] } };
+        const client = fakeClient({
+            'GET /worklist/filters/f1': ok(filter),
+            ...base([]),
+            'GET /worklist/rows': ok({ items: [row('1')], total: 41 }),
+            'GET /worklist/filters': ok({ items: [filter] }),
+        });
+        const c = controllerFor(client);
+        await c.start();
+        const params = () => {
+            const { path } = client.calls.filter((call) => call.path.startsWith('/worklist/rows')).at(-1);
+            return new URLSearchParams(path.split('?')[1]);
+        };
+        await c.filters.load();
+        expect(await c.filters.select('f1')).toBe(true);
+        await c.goto(2);
+        expect(params().get('page')).toBe('2');
+        await c.filters.setQuery('SYN-2071');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1', search: 'SYN-2071' });
+        expect(c.pages()).toBe(3);
+        await c.goto(2);
+        await c.filters.setQuery('');
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', filter_id: 'f1' });
+        expect(params().has('search')).toBe(false);
+        await c.filters.setQuery('SYN-2071');
+        await c.goto(2);
+        await c.filters.select(null);
+        expect(Object.fromEntries(params())).toMatchObject({ page: '1', search: 'SYN-2071' });
+        expect(params().has('filter_id')).toBe(false);
         c.dispose();
     });
 
@@ -448,7 +482,7 @@ describe('review fixes', () => {
 
     it('drops the field class from the selects, the nowrap override and the shared dashed empty box', () => {
         expect(WorklistView.template).not.toContain('white-space: normal');
-        expect(WorklistView.template).toContain('class="empty v8-empty"');
+        expect(WorklistView.template).toContain('class="record-empty"');
         expect(HOSTED_CSS).toContain('.v8-empty{border:0');
         const ui = ['worklist-filters-ui.js', 'worklist-layout-ui.js'].map((f) => readFileSync(join(__dirname, '../../../static/js/clinic/' + f), 'utf8'));
         for (const text of ui) expect(text).not.toMatch(/class="select field"/);
@@ -489,6 +523,76 @@ describe('configured worklist columns', () => {
         expect(c.cell({ clinician: 'Ada Marie Beispiel' }, 'clinician')).toBe('Ada Marie Beispiel');
         expect(c.cell({ exam: 'unbekannt' }, 'exam')).toBe('unbekannt');
         expect(rows[0].exam).toBe('2026-11-27T08:30:00Z');
+        c.dispose();
+    });
+});
+
+describe('LY-04 next actor, scoped columns and sort label', () => {
+    it('names the next actor for the author, assigned typist and lead on scoped rows', () => {
+        const assigned = row('1', { status: 'zu_korrigieren', assignee_user_id: 9, assignee: { id: '9', display_name: 'A. Muster' } });
+        expect(nextActorText(assigned, 7)).toBe('Schreibdienst korrigiert – Sie müssen nichts tun');
+        expect(nextActorText(assigned, 9)).toBe('Ihnen zugeteilt – bitte korrigieren');
+        expect(nextActorText(assigned, 8)).toBe('Korrektur durch A. Muster');
+        expect(nextActorText(row('1', { status: 'zu_korrigieren', recipient: null, staff_pools: [{ id: 'p', name: 'Bern' }] }), 8)).toBe('Noch nicht zugeteilt');
+        expect(nextActorText(row('1', { recipient: null }), 8)).toBe('Noch nicht zugeteilt');
+        expect(nextActorText(row('1', { status: 'zu_schreiben', assignee_user_id: 9 }), 9)).toBe('Ihnen zugeteilt – bitte schreiben');
+        expect(nextActorText(row('1', { status: 'vorbereitung_online', assignee_user_id: 9 }), 9)).toBe('');
+        expect(nextActorText(row('1', { status: 'abzunehmen', dictated_by: { display_name: 'Dr. Autor' } }), 8)).toBe('Abnahme durch Dr. Autor');
+        expect(nextActorText(row('1', { status: 'abgenommen' }), 7)).toBe('Nichts mehr offen');
+    });
+
+    it('uses scoped names and shows empty states for unavailable assignee and site', async () => {
+        const c = controllerFor(fakeClient(base([])));
+        const responsible = c.scopedMetadataColumns.find((col) => col.label === 'Zuständig');
+        expect(c.scopedMetadataColumns.map((col) => col.label)).not.toContain('Standort');
+        expect(responsible.text(row('1', { recipient: null, lease_holder: { display_name: 'B. Muster' } }))).toBe('Nicht zugewiesen');
+        expect(responsible.text(row('1', { assignee_user_id: 9, recipient: null }))).toBe('Nicht angegeben');
+        expect(responsible.text(row('1', { assignee: { id: '9', display_name: 'A. Muster' } }))).toBe('A. Muster');
+        expect(responsible.text(row('1'))).toBe('Empfaenger');
+        c.dispose();
+
+        const withSite = controllerFor(fakeClient(base([row('1', { site_label: 'Bern' })])));
+        await withSite.start();
+        const site = withSite.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(site.text(row('1', { staff_pools: [{ name: 'Bern' }] }))).toBe('Nicht angegeben');
+        expect(site.text(row('1', { site_label: 'Bern', site: { name: 'Thun' } }))).toBe('Bern');
+        expect(site.text(row('1', { site: { name: 'Thun' } }))).toBe('Thun');
+        withSite.dispose();
+    });
+
+    it('labels the due date column and the effective sort', async () => {
+        expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
+        const c = controllerFor(fakeClient(base([row('1')])));
+        await c.start();
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Zuständig');
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
+        expect(WorklistView.template.match(/data-testid="worklist-sort"/g)).toHaveLength(1);
+        const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
+        expect(due).toHaveLength(1);
+        c.layout.toggleVisible('deadline_at');
+        expect([...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis')).toHaveLength(1);
+        c.setSort('deadline_at:asc');
+        expect(c.sortNote()).toBe('Sortiert nach Fälligkeit');
+        c.setSort('priority:asc');
+        expect(c.sortNote()).toBe('Sortiert nach: Priorität');
+        c.dispose();
+    });
+
+    it('shows the site column only when the server returns a site for a row', async () => {
+        const withoutSite = row('1', { staff_pools: [{ name: 'Bern' }] });
+        const withSite = row('2', { status: 'abgenommen', site_label: 'Bern' });
+        const c = controllerFor(fakeClient(base([withoutSite, withSite])));
+        await c.start();
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
+        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(site.text(c.worklist.rows.value[1])).toBe('Bern');
+        expect(site.text(withSite)).toBe('Bern');
+        expect(site.text(withoutSite)).toBe('Nicht angegeben');
+        c.setChip('open');
+        expect(c.chipRows.value.map((entry) => entry.dictation_id)).toEqual(['1']);
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Standort');
         c.dispose();
     });
 });

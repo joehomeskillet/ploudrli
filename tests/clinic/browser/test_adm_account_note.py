@@ -52,8 +52,6 @@ def _open_accounts(page, base):
 def _open_editor(view):
     expect(view.get_by_role("table")).to_contain_text("Alpha", timeout=support.SHOW_TIMEOUT_MS)
     edit = view.get_by_role("button", name="Bearbeiten: Alpha", exact=True)
-    if not edit.is_visible():
-        view.get_by_role("button", name="Kontodetails: Alpha", exact=True).click()
     expect(edit).to_be_visible()
     edit.click()
     note = view.get_by_label("Anmerkung", exact=True)
@@ -126,7 +124,7 @@ def test_cancel_save_reopen_and_separate_disable_confirmation(browser, tmp_path)
             with page.expect_response(
                 lambda response: response.request.method == "PUT" and "/admin/users/" in response.url
             ) as saved:
-                view.get_by_role("button", name="Speichern und schließen", exact=True).click()
+                view.get_by_role("button", name="Speichern und schliessen", exact=True).click()
             assert saved.value.ok
             assert saved.value.request.post_data_json["account_note"] == SAVED_NOTE
             assert "status" not in saved.value.request.post_data_json

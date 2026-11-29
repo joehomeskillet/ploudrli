@@ -13,6 +13,6 @@ Für Transkription, Zusammenfassung, Indexierung und Konvertierung gelten getren
 
 ## Workergrenzen
 
-Beim Start liest der Prozess `JOB_QUEUE_WORKERS` (Transkription, Standard 2), `SUMMARY_QUEUE_WORKERS` (2), `INDEX_QUEUE_WORKERS` (1) und `CONVERT_QUEUE_WORKERS` (2). Die Warteschlange verteilt Bearbeitungszüge über die Nutzer. Das Zusammensetzen einer Aufnahme belegt bereits vor der Erkennung die Transkriptionskategorie. Reichen Sie für einen Lasttest zwei zulässige synthetische Aufnahmen aus getrennten Konten ein, beobachten Sie Reihenfolge und Dauer und wiederholen Sie den Test bei gleicher Last nach Änderung eines einzelnen Grenzwerts.
+Beim Start liest der Prozess `JOB_QUEUE_WORKERS` (Transkription, Standard 2), `SUMMARY_QUEUE_WORKERS` (2) und `CONVERT_QUEUE_WORKERS` (2). Die Warteschlange verteilt Bearbeitungszüge über die Nutzer. Das Zusammensetzen einer Aufnahme belegt bereits vor der Erkennung die Transkriptionskategorie. Reichen Sie für einen Lasttest zwei zulässige synthetische Aufnahmen aus getrennten Konten ein, beobachten Sie Reihenfolge und Dauer und wiederholen Sie den Test bei gleicher Last nach Änderung eines einzelnen Grenzwerts.
 
 Originalreferenz zu Upstream-Speakr: [archivierte Upstream-Seite](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/advanced/job-queue-system.md).

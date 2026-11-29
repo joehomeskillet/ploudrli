@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 from test_wp_mount_admin import ADMIN_EMAIL, _login, browser, live_server  # noqa: F401
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 @pytest.mark.parametrize("dark", [False, True])
 def test_admin_heading_and_keyboard_permission_notice(live_server, browser, width, height, dark):
     base, _ = live_server
@@ -27,12 +27,10 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
         ) <= 1
         expect(page.locator(".cadm > .banner")).to_have_count(0)
         nav = page.get_by_test_id("clinic-v8-nav")
-        if width == 390:
-            page.get_by_test_id("clinic-admin-nav-toggle").press("Enter")
         notice = nav.get_by_test_id("clinic-admin-withheld")
         expect(notice).to_be_visible()
-        assert "Aktivität und Audit" in notice.inner_text()
-        button = nav.get_by_role("button", name="Benutzer und Rollen", exact=True)
+        assert "Diktatverlauf und Statistik" in notice.inner_text()
+        button = nav.get_by_role("button", name="Benutzer", exact=True)
         button.focus()
         button.press("Tab")
         pools = nav.get_by_test_id("clinic-v8-panel-admin-pools")
@@ -45,7 +43,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_be_visible()
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Aktivität und Audit")
+    expect(denied).to_contain_text("Diktatverlauf und Statistik")
     expect(denied).to_contain_text("nicht freigegeben")
     assert denied.bounding_box()["y"] < height
     assert not errors, errors

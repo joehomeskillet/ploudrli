@@ -1,4 +1,4 @@
-"""Short LLM call limits and the title/summary hand-off (CLINIC_MODE only).
+"""Short LLM call limits and the title/summary hand-off.
 
 On staging a local LLM stopped answering; the upstream client waits 600 s per
 attempt and retries, so both transcription workers sat in title/summary calls
@@ -30,6 +30,12 @@ def call_options() -> dict:
 
 
 def limited(client):
-    """The client with the clinic limits, or the client itself outside CLINIC_MODE."""
-    from src.clinic.config import clinic_mode_enabled
-    return client.with_options(**call_options()) if clinic_mode_enabled() else client
+    """Apply the clinic limits to this call."""
+    return client.with_options(**call_options())
+
+
+def local_text_client_ready(client):
+    from src.clinic.config import is_local_model_url, text_model_is_local
+
+    return (client is not None and text_model_is_local()
+            and is_local_model_url(str(client.base_url)))

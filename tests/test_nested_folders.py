@@ -250,7 +250,7 @@ def test_personal_and_group_parents_do_not_mix(owner):
     response = client.post("/api/folders", json={"name": "p-under-g", "parent_id": group_root["id"]})
     assert response.get_json()["code"] == "folder_parent_invalid"
     response = client.post(f"/api/groups/{group.id}/folders", json={"name": "gp", "parent_id": personal["id"]})
-    assert response.status_code in (400, 403)
+    assert response.status_code == 404
     response = client.put(f"/api/folders/{personal['id']}", json={"parent_id": group_root["id"]})
     assert response.get_json()["code"] == "folder_parent_invalid"
     _drop(group)
@@ -325,31 +325,6 @@ def test_removing_a_user_promotes_children_created_by_others():
         _drop(bob, group)
 
 
-def test_deleting_a_group_keeps_each_creators_tree():
-    with app.app_context():
-        SystemSetting.set_setting("enable_folders", "true", setting_type="boolean")
-        alice, bob = _user("nf_galice"), _user("nf_gbob")
-        site_admin = User(username=f"nf_admin_{uuid.uuid4().hex[:8]}",
-                          email=f"nf_admin_{uuid.uuid4().hex[:8]}@local.test", password="x", is_admin=True)
-        db.session.add(site_admin)
-        db.session.commit()
-        group = _group_with_admins(alice, bob)
-        a_client = _client(alice)
-        root = a_client.post("/api/folders", json={"name": "g-root", "group_id": group.id}).get_json()
-        a_child = a_client.post("/api/folders", json={"name": "a-child", "group_id": group.id,
-                                                       "parent_id": root["id"]}).get_json()
-        b_child = _client(bob).post("/api/folders", json={"name": "b-child", "group_id": group.id,
-                                                           "parent_id": root["id"]}).get_json()
-
-        assert _client(site_admin).delete(f"/api/admin/groups/{group.id}").status_code == 200
-        db.session.expire_all()
-        kept_root, kept_a, kept_b = (db.session.get(Folder, f["id"]) for f in (root, a_child, b_child))
-        assert kept_root.group_id is None and kept_a.group_id is None and kept_b.group_id is None
-        assert kept_a.parent_id == root["id"]
-        assert kept_b.parent_id is None
-        _drop(alice, bob, site_admin)
-
-
 def test_folder_payloads_keep_their_fields(owner):
     """Every field of a folder dict survives; the folder endpoints add
     parent_id and total_recording_count, and a recording's embedded folder
@@ -374,9 +349,6 @@ def test_folder_payloads_keep_their_fields(owner):
     assert master_fields | {'parent_id', 'total_recording_count', 'can_edit', 'user_role'} == set(listed[root["id"]])
     assert listed[root["id"]]["recording_count"] == 0
     assert listed[root["id"]]["total_recording_count"] == 1
-
-    single = client.get(f"/api/v1/folders/{root['id']}").get_json()
-    assert single["recording_count"] == 0 and single["total_recording_count"] == 1
 
     updated = client.put(f"/api/folders/{root['id']}", json={"color": "#654321"}).get_json()
     assert updated["total_recording_count"] == 1

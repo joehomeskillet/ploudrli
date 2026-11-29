@@ -39,19 +39,17 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const LABELS = Object.freeze({
     title: 'Aktivität und Audit',
-    subline: 'Verlauf eines Diktats und Statistik des eigenen Berechtigungsbereichs. Es werden nur Kennungen, Aktionen und Revisionsbezüge gezeigt, kein Diktattext.',
-    sublineScoped: 'Wer hat was an diesem Diktat geändert? Ereignisse mit Akteur, Aktion und betroffener Version.',
     historyTitle: 'Verlauf eines Diktats',
-    historyOnlyTitle: 'Diktat / Verlauf',
+    historyOnlyTitle: 'Diktatverlauf',
     dictationId: 'Diktat suchen',
     showHistory: 'Verlauf anzeigen',
-    historyInvalid: 'Bitte eine gültige Diktat-ID eingeben.',
+    historyInvalid: 'Wählen Sie ein Diktat aus der Liste oder geben Sie seine Nummer ein.',
     statsTitle: 'Statistik',
     unavailable: 'nicht verfügbar',
-    timeBasis: 'Zeitbasis',
-    from: 'Von (einschliesslich)',
-    to: 'Bis (ausschliesslich)',
-    grain: 'Zeitraster',
+    timeBasis: 'Massgebendes Ereignis',
+    from: 'Ab',
+    to: 'Bis vor',
+    grain: 'Einteilung',
     groupBy: 'Gruppieren nach',
     load: 'Statistik laden',
     retry: 'Erneut versuchen',
@@ -75,27 +73,26 @@ export const LABELS = Object.freeze({
     known: 'Mit bekannter Dauer',
     state: 'Vollständigkeit',
     unassigned: 'nicht zugewiesen',
-    historyEmpty: 'Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.',
     exportCsv: 'CSV exportieren',
     exportLoading: 'CSV wird vorbereitet …',
-    exportStarted: 'Download gestartet: statistics.csv',
+    exportStarted: 'Datei wird heruntergeladen.',
     exportInvalid: 'Bitte prüfen Sie die Statistikfilter.',
-    exportUnsupported: 'CSV ist nur für «Diktate: Anzahl und Dauer» ohne Benutzer-ID-Filter verfügbar. Wählen Sie diesen Bericht und lassen Sie beide Benutzer-ID-Felder leer.',
+    exportUnsupported: 'Wählen Sie «Diktate: Anzahl und Dauer» und lassen Sie die Personenfilter leer.',
     exportFailed: 'Die CSV-Datei konnte nicht heruntergeladen werden. Bitte erneut versuchen.',
-    exportInvalidFile: 'Der Server hat keine gültige CSV-Datei geliefert.',
+    exportInvalidFile: 'Die Datei konnte nicht erstellt werden.',
 });
 
 export const TIME_BASES = Object.freeze([
     Object.freeze({ value: 'created', label: 'Eingang des Diktats' }),
     Object.freeze({ value: 'completed', label: 'Fertigstellung (Freigabe)' }),
 ]);
-const PROCESSING_BASIS = { value: 'processing', label: 'Ende der Transkription' };
+const PROCESSING_BASIS = { value: 'processing', label: 'Ende der Spracherkennung' };
 const REPORT_OPTIONS = Object.freeze([
     { value: '', label: 'Diktate: Anzahl und Dauer' },
     { value: 'deadlines', label: 'Fristen' },
     { value: 'deletions', label: 'Löschungen' },
     { value: 'turnaround', label: 'Bearbeitungszeiten' },
-    { value: 'app_usage', label: 'App-Nutzung' },
+    { value: 'app_usage', label: 'Abrufe des Prüfstatus' },
 ]);
 const TURNAROUND_STAGES = Object.freeze({ processing: 'Bearbeitung', acceptance: 'Abnahme', completion: 'Abschluss' });
 const REPORT_FILTERS = Object.freeze({ authorId: 'author_user_id', typistId: 'typist_user_id' });
@@ -522,59 +519,29 @@ export const ACTIVITY_TEMPLATE = `
     <div class="pagehead">
       <div>
         <h1>{{ historyOnly ? '${LABELS.historyOnlyTitle}' : '${LABELS.title}' }}</h1>
-        <p class="subline">{{ historyOnly ? '${LABELS.sublineScoped}' : '${LABELS.subline}' }}</p>
       </div>
     </div>
     <div class="stack">
-    <section role="region" aria-label="${LABELS.historyTitle}" data-testid="history-section" class="panel [&_li]:!bg-[var(--surface)] [&_li]:!text-[var(--v8-text)] [&_li]:!border-[var(--line)] [&_.clinic-history>h2]:sr-only [&_ol]:m-0 [&_ol]:p-0 [&_ol]:list-none [&_ol]:grid [&_ol]:gap-3 [&_li]:rounded-lg [&_li]:p-4 [&_li]:border [&_li]:text-xs [&_li]:leading-relaxed [&_dl]:grid [&_dl]:grid-cols-[max-content_1fr] [&_dl]:gap-x-4 [&_dl]:gap-y-1 [&_dl]:mt-2 [&_dl]:mb-0 [&_dt]:text-[var(--muted)] [&_dd]:m-0 [&_dd]:break-all [&_nav]:flex [&_nav]:items-center [&_nav]:gap-3 [&_nav]:mt-4 [&_nav]:text-xs">
+    <section role="region" aria-label="${LABELS.historyTitle}" data-testid="history-section" class="panel">
       <h2 v-if="!historyOnly">${LABELS.historyTitle}</h2>
       <form v-if="!historyOnly" class="filterbar" @submit.prevent="openHistory()">
         <div class="field search">
           <label for="act-dictation">${LABELS.dictationId}</label>
-          <input id="act-dictation" type="text" list="act-choices" autocomplete="off" spellcheck="false" v-model="state.dictationInput" />
+          <input id="act-dictation" type="text" list="act-choices" autocomplete="off" spellcheck="false" placeholder="Name, Fallnummer oder Datum" v-model="state.dictationInput" />
           <datalist id="act-choices"><option v-for="row in choices.state.rows" :key="row.id" :value="row.label"></option></datalist>
         </div>
-        <button type="submit" class="primary" aria-label="${LABELS.showHistory}">${LABELS.showHistory}</button>
+        <button type="submit" aria-label="${LABELS.showHistory}">${LABELS.showHistory}</button>
       </form>
       <div v-if="!historyOnly">
-        <p role="status">{{ choices.state.loading ? 'Diktate werden geladen …' : choices.state.message }} Suche in geladenen Diktaten.</p>
+        <p role="status">{{ choices.state.loading ? 'Diktate werden geladen …' : choices.state.message }}</p>
         <button type="button" aria-label="Auswahl neu laden" :disabled="choices.state.loading" @click="choices.load()">Auswahl neu laden</button>
         <button v-if="choices.state.cursor" type="button" aria-label="Weitere Diktate laden" :disabled="choices.state.loading" @click="choices.load(true)">Weitere Diktate laden</button>
       </div>
       <p v-if="state.historyMessage" class="note warning" role="alert">{{ state.historyMessage }}</p>
       <component v-if="state.dictationId" :is="historyComponent" :client="client" :dictation-id="state.dictationId"
         :key="state.epoch + ':' + state.dictationId"></component>
-      <p v-else-if="!historyOnly && !state.historyMessage" class="empty">${LABELS.historyEmpty}</p>
     </section>
-    <section v-if="!historyOnly && (state.policy || state.policyMessage)" class="panel [&_:focus-visible]:!outline-[color:var(--v8-text)]" aria-labelledby="act-policy-title">
-      <h2 id="act-policy-title">Statistik erfassen</h2>
-      <template v-if="state.policy">
-        <p class="hint">Änderungen gelten für neue Einträge. Diktate und das Sicherheitsprotokoll bleiben unverändert.</p>
-        <form v-for="{ kind, label } in collectionKinds" :key="kind" class="field" @submit.prevent="savePolicy(kind)">
-          <fieldset :disabled="state.policy[kind].busy" style="min-width: 0; margin: 0; border: 0; padding: 0">
-            <legend>{{ label }}</legend>
-            <div class="actions" style="align-items: end">
-              <label class="inline-label" style="min-height: 48px; min-width: 48px">
-                <input type="checkbox" v-model="state.policy[kind].enabled" :aria-label="label + ' erfassen'" /> Erheben
-              </label>
-              <div class="field" style="margin: 0">
-                <label :for="'act-days-' + kind">Tage aufbewahren</label>
-                <input :id="'act-days-' + kind" type="number" min="1" max="3650" step="1" required
-                  style="min-height: 48px; max-width: 100%; width: 10ch; border-color: var(--v8-muted)" v-model.number="state.policy[kind].retention_days" />
-              </div>
-              <button type="submit" class="primary" style="min-height: 48px"
-                :aria-label="label + ' speichern'">Speichern</button>
-            </div>
-          </fieldset>
-          <p role="status" style="margin: 0" :class="{ 'note warning': state.policy[kind].error }">{{ state.policy[kind].message }}</p>
-        </form>
-      </template>
-      <template v-else>
-        <p role="status">{{ state.policyMessage }}</p>
-        <button type="button" style="min-height: 48px" aria-label="Einstellungen erneut laden" @click="loadPolicy()">Erneut versuchen</button>
-      </template>
-    </section>
-    <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" class="panel" :aria-busy="state.status === 'loading'">
+    <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" :aria-busy="state.status === 'loading'">
       <h2>${LABELS.statsTitle}</h2>
       <form @submit.prevent="load()" @change="filtersChanged()">
         <div class="filterbar">
@@ -599,6 +566,10 @@ export const ACTIVITY_TEMPLATE = `
             <label for="act-to">${LABELS.to}</label>
             <input id="act-to" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.to" />
           </div>
+        </div>
+        <details class="mb-4">
+          <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+          <div class="filterbar">
           <div v-if="state.form.groupBy.includes('period')" class="field">
             <label for="act-grain">${LABELS.grain}</label>
             <select id="act-grain" style="min-height: 48px !important" v-model="state.form.grain">
@@ -607,15 +578,15 @@ export const ACTIVITY_TEMPLATE = `
             </select>
           </div>
           <div class="field">
-            <label for="act-author">Diktiert von (Benutzer-ID)</label>
+            <label for="act-author">Diktierende Person (Nummer)</label>
             <input id="act-author" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.authorId" />
           </div>
           <div class="field">
-            <label for="act-typist">Schreibkraft (Benutzer-ID)</label>
+            <label for="act-typist">Schreibkraft (Nummer)</label>
             <input id="act-typist" type="text" inputmode="numeric" style="min-height: 48px !important" aria-describedby="act-people-hint" @input="filtersChanged()" v-model="state.form.typistId" />
           </div>
         </div>
-        <p id="act-people-hint" class="hint">Leer lassen für alle freigegebenen Personen. Über «Gruppieren nach» finden Sie ihre Benutzer-IDs.</p>
+        <p id="act-people-hint" class="hint">Die Nummern finden Sie im Bericht, wenn Sie nach Personen gruppieren.</p>
         <fieldset class="field" style="border: 0; padding: 0; min-width: 0">
           <legend>${LABELS.groupBy}</legend>
           <div class="chiprow">
@@ -624,6 +595,7 @@ export const ACTIVITY_TEMPLATE = `
             </label>
           </div>
         </fieldset>
+        </details>
         <div class="actions">
           <button type="submit" class="primary !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" style="min-height: 48px" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
           <button type="button" class="button" style="min-height: 48px" :disabled="state.exportBusy" aria-label="${LABELS.exportCsv}" @click="exportCsv()">${LABELS.exportCsv}</button>
@@ -650,9 +622,8 @@ export const ACTIVITY_TEMPLATE = `
         </dl>
         <p v-if="state.view.deletionStatus" class="hint">Löschungen: {{ state.view.deletionStatus }}. Anzahl: ${LABELS.notCollected}.</p>
         <div v-else-if="state.view.usage">
-          <p class="hint">Gezählt wird, wie oft der Prüfstatus für die ausgewählten Diktate abgerufen wurde.</p>
           <div class="table-wrap" style="overflow: auto">
-            <table aria-label="App-Nutzung">
+            <table aria-label="Abrufe des Prüfstatus">
               <thead><tr><th scope="col">Abrufe</th><th scope="col">Erfassung</th></tr></thead>
               <tbody><tr><td>{{ state.view.usage.count ?? '${LABELS.notCollected}' }}</td><td>{{ state.view.usage.label }}</td></tr></tbody>
             </table>
@@ -661,7 +632,6 @@ export const ACTIVITY_TEMPLATE = `
           <p v-if="state.view.usage.limited" class="hint">Die Aufbewahrungsfrist ist für einen Teil der Daten abgelaufen.</p>
         </div>
         <template v-else-if="state.status === 'ready'">
-        <p class="hint">Auf kleinen Bildschirmen seitlich scrollen, um weitere Spalten zu sehen.</p>
         <div class="table-wrap focus-visible:outline-2" role="region" aria-label="Ergebnistabelle" tabindex="0" style="overflow: auto">
           <table aria-label="${LABELS.statsTitle}">
             <thead><tr>
@@ -678,7 +648,7 @@ export const ACTIVITY_TEMPLATE = `
               <td>{{ r.count }}</td>
               <template v-if="!state.view.metricLabels.length">
                 <td>{{ r.total }}</td><td>{{ r.average }}</td><td>{{ r.known }}</td>
-                <td><span class="tag dot" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
+                <td><span class="tag" :class="r.surface === 'warning' ? 'wait' : ''">{{ r.stateLabel }}</span></td>
               </template>
               <td v-for="(metric, index) in r.metrics" :key="index">{{ metric }}</td>
             </tr></tbody>
@@ -688,7 +658,6 @@ export const ACTIVITY_TEMPLATE = `
       </template>
       <div v-if="state.policy" style="margin-top: 18px" aria-labelledby="act-coverage-title" role="region">
         <h3 id="act-coverage-title">Erfassung im Zeitraum</h3>
-        <p class="hint">Standortweite Erfassung, unabhängig von der Diktatauswahl oben.</p>
         <p class="hint" role="status">{{ state.periodMessage }}</p>
         <dl v-if="state.periods.length" class="metadata" style="grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr))">
           <div v-for="period in state.periods" :key="period.kind">
@@ -701,6 +670,33 @@ export const ACTIVITY_TEMPLATE = `
         </dl>
       </div>
     </section>
+    <details v-if="!historyOnly && (state.policy || state.policyMessage)" class="border-t border-ui-border pt-2">
+      <summary class="cursor-pointer py-3 font-semibold">Statistikerfassung einstellen</summary>
+      <template v-if="state.policy">
+        <p class="hint">Änderungen gelten für neue Einträge.</p>
+        <form v-for="{ kind, label } in collectionKinds" :key="kind" class="field" @submit.prevent="savePolicy(kind)">
+          <fieldset :disabled="state.policy[kind].busy" style="min-width: 0; margin: 0; border: 0; padding: 0">
+            <legend>{{ label }}</legend>
+            <div class="actions" style="align-items: end">
+              <label class="inline-label" style="min-height: 48px; min-width: 48px">
+                <input type="checkbox" v-model="state.policy[kind].enabled" :aria-label="label + ' erfassen'" /> Erfassen
+              </label>
+              <div class="field" style="margin: 0">
+                <label :for="'act-days-' + kind">Tage aufbewahren</label>
+                <input :id="'act-days-' + kind" type="number" min="1" max="3650" step="1" required
+                  style="min-height: 48px; max-width: 100%; width: 10ch; border-color: var(--v8-muted)" v-model.number="state.policy[kind].retention_days" />
+              </div>
+              <button type="submit" style="min-height: 48px" :aria-label="label + ' speichern'">Speichern</button>
+            </div>
+          </fieldset>
+          <p role="status" style="margin: 0" :class="{ 'note warning': state.policy[kind].error }">{{ state.policy[kind].message }}</p>
+        </form>
+      </template>
+      <template v-else>
+        <p role="status">{{ state.policyMessage }}</p>
+        <button type="button" style="min-height: 48px" aria-label="Einstellungen erneut laden" @click="loadPolicy()">Erneut versuchen</button>
+      </template>
+    </details>
     </div>
   </template>
 </div>`;

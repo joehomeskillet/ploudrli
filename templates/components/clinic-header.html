@@ -1,0 +1,36 @@
+{% from 'components/brand-lockup.html' import brand_lockup %}
+<header class="topbar v8-chrome clinic-header" data-testid="clinic-header"
+        {% if clinic_header_standalone %}id="global-header"{% endif %}
+        {% if clinic_header_shell %}@click.capture="guardClinicHeaderLink"{% endif %}>
+    {% if clinic_header_error %}
+    <span class="brand-link min-h-12 min-w-12 justify-center">{{ brand_lockup() }}</span>
+    {% else %}
+    <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface"
+       href="{{ url_for('recordings.index') }}{% if not clinic_header_guest %}#/aufnahmen{% endif %}"
+       aria-label="{{ 'Ploudrli' if clinic_header_guest else 'Ploudrli: Aufnahmen' }}">
+        {{ brand_lockup() }}
+    </a>
+    {% endif %}
+    {% if not clinic_header_guest %}
+    <nav {% if clinic_header_shell %}v-if="clinicWorklistEnabled"{% endif %}
+         class="topnav" aria-label="Klinik" data-testid="clinic-primary-nav">
+        {% if clinic_header_shell %}
+        <button type="button" data-testid="nav-recordings"
+                :aria-current="clinicActiveTab === 'clinic-recordings' ? 'page' : null"
+                @click="goClinicView('clinic-recordings')">Aufnahmen</button>
+        <button type="button" data-testid="nav-clinic-worklist"
+                :aria-current="clinicActiveTab === 'clinic-worklist' ? 'page' : null"
+                @click="goClinicView('clinic-worklist')">Arbeitsliste</button>
+        {% else %}
+        <a href="{{ url_for('recordings.index') }}#/aufnahmen" data-testid="nav-recordings">Aufnahmen</a>
+        <a href="{{ url_for('recordings.index') }}#/arbeitsliste" data-testid="nav-clinic-worklist">Arbeitsliste</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+    <span class="topspacer"></span>
+    {% if not clinic_header_guest %}
+    <div class="contents{% if clinic_header_standalone %} global-header-controls{% endif %}">
+        {% include 'components/header-controls.html' %}
+    </div>
+    {% endif %}
+</header>

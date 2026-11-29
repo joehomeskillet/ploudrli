@@ -496,7 +496,7 @@ def test_a_finalize_abandoned_by_a_dead_worker_can_be_taken_over():
         fresh_claim = client.post(f"/upload/session/{session_id}/finalize-upload",
                                   data={}, content_type="multipart/form-data")
         assert fresh_claim.status_code == 409
-        assert "already being finalized" in fresh_claim.get_json()["error"]
+        assert "wird bereits abgeschlossen" in fresh_claim.get_json()["error"]
 
         session.last_seen_at = datetime.utcnow() - timedelta(seconds=heartbeat * 4)
         db.session.commit()

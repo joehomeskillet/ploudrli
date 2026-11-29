@@ -43,6 +43,97 @@ function fakeClient(overrides) {
 }
 const calls = (client, path) => client.request.mock.calls.filter((c) => c[0] === path);
 
+async function mountSourceRouting(canConfigureBackup, overrides = {}) {
+    let source = {
+        id: 'source-1', source_kind: 'device', source_ref: 'dev-a', policy_version: 3,
+        target_author_user_id: 5, target_pool_id: null,
+        backup_enabled: false, backup_folder: null, backup_filename_template: '', backup_retention_days: null,
+        ...overrides,
+    };
+    const path = `/imports/sources/${source.id}`;
+    const client = fakeClient({
+        '/imports/sources': () => ok({ items: [source], authors: [{ id: 5 }], pools: [{ id: 'p1', author_id: 5 }] }),
+        [path]: ({ body }) => {
+            const { expected_version, ...changes } = body;
+            source = { ...source, ...changes, policy_version: expected_version + 1 };
+            return ok(source);
+        },
+    });
+    let mounted;
+    const vue = { ref: (value) => ({ value }), onMounted: (fn) => { mounted = fn; } };
+    vi.stubGlobal('window', { Vue: vue });
+    let routing;
+    try {
+        routing = ImportView.components.ImportSourceRouting.setup({ client, canConfigureBackup });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+    await mounted();
+    return { routing, client, path };
+}
+
+const CONFIGURED_BACKUP = {
+    backup_enabled: true,
+    backup_folder: '/approved/backup',
+    backup_filename_template: '%A_%T',
+    backup_retention_days: 14,
+};
+
+function expectSourceSave(client, path, body) {
+    expect(calls(client, path)).toEqual([[path, {
+        method: 'PUT', body, idempotencyKey: expect.any(String),
+    }]]);
+    expect(calls(client, '/imports/sources')).toHaveLength(2);
+}
+
+describe('import source backup settings', () => {
+    it.each([null, CONFIGURED_BACKUP.backup_folder])('enables backup with folder %s and reloads the saved settings', async (folder) => {
+        const { backup_folder, ...settings } = CONFIGURED_BACKUP;
+        const { routing, client, path } = await mountSourceRouting(true, { backup_folder: folder });
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_enabled = true;
+        if (!folder) routing.form.value.backup_folder = backup_folder;
+        routing.form.value.backup_filename_template = settings.backup_filename_template;
+        routing.form.value.backup_retention_days = '14';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, ...settings, ...(!folder && { backup_folder }) });
+
+        routing.edit(routing.sources.value[0]);
+        expect(routing.form.value.backup_enabled).toBe(true);
+        expect(routing.form.value.backup_folder).toBe(backup_folder);
+        expect(routing.form.value.backup_filename_template).toBe('%A_%T');
+        expect(String(routing.form.value.backup_retention_days)).toBe('14');
+    });
+
+    it('clears retention with null and leaves the existing folder and template unchanged', async () => {
+        const { routing, client, path } = await mountSourceRouting(true, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_retention_days = '';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, backup_retention_days: null });
+    });
+
+    it('disables backup without discarding its existing settings', async () => {
+        const { routing, client, path } = await mountSourceRouting(true, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_enabled = false;
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, backup_enabled: false });
+        expect(routing.sources.value[0]).toMatchObject({ ...CONFIGURED_BACKUP, backup_enabled: false });
+    });
+
+    it('saves non-admin routing changes without writing backup settings', async () => {
+        const { routing, client, path } = await mountSourceRouting(false, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.target_pool_id = 'p1';
+        routing.form.value.backup_enabled = false;
+        routing.form.value.backup_filename_template = 'ignored';
+        routing.form.value.backup_retention_days = '';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, target_author_user_id: 5, target_pool_id: 'p1' });
+    });
+});
+
 describe('import view composition', () => {
     it('exports the registration contract', () => {
         const app = { component: vi.fn() };
@@ -65,12 +156,12 @@ describe('import view composition', () => {
     });
 
     it.each([
-        ['Philips EOL', { completion_source: 'philips_eol' }, 'EOL', true],
-        ['file stability', { completion_source: 'file_stability' }, 'EOL nicht belegt', false],
-        ['explicit unknown', { completion_source: 'unknown' }, 'EOL unbekannt', false],
-        ['absent field', {}, 'EOL unbekannt', false],
-        ['null field', { completion_source: null }, 'EOL unbekannt', false],
-        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'EOL unbekannt', false],
+        ['Philips EOL', { completion_source: 'philips_eol' }, 'Bestätigt', true],
+        ['file stability', { completion_source: 'file_stability' }, 'Nicht bestätigt', false],
+        ['explicit unknown', { completion_source: 'unknown' }, 'Unbekannt', false],
+        ['absent field', {}, 'Unbekannt', false],
+        ['null field', { completion_source: null }, 'Unbekannt', false],
+        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'Unbekannt', false],
     ])('shows the expected inventory badge for %s', async (_name, fields, label, positive) => {
         const client = fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [{ ...INVENTORY[0], ...fields }] }) });
         const c = createImportController({ client, currentUser: { id: 5 } });
@@ -90,7 +181,7 @@ describe('import view composition', () => {
         const c = createImportController({ client: fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [] }) }), currentUser: { id: 5 } });
         await c.load();
         expect(c.state.inventory).toEqual([]);
-        expect(c.text.inventoryEmpty).toContain('keine Geräteerkennung');
+        expect(c.text.inventoryEmpty).toBe('Es wurden keine Gerätedateien gemeldet.');
     });
 
     it('sends only checked snapshots with shared choices and reports each result', async () => {
@@ -142,7 +233,7 @@ describe('import view composition', () => {
         expect(c.firmwareStatusView('newer').label).toBe('Aktuell');
         expect(c.firmwareStatusView().label).toBe('Unbekannt');
         expect(c.firmwareStatusView('constructor').label).toBe('Unbekannt');
-        expect(c.text.firmwareBlocked).toBe('Firmware-Flash gesperrt (WG-IMP-010)');
+        expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
         expect(client.command).not.toHaveBeenCalled();
     });
 
@@ -366,6 +457,60 @@ describe('import view composition', () => {
         await c.load();
         expect(await c.retry('i1')).toBeNull();
         expect(calls(client, ENDPOINTS.retry('i1'))).toHaveLength(0);
+    });
+
+    it('requires an eligible receipt and explicit confirmation; cancelling makes no request', async () => {
+        const eligible = { ...INVENTORY[0], agent_id: 'agent-1', snapshot_id: 'snap-1',
+            cleanup: { receipt_id: 'receipt-1', policy_version: 3 } };
+        const client = fakeClient({
+            [ENDPOINTS.inventory]: () => ok({ items: [INVENTORY[0], eligible] }),
+            [ENDPOINTS.cleanup]: () => ok({ status: 'ACCEPTED' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        client.request.mockClear();
+        expect(c.askCleanup(c.state.inventory[0])).toBe(false);
+        expect(await c.confirmCleanup()).toBe(false);
+        expect(c.askCleanup(eligible)).toBe(true);
+        expect(c.cancelCleanup()).toBe(true);
+        expect(await c.confirmCleanup()).toBe(false);
+        expect(client.request).not.toHaveBeenCalled();
+        expect(c.askCleanup(eligible)).toBe(true);
+        await Promise.all([c.confirmCleanup(), c.confirmCleanup()]);
+        expect(calls(client, ENDPOINTS.cleanup)).toEqual([[ENDPOINTS.cleanup, {
+            method: 'POST', idempotencyKey: expect.stringMatching(/^cleanup-.{8,}$/),
+            body: { agent_id: 'agent-1', source_snapshot_id: 'snap-1', receipt_id: 'receipt-1',
+                expected_revision: 3, confirmation: true },
+        }]]);
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupAccepted);
+        expect(c.canClean(c.state.inventory[1])).toBe(false);
+    });
+
+    it('rejects stale confirmation after refresh and reuses a key only for the same binding', async () => {
+        let eligible = { ...INVENTORY[0], agent_id: 'agent-1', snapshot_id: 'snap-1',
+            cleanup: { receipt_id: 'receipt-1', policy_version: 3 } };
+        const client = fakeClient({
+            [ENDPOINTS.inventory]: () => ok({ items: [eligible] }),
+            [ENDPOINTS.cleanup]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            expect(c.askCleanup(eligible)).toBe(true);
+            await c.confirmCleanup();
+            expect(c.state.cleanupNotice).toBe(c.text.cleanupFailed);
+        }
+        expect(c.askCleanup(eligible)).toBe(true);
+        eligible = { ...eligible, cleanup: { ...eligible.cleanup, policy_version: 4 } };
+        await c.loadInventory();
+        await c.confirmCleanup();
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupChanged);
+        expect(calls(client, ENDPOINTS.cleanup)).toHaveLength(2);
+        expect(c.askCleanup(eligible)).toBe(true);
+        await c.confirmCleanup();
+        const keys = calls(client, ENDPOINTS.cleanup).map(([, options]) => options.idempotencyKey);
+        expect(keys[0]).toBe(keys[1]);
+        expect(keys[2]).not.toBe(keys[1]);
     });
 
     it('dispose releases data and the client context', async () => {

@@ -365,9 +365,14 @@ def test_patient_voice_profile_is_refused(clinic_db):
     assert _embeddings() == 0
 
 
-def test_clinic_mode_off_refuses(clinic_off):
-    with app.app_context():
-        with pytest.raises(TrainingManifestError, match="^clinic_mode_required$"):
-            build_manifest(
-                1, scope="author", subject_user_id=1, kind="language_model", candidates=[]
-            )
+@pytest.mark.parametrize("legacy_flag", [None, "0", "1"])
+def test_training_manifest_ignores_legacy_mode_flag(clinic_db, monkeypatch, legacy_flag):
+    author, _pool, scene = _corpus()
+    args = dict(scope="author", subject_user_id=author.id, kind="language_model",
+                candidates=scene["candidates"])
+    expected = build_manifest(author.id, **args)
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_flag)
+    assert build_manifest(author.id, **args) == expected

@@ -25,10 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import (
-    APIToken, ExportTemplate, Folder, Group, GroupMembership, NamingTemplate, Recording,
+    ExportTemplate, Folder, Group, GroupMembership, NamingTemplate, Recording,
     RecordingTag, SystemSetting, Tag, User,
 )
-from src.utils.token_auth import hash_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -115,7 +114,6 @@ def _cleanup(user_ids, group_ids):
         GroupMembership.query.filter(GroupMembership.user_id.in_(user_ids)).delete(synchronize_session=False)
         if group_ids:
             Group.query.filter(Group.id.in_(group_ids)).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_(user_ids)).delete(synchronize_session=False)
         NamingTemplate.query.filter(NamingTemplate.user_id.in_(user_ids)).delete(synchronize_session=False)
         ExportTemplate.query.filter(ExportTemplate.user_id.in_(user_ids)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(user_ids)).delete(synchronize_session=False)
@@ -141,17 +139,8 @@ def _get(user_id, path, **params):
     return resp.get_json()
 
 
-def _token(user_id):
-    plain = f"tok-{uuid.uuid4().hex}"
-    with app.app_context():
-        db.session.add(APIToken(user_id=user_id, token_hash=hash_token(plain), name="lstb"))
-        db.session.commit()
-    return plain
-
-
-def _v1(token, **params):
-    resp = app.test_client().get("/api/v1/recordings", query_string=params,
-                                 headers={"Authorization": f"Bearer {token}"})
+def _v1(user_id, **params):
+    resp = _client(user_id).get("/api/v1/recordings", query_string=params)
     assert resp.status_code == 200, resp.get_json()
     return resp.get_json()
 
@@ -175,17 +164,8 @@ def _get(user_id, path, **params):
     return resp.get_json()
 
 
-def _token(user_id):
-    plain = f"tok-{uuid.uuid4().hex}"
-    with app.app_context():
-        db.session.add(APIToken(user_id=user_id, token_hash=hash_token(plain), name="lstb"))
-        db.session.commit()
-    return plain
-
-
-def _v1(token, **params):
-    resp = app.test_client().get("/api/v1/recordings", query_string=params,
-                                 headers={"Authorization": f"Bearer {token}"})
+def _v1(user_id, **params):
+    resp = _client(user_id).get("/api/v1/recordings", query_string=params)
     assert resp.status_code == 200, resp.get_json()
     return resp.get_json()
 
@@ -246,8 +226,7 @@ def test_v1_statements_do_not_grow_with_rows():
     try:
         counts = {}
         for viewer, n in ((small_viewer, 25), (large_viewer, 100)):
-            token = _token(viewer)
-            counts["v1", n] = _statements(lambda: _v1(token, scope="all", per_page=n), n)
+            counts["v1", n] = _statements(lambda: _v1(viewer, scope="all", per_page=n), n)
         print(counts)
         for (name, n), count in counts.items():
             assert count == counts[name, 25], (name, counts)

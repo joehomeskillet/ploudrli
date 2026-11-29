@@ -31,6 +31,7 @@
  * the session, because retrying it would fail the same way.
  */
 
+import { persistenceAllowed } from '../../clinic/persistence-gate.js';
 import { getUploadCsrfToken, isCsrfRejection } from '../csrf.js';
 import { computeUploadTimeout } from '../utils/upload-timeout.js';
 
@@ -76,6 +77,7 @@ export function shouldSliceUpload(file) {
     return !!file && file.size > SLICE_BYTES;
 }
 
+const activeSessions = new WeakMap();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -89,6 +91,7 @@ function fileKey(file) {
 
 /** Open sessions by file key. Best-effort: private mode has no store. */
 function readResumeMemory() {
+    if (!persistenceAllowed()) return {};
     try {
         const parsed = JSON.parse(localStorage.getItem(RESUME_KEY) || '{}');
         const fresh = {};
@@ -104,6 +107,7 @@ function readResumeMemory() {
 }
 
 function writeResumeMemory(memory) {
+    if (!persistenceAllowed()) return;
     try {
         const entries = Object.entries(memory)
             .sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0))
@@ -113,12 +117,17 @@ function writeResumeMemory(memory) {
 }
 
 function rememberSession(file, sessionId, sliceBytes) {
+    const entry = { sessionId, sliceBytes, savedAt: Date.now() };
+    activeSessions.set(file, entry);
+    if (!persistenceAllowed()) return;
     const memory = readResumeMemory();
-    memory[fileKey(file)] = { sessionId, sliceBytes, savedAt: Date.now() };
+    memory[fileKey(file)] = entry;
     writeResumeMemory(memory);
 }
 
 export function forgetSession(file) {
+    activeSessions.delete(file);
+    if (!persistenceAllowed()) return;
     const memory = readResumeMemory();
     delete memory[fileKey(file)];
     writeResumeMemory(memory);
@@ -158,7 +167,7 @@ async function readSessionStatus(sessionId, token) {
  * rather than sending the file again.
  */
 async function resumableSession(file, token) {
-    const remembered = readResumeMemory()[fileKey(file)];
+    const remembered = activeSessions.get(file) || readResumeMemory()[fileKey(file)];
     if (!remembered) return null;
 
     let status;
@@ -280,6 +289,7 @@ async function slicesHeldByServer(sessionId, token) {
 async function sendSlice(sessionId, index, blob, tokenRef, options) {
     const url = `${SESSION_BASE}/${encodeURIComponent(sessionId)}/chunks/${index}`;
     for (let attempt = 1; ; attempt++) {
+        options.assertCanSend?.();
         let result;
         try {
             result = await xhrPost(url, blob, {
@@ -379,6 +389,7 @@ function finalizeCouldStillLand(status) {
 async function finalize(sessionId, formData, tokenRef, options) {
     const url = `${SESSION_BASE}/${encodeURIComponent(sessionId)}/finalize-upload`;
     for (let attempt = 1; ; attempt++) {
+        options.assertCanSend?.();
         let result;
         try {
             result = await xhrPost(url, formData, {
@@ -454,7 +465,7 @@ async function settleUnfinishedFinalize(sessionId, formData, tokenRef, options, 
         try {
             return await finalize(sessionId, formData, tokenRef, options);
         } catch (error) {
-            if (!error.resumable) throw error;
+            if (!error.resumable || error.code === 'PERSISTENCE_DENIED') throw error;
             await sleep(INGEST_POLL_MS);
         }
     }
@@ -480,10 +491,12 @@ export async function uploadFileInSlices(file, formData, options = {}) {
     const tokenRef = { token: await getUploadCsrfToken() };
     const onProgress = options.onProgress || (() => {});
 
+    options.assertCanSend?.();
     const resumed = await resumableSession(file, tokenRef.token);
     let sessionId = resumed?.sessionId;
     let sliceBytes = resumed?.sliceBytes;
     if (!resumed) {
+        options.assertCanSend?.();
         const created = await createFileSession(file, tokenRef.token);
         sessionId = created.session_id;
         sliceBytes = Math.min(SLICE_BYTES, created.max_chunk_bytes || SLICE_BYTES);
@@ -502,6 +515,7 @@ export async function uploadFileInSlices(file, formData, options = {}) {
             index = await sendSlice(sessionId, index, file.slice(start, end), tokenRef, {
                 onXhr: options.onXhr,
                 isCanceled: options.isCanceled,
+                assertCanSend: options.assertCanSend,
                 onSliceProgress: (loaded) => onProgress(Math.min(1, (start + loaded) / file.size)),
             });
             if (index > highWaterMark) {
@@ -518,12 +532,13 @@ export async function uploadFileInSlices(file, formData, options = {}) {
             finalizeTimeoutMs: computeUploadTimeout(file.size),
             onXhr: options.onXhr,
             isCanceled: options.isCanceled,
+            assertCanSend: options.assertCanSend,
         };
         let recording;
         try {
             recording = await finalize(sessionId, formData, tokenRef, finalizeOptions);
         } catch (error) {
-            if (!error.resumable) throw error;
+            if (!error.resumable || error.code === 'PERSISTENCE_DENIED') throw error;
             recording = await settleUnfinishedFinalize(
                 sessionId, formData, tokenRef, finalizeOptions, error);
         }

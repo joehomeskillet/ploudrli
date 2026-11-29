@@ -223,7 +223,6 @@ def _mock_pipeline(connector, rid, tmp_path):
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=conv_result), \
          patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "generate_title_task"), \
          patch.object(proc, "generate_summary_only_task"), \
          patch.object(proc, "chunking_service") as mock_chunk_svc:

@@ -1,8 +1,11 @@
 import { createDictationChoices } from './dictation-choices.js';
+import { liveDraftFence, LiveBindingRule, LiveBindingStatus } from './live-binding-ui.js';
+import { releaseLiveHolder } from './live-capture-ui.js';
 
 const DRAFTS = '/api/clinic/v1/live/drafts';
 const MIN_TARGET = 'min-height: 48px; font-size: 14px';
 const DANGER = MIN_TARGET + '; color: var(--text-danger-strong)';
+const COPIED = 'In die Zwischenablage kopiert. Bitte manuell einfügen.';
 
 function draftError(result, fallback) {
     if (result.outcome === 'conflict') return 'Der Entwurf oder die Aufnahme wurde inzwischen geändert. Ihre Eingabe bleibt hier erhalten.';
@@ -11,10 +14,11 @@ function draftError(result, fallback) {
 }
 
 const LiveDraftPicker = {
+    components: { LiveBindingRule, LiveBindingStatus },
     props: { client: { type: Object, required: true }, authorId: { type: String, required: true }, currentUser: { type: Object, default: null } },
     emits: ['correct'],
     setup(props, { expose }) {
-        const { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } = globalThis.Vue;
+        const { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, shallowRef } = globalThis.Vue;
         const rows = ref([]);
         const active = ref(null);
         const text = ref('');
@@ -33,21 +37,33 @@ const LiveDraftPicker = {
 
         const entry = history.state?.liveDraft;
         const restored = performance.getEntriesByType('navigation')[0]?.type === 'reload' && entry?.authorId === props.authorId ? entry : null;
-        // A direct ?dictation=<id> link keeps the plain live view of that dictation; the server checks access.
-        // Named drafts open from the list or come back after a reload of this tab.
-        const direct = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
+        // Open named drafts from direct links without claiming the microphone holder.
+        let linkedId = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
+        const direct = ref(null);
         const tabId = restored?.tabId || crypto.randomUUID();
-        let holder = restored?.holder || null;
+        const holder = shallowRef(restored?.holder || null);
+        const bindingUncertain = ref(!!restored?.uncertain);
+        const automaticRule = shallowRef(null);
+        const automaticStopping = ref(false);
+        // Once configured, draft navigation follows the visible rule until this view closes.
+        const automaticManaged = ref(false);
+        const automaticClaiming = ref(false);
+        let automaticClaim = null;
         let controller = null;
         let destination = null;
         let trigger = null;
         let disposed = false;
+        let hidden = false;
+        let pageVisit = 0;
 
         function remember(draftId) {
             // Same-document history carries only the selection and API correlation fields for reload.
             const state = { ...history.state };
             delete state.liveDraft;
-            if (draftId) state.liveDraft = { authorId: props.authorId, draftId, tabId, holder };
+            if (draftId) state.liveDraft = {
+                authorId: props.authorId, draftId, tabId, holder: automaticManaged.value ? null : holder.value,
+                uncertain: automaticManaged.value ? false : bindingUncertain.value,
+            };
             const url = new URL(location.href);
             url.searchParams.delete('dictation');
             history.replaceState(state, '', url);
@@ -82,49 +98,163 @@ const LiveDraftPicker = {
             rows.value = [{ draft_id, title }, ...rows.value.filter(row => row.draft_id !== draft_id)];
         }
 
+        function bindOnFocus(event) {
+            if (event && !event.relatedTarget) return;
+            const id = active.value?.draft_id;
+            if (!id || id !== automaticRule.value?.draft_id || !controller || holder.value || bindingUncertain.value
+                    || busy.value || mode.value || automaticStopping.value || disposed || hidden) return;
+            automaticClaiming.value = true;
+            automaticClaim = run(async () => {
+                if (await claim(id) && automaticRule.value?.draft_id === id) await controller.adoptDraftBinding();
+            }).finally(() => { automaticClaiming.value = false; });
+        }
+
+        async function setAutomatic(enabled) {
+            if (enabled) {
+                if (!active.value || busy.value || automaticStopping.value || bindingUncertain.value) return;
+                automaticManaged.value = true;
+                automaticRule.value = { draft_id: active.value.draft_id, title: active.value.title };
+                remember(active.value.draft_id);
+                bindOnFocus();
+                return;
+            }
+            if (automaticStopping.value) return;
+            automaticRule.value = null;
+            automaticStopping.value = true;
+            try {
+                await automaticClaim;
+                if (disposed || hidden) return;
+                if (holder.value) {
+                    await run(async () => await readyToLeave({ allowUnconfirmed: true }) && release());
+                } else if (bindingUncertain.value) {
+                    error.value = 'Die Automatik ist aus. Ob die Verbindung gelöst ist, konnte nicht geprüft werden.';
+                } else {
+                    error.value = '';
+                    message.value = 'Automatik ausgeschaltet.';
+                }
+            } finally {
+                automaticClaim = null;
+                automaticStopping.value = false;
+            }
+        }
+
         async function claim(id) {
             const path = '/' + encodeURIComponent(id) + '/switch';
             const body = { tab_id: tabId };
-            let result = await request(path, 'POST', holder ? { ...body, acknowledged_holder: holder } : body);
+            const visit = pageVisit;
+            const previous = holder.value;
+            let result = await request(path, 'POST', previous ? { ...body, acknowledged_holder: previous } : body);
             // An expired or stopped holder cannot be acknowledged. The API still refuses another tab's active holder.
-            if (holder && result.outcome === 'permission') result = await request(path, 'POST', body);
-            if (result.outcome !== 'ok' || disposed) return report(result, 'Der Entwurf konnte nicht geöffnet werden.');
-            holder = { session_id: result.data.session_id, client_id: tabId, generation: result.data.generation };
+            const oldFenceRefused = previous && result.code === 'POLICY_DENIED';
+            if (oldFenceRefused && !disposed && !hidden && visit === pageVisit) result = await request(path, 'POST', body);
+            const fence = liveDraftFence(result.data, id, tabId);
+            if (disposed || hidden || visit !== pageVisit) {
+                if (fence) releaseOnExit(fence);
+                return false;
+            }
+            if (!fence) {
+                if (oldFenceRefused || ['network', 'UNKNOWN', 'cancelled', 'ok'].includes(result.outcome)) {
+                    bindingUncertain.value = true;
+                    if (active.value) remember(active.value.draft_id);
+                }
+                error.value = result.outcome === 'conflict'
+                    ? 'Der Entwurf konnte nicht verbunden werden. Prüfen Sie, ob Sie in einem anderen Browserfenster diktieren.'
+                    : 'Der Entwurf konnte nicht zum Diktieren verbunden werden.';
+                return false;
+            }
+            holder.value = fence;
+            bindingUncertain.value = false;
             remember(id);
             return true;
         }
 
         const draftSession = {
             tabId,
-            get position() { return holder; },
+            get position() { return holder.value; },
+            get uncertain() { return bindingUncertain.value; },
             claim: () => run(() => claim(active.value.draft_id)),
+            release: releaseFromEditor,
             ended(sessionId) {
-                if (holder?.session_id !== sessionId) return;
-                holder = null;
+                if (holder.value?.session_id !== sessionId) return;
+                automaticRule.value = null;
+                holder.value = null;
+                bindingUncertain.value = false;
                 remember(active.value.draft_id);
             },
         };
 
-        async function open(id) {
+        async function open(id, bind = true) {
+            const visit = pageVisit;
             const result = await request('/' + encodeURIComponent(id));
+            if (disposed || hidden || visit !== pageVisit) return false;
             if (result.outcome !== 'ok' || result.data.discarded_at) return report(result, 'Der Entwurf konnte nicht geladen werden.');
-            if (!await claim(id)) return false;
+            if (bind) {
+                if (automaticManaged.value) {
+                    if (!await release()) return false;
+                } else if (!await claim(id)) return false;
+            }
             active.value = result.data;
             text.value = result.data.text;
-            message.value = 'Entwurf «' + result.data.title + '» geöffnet.';
+            remember(id);
+            message.value = '';
             return true;
         }
 
+        async function readyToLeave(options) {
+            if (!controller || await controller.prepareRelease(options)) return true;
+            error.value = 'Die Aufnahme konnte noch nicht angehalten werden. Bitte versuchen Sie es erneut.';
+            return false;
+        }
+
+        async function releaseFromEditor() {
+            automaticRule.value = null;
+            if (await run(async () => await readyToLeave({ allowUnconfirmed: automaticManaged.value }) && release())) {
+                await nextTick(() => document.getElementById('clv-title')?.focus());
+            }
+        }
+
         async function release() {
-            if (!holder) return true;
-            const { session_id, ...body } = holder;
+            if (!holder.value) return true;
+            const { session_id, ...body } = holder.value;
             const result = await props.client.request('/api/clinic/v1/live/sessions/' + encodeURIComponent(session_id) + '/pause', {
                 method: 'POST', body: { ...body, release: true }, idempotencyKey: crypto.randomUUID(),
             });
-            if (!['ok', 'conflict', 'permission'].includes(result.outcome)) return report(result, 'Der Entwurf konnte nicht geschlossen werden.');
-            holder = null;
+            const confirmed = result.outcome === 'ok' && result.data?.state === 'PAUSED'
+                && result.data.session_id === session_id && result.data.dictation_id === active.value.draft_id;
+            if (!confirmed && !['POLICY_DENIED', 'REVISION_CONFLICT'].includes(result.code)) {
+                bindingUncertain.value = true;
+                remember(active.value.draft_id);
+                error.value = 'Das Lösen der Bindung wurde nicht bestätigt. Bitte versuchen Sie es erneut.';
+                return false;
+            }
+            holder.value = null;
+            bindingUncertain.value = false;
+            remember(active.value.draft_id);
+            controller?.released();
+            message.value = confirmed ? 'Bindung gelöst.' : 'Dieses Browserfenster kann den Entwurf nicht mehr zum Diktieren verwenden.';
             return true;
         }
+
+        function releaseOnExit(fence) {
+            const { session_id, ...body } = fence;
+            releaseLiveHolder({ sessionId: session_id }, body);
+        }
+
+        function pageHide(event) {
+            hidden = true;
+            pageVisit += 1;
+            // A paused draft can keep its fence through reload. An active capture must let it go.
+            automaticRule.value = null;
+            if (!holder.value || (!automaticManaged.value && !event.persisted && controller?.getState().phase !== 'live')) return;
+            releaseOnExit(holder.value);
+            if (event.persisted) {
+                if (automaticManaged.value) holder.value = null;
+                bindingUncertain.value = !automaticManaged.value;
+                remember(active.value?.draft_id);
+            }
+        }
+
+        function pageShow() { hidden = false; }
 
         async function save() {
             if (dirtyPhrases()) {
@@ -155,7 +285,9 @@ const LiveDraftPicker = {
             });
             if (result.outcome !== 'ok') return report(result, 'Der Entwurf konnte nicht verworfen werden.');
             rows.value = rows.value.filter(row => row.draft_id !== draft.draft_id);
-            holder = null;
+            if (automaticRule.value?.draft_id === draft.draft_id) automaticRule.value = null;
+            holder.value = null;
+            bindingUncertain.value = false;
             clearEditor();
             message.value = 'Entwurf «' + draft.title + '» verworfen. Die Originalaufnahme bleibt erhalten.';
             return true;
@@ -188,6 +320,7 @@ const LiveDraftPicker = {
         async function finish(action, { saveFirst = false, discard = false } = {}) {
             let moved = false;
             await run(async () => {
+                if (!await readyToLeave()) return;
                 if (saveFirst && !await save()) return;
                 if (discard && !await archive()) return;
                 if (action.id) {
@@ -196,8 +329,12 @@ const LiveDraftPicker = {
                     if ((saveFirst || discard) && saved) message.value = [saved, moved ? message.value : ''].filter(Boolean).join(' ');
                     if (!moved && !discard) return;
                 } else {
-                    if (active.value && !await release()) return;
-                    if (active.value && !saveFirst) message.value = 'Entwurf «' + active.value.title + '» geschlossen.';
+                    if (active.value) {
+                        const saved = message.value;
+                        if (!await release()) return;
+                        message.value = [saved && saveFirst ? saved : action.copied ? COPIED : 'Entwurf «' + active.value.title + '» geschlossen.',
+                            message.value !== saved ? message.value : ''].filter(Boolean).join(' ');
+                    }
                     clearEditor();
                 }
                 closeDialog(false);
@@ -205,13 +342,32 @@ const LiveDraftPicker = {
             });
             if (!moved) return;
             if (action.after) action.after();
-            else await nextTick(() => (active.value ? document.getElementById('clv-title') : heading.value)?.focus());
+            else await nextTick(() => {
+                (active.value ? document.getElementById('clv-title') : heading.value)?.focus();
+                bindOnFocus();
+            });
         }
 
         function choose(action) {
-            if (busy.value || mode.value || (action.id && action.id === active.value?.draft_id)) return;
+            if (busy.value || automaticStopping.value || mode.value || (action.id && action.id === active.value?.draft_id)) return;
             if (isDirty()) ask(action, 'dirty');
             else void finish(action);
+        }
+
+        async function closeAfterCopy(id) {
+            if (direct.value === id) {
+                direct.value = null;
+                // The closed direct link must not reopen when the picker reloads its drafts.
+                linkedId = null;
+                remember(null);
+                await nextTick();
+                heading.value?.focus();
+                void load();
+                void choices.load();
+                message.value = COPIED;
+            } else if (active.value?.draft_id === id && !busy.value && !mode.value && !isDirty()) {
+                await finish({ copied: true });
+            }
         }
 
         const readyToCreate = computed(() => !!choices.resolve(dictation.value) && title.value.trim().length > 0
@@ -231,29 +387,52 @@ const LiveDraftPicker = {
         }
 
         async function load() {
-            const initial = restored?.draftId;
+            const initial = restored?.draftId || linkedId;
             const result = await run(() => request());
             if (!result || disposed) return;
             if (result.outcome !== 'ok') {
+                if (linkedId) direct.value = linkedId;
                 error.value = 'Die Entwürfe konnten nicht geladen werden.';
                 return;
             }
             rows.value = result.data.drafts.map(({ draft_id, title }) => ({ draft_id, title }));
             loaded.value = true;
-            if (rows.value.some(row => row.draft_id === initial)) await finish({ id: initial });
+            if (rows.value.some(row => row.draft_id === initial)) {
+                await run(() => open(initial, !!restored?.holder && !restored.uncertain));
+            } else if (linkedId) {
+                direct.value = linkedId;
+            }
         }
 
-        onMounted(() => { if (!direct) { void load(); void choices.load(); } });
-        onBeforeUnmount(() => { disposed = true; choices.clear(); });
-        expose({ isDirty, needsLeave: () => !!active.value || busy.value, leave: after => choose({ after }) });
+        onMounted(() => {
+            void load();
+            void choices.load();
+            globalThis.addEventListener('pagehide', pageHide);
+            globalThis.addEventListener('pageshow', pageShow);
+        });
+        onBeforeUnmount(() => {
+            disposed = true;
+            if (automaticManaged.value && holder.value && !hidden) releaseOnExit(holder.value);
+            choices.clear();
+            globalThis.removeEventListener('pagehide', pageHide);
+            globalThis.removeEventListener('pageshow', pageShow);
+        });
+        expose({
+            isDirty,
+            // A fresh list can be left while it loads. A restored draft may already hold a session.
+            needsLeave: () => !!active.value || (busy.value && (loaded.value || !!restored)),
+            leave: after => choose({ after }),
+        });
         return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
-            available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask,
+            available, readyToCreate, draftSession, automaticRule, automaticStopping, automaticClaiming, setAutomatic, bindOnFocus,
+            showSwitchHint: computed(() => !!holder.value && rows.value.length > 1 && !automaticManaged.value),
+            minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask, closeAfterCopy,
             closeDialog, saveNow: () => run(save), saveAndLeave: () => finish(destination, { saveFirst: true }),
             discardAndLeave: () => finish(destination, { discard: true }), setController: value => { controller = value; } };
     },
     template: `
     <clinic-live-view v-if="direct" :client="client" :dictation-id="direct" :current-user="currentUser"
-                      @correct="$emit('correct', $event)"></clinic-live-view>
+                      @correct="$emit('correct', $event)" @close="closeAfterCopy"></clinic-live-view>
     <div v-else class="v8-page" data-testid="clinic-live-picker">
         <div class="pagehead">
             <h1 ref="heading" tabindex="-1">Live-Diktat</h1>
@@ -272,6 +451,9 @@ const LiveDraftPicker = {
                             @click="choose({ id: row.draft_id })">{{ row.title }}</button>
                 </li>
             </ul>
+            <p v-if="showSwitchHint" style="margin: 0">
+                Wählen Sie einen anderen Entwurf, um das Diktatziel zu wechseln.
+            </p>
             <form v-if="loaded && !active" class="actions" style="align-items: end" @submit.prevent="create">
                 <label style="flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; font-weight: 650">
                     <span>Eigene Aufnahme</span>
@@ -293,9 +475,18 @@ const LiveDraftPicker = {
             <p role="status" style="margin: 0" :style="message ? 'margin-top: 12px' : null">{{ message }}</p>
             <p v-if="error && !mode" role="alert" style="margin: 12px 0 0; color: var(--text-danger-strong)">{{ error }}</p>
         </section>
+        <LiveBindingRule v-if="active || automaticRule || automaticStopping" :draft-title="active?.title"
+                         :rule-title="automaticRule?.title" :busy="busy" :claiming="automaticClaiming"
+                         :uncertain="draftSession.uncertain" :stopping="automaticStopping" @change="setAutomatic" />
         <clinic-live-view v-if="active" :key="active.draft_id" :client="client" :dictation-id="active.draft_id" :current-user="currentUser"
                           :draft-title="active.title" :draft-session="draftSession" :draft-busy="busy" :on-ready="setController"
-                          @correct="$emit('correct', $event)">
+                          :draft-text="text" :draft-dirty="text !== active.text || !!mode"
+                          @correct="$emit('correct', $event)" @close="closeAfterCopy">
+            <template #binding="{ phase, busy: recordingBusy }">
+                <LiveBindingStatus :draft-title="active.title" :speaker-name="currentUser?.name" :phase="phase"
+                                   :bound="!!draftSession.position" :uncertain="draftSession.uncertain"
+                                   :busy="busy || recordingBusy" @release="draftSession.release()" />
+            </template>
             <template #draft-actions>
                 <button type="button" class="button primary" :style="minTarget" data-testid="live-draft-save" :disabled="busy" @click="saveNow">Speichern</button>
                 <button type="button" class="button" :style="minTarget" data-testid="live-draft-close" :disabled="busy" @click="choose({})">Schliessen</button>
@@ -303,7 +494,7 @@ const LiveDraftPicker = {
             </template>
             <template #draft-text>
                 <label for="clinic-live-draft-text" style="display: block; margin: 12px 16px 4px; font-weight: 650">Entwurfstext</label>
-                <textarea id="clinic-live-draft-text" v-model="text" data-testid="live-draft-text" :readonly="busy" rows="6"
+                <textarea id="clinic-live-draft-text" v-model="text" data-testid="live-draft-text" :readonly="busy" rows="6" @focus="bindOnFocus"
                           style="display: block; width: calc(100% - 32px); margin: 0 16px 12px; font-size: 16px; border-color: var(--v8-text-2)"></textarea>
             </template>
         </clinic-live-view>

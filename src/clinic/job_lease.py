@@ -1,4 +1,4 @@
-"""Lease-based claim and recovery for processing jobs (CLINIC_MODE only).
+"""Lease-based claim and recovery for processing jobs.
 
 Upstream recovery resets every ``processing`` row to ``queued`` at startup, with
 no way to tell a job a crashed process abandoned from one a live sibling is
@@ -27,6 +27,15 @@ PROCESS_ID = f'{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}'
 LEASE_SECONDS = 120
 HEARTBEAT_SECONDS = 20
 _RECOVERY_ID = 'recovery'
+
+
+def claimable(now: datetime):
+    """A queued row may carry an expired lease from a historical retry."""
+    from sqlalchemy import or_
+    from src.models import ProcessingJob
+
+    return or_(ProcessingJob.claimed_by.is_(None),
+               ProcessingJob.heartbeat_at < now - timedelta(seconds=LEASE_SECONDS))
 
 
 def claim_values(now: datetime) -> dict:

@@ -13,7 +13,7 @@ _menu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_menu)
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900), (768, 844)])
 def test_name_entries_and_visual_proof(draft_app, width, height, tmp_path):
     from playwright.sync_api import sync_playwright
 

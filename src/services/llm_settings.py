@@ -7,7 +7,7 @@ releases. A saved value that is not a number between 0 and 2 is ignored with a
 warning. Values are read on every request, so a change in the admin settings
 applies to the next request without a restart.
 
-Inquire and speaker identification keep fixed temperatures, tuned per step.
+Speaker identification keeps fixed temperatures, tuned per step.
 """
 
 import logging
@@ -21,7 +21,6 @@ MAX_TEMPERATURE = 2.0
 TEMPERATURES = {
     'summary': 0.5,
     'title': 0.7,
-    'chat': 0.7,
 }
 
 

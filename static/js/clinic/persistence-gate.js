@@ -1,11 +1,8 @@
 /**
- * Browser persistence gate for the stock recorder (V8 P21, byod_internal.persistent_audio=false).
+ * Browser persistence gate for recording recovery and failed uploads.
  *
- * In CLINIC_MODE no audio is written to IndexedDB (recording crash-recovery,
- * failed-upload retry store) unless the server explicitly allows it for this
- * device class: #app carries data-clinic-persistent-audio="True". Default is
- * deny; a missing or any other value denies. With CLINIC_MODE off the gate is
- * transparent and upstream behaviour is unchanged.
+ * #app must carry data-clinic-persistent-audio="True" to allow local audio
+ * storage or automatic downloads. A missing or different value denies access.
  *
  * The policy is read on every call (never cached), so a changed page state is
  * honoured and a stale allow cannot outlive its source.
@@ -22,19 +19,17 @@ function appDataset() {
     }
 }
 
-/** True when the browser may keep audio locally. Default deny in clinic mode. */
+/** True when the browser has permission to keep audio locally. */
 export function persistenceAllowed() {
-    const data = appDataset();
-    if (data.clinicMode !== 'True') return true;
-    return data.clinicPersistentAudio === 'True';
+    return appDataset().clinicPersistentAudio === 'True';
 }
 
-/** True when clinic mode is on and local persistence is denied. */
+/** True when local persistence is denied. */
 export function persistenceDenied() {
     return !persistenceAllowed();
 }
 
-/** How a failed in-progress recording upload is handled: 'notice' (memory only) or 'store' (upstream path). */
+/** How a failed in-progress recording upload is handled: 'notice' (memory only) or 'store' (approved recovery). */
 export function failedRecordingHandling() {
     return persistenceDenied() ? 'notice' : 'store';
 }
@@ -85,4 +80,7 @@ function gate(module, denied) {
 export const gateRecordingDB = (module) => gate(module, RECORDING_DENIED);
 
 /** Same API as db/failed-uploads.js; touches IndexedDB only when allowed. */
-export const gateFailedUploads = (module) => gate(module, FAILED_DENIED);
+export const gateFailedUploads = (module) => ({
+    ...gate(module, FAILED_DENIED),
+    triggerLocalDownload: (...args) => persistenceAllowed() && module.triggerLocalDownload(...args),
+});

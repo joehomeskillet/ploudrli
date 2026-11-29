@@ -374,11 +374,17 @@ def test_bulk_suppress_and_delete_check_version_and_permission(world):
     assert _bulk(c, h, "delete", [{"id": own["id"], "expected_version": own["version"], "user_id": 1}]).status_code == 400
 
 
-def test_unauthorized_csrf_and_clinic_mode(world, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_vocabulary_access_and_csrf(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     anon = world["client"](world["author"])[0].application.test_client()
     assert anon.get(PREFIX + "/search?scope=user").status_code == 401
     c, _ = world["client"](world["author"])
     no_csrf = c.post(PREFIX + "/additions", json={"scope": "user", "written": "A"})
     assert (no_csrf.status_code, no_csrf.mimetype) == (403, "application/problem+json")
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX + "/search?scope=user").status_code == 404
+    listed = c.get(PREFIX + "/search?scope=user")
+    assert (listed.status_code, listed.json["entries"]) == (200, [])
+    assert c.get(PREFIX + f"/search?scope=pool&pool_id={world['foreign'].id}").status_code == 403

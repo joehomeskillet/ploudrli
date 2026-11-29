@@ -46,13 +46,13 @@ export function useAppShortcuts(ctx) {
     const { ref, watch, nextTick } = Vue;
     const {
         t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
-        showAdvancedFilters, selectionMode, chatPanelState, queuePopupShown, queuePanelOpen, videoFullscreen,
+        showAdvancedFilters, selectionMode, queuePopupShown, queuePanelOpen, videoFullscreen,
         hasRecordingStats, processedTranscription, viewingTranslation, editingSummary, editingNotes, transcriptFind,
         playbackRate, playbackSpeeds, canDeleteRecordings, menus,
         selectRecording, toggleHighlight, toggleInbox, toggleArchive, confirmDelete, switchToUploadView,
         toggleSidebar, toggleAudioPlayback, skipAudio, setPlaybackRate, copyTranscription, copySummary, copyNotes,
-        toggleEditSummary, toggleEditNotes, openTranscriptionEditor, toggleTranscriptionViewMode, openChatPanel,
-        collapseChatPanel, toggleQueuePanel, closeTranscriptFind,
+        toggleEditSummary, toggleEditNotes, openTranscriptionEditor, toggleTranscriptionViewMode,
+        toggleQueuePanel, closeTranscriptFind,
     } = ctx;
 
     // The row the keys act on. It follows the open recording and is moved with j and k.
@@ -134,12 +134,6 @@ export function useAppShortcuts(ctx) {
         if (selectedTab.value === 'notes' && !editingNotes.value) return toggleEditNotes;
         return null;
     };
-    const chatField = () => document.querySelector('.floating-chat-root textarea');
-    const openChat = () => {
-        if (chatPanelState.value === 'collapsed') { openChatPanel(); return; }
-        const field = chatField();
-        if (field) field.focus();
-    };
     const tab = (name, shown = () => true) => ({
         keys: [String(['summary', 'notes', 'stats'].indexOf(name) + 1)], scope: 'recording', group: 'recording',
         label: `shortcuts.tab.${name}`, when: () => !!open() && shown(), run: () => { selectedTab.value = name; },
@@ -151,7 +145,6 @@ export function useAppShortcuts(ctx) {
     const escape = (when, run, extra = {}) => ({
         keys: ['Escape'], scope: 'global', group: 'general', label: 'shortcuts.close', help: false, when, run, ...extra,
     });
-    const inChat = (event) => !!(event && event.target && event.target.closest && event.target.closest('.floating-chat-root'));
 
     const registry = createPageShortcuts({
         scopes: () => {
@@ -175,8 +168,6 @@ export function useAppShortcuts(ctx) {
 
         escape(() => openMenus().length > 0, () => { openMenus().forEach((menu) => { menu.value = false; }); }, { inInput: true }),
         escape(() => !!transcriptFind.open, () => closeTranscriptFind()),
-        escape((event) => chatPanelState.value !== 'collapsed' && !!open() && inChat(event), () => collapseChatPanel(), { inInput: true }),
-        escape(() => chatPanelState.value !== 'collapsed' && !!open(), () => collapseChatPanel()),
         escape(() => !!queuePopupShown.value && !!queuePanelOpen.value, () => toggleQueuePanel()),
         escape(() => !!cursorRow(), () => { const r = open(); keyboardCursorId.value = stored(r) ? r.id : null; }),
 
@@ -204,8 +195,6 @@ export function useAppShortcuts(ctx) {
         { keys: ['e'], scope: 'recording', group: 'recording', label: 'shortcuts.editTranscript',
             when: transcriptShown, run: () => openTranscriptionEditor() },
         { keys: ['E'], scope: 'recording', group: 'recording', label: 'shortcuts.editTab', when: () => !!editTab(), run: () => editTab()() },
-        { keys: ['m'], scope: 'recording', group: 'recording', label: 'shortcuts.openChat',
-            params: { name: window.speakrAssistantName || 'Ambrose' }, run: openChat },
         { keys: ['Ctrl+F'], scope: 'recording', group: 'recording', label: 'shortcuts.findInTranscript' },
 
         { keys: ['p'], scope: 'recording', group: 'player', label: 'shortcuts.playPause', when: canPlay, run: () => toggleAudioPlayback() },

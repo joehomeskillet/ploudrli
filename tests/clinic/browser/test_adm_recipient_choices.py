@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.sync_api import expect
 import pytest
 
-from v8_browser_support import ROLES, SERVER, login, serve_app, theme_context_options, theme_init_script
+from v8_browser_support import ROLES, SERVER, _expand_admin_nav, login, serve_app, theme_context_options, theme_init_script
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / ".wp" / "artifacts"
 DEFAULT_URL = "/api/clinic/v1/preferences/recipient-default"
@@ -48,12 +48,8 @@ def visual_app(tmp_path_factory, browser):
 
 def open_grants(page, base, user="Alpha"):
     page.goto(base + "/admin")
-    nav = page.get_by_test_id("clinic-v8-nav")
-    expect(nav).to_be_attached()
-    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-    if toggle.is_visible():
-        toggle.click()
-    nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    _expand_admin_nav(page)
+    page.get_by_role("button", name="Benutzer", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     view = users.get_by_role("region", name="Fachrechte", exact=True)
@@ -139,16 +135,24 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
 
 
 @pytest.mark.parametrize("theme", ("light", "dark"))
-@pytest.mark.parametrize("width,height", ((1440, 900), (1280, 720), (390, 844)))
+@pytest.mark.parametrize("width,height", ((1440, 900), (1280, 720), (390, 844), (820, 1180)))
 def test_recipient_choice_visuals(browser, visual_app, theme, width, height):
     base, states = visual_app
     for role in ("admin", "author", "lead"):
-        context = browser.new_context(storage_state=states[role], viewport={"width": width, "height": height},
+        mobile = width <= 820
+        context = browser.new_context(storage_state=states[role], viewport={"width": width, "height": height}, has_touch=mobile,
                                       **theme_context_options(theme))
         context.add_init_script(theme_init_script(theme))
         try:
             page = context.new_page()
-            if role == "admin":
+            if mobile:
+                page.goto(base + ("/admin#/benutzer" if role == "admin" else "/#/einstellungen"))
+                hint = page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.", exact=True)
+                expect(hint).to_be_visible()
+                expect(page.get_by_role("link", name="Zur Aufnahme", exact=True)).to_be_visible()
+                expect(page.get_by_label("Empfängerwahl beim Versand")).to_have_count(0)
+                capture(page, hint, role, "recorder-only", theme, width, height)
+            elif role == "admin":
                 panel, _ = open_grants(page, base)
                 expect(panel.get_by_label("Empfängerwahl beim Versand")).to_have_value("open")
                 expect(panel.get_by_text("Keine Einträge", exact=True)).to_have_count(0)

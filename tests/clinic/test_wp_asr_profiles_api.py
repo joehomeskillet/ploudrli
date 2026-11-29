@@ -275,7 +275,12 @@ def test_users_only_see_and_change_their_own_profile(world):
         "source": "headset", "save_rule": "always"}
 
 
-def test_unauthorized_csrf_clinic_mode_and_untrusted_payloads(world, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_profile_access_and_payload_validation(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     c, h = world["client"](world["a"])
     anon = world["flask"].test_client()
     assert anon.get(PREFIX).status_code == 401
@@ -290,5 +295,5 @@ def test_unauthorized_csrf_clinic_mode_and_untrusted_payloads(world, monkeypatch
                 {"source": "recorder", "expected_version": 0, "prompts_enabled": True}):
         assert c.put(url, headers=h, json=bad).status_code == 400
     assert c.put(url, headers=h, data="x").status_code == 400
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX).status_code == 404
+    profile = c.get(PREFIX)
+    assert (profile.status_code, profile.json["profile"]) == (200, None)

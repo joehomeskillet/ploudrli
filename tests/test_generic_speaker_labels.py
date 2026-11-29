@@ -4,7 +4,7 @@ The rule is src/utils/speaker_labels.py, with a JavaScript twin tested against
 the same table (tests/fixtures/speaker_label_cases.json). The transcript
 keeps its labels; every store and list that holds people leaves them out:
 saved speakers, voice samples, snippets, participants, the Speakers filters,
-speaker search, API v1 and the speaker name of Inquire chunks.
+speaker search and API v1.
 
 SHARED-DB: every assertion is scoped to the user and recordings the test made.
 """
@@ -85,14 +85,6 @@ def test_real_speaker_names_and_participants():
     assert clean_participants('') == ''
 
 
-def test_the_library_helper_follows_the_rule():
-    from src.services.library_labels import is_generic_speaker
-    for label in ('SPEAKER_00', 'Speaker 1', 'unknown', 'spk_2', '', None):
-        assert is_generic_speaker(label)
-    for name in ('Dana', 'Speaker Johnson', 'A'):
-        assert not is_generic_speaker(name)
-
-
 # ---------------------------------------------------------- stores and lists
 
 from src.app import app, db  # noqa: E402
@@ -158,8 +150,6 @@ def world():
         Speaker.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         if ids:
             Recording.query.filter(Recording.id.in_(ids)).delete(synchronize_session=False)
-        from src.models import InquireSession
-        InquireSession.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         User.query.filter_by(id=user.id).delete(synchronize_session=False)
         db.session.commit()
 
@@ -196,51 +186,22 @@ def test_only_the_named_speaker_is_stored(world, route):
     assert [s['speaker'] for s in segments] == ['Dana Lee', 'SPEAKER_01', 'Dana Lee', 'SPEAKER_01']
     assert [s.get('speaker_id') for s in segments] == [dana.id, None, dana.id, None]
 
-    # Voice samples and snippets: the named speaker only.
-    samples = SpeakerVoiceSample.query.filter_by(user_id=user.id).all()
-    assert [(s.speaker_id, s.label) for s in samples] == [(dana.id, 'SPEAKER_00')]
-    assert {s.speaker_id for s in SpeakerSnippet.query.filter_by(recording_id=rec.id)} == {dana.id}
+    # SA-25: no voice sample and no snippet is kept, not even for the named speaker.
+    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0
+    assert SpeakerSnippet.query.filter_by(recording_id=rec.id).count() == 0
 
     # Participants, the Filters panel source, speaker search, API v1.
     assert db.session.get(Recording, rec.id).participants == 'Dana Lee'
     assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
     assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
     assert client.get('/speakers/search?q=speaker').get_json() == []
-    listed = client.get('/api/v1/speakers').get_json()['speakers']
-    assert [s['name'] for s in listed] == ['Dana Lee']
     in_recording = client.get(f'/api/v1/recordings/{rec.id}/speakers').get_json()['speakers']
     by_label = {s['label']: s for s in in_recording}
-    assert by_label['SPEAKER_00']['identified_name'] == 'Dana Lee' and by_label['SPEAKER_00']['speaker_id'] == dana.id
+    # SA-25: no label map is kept (it only served voice training), so the named
+    # turns are listed under the name rather than their diarization label.
+    assert by_label['Dana Lee']['identified_name'] == 'Dana Lee' and by_label['Dana Lee']['speaker_id'] == dana.id
     # The unnamed turn is still shown, as a label without a person.
     assert by_label['SPEAKER_01']['identified_name'] is None and by_label['SPEAKER_01']['speaker_id'] is None
-
-
-def test_inquire_chunks_carry_names_only(world):
-    import src.services.embeddings as emb
-    user, rec = world['user'], world['recording']([
-        {'speaker': 'Dana Lee', 'sentence': 'word ' * 200, 'start_time': 0.0, 'end_time': 60.0},
-        {'speaker': 'SPEAKER_01', 'sentence': 'other ' * 200, 'start_time': 60.0, 'end_time': 120.0},
-        {'speaker': 'UNKNOWN_SPEAKER', 'sentence': 'third ' * 200, 'start_time': 120.0, 'end_time': 180.0},
-        {'speaker': 'Speaker 2', 'sentence': 'fourth ' * 200, 'start_time': 180.0, 'end_time': 240.0},
-    ], embeddings=False)
-    with patch.object(emb, 'EMBEDDINGS_AVAILABLE', False), patch.object(emb, 'generate_embeddings', return_value=[]):
-        assert emb.process_recording_chunks(rec.id) is True
-    chunks = TranscriptChunk.query.filter_by(recording_id=rec.id).order_by(TranscriptChunk.chunk_index).all()
-    assert len(chunks) >= 4
-    assert {c.speaker_name for c in chunks} == {'Dana Lee', None}
-    # The text of the chunk keeps the label: it is the transcript.
-    assert any('SPEAKER_01:' in c.content for c in chunks)
-    assert all(c.speaker_name is None for c in chunks if c.content.startswith(('SPEAKER_01', 'UNKNOWN_SPEAKER', 'Speaker 2')))
-
-
-def test_chunk_metadata_rule():
-    from src.transcript_chunking import _finalize_segment_chunk
-    seg = lambda speaker: {'speaker': speaker, 'text': 'hello there', 'start': 0.0, 'end': 1.0}
-    assert _finalize_segment_chunk([seg('Dana'), seg('Dana'), seg('SPEAKER_01')])['speaker_name'] == 'Dana'
-    # The dominant voice is unnamed: no person is credited with the chunk.
-    assert _finalize_segment_chunk([seg('SPEAKER_01'), seg('SPEAKER_01'), seg('Dana')])['speaker_name'] is None
-    assert _finalize_segment_chunk([seg('Speaker 1')])['speaker_name'] is None
-    assert 'SPEAKER_01: hello there' in _finalize_segment_chunk([seg('SPEAKER_01')])['text']
 
 
 @pytest.mark.parametrize('typed', ['Speaker 1', 'SPEAKER_07', 'unknown speaker', 'Sprecher 2'])
@@ -258,9 +219,9 @@ def test_a_label_typed_as_a_name_is_not_a_speaker(world, route, typed):
     assert [s['speaker'] for s in segments] == ['Dana Lee', typed, 'Dana Lee', typed]
     assert segments[1].get('speaker_id') is None
     assert db.session.get(Recording, rec.id).participants == 'Dana Lee'
-    dana = Speaker.query.filter_by(user_id=user.id).one()
-    assert {s.speaker_id for s in SpeakerVoiceSample.query.filter_by(user_id=user.id)} == {dana.id}
-    assert {s.speaker_id for s in SpeakerSnippet.query.filter_by(recording_id=rec.id)} == {dana.id}
+    # SA-25: no voice sample and no snippet is kept for anyone.
+    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0
+    assert SpeakerSnippet.query.filter_by(recording_id=rec.id).count() == 0
     assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
 
 
@@ -297,7 +258,7 @@ def test_renaming_a_person_back_to_a_label_takes_the_voice_back(world, back_to):
     client = _client(user)
     assert _save(client, rec, {'SPEAKER_00': {'name': 'Dana Lee'}}).status_code == 200
     dana = Speaker.query.filter_by(user_id=user.id).one()
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=dana.id).count() == 1
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=dana.id).count() == 0  # SA-25: saves store no voice
 
     resp = _save(client, rec, {'Dana Lee': {'name': back_to}})
     assert resp.status_code == 200, resp.data
@@ -323,7 +284,7 @@ def test_api_v1_assign_stores_real_names_only(world):
     assert resp.status_code == 200, resp.data
     assert resp.get_json()['recording']['participants'] == 'Dana Lee'
     assert _names(user) == ['Dana Lee']
-    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 1
+    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0  # SA-25: no voice stored
 
 
 @pytest.mark.parametrize('name', ['SPEAKER_00', 'Speaker 1', 'unknown', 'spk_3'])
@@ -332,8 +293,6 @@ def test_a_label_cannot_be_created_or_given_as_a_saved_speaker(world, name):
     client = _client(user)
     resp = client.post('/speakers', json={'name': name})
     assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
-    resp = client.post('/api/v1/speakers', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'invalid_parameter'
     assert _names(user) == []
 
     real = Speaker(name='Dana Lee', user_id=user.id)
@@ -341,8 +300,6 @@ def test_a_label_cannot_be_created_or_given_as_a_saved_speaker(world, name):
     db.session.commit()
     resp = client.put(f'/speakers/{real.id}', json={'name': name})
     assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
-    resp = client.put(f'/api/v1/speakers/{real.id}', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'invalid_parameter'
     db.session.expire_all()
     assert _names(user) == ['Dana Lee']
 
@@ -351,9 +308,9 @@ def test_real_names_are_still_created_and_renamed(world):
     user = world['user']
     client = _client(user)
     assert client.post('/speakers', json={'name': 'Speaker Johnson'}).status_code == 201
-    created = client.post('/api/v1/speakers', json={'name': 'A'})
+    created = client.post('/speakers', json={'name': 'A'})
     assert created.status_code == 201
-    assert client.put(f"/api/v1/speakers/{created.get_json()['id']}", json={'name': 'Guest 1'}).status_code == 200
+    assert client.put(f"/speakers/{created.get_json()['id']}", json={'name': 'Guest 1'}).status_code == 200
     assert _names(user) == ['Guest 1', 'Speaker Johnson']
 
 
@@ -379,7 +336,6 @@ def test_a_stored_label_row_is_never_listed_matched_or_linked(world):
     assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
     assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
     assert client.get('/speakers/search?q=SPEAKER').get_json() == []
-    assert [s['name'] for s in client.get('/api/v1/speakers').get_json()['speakers']] == ['Dana Lee']
 
     # Not a voice-match target, not a saved speaker to find, link or count.
     assert [sp.name for sp, _, _ in vp._user_profiles(user.id, None)] == ['Dana Lee']
@@ -413,21 +369,16 @@ def test_auto_labelling_never_offers_or_accepts_a_label(world):
              'SPEAKER_03': 'speaker b'}, labels)
     assert cleaned == {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': '', 'SPEAKER_02': '', 'SPEAKER_03': ''}
 
-    # The candidates of contextual labelling are the real saved names.
+    # SA-25: contextual labelling names nobody; the LLM is not asked.
     db.session.add_all([Speaker(name='SPEAKER_01', user_id=user.id), Speaker(name='Dana Lee', user_id=user.id)])
     user.auto_speaker_labelling = True
     db.session.commit()
     rec = world['recording'](embeddings=False)
-    seen = {}
 
-    def fake_identify(data, user_id, candidate_names=None):
-        seen['candidates'] = list(candidate_names)
-        return {'SPEAKER_00': 'Dana Lee', 'SPEAKER_01': ''}
-
-    with patch('src.services.speaker_identification.identify_speakers_from_transcript', fake_identify):
+    with patch('src.services.speaker_identification.identify_speakers_from_transcript') as llm:
         applied = apply_contextual_auto_labels(rec, user)
-    assert seen['candidates'] == ['Dana Lee']
-    assert applied == {'SPEAKER_00': 'Dana Lee'}
+    llm.assert_not_called()
+    assert applied == {}
 
     # A label is never applied as a name by the pipeline.
     rec2 = world['recording'](embeddings=False)
@@ -492,28 +443,6 @@ def test_the_recording_list_ignores_a_label_filter(world):
     assert ids('speaker:SPEAKER_00 speaker:Dana_Lee') == {named.id}
 
 
-def test_inquire_filters_list_people_only(world):
-    import src.api.inquire as inquire_api
-    from src.models import InquireSession
-    from src.services.assistant_events import filters_from_request
-    user = world['user']
-    world['recording'](participants='Dana Lee, SPEAKER_01, UNKNOWN_SPEAKER')
-    world['recording'](participants='Speaker 2, Kim')
-    client = _client(user)
-    with patch.object(inquire_api, 'ENABLE_INQUIRE_MODE', True):
-        body = client.get('/api/inquire/available_filters').get_json()
-        assert body['speakers'] == ['Dana Lee', 'Kim']
-        created = client.post('/api/inquire/sessions', json={'filter_speakers': ['SPEAKER_00', 'Dana Lee']})
-    assert created.status_code in (200, 201), created.data
-    session = InquireSession.query.filter_by(user_id=user.id).order_by(InquireSession.id.desc()).first()
-    assert json.loads(session.filter_speakers) == ['Dana Lee']
-
-    assert filters_from_request({'filter_speakers': ['SPEAKER_00', 'Dana Lee', 'speaker 4']}) == {'speaker_names': ['Dana Lee']}
-    assert filters_from_request({'filter_speakers': ['SPEAKER_00']}) == {}
-    assert filters_from_request({'filter_speakers': ['Dana Lee'], 'filter_tags': [3]}) == \
-        {'tag_ids': [3], 'speaker_names': ['Dana Lee']}
-
-
 def test_api_v1_search_ignores_a_label_as_speaker(world):
     user = world['user']
     rec = world['recording']([
@@ -537,15 +466,14 @@ def test_api_v1_search_ignores_a_label_as_speaker(world):
 
 def test_a_label_for_a_value_the_transcript_does_not_show_changes_nothing(world):
     """API clients send {"SPEAKER_00": "SPEAKER_00"} for speakers they leave
-    alone: a person named earlier keeps the voice sample."""
+    alone: a person named earlier keeps the name. (SA-25: no voice sample.)"""
     user, rec = world['user'], world['recording']()
     client = _client(user)
     assert _save(client, rec, {'SPEAKER_00': {'name': 'Dana Lee'}}).status_code == 200
-    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 1
+    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0
     resp = _save(client, rec, {'SPEAKER_00': {'name': 'SPEAKER_00'}, 'SPEAKER_01': {'name': 'SPEAKER_01'}})
     assert resp.status_code == 200, resp.data
     assert [s['speaker'] for s in _segments(rec)] == ['Dana Lee', 'SPEAKER_01', 'Dana Lee', 'SPEAKER_01']
-    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 1
-    assert db.session.get(Recording, rec.id).speaker_label_map == {'SPEAKER_00': 'Dana Lee'}
+    assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0
     assert db.session.get(Recording, rec.id).participants == 'Dana Lee'
     assert _names(user) == ['Dana Lee']

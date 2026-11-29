@@ -98,14 +98,10 @@ def test_access_is_for_site_admins_only(created):
         assert client_for(group_admin).get(path).status_code == 403
         assert client_for(admin).get(path).status_code == 200
 
-        full, _ = api_token(admin)
-        assert anonymous_client().get(path, headers=bearer(full)).status_code == 200
-        user_full, _ = api_token(user)
-        assert anonymous_client().get(path, headers=bearer(user_full)).status_code == 403
-        for scopes in ('["read"]', '["read", "write", "account"]'):
-            scoped, _ = api_token(admin, scopes=scopes)
-            resp = anonymous_client().get(path, headers=bearer(scoped))
-            assert resp.status_code == 403 and resp.get_json()['code'] == 'insufficient_scope'
+        legacy, _ = api_token(admin)
+        response = anonymous_client().get(path, headers={**bearer(legacy), 'Accept': 'application/json'})
+        assert response.status_code == 401 and response.is_json
+
 
 
 def test_only_get_is_routed():
@@ -265,11 +261,15 @@ def test_the_notice_is_shown_until_an_admin_dismisses_it(created):
 
 
 def test_the_tab_is_in_the_admin_page_for_site_admins_only(created):
+    # SA-21: /admin is the standalone clinic administration for site admins;
+    # group leads use /group-management, and every other account is refused.
     admin = make_user(created, prefix='adm', is_admin=True)
     page = client_for(admin).get('/admin').get_data(as_text=True)
-    assert 'data-audit-log' in page and "activeTab = 'audit'" in page
-    assert 'v-if="!isTeamAdminOnly" data-audit-log' in page
-    assert 'data-audit-view-activity' in page
+    assert 'data-audit-log' in page and "activeTab !== 'audit'" in page
+    member = make_user(created, prefix='mem')
+    refused = client_for(member).get('/admin')
+    assert refused.status_code in (302, 403, 404)
+    assert 'data-audit-log' not in refused.get_data(as_text=True)
 
 
 # --- Queued events, and the export as a snapshot -----------------------------

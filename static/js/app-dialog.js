@@ -2,7 +2,7 @@
  * The app's own confirm, message and input dialogs, in place of the
  * browser's confirm(), alert() and prompt(). A classic script, so that the
  * Vue app and the standalone pages (account, admin, group management, share,
- * inquire) use the same one: it sets
+ * account) use the same dialog. It sets
  *
  *   window.confirmDialog({ title?, message, confirmLabel?, cancelLabel?, danger? })
  *       -> Promise<boolean>         true when confirmed

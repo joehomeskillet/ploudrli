@@ -65,7 +65,7 @@ def test_reuse_maps_to_existing_operations_schemas_and_flask_handlers():
     contract = load(SOURCES[-1])
     reuse = contract["x-reused-operations"]
     assert {row["slice"] for row in reuse} == {
-        "identity-providers-api", "directory-api", "pools-api", "grants-api", "preferences-api"
+        "directory-api", "pools-api", "grants-api", "preferences-api"
     }
     catalog = load("clinic-spec/contracts/parity-command-catalog.json")["commands"]
     catalog_by_id = {entry["command"]: entry for entry in catalog}
@@ -95,9 +95,9 @@ def test_reuse_maps_to_existing_operations_schemas_and_flask_handlers():
                 for route in re.finditer(route_pattern, content)
             ), (source, flask_path, row["handler"])
     assert set(contract["x-reused-parity-command-ids"]) == {"save_author_pool", "set_author_scope"}
-    assert {row["handler"] for row in reuse if row["source"] == "src/api/auth.py"} == {
-        "sso_login", "sso_callback", "sso_link", "sso_unlink"
-    }
+    from src.app import app
+
+    assert not any(rule.rule.startswith(("/auth/sso", "/api/v1/sso")) for rule in app.url_map.iter_rules())
     assert {row["handler"] for row in reuse if row["source"] == "src/api/admin.py"} == {
         "admin_get_users", "admin_add_user", "admin_update_user", "admin_delete_user", "admin_toggle_admin"
     }
@@ -190,7 +190,7 @@ def test_unauthorized_stale_revision_retry_and_failure_are_explicit():
     assert "No partial writes" in semantics["failure"]
     assert "last active locally usable identity administrator" in semantics["last_admin"]
     assert "409 and no side effect" in semantics["last_admin"]
-    assert "CLINIC_MODE deny legacy DELETE" in semantics["legacy_delete"]
+    assert "Deny legacy DELETE /admin/users/{user_id}" in semantics["legacy_delete"]
     assert doc["x-status"] == "proposed_not_implemented"
     assert doc["x-manufacturer-interfaces"] == "unresolved"
     assert doc["x-original-oracles"] == ["BT-ADM-001", "BT-ADM-010"]

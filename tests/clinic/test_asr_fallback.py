@@ -72,7 +72,8 @@ class Stub:
 
 
 @pytest.fixture
-def stubs():
+def stubs(monkeypatch):
+    monkeypatch.setenv("TRANSCRIPTION_API_KEY", "k")
     made = []
 
     def make(label, **kwargs):
@@ -91,7 +92,6 @@ def env(monkeypatch):
                 "CLINIC_GPU_ASR_BASE_URL", "CLINIC_GPU_ASR_TIMEOUT", "CLINIC_GPU_ASR_MODEL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("CLINIC_MODE", "1")
-    monkeypatch.setenv("TRANSCRIPTION_API_KEY", "k")
     return monkeypatch
 
 

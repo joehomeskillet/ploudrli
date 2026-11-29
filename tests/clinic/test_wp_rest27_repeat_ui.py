@@ -20,7 +20,7 @@ def repeat_server(tmp_path_factory):
     yield from _repeat_server(tmp_path_factory)
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=['normal', 'clinic'])
+@pytest.fixture(scope="module", params=[False, True], ids=['flag-off', 'flag-on'])
 def upstream_server(tmp_path_factory, request):
     for server in _repeat_server(tmp_path_factory, clinic=request.param, standalone=True):
         yield (*server, request.param)
@@ -117,18 +117,20 @@ def test_author_normal_entry_repeat_uses_established_generation_and_rejection_is
             expect(page.get_by_test_id('text')).to_be_editable()
             page.locator('[data-action=release]').click()
             expect(page.get_by_test_id('repeat-open')).to_be_disabled()
+            mount._dismiss_session_review(page, page.locator('[data-action=acquire]:enabled'))
             # Establish two real generations through the existing edit controls.
             page.locator('[data-action=acquire]').click()
             expect(page.get_by_test_id('text')).to_be_editable()
             page.locator('[data-action=release]').click()
             expect(page.get_by_test_id('text')).not_to_be_editable()
+            mount._dismiss_session_review(page, page.locator('[data-action=acquire]:enabled'))
             with page.expect_response(lambda r: r.url.endswith('/leases') and r.request.method == 'POST') as held:
                 page.locator('[data-action=acquire]').click()
             generation = held.value.json()['generation']
             assert generation > 1
             expect(page.get_by_test_id('repeat-open')).to_be_enabled()
             page.get_by_test_id('repeat-open').click()
-            for width, height in [(1440, 900), (390, 844)]:
+            for width, height in [(1440, 900)]:
                 page.set_viewport_size({'width': width, 'height': height})
                 expect(page.get_by_test_id('repeat-confirm')).to_be_visible()
                 page.screenshot(path=str(artifacts / f'repeat-confirm-{width}.png'), full_page=True)
@@ -151,6 +153,7 @@ def test_author_normal_entry_repeat_uses_established_generation_and_rejection_is
             # Re-enter normally: an already queued recording is rejected by the registered route.
             page.get_by_test_id('drawer-close').click()
             page.get_by_test_id('clinic-correction-back').click()
+            mount._dismiss_session_review(page, page.get_by_test_id('open-link').first)
             page.get_by_test_id('open-link').first.click()
             expect(page.get_by_test_id('text')).to_be_editable()
             page.locator('[data-context-toggle=options]').click()
@@ -189,7 +192,7 @@ def test_upstream_modal_keeps_unlinked_options_and_real_unleased_route(upstream_
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, 'author213@local.test')
-            expect(page.locator('#app')).to_have_attribute('data-clinic-mode', str(clinic))
+            expect(page.locator('#app')).to_have_attribute('data-clinic-mode', 'True')
             _open_upstream_dialog(page, recording_id)
             page.locator('#asr-language-reprocess').select_option('fr')
             page.locator('#asr-hotwords-reprocess').fill('Synthetischer Hinweis')

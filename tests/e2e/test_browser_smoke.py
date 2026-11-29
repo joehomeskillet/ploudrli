@@ -18,11 +18,10 @@ Chromium, and fails on:
 - Tailwind utilities from static/css/tailwind.css not applied;
 - translation keys (for example ``nav.account``) shown as text in the header.
 
-It runs only with SPEAKR_BROWSER_SMOKE=1 against a running Speakr at
-SPEAKR_BASE_URL (the test.yml browser-smoke job starts one from source with
-tests/e2e/run_speakr.py; docker-publish.yml runs the built image before it is
-pushed). SPEAKR_SMOKE_USER / SPEAKR_SMOKE_PASSWORD default to the admin in
-config/env.whisperx.example.
+It runs only with SPEAKR_BROWSER_SMOKE=1. Page smoke tests use a running
+Speakr at SPEAKR_BASE_URL (see tests/e2e/run_speakr.py), with credentials from
+SPEAKR_SMOKE_USER / SPEAKR_SMOKE_PASSWORD or config/env.whisperx.example.
+The admin account flows use a separate local server seeded with synthetic accounts.
 
 The response, JavaScript and template checks, with their console allowlist,
 are in browser_checks.py, shared with test_group_permission_ui.py.
@@ -31,6 +30,8 @@ are in browser_checks.py, shared with test_group_permission_ui.py.
 import os
 import re
 import sys
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 
@@ -45,6 +46,12 @@ playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("S
 from browser_checks import PageProblems, check_common, login, open_page  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
+if playwright_api is not None:
+    sys.path.insert(0, str(Path(HERE).parent / "clinic"))
+    from test_wp_mount_admin import (  # noqa: F401
+        ADMIN_EMAIL, AUTHOR_EMAIL, PASSWORD as CLINIC_PASSWORD, browser, live_server,
+    )
+
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
 _example = read_example()
 USER = os.environ.get("SPEAKR_SMOKE_USER", _example.get("ADMIN_EMAIL", "admin@example.com"))
@@ -52,7 +59,7 @@ PASSWORD = os.environ.get("SPEAKR_SMOKE_PASSWORD", _example.get("ADMIN_PASSWORD"
 
 MENU_ENTRIES = ("Notifications", "Settings", "Sign out")
 # A translation key: two or more dot-separated identifiers, the first one
-# lower case (nav.account, inquire.title, tokenBudget.percentage).
+# lower case (nav.account, tokenBudget.percentage).
 TRANSLATION_KEY = re.compile(r"\b[a-z][a-zA-Z]*(?:\.[a-zA-Z]+)+\b")
 
 
@@ -132,360 +139,146 @@ def test_settings_pages(browser_page, path):
     _check_common(page, problems, path)
 
 
-USER_SORT_STORAGE_KEY = "speakr.adminUserSort"
-# Sort key of each column of the User Management table, in the order of the
-# columns, with the direction of the first click.
-USER_SORT_COLUMNS = (
-    ("id", "id", "asc"),
-    ("username", "username", "asc"),
-    ("email", "email", "asc"),
-    ("admin", "is_admin", "desc"),
-    ("recordings", "recordings_count", "desc"),
-    ("storage used", "storage_used", "desc"),
-    ("last active", "last_active", "desc"),
-)
+USER_SORT_KEYS = ("id", "username", "email", "is_admin", "recordings_count", "storage_used", "last_active")
 
 
 def _admin_users_table(page):
-    """The User Management table (the only one with a Last active column)."""
-    table = page.locator("table").filter(
-        has=page.locator("th", has_text="Last active")).first
-    table.locator("th", has_text="Last active").first.wait_for(
-        state="visible", timeout=15000)
+    table = page.get_by_test_id("clinic-users-view").get_by_role("table", name="Konten", exact=True)
+    table.locator("tbody tr").first.wait_for(state="visible", timeout=15000)
     return table
 
 
-def _admin_user_ids(table):
-    """The ids of the listed users, in the order of the rows."""
-    return [int(text) for text in table.locator("tbody tr.user-row td:first-child").all_inner_texts()]
+@pytest.fixture
+def clinic_account_page(live_server, browser):
+    base, _ = live_server
+    with browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US",
+                             service_workers="block") as context:
+        # This fixture exercises only the loopback server, not third-party assets.
+        context.route(re.compile(r"^https?://"), lambda route: (
+            route.continue_() if route.request.url.startswith(f"{base}/") else route.abort()
+        ))
+        page = context.new_page()
+        problems = PageProblems(page, base)
+        login(page, base, ADMIN_EMAIL, CLINIC_PASSWORD)
+        page.goto("about:blank")
+        problems.reset()
+        yield base, page, problems
 
 
-def _is_user_list_request(response, **params):
-    """True for a response of GET /admin/users with these query parameters."""
-    if "/admin/users?" not in response.url or response.request.method != "GET":
-        return False
-    query = dict(pair.split("=", 1) for pair in response.url.split("?", 1)[1].split("&"))
-    return all(query.get(name) == str(value) for name, value in params.items())
+def _open_clinic_accounts(base, page, problems):
+    # The activity tile is withheld without a statistics grant or staging collection.
+    problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+    problems.expect(404, "/api/clinic/v1/statistics/collection")
+    assert page.goto(f"{base}/admin").status == 200
+    return _admin_users_table(page)
 
 
-def _forget_user_sort(page):
-    page.evaluate("key => { try { localStorage.removeItem(key); } catch (e) {} }", USER_SORT_STORAGE_KEY)
-
-
-def _expected_user_order(users, key, order):
-    """The ids of all users in the order of ``key``: equal values by id."""
-    def value(user):
-        if key == "last_active":
-            # Never used first in ascending order, last in descending order.
-            return (user["last_seen_at"] is not None, user["last_seen_at"] or "")
-        if key in ("username", "email"):
-            return user[key].lower()
-        if key == "is_admin":
-            return bool(user[key])
-        return user[key]
-    if key == "id":
-        return sorted((user["id"] for user in users), reverse=(order == "desc"))
-    rows = sorted(users, key=lambda user: user["id"])
-    rows.sort(key=value, reverse=(order == "desc"))
-    return [user["id"] for user in rows]
-
-
-def test_admin_users_table_shows_last_active(browser_page):
-    """The User Management table renders the Last active column from the listing.
-
-    A fresh instance exercises it with the admin who just signed in: a
-    relative time in muted text, with the full date and time in the title and
-    no color for an online state. A row without a recorded time must say
-    "Never" instead of leaving the cell blank. A click on the column header
-    sorts the list on the server and marks the header as sorted.
-    """
-    page, problems = browser_page
-    _open(page, problems, "/admin")
-
-    table = page.locator("table").filter(
-        has=page.locator("th", has_text="Last active")).first
-    header = table.locator("th", has_text="Last active").first
-    header.wait_for(state="visible", timeout=15000)
-
-    headers = [h.strip().lower() for h in table.locator("thead th").all_inner_texts()]
-    assert headers[-2:] == ["last active", "actions"], (
-        f"/admin: Last active is not the column before Actions: {headers}")
-
-    last_active_column = headers.index("last active")
-
-    def check_rows():
-        rows = table.locator("tbody tr")
-        checked = 0
-        for index in range(rows.count()):
-            cells = rows.nth(index).locator("td")
-            if cells.count() == 1 and cells.first.get_attribute("colspan"):
-                continue  # the empty-state or loading row
-            assert cells.count() == len(headers), f"/admin: incomplete user row {index}"
-            cell = cells.nth(last_active_column)
-            text = cell.inner_text().strip()
-            assert text, f"/admin: empty Last active cell in row {index}"
-            cell_classes = cell.get_attribute("class") or ""
-            assert "text-[var(--text-muted)]" in cell_classes, (
-                f"/admin: Last active is not muted: {cell_classes}")
-            value = cell.locator("time, span").first
-            classes = (value.get_attribute("class") or "") + " " + cell_classes
-            assert "success" not in classes and "danger" not in classes, (
-                f"/admin: {text!r} carries an online color: {classes}")
-            if text == "Never":
-                assert value.evaluate("el => el.tagName") == "SPAN", (
-                    "/admin: Never should not be a time element")
-                assert not value.get_attribute("title"), (
-                    "/admin: Never should not carry a timestamp title")
-            else:
-                assert value.evaluate("el => el.tagName") == "TIME", (
-                    f"/admin: {text!r} is not a time element")
-                stamp = value.get_attribute("datetime")
-                assert stamp, f"/admin: {text!r} has no machine-readable datetime"
-                assert stamp.endswith("Z"), (
-                    f"/admin: {text!r} datetime is not an explicit UTC instant: {stamp}")
-                assert value.get_attribute("title"), (
-                    f"/admin: {text!r} has no full date and time in its title")
-            checked += 1
-        return checked
-
-    assert check_rows(), "/admin: no user rows to check"
-
-    # Sorting: the list is ordered by id at first, so the column has no
-    # aria-sort. The first click asks the server for the most recent first.
-    assert header.get_attribute("aria-sort") is None
-    with page.expect_response(
-            lambda r: _is_user_list_request(r, sort="last_active")) as sorted_response:
-        header.locator("button").click()
-    assert "order=desc" in sorted_response.value.url, sorted_response.value.url
-    assert sorted_response.value.ok
-    page.wait_for_function(
-        "el => el.getAttribute('aria-sort') === 'descending'", arg=header.element_handle())
-    with page.expect_response(
-            lambda r: _is_user_list_request(r, sort="last_active", order="asc")):
-        header.locator("button").click()
-    page.wait_for_function(
-        "el => el.getAttribute('aria-sort') === 'ascending'", arg=header.element_handle())
-    assert check_rows(), "/admin: no user rows after sorting"
-    _forget_user_sort(page)
+@pytest.mark.parametrize("live_server", ["paged_accounts"], indirect=True)
+def test_admin_account_editor_shows_last_active(clinic_account_page):
+    base, page, problems = clinic_account_page
+    table = _open_clinic_accounts(base, page, problems)
+    view = page.get_by_test_id("clinic-users-view")
+    for email in (ADMIN_EMAIL, AUTHOR_EMAIL):
+        response = page.request.get(f"{base}/admin/users?search={quote(email)}")
+        assert response.ok
+        account = next(row for row in response.json()["users"] if row["email"] == email)
+        stamp = account["last_seen_at"]
+        if email == ADMIN_EMAIL:
+            assert stamp and stamp.endswith("Z")
+            shown = page.evaluate("stamp => new Date(stamp).toLocaleString('de-CH')", stamp)
+        else:
+            assert stamp is None
+            shown = "Noch nie"
+        view.get_by_placeholder("Anmeldename oder E-Mail").fill(email)
+        playwright_api.expect(table.locator("tbody td[id$='-email']")).to_have_text([email])
+        table.get_by_role("button", name=f"Bearbeiten: {account['username']}", exact=True).click()
+        playwright_api.expect(view.get_by_text(f"Zuletzt aktiv: {shown} ·", exact=False)).to_be_visible()
+        view.get_by_role("button", name="Abbrechen", exact=True).click()
     _check_common(page, problems, "/admin")
 
 
-def test_admin_users_table_sorting(browser_page):
-    """Every data column of the User Management table is sorted on the server.
+@pytest.mark.parametrize("live_server", ["paged_accounts"], indirect=True)
+def test_admin_account_sorting(clinic_account_page):
+    """The clinic sort control sends both directions to the paged list."""
+    base, page, problems = clinic_account_page
+    table = _open_clinic_accounts(base, page, problems)
+    view = page.get_by_test_id("clinic-users-view")
+    sort = view.get_by_label("Sortierung", exact=True)
 
-    The list is paged and searched on the server, so an order made from the
-    rows of one page would be wrong. Seventeen accounts are added, which is
-    more than one page of fifteen, with usernames in the reverse of the order
-    of their ids. For each column and both directions the ids of the rows of
-    all pages, read from the table, must be the order of all accounts. The
-    seeded recordings belong to the first admin, so that account moves to the
-    last page when the list is sorted by recordings in ascending order.
+    def list_request(response, key, order, page_number=1, search=""):
+        url = urlsplit(response.url)
+        params = parse_qs(url.query)
+        return (url.path == "/admin/users" and response.request.method == "GET"
+                and params.get("per_page") == ["15"] and params.get("page", ["1"]) == [str(page_number)]
+                and params.get("sort", ["id"]) == [key] and params.get("order", ["asc"]) == [order]
+                and params.get("search", [""]) == [search])
 
-    Also checked: the direction of the first click and its reverse, aria-sort
-    on the sorted column only, the first page after a change of the sort, the
-    sort with a search, the rows kept and marked busy while a page is loading,
-    a late response that is not shown, the sort kept after a reload, and the
-    sort control above the table at phone width.
-    """
-    page, problems = browser_page
-    _open(page, problems, "/admin")
-    _forget_user_sort(page)
-    run = os.urandom(3).hex()
-    csrf = page.locator("meta[name=csrf-token]").get_attribute("content")
-    created = []
+    def assert_rows(body):
+        expected = [row["email"] for row in body["users"]]
+        cells = table.locator("tbody td[id$='-email']")
+        playwright_api.expect(cells).to_have_text(expected)
 
-    def api(method, path, data=None):
-        return page.request.fetch(f"{BASE}{path}", method=method,
-                                  headers={"X-CSRFToken": csrf}, data=data)
+    assert sort.input_value() == "username:asc"
+    for key in USER_SORT_KEYS:
+        for order in ("desc", "asc"):
+            with page.expect_response(lambda r: list_request(r, key, order)) as received:
+                sort.select_option(f"{key}:{order}")
+            body = received.value.json()
+            assert (body["sort"], body["order"]) == (key, order)
+            assert_rows(body)
 
+    total_pages = body["pagination"]["total_pages"]
+    assert total_pages > 1, "the synthetic fixture must span more than one account page"
+    first_page_ids = {row["id"] for row in body["users"]}
+    assert len(first_page_ids) == 15
+    pagination = view.get_by_role("navigation", name="Kontenseiten")
+    with page.expect_response(lambda r: list_request(r, "last_active", "asc", page_number=2)) as received:
+        pagination.get_by_role("button", name="Weiter", exact=True).click()
+    second_page = received.value.json()
+    assert second_page["pagination"]["page"] == 2
+    assert second_page["users"] and first_page_ids.isdisjoint(row["id"] for row in second_page["users"])
+    assert_rows(second_page)
+    playwright_api.expect(pagination).to_contain_text(f"Seite 2 von {total_pages}")
+
+    # Hold an older sort while a newer search is rendered, then return a stale
+    # empty page. The latest results must remain visible.
+    held = []
+    stale_pattern = re.compile(r"/admin/users\?per_page=15&sort=email$")
+    cells = table.locator("tbody td[id$='-email']")
+    before = cells.all_text_contents()
+    assert before
+    page.route(stale_pattern, lambda route: held.append(route))
     try:
-        for number in range(17):
-            # Later ids have earlier names; some names begin with a capital.
-            letter = "zyxwvutsrqponmlkj"[number]
-            username = f"{letter.upper() if number % 3 == 0 else letter}sort{run}"
-            response = api("POST", "/admin/users", {
-                "username": username, "email": f"{number:02d}sort{run}@example.com",
-                "password": f"Sort-{os.urandom(9).hex()}", "is_admin": number % 5 == 0})
-            assert response.status == 201, f"user {username}: {response.status} {response.text()}"
-            created.append(response.json()["id"])
-
-        _open(page, problems, "/admin")
-        everyone = api("GET", "/admin/users?per_page=1000").json()["users"]
-        assert len(everyone) > 15, "/admin: the accounts do not fill more than one page"
-        # The instance of the image smoke test has no recordings; the check
-        # of the account with recordings is left out there.
-        has_recordings = any(user["recordings_count"] for user in everyone)
-
-        table = _admin_users_table(page)
-        headers = table.locator("thead th")
-        labels = [h.strip().lower() for h in headers.all_inner_texts()]
-        assert labels == [label for label, _, _ in USER_SORT_COLUMNS] + ["actions"], (
-            f"/admin: unexpected User Management columns: {labels}")
-        index = {label: i for i, label in enumerate(labels)}
-        assert headers.nth(index["actions"]).locator("button").count() == 0, (
-            "/admin: the Actions column should not be sortable")
-        assert not page.locator("[data-user-sort-compact]").is_visible(), (
-            "/admin: the sort control for narrow widths is shown at 1400 px")
-
-        def assert_marked(label, order):
-            """aria-sort is on this column only, and the table is not busy."""
-            page.wait_for_function(
-                "([el, want]) => el.getAttribute('aria-sort') === want",
-                arg=[headers.nth(index[label]).element_handle(),
-                     "ascending" if order == "asc" else "descending"])
-            for other in labels[:-1]:
-                if other != label:
-                    assert headers.nth(index[other]).get_attribute("aria-sort") is None, (
-                        f"/admin: {other} has aria-sort while {label} is sorted")
-            page.wait_for_function("el => el.getAttribute('aria-busy') === 'false'",
-                                   arg=table.element_handle())
-
-        def ids_of_all_pages(key, order):
-            """The ids of the first page (shown now) and of every next page."""
-            listed = _admin_user_ids(table)
-            assert len(listed) == 15, f"/admin: {len(listed)} rows on the first page"
-            next_page = page.locator("button[aria-label='Next page']")
-            page_number = 1
-            while next_page.is_enabled():
-                page_number += 1
-                with page.expect_response(lambda r: _is_user_list_request(
-                        r, page=page_number, sort=key, order=order)):
-                    next_page.click()
-                page.wait_for_function(
-                    "([el, first]) => el.getAttribute('aria-busy') === 'false'"
-                    " && el.querySelector('tbody tr.user-row td').innerText.trim() !== String(first)",
-                    arg=[table.element_handle(), listed[-15] if len(listed) >= 15 else -1])
-                listed.extend(_admin_user_ids(table))
-            return listed
-
-        # Without a stored sort the list is in the order of the ids.
-        assert_marked("id", "asc")
-        assert ids_of_all_pages("id", "asc") == _expected_user_order(everyone, "id", "asc")
-
-        for label, key, first_order in USER_SORT_COLUMNS[1:] + USER_SORT_COLUMNS[:1]:
-            for order in (first_order, "desc" if first_order == "asc" else "asc"):
-                # The change is requested from the server and starts at page 1,
-                # although the last page was open.
-                with page.expect_response(lambda r: _is_user_list_request(
-                        r, sort=key, order=order, page=1, per_page=15)) as response:
-                    headers.nth(index[label]).locator("button").click()
-                body = response.value.json()
-                assert (body["sort"], body["order"]) == (key, order)
-                assert_marked(label, order)
-                listed = ids_of_all_pages(key, order)
-                assert listed == _expected_user_order(everyone, key, order), (
-                    f"/admin: {key} {order} is not the order of all accounts: {listed}")
-
-        if has_recordings:
-            # Recordings ascending: the owner of the seeded recordings is on the
-            # last page, which an order of the first page alone could not show.
-            owner = max(everyone, key=lambda user: user["recordings_count"])["id"]
-            with page.expect_response(lambda r: _is_user_list_request(
-                    r, sort="recordings_count", order="desc")):
-                headers.nth(index["recordings"]).locator("button").click()
-            assert_marked("recordings", "desc")
-            assert _admin_user_ids(table)[0] == owner
-            with page.expect_response(lambda r: _is_user_list_request(
-                    r, sort="recordings_count", order="asc")):
-                headers.nth(index["recordings"]).locator("button").click()
-            assert_marked("recordings", "asc")
-            assert owner not in _admin_user_ids(table), (
-                "/admin: the account with recordings is on the first page of the ascending order")
-
-        # A search keeps the sort, and its result is in that order.
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, sort="username", order="asc")):
-            headers.nth(index["username"]).locator("button").click()
-        assert_marked("username", "asc")
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, search=f"sort{run}", sort="username", order="asc", page=1)):
-            page.get_by_placeholder("Search users").fill(f"sort{run}")
-        page.wait_for_function(
-            "([el, want]) => el.getAttribute('aria-busy') === 'false'"
-            " && el.querySelector('tbody tr.user-row td').innerText.trim() === String(want)",
-            arg=[table.element_handle(), created[-1]])
-        mine = [user for user in everyone if user["id"] in created]
-        found = ids_of_all_pages("username", "asc")
-        assert found == _expected_user_order(mine, "username", "asc")
-        assert found[0] == created[-1], (
-            "/admin: the name that is first in the alphabet belongs to the last id")
-
-        # While a page is loading the rows stay and the table is marked busy.
-        # The request for the order by email is held back; the order by id is
-        # requested meanwhile, and the held request, cancelled or answered
-        # late, does not change the table.
-        held = []
-        page.route("**/admin/users?*sort=email*", lambda route: held.append(route))
-        shown = _admin_user_ids(table)
-        assert shown, "/admin: no rows before the held request"
-        headers.nth(index["email"]).locator("button").click()
-        page.wait_for_function("el => el.getAttribute('aria-busy') === 'true'",
-                               arg=table.element_handle())
-        assert _admin_user_ids(table) == shown, "/admin: the rows were changed while loading"
-        assert headers.nth(index["email"]).get_attribute("aria-sort") == "ascending"
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, sort="id", order="asc")):
-            headers.nth(index["id"]).locator("button").click()
-        assert_marked("id", "asc")
-        assert len(held) == 1, f"/admin: {len(held)} requests for the order by email"
-        try:
-            held[0].continue_()
-        except Exception:  # cancelled by the page when the newer request was made
-            pass
-        page.unroute("**/admin/users?*sort=email*")
-        page.wait_for_timeout(1000)
-        assert_marked("id", "asc")
-        assert _admin_user_ids(table) == _expected_user_order(mine, "id", "asc")[:15]
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, sort="id", order="desc")):
-            headers.nth(index["id"]).locator("button").click()
-        assert_marked("id", "desc")
-
-        # The sort is kept for this browser: after a reload the first request
-        # asks for it and the header shows it.
-        with page.expect_response(lambda r: _is_user_list_request(r, sort="id", order="desc")):
-            page.reload()
-        table = _admin_users_table(page)
-        headers = table.locator("thead th")
-        assert_marked("id", "desc")
-
-        # At phone width the table is scrolled sideways; the sort is offered
-        # above it as a select with a button for the direction.
-        page.set_viewport_size({"width": 390, "height": 800})
-        compact = page.locator("[data-user-sort-compact]")
-        compact.wait_for(state="visible", timeout=5000)
-        assert compact.locator("select").input_value() == "id"
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, sort="storage_used", order="desc", page=1)):
-            compact.locator("select").select_option("storage_used")
-        assert_marked("storage used", "desc")
-        with page.expect_response(lambda r: _is_user_list_request(
-                r, sort="storage_used", order="asc", page=1)):
-            compact.locator("[data-user-sort-direction]").click()
-        assert_marked("storage used", "asc")
-        assert "Ascending" in compact.locator("[data-user-sort-direction]").inner_text()
-        overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-        assert overflow <= 0, f"/admin: the page is {overflow} px wider than the phone screen"
-        page.set_viewport_size({"width": 1400, "height": 900})
-
-        _check_common(page, problems, "/admin")
+        with page.expect_request(stale_pattern):
+            sort.select_option("email:asc")
+        assert cells.all_text_contents() == before
+        with page.expect_response(lambda r: list_request(r, "email", "asc", search=ADMIN_EMAIL)) as received:
+            view.get_by_placeholder("Anmeldename oder E-Mail").fill(ADMIN_EMAIL)
+        current = received.value.json()
+        assert current["users"]
+        assert_rows(current)
+        with page.expect_response(lambda r: list_request(r, "email", "asc")) as stale:
+            held[0].fulfill(json={**current, "users": []})
+        stale.value.finished()
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert_rows(current)
     finally:
-        page.set_viewport_size({"width": 1400, "height": 900})
-        _forget_user_sort(page)
-        for user_id in created:
-            api("DELETE", f"/admin/users/{user_id}")
+        page.unroute(stale_pattern)
 
+    page.set_viewport_size({"width": 820, "height": 800})  # Narrow desktop, fine pointer.
+    playwright_api.expect(sort).to_be_visible()
+    with page.expect_response(lambda r: list_request(r, "storage_used", "desc", search=ADMIN_EMAIL)) as received:
+        sort.select_option("storage_used:desc")
+    assert_rows(received.value.json())
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-def test_inquire_page(browser_page):
-    page, problems = browser_page
-    response = _open(page, problems, "/inquire")
-    if response is None or response.status != 200 or "/inquire" not in page.url:
-        pytest.skip("Inquire mode is not enabled")
-    problems.failed[:] = [f for f in problems.failed if "/inquire " not in f]
-    assert page.locator("#inquire-app[data-v-app]").count() == 1, "/inquire: the app did not mount"
-    _check_header_translated(page, "/inquire", "#inquire-app header")
-    _check_user_menu(page, "/inquire")
-    _check_common(page, problems, "/inquire")
+    _check_common(page, problems, "/admin")
+    page.set_viewport_size({"width": 390, "height": 800})
+    hint = page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.", exact=True)
+    playwright_api.expect(hint).to_be_visible()
+    playwright_api.expect(page.get_by_role("link", name="Zur Aufnahme", exact=True)).to_be_visible()
+    playwright_api.expect(view).to_be_hidden()
+    _check_common(page, problems, "/admin")
 
 
 def test_a_recording_detail_view(browser_page):
@@ -498,55 +291,3 @@ def test_a_recording_detail_view(browser_page):
     _open(page, problems, path)
     _check_user_menu(page, path)
     _check_common(page, problems, path)
-
-
-_CHAT_GAP = """() => {
-    const p = document.querySelector('.floating-chat-panel');
-    const c = document.getElementById('mainContentColumns');
-    if (!p || !c) return null;
-    const r = p.getBoundingClientRect(), b = c.getBoundingClientRect();
-    return {dx: Math.round(b.right - r.right), dy: Math.round(b.bottom - r.bottom),
-            inside: r.top >= b.top && r.left >= b.left && r.right <= b.right && r.bottom <= b.bottom};
-}"""
-
-
-def test_the_chat_panel_layout_is_shared_and_anchored(browser_page):
-    """One chat layout for every recording, kept as a gap to the content area's corner.
-
-    It used to be saved per recording with absolute coordinates: the panel
-    opened on some recordings only, and after a window or sidebar change it
-    floated in the middle of the page.
-    """
-    page, _ = browser_page
-    listing = page.request.get(f"{BASE}/api/recordings?per_page=2")
-    items = listing.json().get("recordings", []) if listing.ok else []
-    if len(items) < 2:
-        pytest.skip("needs two recordings")
-    first, second = (f"/recordings/{r['id']}" for r in items[:2])
-    page.goto(f"{BASE}{first}")
-    page.wait_for_timeout(2500)
-    page.evaluate("() => localStorage.removeItem('chat_panel_layout')")
-    page.click(".floating-chat-fab")
-    page.wait_for_timeout(300)
-    head = page.locator(".floating-chat-header-title").bounding_box()
-    page.mouse.move(head["x"] + 20, head["y"] + 10)
-    page.mouse.down()
-    page.mouse.move(head["x"] - 80, head["y"] - 40, steps=8)
-    page.mouse.up()
-    page.wait_for_timeout(300)
-    moved = page.evaluate(_CHAT_GAP)
-    assert moved and moved["inside"]
-
-    page.goto(f"{BASE}{second}")
-    page.wait_for_timeout(2500)
-    there = page.evaluate(_CHAT_GAP)
-    assert there is not None, "the chat panel did not open on the second recording"
-    assert there["inside"] and abs(there["dx"] - moved["dx"]) <= 1
-
-    page.set_viewport_size({"width": 1200, "height": 900})
-    page.wait_for_timeout(600)
-    narrower = page.evaluate(_CHAT_GAP)
-    assert narrower["inside"] and abs(narrower["dx"] - moved["dx"]) <= 1
-    keys = page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('chat_panel'))")
-    assert keys == ["chat_panel_layout"]
-    page.set_viewport_size({"width": 1400, "height": 900})

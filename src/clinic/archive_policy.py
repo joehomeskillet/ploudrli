@@ -264,7 +264,7 @@ def request_deletion(
         raise ArchivePolicyError("transition_failed")
     existing = session.query(ClinicDeletionRequest).filter_by(request_id=request_id).one_or_none()
     if existing is not None:
-        if existing.dictation_id != dictation.id:
+        if existing.dictation_id != dictation.id or existing.actor_user_id != actor_user_id:
             raise ArchivePolicyError("request_id")
         return DeletionRequestResult(
             dictation_id=dictation.id,
@@ -289,7 +289,7 @@ def request_deletion(
             session.add(row)
     except IntegrityError:
         winner = session.query(ClinicDeletionRequest).filter_by(request_id=request_id).one_or_none()
-        if winner is None or winner.dictation_id != dictation.id:
+        if winner is None or winner.dictation_id != dictation.id or winner.actor_user_id != actor_user_id:
             raise ArchivePolicyError("request_id")
         return DeletionRequestResult(
             dictation_id=dictation.id,

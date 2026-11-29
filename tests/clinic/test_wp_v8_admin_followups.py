@@ -38,12 +38,11 @@ SEED = '''
     db.session.add(rec); db.session.flush()
     dic = ClinicDictation(recording_id=rec.id, author_user_id=typist.id, pool_id=pool.id, version_counter=0)
     db.session.add(dic); db.session.commit()
-    ids = dict(admin=admin.id, lead=lead.id, typist=typist.id, other=other.id, dictation=dic.id,
-               approvers=[u.id for u in approvers])
+    ids.update(dictation=dic.id, approvers=[u.id for u in approvers])
 '''
-_ANCHOR = "    ids = dict(admin=admin.id, lead=lead.id, typist=typist.id, other=other.id)\n"
-assert _ANCHOR in SERVER
-ACC_SERVER = SERVER.replace(_ANCHOR, SEED)
+_ANCHOR = "from werkzeug.serving import make_server\n"
+assert SERVER.count(_ANCHOR) == 1
+ACC_SERVER = SERVER.replace(_ANCHOR, SEED + _ANCHOR)
 
 
 @pytest.fixture(scope="module")
@@ -154,7 +153,8 @@ def test_non_admin_account_never_reaches_the_abnahme_page(acc_server, browser):
 def test_template_keeps_one_client_and_mounts_the_acceptance_module_in_the_clinic_block():
     src = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert src.count("createClinicApiClient()") == 1
-    block = src.split("{% if clinic_mode %}\n    <!-- Clinic administration panels", 1)[1]
+    assert "clinic_mode" not in src
+    before, block = src.split("<!-- Clinic administration panels", 1)
     assert "js/clinic/acceptance-policy-ui.js" in block and "clinic-policy-panel-" in block
-    assert "acceptance-policy-ui.js" not in src.split("{% if clinic_mode %}\n    <!-- Clinic administration panels", 1)[0]
+    assert "acceptance-policy-ui.js" not in before
     assert re.search(r"id: 'acceptance', label: 'Abnahme'.*probeVia: adminClient", block)
