@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 VERSION = "0.11.1-preview.1"
-FILENAME = "Speakr-Import-win-x64-preview.exe"
+FILENAME = "Ploudrli-Import-win-x64-preview.exe"
 MARKER = "UNSIGNED-DEVELOPMENT.txt"
 MANIFEST = "agent-package-manifest.json"
 NOTICES = "THIRD-PARTY-NOTICES.txt"
@@ -79,6 +79,7 @@ def publish(output):
         (output / NOTICES).write_text(notices, encoding="utf-8")
     (output / MARKER).write_text("Unsignierte Entwicklungsversion. Kein signiertes Release.\n", encoding="utf-8")
     files = {name: checksum(output / name) for name in (FILENAME, MARKER, NOTICES)}
+    # package_id stays the durable update identity of installed agents.
     manifest = {"package_id": "speakr-clinic-import-agent", "version": VERSION,
                 "channel": "unsigned-development", "distribution_marker": "UNSIGNED-DEVELOPMENT",
                 "source_commit": edition, "runtime_identifier": "win-x64", "self_contained": True,

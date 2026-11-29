@@ -1,6 +1,6 @@
-# Windows import agent
+# Ploudrli Windows import agent
 
-Clinic fork agent that imports dictation files from explicitly configured folders or removable-device roots. It is a machine principal. It is not a speaker, a recorder, or a remote-control client.
+The Ploudrli import agent imports dictation files from explicitly configured folders or removable-device roots. It is a machine principal. It is not a speaker, a recorder, or a remote-control client.
 
 ## Windows x64 preview
 
@@ -9,6 +9,10 @@ Download the [standalone preview executable](https://github.com/joehomeskillet/s
 ```powershell
 Get-FileHash -Algorithm SHA256 .\Speakr-Import-win-x64-preview.exe
 ```
+
+The published `windows-import-v0.11.1-preview.1` asset keeps its original name `Speakr-Import-win-x64-preview.exe` and shows the window title **Speakr Import-Agent**. Builds from this source (`packaging/build_windows_preview.py`) are named `Ploudrli-Import-win-x64-preview.exe` and show **Ploudrli Import-Agent**. Use the filename listed in the `SHA256SUMS.txt` of the release you downloaded.
+
+An update keeps the Windows service name `SpeakrClinicImportAgent`, the package id `speakr-clinic-import-agent`, the intent signature version `speakr-import-intent-v2`, the DPAPI secret file (machine identity, spool key, intent key) and the encrypted spool. Installed agents therefore keep their identity, pending spool entries and receipts. These identifiers are technical and are not shown to users.
 
 Follow the illustrated instructions in [Deutsch](../../docs/de/user-guide/companion-apps.md#windows-importagent) or [English](../../docs/user-guide/companion-apps.md#windows-import-agent) to set the clinic's HTTPS server address. Open the verified EXE in a writable folder or run `.\Speakr-Import-win-x64-preview.exe --configure`. Saving writes `import-server.json` beside the EXE. For a dialog-only test, a separate portable folder is enough. In a service installation, restrict write access to authorized operators. A working import also requires a registered machine identity, a client certificate and approved sources.
 

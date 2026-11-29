@@ -10,7 +10,7 @@ namespace Speakr.Clinic.ImportAgent.Worker;
 [SupportedOSPlatform("windows")]
 internal static class ServerAddressDialog
 {
-    private const string Title = "Speakr Import-Agent";
+    private const string Title = "Ploudrli Import-Agent";
 
     public static int Show(ServerAddressSettings settings, Func<AgentOptions> readDeployment)
     {
