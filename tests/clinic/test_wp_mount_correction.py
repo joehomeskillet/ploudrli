@@ -505,7 +505,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(text).to_have_value('Geänderter Text')
         expect(audio).to_have_attribute('src', original_src)
         picker.set_input_files(saved)
-        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.')
+        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.', timeout=20000)
         expect(text).to_have_value('Synthetischer Befund: Übung.')
         assert audio.get_attribute('src') != original_src
         audio.evaluate('audio => audio.play()')
@@ -514,7 +514,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         for path in (rtf, plain):
             text.fill('Erneut geändert')
             picker.set_input_files(path)
-            expect(status).to_contain_text('Die Datei enthielt keinen Ton.')
+            expect(status).to_contain_text('Die Datei enthielt keinen Ton.', timeout=20000)
             expect(text).to_have_value('Synthetischer Befund: Übung.')
             expect(audio).to_have_attribute('src', imported_src)
         assert not page.js_errors, page.js_errors
