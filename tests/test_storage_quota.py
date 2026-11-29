@@ -24,7 +24,7 @@ from src.app import app, db
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import APIToken, Notification, Recording, SystemSetting, User
 from src.services import storage_quota as sq
-from tests.clinic.clinic_support import hash_legacy_token, local_session
+from tests.clinic.clinic_support import hash_legacy_token, drop_clinic_intake, join_author_pool, local_session, not_dictation_anchor
 from tests.test_cov_recordings_write import _do_upload, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -43,6 +43,8 @@ def world():
         db.session.add(u)
         db.session.commit()
         made["users"].append(u.id)
+        join_author_pool(u.id)  # clinic intake (SA-31): web uploads need an author pool
+        db.session.refresh(u)  # loaded again after that commit, for the upload threads
         return u
 
     def rec(u, size, removed=False):
@@ -56,6 +58,7 @@ def world():
         made.update(user=user, rec=rec)
         yield made
         db.session.rollback()
+        drop_clinic_intake(made["users"])
         for uid in made["users"]:
             ClinicAccountPolicy.query.filter_by(user_id=uid).delete()
             Notification.query.filter_by(user_id=uid).delete()
@@ -159,7 +162,7 @@ def test_overlapping_uploads_cannot_both_use_the_same_room(world):
     refused = next(body for code, body in results if code == 507)
     assert refused["code"] == "storage_quota_exceeded"
     assert refused["used_bytes"] == size and refused["file_bytes"] == size
-    assert Recording.query.filter_by(user_id=u.id).count() == 1
+    assert Recording.query.filter_by(user_id=u.id).filter(not_dictation_anchor()).count() == 1
     assert sq.usage(u)["used_bytes"] == size
     assert uploaded == 1 and enqueued == 1
 
@@ -179,7 +182,7 @@ def test_an_upload_that_fills_the_quota_exactly_is_accepted(world):
         assert _do_upload(client, payload=b"\x00" * MB).status_code == 202
         resp = _do_upload(client, payload=b"\x00")
     assert resp.status_code == 507 and resp.get_json()["file_bytes"] == 1
-    assert Recording.query.filter_by(user_id=u.id).count() == 1
+    assert Recording.query.filter_by(user_id=u.id).filter(not_dictation_anchor()).count() == 1
 
 
 def test_reserve_room_leaves_the_user_unchanged(world):
@@ -214,7 +217,7 @@ def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
                       content_type="multipart/form-data")
     assert resp.status_code == 302 and "/login" in resp.headers["Location"]
-    assert Recording.query.filter_by(user_id=u.id).count() == 1
+    assert Recording.query.filter_by(user_id=u.id).filter(not_dictation_anchor()).count() == 1
 
 
 def test_a_session_cannot_open_at_the_quota(world):
@@ -251,7 +254,7 @@ def test_a_quota_notice_resolves_when_there_is_room(world):
     with pytest.raises(sq.StorageQuotaExceeded) as error:
         sq.check_room(u, 4096)
     sq.raise_notice(u, error.value, "meeting.mp3")
-    assert Recording.query.filter_by(user_id=u.id).count() == 1
+    assert Recording.query.filter_by(user_id=u.id).filter(not_dictation_anchor()).count() == 1
     notes = Notification.query.filter_by(user_id=u.id, kind=sq.KIND_STORAGE_QUOTA_REACHED).all()
     assert len(notes) == 1 and notes[0].params["filename"] == "meeting.mp3"
     # Room again: the notice is resolved on the next check that fits.

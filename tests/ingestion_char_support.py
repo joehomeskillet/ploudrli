@@ -38,7 +38,7 @@ from src.models import (APIToken, Folder, ProcessingJob, Recording, RecordingTag
                         User)
 from src.services.job_queue import job_queue
 from src.services.storage import get_storage_service
-from tests.clinic.clinic_support import hash_legacy_token
+from tests.clinic.clinic_support import drop_clinic_intake, hash_legacy_token, join_author_pool
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -184,6 +184,7 @@ class World:
         db.session.add(self.user)
         db.session.commit()
         self.uid = self.user.id
+        join_author_pool(self.uid)  # clinic intake (SA-31): web uploads need an author pool
         self.username = self.user.username
         self.other_users = []
         self.client = _Client(app, app.response_class)
@@ -268,6 +269,8 @@ class World:
             return self._label(kind, value)
         if key in _SIZE_KEYS and isinstance(value, (int, float)):
             return "<size>"
+        if key == "dictation_id" and isinstance(value, str):
+            return "<dictation-id>"  # random UUID of the clinic dictation (SA-31 intake)
         if isinstance(value, float):
             return round(value, 1)
         if isinstance(value, str):
@@ -383,6 +386,7 @@ class World:
     def cleanup(self):
         db.session.rollback()
         uids = [self.uid, *self.other_users]
+        drop_clinic_intake(uids)
         rec_ids = [r.id for r in Recording.query.filter(Recording.user_id.in_(uids)).all()]
         with warnings.catch_warnings():
             # user <-> naming/transcript templates form a cycle; no case creates those rows.
