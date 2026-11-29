@@ -120,7 +120,7 @@ def test_v1_batch_uses_the_same_checks(world):
         resp = _post(ids["user"], "/api/v1/recordings/batch/transcribe", {"recording_ids": [ids["rec"]]})
     assert resp.status_code == 200
     assert resp.get_json()["results"][0] == {"id": ids["rec"], "success": False,
-                                             "error": "Recording is already being processed"}
+                                             "error": "Die Aufnahme wird bereits verarbeitet"}
     enq.assert_not_called()
 
 

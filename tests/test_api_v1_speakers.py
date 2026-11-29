@@ -340,7 +340,7 @@ def test_assign_invalid_value_type():
                               json={"speaker_map": {"SPEAKER_00": [1, 2, 3]}})
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
             body = resp.get_json()
-            assert "invalid value type" in body.get("error", "").lower(), f"Unexpected: {body}"
+            assert "ungültiger werttyp" in body.get("error", "").lower(), f"Unexpected: {body}"
         finally:
             _cleanup(rec)
             if cu:

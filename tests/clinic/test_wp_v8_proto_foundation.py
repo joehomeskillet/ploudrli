@@ -72,10 +72,11 @@ def test_index_links_clinic_stylesheet_without_requiring_the_legacy_flag(tmp_pat
     assert '@click="switchToUploadView"' not in index
 
 
-def test_admin_omits_clinic_assets_when_the_legacy_flag_is_unset(tmp_path):
+def test_admin_links_clinic_assets_without_requiring_the_legacy_flag(tmp_path):
+    # Q-STANDALONE / SA-21: the admin page is the clinic page with or without the old flag.
     admin = _render_admin(tmp_path, False)
-    assert "clinic-v8" not in admin
-    assert "v8-ui" not in admin
+    assert admin.count("css/clinic-v8.css") == 1
+    assert re.search(r'<body class="[^"]*\bv8-ui\b', admin)
 
 
 def test_every_rule_is_scoped_under_the_root_class():

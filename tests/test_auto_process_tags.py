@@ -223,7 +223,7 @@ class TestTagAutoProcessAPI(unittest.TestCase):
             }, content_type='application/json')
 
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('not available for group tags', resp.get_json()['error'])
+        self.assertIn('für Gruppen-Tags nicht verfügbar', resp.get_json()['error'])
 
         # Clean up
         db.session.delete(membership)
@@ -239,7 +239,7 @@ class TestTagAutoProcessAPI(unittest.TestCase):
             }, content_type='application/json')
 
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('not enabled', resp.get_json()['error'])
+        self.assertIn('nicht aktiviert', resp.get_json()['error'])
 
     def test_delete_tag_removes_auto_process_folder(self):
         """Deleting an auto-process tag should remove its empty folder."""

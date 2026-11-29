@@ -730,8 +730,8 @@ def _run_migrations(app, engine):
         # Configurable auto-export filenames (#348)
         if add_column_if_not_exists(engine, 'user', 'export_filename_template', 'VARCHAR(500)'):
             app.logger.info("Added export_filename_template column to user table")
-
-
+        if add_column_if_not_exists(engine, 'recording', 'export_filename', 'VARCHAR(500)'):
+            app.logger.info("Added export_filename column to recording table")
 
         # Update existing records to have proper order values (approximate by tag_id)
         try:
