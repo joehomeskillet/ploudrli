@@ -804,3 +804,209 @@ Vollständige wortgetreue Ausgaben auf diesem Host. [Finaler npm-Lauf](/tmp/ls-1
 Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- und Dark-Mode-Abnahme, Persona-Panel, Python-Gates, Lint, Typprüfung und OCR wurden nicht ausgeführt. Ältere Playwright-Assertions referenzieren zum Teil entfernte Zeilenaktionen und frühere Standardtabellen-Selektoren. Staging wurde für die Diagnose gelesen. Der Kandidat liegt als lokaler Commit vor.
 
 WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
+
+
+## AD-S4 · Systemverwaltung
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-s4`, Branch `clinic/ad-s4-admin-cleanup`, Basis `51f7aa3a5099f2a57ea8a83316c31885279509db`.
+- Die Änderung umfasst die Ansichten für Statistik, Einstellungen, Modellwahl und Audit samt Einstellungsdialog. Die zugewiesene Basis enthält keinen separaten Bereich «Ploudrli». Die wiederholten Speakr-Fusszeilen in den bearbeiteten Klinikansichten entfallen. Der vorhandene Zugang zur Navigation bleibt bestehen.
+- Nutzung und Kosten, technische Angaben zu Stimmprofilen, fehlgeschlagene Vorgänge und seltene Auditfilter sind aufklappbar. Die Einstellungen hinter «Weitere Einstellungen» behalten ihre Bearbeitungsfunktionen. Sichtbare manuell hinzugefügte Modelle erscheinen auch bei leerem Katalog.
+- Die Änderung verwendet die vorhandenen Theme-Farben. Backend, Berechtigungsprüfungen, Routen und API-Aufrufe behalten ihr Verhalten.
+
+### Texte vorher und nachher
+
+| Bereich | Vorher | Nachher |
+| --- | --- | --- |
+| Statistik | Systemstatistiken | Systemstatistik |
+| Statistik | «[Start] bis [Ende], verglichen mit den [Anzahl] Tagen davor» | «[Start] – [Ende]». Die Kennzahlen zeigen den Vergleich weiterhin. |
+| Statistik | Zustand | Verarbeitung |
+| Statistik | `#<id>` bei Fehlern | «Vorgang <Nummer>» in «Zuletzt fehlgeschlagene Aufnahmen» |
+| Statistik | Kompatibilität der Stimm-Embeddings | Stimmprofile |
+| Statistik | «Beim Start wird ein kurzer mitgelieferter Clip …» | Entfällt. Prüfergebnis und Prüfaktionen bleiben sichtbar. |
+| Statistik | Stimmräume (einer je Embedding-Modell) | Technische Details |
+| Statistik | Sprachmodell-Tokens pro Tag, nach Aufgabe | Sprachmodell: Tokens pro Tag |
+| Statistik | Embedding-Tokens pro Tag | Textsuche: Tokens pro Tag |
+| Statistik | Hinweis zu Monatsbudgets und Speicher unter der Tabelle | Entfällt. Die Spalten benennen den Zeitraum. |
+| Einstellungen | Modellkatalog für die Aufnahme | Modelle für die Aufnahme |
+| Einstellungen | «Sichtbare Modelle und Anzeigenamen für die Aufnahme. Der Katalogstandard gilt für die CPU-Transkription, solange in der Modellwahl keine eigene CPU-Kennung festgelegt ist.» | «Die Standardwahl gilt für den Prozessor, bis Sie unter ‹Modellwahl› ein anderes Modell festlegen.» |
+| Einstellungen | Erkennen / Wird erkannt… | Modelle suchen / Modelle werden gesucht … |
+| Einstellungen | Aktiver Connector / «Für diesen Connector können keine Modelle aufgelistet werden. Fügen Sie Modell-IDs unten hinzu.» | Dienst / «Fügen Sie Modelle von Hand hinzu.» |
+| Einstellungen | Modell-ID / Für Benutzer angezeigte Bezeichnung | Modell / Anzeigename |
+| Einstellungen | `saved`, `saved + discovered`, `discovered (…)`, `manual` | Gespeichert, Gefunden, Manuell |
+| Einstellungen | Keine Modelle konfiguriert mit Erläuterung | Keine Modelle eingerichtet. |
+| Einstellungen | Modell-ID hinzufügen | Modell hinzufügen |
+| Einstellungen | Fehlertext zur Teilnehmerliste beim Speichern der Modellauswahl | Die Auswahl konnte nicht gespeichert werden. |
+| Einstellungen | Interne Schlüssel, Beschreibung, Datentyp und Änderungszeit jeweils auf einer Karte | Lesbare Zeilen unter «Weitere Einstellungen». Die Zuordnung der Schlüssel steht unten. |
+| Einstellungen | In .env festgelegt / .env-Wert verwenden | Systemvorgabe / Systemvorgabe verwenden |
+| Einstellungen | `off`, `truncated`, `full` beim Anzeigen der IP-Speicherung | Aus, Gekürzt, Vollständig |
+| Einstellungsdialog | Generischer Titel, Schlüssel, Beschreibung und Datentyp | Name der Einstellung als Titel. Kurze Hinweise zu Eingabewerten mit besonderen Folgen bleiben sichtbar. |
+| Einstellungsdialog | `Enter <setting_type> value` | Wert eingeben |
+| Modellwahl | Speakr › Verwaltung › Modellwahl | Überschrift «Modellwahl» |
+| Modellwahl | «Lokale Modelle für neue Verarbeitungsaufträge festlegen.» / «Überträgt die Aufnahme in Text.» / «Fasst das gespeicherte Transkript zusammen.» | Entfallen. Überschriften benennen die Aufgaben. |
+| Modellwahl | GPU-Modell / CPU-Modell | Modell für die Grafikkarte / Modell für den Prozessor |
+| Modellwahl | Installationsvorgabe / Vom lokalen Dienst / Bestehender Standard | Systemvorgabe / Vorgabe des lokalen Dienstes / Standardmodell |
+| Modellwahl | Wirksam / Derzeit inaktiv / Keine Modellkennung gemeldet | In Gebrauch / Nicht in Gebrauch / Modell unbekannt |
+| Modellwahl | «Ohne eigene Auswahl gilt die Vorgabe der Installation oder des lokalen Dienstes.» | Entfällt. Die Felder bieten «Vorgabe übernehmen» an. |
+| Modellwahl | «Bitte den aktuellen Stand neu laden.» | «Bitte laden Sie den aktuellen Stand neu.» |
+| Modellwahl | «Für die Modellwahl fehlt die Administratorberechtigung.» | «Sie haben keinen Zugriff auf die Modellwahl.» |
+| Modellwahl | «Mindestens eine Modellkennung ist für den lokalen Dienst ungültig.» | «Der lokale Dienst akzeptiert mindestens eines der Modelle nicht.» |
+| Audit | Audit-Protokoll | System-Auditprotokoll |
+| Audit | Schließen / Benutzername oder ID / Aufnahme-ID / User-Agent | Schliessen / Name oder Kontonummer / Aufnahmenummer / Browserkennung |
+| Audit | Technische Ereigniscodes in den Tabellenzeilen | Deutsche Ereignisnamen. Die Rohcodes stehen unter «Ereigniscode» in den Zeilendetails. |
+
+Die Klinik blendet die doppelte Einstellung zum Schliessen des Audithinweises, interne Embedding-Schlüssel, die ungenutzte Ordneroption sowie die gesperrten Token- und Webhook-Optionen aus. Der gemeinsame Eingabedialog für manuell hinzugefügte Modelle verwendet weiter seinen bestehenden übersetzten Prompt. Er liegt ausserhalb der zugewiesenen Ansichten.
+
+### Angepasste Testtexte
+
+In `tests/clinic/test_admin_task_models_page.py`, `test_model_selection_reachable_and_saved`:
+
+- Sichtbarkeits-Assertion für «GPU-Modell» verwendet «Modell für die Grafikkarte».
+- Sichtbarkeits-Assertion für «CPU-Modell» verwendet «Modell für den Prozessor».
+- Locator für Eingabe und Persistenzprüfung verwendet «Modell für den Prozessor».
+
+#### Einstellungsnamen
+
+- `asr_async_jobs` → «Transkription im Hintergrund»
+- `asr_timeout_seconds` → «Zeitlimit für die Transkription»
+- `audit_log_enabled` → «Protokollierung»
+- `audit_log_record_views` → «Aufrufe und Wiedergaben protokollieren»
+- `audit_log_retention_days` → «Aufbewahrung des Protokolls (Tage)»
+- `audit_log_store_ip` → «IP-Adressen im Protokoll»
+- `auto_export_delete_with_recording` → «Automatisch exportierte Datei mitlöschen»
+- `custom_banner` → «Hinweis auf der Startseite»
+- `default_audio_player_position` → «Position des Audioplayers»
+- `default_color_scheme` → «Standard-Farbschema»
+- `default_storage_quota_mb` → «Speicherlimit für neue Konten (MB)»
+- `default_timezone` → «Standard-Zeitzone»
+- `default_ui_theme` → «Standard-Ansicht»
+- `disable_auto_summarization` → «Automatische Zusammenfassung ausschalten»
+- `disable_auto_translation` → «Automatische Übersetzung ausschalten»
+- `help_center_label` → «Name des Hilfelinks»
+- `help_center_url` → «Adresse des Hilfelinks»
+- `login_lockout_minutes` → «Dauer der Anmeldesperre (Min.)»
+- `login_max_failed_attempts` → «Fehlversuche bis zur Anmeldesperre»
+- `max_audio_only_video_size_mb` → «Dateilimit für Videos ohne Bildspeicherung (MB)»
+- `max_concurrent_uploads` → «Gleichzeitige Uploads»
+- `max_file_size_mb` → «Dateilimit für Audio»
+- `permission_create_groups` → «Wer Gruppen anlegen darf»
+- `recording_disclaimer` → «Hinweis vor der Aufnahme»
+- `recording_tombstone_days` → «Aufbewahrung der Löschvermerke (Tage)»
+- `session_idle_timeout_minutes` → «Automatisch abmelden nach (Min.)»
+- `transcript_length_limit` → «Maximale Textlänge für das Sprachmodell»
+- `upload_disclaimer` → «Hinweis vor dem Upload»
+- `user_search_scope` → «Wer bei der Benutzersuche angezeigt wird»
+- `users_can_delete` → «Benutzer dürfen eigene Aufnahmen löschen»
+- `video_passthrough_asr` → «Video an den Transkriptionsdienst senden»
+- `video_retention` → «Originalvideo behalten»
+
+#### Ereignisnamen
+
+- `auth.login.succeeded` → «Angemeldet»
+- `auth.login.failed` → «Anmeldung fehlgeschlagen»
+- `auth.login.locked` → «Anmeldung gesperrt»
+- `auth.logout` → «Abgemeldet»
+- `auth.password.changed` → «Passwort geändert»
+- `auth.sso.linked` → «Externe Anmeldung verknüpft»
+- `auth.sso.unlinked` → «Externe Anmeldung gelöst»
+- `auth.sso.link_requested` → «Verknüpfung beantragt»
+- `token.created` → «Zugangsschlüssel erstellt»
+- `token.changed` → «Zugangsschlüssel geändert»
+- `token.revoked` → «Zugangsschlüssel widerrufen»
+- `token.first_used` → «Zugangsschlüssel erstmals verwendet»
+- `recording.viewed` → «Aufnahme geöffnet»
+- `recording.content.read` → «Aufnahmeinhalt gelesen»
+- `clinic.kis.case_handoff` → «Fall im Kliniksystem geöffnet»
+- `recording.media.played` → «Aufnahme abgespielt»
+- `recording.media.downloaded` → «Audio heruntergeladen»
+- `recording.downloaded` → «Aufnahme heruntergeladen»
+- `recording.exported` → «Aufnahme exportiert»
+- `recording.edited` → «Aufnahme bearbeitet»
+- `recording.deleted` → «Aufnahme gelöscht»
+- `recording.audio.deleted` → «Audio gelöscht»
+- `recording.archived` → «Aufnahme archiviert»
+- `recording.unarchived` → «Aufnahme aus Archiv geholt»
+- `recording.reprocessed` → «Verarbeitung erneut gestartet»
+- `recording.job.canceled` → «Verarbeitung abgebrochen»
+- `admin.user.created` → «Konto angelegt»
+- `admin.user.changed` → «Konto geändert»
+- `admin.user.password_set` → «Passwort gesetzt»
+- `admin.user.unlocked` → «Konto entsperrt»
+- `admin.user.role_changed` → «Rolle geändert»
+- `admin.user.deleted` → «Konto gelöscht»
+- `admin.setting.changed` → «Einstellung geändert»
+- `admin.retention.run` → «Archivierung ausgeführt»
+- `admin.inquire.processed` → «Aufnahmen für die Suche verarbeitet»
+- `group.created` → «Gruppe angelegt»
+- `group.changed` → «Gruppe geändert»
+- `group.deleted` → «Gruppe gelöscht»
+- `group.member.added` → «Gruppenmitglied hinzugefügt»
+- `group.member.role_changed` → «Gruppenrolle geändert»
+- `group.member.removed` → «Gruppenmitglied entfernt»
+- `audit.viewed` → «Protokoll geöffnet»
+- `audit.exported` → «Protokoll exportiert»
+- `audit.pruned` → «Alte Protokolleinträge entfernt»
+- `audit.write_failed` → «Protokollierung fehlgeschlagen»
+
+### Prüfungen
+
+`rtk node --check static/js/clinic/admin-task-models.js` · Exit 0, leere Ausgabe.
+
+`rtk npm test` · Zwei Ausführungen mit Exit 1.
+
+#### Erster Lauf
+
+~~~text
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s4
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:10:00
+   Duration  34.72s (transform 126.98s, setup 0ms, collect 557.03s, tests 33.18s, environment 179ms, prepare 121.27s)
+
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige wortgetreue Ausgabe](/tmp/ad-s4-npm-test-first.log).
+
+#### Identische Wiederholung
+
+~~~text
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s4
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:11:25
+   Duration  27.96s (transform 113.75s, setup 0ms, collect 425.84s, tests 29.02s, environment 193ms, prepare 106.88s)
+
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s4/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige wortgetreue Ausgabe](/tmp/ad-s4-npm-test.log).
+
+ESCALATE · Beide Läufe melden dieselben vier Assertions in Aufnahme- und Editor-Suiten. Zwei weitere Suiten können ohne die Vue-Datei im Worktree nicht starten. Die fehlschlagenden Pfade liegen ausserhalb des Systempakets. Ein Vergleichslauf auf der Basis wurde nicht ausgeführt.
+
+Der Brief begrenzt die Checks auf JS-Syntax und npm. Abhängigkeitsinstallation, CSS-Build, vollständige und Klinik-Pytest-Suite, Paketvalidator, Playwright, Browser- und Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
+
+WP-REPORT: BLOCKED — npm test scheitert in sechs Suiten.
