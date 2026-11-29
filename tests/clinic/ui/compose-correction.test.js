@@ -819,6 +819,40 @@ describe('shared audio element', () => {
         c.dispose();
     });
 
+    it('does not attach a late pedal or resume playback while the editor is hidden', async () => {
+        const stopPedal = vi.fn();
+        const subscribe = vi.fn(() => stopPedal);
+        const c = controllerFor(fakeClient(base()), {
+            pedalOptions: { target: new EventTarget(), webHid: { subscribe }, settings: { mapping: { F9: 'playPause' } } },
+        });
+        try {
+            const opening = c.start();
+            c.setActive(false);
+            await opening;
+            const pedal = await c.pedalReady();
+            expect(pedal.active.value).toBe(false);
+            expect(subscribe).not.toHaveBeenCalled();
+
+            c.setActive(true);
+            expect(pedal.active.value).toBe(true);
+            const audio = new FakeAudio();
+            c.bindAudio(audio);
+            await audio.play();
+            c.onKeydown({ key: 'a' });
+            expect(c.modes.waiting.value).toBe(true);
+            c.setActive(false);
+            expect(stopPedal).toHaveBeenCalledOnce();
+            expect(c.modes.waiting.value).toBe(false);
+            expect(c.onShortcut({ key: 's', ctrlKey: true })).toBe(false);
+            c.setActive(true);
+            c.modes.tick();
+            expect(audio.paused).toBe(true);
+            expect(subscribe).toHaveBeenCalledTimes(2);
+        } finally {
+            c.dispose();
+        }
+    });
+
     it('forwards the text area selection to the alignment and the tempo sync to the current word', async () => {
         const c = await openForEdit(fakeClient(base()));
         c.onSelect({ target: { selectionStart: 0, selectionEnd: 5 } });

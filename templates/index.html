@@ -126,8 +126,8 @@
         <!-- Header -->
         {% if clinic_mode %}
         {#- Keep the clinic header out of the generic "#app > header" theme rules. -#}
-        <div v-if="!recorderOnly" style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header">
+        <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
+        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
             <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli: Aufnahmen">
                 {{ brand_lockup() }}
             </a>
@@ -183,7 +183,7 @@
             <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
             {% endif %}
                 <!-- Custom Banner -->
-                {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
+                {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
                 {% if clinic_mode %}</div>{% endif %}
 
@@ -272,11 +272,11 @@
                     </nav>
                 </div>
                 {%- endmacro %}
-                <div v-if="clinicWorklistEnabled && currentView === 'clinic-correction' && clinicCorrectionId"
+                <div v-if="clinicWorklistEnabled && clinicCorrectionId" v-show="clinicCorrectionVisible" :inert="!clinicCorrectionVisible"
                      data-testid="clinic-correction-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
-                     <clinic-correction-view ref="clinicCorrectionMount" :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
-                                            :open-mode="clinicOpenMode"
+                    <clinic-correction-view ref="clinicCorrectionMount" :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
+                                            :open-mode="clinicOpenMode" :active="clinicCorrectionVisible"
                                             :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
@@ -330,7 +330,7 @@
                          v-show="currentView === 'clinic-recording'" style="display: contents">
                     <clinic-recording-view
                                            :key="clinicRecorderKey" ref="clinicRecorderMount"
-                                           :recorder-only="recorderOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
+                                           :recorder-only="clinicRecorderSurfaceOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @take="updateClinicTake"
