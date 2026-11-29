@@ -227,7 +227,7 @@ def test_fachrechte_denies_and_allows_each_action_independently(
             actor_page.get_by_test_id(f"clinic-dictation-link-{view}").click()
 
         open_dictation("review")
-        expect(actor_page.get_by_text("Revisionsnachweis", exact=True)).to_be_visible()
+        expect(actor_page.get_by_role("region", name="Entscheidung", exact=True)).to_be_visible()
         expect(actor_page.get_by_role("button", name=ACTIONS["archive"], exact=True)).to_have_count(0)
         open_dictation("detail")
         expect(actor_page.get_by_test_id("detail-header")).to_be_visible()
