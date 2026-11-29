@@ -125,6 +125,7 @@ def test_recorder_stores_private_notes_without_handoff(browser, app_base):
     with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
         page.get_by_role("button", name="In den Papierkorb").click()
     assert trash.value.ok, trash.value.text()
+    assert trash.value.status == 204, trash.value.text()
     page.get_by_test_id("nav-recordings").click()
     row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
     expect(row).to_have_count(0)
@@ -139,9 +140,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, app_base):
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
     try:
         page = context.new_page()
-        page.goto(app_base + "/#/neu")
+        support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("button")).to_have_count(4)
