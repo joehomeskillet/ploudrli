@@ -101,6 +101,27 @@ def test_password_change_rotates_only_current_session(password_hash):
     assert other.get('/account').status_code == 302
 
 
+@pytest.mark.parametrize('saved_opt_in', [False, True])
+def test_account_ignores_retired_mail_preferences(password_hash, saved_opt_in):
+    uid = user(password_hash=password_hash)
+    with app.app_context():
+        db.session.get(User, uid).notify_email_on_completion = saved_opt_in
+        db.session.commit()
+
+    client = app.test_client()
+    assert login(client).status_code == 302
+    page = client.get('/account')
+    assert page.status_code == 200
+    assert b'name="notify_email_on_completion"' not in page.data
+    data = {'preferences_form': '1', 'email_notifications_shown': '1'}
+    if not saved_opt_in:
+        data['notify_email_on_completion'] = 'on'
+    response = client.post('/account', data=data, headers={'X-CSRFToken': token(client)})
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.get(User, uid).notify_email_on_completion is saved_opt_in
+
+
 def test_lock_and_account_switch_isolate_signed_cookie_state(password_hash, monkeypatch):
     user(password_hash=password_hash)
     second_id = user('local_and_entra', password_hash=password_hash)
