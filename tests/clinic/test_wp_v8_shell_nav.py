@@ -2,7 +2,8 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900, 1280x720 and 390x844 and checks:
+Chromium logs in through the login form at 1440x900 and 1280x720 and checks.
+The recorder-only phone shell is covered by browser/test_mobile_recorder_only.py:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -36,7 +37,7 @@ live_server = _mc.live_server
 _render = _mc._render
 _launch = _mc._launch
 
-VIEWPORTS = [(1440, 900), (1280, 720), (390, 844)]
+VIEWPORTS = [(1440, 900), (1280, 720)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
@@ -161,7 +162,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Pool zugewiesen"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zu Aufnahmen"
             back.click()
@@ -175,9 +176,8 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-label="Diktiert von"]').inner_text()
-            pool = row.locator('[data-label="Schreibkräfte-Pool"]').inner_text()
-            row.click()
-            worklist.get_by_role("button", name="Öffnen", exact=True).click()
+            pool = row.locator('[data-label="Schreibdienst"]').inner_text()
+            row.get_by_test_id("open-row-title").click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"

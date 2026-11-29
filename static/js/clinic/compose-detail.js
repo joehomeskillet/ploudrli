@@ -51,10 +51,10 @@ export const TEXT = Object.freeze({
     reload: 'Aktuellen Stand laden',
     mismatch: 'Der Stand passt nicht zum angeforderten Diktat. Bitte neu laden.',
     author: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Schreibdienst',
     takeover: 'Übernahme',
     target: 'Versandziel',
-    noPool: 'Kein Pool zugeordnet',
+    noPool: 'Kein Schreibdienst zugeordnet',
     noTakeover: 'Nicht übernommen',
     noTarget: 'Kein Versandziel',
     unknownPerson: 'Unbekannt',
@@ -65,7 +65,7 @@ export const TEXT = Object.freeze({
     priority: 'Priorität',
     deadline: 'Frist',
     noDeadline: 'Keine Frist',
-    caseId: 'Fall-ID',
+    caseId: 'Fallnummer',
     noCaseId: 'Nicht zugeordnet',
     listen: 'Diktat anhören',
     audioLoading: 'Audio wird geladen …',
@@ -461,6 +461,11 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
+        const assignmentVersion = V.ref(0);
+        function metadataDone() {
+            assignmentVersion.value += 1;
+            return c.load();
+        }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
         }

@@ -6,7 +6,6 @@ import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
 import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
-import { loadOpenRecordings, recorderOnlyView } from './clinic/recorder-only.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
@@ -279,13 +278,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const clinicMode = appRootElement?.dataset?.clinicMode === 'True';
     if (clinicMode) {
         try {
-            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { readStartSelection }] = await Promise.all([
+            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView }, { readStartSelection }, recorderOnlyModule] = await Promise.all([
                 import('./clinic/api-client.js'),
                 import('./clinic/compose-worklist.js'),
                 import('./clinic/compose-resources.js'),
                 import('./clinic/compose-correction.js'),
                 import('./clinic/compose-recordings.js'),
                 import('./clinic/selection-ui.js'),
+                import('./clinic/recorder-only.js'),
             ]);
             const client = createClinicApiClient();
             clinicWorklist = {
@@ -294,6 +294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 registerCorrectionView,
                 resolveClinicOpenTarget,
                 registerRecordingsView,
+                recorderOnlyModule,
                 client,
                 openRecordingsClient: createClinicApiClient(),
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
@@ -501,7 +502,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Unified administration: for a site admin the Verwaltung hashes are served by /admin
             // (deep link /admin#/<page>); the shell keeps its denied view for everyone else.
             const recorderOnly = useRecorderOnly(Boolean(clinicWorklist));
-            const mobileView = () => recorderOnlyView(recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
+            const mobileView = () => clinicWorklist.recorderOnlyModule.recorderOnlyView(
+                recorderOnly.value, window.location.hash, Boolean(appRootElement?.dataset?.clinicCaseView));
             const clinicAdminHashRedirect = () => {
                 if (!clinicWorklist || !clinicMenu || recorderOnly.value) return false;
                 if (appRootElement?.dataset?.clinicAdmin !== 'True') return false;
@@ -541,11 +543,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             const shouldReviewOnClose = () => clinicOrigin.value === 'clinic-live' && clinicPendingView === null;
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || currentView.value in CLINIC_DICTATION_HASH ? clinicOrigin.value : currentView.value));
             // The correction view gets the user's permissions from the server.
-            // Worklist double-click: author → case details, typist → player or correction.
-            // A denied row stays on the list. Aufnahmen keeps the editor (see resolveClinicOpenTarget).
             let clinicOpenAttempt = 0;
+            watch([currentView, recorderOnly], () => { clinicOpenAttempt += 1; }, { flush: 'sync' });
             const openClinicDictation = async (payload, source) => {
-                if (!clinicWorklist || typeof clinicWorklist.resolveClinicOpenTarget !== 'function') return;
+                if (recorderOnly.value || !clinicWorklist || typeof clinicWorklist.resolveClinicOpenTarget !== 'function') return;
                 // Lists are mounted only on their own view, so currentView is the source.
                 // The template stays @open="openClinicDictation"; the mount test matches that text.
                 const view = typeof source === 'string' ? source : currentView.value;
@@ -554,11 +555,28 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const id = target.dictationId;
                 const from = currentView.value;
                 const attempt = ++clinicOpenAttempt;
-                const protection = await clinicWorklist.client.request('/dictations/' + encodeURIComponent(id) + '/protection');
-                if (attempt !== clinicOpenAttempt || currentView.value !== from) return;
+                const isCurrent = () => attempt === clinicOpenAttempt && !recorderOnly.value;
+                const path = '/dictations/' + encodeURIComponent(id);
+                const protection = await clinicWorklist.client.request(path + '/protection');
+                if (!isCurrent()) return;
                 const locked = protection.outcome === 'ok' && protection.data?.protected && !protection.data.access;
+                let openMode = target.openMode === 'player' ? 'player' : 'correction';
+                if (view === 'clinic-worklist' && !locked) {
+                    const list = clinicListMount.value;
+                    const lease = await clinicWorklist.client.request(path + '/leases');
+                    if (!isCurrent()) return;
+                    if (lease.outcome !== 'ok' || !lease.data) return list?.showOpenDenied?.(id);
+                    if (lease.data.held === true && String(lease.data.holder_user_id) !== String(clinicWorklist.user.id)) {
+                        if (lease.data.may_listen !== true) return list?.showOpenDenied?.(id, true);
+                        openMode = 'player';
+                    }
+                    // The protection endpoint requires play access. A view-only row can still have readable text.
+                    if (protection.outcome !== 'ok' && !(protection.status === 404 && lease.data.may_listen === false)) {
+                        return list?.showOpenDenied?.(id);
+                    }
+                }
                 const onDictation = currentView.value === 'clinic-correction' || currentView.value in CLINIC_DICTATION_HASH;
-                if (!onDictation) clinicOrigin.value = (view === 'clinic-worklist' || currentView.value === 'clinic-worklist') ? 'clinic-worklist' : 'clinic-recordings';
+                if (!onDictation) clinicOrigin.value = (view === 'clinic-worklist' || from === 'clinic-worklist') ? 'clinic-worklist' : 'clinic-recordings';
                 const context = clinicListMount.value?.rowContext?.(id);
                 if (context) clinicOpenedRows.set(id, context);
                 else clinicOpenedRows.delete(id);
@@ -569,7 +587,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     currentView.value = 'clinic-detail';
                     return;
                 }
-                clinicOpenMode.value = target.openMode === 'player' ? 'player' : 'correction';
+                clinicOpenMode.value = openMode;
                 clinicCorrectionId.value = id;
                 currentView.value = 'clinic-correction';
             };
@@ -3312,7 +3330,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const isCurrent = () => request === openRecordingsRequest;
                 clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
                 try {
-                    const rows = await loadOpenRecordings(clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
+                    const rows = await clinicWorklist.recorderOnlyModule.loadOpenRecordings(
+                        clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
                     if (!rows) return;
                     clinicOpenRecordings.value = rows;
                     clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
