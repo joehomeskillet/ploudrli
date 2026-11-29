@@ -30,11 +30,11 @@ const PROFILE_MODES = Object.freeze(['shared', 'separate']);
 export const ENGINES = Object.freeze(['gpu', 'cpu']);
 const DEFAULT_OFFER_MANUAL_AFTER_S = 120;
 const CAPABILITIES = Object.freeze({
-    batch: 'Batchtranskription', live: 'Live-Transkription', hotword: 'Wortschatzhinweise',
-    negative_lexicon: 'Negativlexikon', pronunciation: 'Aussprachetraining',
+    batch: 'Text nach der Aufnahme', live: 'Text während der Aufnahme', hotword: 'Wortschatzhinweise',
+    negative_lexicon: 'Ausgeschlossene Wörter', pronunciation: 'Aussprachetraining',
     training: 'Akustiktraining', adaptation: 'Modellanpassung', checkpoint: 'Modellprüfpunkt',
     alignment: 'Audio-/Text-Abgleich', local_tts: 'Lokale Sprachausgabe',
-    gpu_turbo: 'GPU-Erkennung', cpu_fallback: 'CPU-Ausweichlösung',
+    gpu_turbo: 'Beschleunigte Erkennung', cpu_fallback: 'Erkennung ohne Grafikbeschleunigung',
 });
 
 export function asrCapabilityLabel(value) {
@@ -43,13 +43,13 @@ export function asrCapabilityLabel(value) {
 
 const LABELS = Object.freeze({
     'clinic.asr.title': 'Spracherkennung',
-    'clinic.asr.profile': 'Serverprofil',
+    'clinic.asr.profile': 'Sprachprofil',
     'clinic.asr.source': 'Quelle',
     'clinic.asr.source.headset': 'Headset',
-    'clinic.asr.source.recorder': 'Recorder',
-    'clinic.asr.live': 'Live-Profil',
-    'clinic.asr.batch': 'Batch-Profil',
-    'clinic.asr.batchSource': 'Quelle für Hintergrund-Erkennung',
+    'clinic.asr.source.recorder': 'Aufnahmegerät',
+    'clinic.asr.live': 'Profil beim Diktieren',
+    'clinic.asr.batch': 'Profil nach der Aufnahme',
+    'clinic.asr.batchSource': 'Gerät für nachträgliche Erkennung',
     'clinic.asr.profileMode': 'Quellenzuordnung',
     'clinic.asr.profileMode.shared': 'Gemeinsam',
     'clinic.asr.profileMode.separate': 'Getrennt',
@@ -60,11 +60,11 @@ const LABELS = Object.freeze({
     'clinic.asr.format': 'Ausgabeformat',
     'clinic.asr.engine': 'Verwendete Erkennung',
     'clinic.asr.engine.unknown': 'Nicht ermittelt',
-    'clinic.asr.engine.synthetic': 'Synthetischer Test',
-    'clinic.asr.engine.gpu': 'GPU',
-    'clinic.asr.engine.cpu': 'CPU',
-    'clinic.asr.fallback': 'Ausweichlösung aktiv: CPU statt GPU.',
-    'clinic.asr.prompts': 'Eingabehinweise (Prompts)',
+    'clinic.asr.engine.synthetic': 'Testbetrieb',
+    'clinic.asr.engine.gpu': 'Mit Grafikbeschleunigung',
+    'clinic.asr.engine.cpu': 'Ohne Grafikbeschleunigung',
+    'clinic.asr.fallback': 'Die Spracherkennung läuft ohne Grafikbeschleunigung.',
+    'clinic.asr.prompts': 'Eingabehinweise',
     'clinic.asr.prompts.off': 'Aus',
     'clinic.asr.prompts.on': 'Ein',
     'clinic.asr.configured': 'Konfiguriert',
@@ -77,13 +77,13 @@ const LABELS = Object.freeze({
     'clinic.asr.retry': 'Erneut versuchen',
     'clinic.asr.reload': 'Neu laden',
     'clinic.asr.saved': 'Gespeichert.',
-    'clinic.asr.removed': 'Die gewählte Auswahl ist nicht mehr verfügbar.',
+    'clinic.asr.removed': 'Das gewählte Profil ist nicht mehr verfügbar.',
 });
 
 const ADMIN_LABELS = Object.freeze({
     'clinic.asr.profile': 'Gespeichertes Sprachprofil',
     'clinic.asr.source': 'Gerät zum Diktieren',
-    'clinic.asr.live': 'Profil beim Diktieren (live)',
+    'clinic.asr.live': 'Profil beim Diktieren',
     'clinic.asr.batch': 'Profil für nachträgliche Erkennung',
     'clinic.asr.wait': 'Wartezeit bis zum manuellen Schreiben (Minuten)',
     'clinic.asr.save': 'Profilvorgabe übernehmen',
