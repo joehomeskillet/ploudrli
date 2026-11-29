@@ -36,11 +36,12 @@ from zoneinfo import ZoneInfo
 from flask import current_app
 
 from src.clinic import (
-    policy, pool_policy, recognition_state, recording_type, routes_worklist, web_ingest, workflow, worklist_entries,
+    policy, pool_policy, recognition_state, recording_type, routes_worklist, web_ingest, workflow,
+    workflow_actions, worklist_entries,
 )
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, PolicyError
 from src.clinic.acceptance_rules import can_decide
-from src.clinic.archive_policy import ClinicArchiveEntry
+from src.clinic.archive_policy import ClinicArchiveEntry, archive_slot
 from src.clinic.dictation_roles import project_roles
 from src.clinic.ingest_recovery import ORIGINALS_DIR
 from src.clinic.models import ClinicDictation, ClinicOriginal
@@ -187,6 +188,7 @@ def list_recordings(
     status: str | None = None,
     kind: str | None = None,
     pending_first: bool = False,
+    archive_month: str | None = None,
     now: datetime | None = None,
 ) -> dict:
     """Page visible dictations by time, optionally prioritizing the viewer's own pending sends."""
@@ -194,8 +196,19 @@ def list_recordings(
         raise RecordingsQueryError("recording_type")
     if status is not None and status not in workflow.STATUS_ORDER:
         raise RecordingsQueryError("status")
+    if archive_month is not None:
+        if status != workflow.TO_ARCHIVE or date_from is not None or date_to is not None or pending_first:
+            raise RecordingsQueryError("archive_month")
+        if archive_month != "all":
+            parse_day(f"{archive_month}-01", "archive_month")
     pending_cursor = bool(pending_first and cursor and cursor.startswith("p."))
     after = None if cursor is None else (pending_cursor, *decode_cursor(cursor[2:] if pending_cursor else cursor))
+    if archive_month is not None:
+        if status != workflow.TO_ARCHIVE or date_from is not None or date_to is not None:
+            raise RecordingsQueryError("archive_month")
+        if archive_month != "all":
+            parse_day(f"{archive_month}-01", "archive_month")
+    after = decode_cursor(cursor) if cursor is not None else None
 
     by_id = {entry.row["dictation_id"]: entry for entry in entries}
     entry_ids = list(by_id)
@@ -222,8 +235,12 @@ def list_recordings(
     ids = [row["dictation_id"] for row in visible]
     ids.extend(own_unknown_ids)
     confirmed = set()
+    archive_times = {}
     for start in range(0, len(ids), 500):
         part = ids[start:start + 500]
+        if archive_month is not None:
+            archive_times.update(db.session.query(ClinicArchiveEntry.dictation_id, ClinicArchiveEntry.archived_at)
+                                 .filter(ClinicArchiveEntry.dictation_id.in_(part)))
         candidates = [did for did in part if pending_first and by_id[did].row["status"] == workflow.PREP_OFFLINE
                       and dictations[did].recording_type == recording_type.REPORT
                       and dictations[did].author_user_id == subject.user_id]
@@ -254,7 +271,14 @@ def list_recordings(
             # on its own provides no evidence that a send is still open.
             elif row_status == workflow.PREP_OFFLINE and dictation_id not in confirmed:
                 attention = "unconfirmed"
-        key = (attention is not None, moment, dictation_id)
+        ranked_at = moment
+        if archive_month is not None:
+            archived = archive_times.get(dictation_id) or entry.recording.retention_archived_at
+            month = archive_slot(dictation.author_user_id, _aware(archived)).split('/')[1] if archived else None
+            if archive_month != "all" and archive_month != month:
+                continue
+            ranked_at = _aware(archived) if archived is not None else datetime.min.replace(tzinfo=timezone.utc)
+        key = (attention is not None, ranked_at, dictation_id)
         if attention:
             pending_count += 1
         if after is not None and key >= after:
@@ -282,8 +306,9 @@ def list_recordings(
                  for row in routes_worklist._with_names([item[3].row for item in page])}
     outcomes = recognition_state.asr_outcomes(item[2] for item in page)
     contexts = worklist_entries.case_displays(page_ids)
-    archive_times = dict(db.session.query(ClinicArchiveEntry.dictation_id, ClinicArchiveEntry.archived_at)
-                         .filter(ClinicArchiveEntry.dictation_id.in_(page_ids))) if page else {}
+    if archive_month is None and page:
+        archive_times = dict(db.session.query(ClinicArchiveEntry.dictation_id, ClinicArchiveEntry.archived_at)
+                             .filter(ClinicArchiveEntry.dictation_id.in_(page_ids)))
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
     in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
@@ -308,7 +333,12 @@ def list_recordings(
         recorded = recording.meeting_date
         # Keep the retention archive date when present; normal manual archiving
         # writes only ClinicArchiveEntry, without changing the retention axis.
-        archived = recording.retention_archived_at or archive_times.get(dictation_id)
+        if archive_month is None:
+            archived = recording.retention_archived_at or archive_times.get(dictation_id)
+        else:
+            archived = archive_times.get(dictation_id) or recording.retention_archived_at
+            month = archive_slot(dictation.author_user_id, _aware(archived)).split('/')[1] if archived else None
+            moment, _ = sort_time(dictation, recording)
         items.append({
             "dictation_id": dictation_id,
             "recording_id": recording.id,
@@ -347,6 +377,13 @@ def list_recordings(
         if _viewer_review_turn(subject, dictation, entry.row['status'], assignees[dictation_id],
                                roles[dictation_id]['lease_holder']):
             items[-1]['viewer_review_turn'] = True
+        if archive_month is not None:
+            items[-1].update(archive_author_id=str(dictation.author_user_id), archive_month=month)
+            if (pool_policy.decide(subject, 'reopen', dictation).allowed
+                    and pool_policy.decide(subject, 'view', dictation).allowed
+                    and workflow_actions.archived_reopen_available(dictation, archived)):
+                version = dictation.version_counter
+                items[-1]['archive_reopen'] = {'revision': version, 'etag': f'"{dictation_id}:{version}"'}
         if (entry.row.get("source_label") == routes_worklist.ORIGIN_LABELS["web-recorder"]
                 and (label := web_ingest.generated_recorder_title(recording.title))):
             items[-1]["capture_label"] = label
