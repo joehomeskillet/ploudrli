@@ -5,7 +5,8 @@ before its handler runs. An endpoint that is not in the table is refused, so a
 new route is denied until someone classifies it. Requests that address a
 recording are decided by src/clinic/policy.py, whatever the handler does after.
 
-Inert when clinic mode is off.
+The route table and the policy decisions are unconditional. Only the request
+check is still inert while the app starts without the clinic mounts.
 """
 
 from __future__ import annotations
@@ -332,8 +333,6 @@ def ensure_guard_first(app: Flask) -> None:
 def install_clinic_guard(app: Flask) -> None:
     """Register the guard on the app; see ensure_guard_first for the order."""
     app.before_request(clinic_guard)
-    if not clinic_mode_enabled():
-        return
     try:
         with app.app_context():
             from src.clinic.config import find_setting_conflicts

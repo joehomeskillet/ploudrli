@@ -32,7 +32,6 @@ from typing import Callable, Iterable
 
 from flask import Flask, current_app, has_app_context
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.recording_type import PRIVATE_TYPES, is_private_source
 
 ACTIONS = frozenset({
@@ -115,7 +114,7 @@ def install_pool_policy(app: Flask) -> None:
 
 
 def _pool_decision(subject: Subject, action: str, rec: RecordingFacts) -> Decision | None:
-    if _adapter_input.get() is not None or not has_app_context() or not clinic_mode_enabled():
+    if _adapter_input.get() is not None or not has_app_context():
         return None
     adapter = current_app.extensions.get(_POOL_POLICY)
     if adapter is None:

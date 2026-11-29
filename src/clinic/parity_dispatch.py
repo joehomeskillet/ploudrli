@@ -8,13 +8,12 @@ from pathlib import Path
 import re
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from wtforms.validators import ValidationError
 
-from src.clinic.config import clinic_mode_enabled
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
 CONTRACTS = Path(__file__).resolve().parents[2] / 'clinic-spec' / 'contracts'
@@ -130,8 +129,6 @@ class ParityDispatch:
         self._handlers[command] = authorize, revision, execute
 
     def _execute(self):
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             return _problem('UNAUTHORIZED')

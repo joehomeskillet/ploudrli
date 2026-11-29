@@ -260,19 +260,16 @@ def create_tables(bind=None) -> None:
     migration_pool_admin.upgrade(bind or db.engine)
 
 
-def _actor(actor_id, action="manage_pools", *, enforce_policy=False):
+def _actor(actor_id, action="manage_pools"):
     """Authorise a mutation: active site admin or an explicit central-policy grant of ``action``."""
     from dataclasses import replace
 
     from . import policy
-    from .config import clinic_mode_enabled
     from .identity import ClinicAccountPolicy
 
     user = db.session.get(User, actor_id, populate_existing=True) if type(actor_id) is int else None
     if user is None:
         raise PoolError("unknown_actor")
-    if not enforce_policy and not clinic_mode_enabled():
-        return actor_id  # upstream behaviour is unchanged with clinic mode off
     account = db.session.get(ClinicAccountPolicy, user.id, populate_existing=True)
     if account is not None and account.status != "active":
         raise PoolError("forbidden")

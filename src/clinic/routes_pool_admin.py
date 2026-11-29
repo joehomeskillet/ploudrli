@@ -46,7 +46,7 @@ def _problem(code: str, status: int | None = None):
 
 def _is_manager(user_id: int) -> bool:
     try:
-        pools._actor(user_id, enforce_policy=True)
+        pools._actor(user_id)
     except pools.PoolError:
         return False
     return True
