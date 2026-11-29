@@ -214,12 +214,10 @@ def _run_mismatched_stitch(job):
     job_queue.init_app(app)
     with patch("src.services.recording_stitch.stitch_recording_session") as stitch, \
          patch.object(job_queue, "_emit_failure_webhook") as fail_hook, \
-         patch.object(job_queue, "_emit_failure_email") as fail_mail, \
          patch.object(job_queue, "_emit_completion_webhook") as done_hook:
         job_queue._process_job(job)
     stitch.assert_not_called()
     fail_hook.assert_not_called()
-    fail_mail.assert_not_called()
     done_hook.assert_not_called()
 
 
