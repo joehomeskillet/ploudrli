@@ -290,7 +290,8 @@ function localDictationTitle() {
  * @param {() => boolean} [options.authorized]
  */
 export function createRecorderPhases(options) {
-    const { recorder, player = null, api = null, authorized = () => true, automaticTitle = false } = options;
+    const { recorder, player = null, api = null, authorized = () => true, automaticTitle = false,
+        savedPlayback = () => false, requiresDictationReceipt = false } = options;
     let media = player;
     let capturePending = false;
     let discardPending = false;
@@ -408,8 +409,10 @@ export function createRecorderPhases(options) {
         set({});
     }
 
+    const playbackPhases = () => savedPlayback() ? ['title', 'sent'] : ['review', 'failed'];
+
     function seek(time) {
-        const blocked = guard(['review']);
+        const blocked = guard(playbackPhases());
         if (blocked) return blocked;
         if (!media || !Number.isFinite(time)) return denied('playback_unavailable');
         const duration = Number.isFinite(media.duration) ? media.duration : Infinity;
@@ -427,11 +430,11 @@ export function createRecorderPhases(options) {
     }
 
     function playbackFailed() {
-        if (state.phase === 'review') set({ error: 'playback_failed' });
+        if (playbackPhases().includes(state.phase)) set({ error: 'playback_failed' });
     }
 
     async function play() {
-        const blocked = guard(['review']);
+        const blocked = guard(playbackPhases());
         if (blocked) return blocked;
         if (!media || typeof media.play !== 'function') return denied('playback_unavailable');
         try {
@@ -446,9 +449,9 @@ export function createRecorderPhases(options) {
     }
 
     function stopPlayback() {
-        const blocked = guard(['review']);
+        const blocked = guard(playbackPhases());
         if (blocked) return blocked;
-        pauseActiveMedia('review');
+        media?.pause?.();
         return { ok: true };
     }
 
@@ -458,7 +461,7 @@ export function createRecorderPhases(options) {
         if (phase === 'recording') {
             recorder.pauseRecording();
             set({ phase: 'paused' });
-        } else if (phase === 'review') {
+        } else if (playbackPhases().includes(phase)) {
             media?.pause?.();
         }
     }
@@ -481,7 +484,8 @@ export function createRecorderPhases(options) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (!hasUploadReceipt(receipt, recordingType)) {
+        if (!hasUploadReceipt(receipt, recordingType)
+            || (requiresDictationReceipt && (typeof receipt.dictation_id !== 'string' || !receipt.dictation_id.trim()))) {
             set({ phase: 'failed', error });
             return denied(error);
         }
@@ -521,6 +525,7 @@ export function createRecorderPhases(options) {
     function controls() {
         const p = state.phase;
         const on = authorized();
+        const canPlay = playbackPhases().includes(p);
         const hasTitle = automaticTitle || Boolean(state.title.trim());
         const row = (id, label, enabled) => ({ id: id, label: label, disabled: !on || !enabled });
         return [
@@ -528,9 +533,9 @@ export function createRecorderPhases(options) {
             row('pause', LABELS.pause, p === 'recording'),
             row('resume', LABELS.resume, p === 'paused'),
             row('stop', LABELS.stop, p === 'recording' || p === 'paused'),
-            row('rewind', LABELS.rewind, p === 'review' && !!media),
-            row('play', playing() ? LABELS.pausePlayback : LABELS.play, p === 'review' && !!media),
-            ...(p === 'review' ? [
+            row('rewind', LABELS.rewind, canPlay && !!media),
+            row('play', playing() ? LABELS.pausePlayback : LABELS.play, canPlay && !!media),
+            ...(canPlay ? [
                 row('beginning', LABELS.beginning, !!media),
                 row('end', LABELS.end, Number.isFinite(media?.duration)),
             ] : []),
