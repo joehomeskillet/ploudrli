@@ -290,7 +290,12 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         page.get_by_test_id("clinic-dictation-link-detail").click()
         expect(page.get_by_test_id("routing-target")).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         page.reload()
-        support._show_recordings(page, base)
+        expect(page).to_have_url(base + "/#/diktat/details")
+        restored_target = page.get_by_test_id("clinic-dictation-mount").get_by_test_id("routing-target")
+        expect(restored_target).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        expect(restored_target).to_have_text(label)
+        page.get_by_test_id("clinic-dictation-mount").get_by_role("button", name="Zurück zu Aufnahmen", exact=True).click()
+        expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         target = open_details(page, did)
         expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         if os.environ.get("P123_BROWSER_OUT"):

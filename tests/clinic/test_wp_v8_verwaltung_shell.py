@@ -244,7 +244,7 @@ def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
             command_form = shell.locator("details.command-editor")
             expect(command_form.locator(".panel")).to_be_hidden()
             command_form.locator("summary").click()
-        panel = shell.locator(".panel:visible").first
+        panel = shell.locator(".panel").first
         expect(panel).to_be_visible()
         assert panel.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
         if view == "clinic-admin-jobs":
@@ -336,13 +336,13 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
         route.fulfill(response=response, json=data)
 
     panel.get_by_label("Quellenzuordnung").select_option("separate")
-    panel.locator("#res-asr-batch-source").select_option("headset")
+    panel.get_by_label("Gerät für nachträgliche Erkennung", exact=True).select_option("headset")
     panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
     expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
     second.reload()
     open_settings(second)
     expect(second.get_by_label("Quellenzuordnung")).to_have_value("separate")
-    expect(second.locator("#res-asr-batch-source")).to_have_value("headset")
+    expect(second.get_by_label("Gerät für nachträgliche Erkennung", exact=True)).to_have_value("headset")
     admin.route("**/api/clinic/v1/asr-profiles", synthetic_capabilities)
     for view in ("admin", "resources"):
         capture(view, "rows")

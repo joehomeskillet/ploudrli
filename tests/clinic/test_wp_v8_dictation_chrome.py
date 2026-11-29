@@ -46,23 +46,23 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
             _open_from_worklist(page, base)
             page.set_viewport_size({"width": width, "height": height})
             nav = page.get_by_role("navigation", name="Diktat", exact=True)
-            back = page.locator('[data-testid="clinic-correction-back"]:visible, [data-testid="clinic-dictation-back"]:visible')
-            expect(back).to_have_accessible_name("Zurück zur Arbeitsliste")
+            back_to_worklist = page.get_by_role("button", name="Zurück zur Arbeitsliste", exact=True)
             editor = page.get_by_test_id("clinic-correction-view")
             expect(editor.locator("dd[data-dictator-name]")).to_have_text("u213")
             expect(editor.locator("dd[data-pool-name]")).to_have_text("Schreibdienst 213")
             head = editor.locator(".pagehead")
             expect(head.get_by_test_id("clinic-correction-back")).to_be_visible()
             expect(head.get_by_test_id("clinic-dictation-nav")).to_be_visible()
-            start = [el.bounding_box() for el in (back, nav)]
+            start = [el.bounding_box() for el in (back_to_worklist, nav)]
             for view in ["correction", *(view[0] for view in VIEWS)]:
                 if view != "correction":
                     tab = nav.get_by_test_id(f"clinic-dictation-link-{view}")
                     tab.click()
                     expect(tab).to_have_attribute("aria-current", "page")
-                    expect(back).to_have_accessible_name(
-                        "Zurück zum Editor" if view == "detail" else "Zurück zur Arbeitsliste"
-                    )
+                back = (
+                    page.get_by_role("button", name="Zurück zum Editor", exact=True)
+                    if view == "detail" else back_to_worklist
+                )
                 expect(back.locator(".fa-arrow-right[aria-hidden=true]")).to_be_visible()
                 for el, initial in zip((back, nav), start):
                     rect = el.bounding_box()
@@ -71,7 +71,7 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                 tabs = nav.get_by_role("button")
                 expect(tabs).to_have_count(5)
                 assert len({tab.bounding_box()["y"] for tab in tabs.all()}) == 1
-            back.click()
+            back_to_worklist.click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
         finally:
             browser.close()

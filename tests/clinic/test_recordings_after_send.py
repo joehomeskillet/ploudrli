@@ -57,9 +57,14 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
                 workflow.get_by_role("button", name="Bestätigen").click()
             assert sent.value.status == 200
             assert sent.value.json()["status"] == "zu_schreiben"
-            page.get_by_test_id(return_link).click()
             if return_link == "clinic-dictation-back":
-                page.get_by_test_id("clinic-correction-back").click()
+                page.get_by_test_id(return_link).click()
+            with page.expect_response(lambda res: "/api/clinic/v1/recordings?" in res.url) as refreshed:
+                back_to_list = "clinic-correction-back" if return_link == "clinic-dictation-back" else return_link
+                page.get_by_test_id(back_to_list).click()
+            assert refreshed.value.ok
+            [submitted] = [item for item in refreshed.value.json()["items"] if item["dictation_id"] == did]
+            assert submitted["assignee"]["display_name"] == "t213"
             expect(status).to_contain_text("Zu schreiben")
             expect(status).not_to_contain_text("Nicht gesendet")
             expect(shortcut).to_have_count(0)
@@ -67,6 +72,10 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
             assert list_reads() == 2
             page.get_by_test_id("nav-clinic-worklist").click()
             expect(work_row).to_contain_text("Zu schreiben", ignore_case=True)
+            page.get_by_test_id("clinic-worklist-view").get_by_test_id("worklist-table-toggle").click()
+            assignee = work_row.get_by_test_id("next-actor")
+            expect(assignee).to_be_visible()
+            expect(assignee).to_have_text("Schreibt: t213")
         finally:
             browser.close()
 

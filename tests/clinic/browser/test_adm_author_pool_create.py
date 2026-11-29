@@ -148,6 +148,7 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
             "Anzeigename", "Autorenpools", "Schreibkräfte-Pools", "Diktierrolle", "Kontostatus",
         ])
         expect(table.get_by_role("columnheader", name="Diktierrolle", exact=True)).to_be_visible()
+        expect(table.locator("tbody").get_by_text("Diktierrolle", exact=True).filter(visible=True)).to_have_count(0)
         alpha_row = view.get_by_role("table").locator(f"tr[data-user-id]:has(strong:text-is('{ALPHA}'))")
         expect(alpha_row).to_contain_text(POOL_A)
         expect(alpha_row).to_contain_text(POOL_B)

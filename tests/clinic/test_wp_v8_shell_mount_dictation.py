@@ -90,9 +90,14 @@ def test_dictation_views_switch_among_each_other_and_back_into_the_editor(live_s
             page.locator("[data-testid=clinic-dictation-link-output]").click()
             page.locator("[data-testid=output-view]").wait_for(state="visible", timeout=30000)
             page.locator("[data-testid=clinic-dictation-link-review]").click()
-            page.locator("[data-testid=clinic-review-view]").wait_for(state="visible", timeout=30000)
+            review = page.get_by_test_id("clinic-review-view")
+            review.wait_for(state="visible", timeout=30000)
             assert page.evaluate("window.location.hash") == "#/diktat/pruefen"
-            expect(page.get_by_test_id("clinic-review-view").get_by_test_id("dictation-id")).to_contain_text(dictation)
+            summary = review.get_by_text("Fassungen und bisherige Entscheidungen", exact=True)
+            summary.click()
+            displayed_id = review.get_by_test_id("dictation-id")
+            expect(displayed_id).to_be_visible()
+            expect(displayed_id).to_have_text(dictation, use_inner_text=True)
 
             # "Korrigieren" of the review reopens the editor; the origin tab is kept.
             page.locator("[data-testid=clinic-review-view] [data-testid=correct]").click()

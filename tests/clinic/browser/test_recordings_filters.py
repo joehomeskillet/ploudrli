@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from urllib.parse import parse_qs, urlparse, urlsplit
 
 import pytest
@@ -156,10 +157,14 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
-        expect(listing.get_by_test_id("total-count")).to_have_accessible_name("1 Aufnahme")
+        count = listing.get_by_test_id("total-count")
+        expect(count).to_be_visible()
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
         expect(listing.get_by_test_id("own-title")).to_contain_text(first["own_title"])
         search.fill("kein passender Titel")
-        expect(listing.get_by_test_id("total-count")).to_have_accessible_name("0 von 1 Aufnahmen")
+        expect(count).to_have_text("0")
+        expect(count).to_have_accessible_name("0 von 1 Aufnahmen")
         expect(listing.get_by_test_id("empty-state")).to_be_visible()
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as reset:
             listing.get_by_test_id("reset").click()
@@ -167,7 +172,8 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
-        expect(listing.get_by_test_id("total-count")).to_have_accessible_name("1 Aufnahme")
+        expect(count).to_have_text("1")
+        expect(count).to_have_accessible_name("1 Aufnahme")
 
         listing.get_by_role("link", name="Aufnahme starten").click()
         for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):

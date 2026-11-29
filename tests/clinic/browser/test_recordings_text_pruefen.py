@@ -26,7 +26,7 @@ def app_base(tmp_path_factory):
                                configured_recording_type=kind)
         db.session.add(item)
         db.session.flush()
-        if status == workflow.TO_CORRECT:
+        if workflow.TO_CORRECT in (status, resume):
             original = ClinicOriginal(dictation_id=item.id, content_hash="p" * 64, size_bytes=1000,
                                       storage_key="orig/" + uuid.uuid4().hex, receipt="stored",
                                       origin_ref="device:ux31-synthetic")
@@ -42,7 +42,8 @@ def app_base(tmp_path_factory):
         yield base
 
 
-def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
+@pytest.mark.parametrize('title', ('Text wird geprüft', 'Text wartet auf Prüfung'))
+def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title):
     context = browser.new_context(storage_state=role_states['author'], viewport={'width': 1440, 'height': 900})
     try:
         page = context.new_page()
@@ -54,8 +55,9 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
             'Text wird geprüft', 'Text wartet auf Prüfung',
         }
         expect(records.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
-        card = records.locator('.cl-reference-row').filter(has_text='Text wartet auf Prüfung')
-        row = card.get_by_test_id('open-link')
+        card = records.locator('.cl-reference-row').filter(has=page.get_by_text(title, exact=True))
+        row = card.get_by_role('button', name=re.compile(f'^{re.escape(title)},'))
+        expect(row).to_be_visible()
         dictation = row.get_attribute('data-id')
         row.press('Tab')
         page.keyboard.press('Shift+Tab')
@@ -66,7 +68,11 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
         assert row.evaluate('(button) => button.getBoundingClientRect().height') >= 48
         page.keyboard.press('Enter')
         expect(page).to_have_url(app_base + f'/#/diktat/{dictation}')
-        expect(page.get_by_test_id('clinic-correction-view')).to_have_attribute('data-open-mode', 'correction')
+        editor = page.get_by_test_id('clinic-correction-view')
+        expect(editor).to_have_attribute('data-open-mode', 'correction')
+        text = editor.get_by_test_id('text')
+        expect(text).to_be_visible()
+        expect(text).to_have_value('Synthetischer Text zur Prüfung.')
         assert page.evaluate('history.state.dictationId') == dictation
         correction = page.request.get(app_base + f'/api/clinic/v1/dictations/{dictation}/correction')
         assert correction.ok and correction.json()['text'] == 'Synthetischer Text zur Prüfung.'
@@ -102,9 +108,20 @@ def test_view_only_user_has_no_correction_button(browser, app_base, role_states)
         expect(opener).to_be_visible()
         opener.press('Enter')
         editor = page.get_by_test_id('clinic-correction-view')
+        expect(editor).to_have_attribute('aria-busy', 'false')
         text = editor.get_by_test_id('text')
         expect(text).to_be_visible()
         expect(text).not_to_be_editable()
+        details_button = page.get_by_role('navigation', name='Diktat', exact=True).get_by_role(
+            'button', name='Details', exact=True)
+        expect(details_button).to_be_visible()
+        details_button.click()
+        expect(page).to_have_url(app_base + '/#/diktat/details')
+        details = page.get_by_test_id('clinic-detail-view')
+        expect(details).to_be_visible()
+        identifier = details.get_by_test_id('full-dictation-id')
+        expect(identifier).to_be_visible()
+        expect(identifier).to_have_text(dictation)
     finally:
         context.close()
 

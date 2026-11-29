@@ -79,7 +79,7 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_test_id("rec-begin")).to_be_visible()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
@@ -130,12 +130,18 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
             send.click()
-            expect(page.get_by_test_id("send-default")).to_be_visible()
+            destination = page.get_by_test_id("send-default")
+            expect(destination).to_be_visible()
+            label = destination.inner_text().strip()
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
                 page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_test_id("status")).to_contain_text("Eingereicht.")
-            expect(page.get_by_test_id("send-receipt")).to_contain_text("Ziel:")
+            status = page.get_by_test_id("status")
+            expect(status).to_be_visible()
+            expect(status).to_have_text(f"Eingereicht. Ziel: {label}")
+            target = status.get_by_test_id("send-receipt")
+            expect(target).to_be_visible()
+            expect(target).to_have_text(f"Ziel: {label}")
 
 
 @pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
@@ -159,7 +165,9 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             expect(pause).to_be_visible()
             page.get_by_test_id("rec-stop").click()
             page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
-            expect(page.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
+            private_saved = page.get_by_test_id("private-saved")
+            expect(private_saved).to_be_visible()
+            expect(private_saved).to_have_text("Gespeichert – nur für Sie sichtbar")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()

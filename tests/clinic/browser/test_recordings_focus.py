@@ -67,11 +67,14 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         _wait_loading_overlay_gone(page)
         listing = page.get_by_test_id('clinic-recordings-view')
         count = listing.get_by_test_id('total-count')
+        expect(count).to_be_visible()
+        expect(count).to_have_text('8')
         expect(count).to_have_accessible_name('8 Aufnahmen')
         listing.get_by_test_id('filter-status').select_option('zu_schreiben')
         listing.get_by_test_id('load-more').click()
         search = listing.get_by_test_id('filter-search')
         search.fill('Testaufnahme')
+        expect(count).to_have_text('16')
         expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
         refresh = listing.get_by_role('button', name='Aktualisieren')
         detail = listing.locator('[data-recording-id="ly13-12"]').get_by_test_id('open-link')
@@ -80,12 +83,14 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         detail.scroll_into_view_if_needed()
         detail.focus()
         expect(listing.get_by_text('Aufnahmen werden aktualisiert …')).to_be_visible()
+        expect(count).to_have_text('16')
         expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
         assert len(held) == 1
         respond(held.pop(), rows(1, 10), 'failed')
         retry = listing.get_by_role('button', name='Erneut laden')
         expect(retry).to_be_visible()
         expect(detail).to_be_focused()
+        expect(count).to_have_text('16')
         expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
 
         retry.click()
@@ -95,6 +100,7 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         assert len(held) == 1
         respond(held.pop(), rows(1, 10), 'fresh')
         expect(listing.get_by_test_id('load-error')).to_have_count(0)
+        expect(count).to_have_text('16')
         expect(count).to_have_accessible_name('16 Aufnahmen')
         expect(detail).to_be_focused()
         assert abs(detail.bounding_box()['y'] - y) <= 1
@@ -144,7 +150,10 @@ def test_return_restores_the_loaded_recordings_window(browser, app_base, role_st
         listing.get_by_test_id('load-more').click()
         search = listing.get_by_test_id('filter-search')
         search.fill(source['own_title'])
-        expect(listing.get_by_test_id('total-count')).to_have_accessible_name('51 Aufnahmen')
+        count = listing.get_by_test_id('total-count')
+        expect(count).to_be_visible()
+        expect(count).to_have_text('51')
+        expect(count).to_have_accessible_name('51 Aufnahmen')
         row = listing.locator(f'[data-recording-id="{dictation_id}"]')
         opener = row.get_by_test_id('open-link')
         opener.scroll_into_view_if_needed()
@@ -194,8 +203,10 @@ def test_return_restores_the_loaded_recordings_window(browser, app_base, role_st
             expect(opener).to_be_focused()
             assert abs(opener.bounding_box()['y'] - y) <= 1
             assert abs(host.evaluate('(node) => node.scrollTop') - scroll_top) <= 1
-        expect(listing.get_by_test_id('total-count')).to_have_accessible_name(
-            '50 Aufnahmen' if scenario == 'vanished' else '51 Aufnahmen')
+        expected_count = '50' if scenario == 'vanished' else '51'
+        expect(count).to_be_visible()
+        expect(count).to_have_text(expected_count)
+        expect(count).to_have_accessible_name(f'{expected_count} Aufnahmen')
         assert requests == [(['zu_schreiben'], None), (['zu_schreiben'], 'return-window')]
 
 

@@ -105,6 +105,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 support.save_rendered_dom(page, stem.with_suffix(".html"))
 
         expect(view.get_by_test_id("rec-begin")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.locator('input:not([type="radio"][name="crv-recording-purpose"])')).to_have_count(0)
         expect(view.get_by_role("textbox")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("radio")).to_have_count(4)
@@ -343,7 +344,9 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         expect(row).to_be_visible()
         restored = page.request.get(app_base + '/api/clinic/v1/recordings?recording_type=notiz')
         assert restored.ok
-        assert any(item['dictation_id'] == private['dictation_id'] for item in restored.json()['items'])
+        restored_types = [item['recording_type'] for item in restored.json()['items']
+                          if item['dictation_id'] == private['dictation_id']]
+        assert restored_types == ['notiz']
         expect(row.get_by_test_id("recording-status")).to_have_text("Arbeitsstand: Nur für Sie")
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
@@ -401,9 +404,10 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         def capture(state):
             overflow = support.horizontal_overflow(page)
             assert not (overflow["document"] or overflow["body"]), overflow
-            for target in view.locator("button:visible, summary:visible, a:visible").all():
+            targets = view.locator("button:visible, summary:visible, a:visible, label.recorder-purpose:visible")
+            for target in targets.or_(microphone.filter(visible=True)).all():
                 box = target.bounding_box()
-                assert box and box["width"] >= 48 and box["height"] >= 48, target.inner_text()
+                assert box and box["width"] >= 48 and box["height"] >= 48, target.evaluate("el => el.outerHTML")
             if not out:
                 return
             stem = Path(out) / f"rd01-{state}-{size}-{theme}"
@@ -447,10 +451,14 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         expect(microphone).to_be_visible()
         expect(microphone.locator('option[value="synthetic-desk"]')).to_contain_text("Synthetisches Tischmikrofon")
         capture("geraetewahl")
-        microphone.select_option("synthetic-desk")
+        page.keyboard.press("Tab")
+        expect(microphone).to_be_focused()
+        page.keyboard.press("End")
         expect(microphone).to_have_value("synthetic-desk")
-        microphone.select_option(label="Standardmikrofon")
+        expect(microphone).to_be_focused()
+        page.keyboard.press("Home")
         expect(microphone).to_have_value("")
+        expect(microphone).to_be_focused()
         assert page.evaluate("window.microphoneRequests") == 0
 
         for error in ("NotAllowedError", "NotFoundError"):

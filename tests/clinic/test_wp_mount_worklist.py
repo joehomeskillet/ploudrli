@@ -389,6 +389,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
+                        expect(count).to_be_visible()
+                        expect(count).to_have_text(str(len(expected)))
                         expect(count).to_have_accessible_name("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
                         if not expected:
                             expect(empty_state).to_contain_text("Keine Treffer")
@@ -399,6 +401,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     assert_items(cleared.value, visible)
                     expect(search).to_have_value("")
                     expect(rows).to_have_count(len(visible))
+                    expect(count).to_be_visible()
+                    expect(count).to_have_text(str(len(visible)))
                     expect(count).to_have_accessible_name("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
                     if not visible:
                         expect(empty_state).to_contain_text("Keine Diktate")
