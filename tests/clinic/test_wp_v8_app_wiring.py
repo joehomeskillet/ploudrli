@@ -58,14 +58,12 @@ print("RESULT" + json.dumps(out))
 PHASE = r'''
 import json, sys, wave, io
 from src.app import app
-from tests.clinic.clinic_support import browser_session
 
 uid, did, phase = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 c = app.test_client()
 def sign_in(client):
     with client.session_transaction() as s:
-        s.update(browser_session(uid))
-        s["_fresh"] = True
+        s["_user_id"] = str(uid); s["_fresh"] = True
     return {"X-CSRF-Token": client.get("/api/csrf-token").json["csrf_token"]}
 h = sign_in(c)
 P = f"/api/clinic/v1/dictations/{did}/protection"

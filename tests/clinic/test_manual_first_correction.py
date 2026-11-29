@@ -22,7 +22,6 @@ from pathlib import Path
 from src.app import app, db
 from src.clinic import identity, pools, workflow
 from src.clinic.audio_revisions import init_audio_revision
-from tests.clinic.clinic_support import browser_session
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.correction import ClinicCorrectionState
 from src.clinic.parity_receipts import ClinicParityReceipt
@@ -83,8 +82,7 @@ def seed(count=1, audio=False):
 def client_for(actor):
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(actor))
-        session['_fresh'] = True
+        session['_user_id'], session['_fresh'] = str(actor), True
     token = client.get('/api/csrf-token').json['csrf_token']
     return client, {'X-CSRF-Token': token}
 
@@ -327,11 +325,13 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             view = page.get_by_test_id('clinic-correction-view')
             waiting = view.locator('.asr-wait-status').get_by_role('status')
             manual = view.get_by_role('button', name='Manuell schreiben', exact=True)
+            picker = view.get_by_role('button', name='Vorlage einfügen', exact=True)
             text = view.get_by_test_id('text')
             expect(waiting).to_have_text('Spracherkennung läuft …')
             expect(manual).to_have_count(0)
             expect(text).to_have_value('')
             expect(text).not_to_be_editable()
+            expect(picker).to_be_disabled()
 
             # Make the existing running job older while the real browser stays open.
             with sqlite3.connect(tmp_path / 'w213.db') as connection:
@@ -352,6 +352,7 @@ def test_asr_wait_opens_manual_editor(manual_server, tmp_path):
             expect(manual).to_have_count(0)
             expect(text).to_be_focused()
             expect(text).to_be_editable()
+            expect(picker).to_be_enabled()
             text.fill(TEXT)
             with page.expect_response(lambda r: r.url.endswith('/correction/save') and r.request.method == 'POST') as saved:
                 view.get_by_test_id('save').click()

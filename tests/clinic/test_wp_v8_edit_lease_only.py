@@ -20,7 +20,6 @@ def test_author_and_typist_can_lease_with_edit_only(tmp_path):
 if __name__ == '__main__':
     from src.app import app, db
     from src.clinic import pools
-    from tests.clinic.clinic_support import browser_session
     from src.init_db import initialize_database
     from src.models import GroupMembership
     from test_wp_v8_detail_api import _scene, _user
@@ -36,7 +35,7 @@ if __name__ == '__main__':
     def request_as(role, method, route, **kwargs):
         client = app.test_client()
         with client.session_transaction() as session:
-            session.update(browser_session(ids[role]))
+            session['_user_id'] = str(ids[role])
             session['_fresh'] = True
         token = client.get('/api/csrf-token').json['csrf_token']
         headers = {'X-CSRF-Token': token, 'Idempotency-Key': str(uuid4())}

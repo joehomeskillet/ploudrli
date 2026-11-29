@@ -16,11 +16,6 @@ from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, Clinic
 from src.database import db
 from src.models import Group, GroupMembership, Recording, User
 
-if __name__ == '__main__':
-    from tests.clinic.clinic_support import browser_session
-else:
-    from clinic_support import browser_session
-
 ROOT = Path(__file__).resolve().parents[2]
 TEXT = 'Synthetischer Text.'
 
@@ -71,7 +66,7 @@ class Browser:
         self.client = app.test_client()
         self.base = f'/api/clinic/v1/dictations/{dictation_id}'
         with self.client.session_transaction() as session:
-            session.update(browser_session(user_id))
+            session['_user_id'] = str(user_id)
             session['_fresh'] = True
         self.csrf = self.client.get('/api/csrf-token').json['csrf_token']
 

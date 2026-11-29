@@ -30,7 +30,6 @@ def test_registered_actions_follow_their_own_grants(tmp_path):
 def _exercise():
     from src.app import app, db
     from src.clinic import pools, workflow
-    from tests.clinic.clinic_support import browser_session
     from src.clinic.identity import ClinicAccountPolicy
     from src.clinic.models import ClinicDictation
     from src.init_db import initialize_database
@@ -98,8 +97,7 @@ def _exercise():
     def browser(actor):
         client = app.test_client()
         with client.session_transaction() as session:
-            session.update(browser_session(actor))
-            session['_fresh'] = True
+            session.update(_user_id=str(actor), _fresh=True)
         token = client.get('/api/csrf-token').json['csrf_token']
         return client, {'X-CSRF-Token': token, 'X-CSRFToken': token}
 

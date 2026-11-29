@@ -7,9 +7,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:api",
@@ -141,9 +158,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -156,9 +190,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -454,9 +505,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -573,9 +641,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:api",
@@ -706,9 +791,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -902,9 +1004,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -920,9 +1039,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -938,9 +1074,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -1297,9 +1450,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1312,9 +1482,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1327,9 +1514,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1714,9 +1918,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1860,9 +2081,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -1969,9 +2207,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2077,9 +2332,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2185,9 +2457,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2200,9 +2489,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2215,9 +2521,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2578,9 +2901,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2593,9 +2933,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2768,9 +3125,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -2786,9 +3160,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -2981,9 +3372,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -2996,9 +3404,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3192,8 +3617,25 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
-      "hotwords": "Speakr, Murtaza",
-      "initial_prompt": "A planning meeting.",
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": null,
+       "language": "fr",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
+      "hotwords": null,
+      "initial_prompt": null,
       "language": "fr",
       "max_speakers": 3,
       "min_speakers": 2,
@@ -3376,9 +3818,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3475,9 +3934,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3574,9 +4050,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -3673,8 +4166,25 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
-     "hotwords": "Speakr, Murtaza",
-     "initial_prompt": "A planning meeting.",
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": null,
+      "language": "fr",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
      "language": "fr",
      "max_speakers": 3,
      "min_speakers": 2,
@@ -3856,9 +4366,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:mine",
@@ -3871,9 +4398,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -4073,7 +4617,24 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
-     "hotwords": "Kaffee",
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
      "initial_prompt": null,
      "language": "de",
      "max_speakers": null,
@@ -4225,9 +4786,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -4335,9 +4913,26 @@
       "P1"
      ],
      "transcribe_params": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:joined",
@@ -4574,9 +5169,26 @@
       "P1"
      ],
      "transcribe_params": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:joined",
@@ -4848,9 +5460,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -4965,9 +5594,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5064,9 +5710,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5181,9 +5844,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5281,9 +5961,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5399,9 +6096,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5535,9 +6249,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -5636,9 +6367,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -5807,9 +6555,26 @@
     "params": {
      "extracted_audio_limit_mb": 250,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": "T:sliced",
@@ -6016,9 +6781,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": "T:sliced",
@@ -6285,9 +7067,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6387,9 +7186,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6489,9 +7305,26 @@
     "params": {
      "extracted_audio_limit_mb": 250,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6637,9 +7470,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6739,9 +7589,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6841,9 +7708,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -6956,9 +7840,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7055,9 +7956,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7154,9 +8072,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7298,9 +8233,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7397,9 +8349,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7496,9 +8465,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7617,9 +8603,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7717,9 +8720,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -7834,9 +8854,26 @@
     "params": {
      "extracted_audio_limit_mb": 250,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -7935,9 +8972,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8067,9 +9121,26 @@
     "params": {
      "extracted_audio_limit_mb": null,
      "transcribe": {
+      "clinic_asr": {
+       "engine": {
+        "actual": null,
+        "fallback": null,
+        "selected": "cpu"
+       },
+       "lang_id": "<rec-id>",
+       "language": "de",
+       "negative_lexicon": {
+        "status": "CAPABILITY_UNAVAILABLE"
+       },
+       "negative_lexicon_audio_pair": null,
+       "profile": null,
+       "profile_version": null,
+       "prompts_enabled": false,
+       "status": "profile_missing"
+      },
       "hotwords": null,
       "initial_prompt": null,
-      "language": null,
+      "language": "de",
       "max_speakers": null,
       "min_speakers": null,
       "tag_id": null,
@@ -8167,9 +9238,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8267,9 +9355,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8382,9 +9487,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8481,9 +9603,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,
@@ -8611,9 +9750,26 @@
     "is_new_upload": true,
     "job_type": "transcribe",
     "params": {
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
+      },
+      "lang_id": "<rec-id>",
+      "language": "de",
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
      "hotwords": null,
      "initial_prompt": null,
-     "language": null,
+     "language": "de",
      "max_speakers": null,
      "min_speakers": null,
      "tag_id": null,

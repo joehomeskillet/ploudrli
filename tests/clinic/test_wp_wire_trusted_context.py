@@ -23,7 +23,6 @@ from datetime import datetime, timedelta, timezone
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import Recording, User
-from tests.clinic.clinic_support import browser_session
 from src.clinic import context_grants, policy, workflow
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger
 from src.clinic.context_grants import ClinicContextGrantUse, ContextGrantError, VerifiedContextGrant
@@ -106,8 +105,7 @@ policy.register_grant_provider(lambda uid: [policy.Grant("own", frozenset({"rele
 def login(uid):
     c = app.test_client()
     with c.session_transaction() as s:
-        s.update(browser_session(uid))
-        s["_fresh"] = True
+        s["_user_id"] = str(uid); s["_fresh"] = True
     return c, {"X-CSRF-Token": c.get("/api/csrf-token").json["csrf_token"]}
 
 ca, ha = login(ids["a"]); cb, hb = login(ids["b"])

@@ -37,11 +37,8 @@ def client(world, monkeypatch):
 
 
 def _login(client, user):
-    with client.application.app_context():
-        security_version = db.session.get(ClinicAccountPolicy, user.id).security_version
     with client.session_transaction() as browser:
-        browser.update(_user_id=user.get_id(), clinic_provider="local",
-                       clinic_security_version=security_version)
+        browser["_user_id"] = str(user.id)
 
 
 def _cli(session, actor, destination, *extra, **env):

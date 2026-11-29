@@ -42,7 +42,6 @@ from datetime import datetime, timezone
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import AuditEvent, Recording, User
-from tests.clinic.clinic_support import browser_session
 from src.clinic import policy
 from src.services import audit
 from src.clinic.identity import ClinicAccountPolicy
@@ -136,8 +135,7 @@ with app.app_context():
 def login(uid):
     c = app.test_client()
     with c.session_transaction() as s:
-        s.update(browser_session(uid))
-        s["_fresh"] = True
+        s["_user_id"] = str(uid); s["_fresh"] = True
     return c, {"X-CSRF-Token": c.get("/api/csrf-token").json["csrf_token"]}
 
 # Explicit export authority for author a only (own default never includes export).

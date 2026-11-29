@@ -17,7 +17,6 @@ from werkzeug.serving import make_server
 from src.app import app
 from src.init_db import initialize_database
 from src.database import db
-from tests.clinic.clinic_support import browser_session
 from src.clinic import pools
 from src.clinic.route_policy import ROUTE_POLICY, RouteRule, PUBLIC
 # Only the isolated test server serves these fixture and reference pages.
@@ -37,8 +36,7 @@ with app.app_context():
 @app.get('/assignment-proof/<actor>')
 def proof(actor):
     uid = {'lead': lead, 'typist': typist}[actor]
-    session.update(browser_session(uid))
-    session['_fresh'] = True
+    session.update(_user_id=str(uid), _fresh=True)
     return """<!doctype html><html lang="de"><head><link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/clinic-v8.css"></head>
 <body><div class="v8-ui" id="proof"><clinic-worklist-view :vue="V" :client="client" :current-user="user" :interval-ms="0" :fetch-changes="feed" /></div>
 <script src="/static/vendor/js/vue.global.js"></script><script type="module">

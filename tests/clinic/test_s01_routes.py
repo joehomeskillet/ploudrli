@@ -6,10 +6,9 @@ the route-class part of T-011. Clinic mode off is checked against upstream.
 """
 
 import pytest
-from flask import session
 from flask_login import login_user
 
-from clinic_support import SECRET_MARKER, browser_session, dump, login, set_setting
+from clinic_support import SECRET_MARKER, dump, login, set_setting
 from src.app import app, db
 from src.clinic.guard import clinic_guard
 from src.clinic.route_policy import DISABLED, RECORDING, ROUTE_POLICY
@@ -57,7 +56,6 @@ def _guard(user_id, method, url, body=None):
     """Run the guard for a request as the user, without running the handler."""
     with app.test_request_context(url, method=method, json=body):
         login_user(db.session.get(User, user_id))
-        session.update(browser_session(user_id))
         return clinic_guard()
 
 
