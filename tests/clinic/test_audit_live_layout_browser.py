@@ -30,7 +30,8 @@ def _layout(page: Page, actions: list[str]) -> None:
     expect(pin).to_be_focused()
     expect(pin).to_have_attribute('aria-pressed', 'true')
     expect(recorder).to_have_css('position', 'sticky')
-    page.set_viewport_size({'width': 390, 'height': 844})
+    # The Live view is available at desktop widths with a fine pointer.
+    page.set_viewport_size({'width': 768, 'height': 720})
     pinned_top = scroller.evaluate('''node => {
         const top = node.getBoundingClientRect().top;
         const recorder = node.querySelector('[data-testid="live-recorder"]');
@@ -84,6 +85,7 @@ def test_live_layout_rule_is_local_and_switches_off(draft_app: tuple[str, dict[s
             view = page.get_by_test_id('clinic-live-view')
             expect(automatic).to_have_attribute('aria-pressed', 'false')
             expect(status).to_contain_text('Gebunden: Entwurf B')
+            expect(view).to_have_attribute('data-phase', 'paused')
             actions = []
             page.on('request', lambda req: actions.append(req.url) if req.method == 'POST' and '/live/' in req.url else None)
             automatic.click()
@@ -124,6 +126,9 @@ def test_live_layout_rule_is_local_and_switches_off(draft_app: tuple[str, dict[s
             assert actions == previous
             assert not page.evaluate('sessionStorage.getItem("unexpectedMicrophone")')
             assert not any(url.endswith('/continue') for url in actions)
+            page.set_viewport_size({'width': 390, 'height': 844})
+            expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
+            expect(view).to_have_count(0)
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
@@ -157,10 +162,7 @@ def test_leaving_rule_releases_late_claim(draft_app: tuple[str, dict[str, list[s
                 automatic.click()
                 expect(page.get_by_role('status').filter(has_text='Wird ausgeschaltet')).to_be_visible()
             else:
-                page.evaluate('''() => {
-                    dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
-                    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-                }''')
+                page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))")
                 expect(automatic).to_have_attribute('aria-pressed', 'false')
             assert len(pending) == 1
             with page.expect_response(_release, timeout=5000) as freed:
@@ -170,5 +172,11 @@ def test_leaving_rule_releases_late_claim(draft_app: tuple[str, dict[str, list[s
             expect(automatic).to_have_attribute('aria-pressed', 'false')
             expect(status).to_contain_text('Kein Entwurf gebunden')
             expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'idle')
+            if leave == 'cache':
+                # Ploudrli reloads the shell on a persisted pageshow.
+                with page.expect_event('domcontentloaded'):
+                    page.evaluate("setTimeout(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })), 0)")
+                expect(automatic).to_have_attribute('aria-pressed', 'false')
+                expect(status).to_contain_text('Kein Entwurf gebunden')
         finally:
             browser.close()
