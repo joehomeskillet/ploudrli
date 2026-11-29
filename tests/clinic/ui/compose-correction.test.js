@@ -298,10 +298,18 @@ describe('dictation files', () => {
 
 describe('compose-correction contract', () => {
     it.each([
-        [false, ''], [false, 'Erste Zeile\n'], [true, 'Erste Zeile\n'],
-    ])('opens an editable draft from the selection hotkey and writes only on submit (structured: %s, prefix: %j)', async (structured, prefix) => {
+        [null, '', false], [null, 'Erste Zeile\n', false], ['graphic', '', false], ['paragraph', '', false],
+        [null, 'Erste Zeile\n', true],
+    ])('opens an editable draft from the hotkey and writes only on submit (%s, prefix: %j, structured: %s)', async (documentPayload, prefix, structured) => {
         const text = prefix + 'Hallo   Welt heute';
-        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text, links: [] })) }));
+        const nodes = documentPayload === 'paragraph' ? [{ id: 'p1', kind: 'paragraph', level: 0, runs: [
+            { id: 'r1', text, bold: false, italic: false, underline: false, audio_anchor_id: null },
+        ] }] : [{ kind: 'graphic' }];
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({
+                text, links: [], ...(documentPayload && { document: { schema_version: 1, nodes } }),
+            })),
+        }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
@@ -318,6 +326,8 @@ describe('compose-correction contract', () => {
         }
         await ui.c.start();
         await ui.c.editor.acquire();
+        // Owner 2026-11-28 (emergency): the mounted editor stays on the word-aligned text view even when the
+        // correction carries a document (P-085 rich-text mode dropped), unless the retained handler is exercised.
         expect(ui.documentMode.value).toBe(structured);
         const offset = structured ? 0 : prefix.length;
         const area = { selectionStart: offset, selectionEnd: offset, focus: vi.fn() };
@@ -380,14 +390,14 @@ describe('compose-correction contract', () => {
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
-        expect(imports).toHaveLength(expected.length);
+        expect(imports).toHaveLength(20);
         expect(imports.sort()).toEqual(expected);
     });
 
     it('keeps the fixed finish command in the focused section alongside personal shortcuts', () => {
         const ref = (value) => ({ value });
         const vue = { ref, shallowRef: ref, reactive: (value) => value, computed: (fn) => ({ get value() { return fn(); } }) };
-        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue });
+        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue, active: true });
         const finish = vi.fn();
         view.finishOptions.value = { onKeydown: finish };
         const hasFocus = vi.fn(() => false);
@@ -579,7 +589,7 @@ describe('loading and shared state', () => {
 });
 
 describe('document preview', () => {
-    it('ignores a cancelled response after another source opens and rejects a changed revision', async () => {
+    it('ignores a cancelled response after another template opens and rejects a changed revision', async () => {
         let finishOld;
         const old = new Promise((resolve) => { finishOld = resolve; });
         const client = fakeClient(base({
@@ -596,6 +606,7 @@ describe('document preview', () => {
             { client, dictationId: 'd1', currentUser: user, vue }, { emit() {} },
         );
         const field = { value: 'Hallo Welt heute', selectionStart: 0, selectionEnd: 0, selectionDirection: 'none' };
+        view.setRunRoot({ querySelector: () => field });
         const opener = {};
         try {
             view.setTextEl(field);

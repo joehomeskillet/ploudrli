@@ -60,6 +60,7 @@ def audio(size, theme):
 
 
 def capture(page, view, stem, state):
+    support._wait_loading_overlay_gone(page)
     assert not support.horizontal_overflow(page)["document"]
     for control in view.locator("button:visible, a:visible, select:visible, input:visible").all():
         box = control.bounding_box()
@@ -71,7 +72,7 @@ def capture(page, view, stem, state):
         path.parent.mkdir(parents=True, exist_ok=True)
         if state.startswith("detail-"):
             view.scroll_into_view_if_needed()
-            expect(view).to_be_in_viewport()
+            expect(view).to_be_in_viewport(timeout=support.SHOW_TIMEOUT_MS)
         page.screenshot(path=path.with_suffix(".png"), full_page=True, animations="disabled")
         html = page.evaluate(r"""() => {
             const snapshot = document.documentElement.cloneNode(true);
@@ -118,7 +119,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         page = context.new_page()
         support.navigation.show_recording(page, base, recorder_only=mobile)
         view = page.get_by_test_id("clinic-recording-view")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
             expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         else:
@@ -146,9 +147,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             draft_page = context.new_page()
             if mobile:
                 draft_page.set_viewport_size({"width": 1280, "height": 720})
-            draft_page.goto(base + "/#/aufnahmen")
+            support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
-            expect(target).to_have_text("Kein Versandziel")
+            expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
             capture(draft_page, target, stem, "detail-empty")
             draft_page.close()
         stage = view.get_by_test_id("submit-draft")
@@ -220,17 +221,17 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         if mobile:
             expect(view.get_by_test_id("open-created")).to_have_count(0)
             page.set_viewport_size({"width": 1280, "height": 720})
-            page.goto(base + "/#/aufnahmen")
+            support._show_recordings(page, base)
             target = open_details(page, did)
         else:
             view.get_by_test_id("open-created").click()
             page.get_by_test_id("clinic-dictation-link-detail").click()
             target = page.get_by_test_id("routing-target")
-        expect(target).to_have_text(label)
+        expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         page.reload()
         support._show_recordings(page, base)
         target = open_details(page, did)
-        expect(target).to_have_text(label)
+        expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         capture(page, target, stem, "detail-filled")
         assert page.request.get(path + "/detail").json()["routing_target"] == receipt
     finally:
