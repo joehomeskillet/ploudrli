@@ -9,7 +9,7 @@ import os
 import re
 import mimetypes
 from time import time
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response, after_this_request
 from markupsafe import escape
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_wtf import FlaskForm
@@ -21,6 +21,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from src.database import db
 from src.clinic import identity
 from src.clinic.config import clinic_mode_enabled
+from src.clinic.error_pages import wants_json
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import password_check, is_safe_url
 from src.services import audit, login_lock
@@ -36,7 +37,6 @@ from src.auth.sso import (
     resolve_userinfo,
     update_user_profile_from_claims,
 )
-from src.services.email import can_email_user
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
@@ -151,16 +151,6 @@ class ClinicLoginForm(LoginForm):
 
 
 # --- Helper Functions ---
-
-def _email_notifications_available(user) -> bool:
-    """Whether to offer this user the completion-email toggle (#386).
-
-    Offering a switch that cannot do anything is worse than hiding it, so the
-    account page asks the same question the sender will ask: is SMTP set up,
-    and is this user's address one we can actually deliver to.
-    """
-    return can_email_user(user)
-
 
 def _admin_disabled_setting(key, default=False):
     """Whether a global admin switch is on, normalising the strings
@@ -576,6 +566,20 @@ def _mark_signed_out(response):
     return response
 
 
+def expire_clinic_session():
+    from src.clinic.case_handoff import is_handoff_request
+
+    _clear_clinic_session()
+    after_this_request(_mark_signed_out)
+    if wants_json():
+        return current_app.login_manager.unauthorized()
+    flash('Bitte melde dich erneut an.', 'info')
+    if ((request.endpoint == 'auth.login' and request.method in ('GET', 'HEAD'))
+            or is_handoff_request()):
+        return None
+    return redirect(url_for('auth.login'))
+
+
 @auth_bp.route('/logout', methods=['POST'])
 def logout():
     # POST-only so the global CSRF check applies: a cross-site GET (e.g.
@@ -681,12 +685,6 @@ def account():
                     'auto_translation' in request.form
                     and not _admin_disabled_setting('disable_auto_translation', True)
                 )
-            # Only honour the notification toggle when the form actually
-            # rendered it. The checkbox is hidden when Speakr cannot mail this
-            # user, and an absent checkbox must not silently clear a
-            # preference they set while SMTP was working.
-            if 'email_notifications_shown' in request.form:
-                current_user.notify_email_on_completion = 'notify_email_on_completion' in request.form
             # Audio player position — only update if the field is
             # actually present in the submission. The Preferences tab
             # (which doesn't expose the radio) submits without this
@@ -946,7 +944,7 @@ def account():
                            has_password=bool(current_user.password),
                            password_login_disabled=password_login_disabled,
                            speaker_embeddings_enabled=connector_supports_speaker_embeddings,
-                           email_notifications_available=_email_notifications_available(current_user),
+                           email_notifications_available=False,
                            contextual_labelling_available=contextual_labelling_available,
                            auto_speaker_labelling=current_user.auto_speaker_labelling,
                            auto_speaker_labelling_threshold=current_user.auto_speaker_labelling_threshold or 'medium',
@@ -1009,38 +1007,62 @@ def update_auto_summarization():
     })
 
 
+def _password_change_error(code, message, status, *, json_message=None):
+    if wants_json():
+        return jsonify(code=code, error=json_message or message), status
+    flash(message, 'danger')
+    return redirect(url_for('auth.account'))
+
+
+def _local_password_change_denied(message='Dieses Konto meldet sich nicht mit Passwort an.'):
+    return _password_change_error('local_password_not_permitted', message, 403,
+                                  json_message='Kein lokaler Passwortwechsel möglich.')
+
+
 @auth_bp.route('/change_password', methods=['POST'])
 @login_required
 @rate_limit("10 per minute")
 def change_password():
     if clinic_mode_enabled():
         csrf.protect()
-        data = request.form
+        data = request.get_json(silent=True) if request.is_json else request.form
+        if request.is_json and not isinstance(data, dict):
+            data = {}
         password = data.get('new_password')
         if not password or password != data.get('confirm_password'):
-            flash('Bitte das neue Passwort eingeben und bestätigen.', 'danger')
-            return redirect(url_for('auth.account'))
+            return _password_change_error('password_mismatch',
+                                          'Bitte das neue Passwort eingeben und bestätigen.', 400)
         user = current_user._get_current_object()
-        policy = db.session.get(identity.ClinicAccountPolicy, user.id)
-        if not policy or not clinic_session_matches(policy):
-            return jsonify(code='local_password_not_permitted', error='Kein lokaler Passwortwechsel möglich.'), 403
+        user_id = user.id
+        policy = db.session.get(identity.ClinicAccountPolicy, user_id)
+        if not identity._local_eligible(policy, user):
+            return _local_password_change_denied()
+        if not clinic_session_matches(policy):
+            return _local_password_change_denied('Bitte melde dich erneut an.')
         try:
-            user_id = user.id
             version = identity.change_password(user_id, data.get('current_password'), password,
                                                expected_security_version=policy.security_version)
+        except identity.PasswordChangeDenied as exc:
+            db.session.rollback()
+            if exc.reason == 'session_expired':
+                return expire_clinic_session()
+            if exc.reason == 'locked':
+                return _local_password_change_denied('Zu viele Versuche. Bitte später erneut versuchen.')
+            return _local_password_change_denied('Das aktuelle Passwort ist nicht richtig.')
         except identity.AuthenticationFailed:
             db.session.rollback()
-            return jsonify(code='local_password_not_permitted', error='Kein lokaler Passwortwechsel möglich.'), 403
+            return _local_password_change_denied()
         except identity.IdentityError as exc:
             db.session.rollback()
             code, message, status = _clinic_password_error(exc)
-            return jsonify(code=code, error=message), status
+            return _password_change_error(code, message, status)
         user = db.session.get(User, user_id, populate_existing=True)
         policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
         if not user or not policy or policy.security_version != version:
-            _clear_clinic_session()
-            return signed_out_redirect()
+            return expire_clinic_session()
         _clinic_sign_in(user, version)
+        if wants_json():
+            return '', 204
         flash('Das Passwort wurde geändert.', 'success')
         return redirect(url_for('auth.account'))
     # Check if password management is disabled for non-admins

@@ -706,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1045,9 +1045,12 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    A request is API-shaped when it targets an /api/ path, presented an
+    API token in any of the forms token_auth accepts, or explicitly asks
+    for JSON (JSON body, XMLHttpRequest, or an Accept header preferring
+    JSON). The data path prefixes of the clinic error pages (e.g. /admin/)
+    are not used here: a browser page load of such a path keeps the login
+    redirect.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1055,7 +1058,14 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token:
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
+    )
+    if request.path.startswith('/api/') or presented_token or asks_for_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1086,7 +1096,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1139,7 +1148,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1587,8 +1595,7 @@ def register_clinic_audio(flask_app):
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):
@@ -1604,7 +1611,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1623,7 +1631,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
@@ -1674,17 +1686,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

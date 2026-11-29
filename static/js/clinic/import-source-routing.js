@@ -88,6 +88,7 @@ export const ImportSourceRouting = {
                 asr_profile_id: item.asr_profile_id ?? '',
                 autosend_enabled: item.autosend_enabled === true,
                 eol_filter_enabled: item.eol_filter_enabled !== false,
+                allow_source_delete: item.allow_source_delete === true,
             });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
@@ -160,8 +161,10 @@ export const ImportSourceRouting = {
             const isFolder = isCreate || item?.source_kind === 'folder';
             const draft = form.value;
             const name = draft.source_ref.trim();
-            const root = draft.approved_root.trim();
+            const root = draft.approved_root?.trim() || '';
             const profileId = draft.asr_profile_id.trim();
+            const cleanupChanged = item?.can_set_source_delete
+                && draft.allow_source_delete !== (item.allow_source_delete === true);
 
             if (isCreate && !REF_PATTERN.test(name)) {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
@@ -201,6 +204,7 @@ export const ImportSourceRouting = {
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
+                if (cleanupChanged) body.allow_source_delete = draft.allow_source_delete === true;
                 if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
                     body.autosend_enabled = draft.autosend_enabled;
                 }
@@ -226,8 +230,9 @@ export const ImportSourceRouting = {
                     sources.value = isCreate ? [...sources.value, saved.data]
                         : sources.value.map((source) => source.id === item.id ? saved.data : source);
                     await load();
-                    notice.value = isCreate ? 'Ordner angelegt.'
-                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.';
+                    notice.value = (isCreate ? 'Ordner angelegt.'
+                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
+                        + (cleanupChanged ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
                     if (isCreate) {
                         showError('Ein Ordner mit diesem Namen existiert bereits.');
@@ -275,7 +280,7 @@ export const ImportSourceRouting = {
     <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
       <div class="panel-header flex-wrap">
         <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary"
+        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
                 :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
           Ordner hinzufügen
         </button>
@@ -347,6 +352,14 @@ export const ImportSourceRouting = {
               <small id="isr-profile-hint">Leer lassen für die Standardeinstellung oder Profilkennung eingeben.</small>
             </div>
           </template>
+          <div v-if="choice?.can_set_source_delete" class="field full">
+            <label class="inline-flex min-h-12 items-center gap-2">
+              <input v-model="form.allow_source_delete" type="checkbox" class="focus-visible:outline-ui-text"
+                     :disabled="busy" aria-describedby="source-delete-hint">
+              Automatisches Löschen von dieser Quelle erlauben
+            </label>
+            <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</p>
+          </div>
         </div>
         <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
           <label class="inline-label min-h-12">
@@ -359,7 +372,7 @@ export const ImportSourceRouting = {
           </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
@@ -396,6 +409,7 @@ export const ImportSourceRouting = {
 
         <template v-if="choice?.id !== source.id">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
+          <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>

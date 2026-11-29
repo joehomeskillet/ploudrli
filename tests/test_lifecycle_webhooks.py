@@ -1,8 +1,8 @@
 """Lifecycle webhooks from every path (#412 audit P11, P12).
 
 P11: recording.created fired only for /upload, upload join and the v1/ASR
-uploads. The share target, watch folder, merge and recording-session finalize
-now call the same emit_recording_created helper.
+uploads. The share target, merge and recording-session finalize now call the
+same emit_recording_created helper.
 P12: the summary step reports its own result. The first summary of an upload
 (run inside the transcription job) now fires recording.summary.completed, and
 a failed summary fires recording.summary.failed instead of "completed".
@@ -88,7 +88,6 @@ def test_every_creation_path_emits_recording_created():
     """Each module that constructs a Recording row must call emit_recording_created."""
     creators = {
         "src/api/recordings.py": ("upload_file/ingest", "share target"),
-        "src/file_monitor.py": ("watch folder",),
         "src/services/recording_merge.py": ("merge",),
         "src/api/recording_sessions.py": ("session finalize",),
         "src/services/upload_join.py": (),
