@@ -66,7 +66,7 @@ def audio(size, theme):
     with wave.open(buffer, "wb") as wav:
         wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         # The real upload deduplicates identical audio for an author.
-        frames = 8000 + support.VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
+        frames = 8000 + support.RECORDER_VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
         wav.writeframes(bytes(frames * 2))
     return {"name": "synthetisch.wav", "mimeType": "audio/wav", "buffer": buffer.getvalue()}
 
@@ -149,7 +149,7 @@ def check_audience_rows(details, facts):
 ])
 def test_send_and_reload_routing_target(browser, recipient_server, audio, size, theme, scenario):
     base = recipient_server
-    width, height = support.VIEWPORTS[size]
+    width, height = support.RECORDER_VIEWPORTS[size]
     state = support.login(browser, base, scenario + "@local.test")
     context = browser.new_context(storage_state=state, viewport={"width": width, "height": height},
                                   **support.theme_context_options(theme))
@@ -157,7 +157,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
     stem = f"{size}-{theme}"
     try:
         page = context.new_page()
-        support._open_shell_view(page, base, "#/aufnahme")
+        support._open_shell_view(page, base, "#/neu" if width < 768 else "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
         expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
@@ -180,6 +180,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
+            if width < 768:
+                draft_page.set_viewport_size({"width": 1280, "height": 720})
             support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
             expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
@@ -283,6 +285,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             expect(after).not_to_contain_text("angekommen")
         assert workflow_posts == [path + "/send"] * (2 if scenario == "retry" else 1)
         capture(page, view, stem, "receipt")
+        if width < 768:
+            expect(view.get_by_test_id('open-created')).to_have_count(0)
+            page.set_viewport_size({'width': 1280, 'height': 720})
         view.get_by_test_id("open-created").click()
         page.get_by_test_id("clinic-dictation-link-detail").click()
         expect(page.get_by_test_id("routing-target")).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)

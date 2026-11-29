@@ -528,7 +528,9 @@ export function createWorklistViewController(options) {
     const checked = reactive({}); // dictation id -> true; only the bulk-selection checkboxes, no clinical data
     const panels = reactive({ protection: false, acceptance: false, history: false });
     const historyVersion = ref(0);
-    const selectedId = ref(null);
+    const previewId = ref(null);
+    const activatedId = ref(null);
+    const selectedId = computed(() => activatedId.value ?? previewId.value);
     const leaseState = shallowRef(null);
     const metadataAllowed = ref(false);
     const assignmentVersion = ref(0);
@@ -642,7 +644,7 @@ export function createWorklistViewController(options) {
 
     function setChip(chip) {
         view.chip = ['open', 'working', 'done'].includes(chip) ? chip : 'all';
-        if (selectedId.value && !chipRows.value.some((row) => rowKey(row) === selectedId.value)) select(null);
+        if (previewId.value && !chipRows.value.some((row) => rowKey(row) === previewId.value)) select(null);
     }
 
     // Bulk selection by checkbox is independent of the preview.
@@ -715,10 +717,11 @@ export function createWorklistViewController(options) {
     async function metadataDone(notice) {
         assignmentVersion.value += 1;
         await reload();
-        if (!selectedId.value) view.metadataNotice = notice;
+        if (!previewId.value) view.metadataNotice = notice;
     }
 
     function select(row) {
+        activatedId.value = null;
         view.openNotice = '';
         if (row) view.assignmentNotice = view.assignmentTarget = view.metadataNotice = '';
         worklist.selectRow(row || null);
@@ -749,10 +752,11 @@ export function createWorklistViewController(options) {
             view.openNotice = TEXT.denied;
             return false;
         }
+        activatedId.value = rowKey(target);
         if (typeof options.onOpen === 'function') {
             let mode = getOpenMode(target, user.role);
             if (mode === 'player' && target.source_kind === 'document') mode = 'correction';
-            const payload = { dictationId: rowKey(target), mode };
+            const payload = { dictationId: activatedId.value, mode };
             if (mode === 'author_case' && target.author_user_id != null) {
                 payload.author_user_id = target.author_user_id;
             }
@@ -769,7 +773,7 @@ export function createWorklistViewController(options) {
 
     /** Same Verlauf section as the menu. Without a selection there is nothing to open. */
     function openHistory() {
-        if (disposed || !selectedId.value) return false;
+        if (disposed || !previewId.value) return false;
         historyVersion.value += 1;
         panels.history = true;
         return true;
@@ -872,7 +876,7 @@ export function createWorklistViewController(options) {
             closeLease();
             workflow.cancel();
             detailId = id;
-            selectedId.value = id;
+            previewId.value = id;
             metadataAllowed.value = false;
             detailKey = key;
             if (row) { loadWorkflow(row); openLease(id); loadWorkflowDetail(id, key); } else workflow.load(null);
@@ -943,7 +947,7 @@ export function createWorklistViewController(options) {
         if (!canRestore() || response?.outcome === 'discarded') return null;
         const preview = response?.outcome === 'ok' && shownRows().find((row) => rowKey(row) === snapshot.previewId);
         if (!canActivateRow(preview)) {
-            if (selectedId.value) select(null);
+            if (previewId.value) select(null);
         } else {
             select(preview);
             if (snapshot.source === 'preview') await lease?.inspected;
@@ -962,7 +966,8 @@ export function createWorklistViewController(options) {
         view.assignmentTarget = '';
         view.metadataNotice = '';
         clearChecked();
-        selectedId.value = null;
+        activatedId.value = null;
+        previewId.value = null;
         detailId = null;
     }
 
@@ -974,7 +979,7 @@ export function createWorklistViewController(options) {
     };
 
     return {
-        vue: V, view, panels, selectedId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
+        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
@@ -1119,7 +1124,7 @@ export const WorklistView = {
 
         function snapshotFor(payload, source) {
             return {
-                ...captureList(), dictationId: payload.dictationId, source, previewId: c.selectedId.value,
+                ...captureList(), dictationId: payload.dictationId, source, previewId: c.previewId.value,
             };
         }
 
@@ -1164,7 +1169,7 @@ export const WorklistView = {
             const row = restoredRows && c.canActivateRow(c.rowById(snapshot.dictationId))
                 ? Array.from(section.querySelectorAll('[data-row]')).find((node) => node.dataset.id === snapshot.dictationId)
                 : null;
-            const exact = snapshot.source === 'preview' && row && c.selectedId.value === snapshot.dictationId
+            const exact = snapshot.source === 'preview' && row && c.previewId.value === snapshot.dictationId
                 ? section.querySelector('[data-testid="open-dictation"]')
                 : snapshot.source === 'title' ? row?.querySelector('[data-testid="open-row-title"]')
                     : snapshot.source === 'row' ? row : null;
@@ -1282,11 +1287,11 @@ export const WorklistView = {
     {{ c.worklist.errorMessage.value || c.text.denied }}
   </div>
   <template v-else>
-    <div v-if="c.view.assignmentNotice && !c.selectedId.value">
+    <div v-if="c.view.assignmentNotice && !c.previewId.value">
       <p role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
       <a v-if="c.view.assignmentTarget" class="secondary clinic-assignment-followup" :href="c.view.assignmentTarget">Diktatdetails öffnen</a>
     </div>
-    <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>
+    <p v-if="c.view.metadataNotice && !c.previewId.value" role="status">{{ c.view.metadataNotice }}</p>
     <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
     <section v-if="!exactTarget && c.refresh.hasLoaded.value" class="metrics" :aria-label="c.text.summary" data-testid="status-totals">
       <div class="metric"><div><div class="metric-label">{{ c.text.kpiAll }}</div><div class="metric-number" data-kpi="all">{{ c.counts.value.all }}</div></div>
@@ -1327,8 +1332,8 @@ export const WorklistView = {
         <span>{{ c.text.hintSelect }}</span>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
-      <div class="cl-body" :class="c.selectedId.value ? 'lg:grid-cols-2' : ''" style="display: block">
-        <div class="listbody" :class="c.selectedId.value ? 'has-detail' : ''">
+      <div class="cl-body" :class="c.previewId.value ? 'lg:grid-cols-2' : ''" style="display: block">
+        <div class="listbody" :class="c.previewId.value ? 'has-detail' : ''">
           <div v-if="!showEmptyNotice" ref="tableScroll" class="table-container">
             <div v-if="!c.refresh.hasLoaded.value" class="empty v8-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
@@ -1356,8 +1361,8 @@ export const WorklistView = {
                     <th scope="rowgroup" :colspan="c.columns().length + c.scopedMetadataColumns.length + 2" style="text-align: left; background: var(--v8-s1); color: var(--v8-text)"
                         :style="{ paddingLeft: (0.75 + item.depth) + 'rem' }">{{ item.label }}</th>
                   </tr>
-                  <tr v-else tabindex="0" :class="c.selectedId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
-                      :aria-selected="c.selectedId.value === c.key(item.row) ? 'true' : 'false'"
+                  <tr v-else tabindex="0" :class="c.previewId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
+                      :aria-selected="c.previewId.value === c.key(item.row) ? 'true' : 'false'"
                       @click="openRow(item.row)" @keydown.self="onRowKey($event, item.row)">
                     <td class="check" @click.stop><label><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></label></td>
                     <td>
@@ -1378,7 +1383,7 @@ export const WorklistView = {
                       </div>
                       <div class="cl-row-actions">
                         <button type="button" class="cl-preview" data-testid="preview-row" :aria-label="'Vorschau: ' + c.dictationLabel(item.row)"
-                                :aria-expanded="c.selectedId.value === c.key(item.row)" @click.stop="c.select(item.row)">Vorschau</button>
+                                :aria-expanded="c.previewId.value === c.key(item.row)" @click.stop="c.select(item.row)">Vorschau</button>
                         <details v-if="c.key(item.row)" class="cl-id-disclosure" @click.stop @keydown.stop
                                  @keydown.esc.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
                           <summary :aria-label="'Kennung anzeigen: ' + c.referenceLabel(item.row)">Kennung</summary>
@@ -1408,9 +1413,9 @@ export const WorklistView = {
               </tbody>
             </table>
           </div>
-          <aside v-if="c.selectedId.value" class="detail" aria-labelledby="cwv-detail-title" data-testid="detail-panel"
+          <aside v-if="c.previewId.value" class="detail" aria-labelledby="cwv-detail-title" data-testid="detail-panel"
                  @keydown.esc="c.select(null)">
-            <div :key="c.selectedId.value">
+            <div :key="c.previewId.value">
               <div class="detailhead">
                 <div><strong id="cwv-detail-title">{{ c.dictationLabel(c.selectedRow.value) }}</strong><small>{{ c.text.detailInfo }}</small></div>
                 <button type="button" class="icon-button closebtn" data-testid="close-detail" :aria-label="c.text.close" :title="c.text.close"
@@ -1436,25 +1441,25 @@ export const WorklistView = {
                   </div>
                   <component :is="parts.Lease" v-if="c.leaseState.value" :state="c.leaseState.value" :run="c.leaseRun" />
                   <component :is="parts.Workflow" :wf="c.workflow" />
-                  <component :is="parts.Metadata" :client="c.detailClient" :vue="c.vue" :dictation-id="c.selectedId.value"
+                  <component :is="parts.Metadata" :client="c.detailClient" :vue="c.vue" :dictation-id="c.previewId.value"
                     :allowed="c.metadataAllowed.value" :has-lease="c.hasMetadataLease" @saved="c.metadataDone" />
                   <component :is="parts.Assignment" :key="c.assignmentVersion.value" :client="c.detailClient" :vue="c.vue" :current-user="currentUser"
-                    :dictation-id="c.selectedId.value" :label="c.dictationLabel(c.selectedRow.value)"
+                    :dictation-id="c.previewId.value" :label="c.dictationLabel(c.selectedRow.value)"
                     :author="c.cell(c.selectedRow.value, 'dictated_by')" :assignee="c.selectedRow.value.assignee?.display_name"
                     @assigned="c.assignmentDone" />
                 </div>
                 <details :open="c.panels.protection" @toggle="c.panels.protection = $event.target.open" style="margin-top: 14px; border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.protection }}</summary>
-                  <component :is="parts.Protection" v-if="c.panels.protection" :client="c.detailClient" :dictation-id="c.selectedId.value" />
+                  <component :is="parts.Protection" v-if="c.panels.protection" :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
                 <details :open="c.panels.acceptance" @toggle="c.panels.acceptance = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.acceptance }}</summary>
-                  <component :is="parts.Acceptance" v-if="c.panels.acceptance" :dictation-id="c.selectedId.value" />
+                  <component :is="parts.Acceptance" v-if="c.panels.acceptance" :dictation-id="c.previewId.value" />
                 </details>
                 <details :open="c.panels.history" data-testid="history-panel" @toggle="c.panels.history = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
                   <summary ref="historySummary" aria-keyshortcuts="Control+I Meta+I" style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.history }}</summary>
                   <component :is="parts.History" v-if="c.panels.history" :key="c.historyVersion.value"
-                    :client="c.detailClient" :dictation-id="c.selectedId.value" />
+                    :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
               </div>
             </div>
