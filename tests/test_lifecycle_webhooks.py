@@ -50,6 +50,9 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
+        tombstones = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid)
+        existing_ids = [row.id for row in tombstones]
+        new_tombstones = tombstones.filter(RecordingTombstone.id.not_in(existing_ids))
         try:
             recording = db.session.get(Recording, rid)
             previous = recording.updated_at
@@ -60,13 +63,13 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
             delete_recording_completely(recording, reason="retention")
             assert db.session.get(Recording, rid) is None
-            tombstone = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).one()
+            tombstone = new_tombstones.one()
             assert tombstone.reason == "retention"
             assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         finally:
             WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
             Webhook.query.filter_by(id=hook_id).delete()
-            RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).delete()
+            new_tombstones.delete()
             db.session.commit()
 
 

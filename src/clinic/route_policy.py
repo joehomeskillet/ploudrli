@@ -72,13 +72,12 @@ def _split(text: str) -> tuple[str, ...]:
 
 
 _PUBLIC = _split("""
-    static robots_txt service_worker auth.login auth.sso_login auth.sso_callback
+    static robots_txt service_worker auth.login
     api_v1.get_sso_status system.get_csrf_token
 """)
 
 _AUTH = _split("""
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
-    auth.sso_link auth.sso_unlink
     auth.update_auto_speaker_labelling auth.update_auto_summarization
     api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
     api_v1.get_openapi_spec api_v1.get_stats

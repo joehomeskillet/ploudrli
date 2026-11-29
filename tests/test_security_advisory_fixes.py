@@ -32,28 +32,6 @@ def _login(client, user_id):
         sess['_fresh'] = True
 
 
-# =========================================================================
-# GHSA-w4q5-3526-j82j — SSO verified-email default
-# =========================================================================
-
-def test_sso_require_verified_email_defaults_true(monkeypatch):
-    monkeypatch.delenv('SSO_REQUIRE_VERIFIED_EMAIL', raising=False)
-    from src.auth.sso import get_sso_config
-    assert get_sso_config()['require_verified_email'] is True
-
-
-def test_sso_require_verified_email_can_be_opted_out(monkeypatch):
-    from src.auth.sso import get_sso_config
-    monkeypatch.setenv('SSO_REQUIRE_VERIFIED_EMAIL', 'false')
-    assert get_sso_config()['require_verified_email'] is False
-    monkeypatch.setenv('SSO_REQUIRE_VERIFIED_EMAIL', 'true')
-    assert get_sso_config()['require_verified_email'] is True
-
-
-# =========================================================================
-# GHSA-pp32-69wg-97h3 — tag color validation (stored XSS)
-# =========================================================================
-
 def test_validate_tag_color_unit():
     from src.api.tags import _validate_tag_color
     for good in ['#3B82F6', '#abc', '#ABCDEF', '#12345678', None]:

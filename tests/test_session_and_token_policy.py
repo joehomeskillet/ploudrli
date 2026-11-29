@@ -180,8 +180,10 @@ def _remembered(world):
     return client
 
 
-def test_remember_me_cookie_is_accepted_without_a_timeout(world):
-    assert _remembered(world).get(ACTIVE).status_code == 200
+def test_retired_remember_cookie_is_refused_without_a_timeout(world):
+    client = _remembered(world)
+    assert client.get(ACTIVE).status_code == 401
+    assert client.get_cookie('remember_token') is None
 
 
 def test_remember_me_cookie_is_not_accepted_with_a_timeout(world):
@@ -215,7 +217,8 @@ def test_query_token_is_refused_on_every_method_when_turned_off(world, monkeypat
         _query_tokens('false')
     with app.test_client() as c:
         for method, path in (('get', '/api/v1/recordings'), ('head', '/api/v1/recordings'),
-                             ('post', '/api/v1/webhooks'), ('delete', '/api/v1/recordings/999999')):
+                             ('post', '/api/v1/recordings/999999/delete-audio'),
+                             ('delete', '/api/v1/recordings/999999')):
             resp = getattr(c, method)(f"{path}?token={world['plain']}")
             assert resp.status_code == 401, method
             assert resp.headers.get('WWW-Authenticate', '').startswith('Bearer')

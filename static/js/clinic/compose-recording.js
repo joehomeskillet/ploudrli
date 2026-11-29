@@ -1399,7 +1399,7 @@ export const RECORDING_TEMPLATE = `
             </div>
             <div class="recorder-level-source">${RECORD_LEVEL_TEMPLATE}</div>
           </div>
-          <a v-if="preparingRecording" href="#/neu" class="button recorder-upload" data-testid="mode-file"
+          <a v-if="preparingRecording && !recorderOnly" href="#/neu" class="button recorder-upload" data-testid="mode-file"
              :aria-disabled="!m.canSwitchMode || undefined" @click.prevent="openFileMode">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5l5-5 5 5M4 15v5h16v-5" /></svg>{{ c.text.modeFile }}
           </a>

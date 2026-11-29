@@ -1,4 +1,4 @@
-"""V8 P20 login page layout (v8-118): prototype structure in CLINIC_MODE, upstream login unchanged with it off."""
+"""V8 P20 login page layout (v8-118): V8 structure in the standalone app."""
 
 from __future__ import annotations
 
@@ -19,8 +19,9 @@ def login_html(monkeypatch, clinic: bool) -> str:
     return response.get_data(as_text=True)
 
 
-def test_clinic_login_uses_the_v8_page_structure(monkeypatch):
-    html = login_html(monkeypatch, True)
+@pytest.mark.parametrize("clinic", [False, True])
+def test_clinic_login_uses_the_v8_page_structure(monkeypatch, clinic):
+    html = login_html(monkeypatch, clinic)
     assert "css/clinic-v8.css" in html
     assert '<body class="v8-ui">' in html
     assert 'class="pagehead"' in html
@@ -37,13 +38,6 @@ def test_clinic_login_keeps_the_form_contract(monkeypatch):
     assert 'name="email"' in html
     assert 'name="password"' in html
     assert 'method="POST"' in html
-
-
-def test_upstream_login_has_no_v8_markup(monkeypatch):
-    html = login_html(monkeypatch, False)
-    for marker in ("clinic-v8.css", "v8-ui", "pagehead", "login-ui.js", "data-password-toggle"):
-        assert marker not in html
-    assert 'name="remember"' in html
 
 
 @pytest.mark.parametrize(("category", "variant", "role"), [("danger", "burgundy", "alert"), ("warning", "warning", "status")])

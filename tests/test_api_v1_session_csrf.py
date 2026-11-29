@@ -21,10 +21,6 @@ from src.models import User, APIToken, Recording, Webhook
 from src.utils.token_auth import hash_token
 
 
-WEBHOOK_BODY = {'name': 'test-hook', 'url': 'https://example.invalid/hook',
-                'events': ['recording.created'], 'enabled': False}
-
-
 @pytest.fixture
 def csrf_on():
     saved = app.config.get('WTF_CSRF_ENABLED', True)
@@ -140,31 +136,37 @@ def test_session_get_needs_no_csrf_token(csrf_on):
 
 
 @pytest.mark.parametrize('how', ['header', 'query'])
-def test_token_clients_still_need_no_csrf_token(csrf_on, how, monkeypatch):
+def test_token_clients_still_need_no_csrf_token(csrf_on, how):
     user = _make_user()
     plaintext = _make_token(user)
     client = app.test_client()
+    rec = _recording(user)
+    path = f'/api/v1/recordings/{rec.id}/delete-audio'
     if how == 'header':
-        monkeypatch.setattr('src.api.webhooks.is_url_safe_for_webhook', lambda *a, **kw: (True, ''))
-        resp = client.post('/api/v1/webhooks', json=WEBHOOK_BODY,
-                           headers={'Authorization': f'Bearer {plaintext}'})
-        assert resp.status_code == 201, (resp.status_code, resp.data)
+        resp = client.post(path, headers={'Authorization': f'Bearer {plaintext}'})
+        assert resp.status_code == 200 and resp.get_json()['success'], (resp.status_code, resp.data)
+        db.session.refresh(rec)
+        assert rec.audio_deleted_at is not None
     else:
         # #500: ?token= is GET-only; a write with it gets 401, not a CSRF 400.
-        resp = client.post(f'/api/v1/webhooks?token={plaintext}', json=WEBHOOK_BODY)
+        resp = client.post(f'{path}?token={plaintext}')
         assert resp.status_code == 401, (resp.status_code, resp.data)
         assert resp.get_json()['code'] == 'query_token_read_only'
+        db.session.refresh(rec)
+        assert rec.audio_deleted_at is None
 
 
-def test_session_with_header_token_needs_no_csrf_token(csrf_on, monkeypatch):
+def test_session_with_header_token_needs_no_csrf_token(csrf_on):
     """Automation that also carries a cookie keeps the header-token path."""
     user = _make_user()
     plaintext = _make_token(user)
     client = _session_client(user)
-    monkeypatch.setattr('src.api.webhooks.is_url_safe_for_webhook', lambda *a, **kw: (True, ''))
-    resp = client.post('/api/v1/webhooks', json=WEBHOOK_BODY,
+    rec = _recording(user)
+    resp = client.post(f'/api/v1/recordings/{rec.id}/delete-audio',
                        headers={'Authorization': f'Bearer {plaintext}'})
-    assert resp.status_code == 201, (resp.status_code, resp.data)
+    assert resp.status_code == 200 and resp.get_json()['success'], (resp.status_code, resp.data)
+    db.session.refresh(rec)
+    assert rec.audio_deleted_at is not None
 
 
 def teardown_module(module):
