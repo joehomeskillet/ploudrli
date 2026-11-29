@@ -404,6 +404,15 @@ def test_review_and_release_current_bound_versions(review_scene):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
+            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
+            for fmt in ('docx', 'odt'):
+                with output_page.expect_response(
+                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
+                ) as file_export:
+                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
+                job = file_export.value.json()
+                assert (file_export.value.status, job['status']) == (201, 'ready')
+                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)

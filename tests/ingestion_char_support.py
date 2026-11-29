@@ -417,18 +417,10 @@ def world():
         # Jobs other modules left queued would be claimed by nothing here, but
         # keep the queue as the conversion tests do.
         w = World()
-        from src.services import webhook_dispatch
-        real = webhook_dispatch.emit_recording_created
-
-        def _emit(recording):
-            w.webhooks.append((recording.id, recording.title))
-            return real(recording)
-
-        with patch("src.services.webhook_dispatch.emit_recording_created", side_effect=_emit):
-            try:
-                yield w
-            finally:
-                w.cleanup()
+        try:
+            yield w
+        finally:
+            w.cleanup()
 
 
 # --- expected observations ---------------------------------------------------

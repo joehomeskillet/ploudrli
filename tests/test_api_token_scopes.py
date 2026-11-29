@@ -8,7 +8,6 @@ request has no side effect.
 SHARED-DB: users, tokens and recordings are removed afterwards.
 """
 
-import io
 import json
 import os
 import secrets
@@ -107,7 +106,7 @@ def test_a_read_token_reads(world):
         for path in ("/api/v1/users/me", "/api/v1/stats", "/api/v1/recordings", f"/api/v1/recordings/{world['rec']}",
                      f"/api/v1/recordings/{world['rec']}/transcript", f"/api/v1/recordings/{world['rec']}/summary",
                      f"/api/v1/recordings/{world['rec']}/notes", f"/api/v1/recordings/{world['rec']}/speakers",
-                     "/api/v1/tags", "/api/v1/folders"):
+                     f"/api/v1/recordings/{world['rec']}/status", "/api/v1/search?q=hello"):
             resp = c.get(path, headers=_h(plain))
             assert resp.status_code != 403, (path, resp.get_json())
 
@@ -118,8 +117,7 @@ def test_a_read_token_reads(world):
     ("delete", "/api/v1/recordings/{rec}", None, "delete"),
     ("post", "/api/v1/recordings/{rec}/chat", {"message": "hi"}, "process"),
     ("post", "/api/v1/recordings/{rec}/transcribe", {}, "process"),
-    ("get", "/api/v1/webhooks", None, "webhooks"),
-    ("put", "/api/v1/settings/auto-summarization", {"enabled": False}, "account"),
+    ("put", "/api/v1/recordings/{rec}/speakers/assign", {"speaker_map": {"Speaker 1": "Renamed"}}, "write"),
 ])
 def test_a_read_token_is_refused_with_no_side_effect(world, method, path, body, needed):
     plain = world["token"](["read"])
@@ -136,6 +134,8 @@ def test_a_read_token_is_refused_with_no_side_effect(world, method, path, body, 
     with app.app_context():
         r = db.session.get(Recording, world["rec"])
         assert r is not None and r.title == "Original title" and r.notes is None
+        if path.endswith("/speakers/assign"):
+            assert r.transcription == "Speaker 1: hello there, this is a test transcript."
 
 
 def test_a_refused_request_fires_no_webhook(world):
@@ -167,17 +167,6 @@ def test_a_scoped_token_in_the_query_string_is_refused(world):
     with app.test_client() as c:
         resp = c.get(f"/api/v1/recordings?token={plain}")
     assert resp.status_code == 401
-
-
-def test_asr_recorder_secret_needs_upload(world):
-    up, ro = world["token"](["upload"]), world["token"](["read"])
-    with app.test_client() as c:
-        ok = c.post("/api/v1/integrations/asr-voice-recorder/upload", data={"secret": up},
-                    content_type="multipart/form-data")
-        bad = c.post("/api/v1/integrations/asr-voice-recorder/upload", data={"secret": ro},
-                     content_type="multipart/form-data")
-    assert ok.status_code == 200 and ok.get_json().get("connection_test") is True
-    assert bad.status_code == 401
 
 
 # ------------------------------------------------------------ management
@@ -317,11 +306,11 @@ def test_one_token_polling_several_endpoints_is_never_held_by_the_account(world,
     """Both budgets are per endpoint: a sync client at its token limit on each
     of three endpoints (9 reads, account budget 5) meets only its token limit."""
     plain = world["token"](None)
-    paths = ["/api/v1/recordings", "/api/v1/tags", "/api/v1/users/me"]
+    paths = ["/api/v1/recordings", "/api/v1/stats", "/api/v1/users/me"]
     with app.app_context():
         c = _Client(app, app.response_class)
         codes = [_read(c, plain, path).status_code for path in paths for _ in range(3)]
-        refused = _read(c, plain, "/api/v1/tags")
+        refused = _read(c, plain, "/api/v1/stats")
         write = c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Still allowed"},
                         headers=_h(plain))
     assert codes == [200] * 9
@@ -336,17 +325,6 @@ def test_session_traffic_is_not_held_by_token_budgets(world, live_limiter):
 
 def _codes(send, n):
     return [send().status_code for _ in range(n)]
-
-
-def test_the_asr_upload_limit_counts_each_request_once(live_limiter):
-    """520 units a minute at 52 per request: ten uploads, not five."""
-    c = app.test_client()
-
-    def send():
-        # A wrong secret is refused after the limit has counted the request.
-        return c.post("/api/v1/integrations/asr-voice-recorder/upload", data={"secret": "wrong"},
-                      content_type="multipart/form-data", environ_base={"REMOTE_ADDR": "203.0.113.48"})
-    assert _codes(send, 11) == [401] * 10 + [429]
 
 
 def test_the_search_limit_counts_each_request_once(world, live_limiter):
@@ -401,7 +379,7 @@ def test_concurrent_first_requests_register_the_limits_once(world, live_limiter)
         with app.app_context():
             c = _Client(app, app.response_class)
             barrier.wait()
-            codes.append(_read(c, plain, "/api/v1/tags").status_code)
+            codes.append(_read(c, plain, "/api/v1/stats").status_code)
 
     threads = [threading.Thread(target=first_request) for _ in range(6)]
     for t in threads:

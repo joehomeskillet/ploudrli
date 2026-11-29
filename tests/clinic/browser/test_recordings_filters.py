@@ -262,6 +262,8 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
         **support.theme_context_options(theme),
     ) as context:
         context.add_init_script(support.theme_init_script(theme))
+        if width == 390:
+            context.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
         page = context.new_page()
         support._open_shell_view(page, rt04_base, "#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")

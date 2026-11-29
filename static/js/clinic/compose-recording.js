@@ -875,7 +875,7 @@ export function createRecordingViewController(options) {
         return trackUpload(() => machine.send(options));
     }
 
-    function start(kind = null) {
+    async function start(kind) {
         if (!allowed()) return denied('unauthorized');
         if (starting || created() || state.mode !== 'record' || state.disposed || noCaptureFormat()) return denied('invalid_phase');
         if ((opts.oneButton || kind !== null) && !RECORDING_TYPES.some(type => type.id === kind)) {
@@ -906,8 +906,17 @@ export function createRecordingViewController(options) {
         }
     }
 
+    function restoreTake(take) {
+        const result = machine.restoreTake(take);
+        if (result.ok) {
+            recordingType = REPORT;
+            notify();
+        }
+        return result;
+    }
+
     function saveRecording() {
-        if (state.mode !== 'record' || (routing && !privateTake()) || state.disposed) return denied('invalid_phase');
+        if (state.mode !== 'record' || (routing && !privateTake()) || state.disposed || !allowed()) return denied('invalid_phase');
         localMessage = '';
         return send();
     }
@@ -1364,6 +1373,7 @@ export function createRecordingViewController(options) {
         pedal?.detach();
         clearTimeout(uploadProgress?.timer);
         uploadProgress = null;
+        void append?.dispose();
         fileGeneration += 1;
         if (forSwitch) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
@@ -1397,7 +1407,7 @@ export function createRecordingViewController(options) {
         },
         setMode: whileActive(setMode), setTitle: whileActive(machine.setTitle),
         toggleVox: whileActive(toggleVox),
-        start: whileActive(start), chooseMicrophone: whileActive(chooseMicrophone),
+        start: whileActive(start), restoreTake: whileActive(restoreTake), chooseMicrophone: whileActive(chooseMicrophone),
         cancelMicrophone: whileActive(cancelMicrophone), confirmMicrophone: whileActive(confirmMicrophone),
         pause: whileActive(pause), resume: whileActive(resume), stop: whileActive(stop),
         rewind: whileActive(machine.rewind), play: whileActive(play),
@@ -1499,7 +1509,7 @@ export const RECORDING_TEMPLATE = `
 </CorrectionView>
 <section v-else ref="root" class="clinic-recording-view v8-page" :class="{ 'ploudrli-recorder': recorderScreen }" data-testid="clinic-recording-view" aria-labelledby="crv-title">
   <div class="clinic-recording-body">
-    <component :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
+    <component :is="SessionTransportNotice" v-if="!recorderOnly" :client="client" :vue="vue" class="mb-3" />
     <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
     <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
@@ -1537,13 +1547,14 @@ export const RECORDING_TEMPLATE = `
           <h2 id="crv-record-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was möchten Sie aufnehmen?</h2>
           <p v-if="routingHint" id="crv-record-routing" role="status" style="margin: 0">{{ routingHint }}</p>
           <p v-if="!m.captureAvailable" style="margin: 0">Aufnehmen ist hier nicht möglich.<template v-if="!recorderOnly"> Sie können eine Audiodatei hochladen.</template></p>
-          <div class="grid equal" role="group" aria-labelledby="crv-record-types" style="${TYPE_GRID}">
+          <div class="grid equal" role="group" aria-labelledby="crv-record-types"
+                 :style="recorderOnly ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined" style="${TYPE_GRID}">
             <template v-for="type in recordingTypes" :key="type.id">
               <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start" :data-recording-type="type.id"
                       :aria-describedby="routingHint ? 'crv-record-routing' : undefined"
                       :disabled="!captureReady || !!m.routing" :aria-keyshortcuts="shortcuts.reportType"
                       @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
-              <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id" :data-recording-type="type.id"
+              <button v-else-if="!target?.append" type="button" class="button" :data-testid="'rec-start-' + type.id" :data-recording-type="type.id"
                       :disabled="!captureReady" :aria-keyshortcuts="shortcuts.privateStart"
                       @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
             </template>
@@ -1597,7 +1608,7 @@ export const RECORDING_TEMPLATE = `
              :aria-disabled="!m.canSwitchMode || undefined" @click.prevent="openFileMode">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5l5-5 5 5M4 15v5h16v-5" /></svg>{{ c.text.modeFile }}
           </a>
-          <template v-else-if="!preparingRecording">
+          <template v-if="!preparingRecording">
             <div class="recorder-actions">
               <button v-if="m.phase === 'paused'" type="button" class="button recorder-primary" data-testid="rec-resume" :aria-keyshortcuts="shortcuts.resume" @click="c.resume()">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.resume" /></svg>{{ labels.resume }}
@@ -1620,8 +1631,10 @@ export const RECORDING_TEMPLATE = `
                  @contextmenu.prevent @loadedmetadata="loadReview" @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe"
                  @play="c.machine.syncPlayback()" @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()"
                  @error="c.machine.playbackFailed()" style="width: 100%; min-height: 3rem"></audio>
-          <p v-if="m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
-          <p v-if="m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
+          <button v-if="m.phase === 'review' && recorder.hasRecoveredAudio?.()" type="button" class="button" style="${TOUCH}"
+                  :disabled="!m.canStart || !!m.routing" @click="c.start(m.recordingType)">Weiter aufnehmen</button>
+          <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
+          <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
             {{ m.recordActionLabel }}
           </button>
@@ -1647,7 +1660,7 @@ export const RECORDING_TEMPLATE = `
                   @click="chooseLocal">Aufnahmedatei öffnen</button>
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
-        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
+        <p v-if="!recorderOnly && m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
         <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary>Mikrofon wechseln</summary>
@@ -1788,11 +1801,11 @@ export const RECORDING_TEMPLATE = `
           </div>
         </div>
         <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
-          <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
+          <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft', 'retryPending'].includes(m.phase)" ref="submitOpener"
                   type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canSubmit || m.categoriesLoading"
-                  @click="c.prepareSubmit()">{{ c.text.submit }}</button>
-          <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
-          <template v-if="!m.sendPreview && m.phase !== 'checkingTarget'">
+                  @click="c.prepareSubmit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
+          <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
+          <template v-if="!recorderOnly && !m.sendPreview && m.phase !== 'checkingTarget'">
             <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
             <button type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading" @click="c.another()">{{ c.text.title }}</button>
           </template>
@@ -1837,8 +1850,6 @@ export const RecordingView = {
         let unregisterSwitch;
         const emit =(name, payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit(name, payload); };
         const history = globalThis.window?.history;
-        const recorderMedia = globalThis.window?.matchMedia?.('(width < 768px), (pointer: coarse)');
-        const recorderOnly = V.ref(recorderMedia?.matches === true);
         const accountId = props.currentUser.id;
         const authorized = () => props.currentUser?.id === accountId && props.authorized?.() !== false;
         const c = createRecordingViewController({
@@ -1871,16 +1882,22 @@ export const RecordingView = {
             tick.value += 1;
             recordLevel.sync(c.machine.getState().phase);
         });
+        V.watch?.(() => props.active, (active) => {
+            if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
+        });
+        ctx?.expose?.({
+            resumeTake: (send) => {
+                if (c.machine.getState().phase === 'paused') return send ? c.stop() : c.resume();
+            },
+            restoreTake: c.restoreTake,
+        });
         const m = V.computed(() => (tick.value, c.model()));
         V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
         const filePicker = V.ref(null);
         const fileHeading = V.ref(null);
         const fileChooseButton = V.ref(null);
-        function syncRecorderOnly() {
-            recorderOnly.value = recorderMedia.matches;
-        }
-        V.watch?.(() => recorderOnly.value && m.value.mode === 'file' && m.value.canSwitchMode, (returnToRecording) => {
+        V.watch?.(() => props.recorderOnly && m.value.mode === 'file' && m.value.canSwitchMode, (returnToRecording) => {
             if (returnToRecording) c.setMode('record');
         });
         async function pick({ target }) {
@@ -1982,7 +1999,7 @@ export const RecordingView = {
         }
         async function beginRecording() {
             const type = selectedType.value?.id;
-            if (!preparingRecording.value || !canStartType(type)) return;
+            if (props.active === false || !preparingRecording.value || !canStartType(type)) return;
             const result = await c.start(type);
             if (result.ok) chosenType.value = null;
         }
@@ -2072,8 +2089,8 @@ export const RecordingView = {
         let doc;
         const { state: keyBindings } = useKeyBindings(V, props.client, () => props.currentUser.id);
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
-        const canUseShortcuts = () => !editingDraft.value && m.value.mode === 'record' && m.value.authorized !== false
-            && props.authorized?.() !== false;
+        const canUseShortcuts = () => props.active !== false && !editingDraft.value && m.value.mode === 'record'
+            && m.value.authorized !== false && authorized();
         const finishAction = () => {
             const { phase, created, canSubmit, categoriesLoading, routing, privateTake, sendPreview, canConfirm } = m.value;
             if (protecting() || privateTake) return null;
@@ -2134,7 +2151,7 @@ export const RecordingView = {
         }
         const filledMeter = V.computed(() => Math.ceil(Math.sqrt(level.value) * 24));
         const space = (event) => {
-            if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing
+            if (props.active === false || event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing
                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                 || !hasSpaceFallback() || !scopedKeyEvent(event, root.value)
                 || isTypingTarget(event.target) || isControlTarget(event.target)
@@ -2146,7 +2163,6 @@ export const RecordingView = {
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: (action) => !protecting() && c.prepare(action) });
             doc = root.value?.ownerDocument;
-            recorderMedia?.addEventListener('change', syncRecorderOnly);
             doc?.addEventListener('keydown', onKeydown);
             if (doc) c.attachPedal(doc);
             doc?.defaultView?.addEventListener('online', recheckRouting);
@@ -2160,7 +2176,6 @@ export const RecordingView = {
             unregisterSwitch?.();
             off();
             recordLevel.stop();
-            recorderMedia?.removeEventListener('change', syncRecorderOnly);
             doc?.removeEventListener('keydown', onKeydown);
             doc?.defaultView?.removeEventListener('online', recheckRouting);
             return c.dispose();
@@ -2170,7 +2185,7 @@ export const RecordingView = {
             c,
             m,
             root,
-            recorderOnly, filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
+            filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
             previewHeading, submitOpener,
             microphonePicker, finishMicrophoneChoice,
             Protection, protection, protecting,

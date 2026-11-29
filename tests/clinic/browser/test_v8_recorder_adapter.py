@@ -155,6 +155,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
         expect(view.get_by_test_id("receipt-services")).to_have_count(0)
         expect(view.get_by_test_id("draft-metadata")).to_be_visible()
+        expect(view.get_by_test_id("send-destination")).to_have_text(
+            "Für diesen Bericht verfügbar: Schreibdienst V860"
+        )
         capture("saved")
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
@@ -179,11 +182,11 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         context.close()
 
 
-@pytest.mark.parametrize('size', support.VIEWPORTS)
+@pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_desktop_file_confirmation(browser, app_base, recorder_author, size, theme):
-    width, height = support.VIEWPORTS[size]
-    context = browser.new_context(viewport={'width': width, 'height': height}, storage_state=recorder_author,
+    width, height = support.RECORDER_VIEWPORTS[size]
+    context = browser.new_context(**support.recorder_context_options(size), storage_state=recorder_author,
                                   **support.theme_context_options(theme))
     context.add_init_script(support.theme_init_script(theme))
     try:
@@ -221,7 +224,7 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
             }''', os.path.relpath(support.ROOT / 'static', stem.parent))
             stem.with_suffix('.html').write_text(html, encoding='utf-8')
 
-        if width < 768:
+        if size in support.MOBILE_VIEWPORTS:
             expect(view.get_by_test_id('rec-start')).to_be_visible()
             expect(opener).to_have_count(0)
             expect(view.locator('#crv-file')).to_have_count(0)
@@ -760,8 +763,6 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         assert upload.value.status == 202, upload.value.text()
         receipt = upload.value.json()
         expect(view.get_by_test_id('created-id')).to_have_text(receipt['dictation_id'])
-        if width < 768:
-            page.set_viewport_size({'width': width, 'height': height})
         form = view.get_by_test_id('draft-metadata')
         expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
         expect(view.get_by_test_id('submit-draft')).to_be_disabled()

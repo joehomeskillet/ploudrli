@@ -141,13 +141,15 @@ def check_audience_rows(details, facts):
     ("1280x720", "dark", "retry"),
     ("390x844", "light", "own"),
     ("390x844", "dark", "team"),
+    ("820x1180", "light", "own"),
+    ("820x1180", "dark", "team"),
 ])
 def test_send_and_reload_routing_target(browser, recipient_server, audio, size, theme, scenario):
     base = recipient_server
     mobile = size in support.MOBILE_VIEWPORTS
     width, height = support.RECORDER_VIEWPORTS[size]
     state = support.login(browser, base, scenario + "@local.test")
-    context = browser.new_context(storage_state=state, viewport={"width": width, "height": height},
+    context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
                                   **support.theme_context_options(theme))
     context.add_init_script(support.theme_init_script(theme))
     stem = f"{size}-{theme}"
@@ -179,7 +181,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             assert upload.value.ok, upload.value.text()
             did = upload.value.json()["dictation_id"]
         path = f"{base}/api/clinic/v1/dictations/{did}"
-        if os.environ.get("P123_BROWSER_OUT"):
+        if os.environ.get("P123_BROWSER_OUT") and not mobile:
             draft_page = context.new_page()
             if mobile:
                 draft_page.set_viewport_size({"width": 1280, "height": 720})

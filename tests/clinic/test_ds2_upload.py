@@ -155,8 +155,7 @@ def _post(uid, filename, content, clinic_off=None):
          patch('src.services.recording_ingestion.get_codec_info',
                side_effect=AssertionError('a dictation upload must not be probed')), \
          patch('src.services.recording_ingestion.convert_if_needed',
-               side_effect=AssertionError('a dictation upload must not be converted')), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+               side_effect=AssertionError('a dictation upload must not be converted')):
         return client.post('/upload', data={'file': (io.BytesIO(content), filename)},
                            content_type='multipart/form-data')
 

@@ -1,11 +1,29 @@
 """Helpers shared by the clinic tests."""
 
 import json
+from time import time
 
+from flask import g, has_app_context
 from src.app import app
 from src.models import SystemSetting
 
 SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
+
+# Exercise desktop components at narrow widths without changing CSS media queries.
+# The separate recorder-only tests use the real device policy.
+ALLOW_NARROW_DESKTOP_COMPONENTS = """
+const originalMatchMedia = window.matchMedia.bind(window);
+window.matchMedia = query => originalMatchMedia(
+    query === '(max-width: 767px)' ? '(width: 0px)' : query
+);
+"""
+
+
+def csrf_header(client):
+    """Get a real CSRF token for this client's browser session."""
+    if has_app_context():
+        g.pop('csrf_token', None)
+    return {'X-CSRFToken': client.get('/api/csrf-token').json['csrf_token']}
 
 
 def browser_session(user_id):
@@ -18,6 +36,20 @@ def login(user_id):
     client = app.test_client()
     with client.session_transaction() as sess:
         sess.update(browser_session(user_id))
+    return client
+
+
+def local_session(user, policy):
+    """Test client with a fresh local clinic session matching a synthetic account."""
+    from src.app import db
+
+    db.session.add(policy)
+    db.session.commit()
+    client = login(user.get_id())
+    with client.session_transaction() as sess:
+        sess.update(clinic_provider='local', clinic_security_version=policy.security_version, clinic_reauth_at=time())
+    with app.app_context():
+        client.environ_base['HTTP_X_CSRFTOKEN'] = csrf_header(client)['X-CSRFToken']
     return client
 
 

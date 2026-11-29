@@ -19,11 +19,14 @@ Run:
 
 import uuid
 from datetime import datetime
+from time import time
 from unittest.mock import patch, MagicMock
 
 import pytest
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
+from src.clinic.pools import ClinicStaffPool
 from src.models import (
     User, SystemSetting, Recording,
     Group, GroupMembership, TranscriptChunk,
@@ -53,6 +56,39 @@ def _login(client, user):
     with client.session_transaction() as s:
         s['_user_id'] = str(user.id)
         s['_fresh'] = True
+        policy = db.session.get(ClinicAccountPolicy, user.id)
+        if policy is not None:
+            s.update(clinic_provider='local', clinic_security_version=policy.security_version,
+                     clinic_reauth_at=time())
+
+
+def _add_policy(user, *, identity_admin=False):
+    policy = ClinicAccountPolicy(user_id=user.id, status='active', is_identity_admin=identity_admin)
+    db.session.add(policy)
+    db.session.commit()
+    return policy
+
+
+@pytest.fixture
+def identity_admin_client(admin_user):
+    policy = _add_policy(admin_user, identity_admin=True)
+    client = app.test_client()
+    _login(client, admin_user)
+    client.environ_base['HTTP_X_CSRFTOKEN'] = client.get('/api/csrf-token').json['csrf_token']
+    yield client
+    _delete_all_policy(policy.user_id)
+
+
+@pytest.fixture
+def managed_user(normal_user):
+    policy = _add_policy(normal_user)
+    yield normal_user
+    _delete_all_policy(policy.user_id)
+
+
+def _delete_all_policy(user_id):
+    ClinicAccountPolicy.query.filter_by(user_id=user_id).delete()
+    db.session.commit()
 
 
 @pytest.fixture
@@ -127,7 +163,10 @@ _ADMIN_ENDPOINTS = [
 @pytest.mark.parametrize("method,path,body", _ADMIN_ENDPOINTS)
 def test_non_admin_forbidden(normal_client, method, path, body):
     """A logged-in NON-admin gets 403 from every admin endpoint."""
-    resp = normal_client.open(path, method=method, json=body)
+    headers = {}
+    if method in ('POST', 'PUT') and path.startswith('/admin/users'):
+        headers['X-CSRFToken'] = normal_client.get('/api/csrf-token').json['csrf_token']
+    resp = normal_client.open(path, method=method, json=body, headers=headers)
     assert resp.status_code == 403, (
         f"{method} {path} expected 403 for non-admin, got {resp.status_code}"
     )
@@ -143,11 +182,10 @@ def test_anonymous_redirected_or_unauthorized(method, path, body):
     )
 
 
-def test_admin_html_page_non_admin_redirects(normal_client):
-    """The /admin HTML dashboard redirects a plain user away (not 403)."""
-    resp = normal_client.get('/admin')
-    assert resp.status_code == 302
-    assert '/admin' not in resp.headers.get('Location', '/admin').rstrip('/').split('?')[0] or True
+def test_admin_html_page_non_admin_is_refused(normal_client):
+    resp = normal_client.get('/admin', headers={'Accept': 'text/html'})
+    assert resp.status_code == 403
+    assert resp.cache_control.no_store
 
 
 def test_admin_html_page_admin_ok(admin_client):
@@ -242,168 +280,165 @@ def test_list_users_includes_admin(admin_client, admin_user):
     assert any(u['id'] == admin_user.id for u in data)
 
 
-def test_create_user_persists(admin_client):
+def test_create_user_persists_pending_account(identity_admin_client, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     uname = f"created_{uuid.uuid4().hex[:8]}"
     email = f"{uname}@local.test"
     created_id = None
     try:
-        resp = admin_client.post('/admin/users',
-                                 json={'username': uname, 'email': email,
-                                       'password': 'secret123'})
+        resp = identity_admin_client.post('/admin/users', json={'username': uname, 'email': email})
         assert resp.status_code == 201, resp.data
-        created_id = resp.get_json()['id']
-        # DB effect.
-        assert db.session.get(User, created_id) is not None
+        row = resp.get_json()
+        created_id = row['id']
+        assert (row['status'], row['login_policy'], row['is_admin'], row['version']) == (
+            'pending_activation', 'local_only', False, 1)
+        user = db.session.get(User, created_id)
+        assert user is not None
         assert User.query.filter_by(username=uname).first() is not None
+        assert user.password is None
+        listing = identity_admin_client.get(f'/admin/users?search={uname}')
+        assert listing.status_code == 200
+        listed = next(item for item in listing.get_json()['users'] if item['id'] == created_id)
+        assert (listed['status'], listed['login_policy'], listed['version']) == (
+            'pending_activation', 'local_only', 1)
     finally:
-        if created_id:
-            u = db.session.get(User, created_id)
-            if u:
-                db.session.delete(u)
-                db.session.commit()
+        if created_id is not None:
+            _delete_all_policy(created_id)
+            _delete_all(db.session.get(User, created_id))
 
 
-def test_create_user_missing_field_400(admin_client):
-    resp = admin_client.post('/admin/users',
-                             json={'username': 'x', 'email': 'x@x.x'})
+def test_create_user_missing_field_400(identity_admin_client):
+    resp = identity_admin_client.post('/admin/users', json={'email': 'new@local.test'})
     assert resp.status_code == 400
+    assert resp.get_json()['code'] == 'invalid_username'
 
 
-def test_create_user_duplicate_username_400(admin_client, normal_user):
-    resp = admin_client.post('/admin/users',
-                             json={'username': normal_user.username,
-                                   'email': f"{uuid.uuid4().hex}@x.x",
-                                   'password': 'p'})
-    assert resp.status_code == 400
+def test_create_user_duplicate_username_409(identity_admin_client, normal_user):
+    resp = identity_admin_client.post('/admin/users', json={'username': normal_user.username,
+                                                           'email': f"{uuid.uuid4().hex}@x.x"})
+    assert resp.status_code == 409
+    assert resp.get_json()['code'] == 'duplicate'
 
 
-def test_update_user_budget_and_clear(admin_client, normal_user):
-    resp = admin_client.put(f'/admin/users/{normal_user.id}',
-                            json={'monthly_token_budget': 5000})
+def test_update_user_budget_and_clear(identity_admin_client, managed_user):
+    path = f'/admin/users/{managed_user.id}'
+    resp = identity_admin_client.put(path, json={'monthly_token_budget': 5000, 'expected_version': 1})
     assert resp.status_code == 200
-    db.session.refresh(normal_user)
-    assert normal_user.monthly_token_budget == 5000
+    assert resp.get_json()['version'] == 2
+    db.session.refresh(managed_user)
+    assert managed_user.monthly_token_budget == 5000
     # 0 / '' means unlimited -> None.
-    resp = admin_client.put(f'/admin/users/{normal_user.id}',
-                            json={'monthly_token_budget': 0})
+    resp = identity_admin_client.put(path, json={'monthly_token_budget': 0, 'expected_version': 2})
     assert resp.status_code == 200
-    db.session.refresh(normal_user)
-    assert normal_user.monthly_token_budget is None
+    assert resp.get_json()['version'] == 3
+    db.session.refresh(managed_user)
+    assert managed_user.monthly_token_budget is None
 
 
-def test_update_user_not_found_404(admin_client):
-    resp = admin_client.put('/admin/users/99999999', json={'is_admin': True})
+def test_update_user_not_found_404(identity_admin_client):
+    resp = identity_admin_client.put('/admin/users/99999999', json={'is_admin': True, 'expected_version': 1})
     assert resp.status_code == 404
+    assert resp.get_json()['code'] == 'no_account_policy'
 
 
-def test_update_user_duplicate_email_400(admin_client, normal_user, admin_user):
-    resp = admin_client.put(f'/admin/users/{normal_user.id}',
-                            json={'email': admin_user.email})
-    assert resp.status_code == 400
+def test_update_user_duplicate_email_409(identity_admin_client, managed_user, admin_user):
+    original_email = managed_user.email
+    resp = identity_admin_client.put(f'/admin/users/{managed_user.id}',
+                                    json={'email': admin_user.email, 'expected_version': 1})
+    assert resp.status_code == 409
+    assert resp.get_json()['code'] == 'duplicate'
+    db.session.refresh(managed_user)
+    assert managed_user.email == original_email
 
 
-def test_toggle_admin_flips_flag(admin_client, normal_user):
-    assert normal_user.is_admin is False
-    resp = admin_client.post(f'/admin/users/{normal_user.id}/toggle-admin')
+def test_toggle_admin_flips_flag(identity_admin_client, managed_user):
+    assert managed_user.is_admin is False
+    path = f'/admin/users/{managed_user.id}/toggle-admin'
+    resp = identity_admin_client.post(path, json={'expected_version': 1})
     assert resp.status_code == 200
     assert resp.get_json()['is_admin'] is True
-    db.session.refresh(normal_user)
-    assert normal_user.is_admin is True
+    assert resp.get_json()['is_identity_admin'] is False
+    assert resp.get_json()['version'] == 2
+    db.session.refresh(managed_user)
+    assert managed_user.is_admin is True
+    stale = identity_admin_client.post(path, json={'expected_version': 1})
+    assert stale.status_code == 409
+    assert stale.get_json()['code'] == 'version_conflict'
+    db.session.refresh(managed_user)
+    assert managed_user.is_admin is True
 
 
-def test_toggle_admin_self_blocked(admin_client, admin_user):
-    resp = admin_client.post(f'/admin/users/{admin_user.id}/toggle-admin')
+def test_toggle_admin_self_blocked(identity_admin_client, admin_user):
+    resp = identity_admin_client.post(f'/admin/users/{admin_user.id}/toggle-admin', json={'expected_version': 1})
     assert resp.status_code == 400
+    assert resp.get_json()['code'] == 'invalid_role_target'
 
 
-def test_toggle_admin_not_found_404(admin_client):
-    resp = admin_client.post('/admin/users/99999999/toggle-admin')
-    assert resp.status_code == 404
+def test_toggle_admin_unknown_target_is_rejected(identity_admin_client):
+    resp = identity_admin_client.post('/admin/users/99999999/toggle-admin', json={'expected_version': 1})
+    assert resp.status_code == 400
+    assert resp.get_json()['code'] == 'invalid_role_target'
 
 
-# --- last-admin lockout guard ----------------------------------------------
-# The admin flag is global, so these tests control the global admin set: the
-# "last admin" trigger demotes every other admin (restored afterwards) so the
-# target is genuinely the only one left.
-
-def _demote_other_admins(keep_id):
-    others = User.query.filter(User.is_admin.is_(True), User.id != keep_id).all()
-    ids = [u.id for u in others]
-    for u in others:
-        u.is_admin = False
-    db.session.commit()
-    return ids
-
-
-def _restore_admins(ids):
-    for uid in ids:
-        u = db.session.get(User, uid)
-        if u:
-            u.is_admin = True
-    db.session.commit()
-
-
-def test_update_user_promote_to_admin(admin_client, normal_user):
-    resp = admin_client.put(f'/admin/users/{normal_user.id}', json={'is_admin': True})
+def test_update_user_promote_to_admin(identity_admin_client, managed_user):
+    resp = identity_admin_client.put(f'/admin/users/{managed_user.id}',
+                                    json={'is_admin': True, 'expected_version': 1})
     assert resp.status_code == 200
-    db.session.refresh(normal_user)
-    assert normal_user.is_admin is True
+    assert resp.get_json()['is_identity_admin'] is False
+    db.session.refresh(managed_user)
+    assert managed_user.is_admin is True
 
 
-def test_update_user_cannot_demote_last_admin(admin_client, admin_user):
-    saved = _demote_other_admins(admin_user.id)
+def test_update_user_cannot_demote_last_admin(identity_admin_client, admin_user):
+    others = ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id != admin_user.id,
+                                              ClinicAccountPolicy.is_identity_admin.is_(True)).all()
+    for policy in others:
+        policy.is_identity_admin = False
+    db.session.commit()
     try:
-        resp = admin_client.put(f'/admin/users/{admin_user.id}', json={'is_admin': False})
-        assert resp.status_code == 400
+        resp = identity_admin_client.put(f'/admin/users/{admin_user.id}',
+                                        json={'is_admin': False, 'expected_version': 1})
+        assert resp.status_code == 409
+        assert resp.get_json()['code'] == 'last_local_identity_admin'
         db.session.refresh(admin_user)
         assert admin_user.is_admin is True
+        assert db.session.get(ClinicAccountPolicy, admin_user.id).is_identity_admin is True
     finally:
-        _restore_admins(saved)
-
-
-def test_update_user_can_demote_when_other_admin_exists(admin_client, admin_user):
-    other = _mk_user(is_admin=True)
-    try:
-        resp = admin_client.put(f'/admin/users/{other.id}', json={'is_admin': False})
-        assert resp.status_code == 200
-        db.session.refresh(other)
-        assert other.is_admin is False
-    finally:
-        db.session.delete(other)
+        for policy in others:
+            policy.is_identity_admin = True
         db.session.commit()
 
 
-def test_toggle_admin_demote_other_admin_ok(admin_client, admin_user):
-    other = _mk_user(is_admin=True)
-    try:
-        resp = admin_client.post(f'/admin/users/{other.id}/toggle-admin')
-        assert resp.status_code == 200
-        assert resp.get_json()['is_admin'] is False
-    finally:
-        db.session.delete(other)
-        db.session.commit()
-
-
-def test_delete_user_self_blocked(admin_client, admin_user):
-    resp = admin_client.delete(f'/admin/users/{admin_user.id}')
-    assert resp.status_code == 400
-
-
-def test_delete_user_not_found_404(admin_client):
-    resp = admin_client.delete('/admin/users/99999999')
-    assert resp.status_code == 404
-
-
-def test_delete_user_removes_from_db(admin_client):
-    """Delete a throwaway user; storage backend is mocked so no real IO."""
-    victim = _mk_user(is_admin=False)
-    vid = victim.id
-    storage = MagicMock()
-    with patch('src.services.storage.get_storage_service', return_value=storage):
-        resp = admin_client.delete(f'/admin/users/{vid}')
+def test_update_user_can_demote_when_other_admin_exists(identity_admin_client, managed_user):
+    managed_user.is_admin = True
+    policy = db.session.get(ClinicAccountPolicy, managed_user.id)
+    policy.is_identity_admin = True
+    db.session.commit()
+    resp = identity_admin_client.put(f'/admin/users/{managed_user.id}',
+                                    json={'is_admin': False, 'expected_version': 1})
     assert resp.status_code == 200
-    assert resp.get_json().get('success') is True
-    assert db.session.get(User, vid) is None
+    db.session.refresh(managed_user)
+    assert managed_user.is_admin is False
+    assert resp.get_json()['is_identity_admin'] is False
+
+
+def test_toggle_admin_demote_other_admin_ok(identity_admin_client, managed_user):
+    managed_user.is_admin = True
+    db.session.commit()
+    resp = identity_admin_client.post(f'/admin/users/{managed_user.id}/toggle-admin', json={'expected_version': 1})
+    assert resp.status_code == 200
+    assert resp.get_json()['is_admin'] is False
+
+
+@pytest.mark.parametrize('target', ['self', 'missing', 'another'])
+def test_delete_user_is_refused(identity_admin_client, admin_user, managed_user, monkeypatch, target):
+    monkeypatch.setenv('CLINIC_MODE', '0')
+    user_id = {'self': admin_user.id, 'missing': 99999999, 'another': managed_user.id}[target]
+    resp = identity_admin_client.delete(f'/admin/users/{user_id}')
+    assert resp.status_code == 403
+    assert resp.get_json()['code'] == 'disable_instead'
+    assert db.session.get(User, admin_user.id) is not None
+    assert db.session.get(User, managed_user.id) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -455,17 +490,14 @@ def test_auto_deletion_stats_ok(admin_client):
 # VECTOR STORE / RE-EMBED (heavy work mocked)
 # ---------------------------------------------------------------------------
 
-def test_migrate_recordings_dispatch(admin_client):
-    """Migrate endpoint runs without touching real embedding work."""
-    with patch('src.api.admin.process_recording_chunks',
-               return_value=True) as m:
+def test_migrate_recordings_is_refused(admin_client):
+    with patch('src.api.admin.process_recording_chunks') as chunker:
         resp = admin_client.post('/api/admin/migrate_recordings')
-    assert resp.status_code == 200
-    assert resp.get_json().get('success') is True
-    # No completed recordings with transcription exist -> chunker not called,
-    # but the endpoint still reports success. (Mock present to guarantee that
-    # if it WERE called, no real network/embedding happened.)
-    assert m.call_count >= 0
+    assert resp.status_code == 403
+    assert resp.get_json()['code'] == 'clinic_feature_disabled'
+    assert resp.get_json()['feature'] == 'generic_admin_content_access'
+    assert resp.cache_control.no_store
+    chunker.assert_not_called()
 
 
 def test_inquire_process_recordings_dispatch(admin_client):
@@ -498,13 +530,14 @@ def test_inquire_status_ok(admin_client):
     assert 'total_chunks' in data and 'embeddings_available' in data
 
 
-def test_discover_models_no_connector(admin_client):
-    """discover-models with no active connector returns 503 (mocked registry)."""
-    reg = MagicMock()
-    reg.get_active_connector.return_value = None
-    with patch('src.services.transcription.get_registry', return_value=reg):
+def test_discover_models_is_refused(admin_client):
+    with patch('src.services.transcription.get_registry') as registry:
         resp = admin_client.get('/admin/transcription/discover-models')
-    assert resp.status_code == 503
+    assert resp.status_code == 403
+    assert resp.get_json()['code'] == 'clinic_feature_disabled'
+    assert resp.get_json()['feature'] == 'cloud_provider_selection'
+    assert resp.cache_control.no_store
+    registry.assert_not_called()
 
 
 def test_visible_models_get_ok(admin_client):
@@ -513,33 +546,16 @@ def test_visible_models_get_ok(admin_client):
     assert 'options' in resp.get_json()
 
 
-def test_visible_models_save_roundtrip(admin_client):
-    try:
-        resp = admin_client.post('/admin/transcription/visible-models',
-                                 json={'options': [{'value': 'whisper-1',
-                                                    'label': 'Whisper'}],
-                                       'default_model': 'whisper-1'})
-        assert resp.status_code == 200, resp.data
-        body = resp.get_json()
-        assert body['success'] is True
-        assert body['default_model'] == 'whisper-1'
-        # Persisted to DB.
-        raw = SystemSetting.get_setting('transcription_models_visible_json')
-        assert raw and 'whisper-1' in raw
-        assert SystemSetting.get_setting('transcription_default_model') == 'whisper-1'
-    finally:
-        for k in ('transcription_models_visible_json',
-                  'transcription_default_model'):
-            s = SystemSetting.query.filter_by(key=k).first()
-            if s:
-                db.session.delete(s)
-                db.session.commit()
-
-
-def test_visible_models_save_bad_options_400(admin_client):
-    resp = admin_client.post('/admin/transcription/visible-models',
-                             json={'options': 'notalist'})
-    assert resp.status_code == 400
+@pytest.mark.parametrize('options', [[{'value': 'local-model', 'label': 'Lokales Modell'}], 'notalist'])
+def test_visible_models_catalog_is_read_only(admin_client, options):
+    path = '/admin/transcription/visible-models'
+    before = admin_client.get(path).json
+    response = admin_client.post(path, json={'options': options, 'default_model': 'local-model'})
+    assert response.status_code == 403
+    assert response.json['code'] == 'clinic_feature_disabled'
+    assert response.json['feature'] == 'cloud_provider_selection'
+    assert response.cache_control.no_store
+    assert admin_client.get(path).json == before
 
 
 # ---------------------------------------------------------------------------
@@ -578,52 +594,19 @@ def _delete_all(*objs):
     db.session.commit()
 
 
-# --- line 344: storage.delete(path, missing_ok=True) on user delete ---------
-
-def test_delete_user_calls_storage_delete_with_missing_ok_true(admin_client):
-    """On user delete, each recording's audio is removed via
-    storage.delete(path, missing_ok=True). Kills the `missing_ok=True` ->
-    `missing_ok=False` mutant.
-    """
-    victim = _mk_user(is_admin=False)
-    audio_path = f"{victim.username}/clip.wav"
-    _mk_recording(victim, audio_path=audio_path)
-    vid = victim.id
-
-    storage = MagicMock()
+def test_update_user_preserves_storage_used(identity_admin_client, managed_user):
+    rec_live = _mk_recording(managed_user, file_size=1000, audio_deleted_at=None)
+    rec_dead = _mk_recording(managed_user, file_size=5000, audio_deleted_at=datetime.utcnow())
     try:
-        with patch('src.services.storage.get_storage_service', return_value=storage):
-            resp = admin_client.delete(f'/admin/users/{vid}')
+        resp = identity_admin_client.put(f'/admin/users/{managed_user.id}',
+                                        json={'name': 'Synthetic name', 'expected_version': 1})
         assert resp.status_code == 200, resp.data
-        storage.delete.assert_called_once_with(audio_path, missing_ok=True)
-    finally:
-        leftover = db.session.get(User, vid)
-        if leftover:
-            _delete_all(leftover)
-
-
-# --- line 288: update_user storage_used excludes deleted-audio recordings ----
-
-def test_update_user_storage_used_excludes_deleted_audio(admin_client):
-    """admin_update_user reports storage_used summed only over recordings whose
-    audio is still present. Kills `... and not r.audio_deleted_at` ->
-    `... or not r.audio_deleted_at` (the deleted-audio recording would be
-    wrongly counted, inflating the total).
-    """
-    victim = _mk_user(is_admin=False)
-    rec_live = _mk_recording(victim, file_size=1000, audio_deleted_at=None)
-    rec_dead = _mk_recording(victim, file_size=5000,
-                             audio_deleted_at=datetime.utcnow())
-    vid = victim.id
-    try:
-        resp = admin_client.put(f'/admin/users/{vid}', json={'is_admin': False})
-        assert resp.status_code == 200, resp.data
-        assert resp.get_json()['storage_used'] == 1000
+        listing = identity_admin_client.get(f'/admin/users?search={managed_user.username}')
+        assert listing.status_code == 200
+        row = next(u for u in listing.get_json()['users'] if u['id'] == managed_user.id)
+        assert row['storage_used'] == 1000
     finally:
         _delete_all(rec_live, rec_dead)
-        leftover = db.session.get(User, vid)
-        if leftover:
-            _delete_all(leftover)
 
 
 # --- lines 135/142: list_users storage_used aggregation -----------------------
@@ -656,61 +639,29 @@ def test_list_users_storage_used_excludes_deleted_audio_and_none_is_zero(admin_c
         _delete_all(db.session.get(User, sid), db.session.get(User, eid))
 
 
-# --- lines 337/358: inquire chunk-count logging guard on user delete ---------
-
-def test_delete_user_no_chunks_skips_chunk_log(admin_client):
-    """With Inquire mode on but the victim owning zero transcript chunks, the
-    "Deleting N transcript chunks" info log must NOT fire. Kills both
-    `if total_chunks > 0:` (line 337) and `if ENABLE_INQUIRE_MODE and
-    total_chunks > 0:` (line 358) when mutated to `>= 0`, which would log at
-    zero chunks.
-    """
-    victim = _mk_user(is_admin=False)
-    vid = victim.id
-    storage = MagicMock()
-    try:
-        with patch('src.api.admin.ENABLE_INQUIRE_MODE', True), \
-             patch('src.services.storage.get_storage_service', return_value=storage), \
-             patch.object(app.logger, 'info') as log_info:
-            resp = admin_client.delete(f'/admin/users/{vid}')
-        assert resp.status_code == 200, resp.data
-        logged = " ".join(str(c.args[0]) for c in log_info.call_args_list if c.args)
-        assert 'transcript chunks' not in logged
-        assert 'embeddings and chunks' not in logged
-    finally:
-        leftover = db.session.get(User, vid)
-        if leftover:
-            _delete_all(leftover)
-
-
-def test_delete_user_with_chunks_logs_chunk_count(admin_client):
-    """Complementary positive case: a victim WITH transcript chunks does fire
-    the chunk-count info logs. Confirms lines 337/358 are reached and the guard
-    is genuinely `> 0` (further pinning the `>= 0` / branch-removal mutants).
-    """
-    victim = _mk_user(is_admin=False)
-    rec = _mk_recording(victim)
-    chunk = TranscriptChunk(recording_id=rec.id, user_id=victim.id,
+def test_delete_user_preserves_storage_and_chunks(identity_admin_client, managed_user):
+    rec = _mk_recording(managed_user, audio_path=f'{managed_user.username}/clip.wav')
+    chunk = TranscriptChunk(recording_id=rec.id, user_id=managed_user.id,
                             chunk_index=0, content='hello')
     db.session.add(chunk)
     db.session.commit()
-    vid = victim.id
     storage = MagicMock()
     try:
-        with patch('src.api.admin.ENABLE_INQUIRE_MODE', True), \
-             patch('src.services.storage.get_storage_service', return_value=storage), \
-             patch.object(app.logger, 'info') as log_info:
-            resp = admin_client.delete(f'/admin/users/{vid}')
-        assert resp.status_code == 200, resp.data
-        logged = " ".join(str(c.args[0]) for c in log_info.call_args_list if c.args)
-        assert 'transcript chunks' in logged
+        with patch('src.services.storage.get_storage_service', return_value=storage):
+            resp = identity_admin_client.delete(f'/admin/users/{managed_user.id}')
+        assert resp.status_code == 403, resp.data
+        assert resp.get_json()['code'] == 'disable_instead'
+        storage.delete.assert_not_called()
+        db.session.refresh(rec)
+        db.session.refresh(chunk)
+        assert rec.audio_path == f'{managed_user.username}/clip.wav'
+        assert chunk.recording_id == rec.id
+        assert chunk.content == 'hello'
     finally:
-        leftover = db.session.get(User, vid)
-        if leftover:
-            _delete_all(leftover)
+        _delete_all(chunk, rec)
 
 
-# --- lines 68/77: /admin gating for team-admins vs global admins -------------
+# --- Admin entry points ----------------------------------------------------
 
 def _mk_team_admin():
     """Create a non-global user who is admin of a fresh group."""
@@ -724,29 +675,23 @@ def _mk_team_admin():
     return u, g, m
 
 
-def test_team_admin_redirected_from_admin_to_group_management(ctx):
-    """A team-admin (group role=admin) who is NOT a global admin is redirected
-    from /admin to /group-management. Kills the line-68 guard
-    `if is_team_admin and not current_user.is_admin:`.
-    """
+def test_stock_team_admin_cannot_enter_admin_or_group_management(ctx):
     u, g, m = _mk_team_admin()
+    _add_policy(u)
     try:
         c = app.test_client()
         _login(c, u)
-        resp = c.get('/admin')
-        assert resp.status_code == 302
-        assert '/group-management' in resp.headers.get('Location', '')
+        for path in ('/admin', '/group-management'):
+            resp = c.get(path, headers={'Accept': 'text/html'})
+            assert resp.status_code == 403
+            assert resp.cache_control.no_store
     finally:
-        _delete_all(u)        # cascades the membership
-        _delete_all(g)
+        _delete_all_policy(u.id)
+        _delete_all(m, g, u)
 
 
 def test_global_admin_who_is_also_team_admin_sees_dashboard(admin_user):
-    """A GLOBAL admin who also happens to be a group admin still lands on the
-    full admin dashboard (not redirected to group management). Kills the
-    line-68 `and` -> `or` mutant, and the line-77 `is_group_admin_only=False`
-    mutant (the rendered <title> would flip to "Groups").
-    """
+    """A site admin who also administers a group still sees the dashboard."""
     g = Group(name=f"grp_{uuid.uuid4().hex[:8]}")
     db.session.add(g)
     db.session.commit()
@@ -758,34 +703,35 @@ def test_global_admin_who_is_also_team_admin_sees_dashboard(admin_user):
         _login(c, admin_user)
         resp = c.get('/admin')
         assert resp.status_code == 200
-        assert b'<title>Admin dashboard - Speakr</title>' in resp.data
-        assert b'<title>Groups - Speakr</title>' not in resp.data
+        assert b'<title>Admin dashboard - Ploudrli</title>' in resp.data
+        assert b'<title>Groups - Ploudrli</title>' not in resp.data
     finally:
         _delete_all(m, g)
 
 
-# --- line 91: /group-management requires team-admin --------------------------
-
-def test_group_management_requires_team_admin(normal_client):
-    """A plain (non-team, non-global) user is bounced from /group-management.
-    Kills the line-91 `if not is_team_admin:` -> `if is_team_admin:` mutant
-    (which would let the plain user through and render the page).
-    """
-    resp = normal_client.get('/group-management')
-    assert resp.status_code == 302
-    assert '/group-management' not in resp.headers.get('Location', '')
+def test_group_management_refuses_plain_user(normal_client):
+    resp = normal_client.get('/group-management', headers={'Accept': 'text/html'})
+    assert resp.status_code == 403
+    assert resp.cache_control.no_store
 
 
-def test_group_management_team_admin_gets_page(ctx):
-    """A team-admin (non-global) successfully reaches /group-management.
-    Complements the line-91 mutant kill (the inverted guard would 302 them).
-    """
+def test_group_management_clinic_pool_lead_gets_page(ctx):
     u, g, m = _mk_team_admin()
+    _add_policy(u)
+    pool = ClinicStaffPool(group_id=g.id, created_by=u.id, active=True)
+    db.session.add(pool)
+    db.session.commit()
     try:
         c = app.test_client()
         _login(c, u)
         resp = c.get('/group-management')
         assert resp.status_code == 200
+        assert c.get('/admin', headers={'Accept': 'text/html'}).status_code == 403
+
+        m.role = 'member'
+        db.session.commit()
+        assert c.get('/group-management', headers={'Accept': 'text/html'}).status_code == 403
     finally:
-        _delete_all(u)
-        _delete_all(g)
+        _delete_all(pool, m)
+        _delete_all_policy(u.id)
+        _delete_all(g, u)

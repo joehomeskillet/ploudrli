@@ -312,7 +312,7 @@ def test_all_v8_pages_are_active():
     assert pages["P06"].roles == ("typist",)
     assert pages["P10"].roles == pages["P12"].roles == ("admin",)
     assert pages["P20"].roles == ("anonymous",)
-    assert len(MOUNTED) == 128
+    assert len(MOUNTED) == 132
 
 
 def test_axe_core_available(axe_js):

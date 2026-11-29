@@ -92,7 +92,10 @@ def test_remembered_session_requires_login_and_old_cookie_cannot_return(account,
 
 
 @pytest.mark.parametrize('path,headers', [('/api/csrf-token', {}), ('/account', {'Accept': 'application/json'})])
-def test_stale_marked_session_gets_json_401(account, path, headers):
+@pytest.mark.parametrize('clinic_mode', [True, False])
+def test_stale_marked_session_gets_json_401(account, path, headers, clinic_mode, monkeypatch):
+    if not clinic_mode:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
     client = app.test_client()
     sign_in(client)
     with app.app_context():

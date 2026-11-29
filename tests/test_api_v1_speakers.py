@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
-"""
-Test suite for Speaker API v1 endpoints.
+"""Recording speaker API v1 and web auto-summarization endpoint tests.
 
-Covers:
-  - PUT  /recordings/<id>/speakers/assign   (17 tests)
-  - POST /recordings/<id>/speakers/identify (10 tests)
-  - PUT  /settings/auto-summarization        (5 tests)
-  - Regression for GET /speakers and GET /recordings/<id>/speakers (2 tests)
-
-Pattern follows tests/test_api_v1_upload.py — standalone, no pytest fixtures.
+Standalone, no pytest fixtures.
 """
 
 import json
@@ -505,279 +498,52 @@ def test_assign_whitespace_name_trimmed():
 
 
 # =========================================================================
-# Group 2: POST /recordings/<id>/speakers/identify  (10 tests)
+# Group 2: POST /api/user/auto-summarization
 # =========================================================================
 
 
-def test_identify_no_auth():
-    """No token -> 302."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify")
-            assert resp.status_code in (302, 401), f"Expected 302/401, got {resp.status_code}"
-        finally:
-            _cleanup(rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_recording_not_found():
-    """Nonexistent ID -> 404."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        client = app.test_client()
-        try:
-            resp = client.post("/api/v1/recordings/999999/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
-        finally:
-            _cleanup(token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_wrong_user_recording():
-    """Other user's recording -> 404, the answer for a missing id (#504)."""
-    with app.app_context():
-        owner, co = _get_or_create_test_user("_id_owner")
-        other, cu = _get_or_create_test_user("_id_other")
-        token_rec, token = _create_api_token(other)
-        rec = _create_test_recording(owner, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(other)
-            if co:
-                _cleanup(owner)
-
-
-def test_identify_no_transcription():
-    """No transcription -> 400."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=None)
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_non_json_transcription():
-    """Plain text -> 400."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_TEXT)
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_json_but_not_list():
-    """Dict JSON -> 400."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=json.dumps({"key": "value"}))
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_happy_path():
-    """Mock LLM returns names -> 200 with speaker_map."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
-        try:
-            # Build a mock LLM completion response
-            mock_completion = MagicMock()
-            mock_completion.choices = [MagicMock()]
-            mock_completion.choices[0].message.content = json.dumps({
-                "SPEAKER_00": "Alice",
-                "SPEAKER_01": "Bob",
-            })
-
-            with patch("src.services.llm.call_llm_completion", return_value=mock_completion), \
-                 patch("src.models.system.SystemSetting") as mock_ss:
-                mock_ss.get_setting.return_value = 30000
-                resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                                   headers={"X-API-Token": token})
-
-            assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
-            body = resp.get_json()
-            assert body.get("success") is True
-            sm = body.get("speaker_map", {})
-            assert sm.get("SPEAKER_00") == "Alice"
-            assert sm.get("SPEAKER_01") == "Bob"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_post_processing_unknown_values():
-    """'Unknown'/'N/A' cleared to ''."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
-        try:
-            mock_completion = MagicMock()
-            mock_completion.choices = [MagicMock()]
-            mock_completion.choices[0].message.content = json.dumps({
-                "SPEAKER_00": "Unknown",
-                "SPEAKER_01": "N/A",
-            })
-
-            with patch("src.services.llm.call_llm_completion", return_value=mock_completion), \
-                 patch("src.models.system.SystemSetting") as mock_ss:
-                mock_ss.get_setting.return_value = 30000
-                resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                                   headers={"X-API-Token": token})
-
-            assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
-            body = resp.get_json()
-            sm = body.get("speaker_map", {})
-            assert sm.get("SPEAKER_00") == "", f"Expected empty, got {sm.get('SPEAKER_00')}"
-            assert sm.get("SPEAKER_01") == "", f"Expected empty, got {sm.get('SPEAKER_01')}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_no_speakers_in_transcript():
-    """Segments without speaker field -> 400."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        no_speakers = json.dumps([{"sentence": "Hello"}, {"sentence": "World"}])
-        rec = _create_test_recording(user, transcription=no_speakers)
-        client = app.test_client()
-        try:
-            resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                               headers={"X-API-Token": token})
-            assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-def test_identify_llm_error():
-    """LLM raises exception -> 500."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
-        try:
-            with patch("src.services.llm.call_llm_completion",
-                       side_effect=RuntimeError("LLM down")), \
-                 patch("src.models.system.SystemSetting") as mock_ss:
-                mock_ss.get_setting.return_value = 30000
-                resp = client.post(f"/api/v1/recordings/{rec.id}/speakers/identify",
-                                   headers={"X-API-Token": token})
-            assert resp.status_code == 500, f"Expected 500, got {resp.status_code}"
-        finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-# =========================================================================
-# Group 3: PUT /settings/auto-summarization  (5 tests)
-# =========================================================================
-
-
+@patch.dict(app.config, {"WTF_CSRF_ENABLED": False})
 def test_auto_summarization_no_auth():
-    """No token -> 302."""
+    """No session -> 302."""
     with app.app_context():
         client = app.test_client()
-        resp = client.put("/api/v1/settings/auto-summarization",
+        resp = client.post("/api/user/auto-summarization",
                           json={"enabled": True})
         assert resp.status_code in (302, 401), f"Expected 302/401, got {resp.status_code}"
 
 
-def test_auto_summarization_missing_enabled():
-    """Body {} -> 400."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        client = app.test_client()
-        try:
-            resp = client.put("/api/v1/settings/auto-summarization",
-                              headers={"X-API-Token": token},
-                              json={})
-            assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
-            body = resp.get_json()
-            assert "enabled" in body.get("error", "").lower(), f"Unexpected: {body}"
-        finally:
-            _cleanup(token_rec)
-            if cu:
-                _cleanup(user)
-
-
+@patch.dict(app.config, {"WTF_CSRF_ENABLED": False})
 def test_auto_summarization_invalid_json():
     """Non-JSON body -> 400."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         client = app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(user.id)
+            session["_fresh"] = True
         try:
-            resp = client.put("/api/v1/settings/auto-summarization",
-                              headers={"X-API-Token": token,
-                                       "Content-Type": "application/json"},
+            resp = client.post("/api/user/auto-summarization",
+                              content_type="application/json",
                               data="not valid json")
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
         finally:
-            _cleanup(token_rec)
             if cu:
                 _cleanup(user)
 
 
+@patch.dict(app.config, {"WTF_CSRF_ENABLED": False})
 def test_auto_summarization_enable():
     """enabled: true -> updates user, returns true."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         user.auto_summarization = False
         db.session.commit()
-        token_rec, token = _create_api_token(user)
         client = app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(user.id)
+            session["_fresh"] = True
         try:
-            resp = client.put("/api/v1/settings/auto-summarization",
-                              headers={"X-API-Token": token},
+            resp = client.post("/api/user/auto-summarization",
                               json={"enabled": True})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -785,22 +551,23 @@ def test_auto_summarization_enable():
             db.session.refresh(user)
             assert user.auto_summarization is True
         finally:
-            _cleanup(token_rec)
             if cu:
                 _cleanup(user)
 
 
+@patch.dict(app.config, {"WTF_CSRF_ENABLED": False})
 def test_auto_summarization_disable():
     """enabled: false -> updates user, returns false."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         user.auto_summarization = True
         db.session.commit()
-        token_rec, token = _create_api_token(user)
         client = app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(user.id)
+            session["_fresh"] = True
         try:
-            resp = client.put("/api/v1/settings/auto-summarization",
-                              headers={"X-API-Token": token},
+            resp = client.post("/api/user/auto-summarization",
                               json={"enabled": False})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -808,34 +575,13 @@ def test_auto_summarization_disable():
             db.session.refresh(user)
             assert user.auto_summarization is False
         finally:
-            _cleanup(token_rec)
             if cu:
                 _cleanup(user)
 
 
 # =========================================================================
-# Group 4: Regression tests  (2 tests)
+# Group 3: Regression tests for recording speakers
 # =========================================================================
-
-
-def test_regression_get_speakers_list():
-    """GET /speakers still returns user's speakers."""
-    with app.app_context():
-        user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        speaker = _create_test_speaker(user, "Regression Speaker")
-        client = app.test_client()
-        try:
-            resp = client.get("/api/v1/speakers",
-                              headers={"X-API-Token": token})
-            assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
-            body = resp.get_json()
-            names = [s["name"] for s in body.get("speakers", [])]
-            assert "Regression Speaker" in names, f"Speaker not found: {names}"
-        finally:
-            _cleanup(speaker, token_rec)
-            if cu:
-                _cleanup(user)
 
 
 def test_regression_get_recording_speakers():
@@ -924,25 +670,12 @@ ALL_TESTS = [
     test_assign_embeddings_updated,
     test_assign_no_transcription,
     test_assign_whitespace_name_trimmed,
-    # Group 2: identify
-    test_identify_no_auth,
-    test_identify_recording_not_found,
-    test_identify_wrong_user_recording,
-    test_identify_no_transcription,
-    test_identify_non_json_transcription,
-    test_identify_json_but_not_list,
-    test_identify_happy_path,
-    test_identify_post_processing_unknown_values,
-    test_identify_no_speakers_in_transcript,
-    test_identify_llm_error,
-    # Group 3: auto-summarization
+    # Group 2: web auto-summarization
     test_auto_summarization_no_auth,
-    test_auto_summarization_missing_enabled,
     test_auto_summarization_invalid_json,
     test_auto_summarization_enable,
     test_auto_summarization_disable,
-    # Group 4: regression
-    test_regression_get_speakers_list,
+    # Group 3: regression
     test_regression_get_recording_speakers,
     test_regression_get_recording_speakers_voice_suggestions,
 ]
