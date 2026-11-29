@@ -113,6 +113,15 @@ describe('vocabulary ui', () => {
         expect(writes()).toHaveLength(0);
     });
 
+    it('blocks direct suppression when the pool write permission is withdrawn', async () => {
+        const entries = [ENTRY('v1')];
+        const { store, writes } = setup([], [ok({ entries, can_write: true }), ok({ entries, can_write: false })]);
+        await store.setScope('pool', 'p1');
+        await store.suppress('e1');
+        expect(writes()).toHaveLength(0);
+        expect(store.state.canWrite).toBe(false);
+    });
+
     it('submits read-only pool additions and suppressions for review without editing the list', async () => {
         const { client, store, writes } = setup([], [ok({ entries: [ENTRY('v1')], can_write: false })]);
         client.command = vi.fn().mockResolvedValue(ok({ status: 'committed' }));

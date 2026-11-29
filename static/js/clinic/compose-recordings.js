@@ -387,7 +387,7 @@ export const RecordingsView = {
                     :disabled="!r.dictationId" :aria-label="r.ariaLabel"
                     :aria-describedby="[
                       'crv-workflow-' + r.key, r.typeLabel && 'crv-type-' + r.key,
-                      r.caseDisplay && 'crv-case-' + r.key, r.processing && 'crv-processing-' + r.key,
+                      r.caseDisplay && 'crv-case-' + r.key, (r.processing || r.processingDetail) && 'crv-processing-' + r.key,
                       r.originalStored && 'crv-stored-' + r.key, r.audience && 'crv-audience-' + r.key
                     ].filter(Boolean).join(' ')"
                     @click.prevent="c.open(r)">
@@ -402,9 +402,9 @@ export const RecordingsView = {
                   <span v-else-if="r.isFallback" class="date-fallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip">{{ r.fallbackLabel }}</span>
                 </span>
                 <span v-if="r.typeLabel" :id="'crv-type-' + r.key" class="cl-badge" data-testid="recording-type">{{ r.typeLabel }}</span>
-                <span v-if="r.processing" :id="'crv-processing-' + r.key" class="cl-processing">
+                <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
                   <span class="cl-sr-only">Spracherkennung: </span>
-                  <span data-testid="recording-text-state">{{ r.processing }}</span>
+                  <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span>
                   <span v-if="r.processingDetail" data-testid="recording-text-detail">{{ r.processingDetail }}</span>
                 </span>
                 <span v-if="r.originalStored" :id="'crv-stored-' + r.key" class="record-subtitle" data-testid="original-stored">{{ t.recordingSaved }} <span aria-hidden="true">✓</span></span>
