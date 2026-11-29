@@ -633,6 +633,8 @@ const BODY_PROPS = {
     draftTitle: { type: String, default: '' },
     draftSession: { type: Object, default: null },
     draftBusy: Boolean,
+    draftDirty: Boolean,
+    draftText: { type: String, default: '' },
 };
 
 /** Inner body: one instance per dictation. */
@@ -640,7 +642,7 @@ const LiveBody = {
     name: 'ClinicLiveBody',
     props: BODY_PROPS,
     components: { LiveTransfer, ReadAloud },
-    emits: ['correct'],
+    emits: ['correct', 'close'],
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
@@ -726,7 +728,35 @@ const LiveBody = {
         function openCorrection() {
             if (handoffReady.value && !submitted.value && !handoffLocked.value) emit('correct', props.dictationId);
         }
+        const cleared = V.ref(false);
+        const restoreButton = V.ref(null);
+        const workspaceTitle = V.ref(null);
+        const transferSafe = V.computed(() => ['idle', 'stopped', 'read_only'].includes(state.value.phase)
+            && !pending.value && !reviewOpen.value && !handoffLocked.value && !submitted.value
+            && !props.draftBusy && !props.draftDirty
+            && !state.value.session.hasUnsaved && !state.value.session.partial);
+        let transferVersion = 0;
+        V.watch([
+            transferSafe, () => state.value.phase, () => state.value.session.sessionId,
+            () => state.value.session.checkpoint, () => state.value.session.generation,
+            () => props.draftText,
+        ], () => { transferVersion += 1; }, { flush: 'sync' });
+        const transferContext = () => active && transferSafe.value && !cleared.value ? transferVersion : null;
+        function finishTransfer({ action, context }) {
+            if (context === null || context !== transferContext()) return;
+            transferVersion += 1;
+            if (action === 'close') emit('close', props.dictationId);
+            if (action === 'clear') {
+                cleared.value = true;
+                V.nextTick(() => restoreButton.value?.focus());
+            }
+        }
+        function restoreWorkspace() {
+            cleared.value = false;
+            V.nextTick(() => workspaceTitle.value?.focus());
+        }
         return { c, state, pending, confirmed, local, handoffLocked, submitted, openCorrection,
+            cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
             showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
             client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff };
     },
@@ -739,9 +769,9 @@ const LiveBody = {
       <p class="subline">{{ TEXT.subline }}</p>
     </div>
     <div class="head-actions">
-      <button v-if="showHandoff && !submitted && !handoffLocked" type="button" class="button"
+      <button v-if="!cleared && showHandoff && !submitted && !handoffLocked" type="button" class="button"
               style="min-height:48px" :disabled="!handoffReady" @click="openCorrection">Text korrigieren</button>
-      <component :is="LiveHandoff" v-if="showHandoff || submitted" :client="client" :dictation-id="state.dictationId"
+      <component :is="LiveHandoff" v-if="!cleared && (showHandoff || submitted)" :client="client" :dictation-id="state.dictationId"
         :ready="handoffReady" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
@@ -749,17 +779,23 @@ const LiveBody = {
     <h2 id="clv-title" tabindex="-1" style="overflow-wrap: anywhere; min-width: 0; margin: 0">{{ draftTitle }}</h2>
     <div class="actions">
       <slot name="draft-actions" />
-      <button v-if="showHandoff && !submitted && !handoffLocked" type="button" class="button"
+      <button v-if="!cleared && showHandoff && !submitted && !handoffLocked" type="button" class="button"
               style="min-height:48px" :disabled="!handoffReady || draftBusy" @click="openCorrection">Text korrigieren</button>
-      <component :is="LiveHandoff" v-if="showHandoff || submitted" :client="client" :dictation-id="state.dictationId"
+      <component :is="LiveHandoff" v-if="!cleared && (showHandoff || submitted)" :client="client" :dictation-id="state.dictationId"
         :ready="handoffReady && !draftBusy" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
-  <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue" />
-  <section class="editor-workspace" :aria-label="TEXT.transcript">
+  <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue"
+    :transfer-context="transferContext" @confirmed="finishTransfer" />
+  <section v-if="cleared" class="panel">
+    <p role="status">Die Ansicht ist leer. Das gespeicherte Diktat bleibt erhalten.</p>
+    <button ref="restoreButton" type="button" class="button" style="min-width:48px; min-height:48px"
+      @click="restoreWorkspace">Diktat wieder anzeigen</button>
+  </section>
+  <section v-show="!cleared" class="editor-workspace" :aria-label="TEXT.transcript">
     <div class="editor-heading" style="flex-wrap: wrap; gap: 8px 16px">
       <div class="document-title" style="flex-wrap: wrap; gap: 4px 12px">
-        <h2 style="${H2}; margin: 0; white-space: normal">{{ TEXT.transcript }}</h2>
+        <h2 ref="workspaceTitle" tabindex="-1" style="${H2}; margin: 0; white-space: normal">{{ TEXT.transcript }}</h2>
         <span v-if="!draftTitle" class="document-id" style="white-space: normal; overflow-wrap: anywhere">{{ TEXT.dictation }} {{ state.dictationId }}</span>
       </div>
       <span class="tag neutral dot">{{ TEXT.count(confirmed.length) }} · {{ TEXT.saved }}</span>
@@ -831,10 +867,11 @@ export const LiveView = {
         V.onBeforeUnmount(() => globalThis.removeEventListener('pageshow', restore));
         return { visit };
     },
-    emits: ['correct'],
+    emits: ['correct', 'close'],
     template: `<LiveBody :key="JSON.stringify([currentUser?.id, dictationId, visit])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
       :vue="vue" :can-write="canWrite" :on-ready="onReady" :capture-module="captureModule" @correct="$emit('correct', $event)"
-      :draft-title="draftTitle" :draft-session="draftSession" :draft-busy="draftBusy">
+      :draft-title="draftTitle" :draft-session="draftSession" :draft-busy="draftBusy"
+      :draft-dirty="draftDirty" :draft-text="draftText" @close="$emit('close', $event)">
       <template #draft-actions><slot name="draft-actions" /></template>
       <template #draft-text><slot name="draft-text" /></template>
     </LiveBody>`,
