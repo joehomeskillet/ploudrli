@@ -301,3 +301,8 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         final = next(item for item in final_list["items"] if item["dictation_id"] == did)
         assert (final["status"], final["case_display"], final["assignee_user_id"]) == ("fertiggestellt", CASE, candidate["id"])
         expect(work_row).to_contain_text("Fertiggestellt", ignore_case=True)
+        with response_at(author, API + "/recordings") as released_list:
+            author.get_by_test_id("nav-recordings").click()
+        final_author = next(item for item in check(released_list.value)["items"] if item["dictation_id"] == did)
+        assert (final_author["workflow_status"], final_author["case_display"]) == ("fertiggestellt", CASE)
+        expect(recording_row).to_contain_text("Fertiggestellt", ignore_case=True)
