@@ -292,6 +292,40 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
+    it.each(['', 'Erste Zeile\n'])('opens an editable draft from the selection hotkey and writes only on submit (text prefix: %j)', async (prefix) => {
+        const text = prefix + 'Hallo   Welt heute';
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text })) }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
+        };
+        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        await ui.c.start();
+        await ui.c.editor.acquire();
+        expect(ui.documentMode.value).toBe(false);
+        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
+        ui.setTextEl(area);
+        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
+        press();
+        expect(ui.entryDraft.value).toBeNull();
+        area.selectionEnd += 'Hallo   Welt'.length;
+        press({ repeat: true });
+        press({ isComposing: true });
+        expect(ui.entryDraft.value).toBeNull();
+        press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
+        expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
+        expect(client.calls.some(({ path }) => path === '/vocabulary/additions')).toBe(false);
+        ui.entryDraft.value.written = 'Hallo Erde';
+        ui.entryDraft.value.spoken = 'hallo er de';
+        await ui.saveEntry();
+        expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
+            scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
+        });
+        expect(ui.c.editor.text.value).toBe(text);
+        expect(area.focus).toHaveBeenCalledOnce();
+        await ui.c.dispose();
+    });
+
     it('exports the view and registers it as clinic-correction-view', () => {
         const app = { component: vi.fn() };
         expect(registerCorrectionView(app)).toBe(app);
@@ -305,10 +339,12 @@ describe('compose-correction contract', () => {
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid', 'vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
+        expect(imports).toContain('./vocabulary-ui.js');
+        expect(imports).toHaveLength(expected.length);
         expect(imports.sort()).toEqual(expected);
     });
 
