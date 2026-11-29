@@ -1275,7 +1275,7 @@ export const WorklistView = {
     <div>
       <div class="hline">
         <h1 id="cwv-title" tabindex="-1">{{ caseView ? 'Diktate zum Fall' : c.text.title }}</h1>
-        <span v-if="c.refresh.hasLoaded.value" class="count-pill" data-testid="result-count"
+        <span v-if="c.refresh.hasLoaded.value" role="status" class="count-pill" data-testid="result-count"
               :aria-label="c.entryCount(resultCount())">{{ resultCount() }}</span>
       </div>
       <a v-if="caseView" class="subtitle underline" :href="worklistUrl">Alle Diktate</a>

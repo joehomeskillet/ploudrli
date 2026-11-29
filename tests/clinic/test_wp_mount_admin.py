@@ -205,6 +205,7 @@ def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     nav = page.get_by_test_id("clinic-v8-nav")
     users = page.get_by_test_id("clinic-v8-view-users")
     expect(users.locator("#acc-title")).to_be_visible()
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     assert _panel_names(page) == PANELS
 
     # The author pool page exposes the same membership editor and confirmation.

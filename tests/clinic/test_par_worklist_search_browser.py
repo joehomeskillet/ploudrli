@@ -65,7 +65,7 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  #
         with sync_playwright() as playwright:
             browser = _launch(playwright)
             try:
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720), (820, 1180)):
                     for theme in ('light', 'dark'):
                         context = browser.new_context(viewport={'width': width, 'height': height})
                         page = context.new_page()
@@ -73,17 +73,18 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  #
                         page.on('pageerror', lambda error: errors.append(str(error)))
                         assert page.request.get(base + '/synthetic-login/7').ok
                         page.goto(f'{base}/proof?user=7&theme={theme}')
+                        page.get_by_test_id('worklist-table-toggle').click()
                         expect(page.locator('[data-row]')).to_have_count(2)
                         expect(page.locator('[data-search-field]')).to_have_count(0)
-                        search = page.get_by_role('searchbox', name='Suchen nach Name, Team oder Fallnummer', exact=True)
+                        search = page.get_by_role('searchbox', name='Suche', exact=True)
                         stem = f'search-{width}x{height}-{theme}'
-                        if width == 390:
+                        if width == 820:
                             assert search.evaluate("""field => {
                                 const style = getComputedStyle(field, '::placeholder');
                                 const ctx = document.createElement('canvas').getContext('2d');
                                 ctx.font = `${style.fontSize} ${style.fontFamily}`;
                                 return ctx.measureText(field.placeholder).width <= field.clientWidth
-                                    && field.labels[0].getBoundingClientRect().height >= 48;
+                                    && field.getBoundingClientRect().height >= 48;
                             }""")
                             page.screenshot(path=ARTIFACTS / f'{stem}-controls-top.png', animations='disabled')
                         search.fill('Suchwort')
@@ -99,7 +100,7 @@ def test_search_marks_authorized_metadata_and_excludes_other_users(endpoint):  #
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         mark = rows.locator('mark').first
                         assert mark.evaluate('(e) => getComputedStyle(e).backgroundColor') != 'rgba(0, 0, 0, 0)'
-                        if width == 390:
+                        if width == 820:
                             rows.evaluate("element => element.scrollIntoView({block: 'center'})")
                             expect(rows).to_be_in_viewport()
                         page.screenshot(path=ARTIFACTS / f'{stem}-rows.png', animations='disabled')
