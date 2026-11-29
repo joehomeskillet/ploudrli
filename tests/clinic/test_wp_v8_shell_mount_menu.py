@@ -132,14 +132,14 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             else:
                 start.click()
             _mounted(page)
-            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-start"))
+            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            # Owner decision Q-RD: the recorder opens on a separate four-template picker.
+            # The recorder offers four purposes before starting audio capture.
             templates = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
-            expect(templates.get_by_role("button")).to_have_count(4)
+            expect(templates.get_by_role("radio")).to_have_count(4)
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
@@ -147,7 +147,9 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(recorder_start).to_be_enabled()
             expect(new).to_have_count(0)
             if mobile:
-                page.get_by_role("button", name="Zu meinen offenen Aufnahmen", exact=True).click()
+                page.get_by_test_id("clinic-recorder-header").get_by_role(
+                    "button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True,
+                ).click()
                 expect(start).to_be_visible()
             else:
                 page.get_by_test_id("nav-recordings").click()

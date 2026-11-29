@@ -263,8 +263,9 @@ def test_recording_type_filters_before_pending_and_paging(scene):
     listed = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
     assert listed == {
         report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
-        unknown: "future-type", **{did: kind for kind, did in private_ids.items()},
+        **{did: kind for kind, did in private_ids.items()},
     }
+    assert unknown not in listed
     admin_rows = get(client_for(scene, scene.admin), f"?author_id={scene.a}").json["items"]
     admin_ids = {row["dictation_id"] for row in admin_rows}
     assert sent_report in admin_ids
