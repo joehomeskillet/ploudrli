@@ -41,7 +41,7 @@ const PRIVATE_PREFIXES = [
   '/speakers', '/auth/', '/login', '/logout', '/register', '/sso/', '/account',
   '/forgot-password', '/reset-password', '/verify-email', '/resend-verification',
   '/change_password', '/inquire', '/chat', '/search', '/status', '/tags', '/folders',
-  '/tokens', '/share-target', '/group-management',
+  '/tokens', '/group-management',
 ];
 
 // Files and streams: a navigation to one of these (a download link) is left
@@ -50,7 +50,7 @@ const PRIVATE_PREFIXES = [
 const DOWNLOAD_PREFIXES = ['/api/', '/audio/', '/recording/', '/upload', '/speakers/', '/share/audio/'];
 
 // Static files that must always come from the network: the manifest is read
-// again by the browser to register share targets and shortcuts, and the
+// again by the browser to register shortcuts and file handlers, and the
 // worker file itself is fetched by the browser's update check.
 const STATIC_NETWORK_ONLY = ['/static/manifest.json', '/static/sw.js'];
 

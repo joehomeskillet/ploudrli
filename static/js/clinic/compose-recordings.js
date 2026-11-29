@@ -1,6 +1,6 @@
 /**
  * Composed clinic recordings view (V8 P01 Aufnahmen): one responsive list of
- * record rows in day groups (the grid of .recording-row changes at the
+ * record rows in a pending section and day groups (the grid of .recording-row changes at the
  * prototype breakpoints). The server filters and sorts; only the free-text
  * search runs client-side over the loaded rows. Mounting into the page and the shared api-client
  * come from the page (package v8-03). Opening a row emits `open` with
@@ -11,8 +11,7 @@
  * Colours come from tokens.js. Nothing is written to browser storage or URLs.
  */
 
-import { PERIODS, RECORDINGS_PAGE_SIZE, TEXT, createRecordingsController, formatDay } from './recordings-ui.js';
-import { RECORDING_TYPES } from './compose-recording.js';
+import { PERIODS, RECORDINGS_PAGE_SIZE, RECORDING_TYPES, TEXT, createRecordingsController, formatDay } from './recordings-ui.js';
 
 export const COMPOSE_RECORDINGS_VERSION = 1;
 export { RECORDINGS_PAGE_SIZE, createRecordingsController };
@@ -42,6 +41,7 @@ export const RecordingsView = {
             startSelection: props.startSelection,
             vue: props.vue || undefined,
             memory: props.memory || undefined,
+            pendingFirst: true,
             onOpen: (payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit('open', payload); },
         });
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
@@ -83,7 +83,6 @@ export const RecordingsView = {
             await c.load();
         }
 
-        const typeLabel = kind => RECORDING_TYPES.find(type => type.id === kind)?.label;
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -157,8 +156,14 @@ export const RecordingsView = {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
             return row && { dictator: row.author, pool: row.poolText };
         }
-        return { c, rowContext, recordingLabel, scroller, root, onScroll, filtersOpen, t: TEXT, periods: PERIODS,
-            trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
+        function jumpToPending() {
+            const heading = root.value?.querySelector('#crv-pending-title');
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView({ block: 'start' });
+        }
+        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, filtersOpen,
+            t: TEXT, periods: PERIODS, types: RECORDING_TYPES, trashOpen, trashItems, trashBusy,
+            trashError, toggleTrash, restore, formatDay };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
@@ -180,13 +185,18 @@ export const RecordingsView = {
       </button>
     </div>
   </div>
+  <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
+          style="min-height: 48px; margin-bottom: var(--ui-space-4); white-space: normal"
+          data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
+    {{ c.pendingLabel() }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+  </button>
   <section v-if="trashOpen" id="crv-trash" class="panel" aria-labelledby="crv-trash-title" :aria-busy="trashBusy">
     <h2 id="crv-trash-title">Papierkorb</h2>
     <p v-if="trashError" role="alert">{{ trashError }}</p>
     <p v-else-if="!trashBusy && !trashItems.length">Der Papierkorb ist leer.</p>
     <ul v-if="trashItems.length">
       <li v-for="row in trashItems" :key="row.dictation_id">
-        <strong>{{ row.title || typeLabel(row.recording_type) }} · {{ formatDay(row.recorded_day) }}</strong>
+        <strong>{{ row.title || types[row.recording_type] }} · {{ formatDay(row.recorded_day) }}</strong>
         <p>Wird am {{ formatDay(row.purge_day) }} endgültig gelöscht.</p>
         <button type="button" class="btn btn--primary" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
       </li>
@@ -200,7 +210,7 @@ export const RecordingsView = {
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
         <input type="search" style="border: 0; padding: 0; min-height: 0; height: auto; background: transparent; box-shadow: none; font-size: 13px" data-testid="filter-search" :aria-label="t.searchLabel" :placeholder="t.searchPlaceholder" autocomplete="off" v-model="c.state.query">
       </label>
-      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px; cursor: default"
+      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px"
               data-testid="filter-scope" disabled :aria-label="t.scopeLabel" :title="t.scopeHint">
         <option value="">{{ t.scopeAll }}</option>
       </select>
@@ -208,10 +218,20 @@ export const RecordingsView = {
         <option value="">{{ t.statusAny }}</option>
         <option v-for="(label, key) in c.statusOptions" :key="key" :value="key">{{ label }}</option>
       </select>
-      <select class="record-select" style="appearance: auto; width: auto; font-size: 12px" data-testid="filter-period" :aria-label="t.periodLabel" :value="c.picker.period"
-              @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
-        <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
-      </select>
+      <div class="record-period-and-type">
+        <select class="record-select" style="appearance: auto; width: auto; font-size: 12px" data-testid="filter-period" :aria-label="t.periodLabel" :value="c.picker.period"
+                @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
+          <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
+        </select>
+        <label>
+          {{ t.typeLabel }}
+          <select class="record-select" style="appearance: auto; min-height: 48px; padding-inline-end: var(--ui-space-2)"
+                  data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
+            <option value="">{{ t.typeAll }}</option>
+            <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+          </select>
+        </label>
+      </div>
     </div>
     <div id="crv-role-filters" class="record-role-filters" :data-collapsed="!filtersOpen">
       <label style="position: relative"><span>{{ t.poolId }}</span>
@@ -246,12 +266,12 @@ export const RecordingsView = {
   <template v-else>
     <div v-if="c.state.error" role="alert" class="cl-alert" :style="c.errorStyle" data-testid="load-error">
       <span><span v-if="c.state.stale">{{ t.stale }} </span>{{ c.state.error }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" @click="c.load()">{{ t.retry }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" @click="c.load()">{{ t.retry }}</button>
     </div>
     <div v-if="c.state.loaded && !c.state.error" class="record-list-meta">
       <p role="status" aria-live="polite" data-testid="result-count">{{ c.countLabel() }}</p>
       <div class="record-order"><span class="sort-label">{{ t.sortLabel }}</span>
-        <select class="record-select sort-select" style="appearance: auto; width: auto; cursor: default" data-testid="sort-select" disabled :aria-label="t.sortSelect" :title="t.sortHint"><option value="newest">{{ t.sortNewest }}</option></select></div>
+        <select class="record-select sort-select" style="appearance: auto; width: auto" data-testid="sort-select" disabled :aria-label="t.sortSelect" :title="t.sortHint"><option value="newest">{{ t.sortNewest }}</option></select></div>
     </div>
     <p v-if="c.searchPartial()" class="sort-label" role="status" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
     <div v-if="c.state.loading" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
@@ -267,39 +287,56 @@ export const RecordingsView = {
     <!-- One responsive list for desktop and phone: the grid of .recording-row changes at the prototype breakpoints.
          The former copies (table "hidden md:table" and cards) are gone; the role cells keep their data-cell markers. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
-      <section v-for="g in c.groups()" :key="'d:' + g.day" class="date-group" :aria-label="g.caption ? g.title + ', ' + g.caption : g.title">
+      <section v-for="g in c.groups()" :key="g.key || 'd:' + g.day" class="date-group"
+               :id="g.pending ? 'crv-pending' : null" :aria-labelledby="g.pending ? 'crv-pending-title' : null"
+               :aria-label="g.pending ? null : (g.caption ? g.title + ', ' + g.caption : g.title)">
         <div class="date-heading">
-          <h2 data-testid="day-heading">{{ g.title }}</h2>
+          <h2 :id="g.pending ? 'crv-pending-title' : null" :tabindex="g.pending ? -1 : null"
+              :data-testid="g.pending ? 'pending-heading' : 'day-heading'">{{ g.title }}</h2>
           <span v-if="g.caption" class="date-caption">{{ g.caption }}</span>
-          <span class="group-count">{{ g.countText }}</span>
+          <span v-if="g.countText" class="group-count">{{ g.countText }}</span>
         </div>
+        <p v-if="g.pending" class="subtitle" style="margin: 0 0 var(--ui-space-3)">{{ t.pendingSaved }}</p>
         <div class="record-group-list" data-testid="cards">
           <div v-for="r in g.rows" :key="r.key" class="cl-reference-row">
           <button type="button" class="recording-row" data-row data-card :data-id="r.dictationId" data-testid="open-link"
-             :disabled="!r.dictationId" :aria-label="r.ariaLabel" :aria-describedby="'crv-next-' + r.key + (r.processing ? ' crv-processing-' + r.key : '')" @click.prevent="c.open(r)">
+             :disabled="!r.dictationId" :aria-label="r.ariaLabel" :aria-describedby="(r.typeLabel ? 'crv-type-' + r.key + ' ' : '') + (r.isReport ? 'crv-workflow-label-' + r.key + ' ' : '') + 'crv-next-' + r.key + ((r.processing || r.processingDetail) ? ' crv-processing-' + r.key : '')" @click.prevent="c.open(r)">
             <time class="record-time" :datetime="r.datetime || null">{{ r.time }}</time>
             <span class="record-icon" aria-hidden="true">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM15 3v6h5M9 12h6M9 16h6"/></svg>
             </span>
             <span class="record-text">
-              <span class="record-title">{{ recordingLabel(r) }}</span>
+              <span class="record-title-line">
+                <span class="record-title">{{ recordingLabel(r) }}</span>
+                <span v-if="r.typeLabel" :id="'crv-type-' + r.key" class="cl-badge" data-testid="recording-type">{{ r.typeLabel }}</span>
+              </span>
               <span v-if="r.ownTitle" class="record-subtitle" data-testid="own-title">Titel: {{ r.ownTitle }}</span>
               <span class="record-roles">
                 <span class="record-role"><span class="record-role-label">{{ t.author }}:</span> <span class="dictator-name" data-cell="author" :title="r.author">{{ r.author }}</span></span>
-                <span class="record-role"><span class="record-role-label">{{ t.pool }}:</span> <span class="pool-name" data-cell="pool" :title="r.poolText">{{ r.poolText }}</span></span>
+                <span v-if="r.isReport" class="record-role"><span class="record-role-label">{{ t.pool }}:</span> <span class="pool-name" data-cell="pool" :title="r.poolText">{{ r.poolText }}</span></span>
                 <span v-if="r.hasLease" class="record-role">
                   <span class="dictator-name" data-cell="lease"><span class="record-role-label font-normal">{{ t.lease }}:</span> {{ r.leaseHolder }}</span>
                 </span>
               </span>
               <span class="record-subtitle" :class="r.isFallback ? 'date-fallback' : ''"><span>Diktat {{ r.reference }}</span><span v-if="r.fallbackText" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackText }}</span><span v-else-if="r.isFallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackLabel }}</span></span>
-              <span v-if="r.processing" :id="'crv-processing-' + r.key" class="cl-processing" data-testid="recording-text-state">{{ r.processing }}</span>
+              <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
+                <span class="cl-sr-only">Spracherkennung: </span>
+                <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span><span v-if="r.processing && r.processingDetail" aria-hidden="true"> · </span><span v-if="r.processingDetail">{{ r.processingDetail }}</span>
+              </span>
             </span>
+            <span :id="'crv-workflow-label-' + r.key" class="cl-sr-only">Arbeitsstand:</span>
             <span class="status" :id="'crv-next-' + r.key" :class="r.needsAction ? 'wartet' : r.statusClass"
                    data-testid="recording-next-step" :data-action-needed="r.needsAction ? 'true' : 'false'"><span>{{ r.nextStep }}</span></span>
             <span class="record-source" hidden></span>
             <span class="record-duration">{{ r.duration }}</span>
-            <span class="record-chevron" aria-hidden="true">›</span>
           </button>
+          <div v-if="r.dictationId" class="record-actions">
+            <button v-if="r.canCorrect" type="button" class="btn btn--primary" @click="c.open(r, 'correction')">{{ t.checkText }}</button>
+            <button type="button" class="btn btn--quiet btn--icon record-chevron" :aria-label="t.openDetails"
+                    @click="c.open(r, 'details')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
           <details v-if="r.dictationId" class="cl-id-disclosure" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
             <summary :aria-label="'Kennung anzeigen: ' + r.heading + ' ' + r.reference"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
             <label class="cl-id-value">Vollständige Diktatkennung

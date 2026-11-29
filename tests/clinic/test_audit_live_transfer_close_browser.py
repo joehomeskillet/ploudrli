@@ -3,7 +3,7 @@
 from io import BytesIO
 import os
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 import wave
 
 from playwright.sync_api import Dialog, Page, Response, Route, expect, sync_playwright
@@ -13,7 +13,7 @@ import pytest
 ART = Path(__file__).resolve().parents[2] / '.wp' / 'artifacts'
 DICTATION = '24300000-0000-4000-8000-000000000001'
 TEXT = 'Verlaufskontrolle: Der Schlaf hat sich gebessert. Das nächste Gespräch ist am Donnerstag.'
-CLIPBOARD_ONLY = 'Der Text wurde nur in die Zwischenablage kopiert. Bitte manuell einfügen.'
+CLIPBOARD_ONLY = 'In die Zwischenablage kopiert. Bitte manuell einfügen.'
 
 SEED_IMPORTS = '''
 from datetime import datetime, timezone
@@ -262,8 +262,7 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     assert 'dictation' not in parse_qs(urlsplit(page.url).query)
     _capture(page, support, 'picker')
 
-    page.get_by_test_id('clinic-live-id').fill(DICTATION)
-    page.get_by_test_id('clinic-live-open').click()
+    page.goto(urljoin(endpoint, f'/?dictation={DICTATION}#/live'))
     expect(row).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
     original = page.request.get(f'{endpoint}/audio/original')
     assert original.ok and original.body() == wav

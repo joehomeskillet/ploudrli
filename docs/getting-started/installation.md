@@ -70,6 +70,8 @@ Only files with one of these extensions are picked up, in any letter case: `aac`
 
 Keep TLS at the proxy and publish only the private app listener. Restrict access to the app configuration and backups. Keep the same session secret on any replicas. Provision database, instance and upload paths with the permissions of the actual container process. Do not keep uploads inside an ephemeral container filesystem.
 
+Optionally set `APP_BASE_URL` to the public HTTPS address, including any path prefix. Generated documents use this address for absolute links. If the setting is blank, documents use the request URL.
+
 Before upgrading, record the running image digest and source commit, take a consistent database and audio backup, and restore it in an isolated test environment. Build the candidate from the target `main` commit. Give it its own test database and volumes. Check login, media playback, creation of a test draft, local recognition and a saved correction. During the actual switch, drain active jobs and use one queue owner. Retain the previous image and the matching backup until the release passes its checks.
 
 For capacity planning, measure the size of your usual recording, the growth of the upload and database volumes, and the time spent waiting versus recognizing. Test a realistic simultaneous load before raising worker counts. See [processing jobs](../advanced/job-queue-system.md) and [storage administration](../admin-guide/storage.md).

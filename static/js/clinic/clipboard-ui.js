@@ -65,7 +65,7 @@ export function capabilities(env = {}) {
 /**
  * Framework-neutral controller. `state.value` holds { phase, message, surface }.
  * Live mode binds a releaseId and exposes retryFormat and canRetryReport in state.
- * Options: client (createClinicApiClient), dictationId, revisionId, authorized (bool or fn),
+ * Options: client (createClinicApiClient), dictationId, revisionId, binding, authorized (bool or fn),
  * live, releaseId, ref (Vue ref factory), clipboard / ClipboardItem / newKey (test seams).
  */
 export function createClipboardCopy(options) {
@@ -73,8 +73,7 @@ export function createClipboardCopy(options) {
     const ref = opts.ref || ((value) => ({ value }));
     const live = opts.live === true;
     const base = () => `/dictations/${encodeURIComponent(opts.dictationId)}/clipboard/${encodeURIComponent(opts.revisionId)}`;
-    const binding = opts.releaseId ? `release_id=${encodeURIComponent(opts.releaseId)}` : '';
-    const query = [binding, live ? 'live=1' : ''].filter(Boolean).join('&');
+    const releaseQuery = opts.releaseId ? `release_id=${encodeURIComponent(opts.releaseId)}` : '';
     const makeKey = opts.newKey || newKey;
     let pending = null;
     let prepareRetry = null;
@@ -103,7 +102,7 @@ export function createClipboardCopy(options) {
     }
 
     async function report(key, outcome) {
-        const res = await opts.client.request(`${base()}/outcome${binding ? '?' + binding : ''}`, {
+        const res = await opts.client.request(`${base()}/outcome${releaseQuery ? '?' + releaseQuery : ''}`, {
             method: 'POST', body: { outcome }, idempotencyKey: key,
         });
         return res.outcome === 'ok';
@@ -124,7 +123,7 @@ export function createClipboardCopy(options) {
 
     async function reportLive() {
         const { key, outcome, generation, phase } = pending;
-        const res = await liveRequest(`${base()}/outcome?${query}`, {
+        const res = await liveRequest(`${base()}/outcome?${releaseQuery}&live=1`, {
             method: 'POST', body: { outcome, generation }, idempotencyKey: key,
         });
         // The wire constants SUCCEEDED and FAILED are lower-case; UNKNOWN is not terminal.
@@ -148,7 +147,7 @@ export function createClipboardCopy(options) {
     async function copy(format) {
         if (busy) return state.value;
         if (!FORMATS.includes(format)) return set('failed');
-        if (!allowed() || (live && !binding)) return set('unauthorized');
+        if (!allowed() || (live && !opts.releaseId)) return set('unauthorized');
         if (live && ((pending && pending.outcome !== 'aborted')
                 || (prepareRetry && prepareRetry.format !== format))) return state.value;
         const env = { clipboard: opts.clipboard, ClipboardItem: opts.ClipboardItem };
@@ -158,7 +157,11 @@ export function createClipboardCopy(options) {
         set('working');
         try {
             const key = prepareRetry?.key ?? makeKey();
-            const path = `${base()}?format=${format}${query ? '&' + query : ''}`;
+            const query = new URLSearchParams({ format });
+            if (opts.releaseId) query.set('release_id', opts.releaseId);
+            if (opts.binding) query.set('binding', opts.binding);
+            if (live) query.set('live', '1');
+            const path = `${base()}?${query}`;
             const args = { idempotencyKey: key };
             const prepared = await (live ? liveRequest(path, args) : opts.client.request(path, args));
             const generation = prepared.data?.generation;
@@ -181,7 +184,7 @@ export function createClipboardCopy(options) {
                 }
             } else if (prepared.outcome !== 'ok') {
                 return set(failureFor(prepared));
-            } else if (binding && (!allowed() || prepared.data?.revision_id !== opts.revisionId
+            } else if (opts.releaseId && (!allowed() || prepared.data?.revision_id !== opts.revisionId
                     || typeof prepared.data?.['text/plain'] !== 'string')) {
                 await report(key, 'denied');
                 return set('stale');
@@ -256,6 +259,7 @@ export const ClipboardCopy = {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
         revisionId: { type: String, required: true },
+        binding: { type: String, default: null },
         authorized: { type: Boolean, default: true },
     },
     setup(props) {
@@ -263,6 +267,7 @@ export const ClipboardCopy = {
             client: props.client,
             dictationId: props.dictationId,
             revisionId: props.revisionId,
+            binding: props.binding,
             authorized: () => props.authorized,
         });
         const styleOf = (s) => ({ background: s.background, color: s.color, borderColor: s.border });

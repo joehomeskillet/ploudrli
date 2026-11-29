@@ -1,4 +1,4 @@
-"""HTTP adapter for the audio-text session bundle (``.sdict``) and text files (RTF and TXT).
+"""HTTP adapter for audio-text bundles (``.sdict``) and HTML, RTF and TXT exports.
 
 Thin layer over ``sdict_bundle`` (ZIP, hash and size checks) and
 ``richtext_formats`` (canonical text round-trip). The actor always comes from
@@ -27,8 +27,7 @@ from flask_wtf.csrf import validate_csrf
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import richtext_formats as formats
-from src.clinic import startup
+from src.clinic import richtext_formats as formats, startup
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.parity_dispatch import _PROBLEMS, JSON, CommandProblem, RunOnce
 from src.clinic.rich_text_doc import RichTextError
