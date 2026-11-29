@@ -2,7 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900, 1280x720 and 390x844 and checks:
+Chromium logs in through the login form at 1440x900, 1280x720 and the 768x844 desktop boundary and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -36,7 +36,7 @@ live_server = _mc.live_server
 _render = _mc._render
 _launch = _mc._launch
 
-VIEWPORTS = [(1440, 900), (1280, 720), (390, 844)]
+VIEWPORTS = [(1440, 900), (1280, 720), (768, 844)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
