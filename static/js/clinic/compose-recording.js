@@ -247,6 +247,7 @@ export function createRecordingViewController(options) {
     let confirmedAudience = null;
     let savingDefault = false;
     let defaultNotice = '';
+    let confirmedDirectDestination = '';
     let localMessage = '';
     let usedLocalFile = false;
     let pendingMicrophone = null;
@@ -1368,10 +1369,11 @@ export function createRecordingViewController(options) {
         if (forSwitch) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
-            confirmedTarget = submitError = '';
+            selectedTarget = -1;
             confirmedAudience = null;
+            confirmedTarget = submitError = defaultNotice = '';
             plannedServices = [];
-            plannedDirectDestination = '';
+            plannedDirectDestination = confirmedDirectDestination = '';
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);
