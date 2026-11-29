@@ -312,6 +312,40 @@ describe('compose-correction contract', () => {
         await ui.c.dispose();
     });
 
+    it.each(['', 'Erste Zeile\n'])('opens an editable draft from the selection hotkey and writes only on submit (text prefix: %j)', async (prefix) => {
+        const text = prefix + 'Hallo   Welt heute';
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text })) }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
+        };
+        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        await ui.c.start();
+        await ui.c.editor.acquire();
+        expect(ui.documentMode.value).toBe(false);
+        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
+        ui.setTextEl(area);
+        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
+        press();
+        expect(ui.entryDraft.value).toBeNull();
+        area.selectionEnd += 'Hallo   Welt'.length;
+        press({ repeat: true });
+        press({ isComposing: true });
+        expect(ui.entryDraft.value).toBeNull();
+        press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
+        expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
+        expect(client.calls.some(({ path }) => path === '/vocabulary/additions')).toBe(false);
+        ui.entryDraft.value.written = 'Hallo Erde';
+        ui.entryDraft.value.spoken = 'hallo er de';
+        await ui.saveEntry();
+        expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
+            scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
+        });
+        expect(ui.c.editor.text.value).toBe(text);
+        expect(area.focus).toHaveBeenCalledOnce();
+        await ui.c.dispose();
+    });
+
     it('exports the view and registers it as clinic-correction-view', () => {
         const app = { component: vi.fn() };
         expect(registerCorrectionView(app)).toBe(app);
@@ -504,6 +538,48 @@ describe('loading and shared state', () => {
         expect(bare.recordingId()).toBeNull();
         c.dispose();
         bare.dispose();
+    });
+});
+
+describe('document preview', () => {
+    it('ignores a cancelled response after another source opens and rejects a changed revision', async () => {
+        let finishOld;
+        const old = new Promise((resolve) => { finishOld = resolve; });
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({ links: [] })),
+            'GET /templates/old/preview': () => old,
+            'GET /templates/current/preview': ok({ text: 'Aktuelle Vorlage', text_revision_id: 'r1' }),
+            'GET /templates/stale/preview': ok({ text: 'Veraltete Vorlage', text_revision_id: 'r2' }),
+        }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }),
+        };
+        const view = CorrectionView.components.CorrectionBody.setup(
+            { client, dictationId: 'd1', currentUser: user, vue }, { emit() {} },
+        );
+        const field = { value: 'Hallo Welt heute', selectionStart: 0, selectionEnd: 0, selectionDirection: 'none' };
+        const opener = {};
+        try {
+            view.setTextEl(field);
+            await view.c.start();
+            await view.c.editor.acquire();
+            await view.toggleChoice(opener);
+            const pending = view.pickTemplate('old');
+            view.closeChoice();
+            await view.toggleChoice(opener);
+            await view.pickTemplate('current');
+            finishOld(ok({ text: 'Überholte Antwort', text_revision_id: 'r1' }));
+            await pending;
+            expect(view.choice.value.preview).toBe('Aktuelle Vorlage');
+
+            await view.pickTemplate('stale');
+            expect(view.choice.value).toBeNull();
+            expect(view.text.value).toBe('Hallo Welt heute');
+            expect(view.dirty.value).toBe(false);
+        } finally {
+            view.c.dispose();
+        }
     });
 });
 

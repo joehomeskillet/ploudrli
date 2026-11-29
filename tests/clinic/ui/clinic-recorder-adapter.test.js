@@ -55,7 +55,7 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: expect.any(String), retry: false, recording_type: 'notiz' });
+        expect(metadata).toEqual({ id: expect.any(String), clientUploadId: metadata.id, retry: false, recording_type: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
     });
 
@@ -84,14 +84,14 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).not.toHaveBeenCalled();
 
         vi.stubGlobal('navigator', { onLine: true });
-        await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('offline_retained');
+        const retry = { title: 'Geänderter Titel', useSpeechRecognition: true, clientUploadId: 'other-upload' };
+        await expect(recorder.uploadRecordedAudio(retry)).rejects.toThrow('offline_retained');
         expect(drafts.removeTake).not.toHaveBeenCalled();
-        expect(await recorder.uploadRecordedAudio(take)).toEqual({ id: 1 });
-        const takeId = upload.mock.calls[0][2].id;
-        expect(upload.mock.calls.map(([, , sentOptions]) => sentOptions)).toEqual([
-            { ...options, id: expect.any(String), retry: false },
-            { ...options, id: takeId, retry: true },
-            { ...options, id: takeId, retry: true },
+        expect(await recorder.uploadRecordedAudio(retry)).toEqual({ id: 1 });
+        const firstOptions = { ...options, id: options.clientUploadId, retry: false };
+        const retryOptions = { ...firstOptions, retry: true };
+        expect(upload.mock.calls.map(([, sentTitle, sentOptions]) => [sentTitle, sentOptions])).toEqual([
+            ['Test', firstOptions], ['Test', retryOptions], ['Test', retryOptions],
         ]);
         expect(drafts.removeTake).toHaveBeenCalledOnce();
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);

@@ -482,7 +482,8 @@ export const VOCABULARY_TEMPLATE = `
   <form class="filterbar voc-filters" :class="{ 'voc-filters-can-add': state.canWrite }" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
-      <select id="voc-pool" class="select" style="min-height: 48px !important" :style="listStyle" :value="state.scope.poolId || ''" :disabled="importBusy || poolStatus === 'loading' || state.proposalBusy || !!entryDraft || !!deleteDraft.length"
+      <select id="voc-pool" class="select" style="min-height: 48px !important" :style="listStyle" :value="state.scope.poolId || ''"
+        :disabled="importBusy || poolStatus === 'loading' || state.proposalBusy || !!entryDraft || !!deleteDraft.length"
         @change="selectList($event.target.value)">
         <option value="">{{ label('clinic.vocabulary.scopeUser') }}</option>
         <option v-for="pool in pools" :key="pool.id" :value="pool.id">{{ pool.name }}</option>
