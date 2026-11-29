@@ -51,13 +51,25 @@ def admin_client():
         db.session.commit()
 
 
-@pytest.mark.parametrize("path", ["/", "/account", "/admin"])
+@pytest.mark.parametrize("path", ["/account", "/admin"])
 def test_each_page_renders_the_shared_header_controls(admin_client, path):
     html = admin_client.get(path).get_data(as_text=True)
     for marker in SHARED_MARKERS:
         assert marker in html, (path, marker)
     buttons = re.findall(r'<button[^>]*data-user-menu-toggle', html)
     assert len(buttons) == 1, (path, len(buttons))
+
+
+def test_recordings_uses_the_clinic_header(admin_client, monkeypatch):
+    monkeypatch.setenv("CLINIC_MODE", "1")
+    html = admin_client.get("/").get_data(as_text=True)
+    assert 'data-testid="clinic-header"' in html
+    assert 'data-testid="clinic-recorder-header"' in html
+    assert 'data-testid="clinic-primary-nav"' in html
+    for marker in ('data-notifications-toggle', 'openColorSchemeModal'):
+        assert marker in html
+    assert len(re.findall(r'<button[^>]*data-user-menu-toggle', html)) == 1
+    assert '@click="switchToUploadView"' not in html
 
 
 @pytest.mark.parametrize("path", ["/account", "/admin"])
