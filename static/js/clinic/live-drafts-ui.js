@@ -3,6 +3,7 @@ import { createDictationChoices } from './dictation-choices.js';
 const DRAFTS = '/api/clinic/v1/live/drafts';
 const MIN_TARGET = 'min-height: 48px; font-size: 14px';
 const DANGER = MIN_TARGET + '; color: var(--text-danger-strong)';
+const COPIED = 'In die Zwischenablage kopiert. Bitte manuell einfügen.';
 
 function draftError(result, fallback) {
     if (result.outcome === 'conflict') return 'Der Entwurf oder die Aufnahme wurde inzwischen geändert. Ihre Eingabe bleibt hier erhalten.';
@@ -35,7 +36,7 @@ const LiveDraftPicker = {
         const restored = performance.getEntriesByType('navigation')[0]?.type === 'reload' && entry?.authorId === props.authorId ? entry : null;
         // A direct ?dictation=<id> link keeps the plain live view of that dictation; the server checks access.
         // Named drafts open from the list or come back after a reload of this tab.
-        const direct = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
+        const direct = ref(restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation')));
         const tabId = restored?.tabId || crypto.randomUUID();
         let holder = restored?.holder || null;
         let controller = null;
@@ -199,7 +200,8 @@ const LiveDraftPicker = {
                     if (!moved && !discard) return;
                 } else {
                     if (active.value && !await release()) return;
-                    if (active.value && !saveFirst) message.value = 'Entwurf «' + active.value.title + '» geschlossen.';
+                    if (active.value && !saveFirst) message.value = action.copied
+                        ? COPIED : 'Entwurf «' + active.value.title + '» geschlossen.';
                     clearEditor();
                 }
                 closeDialog(false);
@@ -214,6 +216,20 @@ const LiveDraftPicker = {
             if (busy.value || mode.value || (action.id && action.id === active.value?.draft_id)) return;
             if (isDirty()) ask(action, 'dirty');
             else void finish(action);
+        }
+
+        async function closeAfterCopy(id) {
+            if (direct.value === id) {
+                direct.value = null;
+                remember(null);
+                await nextTick();
+                heading.value?.focus();
+                void load();
+                void choices.load();
+                message.value = COPIED;
+            } else if (active.value?.draft_id === id && !busy.value && !mode.value && !isDirty()) {
+                await finish({ copied: true });
+            }
         }
 
         const readyToCreate = computed(() => !!choices.resolve(dictation.value) && title.value.trim().length > 0
@@ -245,7 +261,7 @@ const LiveDraftPicker = {
             if (rows.value.some(row => row.draft_id === initial)) await finish({ id: initial });
         }
 
-        onMounted(() => { if (!direct) { void load(); void choices.load(); } });
+        onMounted(() => { if (!direct.value) { void load(); void choices.load(); } });
         onBeforeUnmount(() => { disposed = true; choices.clear(); });
         expose({
             isDirty,
@@ -254,13 +270,13 @@ const LiveDraftPicker = {
             leave: after => choose({ after }),
         });
         return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
-            available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask,
+            available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask, closeAfterCopy,
             closeDialog, saveNow: () => run(save), saveAndLeave: () => finish(destination, { saveFirst: true }),
             discardAndLeave: () => finish(destination, { discard: true }), setController: value => { controller = value; } };
     },
     template: `
     <clinic-live-view v-if="direct" :client="client" :dictation-id="direct" :current-user="currentUser"
-                      @correct="$emit('correct', $event)"></clinic-live-view>
+                      @correct="$emit('correct', $event)" @close="closeAfterCopy"></clinic-live-view>
     <div v-else class="v8-page" data-testid="clinic-live-picker">
         <div class="pagehead">
             <h1 ref="heading" tabindex="-1">Live-Diktat</h1>
@@ -302,7 +318,8 @@ const LiveDraftPicker = {
         </section>
         <clinic-live-view v-if="active" :key="active.draft_id" :client="client" :dictation-id="active.draft_id" :current-user="currentUser"
                           :draft-title="active.title" :draft-session="draftSession" :draft-busy="busy" :on-ready="setController"
-                          @correct="$emit('correct', $event)">
+                          :draft-text="text" :draft-dirty="text !== active.text || !!mode"
+                          @correct="$emit('correct', $event)" @close="closeAfterCopy">
             <template #draft-actions>
                 <button type="button" class="button primary" :style="minTarget" data-testid="live-draft-save" :disabled="busy" @click="saveNow">Speichern</button>
                 <button type="button" class="button" :style="minTarget" data-testid="live-draft-close" :disabled="busy" @click="choose({})">Schliessen</button>
