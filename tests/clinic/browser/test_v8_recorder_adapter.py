@@ -65,6 +65,12 @@ def recorder_retry_base(tmp_path):
         yield base
 
 
+@pytest.fixture
+def private_note_app(tmp_path):
+    with _serve_p04_app(tmp_path) as base:
+        yield base
+
+
 @pytest.mark.parametrize("size", support.VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_base, size, theme):
@@ -150,6 +156,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("receipt-title")).to_have_text(receipt["title"])
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
         expect(view.get_by_test_id("status")).to_contain_text("Gespeichert.")
+        expect(view.get_by_test_id("receipt-services")).to_have_count(0)
         expect(view.get_by_test_id("draft-metadata")).to_be_visible()
         expect(view.get_by_test_id("open-created")).to_have_attribute(
             "href", f'#/diktat/{receipt["dictation_id"]}')
@@ -207,7 +214,8 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         context.close()
 
 
-def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
+def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_app):
+    app_base = private_note_app
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
     try:
         page = context.new_page()
@@ -736,10 +744,14 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             enable.click()
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
             view.get_by_test_id('submit-draft').click()
+            preview = view.get_by_test_id('send-preview')
+            default = preview.get_by_test_id('send-default')
             default_target = 'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)'
-            expect(view.get_by_test_id('send-default')).to_have_text(default_target)
-            view.get_by_role('button', name='Jetzt einreichen').click()
+            expect(default).not_to_be_empty()
+            expect(default).to_have_text(default_target)
+            preview.get_by_role('button', name='Jetzt einreichen').click()
             expect(view.get_by_test_id('status')).to_have_text('Eingereicht. Ziel: ' + default_target)
+            expect(view.get_by_test_id('send-receipt')).to_have_text('Ziel: ' + default_target)
             author.close()
 
             detail_size = '1440x900' if mobile else size
@@ -836,7 +848,7 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         form.get_by_label('Anmerkung').fill('Synthetische Anmerkung für den Versand.')
         form.get_by_label('Priorität').select_option(label='Dringend')
         form.get_by_label('Frist').fill('2026-07-20')
-        expect(view.get_by_test_id('edit-created-audio')).to_be_hidden()
+        expect(audio_edit).to_be_hidden()
         path = app_base + '/api/clinic/v1/dictations/' + receipt['dictation_id']
         with page.expect_response(path + '/metadata') as save:
             view.get_by_test_id('save-draft').click()

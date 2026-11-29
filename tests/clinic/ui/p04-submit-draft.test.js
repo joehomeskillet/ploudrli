@@ -26,6 +26,18 @@ function recording(receipt = { dictation_id: id }) {
 }
 
 describe('P04 draft submission', () => {
+    it('discards a selected audio file on confirmed account switch without uploading it', async () => {
+        const { controller, upload } = recording();
+        controller.setMode('file');
+        controller.selectFileType('bericht');
+        controller.selectFile({ name: 'test.wav', size: 20 });
+        expect(controller.hasDraft()).toBe(true);
+        expect(await controller.prepare('leave')).toBe(false);
+        expect(await controller.prepare('discard')).toBe(true);
+        expect(controller.hasDraft()).toBe(false);
+        expect(upload).not.toHaveBeenCalled();
+    });
+
     it('saves the recording first and submits the selected category with its version', async () => {
         const { controller, upload, request } = recording();
         request.mockResolvedValueOnce(categories([categorySet]));

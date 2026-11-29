@@ -27,8 +27,15 @@ def browser():
 
 
 def open_switch(page):
-    page.locator('[data-user-menu-toggle]').click()
-    page.get_by_role('menuitem', name='Benutzer wechseln').click()
+    mobile = page.get_by_test_id('clinic-recorder-header')
+    if mobile.is_visible():
+        menu = mobile.locator('details')
+        if menu.get_attribute('open') is None:
+            menu.get_by_label('Benutzermenü').click()
+        menu.get_by_role('button', name='Abmelden').click()
+    else:
+        page.locator('[data-user-menu-toggle]').click()
+        page.get_by_role('menuitem', name='Benutzer wechseln').click()
     dialog = page.get_by_role('dialog', name='Benutzer wechseln')
     expect(dialog.get_by_role('button', name='Abbrechen')).to_be_focused()
     expect(page.locator('[data-user-menu-dropdown]')).to_be_hidden()
@@ -175,8 +182,46 @@ def exercise_text_save(browser, app_base):
         context.close()
 
 
-def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
+def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states['author'])
+    try:
+        page = context.new_page()
+        dictation, editor = open_editor(page, app_base)
+        lease = f'{app_base}/api/clinic/v1/dictations/{dictation}/leases'
+        release_keys = []
+        logouts = []
+
+        def record_write(request):
+            if request.method == 'POST' and request.url == lease + '/release':
+                release_keys.append(request.headers['idempotency-key'])
+            if request.method == 'POST' and request.url == app_base + '/logout':
+                logouts.append(request.url)
+
+        page.on('request', record_write)
+        page.route(lease + '/release', lambda route: route.fulfill(status=503), times=1)
+        editor.fill(DRAFT)
+        dialog = open_switch(page)
+        dialog.get_by_role('button', name='Speichern und abmelden').click()
+        expect(dialog.get_by_role('alert')).to_contain_text('konnte nicht abgeschlossen werden')
+        assert context.request.get(lease).json()['held']
+        assert logouts == []
+        dialog.get_by_role('button', name='Abbrechen').click()
+        expect(editor).to_have_value(DRAFT)
+
+        with page.expect_response(lambda res: res.url == lease + '/release') as released:
+            open_switch(page).get_by_role('button', name='Abmelden', exact=True).click()
+        assert released.value.ok
+        expect(page.locator('input[name=email]')).to_be_visible()
+        assert len(release_keys) == 2 and release_keys[0] == release_keys[1]
+        assert logouts == [app_base + '/logout']
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize('size', ('1440x900', *support.MOBILE_VIEWPORTS))
+def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states, size):
+    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'],
+                                  **support.recorder_context_options(size))
     page = context.new_page()
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')
@@ -184,6 +229,7 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, role_s
     view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     dialog = open_switch(page)
+    support.capture_recorder_only(page, f'user-switch-recording-{size}')
     dialog.get_by_role('button', name='Abbrechen').click()
     expect(view.get_by_test_id('rec-stop')).to_be_visible()
     events = []

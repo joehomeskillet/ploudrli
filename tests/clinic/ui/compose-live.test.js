@@ -242,6 +242,46 @@ describe('phrases', () => {
     });
 });
 
+describe('switching accounts during browser capture', () => {
+    async function capturing(drain) {
+        const capture = { prepare: vi.fn(async () => true), start: vi.fn(async () => true), drain, close: vi.fn() };
+        const captureModule = { createLiveCapture: vi.fn(() => capture), releaseLiveHolder: vi.fn() };
+        const client = fakeClient(baseRoutes());
+        const onStopConfirmed = vi.fn();
+        const controller = await live(client, { captureModule, onStopConfirmed });
+        expect(controller.getState().phase).toBe('live');
+        expect(controller.hasDraft()).toBe(true);
+        return { controller, client, capture, captureModule, onStopConfirmed };
+    }
+
+    it('waits for the last capture segment and the stop receipt before clearing the account', async () => {
+        let finish;
+        const drain = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+        const { controller, client, onStopConfirmed } = await capturing(drain);
+        const switching = controller.prepare('save');
+        expect(drain).toHaveBeenCalledOnce();
+        expect(client.command.mock.calls.map(([body]) => body.command)).toEqual(['start_live_session']);
+        expect(client.switchContext).not.toHaveBeenCalled();
+
+        finish(true);
+        expect(await switching).toBe(true);
+        expect(client.command.mock.calls[1][0]).toMatchObject({ command: 'stop_live_session' });
+        expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'signed-out' });
+        expect(controller.getState().session.sessionId).toBeNull();
+        expect(onStopConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('closes an explicitly discarded capture and releases its holder without saving the last segment', async () => {
+        const { controller, client, capture, captureModule } = await capturing(vi.fn());
+        expect(await controller.prepare('discard')).toBe(true);
+        expect(capture.close).toHaveBeenCalledOnce();
+        expect(capture.drain).not.toHaveBeenCalled();
+        expect(captureModule.releaseLiveHolder).toHaveBeenCalledOnce();
+        expect(client.command.mock.calls.map(([body]) => body.command)).toEqual(['start_live_session']);
+        expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'signed-out' });
+    });
+});
+
 describe('restore', () => {
     const cursor = { session_id: 's1', after_sequence: 1 };
     const event = (sequence, event_id) => ({ sequence, event_id, generation: 1, text: 'Text ' + sequence,

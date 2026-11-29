@@ -53,6 +53,10 @@ describe('display-only list references', () => {
         expect(c.isChecked(items[1])).toBe(false);
         for (const row of items) {
             expect(c.open(row)).toBe(true);
+            expect(c.selectedId.value).toBeNull();
+        }
+        for (const row of items) {
+            c.select(row);
             expect(c.selectedId.value).toBe(row.dictation_id);
         }
         expect(onOpen.mock.calls.map(([payload]) => payload.dictationId)).toEqual(ids);

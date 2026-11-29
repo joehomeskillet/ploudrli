@@ -22,6 +22,13 @@ FILTERS = {
 }
 
 
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    # The filter checks must start without leases left by other recordings modules.
+    with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
+        yield base
+
+
 def measure(page, listing, name):
     """Keep viewport evidence before any interaction can scroll the first row."""
     row = listing.locator("[data-row]").first
