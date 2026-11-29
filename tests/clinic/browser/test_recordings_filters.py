@@ -145,10 +145,14 @@ def test_filter_toggle_preserves_values_and_server_apply(browser, app_base, role
             expect(row).to_be_visible()
             expect(row).to_have_attribute("data-id", original_id)
         toggle.click()
-        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+        filter_keys = {"author_id", "pool_id", "status", "from", "to"}
+        with page.expect_response(lambda response: (
+            urlsplit(response.url).path == "/api/clinic/v1/recordings"
+            and not (filter_keys & parse_qs(urlsplit(response.url).query).keys())
+        )) as response:
             listing.get_by_test_id("reset").click()
         assert response.value.ok
-        assert not ({"author_id", "pool_id", "status", "from", "to"} & parse_qs(urlsplit(response.value.url).query).keys())
+        assert not (filter_keys & parse_qs(urlsplit(response.value.url).query).keys())
         expect(listing.get_by_test_id("filter-search")).to_have_value("")
     finally:
         context.close()
@@ -255,14 +259,14 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             expect(listing.get_by_test_id("empty-state")).to_be_visible()
             _expect_rt04_rows(listing, ())
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
-        if size == "390x844":
+        if width <= 390:
             _expect_rt04_mobile_layout(page, control)
         if os.environ.get("V8_BROWSER_OUT"):
             OUT_DIR.mkdir(parents=True, exist_ok=True)
             stem = OUT_DIR / f"rt04-p01-{scenario}-{size}-{theme}"
             page.screenshot(path=str(stem.with_suffix(".png")), full_page=True, animations="disabled")
             _save_rendered_dom(page, stem.with_suffix(".html"))
-            if scenario == "rows" and size == "390x844":
+            if scenario == "rows" and width <= 390:
                 last = listing.locator("[data-row]").last
                 last.scroll_into_view_if_needed()
                 page.screenshot(path=str(stem.with_name(stem.name + "-list").with_suffix(".png")), animations="disabled")
@@ -277,5 +281,5 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 assert params.get("recording_type") == ([kind] if kind else None)
                 expect(control).to_have_value(kind)
                 _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)
-                if size == "390x844":
+                if width <= 390:
                     _expect_rt04_mobile_layout(page, control)

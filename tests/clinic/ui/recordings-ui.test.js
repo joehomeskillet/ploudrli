@@ -104,6 +104,16 @@ describe('recordings view model', () => {
         expect(toViewRow(item('1', { processing_status: 'queued' })).processing).toBe('Text wird erstellt');
         expect(toViewRow(item('1', { text_created: true })).processing).toBe('Text erstellt');
     });
+    it.each([
+        ['queued', 'Transkription wartet'],
+        ['processing', 'Transkription läuft'],
+        ['failed', 'Transkription fehlgeschlagen'],
+        ['completed', ''],
+    ])('shows the processing detail for %s without changing the next step', (processing_status, detail) => {
+        const row = toViewRow(item('1', { processing_status }));
+        expect(row.processingDetail).toBe(detail);
+        expect(row.nextStep).toBe(toViewRow(item('1')).nextStep);
+    });
     it('formats the day as de-CH and keeps unknown days explicit', () => {
         expect(formatDay('2026-11-20')).toBe('Freitag, 20.11.2026');
         expect(formatDay(null)).toBe('Ohne Datum');
@@ -148,6 +158,11 @@ describe('recordings view model', () => {
         const row = toViewRow(item('1', { title: 'Mustermann Hans', patient_name: 'Hans', notes: 'geheim' }));
         expect(JSON.stringify(row)).not.toMatch(/Mustermann|Hans|geheim/);
         expect(row.caseDisplay).toBe('F-100');
+    });
+
+    it('shows a private recording without asking the author to send it', () => {
+        const row = toViewRow(item('1', { workflow_status: 'neu_angelegt', recording_type: 'notiz' }), 3);
+        expect(row).toMatchObject({ sendAttention: null, needsAction: false, nextStep: 'Nur für Sie' });
     });
 
     it('builds the query path and drops empty filters', () => {

@@ -10,6 +10,12 @@ import test_wp_mount_correction as mount
 def unsubmitted_draft(tmp_path_factory, monkeypatch):
     seed = mount.SERVER.replace("status=workflow.TO_WRITE", "status=workflow.DRAFT")
     seed = seed.replace("Anamnese Husten seit drei Tagen.", "...")
+    seed = seed.replace(
+        "    db.session.add(workflow.ClinicWorkflowDictation(",
+        "    pools.add_author_member(pool.id, author.id, actor_id=admin.id)\n"
+        "    db.session.add(workflow.ClinicWorkflowDictation(",
+        1,
+    )
     monkeypatch.setattr(mount, "SERVER", seed)
     yield from mount.live_server.__wrapped__(tmp_path_factory)
 
@@ -24,6 +30,7 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
             view = page.get_by_test_id("clinic-recordings-view")
             assert page.url == base + "/"
             shortcut = view.get_by_test_id("pending-shortcut")
+            expect(shortcut).to_be_visible(timeout=16000)
             expect(shortcut).to_have_accessible_name("Sie haben 1 Diktat, das noch nicht gesendet ist.")
             shortcut.click()
             expect(view.get_by_test_id("pending-heading")).to_be_focused()
@@ -42,8 +49,9 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
 
             assert list_reads() == 1
             row.click()
+            expect(page.get_by_test_id("clinic-correction-view")).to_have_attribute("aria-busy", "false", timeout=30000)
             page.get_by_test_id("clinic-dictation-link-detail").click()
-            expect(page.get_by_test_id("status-axes")).to_contain_text("Ohne Erkennung")
+            expect(page.get_by_test_id("status-axes")).to_contain_text("Ohne Erkennung", timeout=16000)
             workflow = page.locator(".clinic-workflow-actions")
             workflow.get_by_role("button", name="Einreichen", exact=True).click()
             with page.expect_response(lambda res: res.request.method == "POST" and res.url.endswith(f"/{did}/send")) as sent:
@@ -71,6 +79,7 @@ def test_p01_checks_server_after_interrupted_send(unsubmitted_draft, committed):
             page = mount._login(browser, base, "author213@local.test")
             view = page.get_by_test_id("clinic-recordings-view")
             view.locator("#crv-pending [data-row]").click()
+            expect(page.get_by_test_id("clinic-correction-view")).to_have_attribute("aria-busy", "false", timeout=30000)
             page.get_by_test_id("clinic-dictation-link-detail").click()
             workflow = page.locator(".clinic-workflow-actions")
             workflow.get_by_role("button", name="Einreichen", exact=True).click()

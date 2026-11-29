@@ -192,10 +192,11 @@ export function createClinicApiClient() {
         inflight.add(controller);
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
-        const recordingTrashRequest = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
         const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
+        const trashChange = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
         const finish = (response) => {
-            if ((unsafe && response.outcome === 'ok' && (dictationRequest || url === PARITY_COMMANDS || recordingTrashRequest))
+            if ((unsafe && response.outcome === 'ok'
+                    && (dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/') || trashChange))
                 || (sending && ['network', 'UNKNOWN'].includes(response.outcome))) markDictationChanged();
             return response;
         };
@@ -282,15 +283,12 @@ export function createClinicApiClient() {
                 if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
             }
             if (timedOut) return finish(result('network', { code: 'NETWORK' }));
-            const response = finish(classify(sent.response, text));
+            const response = classify(sent.response, text);
             if (url === ROOT + '/offline-web/capability' && response.outcome === 'ok') {
                 const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
                 if (expiresAt) response.grantExpiresAt = Number(expiresAt);
             }
-            if (unsafe && response.outcome === 'ok' && url.startsWith(ROOT + '/bundles/')) {
-                markDictationChanged();
-            }
-            return response;
+            return finish(response);
         } finally {
             clearTimeout(timeout);
             inflight.delete(controller);
