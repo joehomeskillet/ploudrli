@@ -180,6 +180,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
+            if width < 768:
+                draft_page.set_viewport_size({"width": 1280, "height": 720})
             support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
             expect(target).to_have_text("Kein Versandziel", timeout=support.SHOW_TIMEOUT_MS)
