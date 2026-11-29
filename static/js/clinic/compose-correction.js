@@ -1252,7 +1252,7 @@ export function createCorrectionViewController(options) {
         unbindAudio();
         audioEl.value = null;
         const released = holdsLease ? editor.release() : null; // writes stop first, then the server is told
-        const releases = Promise.allSettled([released, ...releaseState(base).pending]);
+        const releases = Promise.allSettled([released, handmicClosed, ...releaseState(base).pending]);
         modes.dispose();
         saver.dispose();
         alignment.dispose();
@@ -1504,8 +1504,9 @@ export const CorrectionBody = {
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
             unregisterDeparture?.();
-            c.dispose();
+            const disposed = c.dispose();
             dismissSessionReview();
+            return disposed;
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');
