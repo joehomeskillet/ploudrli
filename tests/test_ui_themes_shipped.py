@@ -84,8 +84,7 @@ def _top_level_parts(selector):
     return parts
 
 
-# Every page header: the main app's, the share page's, and
-# the account, admin and group pages' page-header.html.
+# Covers the main app's header and the shared header on standalone pages.
 EVERY_PAGE_HEADER = ":is(#app > header, #global-header)"
 LEGACY_PAGE_HEADERS = ":is(#app > header, #global-header:where(:not(.clinic-header)))"
 
@@ -93,8 +92,7 @@ LEGACY_PAGE_HEADERS = ":is(#app > header, #global-header:where(:not(.clinic-head
 @pytest.mark.parametrize("theme_id", SHIPPED)
 def test_the_header_controls_are_styled_on_every_page_header(theme_id):
     """A rule for the shared header controls (components/header-controls.html)
-    scoped to #app > header alone styles them on the recordings page only, and
-    The account pages fall back to the unstyled buttons.
+    scoped to #app > header alone would leave standalone pages unstyled.
     Default and Cards scope these rules to legacy headers. The white clinic
     header has shared styles in clinic-v8.css.
     """

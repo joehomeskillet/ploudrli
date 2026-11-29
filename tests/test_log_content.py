@@ -1,12 +1,12 @@
 """No user content in the default log (discussion #603, first phase).
 
 At INFO and above, the log holds ids, lengths and counts. Titles, summaries,
-raw model replies and Inquire queries are logged at DEBUG only. Each test runs
+and raw model replies are logged at DEBUG only. Each test runs
 one of the three flows with the log captured from DEBUG upward and checks
 that the content strings appear in DEBUG records and in no record of INFO or
 higher.
 
-SHARED-DB: users, recordings and chunks are removed afterwards.
+SHARED-DB: users, recordings and historical chunks are removed afterwards.
 """
 
 import json

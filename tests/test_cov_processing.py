@@ -1,11 +1,10 @@
 """Coverage-focused tests for src/tasks/processing.py.
 
 These exercise the async pipeline task functions directly (not via HTTP):
-title generation, summary generation, the Inquire
-embeddings hook, status transitions, duration bookkeeping, and the
+title generation, summary generation, status transitions, duration bookkeeping, and the
 transcribe-with-connector orchestration (including the video retention /
 passthrough branches) — all with the network, LLM client, ASR connector,
-storage, ffprobe/ffmpeg, and embeddings mocked at the processing.py import
+storage and ffprobe/ffmpeg mocked at the processing.py import
 site so the suite stays fully offline and hermetic.
 
 SHARED-DB NOTE: the session DB is shared across the whole test suite, so

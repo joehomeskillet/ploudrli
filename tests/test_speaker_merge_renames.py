@@ -3,10 +3,9 @@
 Recordings keep speaker names, not speaker ids. A merge in Speaker Management
 moved the voice samples and snippets to the kept speaker, but every recording
 of a merged speaker went on showing the old name. Merge and rename now share
-rename_speaker_in_recordings. Both rebuild the Inquire chunks and send
-recording change tracking for each changed recording.
+rename_speaker_in_recordings and track changes to each affected recording.
 
-SHARED-DB: users, speakers, recordings and chunks are removed afterwards.
+SHARED-DB: users, speakers, recordings and historical chunks are removed afterwards.
 """
 
 import json
