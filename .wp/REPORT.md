@@ -804,3 +804,191 @@ Vollständige wortgetreue Ausgaben auf diesem Host. [Finaler npm-Lauf](/tmp/ls-1
 Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- und Dark-Mode-Abnahme, Persona-Panel, Python-Gates, Lint, Typprüfung und OCR wurden nicht ausgeführt. Ältere Playwright-Assertions referenzieren zum Teil entfernte Zeilenaktionen und frühere Standardtabellen-Selektoren. Staging wurde für die Diagnose gelesen. Der Kandidat liegt als lokaler Commit vor.
 
 WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
+
+# AD-S2 – Inhalte
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-s2`  
+Branch `clinic/ad-s2-admin-cleanup`  
+Basis `51f7aa3a5099f2a57ea8a83316c31885279509db`
+
+## Darstellung
+
+Kategorien, Regeln und Spalten verwenden flache Zeilen und ruhigere Aktionen. Wortschatz, Befehle und Vorlagen behalten einen scrollbaren Bereich pro Register. Wiederholte Überschriften und Rahmungen innerhalb dieser Bereiche entfallen. Selten benötigte Felder stehen unter «Weitere Einstellungen». Vorschauen, Upload, Zuweisung und Versionsverlauf lassen sich separat öffnen. Eingabefelder, Tastaturkürzel, Berechtigungsprüfungen und API-Aufrufe bleiben erhalten. Die Darstellung verwendet die bestehenden Farbtokens für beide Themes.
+
+## Texte vorher und nachher
+
+| Bereich | Vorher | Nachher |
+| --- | --- | --- |
+| Kategorien | «Kategorien je Feld festlegen und die Auswahl im Sendeformular prüfen.» und «Kategoriefelder» | Seitentitel «Kategorien» |
+| Kategorien | «Name des neuen Kategoriesets», «Kategorieset anlegen» | «Name der Gruppe», «Gruppe anlegen» |
+| Kategorien | «Vorschau Sendeformular» | «Vorschau fürs Senden» |
+| Kategorien | «Geben Sie einen Namen für das Kategorieset ein (maximal 128 Zeichen).» | «Geben Sie einen Gruppennamen mit höchstens 128 Zeichen ein.» |
+| Kategorien | «Speichern oder verwerfen Sie zuerst das neue Kategorieset.» | «Speichern oder verwerfen Sie zuerst die neue Gruppe.» |
+| Kategorien | «Anlegen nicht bestätigt. Laden Sie die Kategorien neu, bevor Sie es erneut versuchen.» | «Die neue Gruppe wurde nicht bestätigt. Laden Sie die Kategorien vor einem weiteren Versuch neu.» |
+| Kategorien | «Wird verarbeitet …» | «Bitte warten …» |
+| Regeln | «Zentrale Regeln» und «Mit Regeln lassen sich Titel, Anmerkungen, Dringlichkeit und Frist aus Text ermitteln.» | Seitentitel «Regeln» aus dem Admin-Rahmen |
+| Regeln | «Regeln für Metadaten», «Zuweisungsregeln» | «Regeln für Diktatangaben», «Regeln» |
+| Regeln | «Noch keine Regeln gespeichert. Fügen Sie eine Regel hinzu, um zu beginnen.» | «Keine Regeln vorhanden.» |
+| Regeln | «Regel» mit laufender Nummer | Regelname, bei leerem Namen weiterhin Nummer |
+| Regeln | «Suchmuster (RegEx)» | «Suchmuster» |
+| Regeln | «Maximale Textmenge (Zeichen)» und Satz zur Begrenzung am Textanfang | «Zeichen ab Textanfang (1 bis 10’000)» unter «Weitere Einstellungen» |
+| Regeln | «In einer Vorschau können höchstens 20 Regeln geprüft werden.» | «Die Vorschau prüft höchstens 20 Regeln.» |
+| Regeln | «Regeln an einem Diktat prüfen», «Keine Regel hat getroffen.» | «Regeln prüfen», «Keine passende Regel gefunden.» |
+| Regeln | «Keine Berechtigung oder Zielfeld nicht erlaubt (Kontext- und Identitätsfelder können nicht gesetzt werden).» | «Keine Berechtigung oder Zielfeld nicht erlaubt.» |
+| Regeln | «Regeln oder Eingabe haben sich geändert. Bitte die Vorschau neu berechnen.» | «Regeln oder Text haben sich geändert. Erstellen Sie die Vorschau erneut.» |
+| Regeln | Zwei Sätze zum Ersetzen der Werte und zum Bearbeitungsmodus | «Öffnen Sie das Diktat zur Bearbeitung, bevor Sie die angezeigten Werte übernehmen.» |
+| Regeln | «Speichern Sie die bearbeiteten Regeln und prüfen Sie die Vorschau erneut, bevor Sie Werte übernehmen.» | «Speichern Sie die Regeln und erstellen Sie die Vorschau erneut, bevor Sie Werte übernehmen.» |
+| Regeln | Versionsnummer und Prüfsumme im normalen Vorschauergebnis ausserhalb der Verwaltung | Dieselben Angaben unter «Weitere Angaben» |
+| Spalten | «Metadatenspalten», «Spaltenübersicht» und Satz zu Bezeichnung, Anzeigetyp und XML-Pfad | Seitentitel «Spalten» |
+| Spalten | «Spaltendefinitionen» | «Vorhandene Spalten» |
+| Spalten | «Die Spaltendefinitionen sind serverseitig noch nicht verfügbar.» | «Die Spalten konnten nicht geladen werden.» |
+| Spalten | XML-Pfad, Anzeigeformat und gespeicherter Spaltenname in jeder offenen Zeile | Dieselben Angaben unter «Weitere Einstellungen» |
+| Wortschatz | Satz zu persönlichen und gemeinsamen Einträgen und «Wortschatz-Bereiche» | Seitentitel und zugänglicher Registername «Wortschatz» |
+| Wortschatz | «Scope und Revision werden geladen …», «Enginewirkung» | «Wortschatz wird geladen …», «Spracherkennung» |
+| Vorbehaltswörter | Zwei Sätze zur Einzelprüfung und zu Zuständigkeiten | «Prüfen Sie jeden Treffer vor dem Abschluss eines Diktats.» |
+| Vorbehaltswörter | «Globale Basisliste», «Für die Vorschau einen Autorenpool wählen.» | «Für alle», «Wählen Sie einen Autorenpool für die Vorschau.» |
+| Vorbehaltswörter | «Treffer prüfen» als Überschrift und Schaltfläche, Version und Anzahl über der Liste | Schaltfläche «Treffer prüfen» sowie Version und Anzahl unter «Weitere Einstellungen» |
+| Vorbehaltswörter | «Benutzer» mit technischer Kontonummer im Versionsverlauf | Version, Wortanzahl und Zeitpunkt im Verlauf |
+| Wortliste | Sichtbare Überschrift «Wörter und Vorschläge» | Zugänglicher Bereichsname «Wortliste» |
+| Wortliste | «Unterdrückt», «Unterdrücken», «Reaktivieren» | «Ausgeblendet», «Ausblenden», «Wieder anzeigen» |
+| Wortliste | «Für Pool vorschlagen», «Unterdrückung vorschlagen» | «Für den Autorenpool vorschlagen», «Zum Ausblenden vorschlagen» |
+| Wortliste | «ASR-Wortunterdrückung nicht verfügbar» mit Erläuterung und zusätzlichem Hinweis zur Enginewirkung | «Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.» |
+| Wortliste | «{{ Anzahl }} Einträge geladen.» und separate Anzahl | Einmal «1 Eintrag» oder «{{ Anzahl }} Einträge» |
+| Wortliste | «Keine Einträge für diese Auswahl. Suche oder Status anpassen.» | «Keine Einträge für diese Auswahl.» |
+| Wortliste | «Wortliste bearbeiten» oder «Wortlistenaktionen», «Kodierung», «Wirksame Liste exportieren» | «Weitere Einstellungen», «Zeichensatz», «Aktive Wörter exportieren» |
+| Wortliste | «Der Eintrag ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.» | «Der Eintrag hat sich geändert. Laden Sie die Liste neu.» |
+| Vorschläge | Sichtbare Überschrift «Wortschatz prüfen» und «Prüfbereich» | Register «Vorschläge» und Feld «Liste». Der zugängliche Bereichsname bleibt erhalten. |
+| Vorschläge | «Prüfbare Autorenpools konnten nicht geladen werden.» | «Autorenpools konnten nicht geladen werden.» |
+| Vorschläge | «Unterdrückung», «Aufnahme» | «Zum Entfernen vorgeschlagen», «Neuer Eintrag» |
+| Vorschläge | «Verlauf der Prüfungen» und identische Aktions- und Statustexte | «Bisherige Entscheidungen» und jeder Text einmal |
+| Vorschläge | «Der Stand ist veraltet. Bitte neu laden.» | «Ein Vorschlag hat sich geändert. Laden Sie die Liste neu.» |
+| Befehle und Vorlagen | Satz zu Webbefehlen und Bestätigung, «Ressourcenwahl» | Seitentitel und zugänglicher Registername «Befehle und Vorlagen» |
+| Befehle und Vorlagen | «Keine Berechtigung für diese Ressourcen.», «Die Ressourcen konnten nicht geladen werden.» | «Sie haben keinen Zugriff auf diesen Bereich.», «Dieser Bereich konnte nicht geladen werden.» |
+| Befehle und Vorlagen | «Bausteine sind noch nicht verfügbar: Die Serverressource fehlt. Diese Teilanforderung bleibt offen.» | «Textbausteine sind noch nicht verfügbar.» |
+| Befehle | «Befehlsübersicht», «Aktion im Webclient», «Webclient-Aktion» | «Gespeicherte Befehle», «Aktion», «Programm bedienen» |
+| Vorlagen | Sichtbare Überschrift «Vorlagen» mit Begleitsatz zu Versionen und Einfügemarke | Register «Vorlagen». Der zugängliche Bereichsname bleibt erhalten. |
+| Vorlagen | «Neu laden», «Vorlagen geladen.», «Wird verarbeitet …» | «Vorlagen neu laden», Bestätigung entfällt, «Bitte warten …» |
+| Vorlagen | «DOCX-/ODT-Vorlage hochladen», «Neue Version», «Datei (DOCX/ODT, maximal 2 MiB)» | «Vorlage hochladen», «Neue Version speichern», «Datei (DOCX oder ODT, bis 2 MiB)» |
+| Vorlagen | «Benutzer», «System», englische Bereichswerte und Begleitsatz zu Berechtigungen | «Benutzerkonto», «Für alle», «Autorenpool» und «Unbekannter Bereich» |
+| Vorlagen | «Autorenpool-ID», «Benutzer-ID (leer = eigenes Konto)», entsprechende Ziel-IDs und «Zielbereich» | «Kennung des Autorenpools», «Kontokennung (leer für Ihr eigenes Konto)», «Zuweisen an» |
+| Vorlagen | «Vorlagen und Versionen», «v» direkt vor der Nummer | «Gespeicherte Vorlagen», «Version» vor der Nummer |
+| Vorlagen | «Keine Anmerkung hinterlegt.» | Anmerkung erscheint bei vorhandenem Inhalt |
+| Vorlagen | «Serverkopie herunterladen», «Löschen (deaktivieren)» | «Vorlage herunterladen», «Deaktivieren» |
+| Vorlagen | «Vorlage zugewiesen. Die Serverkopie bleibt erhalten.» | «Vorlage zugewiesen.» |
+| Vorlagen | «Vorschau der Einfügung» mit Absatz zur Textansicht, Einfügemarke und zu Platzhaltern | «Textvorschau», Einfügemarke beim Feld «Beispieltext», «Autor (%A)», «Titel (%T)» und «Mit %% fügen Sie ein Prozentzeichen ein.» |
+| Vorlagen | «Keine Einfügemarke: Der Text wird am Ende angehängt.» | «Ohne Einfügemarke wird der Text am Ende angehängt.» |
+| Vorlagen | «Versionsverlauf» | «Frühere Versionen» |
+
+## Geänderte Textassertionen
+
+- `tests/clinic/ui/columns-ui.test.js` erwartet «Spalten».
+- `tests/clinic/ui/compose-vocabulary.test.js` erwartet das Register «Spracherkennung».
+- `tests/clinic/ui/compose-resources-presentation.test.js` und `tests/clinic/ui/vocabulary-family-v8.test.js` erwarten den Status «Ausgeblendet».
+- `tests/clinic/ui/vocabulary-ui.test.js` prüft das entfallene technische Stichwort und prüft den verbleibenden Satz zur Spracherkennung wortgetreu.
+- `tests/clinic/ui/vocabulary-family-v8.visual.py` erwartet «Zurückgestellt» einmal im Verlauf.
+- `tests/clinic/browser/v8_page_navigation.py` erwartet «Gespeicherte Befehle».
+
+## Gate-Ausgaben
+
+Alle 13 Syntaxprüfungen beendeten sich ohne Ausgabe.
+
+~~~text
+rtk node --check static/js/clinic/categories-ui.js
+Exit 0
+rtk node --check static/js/clinic/regex-ui.js
+Exit 0
+rtk node --check static/js/clinic/columns-ui.js
+Exit 0
+rtk node --check static/js/clinic/compose-vocabulary.js
+Exit 0
+rtk node --check static/js/clinic/vocabulary-ui.js
+Exit 0
+rtk node --check static/js/clinic/vocabulary-review-ui.js
+Exit 0
+rtk node --check static/js/clinic/compose-commands-templates.js
+Exit 0
+rtk node --check static/js/clinic/templates-ui.js
+Exit 0
+rtk node --check tests/clinic/ui/columns-ui.test.js
+Exit 0
+rtk node --check tests/clinic/ui/compose-resources-presentation.test.js
+Exit 0
+rtk node --check tests/clinic/ui/compose-vocabulary.test.js
+Exit 0
+rtk node --check tests/clinic/ui/vocabulary-family-v8.test.js
+Exit 0
+rtk node --check tests/clinic/ui/vocabulary-ui.test.js
+Exit 0
+~~~
+
+Die folgenden Zeilen stammen wortgetreu aus den Läufen. Die verlinkten Protokolle enthalten sämtliche Ausgaben.
+
+### Erster Lauf
+
+`rtk npm test`, Exit 1. [ad-s2-npm-attempt-1.log](ad-s2-npm-attempt-1.log)
+
+~~~text
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s2
+ Test Files  13 failed | 200 passed (213)
+      Tests  15 failed | 3053 passed (3068)
+   Start at  10:11:03
+   Duration  31.81s (transform 109.77s, setup 0ms, collect 415.69s, tests 24.38s, environment 148ms, prepare 118.32s)
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/compose-commands-templates.test.js > commands and templates view > has german kind labels with tab semantics and an icon button with an accessible name
+ FAIL  tests/clinic/ui/compose-resources-presentation.test.js > Resources presentation > labels vocabulary filters and row status in German while keeping the API values
+ FAIL  tests/clinic/ui/compose-resources.test.js > resources view composition > mounts only the active child, built on first use
+ FAIL  tests/clinic/ui/compose-vocabulary.test.js > mounted view > mounts only the active existing child, built on first use
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+ FAIL  tests/clinic/ui/regex-ui.test.js > regex ui model > shows a combined message for a POLICY_DENIED authorization denial
+ FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > vocabulary renders the V8 page head under the v8-page root
+ FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > commands and templates renders the V8 page head under the v8-page root
+ FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > uses the prototype tab bar and panel card, keeping tab roles
+ FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > scrolls wide tab content inside its panel
+ FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > scrolls wide tab content inside its panel
+ FAIL  tests/clinic/ui/vocabulary-ui.test.js > vocabulary ui > submits read-only pool additions and suppressions for review without editing the list
+~~~
+
+### Wiederholung
+
+`rtk npm test`, Exit 1. [ad-s2-npm-attempt-2.log](ad-s2-npm-attempt-2.log)
+
+~~~text
+> vitest run
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s2
+ ✓ tests/clinic/ui/vocabulary-ui.test.js (30 tests) 44ms
+ ✓ tests/clinic/ui/columns-ui.test.js (17 tests) 32ms
+ ✓ tests/clinic/ui/vocabulary-review-ui.test.js (19 tests) 354ms
+ ✓ tests/clinic/ui/templates-ui.test.js (26 tests) 498ms
+ ✓ tests/clinic/ui/compose-vocabulary.test.js (18 tests) 89ms
+ ✓ tests/clinic/ui/regex-ui.test.js (14 tests) 252ms
+ ✓ tests/clinic/ui/categories-ui.test.js (12 tests) 98ms
+ ✓ tests/clinic/ui/compose-commands-templates.test.js (12 tests) 121ms
+ ✓ tests/clinic/ui/compose-resources-presentation.test.js (6 tests) 29ms
+ ✓ tests/clinic/ui/v8-verwaltung-content.test.js (11 tests) 84ms
+ ✓ tests/clinic/ui/vocabulary-family-v8.test.js (4 tests) 98ms
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:13:33
+   Duration  35.02s (transform 151.23s, setup 0ms, collect 627.57s, tests 29.96s, environment 216ms, prepare 111.70s)
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+~~~
+
+Die vier fehlgeschlagenen Einzeltests erscheinen bereits im Baseline-Protokoll des früheren Listenpakets. Die zwei verbleibenden Suites laden dieselbe fehlende lokale Vue-Datei. Die Wiederholung zeigt grüne Ergebnisse für alle im Bericht aufgeführten AD-S2-Suites.
+
+Das Briefing beschränkt das Paket auf Syntax und npm. CSS-Build, Python-Abhängigkeitsinstallation, pytest, Paketvalidator, Browser-Vorführung einschliesslich Dark Mode, OCR, Lint und Typprüfung sind nicht Teil dieser Abnahme.
+
+WP-REPORT: BLOCKED — npm test endet mit vier Fehlern ausserhalb von AD-S2 und zwei Suites ohne lokale Vue-Datei.

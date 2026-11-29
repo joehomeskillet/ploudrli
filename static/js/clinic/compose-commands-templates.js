@@ -35,19 +35,18 @@ export const KINDS = Object.freeze([
 
 export const TEXT = Object.freeze({
     title: 'Befehle und Vorlagen',
-    subline: 'Erlaubte Webbefehle und editierbare Textbausteine. Schutzbedürftige Aktionen erfordern eine bewusste Bestätigung.',
-    kinds: 'Ressourcenwahl',
+    kinds: 'Befehle und Vorlagen',
     reload: 'Neu laden',
     retry: 'Erneut versuchen',
     loading: 'Wird geladen.',
     denied: 'Kein Zugriff. Bitte anmelden.',
-    forbidden: 'Keine Berechtigung für diese Ressourcen.',
-    failed: 'Die Ressourcen konnten nicht geladen werden.',
+    forbidden: 'Sie haben keinen Zugriff auf diesen Bereich.',
+    failed: 'Dieser Bereich konnte nicht geladen werden.',
     empty: Object.freeze({
         commands: 'Noch keine Sprachbefehle vorhanden.',
         templates: 'Keine Vorlagen vorhanden.',
     }),
-    blocksOpen: 'Bausteine sind noch nicht verfügbar: Die Serverressource fehlt. Diese Teilanforderung bleibt offen.',
+    blocksOpen: 'Textbausteine sind noch nicht verfügbar.',
 });
 
 /** Documented hook for the shared correction-editor toolbar (UI-ED-18). */
@@ -160,17 +159,17 @@ export function createCommandsTemplatesController(deps) {
 
 export const COMMANDS_TEMPLATES_TEMPLATE = `
 <section class="v8-page clinic-commands-templates-view" data-testid="clinic-commands-templates-view" aria-labelledby="cct-title">
-  <div class="pagehead">
+  <header class="pagehead">
     <div>
       <h1 id="cct-title">${TEXT.title}</h1>
-      <p class="subline">${TEXT.subline}</p>
+      <p v-if="state.status === 'loading'" class="subline" role="status" data-testid="state-message">{{ state.message }}</p>
     </div>
     <div class="head-actions">
       <button type="button" v-if="!state.denied" class="icon-button" data-testid="reload" aria-label="${TEXT.reload}" title="${TEXT.reload}" @click="reload">
         <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
     </div>
-  </div>
+  </header>
   <p v-if="state.denied" role="alert" class="note burgundy">${TEXT.denied}</p>
   <template v-else>
     <div class="tabs" role="tablist" aria-label="${TEXT.kinds}" @keydown="onKey">
@@ -180,14 +179,14 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
     </div>
     <div role="tabpanel" :id="'cct-panel-' + state.kind" :aria-labelledby="'cct-tab-' + state.kind">
       <slot name="${EDITOR_HOOK.slot}"></slot>
-      <p v-if="state.message && state.status !== 'empty'" role="status" aria-live="polite" data-testid="state-message" class="note" :class="noteClass" :style="messageStyle">{{ state.message }}</p>
+      <p v-if="state.message && state.status !== 'empty' && state.status !== 'loading'" role="status" aria-live="polite" data-testid="state-message" class="note" :class="noteClass" :style="messageStyle">{{ state.message }}</p>
       <button type="button" class="small" v-if="state.status === 'error'" data-testid="retry" @click="reload">${TEXT.retry}</button>
-      <section v-if="showChild && state.kind === 'commands'" class="panel command-catalog" aria-labelledby="cct-overview">
-        <h2 id="cct-overview">Befehlsübersicht</h2>
+      <section v-if="showChild && state.kind === 'commands'" class="command-catalog" aria-labelledby="cct-overview">
+        <h2 id="cct-overview">Gespeicherte Befehle</h2>
         <p v-if="!state.commands.length" class="hint" role="status">{{ state.message }}</p>
         <div v-else class="table-wrap">
           <table aria-labelledby="cct-overview">
-            <thead><tr><th scope="col">Gesprochener Befehl</th><th scope="col">Aktion im Webclient</th></tr></thead>
+            <thead><tr><th scope="col">Gesprochener Befehl</th><th scope="col">Aktion</th></tr></thead>
             <tbody>
               <template v-for="item in state.commands" :key="item.id">
                 <tr>
@@ -203,7 +202,7 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
       </section>
       <component v-if="showChild" :is="state.kind === 'commands' ? 'details' : 'div'" :key="state.kind"
         :class="{ 'command-editor': state.kind === 'commands' }">
-        <summary v-if="state.kind === 'commands'">Befehl anlegen</summary>
+        <summary v-if="state.kind === 'commands'" class="cursor-pointer font-semibold">Befehl anlegen</summary>
         <div class="panel" style="overflow-x:auto">
           <component :is="childComponent" v-bind="childProps" :key="state.epoch + ':' + state.kind" @saved="reload"></component>
         </div>
@@ -248,7 +247,7 @@ export const CommandsTemplatesView = {
             return components[id];
         });
         const childProps = Vue.computed(() => (ctrl.state.kind === 'commands' ? { client: props.client, scope: ctrl.scope() } : {}));
-        const actionLabels = { app_command: 'Webclient-Aktion', insert_text: 'Text einfügen', macro: 'Aktionsfolge' };
+        const actionLabels = { app_command: 'Programm bedienen', insert_text: 'Text einfügen', macro: 'Aktionsfolge' };
         const actionLabel = (type) => actionLabels[type] || 'Weitere Aktion';
         const reload = () => ctrl.load();
         const choose = (id) => { if (ctrl.select(id)) ctrl.load(); };
