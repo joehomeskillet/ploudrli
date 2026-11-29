@@ -868,6 +868,8 @@ export function createRecordingViewController(options) {
 
     const canUseRecorder = () => !state.disposed && state.mode === 'record' && !reportBlocked() && allowed()
         && !(opts.draftMetadata && created());
+    // The mounted compose view requires an explicit template; direct controllers can start a report.
+    const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
     const enabled = (id) => machine.controls().some((control) => control.id === id && !control.disabled);
     const { pause, resume, play, skip, stopPlayback } = machine;
 
@@ -876,7 +878,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
-        if (enabled('start')) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
+        if (canStartReportFromHandmic()) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
         if (p === 'review' || p === 'failed') return { message: 'Aufnahme beendet.', led: 'off' };
         return { message: 'Handmikrofon inaktiv.', led: 'off' };
     }
@@ -886,7 +888,7 @@ export function createRecordingViewController(options) {
         const p = phase();
         switch (command) {
             case 'record':
-                if ((!opts.oneButton || !opts.preflightOnMount) && !routing && enabled('start')) return start(REPORT);
+                if (canStartReportFromHandmic()) return start(REPORT);
                 if (!fromSlide && enabled('stop')) return stop();
                 return fromSlide && p === 'paused' ? resume() : undefined;
             case 'play':
@@ -1069,7 +1071,7 @@ export function createRecordingViewController(options) {
             canStart: canStart(),
             privateSaved: isPrivate() && Boolean(created()),
             canSubmit: canSubmit(),
-            retryingTake: retryingTake(),
+            retryingTake: retry,
             directSend: Boolean(saved && !draft && !separateSubmit()),
             canOpenLocal: canOpenLocal(),
             canSaveLocal: canSaveLocal(),
@@ -1083,7 +1085,7 @@ export function createRecordingViewController(options) {
             authorId: String(user.id),
             title: s.title,
             plannedDestination: oneButtonRecording && !routing && destination
-                && (directReview || retry || (saved && !submission && !submitError))
+                && (directReview && !savingTakeAsDraft || retry || (saved && !submission && !submitError))
                 ? (retry || saved || plannedDirectDestination ? 'Vorgesehen: ' : 'Wird gesendet an: ') + destination : '',
             localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
@@ -1467,13 +1469,13 @@ export const RECORDING_TEMPLATE = `
         <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
-        <p v-if="m.draft && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
+        <p v-if="!m.directSend && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
            style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
         <draft-send-fields v-if="m.draft && !m.retryingTake && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
         <required-categories v-if="!m.retryingTake && !['retryPending', 'submitting'].includes(m.phase) && m.categories.length && m.canSubmit"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
-        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: var(--ui-space-3) 0">{{ m.message }}</p>
+        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ m.message }}</p>
         <div v-if="!m.routing && m.canSubmit && (m.retryingTake || m.directSend) && m.phase !== 'retryPending'"
              style="display: grid; justify-items: center; gap: var(--ui-space-3)">
           <p v-if="m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
@@ -1537,6 +1539,7 @@ export const RecordingView = {
         const emit = (name, payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit(name, payload); };
         const history = globalThis.window?.history;
         const accountId = props.currentUser.id;
+        const authorized = () => props.currentUser?.id === accountId && props.authorized?.() !== false;
         const c = createRecordingViewController({
             client: props.client,
             currentUser: props.currentUser,
@@ -1545,7 +1548,7 @@ export const RecordingView = {
             player: props.player,
             hid: globalThis.navigator?.hid,
             microphone: props.microphone,
-            authorized: () => props.currentUser?.id === accountId && props.authorized?.() !== false,
+            authorized,
             oneButton: true,
             draftMetadata: true,
             draftId: history?.state?.recordingDraftId,
@@ -1566,7 +1569,7 @@ export const RecordingView = {
             recordLevel.sync(c.machine.getState().phase);
         });
         const m = V.computed(() => (tick.value, c.model()));
-        V.watch?.(() => props.authorized?.() !== false, () => c.handmic.sync());
+        V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
         const localPicker = V.ref(null);
         const microphonePicker = V.ref(null);

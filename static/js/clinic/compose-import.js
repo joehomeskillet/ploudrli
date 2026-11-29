@@ -115,12 +115,6 @@ export const TEXT = Object.freeze({
     assignmentTarget: 'Person und Team',
     chooseTarget: 'Bitte auswählen',
     noTargets: 'Keine verfügbaren Zuordnungen',
-    candidatesFailed: 'Die verfügbaren Personen konnten nicht geladen werden. Schliessen Sie die Auswahl und versuchen Sie es erneut.',
-    requestHint: 'Stimmhinweis anzeigen',
-    hintLoading: 'Stimmhinweis wird gesucht …',
-    hintNone: 'Kein Stimmhinweis verfügbar. Sie können die Person selbst auswählen.',
-    hintFound: 'Mögliche Person laut Stimme (bitte prüfen):',
-    hintAmbiguous: 'Stimme nicht eindeutig. Mögliche Personen:',
     cleanup: 'Von Quelle löschen',
     cleanupTitle: 'Löschen von der Quelle bestätigen?',
     cleanupHint: 'Die Kopie in Speakr bleibt erhalten. Die Bestätigung wird vermerkt, löst aber hier keine Löschung aus.',
@@ -128,6 +122,12 @@ export const TEXT = Object.freeze({
     cleanupAccepted: 'Bestätigung gespeichert. Die Datei wurde hier nicht gelöscht.',
     cleanupFailed: 'Die Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     cleanupChanged: 'Die Datei oder die Freigabe hat sich geändert. Bitte aktualisieren Sie die Liste.',
+    candidatesFailed: 'Die verfügbaren Personen konnten nicht geladen werden. Schliessen Sie die Auswahl und versuchen Sie es erneut.',
+    requestHint: 'Stimmhinweis anzeigen',
+    hintLoading: 'Stimmhinweis wird gesucht …',
+    hintNone: 'Kein Stimmhinweis verfügbar. Sie können die Person selbst auswählen.',
+    hintFound: 'Mögliche Person laut Stimme (bitte prüfen):',
+    hintAmbiguous: 'Stimme nicht eindeutig. Mögliche Personen:',
 });
 
 // Intent states of import_centre.py plus FAILED for a delivery that did not complete.
@@ -226,6 +226,7 @@ export function createImportController(deps) {
         busy: {}, // item id -> true while a write is in flight
         notice: null,
         cleanupTarget: null,
+        cleanupNotice: null,
     });
     const keys = new Map(); // item id -> Idempotency-Key reused until the write succeeds
     let disposed = false;
@@ -477,7 +478,7 @@ export function createImportController(deps) {
     function askCleanup(row) {
         if (disposed || state.cleanupTarget || !canClean(row) || !state.inventory.includes(row)) return false;
         state.cleanupTarget = row;
-        state.notice = null;
+        state.cleanupNotice = null;
         return true;
     }
 
@@ -492,7 +493,7 @@ export function createImportController(deps) {
         if (disposed || !row || state.busy.cleanup) return false;
         if (!state.inventory.includes(row) || !canClean(row)) {
             cancelCleanup();
-            state.notice = TEXT.cleanupChanged;
+            state.cleanupNotice = TEXT.cleanupChanged;
             return true;
         }
         const body = { agent_id: row.agent_id, source_snapshot_id: row.snapshot_id,
@@ -507,7 +508,7 @@ export function createImportController(deps) {
                 state.inventory = state.inventory.map((item) => item === row ? { ...item, cleanup: null } : item);
             }
             state.cleanupTarget = null;
-            state.notice = accepted ? TEXT.cleanupAccepted : res.outcome === 'conflict' ? TEXT.cleanupChanged
+            state.cleanupNotice = accepted ? TEXT.cleanupAccepted : res.outcome === 'conflict' ? TEXT.cleanupChanged
                 : res.outcome === 'permission' ? TEXT.denied : TEXT.cleanupFailed;
             return true;
         } finally {
@@ -521,10 +522,11 @@ export function createImportController(deps) {
         keys.clear();
         state.intents = []; state.inventory = []; state.unassigned = [];
         resetPicker();
+        state.cleanupTarget = null;
+        state.cleanupNotice = null;
         state.recipients = []; state.selectedSnapshots = []; state.deviceForm = deviceForm();
         state.deviceResults = {}; state.deviceNotice = '';
         state.firmware = null;
-        state.cleanupTarget = null;
         client.switchContext({ accountId: null, dictationId: null });
     }
 
@@ -532,8 +534,8 @@ export function createImportController(deps) {
         state, get canClarify() { return state.canClarify; }, load, loadIntents, loadInventory, loadUnassigned,
         askAssign, loadCandidates, loadSuggestion, cancelAssign, confirmAssign, isAssigning, retry, dispose,
         canSendDevice, selectDevice, sendSelected,
-        get sharedRecipients() { return sharedRecipients(); },
         canClean, askCleanup, cancelCleanup, confirmCleanup,
+        get sharedRecipients() { return sharedRecipients(); },
         isBusy: (action, id) => Boolean(state.busy[action + ':' + id]),
         retryable: (row) => RETRYABLE.has(String(row && row.status).toUpperCase()),
         statusView, completionView, firmwareStatusView, text: TEXT, size: formatSize, when: formatWhen,
@@ -582,8 +584,8 @@ export const IMPORT_TEMPLATE = `
 
     <section class="panel" aria-labelledby="civ-inv">
       <h2 id="civ-inv">{{ c.text.inventory }}</h2>
-      <p v-if="[c.text.cleanupAccepted, c.text.cleanupChanged, c.text.cleanupFailed, c.text.denied].includes(c.state.notice)"
-         class="note" role="status" aria-live="polite" data-testid="cleanup-notice">{{ c.state.notice }}</p>
+      <p v-if="c.state.cleanupNotice" class="note" role="status" aria-live="polite"
+         data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
@@ -606,8 +608,8 @@ export const IMPORT_TEMPLATE = `
                   <small>{{ c.size(item.size) }}, {{ c.when(item.mtime_utc) }}, Stand {{ item.snapshot_version }}</small>
                 </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
-                <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-brand-accent" aria-haspopup="dialog" aria-controls="civ-cleanup"
-                        @click="openCleanup(item)">{{ c.text.cleanup }}</button>
+                <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-ui-text"
+                        aria-haspopup="dialog" aria-controls="civ-cleanup" @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
               <td><span class="tag max-md:!whitespace-normal" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
               <td class="max-md:hidden">{{ item.source_id }}</td><td class="max-md:hidden" :title="item.size">{{ c.size(item.size) }}</td>
@@ -652,6 +654,17 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
+    <dialog id="civ-cleanup" ref="cleanupDialog" class="panel pool-dialog m-auto" aria-labelledby="civ-cleanup-title"
+            aria-describedby="civ-cleanup-hint" @cancel.prevent="closeCleanup">
+      <h2 id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2>
+      <p v-if="c.state.cleanupTarget" class="my-3 break-words"><strong>{{ c.state.cleanupTarget.relative_path }}</strong><br>{{ c.state.cleanupTarget.source_id }}</p>
+      <p id="civ-cleanup-hint" class="my-3">{{ c.text.cleanupHint }}</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="min-h-12 focus-visible:outline-brand-accent" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
+        <button type="button" class="primary min-h-12 !text-ui-surface focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
+      </div>
+    </dialog>
+
     <section class="panel" aria-labelledby="civ-firmware" data-testid="firmware-panel">
       <h2 id="civ-firmware">{{ c.text.firmware }}</h2>
       <p class="note warning" data-testid="firmware-blocked">{{ c.text.firmwareBlocked }}</p>
@@ -691,16 +704,6 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <dialog id="civ-cleanup" ref="cleanupDialog" class="panel pool-dialog m-auto" aria-labelledby="civ-cleanup-title"
-            aria-describedby="civ-cleanup-hint" @cancel.prevent="closeCleanup">
-      <h2 id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2>
-      <p v-if="c.state.cleanupTarget" class="my-3 break-words"><strong>{{ c.state.cleanupTarget.relative_path }}</strong><br>{{ c.state.cleanupTarget.source_id }}</p>
-      <p id="civ-cleanup-hint" class="my-3">{{ c.text.cleanupHint }}</p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="min-h-12 focus-visible:outline-brand-accent" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
-        <button type="button" class="primary min-h-12 !text-ui-surface focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
-      </div>
-    </dialog>
     <import-source-routing :client="client"></import-source-routing>
     <details class="panel">
       <summary>Geräteautor am Philips LFH9600 oder LFH9620</summary>
