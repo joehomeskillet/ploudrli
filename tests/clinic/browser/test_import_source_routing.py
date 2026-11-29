@@ -439,7 +439,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
     rows[0].update(agent_id="test-agent", snapshot_id="test-snapshot", device_recipient_ids=[])
 
     output = os.environ.get("P217_ARTIFACTS")
-    sizes = support.VIEWPORTS if output else {"390x844": support.VIEWPORTS["390x844"]}
+    sizes = support.VIEWPORTS if output else {"1440x900": support.VIEWPORTS["1440x900"]}
     with support.serve_app(tmp_path, source) as base:
         state = support.login(browser, base, support.ROLES["admin"])
         for size, (width, height) in sizes.items():
