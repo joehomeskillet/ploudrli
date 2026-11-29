@@ -25,8 +25,8 @@ const TARGET_LABELS = Object.freeze({
 const EDIT_TARGETS = ['title', 'notes', 'priority', 'deadline'];
 
 export const LABELS = Object.freeze({
-    title: 'Regeln für Metadaten',
-    rulesLegend: 'Zuweisungsregeln',
+    title: 'Regeln für Diktatangaben',
+    rulesLegend: 'Regeln',
     rule: 'Regel',
     name: 'Name',
     pattern: 'Muster',
@@ -42,7 +42,7 @@ export const LABELS = Object.freeze({
     field: 'Feld',
     oldValue: 'Bisheriger Wert',
     newValue: 'Neuer Wert',
-    noMatch: 'Keine Regel hat getroffen.',
+    noMatch: 'Keine passende Regel gefunden.',
     truncated: 'Der Text wurde für die Vorschau gekürzt.',
     ruleVersion: 'Regelversion',
     inputDigest: 'Eingabe-Prüfsumme',
@@ -52,8 +52,8 @@ export const LABELS = Object.freeze({
     applied: 'Die Werte wurden übernommen.',
     invalidPattern: 'Ungültiges oder zu aufwendiges Muster.',
     // POLICY_DENIED covers both an actor denial and a forbidden target; the server does not separate them.
-    forbiddenTarget: 'Keine Berechtigung oder Zielfeld nicht erlaubt (Kontext- und Identitätsfelder können nicht gesetzt werden).',
-    stale: 'Regeln oder Eingabe haben sich geändert. Bitte die Vorschau neu berechnen.',
+    forbiddenTarget: 'Keine Berechtigung oder Zielfeld nicht erlaubt.',
+    stale: 'Regeln oder Text haben sich geändert. Erstellen Sie die Vorschau erneut.',
     denied: 'Keine Berechtigung für diese Aktion.',
     failed: 'Die Aktion ist fehlgeschlagen.',
     invalidRule: 'Die Regel wurde nicht gespeichert. Prüfen Sie das Suchmuster und den eingesetzten Text.',
@@ -387,22 +387,22 @@ export function createRegexRulesComponent(Vue) {
         },
         template: `
 <section class="clinic-regex space-y-4" :aria-label="model.label('title')" @keydown="onKeydown">
-  <h2 class="text-lg font-semibold text-[var(--text-primary)]">{{ manageRules ? 'Zentrale Regeln' : model.label('title') }}</h2>
-  <p class="text-sm text-[var(--text-secondary)]">Mit Regeln lassen sich Titel, Anmerkungen, Dringlichkeit und Frist aus Text ermitteln.</p>
-  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-[var(--text-secondary)]">Noch keine Regeln gespeichert. Fügen Sie eine Regel hinzu, um zu beginnen.</p>
-     <fieldset v-for="(rule, i) in model.state.rules" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="panel rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4">
-    <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ model.label('rule') }} {{ i + 1 }}</legend>
+  <h2 v-if="!manageRules" class="text-lg font-semibold text-ui-text">{{ model.label('title') }}</h2>
+  <button v-if="model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn" :class="manageRules && !model.state.preview ? 'btn--primary' : 'btn--ghost'" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
+  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted">Keine Regeln vorhanden.</p>
+  <fieldset v-for="(rule, i) in model.state.rules" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-b border-ui-border pb-4">
+    <legend class="text-sm font-semibold text-ui-text">{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</legend>
     <div class="regex-rule-fields grid gap-3 sm:grid-cols-2">
       <label>
-        <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ model.label('name') }}</span>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('name') }}</span>
         <input type="text" class="field" maxlength="128" :value="rule.name" @input="model.setRule(i, 'name', $event.target.value)">
       </label>
       <label>
-        <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ manageRules ? 'Suchmuster (RegEx)' : model.label('pattern') }}</span>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Suchmuster' : model.label('pattern') }}</span>
         <input type="text" class="field font-mono" required maxlength="256" spellcheck="false" :aria-invalid="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'true' : null" :aria-describedby="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'clinic-regex-failure' : null" :value="rule.pattern" @input="model.setRule(i, 'pattern', $event.target.value)">
       </label>
       <label>
-        <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ model.label('target') }}</span>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('target') }}</span>
         <select class="field" required :value="rule.target_field" @change="model.setRule(i, 'target_field', $event.target.value)">
           <option value="" disabled>Feld auswählen</option>
           <option v-if="rule.target_field && !EDIT_TARGETS.includes(rule.target_field)" :value="rule.target_field">{{ TARGET_LABELS[rule.target_field] }}</option>
@@ -410,17 +410,19 @@ export function createRegexRulesComponent(Vue) {
         </select>
       </label>
       <label>
-        <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ manageRules ? 'Text einsetzen (optional)' : model.label('replacement') }}</span>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Text einsetzen (optional)' : model.label('replacement') }}</span>
         <input type="text" class="field font-mono" maxlength="256" :value="rule.replacement" @input="model.setRule(i, 'replacement', $event.target.value)">
       </label>
-      <label v-if="manageRules">
-        <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Maximale Textmenge (Zeichen)</span>
-        <input type="number" class="field" min="1" max="10000" step="1" required :value="rule.max_input_length || ''" @input="model.setRule(i, 'max_input_length', $event.target.value)">
-        <span class="mt-1 block text-sm text-[var(--text-secondary)]">Die Regel sucht nur am Textanfang. Geben Sie eine Zahl von 1 bis 10’000 ein.</span>
-      </label>
     </div>
+    <details v-if="manageRules" class="mt-3">
+      <summary class="cursor-pointer">Weitere Einstellungen</summary>
+      <label class="mt-2">
+        <span class="mb-1 block text-sm font-medium text-ui-text">Zeichen ab Textanfang (1 bis 10’000)</span>
+        <input type="number" class="field" min="1" max="10000" step="1" required :value="rule.max_input_length || ''" @input="model.setRule(i, 'max_input_length', $event.target.value)">
+      </label>
+    </details>
     <div v-if="manageRules" class="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" class="btn btn--primary" :disabled="!model.canSave(i)" @click="model.saveRule(i)">Regel speichern</button>
+      <button type="button" class="btn btn--ghost" :disabled="!model.canSave(i)" @click="model.saveRule(i)">Regel speichern</button>
       <button v-if="!rule.id" type="button" class="btn btn--ghost" @click="discardDraft(i)">Entwurf verwerfen</button>
       <span v-else-if="model.isSaved(rule)" class="text-sm text-[var(--text-secondary)]">Gespeichert</span>
     </div>
@@ -429,13 +431,12 @@ export function createRegexRulesComponent(Vue) {
       {{ model.label('removeRule') }}
     </button>
   </fieldset>
-        <button v-if="model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn" :class="manageRules && !model.state.rules.length ? 'btn--primary' : 'btn--ghost'" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
-  <p v-if="manageRules && model.state.rules.length >= 20" class="text-sm text-[var(--text-secondary)]">In einer Vorschau können höchstens 20 Regeln geprüft werden.</p>
-        <fieldset class="regex-test panel rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
-    <legend v-if="manageRules" class="px-1 text-sm font-semibold text-[var(--text-primary)]">Regeln an einem Diktat prüfen</legend>
+  <p v-if="manageRules && model.state.rules.length >= 20" class="text-sm text-ui-text-muted">Die Vorschau prüft höchstens 20 Regeln.</p>
+  <fieldset class="regex-test min-w-0 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
+    <legend v-if="manageRules" class="text-sm font-semibold text-ui-text">Regeln prüfen</legend>
     <slot name="dictation"></slot>
     <label class="block">
-      <span class="mb-1 block text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ manageRules ? 'Beispieltext' : model.label('text') }}</span>
+      <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Beispieltext' : model.label('text') }}</span>
       <textarea rows="4" class="field" maxlength="10000" :value="model.state.text" @input="model.setText($event.target.value)"></textarea>
     </label>
     <button type="button" class="btn" :class="manageRules ? 'btn--ghost' : 'btn--primary'" :disabled="!model.canPreview()" @click="model.preview()">{{ model.label('preview') }}</button>
@@ -452,7 +453,7 @@ export function createRegexRulesComponent(Vue) {
     <p>{{ model.state.failure.message }}</p>
     <button v-if="model.state.failure.retryable" type="button" class="btn btn--sm btn--ghost mt-2" @click="model.retry()">{{ model.label('retry') }}</button>
   </div>
-  <div v-if="model.state.preview" role="region" :aria-label="model.label('preview')" class="panel rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-3">
+  <div v-if="model.state.preview" role="region" :aria-label="model.label('preview')" class="space-y-3">
     <div class="overflow-x-auto rounded-lg border border-[var(--border-primary)]">
       <table class="min-w-full divide-y divide-[var(--border-primary)] text-sm">
         <caption class="bg-[var(--bg-tertiary)] px-4 py-2 text-left text-sm font-semibold text-[var(--text-primary)]">{{ model.label('preview') }}</caption>
@@ -470,11 +471,14 @@ export function createRegexRulesComponent(Vue) {
     </div>
     <p v-if="!model.state.preview.rows.length" class="rounded-lg border border-dashed border-[var(--border-primary)] p-4 text-sm text-[var(--text-muted)]">{{ model.label('noMatch') }}</p>
     <p v-if="model.state.preview.truncated" class="text-sm text-[var(--text-muted)]">{{ model.label('truncated') }}</p>
-    <p v-if="!manageRules" class="text-sm text-[var(--text-secondary)]">{{ model.label('ruleVersion') }}: <code class="rounded bg-[var(--bg-tertiary)] px-1.5">{{ model.state.preview.ruleVersion }}</code></p>
-    <p v-if="!manageRules" class="break-all text-sm text-[var(--text-secondary)]">{{ model.label('inputDigest') }}: <code class="rounded bg-[var(--bg-tertiary)] px-1.5">{{ model.state.preview.inputDigest }}</code></p>
-    <p v-if="manageRules && !model.state.preview.snapshot.rule_ids" class="text-sm text-[var(--text-secondary)]">Speichern Sie die bearbeiteten Regeln und prüfen Sie die Vorschau erneut, bevor Sie Werte übernehmen.</p>
-    <p v-else-if="manageRules" class="text-sm text-[var(--text-secondary)]">Beim Übernehmen werden die angezeigten Werte im ausgewählten Diktat ersetzt. Das Diktat muss zur Bearbeitung geöffnet sein.</p>
-    <p v-else class="text-sm text-[var(--text-muted)]">{{ model.label('applyHint') }}</p>
+    <details v-if="!manageRules" class="text-sm text-ui-text-muted">
+      <summary class="cursor-pointer">Weitere Angaben</summary>
+      <p>{{ model.label('ruleVersion') }}: <code>{{ model.state.preview.ruleVersion }}</code></p>
+      <p class="break-all">{{ model.label('inputDigest') }}: <code>{{ model.state.preview.inputDigest }}</code></p>
+    </details>
+    <p v-if="manageRules && !model.state.preview.snapshot.rule_ids" class="text-sm text-ui-text-muted">Speichern Sie die Regeln und erstellen Sie die Vorschau erneut, bevor Sie Werte übernehmen.</p>
+    <p v-else-if="manageRules" class="text-sm text-ui-text-muted">Öffnen Sie das Diktat zur Bearbeitung, bevor Sie die angezeigten Werte übernehmen.</p>
+    <p v-else class="text-sm text-ui-text-muted">{{ model.label('applyHint') }}</p>
     <div class="flex flex-wrap gap-2">
       <button type="button" class="btn btn--primary" :disabled="!model.canApply()" @click="onApply">{{ manageRules ? 'Werte im Diktat übernehmen' : model.label('apply') }}</button>
       <button type="button" class="btn btn--ghost" @click="model.discard()">{{ model.label('discard') }}</button>

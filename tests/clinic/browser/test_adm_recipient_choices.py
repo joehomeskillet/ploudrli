@@ -49,7 +49,7 @@ def visual_app(tmp_path_factory, browser):
 def open_grants(page, base, user="Alpha"):
     page.goto(base + "/admin")
     _expand_admin_nav(page)
-    page.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    page.get_by_role("button", name="Benutzer", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     view = users.get_by_role("region", name="Fachrechte", exact=True)

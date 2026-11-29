@@ -20,15 +20,13 @@ export const POOL_TYPES = Object.freeze({
 
 const LABELS = {
     'clinic.pools.title': 'Pools verwalten',
-    'clinic.pools.description': 'Autoren- und Schreibpools mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
     'clinic.pools.noPools': 'Keine Pools vorhanden.',
-    'clinic.pools.userId': 'ID',
+    'clinic.pools.userId': 'Kontonummer',
     'clinic.pools.author': 'Autorenpools',
-    'clinic.pools.staff': 'Schreibpools',
-    'clinic.pools.revision': 'Stand',
+    'clinic.pools.staff': 'Schreibkräfte-Pools',
     'clinic.pools.members': 'Mitglieder',
     'clinic.pools.add': 'Mitglied hinzufügen',
-    'clinic.pools.addLabel': 'Benutzer-ID des neuen Mitglieds',
+    'clinic.pools.addLabel': 'Kontonummer des neuen Mitglieds',
     'clinic.pools.remove': 'Entfernen',
     'clinic.pools.confirmRemove': 'Mitgliedschaft wirklich entfernen?',
     'clinic.pools.confirm': 'Ja, entfernen',
@@ -36,7 +34,7 @@ const LABELS = {
     'clinic.pools.reload': 'Aktuellen Stand laden',
     'clinic.pools.retry': 'Erneut versuchen',
     'clinic.pools.empty': 'Keine Mitglieder',
-    'clinic.pools.stale': 'Der Stand ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.',
+    'clinic.pools.stale': 'Laden Sie die Pools neu und wiederholen Sie die Änderung.',
 };
 
 export function label(key) {
@@ -180,34 +178,32 @@ export function statusSurface(state) {
 }
 
 export const POOLS_TEMPLATE = `
-<section class="pools-ui cadm-panel" aria-labelledby="pools-title" @keydown="onKey">
+<section class="pools-ui cadm-section" aria-labelledby="pools-title" @keydown="onKey">
   <header class="cadm-panel__head">
     <div>
       <h2 id="pools-title" class="cadm-title">{{ label('clinic.pools.title') }}</h2>
-      <p class="cadm-desc">{{ label('clinic.pools.description') }}</p>
     </div>
     <div class="cadm-panel__tools">
-      <button type="button" class="btn btn--ghost" @click="store.reload()"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>{{ label('clinic.pools.reload') }}</span></button>
+      <button type="button" class="btn btn--ghost" @click="store.reload()">{{ label('clinic.pools.reload') }}</button>
       <button type="button" class="btn btn--primary" v-if="state.failedWrite" @click="store.retry()">{{ label('clinic.pools.retry') }}</button>
     </div>
   </header>
-  <p role="status" aria-live="polite" class="cadm-status" :style="surfaceStyle">
-    <span>{{ label('clinic.pools.revision') }}: {{ state.revision === null ? '–' : state.revision }}</span>
-    <span v-if="state.status === 'stale'">{{ label('clinic.pools.stale') }}</span>
-    <span v-else>{{ state.message }}</span>
-  </p>
+  <div role="status" aria-live="polite">
+    <p v-if="state.status === 'stale' || state.message" class="cadm-status" :style="surfaceStyle">
+      {{ state.status === 'stale' ? label('clinic.pools.stale') : state.message }}
+    </p>
+  </div>
   <section v-for="type in ['author', 'staff']" :key="type" class="cadm-section" :aria-labelledby="'pools-' + type">
-    <h3 :id="'pools-' + type" class="cadm-subtitle">{{ label(type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff') }}
-      <span class="pill-status pill-status--pending">{{ state.pools[type].length }}</span></h3>
+    <h3 :id="'pools-' + type" class="cadm-subtitle">{{ label(type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff') }}</h3>
     <p v-if="state.status === 'ready' && !state.pools[type].length" class="cadm-empty">{{ label('clinic.pools.noPools') }}</p>
     <div class="cadm-cards">
-      <article v-for="pool in state.pools[type]" :key="pool.id" class="cadm-card">
+      <article v-for="pool in state.pools[type]" :key="pool.id" class="cadm-section">
         <h4 class="cadm-card__title">{{ pool.name }}</h4>
         <ul class="cadm-chips" :aria-label="label('clinic.pools.members')">
-          <li v-if="!pool.memberUserIds.length" class="cadm-chip cadm-chip--empty">{{ label('clinic.pools.empty') }}</li>
+          <li v-if="!pool.memberUserIds.length" class="cadm-muted">{{ label('clinic.pools.empty') }}</li>
           <li v-for="uid in pool.memberUserIds" :key="uid" class="cadm-chip">
-            <span>{{ label('clinic.pools.userId') }} {{ uid }}</span>
-            <button type="button" class="btn btn--quiet btn--sm" :title="label('clinic.pools.remove')" :aria-label="label('clinic.pools.remove') + ': ' + uid" @click="store.requestRemoval(type, pool.id, uid)"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <span>{{ memberLabel(uid) }}</span>
+            <button type="button" class="btn btn--quiet btn--sm" :title="label('clinic.pools.remove')" :aria-label="label('clinic.pools.remove') + ': ' + memberLabel(uid)" @click="store.requestRemoval(type, pool.id, uid)"><i class="fas fa-times" aria-hidden="true"></i></button>
           </li>
         </ul>
         <form class="cadm-inline" @submit.prevent="addFromDraft(type, pool.id)">
@@ -228,7 +224,7 @@ export const POOLS_TEMPLATE = `
 </section>`;
 
 /** Vue component definition; pass the Vue global (window.Vue) and an api client. */
-export function createPoolsComponent(Vue, client) {
+export function createPoolsComponent(Vue, client, accountName = () => null) {
     return {
         template: POOLS_TEMPLATE,
         setup() {
@@ -246,7 +242,8 @@ export function createPoolsComponent(Vue, client) {
                 return store.addMember(type, poolId, userId);
             }
             Vue.onMounted(() => store.load());
-            return { state, store, label, surfaceStyle, drafts, addFromDraft, onKey: (e) => handleKey(store, e) };
+            const memberLabel = (id) => accountName(id) || label('clinic.pools.userId') + ' ' + id;
+            return { state, store, label, surfaceStyle, drafts, addFromDraft, memberLabel, onKey: (e) => handleKey(store, e) };
         },
     };
 }

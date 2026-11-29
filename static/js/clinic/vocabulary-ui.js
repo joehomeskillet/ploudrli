@@ -23,7 +23,7 @@ const ENCODINGS = { 'utf-8': 'UTF-8', cp1252: 'Windows-1252', 'latin-1': 'ISO-88
 const DUPLICATE_RULES = { replace: 'Aktualisieren', skip: 'Überspringen', error: 'Import abbrechen' };
 
 const LABELS = {
-    'clinic.vocabulary.title': 'Wörter und Vorschläge',
+    'clinic.vocabulary.title': 'Wortliste',
     'clinic.vocabulary.scope': 'Aktueller Bereich',
     'clinic.vocabulary.scopeUser': 'Persönlich',
     'clinic.vocabulary.ownList': 'Eigene Liste',
@@ -37,32 +37,31 @@ const LABELS = {
     'clinic.vocabulary.suffix': 'Endet mit',
     'clinic.vocabulary.exact': 'Genau gleich',
     'clinic.vocabulary.active': 'Aktiv',
-    'clinic.vocabulary.suppressed': 'Unterdrückt',
-    'clinic.vocabulary.asrSuppressionUnavailable': 'ASR-Wortunterdrückung nicht verfügbar',
-    'clinic.vocabulary.asrSuppressionDetail': '„Unterdrückt“ ist nur ein Status in der Wortliste. Die lokale Spracherkennung kann diese Wörter weiterhin erkennen.',
+    'clinic.vocabulary.suppressed': 'Ausgeblendet',
+    'clinic.vocabulary.asrSuppressionDetail': 'Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.',
     'clinic.vocabulary.all': 'Alle',
     'clinic.vocabulary.unknown': 'Unbekannt',
     'clinic.vocabulary.loading': 'Wortschatz wird geladen …',
     'clinic.vocabulary.filter': 'Status',
     'clinic.vocabulary.written': 'Schreibweise',
     'clinic.vocabulary.spoken': 'Gesprochen',
-    'clinic.vocabulary.suppress': 'Unterdrücken',
-    'clinic.vocabulary.reactivate': 'Reaktivieren',
+    'clinic.vocabulary.suppress': 'Ausblenden',
+    'clinic.vocabulary.reactivate': 'Wieder anzeigen',
     'clinic.vocabulary.addSelection': 'Markierten Text hinzufügen',
-    'clinic.vocabulary.propose': 'Für Pool vorschlagen',
-    'clinic.vocabulary.proposeSuppression': 'Unterdrückung vorschlagen',
+    'clinic.vocabulary.propose': 'Für den Autorenpool vorschlagen',
+    'clinic.vocabulary.proposeSuppression': 'Zum Ausblenden vorschlagen',
     'clinic.vocabulary.proposed': 'Vorschlag zur Prüfung eingereicht.',
     'clinic.vocabulary.entryWriteDenied': 'Sie dürfen diese Wortliste nicht bearbeiten.',
     'clinic.vocabulary.noSelection': 'Kein gültiger Text markiert.',
     'clinic.vocabulary.import': 'Wortliste importieren',
     'clinic.vocabulary.importLabel': 'Wortliste (Text)',
     'clinic.vocabulary.export': 'Wortliste exportieren',
-    'clinic.vocabulary.exportEffective': 'Wirksame Liste exportieren',
+    'clinic.vocabulary.exportEffective': 'Aktive Wörter exportieren',
     'clinic.vocabulary.exported': 'Exportierte Wortliste',
     'clinic.vocabulary.empty': 'Keine Einträge',
     'clinic.vocabulary.reload': 'Aktuellen Stand laden',
     'clinic.vocabulary.retry': 'Erneut versuchen',
-    'clinic.vocabulary.stale': 'Der Eintrag ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.',
+    'clinic.vocabulary.stale': 'Der Eintrag hat sich geändert. Laden Sie die Liste neu.',
 };
 
 export function label(key) {
@@ -472,8 +471,7 @@ export const VOCABULARY_ENTRY_DIALOG = `
   </dialog>`;
 
 export const VOCABULARY_TEMPLATE = `
-<section class="vocabulary-ui v8-page stack" aria-labelledby="voc-title" :aria-busy="state.status === 'loading'">
-  <h2 id="voc-title">{{ label('clinic.vocabulary.title') }}</h2>
+<section id="voc-title" class="vocabulary-ui v8-page stack" :aria-label="label('clinic.vocabulary.title')" :aria-busy="state.status === 'loading'">
   <form class="filterbar voc-filters" :class="{ 'voc-filters-can-add': entryCanWrite }" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
@@ -513,8 +511,9 @@ export const VOCABULARY_TEMPLATE = `
       </template>
     </div>
   </form>
-  <p role="status" aria-live="polite" aria-atomic="true" class="note voc-feedback"
-    :class="{ 'voc-quiet': !state.message && !['error', 'denied', 'stale'].includes(state.status) }" :style="surfaceStyle">
+  <p role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
+    :class="!state.message && state.status === 'ready' ? 'voc-result-count' : 'note'"
+    :style="!state.message && state.status === 'ready' ? null : surfaceStyle">
     <span class="voc-scope">{{ label('clinic.vocabulary.scope') }}:
       <strong>{{ state.scope.kind === 'pool' ? selectedPoolName : label('clinic.vocabulary.ownList') }}</strong> ·
     </span>
@@ -522,7 +521,7 @@ export const VOCABULARY_TEMPLATE = `
     <span v-else-if="state.status === 'stale'">{{ label('clinic.vocabulary.stale') }}</span>
     <span v-else-if="state.message">{{ state.message }}</span>
     <span v-else-if="state.status === 'error' || state.status === 'denied'">Wortschatz konnte nicht geladen werden.</span>
-    <span v-else-if="state.status === 'ready'">{{ state.entries.length }} Einträge geladen.</span>
+    <span v-else-if="poolStatus !== 'loading' && state.status === 'ready'">{{ state.entries.length }} {{ state.entries.length === 1 ? 'Eintrag' : 'Einträge' }}</span>
   </p>
   <div v-if="state.canWrite && selectedIds.length" class="actions">
     <button type="button" style="min-height:48px" aria-haspopup="dialog" @click="openDelete()">Auswahl löschen ({{ selectedIds.length }})</button>
@@ -535,7 +534,6 @@ export const VOCABULARY_TEMPLATE = `
       <button type="submit" class="primary" :disabled="state.proposalBusy || !!state.failedWrite">{{ label('clinic.vocabulary.propose') }}</button>
     </div>
   </form>
-  <p v-if="poolStatus !== 'loading' && state.status === 'ready'" class="voc-result-count">{{ state.entries.length }} Einträge</p>
   <div class="table-wrap" :class="{ 'voc-proposal-table': canPropose }" v-if="poolStatus !== 'loading' && state.entries.length">
     <table :class="{ 'voc-entry-table': state.canWrite }" :aria-label="label('clinic.vocabulary.title')">
       <thead><tr>
@@ -550,7 +548,7 @@ export const VOCABULARY_TEMPLATE = `
             :disabled="state.status === 'loading' || (!selectedIds.includes(e.id) && selectedIds.length >= maxBulk)">
           <strong :id="'voc-written-' + e.id">{{ e.written }}</strong>
         </label><strong v-else>{{ e.written }}</strong></td><td class="wrap">{{ e.spoken || '–' }}</td>
-        <td><span class="tag" :class="{ error: e.status === 'suppressed' }">{{ enumLabel(e.status) }}</span></td>
+        <td>{{ enumLabel(e.status) }}</td>
         <td v-if="state.canWrite" aria-label="Aktion">
           <div class="actions">
             <button type="button" class="small" :aria-label="'Bearbeiten: ' + e.written" @click="openEntry(e)">Bearbeiten</button>
@@ -566,7 +564,7 @@ export const VOCABULARY_TEMPLATE = `
     </table>
   </div>
   <p v-else-if="poolStatus !== 'loading' && state.status === 'ready'" class="empty" :class="{ 'voc-proposal-empty': canPropose }" role="status">
-    <slot name="empty" :scope="state.scope" :query="state.query">{{ label('clinic.vocabulary.empty') }} für diese Auswahl. Suche oder Status anpassen.</slot>
+    <slot name="empty" :scope="state.scope" :query="state.query">{{ label('clinic.vocabulary.empty') }} für diese Auswahl.</slot>
   </p>
   <div v-if="state.canWrite" class="actions">
     <button type="button" class="small" style="min-height:48px" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
@@ -588,19 +586,14 @@ export const VOCABULARY_TEMPLATE = `
       </div>
     </form>
   </dialog>
-  <p id="voc-asr-suppression" class="note">
-    <strong>{{ label('clinic.vocabulary.asrSuppressionUnavailable') }}</strong>.
-    {{ label('clinic.vocabulary.asrSuppressionDetail') }}
-  </p>
-  <section class="voc-editor" aria-labelledby="voc-editor-title">
-    <header class="voc-editor-head">
-      <h3 id="voc-editor-title">{{ state.canWrite ? 'Wortliste bearbeiten' : 'Wortlistenaktionen' }}</h3>
-      <div class="actions">
-        <button type="button" class="small" @click="store.reload()">{{ label('clinic.vocabulary.reload') }}</button>
-        <button type="button" class="small" v-if="state.failedWrite?.command" :disabled="!canPropose || state.proposalBusy" @click="submitProposal(true)">{{ label('clinic.vocabulary.retry') }}</button>
-        <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>
-      </div>
-    </header>
+  <p id="voc-asr-suppression" class="note">{{ label('clinic.vocabulary.asrSuppressionDetail') }}</p>
+  <div class="actions">
+    <button type="button" class="small" @click="store.reload()">{{ label('clinic.vocabulary.reload') }}</button>
+    <button type="button" class="small" v-if="state.failedWrite?.command" :disabled="!canPropose || state.proposalBusy" @click="submitProposal(true)">{{ label('clinic.vocabulary.retry') }}</button>
+    <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>
+  </div>
+  <details class="border-t border-ui-border pt-3">
+    <summary class="cursor-pointer font-semibold">Weitere Einstellungen</summary>
     <div class="voc-editor-body">
       <form v-if="state.canWrite" @submit.prevent="doImport(false)">
         <h4>Import</h4>
@@ -611,7 +604,7 @@ export const VOCABULARY_TEMPLATE = `
         </div>
         <template v-if="importFile">
           <p class="min-w-0" style="overflow-wrap:anywhere">{{ importFile.name }}</p>
-          <label for="voc-encoding">Kodierung</label>
+          <label for="voc-encoding">Zeichensatz</label>
           <select id="voc-encoding" class="select" :style="controlStyle" :disabled="importBusy" aria-describedby="voc-import-format" v-model="encoding">
             <option v-for="(text, value) in encodings" :key="value" :value="value">{{ text }}</option>
           </select>
@@ -646,12 +639,11 @@ export const VOCABULARY_TEMPLATE = `
         </div>
         <template v-if="state.exportText">
           <label for="voc-export">{{ label('clinic.vocabulary.exported') }}</label>
-          <textarea id="voc-export" rows="4" readonly :value="state.exportText"></textarea>
+          <textarea id="voc-export" class="w-full" rows="4" readonly :value="state.exportText"></textarea>
         </template>
       </div>
     </div>
-  </section>
-  <p class="note">Eine aktive Wortliste ist keine garantierte Enginewirkung. Fehlende Fähigkeiten müssen gesondert nachgewiesen werden.</p>
+  </details>
 </section>`;
 
 export function vocabularyEnumLabel(value) {

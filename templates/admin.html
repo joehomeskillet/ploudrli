@@ -243,20 +243,15 @@
                     '#/system/statistik': {'tab': 'stats', 'label': 'Systemstatistik'},
                     '#/system/einstellungen': {'tab': 'settings', 'label': 'Systemeinstellungen'},
                     '#/system/modelle': {'tab': 'models', 'label': 'Modellwahl'},
-                    '#/system/audit': {'tab': 'audit', 'label': 'System-Auditprotokoll'},
+                    '#/system/audit': {'tab': 'audit', 'label': 'Systemprotokoll'},
                 } %}
-                <teleport v-if="activeTab !== 'mounting'" to="#clinic-admin-system-nav">
-                  <div class="cadm-nav__group" role="group" aria-labelledby="admin-system-label">
-                    <p id="admin-system-label" class="cadm-nav__label">System</p>
-                    <div class="cadm-nav__items">
-                      {% for hash, section in clinic_system_sections.items() %}
-                      <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}
-                         :class="{ 'is-active': activeTab === '{{ section.tab }}' }"
-                         :aria-current="activeTab === '{{ section.tab }}' ? 'page' : null">{{ section.label }}</a>
-                      {% endfor %}
-                    </div>
-                  </div>
+                {% for hash, section in clinic_system_sections.items() %}
+                <teleport v-if="activeTab !== 'mounting'" to="#clinic-admin-system-nav-{{ section.tab }}">
+                  <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}
+                     :class="{ 'is-active': activeTab === '{{ section.tab }}' }"
+                     :aria-current="activeTab === '{{ section.tab }}' ? 'page' : null">{{ section.label }}</a>
                 </teleport>
+                {% endfor %}
                 <teleport v-if="activeTab !== 'mounting'" to="#clinic-admin-system-content">
                 {% endif %}
                 <div class="tab-content-wrapper"{% if clinic_mode %} v-show="activeTab !== 'clinic'"{% endif %}>
@@ -402,7 +397,8 @@
                 <div class="tab-content" :class="{ hidden: activeTab !== 'stats' }">
                   <div class="tab-scroll">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
-                        <h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('adminDashboard.systemStatistics')}</h3>
+                        {% if clinic_mode %}<header class="pagehead"><h1>Systemstatistik</h1></header>
+                        {% else %}<h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('adminDashboard.systemStatistics')}</h3>{% endif %}
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button v-for="d in [7, 30, 90]" :key="d" @click="setStatsDays(d)"
                                     class="btn btn--sm min-h-12 min-w-12" :class="statsDays === d ? 'btn--primary' : 'btn--ghost'"
@@ -660,7 +656,8 @@
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
                   <div class="tab-scroll">
                     <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('adminDashboard.systemSettings')}</h3>
+                        {% if clinic_mode %}<header class="pagehead"><h1>Systemeinstellungen</h1></header>
+                        {% else %}<h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('adminDashboard.systemSettings')}</h3>{% endif %}
                         <button @click="loadSettings" class="btn btn--primary">
                             <i class="fas fa-sync-alt mr-2"></i> ${t('buttons.refresh')}
                         </button>
@@ -1352,7 +1349,8 @@ Summarization Instructions:
                 <div class="tab-content" :class="{ hidden: activeTab !== 'audit' }" v-if="!isTeamAdminOnly" data-audit-log>
                   <div class="tab-scroll">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-                        <h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('auditLog.tab')}</h3>
+                        {% if clinic_mode %}<header class="pagehead"><h1>Systemprotokoll</h1></header>
+                        {% else %}<h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('auditLog.tab')}</h3>{% endif %}
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
                                 <i class="fas fa-sync-alt mr-2" :class="{ 'fa-spin': isLoadingAudit }"></i>${t('buttons.refresh')}
@@ -4812,6 +4810,8 @@ Summarization Instructions:
     <!-- Clinic administration panels (CLINIC_MODE only): a separate small Vue app, one shared api client.
          No interpolation braces here: Jinja would evaluate them, so the template uses v-text. -->
     <style>
+        .cadm-nav .cadm-nav__summary { display: list-item; padding-inline-start: var(--sp-6); }
+        .cadm-nav__subitems { padding-inline-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex { min-width: 0; overflow-wrap: anywhere; }
         .clinic-regex-host .clinic-regex > * + * { margin-block-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex :is(fieldset, .field, label) { min-width: 0; }
@@ -5099,7 +5099,6 @@ Summarization Instructions:
   <header class="pagehead">
     <div>
       <h1 id="cadm-rules-title">Regeln</h1>
-      <p class="subline">Regeln für Titel und andere Diktatangaben verwalten und mit einem Beispieltext prüfen.</p>
     </div>
   </header>
   <clinic-regex-rules :client="client" :dictation-id="dictationId" :current-fields="currentFields" manage-rules>
@@ -5278,15 +5277,15 @@ Summarization Instructions:
             return aggregates;
         }
         const v8defs = [
-            { id: 'admin-pools', label: 'Schreibkräfte-Pools', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
-            { id: 'authors', label: 'Diktierende und Autorenpools', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-authors-view', props: { ...v8props, client: routingClient } },
-            { id: 'users', label: 'Benutzer und Rollen', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-users-view', props: { ...v8props, adminClient } },
+            { id: 'admin-pools', label: 'Schreibpools', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
+            { id: 'authors', label: 'Diktierende', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-authors-view', props: { ...v8props, client: routingClient } },
+            { id: 'users', label: 'Benutzer', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-users-view', props: { ...v8props, adminClient } },
             { id: 'vocabulary', label: 'Wortschatz', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all', comp: 'clinic-vocabulary-view', props: v8props },
             { id: 'commands-templates', label: 'Befehle und Vorlagen', probe: '/resources/commands', comp: 'clinic-commands-templates-view', props: v8props },
             { id: 'asr-profiles', label: 'Sprachprofile', probe: '/admin/clinic/training/schedule', probeVia: adminClient, comp: 'clinic-asr-profiles-view', props: { ...v8props, adminClient } },
             { id: 'import', label: 'Import', probe: '/imports/intents', comp: 'clinic-import-view', props: v8props },
             { id: 'jobs', label: 'Verarbeitung', probe: '/jobs/health', comp: 'clinic-jobs-view', props: { client, canRetry: !team, adminLayout: true } },
-            { id: 'activity', label: 'Aktivität und Audit', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
+            { id: 'activity', label: 'Diktatverlauf und Statistik', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
         ].map((d) => Object.assign(d, { v8: true }));
         // Policy pages (v8-92): own navigation row; the page is hidden for accounts the admin API refuses.
         const policyDefs = [
@@ -5294,23 +5293,29 @@ Summarization Instructions:
         ].map((d) => Object.assign(d, { policy: true, comp: markRaw(d.comp) }));
         const allDefs = defs.concat(v8defs, policyDefs);
 
-        // One grouped navigation over both families. Inside a family the original order is kept;
-        // an id that is in no group (a panel added later) lands in "Weitere". Every function appears once.
+        const systemDefs = team ? [] : Object.values(clinicSystemSections).map(({ tab, label }) => ({ id: tab, label, system: true }));
         const NAV_GROUPS = [
-            { id: 'accounts-pools', label: 'Konten und Pools', ids: ['users', 'admin-pools', 'authors', 'directory'] },
-            { id: 'content', label: 'Inhalte', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates'] },
-            { id: 'policy', label: 'Richtlinien', ids: policyDefs.map(d => d.id) },
-            { id: 'operations', label: 'Betrieb', ids: ['preferences', 'asr-profiles', 'import', 'jobs', 'activity'] },
+            { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
+            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'acceptance'] },
+            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs'],
+                more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
+            { id: 'reports', label: 'Auswertungen', ids: ['stats'],
+                more: { label: 'Protokolle', ids: ['activity', 'audit'] } },
         ];
         // Deep links: /admin#/<page> selects the page; the nine pre-existing Verwaltung hashes keep their
-        // slugs (the shell forwards /#/verwaltung/<page> here), the remaining panels get their own.
+        // destinations (the shell forwards /#/verwaltung/<page> here), the remaining panels get their own.
         // Back/forward follow the hash.
         const SLUG_BY_ID = {
             'admin-pools': 'schreibkraefte-pools', authors: 'diktierende', users: 'benutzer',
             vocabulary: 'wortschatz', 'commands-templates': 'befehle-vorlagen', 'asr-profiles': 'sprachprofile',
-            import: 'import', jobs: 'verarbeitung', activity: 'aktivitaet',
+            import: 'import', jobs: 'verarbeitung', activity: 'diktatverlauf',
             directory: 'verzeichnis', categories: 'kategorien', regex: 'regeln', columns: 'spalten',
             preferences: 'vorgaben', acceptance: 'abnahme',
+        };
+        const redirectLegacyHash = () => {
+            const hash = window.location.hash;
+            const canonical = hash.replace(/^#\/aktivitaet(?=\?|$)/, '#/' + SLUG_BY_ID.activity);
+            if (canonical !== hash) window.history.replaceState(window.history.state, '', canonical);
         };
 
         const Root = {
@@ -5323,12 +5328,13 @@ Summarization Instructions:
                 const withheld = ref([]);
                 const deniedIds = ref([]);
                 const probing = ref(true);
+                redirectLegacyHash();
                 const idFromHash = () => {
-                    const matched = /^#\/([a-z-]+)$/.exec(window.location.hash);
+                    const matched = /^#\/([a-z-]+)$/.exec(window.location.hash.split('?')[0]);
                     const id = matched && Object.keys(SLUG_BY_ID).find((key) => SLUG_BY_ID[key] === matched[1]);
                     return id && allDefs.some((d) => d.id === id) ? id : null;
                 };
-                // Landing page: Benutzer und Rollen (it carries the former Konten panel).
+                // Landing page: Benutzer (it carries the former Konten panel).
                 const systemPage = () => !team && clinicSystemSections[window.location.hash.split('?')[0]];
                 const selectedId = () => systemPage() ? null : (idFromHash() || (team ? null : 'users'));
                 const activeId = ref(selectedId());
@@ -5351,6 +5357,7 @@ Summarization Instructions:
                     notifyShell();
                 };
                 const syncNavigation = () => {
+                    redirectLegacyHash();
                     activeId.value = selectedId();
                     systemSection.value = systemPage();
                     notifyShell();
@@ -5359,6 +5366,7 @@ Summarization Instructions:
                 window.addEventListener('hashchange', syncNavigation);
                 const selected = computed(() => allDefs.find(d => d.id === activeId.value));
                 const sectionLabel = computed(() => selected.value?.label || systemSection.value?.label);
+                const currentId = computed(() => systemSection.value?.tab || activeId.value);
                 const viewName = computed(() => {
                     const id = activeId.value;
                     const suffix = { 'admin-pools': 'pools', 'commands-templates': 'commands', 'asr-profiles': 'asr' }[id] || id;
@@ -5368,16 +5376,13 @@ Summarization Instructions:
                 const viewTestId = computed(() => (active.value && active.value.policy ? 'clinic-policy-view-' : active.value && active.value.v8 ? 'clinic-v8-view-' : 'clinic-view-') + (active.value ? active.value.id : ''));
                 const withheldText = computed(() => 'Für dieses Konto nicht freigegeben: ' + withheld.value.join(', ') + '.');
                 const groups = computed(() => {
-                    const visible = shown.value.concat(shownV8.value, shownPolicy.value);
-                    const placed = new Set();
-                    const out = NAV_GROUPS.map((g) => {
-                        const items = g.ids.map((id) => visible.find((d) => d.id === id)).filter(Boolean);
-                        items.forEach((d) => placed.add(d.id));
-                        return { id: g.id, label: g.label, items };
-                    });
-                    const rest = visible.filter((d) => !placed.has(d.id));
-                    if (rest.length) out.push({ id: 'more', label: 'Weitere', items: rest });
-                    return out.filter((g) => g.items.length);
+                    const visible = shown.value.concat(shownV8.value, shownPolicy.value, systemDefs);
+                    const itemsFor = (ids) => ids.map((id) => visible.find((d) => d.id === id)).filter(Boolean);
+                    return NAV_GROUPS.map((g) => {
+                        const blocks = [{ items: itemsFor(g.ids) }];
+                        if (g.more) blocks.push({ label: g.more.label, items: itemsFor(g.more.ids) });
+                        return { ...g, blocks: blocks.filter((block) => block.items.length) };
+                    }).filter((g) => g.blocks.length);
                 });
                 async function probe() {
                     const results = await Promise.all(allDefs.map((d) => (d.probe ? (d.probeVia || client).request(d.probe) : Promise.resolve({ outcome: 'ok' }))));
@@ -5401,13 +5406,12 @@ Summarization Instructions:
                 }
                 onMounted(probe);
                 return { team, CentralPreferences, shown, shownV8, withheld, withheldText, probing, activeId, active, viewTestId, groups, selected, viewName, deniedIds, open,
-                    navExpanded, navToggle, sectionLabel, closeNavigation };
+                    navExpanded, navToggle, sectionLabel, currentId, closeNavigation };
             },
             template: `
 <section class="cadm" aria-labelledby="clinic-admin-title" data-testid="clinic-admin">
   <header class="cadm-head sr-only">
     <h2 id="clinic-admin-title" class="cadm-head__title">Verwaltung</h2>
-    <p class="cadm-head__lead">Konten, Pools, Rechte, Inhalte und Betrieb dieser Klinikinstanz.</p>
   </header>
   <p v-if="probing" role="status" class="cadm-state">Berechtigungen werden geprüft …</p>
   <template v-else>
@@ -5419,32 +5423,35 @@ Summarization Instructions:
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
         <nav id="clinic-admin-section-list" class="cadm-nav" aria-label="Verwaltung" data-testid="clinic-v8-nav"
-             @click="$event.target.closest('.cadm-nav__item') && closeNavigation()">
-          <div v-for="g in groups" :key="g.id" class="cadm-nav__group" role="group" :data-testid="g.id === 'policy' ? 'clinic-policy-nav' : null" :aria-labelledby="'cadm-group-' + g.id">
+             @click="$event.target.closest('button.cadm-nav__item, a.cadm-nav__item') && closeNavigation()">
+          <div v-for="g in groups" :key="g.id" class="cadm-nav__group" role="group" :data-testid="g.id === 'dictations' ? 'clinic-policy-nav' : null" :aria-labelledby="'cadm-group-' + g.id">
             <p class="cadm-nav__label" :id="'cadm-group-' + g.id" v-text="g.label"></p>
-            <div class="cadm-nav__items">
-              <button v-for="d in g.items" :key="d.id" type="button" class="cadm-nav__item" :class="{ 'is-active': d.id === activeId }"
-                      :aria-current="d.id === activeId ? 'page' : null" :data-testid="(d.policy ? 'clinic-policy-panel-' : d.v8 ? 'clinic-v8-panel-' : 'clinic-panel-') + d.id"
-                      @click="open(d.id)"><span v-if="d.id === 'users'" data-testid="admin-tab-clinic" :class="{ 'is-active': d.id === activeId }" v-text="d.label"></span><span v-else v-text="d.label"></span></button>
-            </div>
+            <component v-for="block in g.blocks" :key="block.label || g.id" :is="block.label ? 'details' : 'div'"
+                       :class="{ 'cadm-nav__items': !block.label }"
+                       :open="block.label && block.items.some(d => d.id === currentId) ? currentId : null">
+              <summary v-if="block.label" class="cadm-nav__item cadm-nav__summary" v-text="block.label"></summary>
+              <div :class="block.label ? 'cadm-nav__subitems' : 'cadm-nav__items'">
+                <template v-for="d in block.items" :key="d.id">
+                  <div v-if="d.system" class="cadm-nav__items" :id="'clinic-admin-system-nav-' + d.id"></div>
+                  <button v-else type="button" class="cadm-nav__item" :class="{ 'is-active': d.id === activeId }"
+                          :aria-current="d.id === activeId ? 'page' : null" :data-testid="(d.policy ? 'clinic-policy-panel-' : d.v8 ? 'clinic-v8-panel-' : 'clinic-panel-') + d.id"
+                          @click="open(d.id)"><span v-if="d.id === 'users'" data-testid="admin-tab-clinic" v-text="d.label"></span><span v-else v-text="d.label"></span></button>
+                </template>
+              </div>
+            </component>
           </div>
-          <div v-if="!team" id="clinic-admin-system-nav"></div>
           <p v-if="withheld.length" role="status" class="cadm-nav__notice" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
         </nav>
       </div>
       <div class="cadm-main" :data-testid="active && active.id === 'users' ? 'clinic-view-accounts' : null">
         <div v-if="!team" id="clinic-admin-system-content"></div>
-        <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" aria-labelledby="cadm-page-label">
-          <nav class="cadm-crumb" aria-label="Brotkrumennavigation" data-testid="clinic-admin-breadcrumb">
-            <a href="/#/aufnahmen">Ploudrli</a> <span aria-hidden="true">›</span> <span>Verwaltung</span>
-            <span aria-hidden="true">›</span> <span id="cadm-page-label" aria-current="page" v-text="selected.label"></span>
-          </nav>
+        <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected.label">
           <div v-if="active" :key="active.id" :data-testid="viewTestId">
             <component v-if="!team && active.id === 'preferences'" :is="CentralPreferences"></component>
             <component :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
           </div>
           <p v-else-if="deniedIds.includes(selected.id)" role="status" class="banner banner--warn" data-testid="clinic-admin-denied">
-            <i class="fas fa-lock" aria-hidden="true"></i><span>Die Seite „<strong v-text="selected.label"></strong>“ ist für dieses Konto nicht freigegeben.</span>
+            <span>«<strong v-text="selected.label"></strong>» ist für dieses Konto nicht freigegeben.</span>
           </p>
           <p v-else role="status" class="cadm-state">Die Verfügbarkeit dieser Seite konnte nicht geprüft werden.</p>
         </section>
