@@ -129,6 +129,9 @@ export const TEXT = Object.freeze({
     workerLost: 'Übernahme verloren',
     workerFree: 'Noch nicht übernommen',
     templateMenu: 'Vorlage einfügen',
+    blocksHeading: 'Textbausteine',
+    blocksMore: 'Weitere Bausteine',
+    blocksFailed: 'Textbaustein konnte nicht geladen werden.',
     openAssignment: 'Zuordnung offen',
     noPool: 'Kein Schreibdienst zugeordnet',
     options: 'Wiedergabeoptionen',
@@ -174,7 +177,6 @@ export const TEXT = Object.freeze({
     closeFailed: 'Schliessen nicht möglich: Die Änderungen konnten nicht gespeichert werden.',
     closeReleaseFailed: 'Das Ende der Bearbeitung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.',
     toolbar: 'Werkzeugleiste',
-    template: 'Vorlage',
     noTemplate: 'Keine Vorlage gewählt',
     seekSelection: 'Zur Auswahl im Audio springen',
     reload: 'Aktuellen Stand laden',
@@ -1547,7 +1549,7 @@ export const CorrectionBody = {
                 if (documentMode.value) {
                     const selected = currentRun.value;
                     const el = selected && runField(selected.run.id);
-                    return { text: rawDocumentText.value,
+                    return { text: rawDocumentText.value, runId: selected?.run.id ?? null,
                         start: el ? selected.start + el.selectionStart : 0, end: el ? selected.start + el.selectionEnd : 0 };
                 }
                 const el = textEl.value;
@@ -1556,7 +1558,11 @@ export const CorrectionBody = {
             write(next) {
                 if (documentMode.value) return;
                 if (c.setText(next.text)) {
-                    later(() => textEl.value?.setSelectionRange(next.start, next.end, next.direction));
+                    later(() => {
+                        const field = textEl.value;
+                        if (next.direction === undefined) field?.setSelectionRange(next.start, next.end);
+                        else field?.setSelectionRange(next.start, next.end, next.direction);
+                    });
                 }
             },
             select(start, end) {
@@ -1616,12 +1622,15 @@ export const CorrectionBody = {
             if (!canEdit.value || !currentRun.value) return false;
             const { node, run } = currentRun.value;
             const field = runField(run.id);
-            if (!field) return false;
-            const start = field.selectionStart;
-            const next = run.text.slice(0, start) + text + run.text.slice(field.selectionEnd);
-            const changed = doc.editRun(node.id, run.id, next);
-            later(() => { field.focus(); field.setSelectionRange(start + text.length, start + text.length); });
-            return changed;
+            if (!field || field.value !== run.text) return false;
+            const before = { runId: run.id, start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
+            const next = run.text.slice(0, before.start) + text + run.text.slice(before.end);
+            if (sanitizePaste(next).changed) return false;
+            const caret = before.start + text.length;
+            const after = { runId: run.id, start: caret, end: caret };
+            if (!doc.editRun(node.id, run.id, next, { before, after })) return false;
+            restoreRunSelection(after);
+            return true;
         }
         function insertManualRun(text = '', before = false) {
             if (!canEdit.value || !currentRun.value) return false;
@@ -1868,12 +1877,37 @@ export const CorrectionBody = {
         const choiceWritable = () => canEdit.value && e.leaseController.canWrite();
         let choiceOpener;
         const staleChoice = 'Der Text oder die Bearbeitung hat sich geändert. Bitte öffnen Sie die Vorschau erneut.';
+        // Text blocks (personal, pool, global) appear in the same choice dialog as templates.
+        const blocks = V.shallowRef({ items: [], next_cursor: null });
+        const blocksBusy = V.ref(false);
+        const blocksError = V.ref('');
+        let blocksGeneration = 0;
+        const resetBlocks = () => {
+            blocksGeneration += 1;
+            blocks.value = { items: [], next_cursor: null };
+            blocksBusy.value = false;
+            blocksError.value = '';
+        };
+        const requestBlock = async (suffix, apply) => {
+            if (!choice.value || blocksBusy.value || !canEdit.value) return;
+            const generation = ++blocksGeneration;
+            blocksBusy.value = true;
+            blocksError.value = '';
+            const response = await c.client.request('/resources/text-blocks' + suffix);
+            if (generation !== blocksGeneration) return;
+            blocksBusy.value = false;
+            if (response.outcome === 'ok' && response.data) apply(response.data);
+            else blocksError.value = TEXT.blocksFailed;
+        };
+        const loadBlocks = (cursor = null) => requestBlock(cursor ? '?cursor=' + encodeURIComponent(cursor) : '',
+            (page) => { blocks.value = page; });
         const closeChoice = (message = 'Nicht eingefügt. Der Text wurde nicht geändert.', focusEditor = false) => {
             if (!choice.value) return;
             const field = choice.value.draft.field || textEl.value;
             const heading = choiceHeading.value;
             const restoreFocus = heading?.parentElement?.contains(heading.ownerDocument.activeElement);
             choice.value = null;
+            resetBlocks();
             choiceNotice.value = message;
             if (focusEditor || restoreFocus) {
                 later(() => (focusEditor || choiceOpener?.disabled ? field : choiceOpener)?.focus());
@@ -1905,7 +1939,7 @@ export const CorrectionBody = {
             choice.value = { draft, document, text: e.text.value, revision: e.textRevisionId.value,
                 generation: e.lease.value.generation, load: c.loadGeneration.value };
             later(() => choiceHeading.value?.focus());
-            await e.loadTemplates();
+            await Promise.all([e.loadTemplates(), loadBlocks()]);
         };
         const sameDraft = (current) => choiceWritable()
             && current.generation === e.lease.value.generation && current.revision === e.textRevisionId.value
@@ -1931,6 +1965,29 @@ export const CorrectionBody = {
                 return;
             }
             const ready = { ...pending, busy: false, preview, caret: at < 0 ? preview.length : at, losses: data.losses };
+            choice.value = ready;
+            later(() => {
+                const heading = previewHeading.value;
+                if (choice.value === ready && heading?.parentElement?.contains(heading.ownerDocument.activeElement)) heading.focus();
+            });
+        }
+        // A block is shown in the same preview as a template; only «Text einfügen» changes the dictation.
+        async function pickBlock(blockId) {
+            const current = choice.value;
+            if (!current || !sameDraft(current)) return closeChoice(staleChoice);
+            const pending = { ...current, preview: null, error: '', busy: true };
+            choice.value = pending;
+            let block = null;
+            await requestBlock('/' + encodeURIComponent(blockId), (data) => { block = data; });
+            if (choice.value !== pending) return;
+            if (!sameDraft(pending)) return closeChoice(staleChoice);
+            const preview = typeof block?.insert_text === 'string' ? block.insert_text.replace(/\r\n?/g, '\n') : '';
+            if (!preview.trim()) {
+                choice.value = { ...pending, busy: false };
+                if (block) blocksError.value = TEXT.blocksFailed;
+                return;
+            }
+            const ready = { ...pending, busy: false, preview, caret: preview.length, losses: [] };
             choice.value = ready;
             later(() => {
                 const heading = previewHeading.value;
@@ -1965,7 +2022,8 @@ export const CorrectionBody = {
         V.watch?.([canEdit, e.text, e.textRevisionId, e.lease, c.loadGeneration, choiceDocument], () => {
             if (choice.value && !sameDraft(choice.value)) closeChoice(staleChoice);
         }, { flush: 'sync' });
-        V.onBeforeUnmount?.(() => { choice.value = null; });
+        V.watch?.(() => props.currentUser.id, () => closeChoice());
+        V.onBeforeUnmount?.(() => { choice.value = null; resetBlocks(); });
         const DRAWER_TITLES = { assignment: TEXT.ctxAssignment, marks: TEXT.ctxMarks, options: TEXT.ctxOptions };
         const drawerTitle = () => DRAWER_TITLES[drawer.value] || '';
         const closeDrawer = () => {
@@ -2046,6 +2104,7 @@ export const CorrectionBody = {
             ...entryModal, entryAllowed: canAddPhrase, entryListName: 'Eigene Liste', addSelectedPhrase, canAddPhrase,
             SessionTransportNotice,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
+            blocks, blocksBusy, blocksError, loadBlocks, pickBlock,
             repeatState: c.repeat.state, REPEAT_TEXT,
             documentMode, doc, setRunRoot, currentRun, selectedNodeIndex, canSeekRun, currentLink, historyState, historyAction,
             FORMATS, formatName, runLabel, insertParagraph, insertManualRun, moveParagraph, documentFeedback, replaceMatches, onRunSelection, onRunInput, onRunPaste, activatePassage,
@@ -2308,6 +2367,12 @@ export const CorrectionBody = {
             <button v-for="row in templates.items" :key="row.id" type="button" class="snippet-option" :style="FOCUS" :disabled="!canEdit"
                     @click="pickTemplate(row.id)">{{ row.name }}</button>
           </div>
+          <div v-if="blocks.items.length" class="snippet-options" role="group" :aria-label="TEXT.blocksHeading">
+            <button v-for="row in blocks.items" :key="'block-' + row.id" type="button" class="snippet-option" :style="FOCUS"
+                    :disabled="!canEdit || blocksBusy" @click="pickBlock(row.id)">{{ row.title }}</button>
+            <button v-if="blocks.next_cursor" type="button" class="small" :style="FOCUS" :disabled="!canEdit || blocksBusy"
+                    @click="loadBlocks(blocks.next_cursor)">{{ TEXT.blocksMore }}</button>
+          </div>
           <p v-if="choice.busy" role="status">Vorschau wird geladen …</p>
           <p v-if="choice.error" role="alert">{{ choice.error }}</p>
           <template v-if="choice.preview">
@@ -2319,6 +2384,7 @@ export const CorrectionBody = {
             <button v-if="choice.preview" type="button" class="button primary" :style="FOCUS" :disabled="!canEdit" @click="insertChoice">Text einfügen</button>
             <button type="button" class="button" :style="FOCUS" @click="closeChoice()">Abbrechen</button>
           </div>
+          <p v-if="blocksError" class="template-meta" role="status">{{ blocksError }}</p>
         </div>
         <p v-if="choiceNotice" class="template-meta" role="status">{{ choiceNotice }}</p>
         <p v-if="manual && !asrWait && !asrSkipStatus" class="template-meta" role="note">{{ TEXT.manual }}</p>
