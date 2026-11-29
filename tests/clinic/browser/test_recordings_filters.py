@@ -31,7 +31,7 @@ def measure(page, listing, name):
     return result
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, width, height):
     context = browser.new_context(storage_state=role_states["author"], viewport={"width": width, "height": height})
     try:
@@ -39,9 +39,9 @@ def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, 
         page.goto(app_base + "/#/aufnahmen")
         _wait_loading_overlay_gone(page)
         listing = page.get_by_test_id("clinic-recordings-view")
-        # Both starting sizes, then both breakpoint directions without remounting.
-        for step, size in enumerate([width, 1440 if width == 390 else 390, width]):
-            page.set_viewport_size({"width": size, "height": 844 if size == 390 else 900})
+        # Both desktop sizes, then return to the starting viewport.
+        for step, (size, view_height) in enumerate([(width, height), (1280, 720), (width, height)]):
+            page.set_viewport_size({"width": size, "height": view_height})
             toggle = listing.get_by_test_id("filters-toggle")
             filters = listing.get_by_test_id("filters")
             result = measure(page, listing, f"p01-start-{width}-step-{step}-{size}")
@@ -56,27 +56,34 @@ def test_filters_first_load_and_adaptive_resize(browser, app_base, role_states, 
             assert roles["y"] >= toolbar["y"] + toolbar["height"]
             first = result["first_row"]
             assert first["y"] >= 0 and first["y"] + first["height"] <= page.viewport_size["height"]
-            if size == 390:
-                expect(toggle).to_be_visible()
-                expect(toggle).to_have_attribute("aria-expanded", "true")
-                toggle.focus()
-                page.keyboard.press("Tab")
-                expect(listing.get_by_test_id("filter-search")).to_be_focused()
-            else:
-                expect(toggle).to_be_hidden()
+            expect(toggle).to_be_hidden()
     finally:
         context.close()
 
 
-def test_filter_toggle_preserves_values_and_server_apply(browser, app_base, role_states):
+def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"]) as context:
+        page = context.new_page()
+        page.goto(app_base + "/#/aufnahmen")
+        _wait_loading_overlay_gone(page)
+        listing = page.get_by_test_id("clinic-recordings-view")
+        for width, height in ((1440, 900), (1280, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            expect(listing.locator("#crv-role-filters")).to_be_visible()
+            expect(listing.get_by_test_id("filters-toggle")).to_be_hidden()
+
+
+def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, role_states):
     context = browser.new_context(storage_state=role_states["author"], viewport={"width": 390, "height": 844})
     try:
         page = context.new_page()
         requests = []
-        page.on("request", lambda request: requests.append(request.url) if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
+        page.on("request", lambda request: requests.append(request.url)
+                if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
         page.goto(app_base + "/#/aufnahmen")
         _wait_loading_overlay_gone(page)
         listing = page.get_by_test_id("clinic-recordings-view")
+        listing.get_by_test_id("filters-toggle").click()
         row = listing.locator("[data-row]").first
         expect(row).to_be_visible()
         original_id = row.get_attribute("data-id")

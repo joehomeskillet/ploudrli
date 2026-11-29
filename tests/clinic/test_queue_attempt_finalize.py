@@ -112,7 +112,7 @@ def test_stale_queue_outcomes_leave_replacement_untouched(prepared, monkeypatch,
     _, source, _ = prepared
     job = _repeat(source)
     claimed = _claim(job.id)
-    names = ('_emit_completion_webhook', '_emit_failure_webhook', '_release_remote_task')
+    names = ('_release_remote_task',)
     notices = [Mock() for _ in names]
     for name, notice in zip(names, notices):
         monkeypatch.setattr(job_queue, name, notice)

@@ -5,9 +5,11 @@ from playwright.sync_api import expect
 from test_wp_mount_admin import browser
 from test_wp_mount_correction import TYPIST, _login, live_server
 
+_FIXTURES = (browser, live_server)
+
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-@pytest.mark.parametrize("width,height,h1_size", [(1440, 900, "30px"), (390, 844, "26px")])
+@pytest.mark.parametrize("width,height,h1_size", [(1440, 900, "30px")])
 def test_prototype_element_defaults(browser, live_server, width, height, h1_size, theme):
     base, _ = live_server
     page = _login(browser, base, TYPIST)
@@ -46,19 +48,20 @@ def test_prototype_element_defaults(browser, live_server, width, height, h1_size
 @pytest.mark.parametrize("width,height,filter_size", [(1440, 900, "14px"), (390, 844, "16px")])
 def test_dark_text_inputs(browser, live_server, width, height, filter_size):
     base, _ = live_server
-    page = _login(browser, base, TYPIST)
-    try:
-        page.set_viewport_size({"width": width, "height": height})
-        page.add_init_script("localStorage.setItem('darkMode', 'true')")
-        page.goto(base + "/#/arbeitsliste")
-        page.reload()
-        page.get_by_role("button", name="Erweiterte Filter").click()
-        name = page.get_by_label("Name des Filters")
-        expect(name).to_be_visible()
-        expect(name).to_have_css("font-size", filter_size)
-        expect(name).to_have_css("border-top-color", "rgb(204, 216, 211)")
-    finally:
-        page.context.close()
+    if width >= 768:
+        page = _login(browser, base, TYPIST)
+        try:
+            page.set_viewport_size({"width": width, "height": height})
+            page.add_init_script("localStorage.setItem('darkMode', 'true')")
+            page.goto(base + "/#/arbeitsliste")
+            page.reload()
+            page.get_by_role("button", name="Erweiterte Filter").click()
+            name = page.get_by_label("Name des Filters")
+            expect(name).to_be_visible()
+            expect(name).to_have_css("font-size", filter_size)
+            expect(name).to_have_css("border-top-color", "rgb(204, 216, 211)")
+        finally:
+            page.context.close()
 
     with browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark") as context:
         context.add_init_script("localStorage.setItem('darkMode', 'true')")

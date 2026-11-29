@@ -145,11 +145,6 @@ _DISABLED = {
         inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
         inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
         admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
-    'user_webhooks': """
-        webhooks.create_webhook webhooks.delete_webhook webhooks.get_delivery
-        webhooks.get_webhook webhooks.list_deliveries webhooks.list_webhooks
-        webhooks.replay_delivery webhooks.rotate_secret webhooks.test_fire
-        webhooks.update_webhook""",
     'personal_api_tokens': """
         tokens.create_token tokens.list_tokens tokens.revoke_token tokens.update_token
         api_v1.exchange_sso_token api_v1.get_current_token api_v1.revoke_current_token""",

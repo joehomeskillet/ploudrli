@@ -967,7 +967,6 @@ CAPABILITY_FEATURES = {
     'storage_quota': True,
     'changes_feed': True,
     'etags': True,
-    'webhook_signature_v2': True,
     'chat_sources': True,
 }
 # search: {'keyword': True, 'semantic': <Inquire on>} is filled in get_capabilities.

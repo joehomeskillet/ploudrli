@@ -40,6 +40,7 @@ import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
 import { SessionTransportNotice } from './compose-settings.js';
+import { continueSavedRecording } from './recorder-only.js';
 
 function microphoneChoices(microphone) {
     return (microphone?.inputs || []).filter(({ deviceId }) => deviceId && deviceId !== 'default')
@@ -217,8 +218,12 @@ export function createRecordingViewController(options) {
     let knownMicrophone = null;
     let attemptedMicrophone = '';
 
+    const append = opts.appendDraftId ? continueSavedRecording(client, opts.appendDraftId) : null;
+    const recorder = append
+        ? { ...opts.recorder, uploadRecordedAudio: () => append.append(opts.recorder) }
+        : opts.recorder;
     const machine = createRecorderPhases({
-        recorder: opts.recorder, player: opts.player || null, api: client,
+        recorder, player: opts.player || null, api: client,
         authorized: allowed, automaticTitle: opts.oneButton,
     });
     const listeners = new Set();
@@ -330,8 +335,9 @@ export function createRecordingViewController(options) {
     const captureAvailable = () => opts.recorder.available !== false && typeof opts.recorder.startRecording === 'function';
     const isPrivate = () => recordingType !== null && recordingType !== REPORT;
     const reportBlocked = () => recordingType === REPORT && Boolean(routing);
-    const canStart = () => state.mode === 'record' && !state.disposed && !starting && !recordingType && captureAvailable()
-        && machine.controls().some(({ id, disabled }) => id === 'start' && !disabled);
+    const canResumeRecovery = () => phase() === 'review' && opts.recorder.hasRecoveredAudio?.();
+    const canStart = () => state.mode === 'record' && !state.disposed && !starting && captureAvailable()
+        && (canResumeRecovery() || (!recordingType && machine.controls().some(({ id, disabled }) => id === 'start' && !disabled)));
     const canSelectFile = () => allowed() && !state.disposed && state.mode === 'file'
         && ['idle', 'selected', 'failed'].includes(state.filePhase);
     const canUploadFile = () => canSelectFile() && recordingType !== null && !reportBlocked()
@@ -754,7 +760,7 @@ export function createRecordingViewController(options) {
 
     async function start(type) {
         if (!allowed()) return denied('unauthorized');
-        if (!validType(type)) return denied('recording_type_required');
+        if (!validType(type) || ((append || canResumeRecovery()) && type !== REPORT)) return denied('recording_type_required');
         if (type === REPORT && routing) return denied('invalid_phase');
         if (!canStart() || noCaptureFormat()) return denied('invalid_phase');
         localMessage = '';
@@ -775,6 +781,15 @@ export function createRecordingViewController(options) {
             starting = false;
             notify();
         }
+    }
+
+    function restoreTake(take) {
+        const result = machine.restoreTake(take);
+        if (result.ok) {
+            recordingType = REPORT;
+            notify();
+        }
+        return result;
     }
 
     const separateSubmit = () => categorySets.length > 0 || ['loading', 'failed'].includes(categoryLoad);
@@ -1195,6 +1210,7 @@ export function createRecordingViewController(options) {
         pedal?.detach();
         clearTimeout(uploadProgress?.timer);
         uploadProgress = null;
+        void append?.dispose();
         fileGeneration += 1;
         unsubscribeMachine();
         listeners.clear();
@@ -1218,7 +1234,7 @@ export function createRecordingViewController(options) {
         },
         setMode, setTitle: (value) => machine.setTitle(value),
         toggleVox,
-        start, chooseMicrophone, cancelMicrophone, confirmMicrophone,
+        start, restoreTake, chooseMicrophone, cancelMicrophone, confirmMicrophone,
         pause, resume, stop, rewind: machine.rewind, play,
         beginning: machine.beginning, end: machine.end,
         send, cancel: cancelRecording, toggleSpeechRecognition,
@@ -1326,7 +1342,7 @@ export const RECORDING_TEMPLATE = `
         <div v-if="choosingRecording" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
           <h2 id="crv-record-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was möchten Sie aufnehmen?</h2>
           <p v-if="routingHint" id="crv-record-routing" role="status" style="margin: 0">{{ routingHint }}</p>
-          <p v-if="!m.captureAvailable" style="margin: 0">Aufnehmen ist hier nicht möglich. Sie können eine Audiodatei hochladen.</p>
+          <p v-if="!m.captureAvailable" style="margin: 0">Aufnehmen ist hier nicht möglich.<template v-if="!recorderOnly"> Sie können eine Audiodatei hochladen.</template></p>
           <div class="grid equal" role="group" aria-labelledby="crv-record-types" style="${TYPE_GRID}">
             <template v-for="type in recordingTypes" :key="type.id">
               <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start" :data-recording-type="type.id"
@@ -1338,7 +1354,7 @@ export const RECORDING_TEMPLATE = `
                       @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
             </template>
           </div>
-          <a href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
+          <a v-if="!recorderOnly" href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
              @click.prevent="openFileMode" style="${LINK}; font-size: .875rem">oder Datei hochladen</a>
         </div>
         <template v-else-if="recorderScreen">
@@ -1430,14 +1446,14 @@ export const RECORDING_TEMPLATE = `
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
         </div>
-        <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+        <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
                   aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
           <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
                   @click="chooseLocal">Aufnahmedatei öffnen</button>
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
-        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
+        <p v-if="!recorderOnly && m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
         <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary>Mikrofon wechseln</summary>
@@ -1498,7 +1514,7 @@ export const RECORDING_TEMPLATE = `
         </details>
         <p v-if="recorderScreen" class="recorder-location">Verarbeitungsort nicht bestätigt</p>
       </template>
-      <div v-else-if="!m.created" style="display: grid; gap: var(--ui-space-3); text-align: left">
+      <div v-else-if="!recorderOnly && !m.created" style="display: grid; gap: var(--ui-space-3); text-align: left">
         <h2 id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
         <p v-if="routingHint" id="crv-file-routing" role="status" style="margin: 0">{{ routingHint }}</p>
         <div class="grid equal" role="group" aria-labelledby="crv-file-types" style="${TYPE_GRID}">
@@ -1519,9 +1535,9 @@ export const RECORDING_TEMPLATE = `
       </div>
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
-        <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
-        <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
-        <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
+        <p role="status" tabindex="-1" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
+        <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">Aufnahme öffnen</a>
+        <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
         <p v-if="!m.directSend && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
@@ -1537,9 +1553,9 @@ export const RECORDING_TEMPLATE = `
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="protecting()" :aria-keyshortcuts="shortcuts.send" @click="c.submit()">{{ m.recordActionLabel }}</button>
         </div>
         <div v-else-if="m.mode === 'record' && m.phase === 'submitted'" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
-          <button type="button" class="button primary" data-testid="open-created" style="${TOUCH}; width: 100%; font-size: 1rem" @click="c.openCreated()">Diktat öffnen</button>
+          <button v-if="!recorderOnly" type="button" class="button primary" data-testid="open-created" style="${TOUCH}; width: 100%; font-size: 1rem" @click="c.openCreated()">Diktat öffnen</button>
           <p v-if="m.submittedVisibility" role="status" data-testid="submitted-visibility" style="margin: var(--ui-space-2) 0 0">{{ m.submittedVisibility }}</p>
-          <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.title }}</a>
+          <a v-if="!recorderOnly" href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.title }}</a>
         </div>
         <template v-else-if="!m.directSend && !m.retryingTake && m.phase !== 'retryPending'">
           <details v-if="m.canSubmit" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
@@ -1549,10 +1565,10 @@ export const RECORDING_TEMPLATE = `
           </details>
           <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
             <button v-if="!['submitted', 'notDraft'].includes(m.phase)" type="button" class="button primary" style="${TOUCH}"
-                    :disabled="!m.canSubmit || m.categoriesLoading" data-testid="submit-draft" :aria-keyshortcuts="shortcuts.send" @click="c.submit()">{{ c.text.submit }}</button>
-            <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
-            <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
-            <button type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
+                    :disabled="!m.canSubmit || m.categoriesLoading" data-testid="submit-draft" :aria-keyshortcuts="shortcuts.send" @click="c.submit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
+            <a v-if="!recorderOnly" href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
+            <button v-if="!recorderOnly && m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
+            <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading || m.phase === 'submitting'" @click="c.another()">{{ c.text.title }}</button>
           </fieldset>
         </template>
       </div>
@@ -1566,7 +1582,7 @@ export const RECORDING_TEMPLATE = `
         {{ m.phase === 'review' ? 'Entwurf sichern' : c.text.retrySave }}
       </button>
     </div>
-    <div v-if="!m.isPrivate && m.editableDraftId" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+    <div v-if="!recorderOnly && !m.isPrivate && m.editableDraftId" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
       <button ref="audioEditButton" type="button" class="button" style="${TOUCH}"
               data-testid="edit-created-audio" @click="openAudioEdits">Audio bearbeiten</button>
     </div>
@@ -1577,7 +1593,7 @@ export const RECORDING_TEMPLATE = `
 export const RecordingView = {
     name: 'ClinicRecordingView',
     components: { CorrectionView, DraftSendFields, RequiredCategories },
-    emits: ['open', 'worklist'],
+    emits: ['open', 'worklist', 'take'],
     props: {
         client: { type: Object, default: null },
         currentUser: { type: Object, required: true },
@@ -1587,6 +1603,9 @@ export const RecordingView = {
         authorized: { type: Function, default: null },
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
+        recorderOnly: Boolean,
+        active: { type: Boolean, default: true },
+        target: { type: Object, default: null },
     },
     setup(props, ctx) {
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
@@ -1606,8 +1625,11 @@ export const RecordingView = {
             authorized,
             oneButton: true,
             draftMetadata: true,
-            draftId: history?.state?.recordingDraftId,
-            onDraft: (id) => history?.replaceState({ ...history.state, recordingDraftId: id }, ''),
+            draftId: props.target ? (props.target.append ? null : props.target.id) : history?.state?.recordingDraftId,
+            appendDraftId: props.target?.append ? props.target.id : null,
+            onDraft: (id) => {
+                if (props.active) history?.replaceState({ ...history.state, recordingDraftId: id }, '');
+            },
             preflightOnMount: true,
             preflightPath: '/api/clinic/v1/recording-takes/preflight',
             onOpen: (payload) => emit('open', payload),
@@ -1622,6 +1644,23 @@ export const RecordingView = {
         const off = c.subscribe(() => {
             tick.value += 1;
             recordLevel.sync(c.machine.getState().phase);
+            const phase = c.machine.getState().phase;
+            if (props.active === false && phase === 'recording') c.machine.pauseActiveMedia(phase);
+            const model = c.model();
+            emit('take', {
+                open: ['recording', 'paused', 'review', 'failed', 'sending'].includes(phase),
+                busy: phase === 'sending' || ['submitting', 'retryPending'].includes(model.phase),
+                privateTake: model.isPrivate,
+            });
+        });
+        V.watch?.(() => props.active, (active) => {
+            if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
+        });
+        ctx?.expose?.({
+            resumeTake: (send) => {
+                if (c.machine.getState().phase === 'paused') return send ? c.stop() : c.resume();
+            },
+            restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
         V.watch?.(authorized, () => c.handmic.sync());
@@ -1675,6 +1714,8 @@ export const RecordingView = {
         });
         const focusTarget = V.computed(() => {
             const { mode, phase, created, privateSaved, retryingTake } = m.value;
+            if (privateSaved && props.recorderOnly) return '[data-testid="private-saved"]';
+            if (['submitted', 'notDraft'].includes(phase) && props.recorderOnly) return '[data-testid="status"]';
             if (privateSaved || phase === 'submitted' || phase === 'notDraft') return '[data-testid="open-created"]';
             if (retryingTake || (mode === 'record' && !created && ['review', 'failed'].includes(phase))) return '[data-testid="rec-send"]';
             if (created) return '[data-testid="submit-draft"]:not(:disabled), [data-testid="open-created"]';
@@ -1804,7 +1845,7 @@ export const RecordingView = {
         const { state: keyBindings } = useKeyBindings(V, props.client, () => props.currentUser.id);
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
         const filledMeter = V.computed(() => Math.ceil(Math.sqrt(level.value) * 24));
-        const canUseShortcuts = () => !editingDraft.value && m.value.mode === 'record' && m.value.authorized;
+        const canUseShortcuts = () => props.active !== false && !editingDraft.value && m.value.mode === 'record' && m.value.authorized;
         const finishAction = () => {
             const { phase, created, canSubmit, categoriesLoading, routing, isPrivate } = m.value;
             if (routing || isPrivate) return null;
@@ -1860,7 +1901,7 @@ export const RecordingView = {
             if (m.value.routing) void c.checkRouting();
         }
         const space = (event) => {
-            if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing
+            if (props.active === false || event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing
                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                 || !hasSpaceFallback() || !scopedKeyEvent(event, root.value)
                 || isTypingTarget(event.target) || isControlTarget(event.target)

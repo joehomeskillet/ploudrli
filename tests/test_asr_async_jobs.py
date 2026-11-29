@@ -718,8 +718,7 @@ def test_deleting_a_recording_cancels_its_remote_job(audio, monkeypatch):
         provider_task_context(recording.id, 'asr_endpoint', audio).save({'job_id': 'job0008', 'base_url': BASE})
         db.session.expire_all()
         recording = db.session.get(Recording, recording.id)
-        with patch('src.services.webhook_dispatch.emit_webhook_event'):
-            delete_recording_completely(recording, storage=Mock())
+        delete_recording_completely(recording, storage=Mock())
     assert cancelled == ['job0008']
 
 
@@ -1092,9 +1091,7 @@ def _process(job_id, error=None, retry_count=0):
         job.retry_count = retry_count
         db.session.commit()
         runner = Mock(side_effect=error) if error is not None else Mock(return_value=None)
-        with patch.object(job_queue, '_run_audio_job', runner), \
-             patch.object(job_queue, '_emit_failure_webhook'), \
-             patch.object(job_queue, '_emit_completion_webhook'):
+        with patch.object(job_queue, '_run_audio_job', runner):
             job_queue._process_job(job)
     with app.app_context():
         job = db.session.get(ProcessingJob, job_id)

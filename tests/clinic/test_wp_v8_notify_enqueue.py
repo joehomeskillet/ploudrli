@@ -18,7 +18,8 @@ from src.clinic.models import ClinicDictation
 from src.database import db
 from src.models import Notification, ProcessingJob, Recording
 from src.services.job_queue import ClinicJobError, job_queue
-from tests.clinic.test_wp_v8_lease_and_acceptance_defaults import Browser, ROOT, TEXT, _seed
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_mounted_transitions_enqueue_after_commit(tmp_path):
@@ -30,6 +31,8 @@ def test_mounted_transitions_enqueue_after_commit(tmp_path):
 
 
 def exercise(app):
+    from tests.clinic.test_wp_v8_lease_and_acceptance_defaults import Browser, TEXT, _seed
+
     users, target = _seed(app)
     did, author, actor = target['id'], users['author'], users['typist']
     policy.register_grant_provider(lambda uid: [policy.Grant('all', frozenset({

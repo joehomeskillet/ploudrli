@@ -289,7 +289,7 @@ export function createOfflineViewController(options) {
     }
 
     /** Re-checks the grant, decrypts one draft and hands it to the caller. The value is not kept. */
-    async function restore(dictationId, sequence) {
+    async function restore(dictationId, sequence, receive = opts.onRestore) {
         if (state.phase !== 'unlocked' || !state.online) return null;
         try {
             const auth = await authorize();
@@ -298,7 +298,7 @@ export function createOfflineViewController(options) {
             state.lastContact = now();
             const value = await store.load({ dictationId, sequence });
             say(TEXT.restored, 'success');
-            if (typeof opts.onRestore === 'function') opts.onRestore({ dictationId, sequence, value });
+            if (typeof receive === 'function') receive({ dictationId, sequence, value });
             return true;
         } catch (e) {
             say(messageFor(e && e.code, TEXT.restoreFailed), 'error');

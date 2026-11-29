@@ -601,8 +601,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # enqueue set SUMMARIZING; like the other exits, finish_processing
             # sets COMPLETED and runs the steps that follow it (#412).
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=False, error="LLM client not configured")
             return
 
         recording.status = 'SUMMARIZING'
@@ -617,8 +615,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             recording.summary = "[Summary skipped due to short transcription]"
             db.session.commit()
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
             return
 
         # Prompt levels come from resolve_summary_instructions (owner's view of
@@ -812,8 +808,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # so an export hiccup cannot reach the except below and
             # overwrite a good summary with an error.
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
 
         except RecordingDeletedDuringJob:
             # Not a summary failure: nothing may be written to this id (#597).
@@ -2480,9 +2474,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     # error, and a summary reprocess recovers it (#583).
                     log_failure(current_app.logger, logging.ERROR,
                                 f"Auto-summary failed for recording {recording_id}; transcript kept", summary_err)
-                    from src.services.webhook_dispatch import emit_summary_result
-                    emit_summary_result(db.session.get(Recording, recording_id), ok=False,
-                                        error=summary_err.stored_summary)
 
             # Auto-translation: admin setting prevails over the user preference.
             # Both must allow it; the recording status stays untouched.

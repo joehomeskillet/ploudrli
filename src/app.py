@@ -1099,7 +1099,6 @@ from src.api.system import system_bp, init_system_helpers
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
-from src.api.webhooks import webhooks_bp
 
 # Database initialization (extracted to src/init_db.py)
 from src.init_db import initialize_database
@@ -1158,12 +1157,6 @@ csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (
 # chunk request is a fetch call from our own SPA, which already carries
 # the token, so no exemption is needed here.
 app.register_blueprint(recording_sessions_bp)
-
-# Webhooks (#275): under /api/v1, CSRF-exempt so API-token clients can
-# manage their endpoints programmatically. SPA callers still attach the
-# X-CSRFToken header for cookie-auth requests.
-app.register_blueprint(webhooks_bp)
-csrf.exempt(webhooks_bp)
 
 
 def register_clinic_resources(flask_app):

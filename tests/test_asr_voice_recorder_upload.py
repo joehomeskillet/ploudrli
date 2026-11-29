@@ -14,7 +14,7 @@ from werkzeug.datastructures import FileStorage, MultiDict
 
 from src.api.recordings import ingest_uploaded_recording
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.utils.ffprobe import FFProbeError
 
 
@@ -97,14 +97,17 @@ def _upload_mocks(staging_dir):
         db.session.commit()
         return job.id
 
-    with patch("src.api.recordings.get_storage_service", return_value=storage), \
-         patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac"}), \
-         patch("src.services.recording_ingestion.convert_if_needed", side_effect=convert), \
-         patch("src.services.recording_ingestion.get_duration", return_value=12.5), \
-         patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
-         patch("src.services.job_queue.job_queue.enqueue", side_effect=enqueue) as enqueue_mock, \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook_mock:
-        yield storage, enqueue_mock, webhook_mock
+    before = {row.id for row in WebhookDelivery.query.all()}
+    try:
+        with patch("src.api.recordings.get_storage_service", return_value=storage), \
+             patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac"}), \
+             patch("src.services.recording_ingestion.convert_if_needed", side_effect=convert), \
+             patch("src.services.recording_ingestion.get_duration", return_value=12.5), \
+             patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
+             patch("src.services.job_queue.job_queue.enqueue", side_effect=enqueue) as enqueue_mock:
+            yield storage, enqueue_mock
+    finally:
+        assert {row.id for row in WebhookDelivery.query.all()} == before
 
 
 def _post(client, payload=b"audio-bytes", filename="voice.m4a", **fields):
@@ -124,7 +127,7 @@ def test_identical_retry_reuses_recording_without_new_job_or_event(tmp_path):
     with app.app_context():
         user = _user("ingest_retry")
         try:
-            with _upload_mocks(str(tmp_path)) as (storage, enqueue, webhook):
+            with _upload_mocks(str(tmp_path)) as (storage, enqueue):
                 first = _replay_ingest(user, payload=b"same-recording")
                 second = _replay_ingest(user, payload=b"same-recording")
 
@@ -138,7 +141,6 @@ def test_identical_retry_reuses_recording_without_new_job_or_event(tmp_path):
             assert Recording.query.filter_by(user_id=user.id).count() == 1
             assert len(storage.uploaded) == 1
             assert enqueue.call_count == 1
-            assert webhook.call_count == 1
         finally:
             _cleanup_user(user)
 
@@ -147,7 +149,7 @@ def test_failed_replay_job_recovery_cleans_retry_staging_file(tmp_path):
     with app.app_context():
         user = _user("ingest_recovery_cleanup")
         try:
-            with _upload_mocks(str(tmp_path)) as (_, enqueue, _):
+            with _upload_mocks(str(tmp_path)) as (_, enqueue):
                 first = _replay_ingest(user, payload=b"recovery-audio")
                 recording = db.session.get(Recording, first.get_json()["id"])
                 ProcessingJob.query.filter_by(recording_id=recording.id).delete()
@@ -246,7 +248,7 @@ def test_normal_web_upload_still_returns_202(tmp_path):
         client = app.test_client()
         _login(client, user)
         try:
-            with _upload_mocks(str(tmp_path)) as (storage, enqueue, webhook):
+            with _upload_mocks(str(tmp_path)) as (storage, enqueue):
                 response = _post(client, payload=b"normal-upload", filename="Interview_One.m4a",
                                  notes="Recorded through the receiver", file_last_modified="1700000000000",
                                  duration="999999")
@@ -262,7 +264,6 @@ def test_normal_web_upload_still_returns_202(tmp_path):
             assert recording.processing_source == "upload"
             assert len(storage.uploaded) == 1
             assert enqueue.call_count == 1
-            assert webhook.call_count == 1
         finally:
             _cleanup_user(user)
 
@@ -281,7 +282,7 @@ def test_undecodable_upload_returns_400_without_ffmpeg_details(tmp_path):
         client = app.test_client()
         _login(client, user)
         try:
-            with _upload_mocks(str(tmp_path)) as (_, enqueue, webhook), \
+            with _upload_mocks(str(tmp_path)) as (_, enqueue), \
                  patch("src.services.recording_ingestion.get_codec_info", side_effect=FFProbeError("unprobeable")), \
                  patch("src.services.recording_ingestion.convert_if_needed", side_effect=FFmpegError(_FFMPEG_FAILURE)):
                 response = _post(client, payload=b"This is not audio.\n")
@@ -291,7 +292,7 @@ def test_undecodable_upload_returns_400_without_ffmpeg_details(tmp_path):
             text = response.get_data(as_text=True).lower()
             assert "ffmpeg" not in text and "_staging" not in text and str(tmp_path).lower() not in text
             assert list(tmp_path.iterdir()) == []
-            assert enqueue.call_count == 0 and webhook.call_count == 0
+            assert enqueue.call_count == 0
             assert Recording.query.filter_by(user_id=user.id).count() == 0
         finally:
             _cleanup_user(user)

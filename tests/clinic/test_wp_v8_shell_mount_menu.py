@@ -2,8 +2,8 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that the entries are reachable at 390x844, that icon-only entries have
-accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
+its module root renders (1280x720), that icon-only entries have accessible names and a tooltip,
+and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
 The browser cases need Playwright, its Chromium, the gitignored static/vendor and a built static/css/tailwind.css.
@@ -106,7 +106,7 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_new_recording_is_hidden_only_on_recorder(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 

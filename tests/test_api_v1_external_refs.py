@@ -96,7 +96,7 @@ def test_recording_list_serializes_metadata_with_external_refs(world, stored_ref
     assert [r["ref"] for r in item["external_refs"]] == [EVENT["ref"]]
 
 
-def test_a_ref_change_moves_updated_at_and_fires_a_webhook(world):
+def test_a_ref_change_moves_updated_at_without_a_webhook(world):
     with app.app_context():
         r = db.session.get(Recording, world["rec"])
         r.updated_at = datetime(2020, 1, 1)
@@ -108,6 +108,4 @@ def test_a_ref_change_moves_updated_at_and_fires_a_webhook(world):
         db.session.add(RecordingExternalRef(recording_id=r.id, user_id=r.user_id, **EVENT))
         db.session.commit()
         assert db.session.get(Recording, world["rec"]).updated_at > datetime(2025, 1, 1)
-        payloads = [json.loads(d.payload)["data"] for d in WebhookDelivery.query.filter_by(webhook_id=hook_id)]
-    assert [p["fields_changed"] for p in payloads] == [["external_refs"]]
-    assert [x["ref"] for x in payloads[0]["external_refs"]] == [EVENT["ref"]]
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0

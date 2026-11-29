@@ -1,5 +1,5 @@
 """Review fixes for the translation feature (#538): chunk size, save errors,
-job retry, webhook contract, and translations that follow their transcript."""
+job retry, change tracking, and translations that follow their transcript."""
 import json
 import uuid
 from unittest.mock import patch
@@ -199,12 +199,10 @@ def test_the_database_allows_one_active_job_per_recording_and_type(user):
         db.session.commit()
 
 
-# 4. Webhook contract ------------------------------------------------------
+# 4. Change tracking -------------------------------------------------------
 
-def test_a_translation_moves_updated_at_but_is_not_a_webhook_field():
+def test_a_translation_moves_updated_at():
     assert 'transcription_translation' in recording_changes.TRACKED_FIELDS
-    assert 'transcription_translation' not in recording_changes.WEBHOOK_FIELD_NAMES
-    assert 'translation' not in recording_changes.WEBHOOK_FIELD_NAMES.values()
 
 
 # 5. The translation follows its transcript ----------------------------------

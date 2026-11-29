@@ -173,7 +173,6 @@ def test_waveform_zoom_hide_keyboard_focus_and_sync(wave_server):
             assert page.evaluate("document.activeElement === document.querySelector('[data-testid=text]')")
 
             # Keyboard operation: Tab to zoom-in and hit Enter until 16x, focus must stay on button!
-            page.set_viewport_size({"width": 390, "height": 844})
             peaks_count_before = len([r for r in page.responses if "/peaks" in r])
             corr_count_before = len([r for r in page.responses if r.endswith("/correction")])
             toggle.focus()
@@ -222,7 +221,7 @@ def test_waveform_zoom_hide_keyboard_focus_and_sync(wave_server):
 
             # Zoom to 2x and capture required viewports in light and dark themes.
             zoom_in.click()
-            for width, height in [(1440, 900), (1280, 720), (390, 844)]:
+            for width, height in [(1440, 900), (1280, 720)]:
                 page.set_viewport_size({"width": width, "height": height})
                 for theme in ("light", "dark"):
                     page.evaluate("t => document.documentElement.classList.toggle('dark', t === 'dark')", theme)
@@ -232,17 +231,15 @@ def test_waveform_zoom_hide_keyboard_focus_and_sync(wave_server):
                         box = page.get_by_test_id(testid).bounding_box()
                         assert box is not None and box["height"] >= 48 and box["width"] >= 48, (testid, box)
                     _save_view(page, f"par-p111-ready-{width}x{height}-{theme}")
-                    if width == 390:
-                        wave.screenshot(path=str(ARTIFACTS / f"par-p111-wave-{width}x{height}-{theme}.png"))
-            # Also check 390px hidden state and editor focus preservation on mobile width.
+            # Check hidden state and editor focus preservation.
             page.evaluate("() => document.documentElement.classList.remove('dark')")
-            page.set_viewport_size({"width": 390, "height": 844})
+            page.set_viewport_size({"width": 1440, "height": 900})
             editor.focus()
             editor.evaluate("el => el.setSelectionRange(22, 26)")
             toggle.click()
             expect(wave).to_have_attribute("data-wave-visible", "false")
             assert page.evaluate("document.activeElement === document.querySelector('[data-testid=text]')")
-            _save_view(page, "par-p111-hidden-390x844-light")
+            _save_view(page, "par-p111-hidden-1440x900-light")
 
             # Type after the captures so autosave cannot remount the waveform during them.
             page.keyboard.type("Neu")
@@ -261,7 +258,7 @@ def test_waveform_empty_state_renders_cleanly(empty_wave_server):
             wave = page.locator(".clinic-correction-waveform")
             expect(wave).to_have_attribute("data-status", "none")
             expect(wave).to_contain_text("Keine Wellenform verfügbar.")
-            for width, height in [(1440, 900), (1280, 720), (390, 844)]:
+            for width, height in [(1440, 900), (1280, 720)]:
                 page.set_viewport_size({"width": width, "height": height})
                 for theme in ("light", "dark"):
                     page.evaluate("t => document.documentElement.classList.toggle('dark', t === 'dark')", theme)

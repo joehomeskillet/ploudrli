@@ -16,7 +16,6 @@ from src.clinic.retention_eligibility import eligible_for_retention
 from src.clinic.recording_type import PRIVATE_WEB_SOURCE
 from src.database import db
 from src.models import ProcessingJob, Recording, Webhook, WebhookDelivery
-from src.services.webhook_dispatch import enqueue_event
 from test_wp_v8_assignment_route import ROOT, _client, _dictation, _staff_pool, _user
 
 API = '/api/clinic/v1'
@@ -211,16 +210,15 @@ def _exercise():
         db.session.add(Webhook(user_id=author, name='Synthetic', url='https://example.invalid/hook',
                                events='["recording.updated"]'))
         db.session.commit()
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': source}) == 0
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': pending_id}) == 0
         assert WebhookDelivery.query.count() == 0
         report_recording = db.session.get(Recording, db.session.get(ClinicDictation, report).recording_id)
         report_recording.transcription = 'Synthetischer Bericht'
         report_id = report_recording.id
         db.session.commit()
-        assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': report_id}) == 1
+        assert WebhookDelivery.query.count() == 0
         assert report_recording.export_filename is None
         finish_processing(report_id)
+        assert WebhookDelivery.query.count() == 0
         assert report_recording.status == 'COMPLETED' and report_recording.completed_at is not None
         assert not Path(os.environ['AUTO_EXPORT_DIR']).exists()
         assert report_recording.export_filename is None

@@ -1,4 +1,4 @@
-"""Every API v1 and webhook route declares its authentication contract.
+"""Every API v1 route declares its authentication contract.
 
 Scoped tokens are refused on any route without require_scope, so a new route
 that forgets one is unusable for scoped tokens; this test fails first, with
@@ -20,8 +20,6 @@ EXPECTED = {
     "process": {"inquire_v1", "api_regenerate_title", "start_transcription", "start_summarization",
                 "chat_with_recording", "batch_transcribe_recordings"},
     "delete": {"delete_recording", "delete_recording_audio", "batch_delete_recordings"},
-    "webhooks": {"list_webhooks", "create_webhook", "get_webhook", "update_webhook", "delete_webhook",
-                 "rotate_secret", "test_fire", "list_deliveries", "get_delivery", "replay_delivery"},
     "": {"get_current_token", "revoke_current_token", "get_capabilities", "exchange_sso_token"},      # any valid token
     "public": {"get_sso_status"},   # no authentication; a token sent there is ignored
     "session": {"list_recording_changes"},
@@ -32,7 +30,7 @@ def _actual():
     found = {}
     for rule in app.url_map.iter_rules():
         bp = rule.endpoint.split(".", 1)[0]
-        if bp not in ("api_v1", "webhooks"):
+        if bp != "api_v1":
             continue
         view = app.view_functions[rule.endpoint]
         name = rule.endpoint.split(".", 1)[1]
@@ -47,7 +45,7 @@ def _actual():
     return found
 
 
-def test_every_v1_and_webhook_route_declares_a_scope():
+def test_every_v1_route_declares_a_scope():
     missing = sorted(name for name, scopes in _actual().items() if scopes is None)
     assert not missing, f"routes without an authentication declaration: {missing}"
 
