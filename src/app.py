@@ -1303,6 +1303,7 @@ def register_clinic_audio(flask_app):
         return may(user.id, name, dictation)
 
     originals_root = startup.originals_root(flask_app)
+    graphic_store = GraphicStore(originals_root)
     load_sources = app_wiring.make_source_loader(originals_root)
     protection_store = app_wiring.DurableProtectionStore(
         lambda user_id, dictation_id: may(user_id, 'play', db.session.get(ClinicDictation, dictation_id)),
@@ -1313,6 +1314,10 @@ def register_clinic_audio(flask_app):
         dictation = db.session.get(ClinicDictation, dictation_id)
         return None if dictation is None else bundle_store.load(
             dictation, originals_root, load_sources, include_audio=include_audio)
+
+    def bundle_graphic(actor, dictation_id, object_id):
+        _, data = graphic_store.get(dictation_id, object_id, actor_user_id=actor)
+        return data
 
     def bundle_persist(actor, dictation_id, doc, audio, expected):
         return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
@@ -1348,7 +1353,7 @@ def register_clinic_audio(flask_app):
     flask_app.register_blueprint(routes_bundle.create_blueprint(
         bundle_load, lambda actor, dictation_id, action: may(actor, action, db.session.get(ClinicDictation, dictation_id)),
         bundle_persist, lambda scope, digest, operation: bundle_store.run_locked(scope, digest, operation, run_once, may),
-        managed_client))
+        managed_client, bundle_graphic))
     flask_app.register_blueprint(routes_live.create_blueprint(
         may_edit_live, IngestService(originals_root), drafts=drafts,
         stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
@@ -1360,7 +1365,7 @@ def register_clinic_audio(flask_app):
         run_once=run_once, require_if_match=True))
     flask_app.register_blueprint(routes_correction_documents.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation)))
-    flask_app.register_blueprint(create_graphics_blueprint(GraphicStore(originals_root)))
+    flask_app.register_blueprint(create_graphics_blueprint(graphic_store))
     # V8 alignment (v8-86)
     from src.clinic import alignment_job, routes_alignment
     from src.services.job_queue import register_clinic_handler
