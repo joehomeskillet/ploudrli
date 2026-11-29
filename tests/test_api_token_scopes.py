@@ -118,7 +118,6 @@ def test_a_read_token_reads(world):
     ("delete", "/api/v1/recordings/{rec}", None, "delete"),
     ("post", "/api/v1/recordings/{rec}/chat", {"message": "hi"}, "process"),
     ("post", "/api/v1/recordings/{rec}/transcribe", {}, "process"),
-    ("get", "/api/v1/webhooks", None, "webhooks"),
     ("put", "/api/v1/settings/auto-summarization", {"enabled": False}, "account"),
 ])
 def test_a_read_token_is_refused_with_no_side_effect(world, method, path, body, needed):

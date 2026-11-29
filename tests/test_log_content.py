@@ -117,8 +117,7 @@ def test_summary_generation_logs_no_summary_at_info(world, log):
     with app.app_context():
         with patch.object(proc, "client", MagicMock()), \
              patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"):
+             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).summary == SUMMARY
@@ -341,7 +340,6 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
         with patch.object(llm, "client", c), patch.object(proc, "client", c), \
              patch.object(llm, "TEXT_MODEL_NAME", "fake-model"), \
              patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"), \
              pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
@@ -382,7 +380,6 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
             return True
 
         with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
              patch("src.services.email.send_transcription_failed_email", side_effect=email):
             job_queue._process_job(job)
         db.session.expire_all()
@@ -391,7 +388,6 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
                  "email": sent["email"]}
         assert job.status == "failed" and rec.status == "FAILED"
-    emit.assert_not_called()
     for name, text in texts.items():
         assert "status 400" in text and PROVIDER_MESSAGE in text, name
         for marker in B1_MARKERS:

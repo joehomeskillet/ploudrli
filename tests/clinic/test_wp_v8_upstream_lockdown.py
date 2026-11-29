@@ -29,7 +29,6 @@ HIDDEN = {
         "Prompts tab": ("generative_summary", ['id="tab-prompts"', 'id="content-prompts"']),
         "Speakers tab": ("speaker_identification", ['id="tab-speakers"', 'id="content-speakers"']),
         "API tokens tab": ("personal_api_tokens", ['id="tab-tokens"', 'id="content-tokens"']),
-        "Webhooks tab": ("user_webhooks", ['id="tab-webhooks"', 'id="content-webhooks"', "account-webhooks.js"]),
     },
     "/admin": {
         "Default prompts tab": ("generative_summary", ["activeTab = 'prompts'", "activeTab !== 'prompts'"]),
@@ -107,6 +106,13 @@ def test_clinic_mode_renders_no_disabled_entry(clinic_pages, page, entry, featur
 def test_clinic_mode_off_renders_every_entry_as_before(upstream_pages, page, entry, feature, markers):
     for marker in markers:
         assert marker in upstream_pages[page], f"{page}: {entry} missing without clinic mode ({marker})"
+
+
+def test_webhooks_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstream_pages):
+    for pages in (clinic_pages, upstream_pages):
+        body = pages["/account"]
+        for marker in ('id="tab-webhooks"', 'id="content-webhooks"', "account-webhooks.js"):
+            assert marker not in body, marker
 
 
 def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):

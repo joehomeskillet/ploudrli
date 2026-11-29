@@ -318,9 +318,7 @@ def test_deletion_never_calls_the_webhook_dispatcher(ctx):
     from src.services.recording_deletion import delete_recording_completely
     user = _user()
     rec = _rec(user)
-    with patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
-        delete_recording_completely(rec, storage=MagicMock())
-    emit.assert_not_called()
+    delete_recording_completely(rec, storage=MagicMock())
     assert db.session.get(Recording, rec.id) is None
 
 

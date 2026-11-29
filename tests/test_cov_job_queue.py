@@ -3,8 +3,8 @@
 These complement tests/test_job_queue_race_condition.py (which covers the
 atomic-claim concurrency path). Here we drive the public + internal methods
 directly with workers OFF (conftest sets JOB_QUEUE_WORKERS=SUMMARY_QUEUE_WORKERS=0),
-mocking the task functions, storage materialize layer, and the webhook dispatcher so
-no real audio processing or network I/O happens.
+mocking the task functions and the storage materialize layer so no real audio
+processing or network I/O happens.
 
 Shared-DB note: the pytest session DB is shared across test files and the
 queue singleton is global, so every assertion is scoped to job/recording IDs
@@ -351,8 +351,7 @@ def test_process_job_transcribe_dispatches_task_and_completes(track):
 
     with patch("src.tasks.processing.transcribe_audio_task", fake_task), \
          patch("src.services.storage.get_storage_service", return_value=storage), \
-         patch("os.path.exists", return_value=True), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+         patch("os.path.exists", return_value=True):
         job_queue._process_job(job)
 
     fake_task.assert_called_once()
@@ -363,8 +362,6 @@ def test_process_job_transcribe_dispatches_task_and_completes(track):
     args = fake_task.call_args[0]
     assert args[1] == rid
     assert args[2] == "/tmp/jq_test.mp3"
-
-    emit.assert_not_called()
 
     refreshed = db.session.get(ProcessingJob, jid)
     assert refreshed.status == "completed"
@@ -532,15 +529,13 @@ def test_permanent_error_fails_without_retry(track):
     job = _claim(rid, SUMMARY_JOBS, "summary")
 
     boom = MagicMock(side_effect=RuntimeError("Error code: 401 - invalid api key"))
-    with patch("src.tasks.processing.generate_summary_only_task", boom), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as fail_hook:
+    with patch("src.tasks.processing.generate_summary_only_task", boom):
         job_queue._process_job(job)
 
     refreshed = db.session.get(ProcessingJob, jid)
     assert refreshed.status == "failed"
     assert refreshed.retry_count == 1   # incremented once, but not retried
     assert db.session.get(Recording, rid).status == "FAILED"
-    fail_hook.assert_not_called()
 
 
 def test_recording_deleted_while_the_job_runs_drops_the_job(track):
@@ -561,13 +556,11 @@ def test_recording_deleted_while_the_job_runs_drops_the_job(track):
         db.session.commit()
 
     with patch("src.tasks.processing.generate_summary_only_task", side_effect=delete_then_write), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as fail_hook, \
          patch.object(job_queue, "_emit_failure_email") as fail_mail:
         job_queue._process_job(job)
 
     assert db.session.get(Recording, rid) is None
     assert db.session.get(ProcessingJob, jid) is None
-    fail_hook.assert_not_called()
     fail_mail.assert_not_called()
 
 
@@ -657,11 +650,9 @@ def test_transcription_runner_handles_a_missing_materialized_file(track):
     storage = _fake_materialized("/tmp/does_not_exist_xyz.mp3")
     with patch("src.tasks.processing.transcribe_audio_task", fake_task), \
          patch("src.services.storage.get_storage_service", return_value=storage), \
-         patch("os.path.exists", return_value=False), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as started:
+         patch("os.path.exists", return_value=False):
         job_queue._process_job(job)
 
-    started.assert_not_called()
     fake_task.assert_called_once()        # task still runs
 
 
@@ -831,16 +822,15 @@ def _real_summary_step(llm):
     with patch.object(proc, "client", MagicMock()), \
          patch.object(proc, "call_llm_completion", llm), \
          patch.object(proc, "queue_inquire_chunks"), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch.object(job_queue, "_emit_failure_email"):
-        yield emit
+        yield None
 
 
 @pytest.mark.parametrize("job_type", ["summarize", "reprocess_summary"])
 def test_summary_job_llm_403_marks_job_failed(track, job_type):
     rid, jid, job = _summary_job_with_real_task(track, job_type)
     llm = MagicMock(side_effect=RuntimeError("Error code: 403 - Forbidden"))
-    with _real_summary_step(llm) as emit:
+    with _real_summary_step(llm):
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -853,7 +843,6 @@ def test_summary_job_llm_403_marks_job_failed(track, job_type):
     assert rec.summary == "[Summary generation failed: Error code: 403 - Forbidden]"
     assert rec.error_message == "[Summary generation failed: Error code: 403 - Forbidden]"
     assert rec.transcription == _KEPT_TRANSCRIPT
-    emit.assert_not_called()
 
 
 def test_failed_summary_job_can_be_retried(track):
@@ -877,7 +866,7 @@ def test_failed_summary_job_can_be_retried(track):
 def test_transient_summary_error_requeues_job(track):
     rid, jid, job = _summary_job_with_real_task(track, "reprocess_summary")
     llm = MagicMock(side_effect=RuntimeError("temporary network blip"))
-    with _real_summary_step(llm) as emit:
+    with _real_summary_step(llm):
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -888,7 +877,6 @@ def test_transient_summary_error_requeues_job(track):
     assert rec.summary.startswith("[Summary generation failed:")
     assert rec.status == "SUMMARIZING"          # still pending, not FAILED
     assert rec.transcription == _KEPT_TRANSCRIPT
-    emit.assert_not_called()
 
 
 def test_reprocess_summary_success_stays_completed(track):
@@ -1000,7 +988,6 @@ def test_merge_mergeerror_commits_user_safe_text(track):
     from src.services.recording_merge import MergeError
     rid, jid, job = _merge_job(track)
     with patch("src.services.recording_merge.run_merge_job", side_effect=MergeError(_MERGE_MSG)), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch("src.services.email.send_transcription_failed_email") as fail_mail:
         job_queue._process_job(job)
 
@@ -1014,7 +1001,6 @@ def test_merge_mergeerror_commits_user_safe_text(track):
     assert rec.error_message == _MERGE_MSG
     assert _MERGE_MSG in rec.transcription
     assert "is not defined" not in (rec.transcription or "")
-    emit.assert_not_called()
     fail_mail.assert_not_called()
 
 
@@ -1022,7 +1008,6 @@ def test_merge_terminal_failure_emails_without_a_webhook(track):
     from src.services.recording_merge import MergeError
     rid, jid, job = _merge_job(track, retry_count=MAX_RETRIES - 1)
     with patch("src.services.recording_merge.run_merge_job", side_effect=MergeError(_MERGE_MSG)), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch("src.services.email.send_transcription_failed_email", return_value=True) as fail_mail:
         job_queue._process_job(job)
 
@@ -1030,7 +1015,6 @@ def test_merge_terminal_failure_emails_without_a_webhook(track):
     refreshed = db.session.get(ProcessingJob, jid)
     assert refreshed.status == "failed"
     assert refreshed.retry_count == MAX_RETRIES
-    emit.assert_not_called()
     fail_mail.assert_called_once()
     rec = db.session.get(Recording, rid)
     assert rec.status == "FAILED"
@@ -1042,13 +1026,11 @@ def test_merge_terminal_failure_emails_without_a_webhook(track):
 def test_merge_job_success_completes_without_failure_notice(track):
     rid, jid, job = _merge_job(track)
     with patch("src.services.recording_merge.run_merge_job", return_value=None), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch("src.services.email.send_transcription_failed_email") as fail_mail:
         job_queue._process_job(job)
 
     db.session.expire_all()
     assert db.session.get(ProcessingJob, jid).status == "completed"
-    emit.assert_not_called()
     fail_mail.assert_not_called()
 
 
@@ -1092,7 +1074,6 @@ def test_http_500_unauthorized_requeues_transcription(track, error):
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=ProviderError(error)), \
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as fail_hook, \
          patch.object(job_queue, "_emit_failure_email") as fail_mail:
         job_queue._process_job(job)
 
@@ -1101,7 +1082,6 @@ def test_http_500_unauthorized_requeues_transcription(track, error):
     assert refreshed.status == "queued"
     assert refreshed.retry_count == 1
     assert db.session.get(Recording, rid).audio_path == "/tmp/jq_test.mp3"
-    fail_hook.assert_not_called()
     fail_mail.assert_not_called()
 
 
@@ -1127,25 +1107,22 @@ def _transcribe_job_ending(track, final_status):
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=runner), \
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch("src.services.email.send_transcription_complete_email", return_value=True) as ready_mail:
         job_queue._process_job(job)
     db.session.expire_all()
-    return rid, jid, emit, ready_mail
+    return rid, jid, ready_mail
 
 
 def test_a_failed_recording_gets_no_transcription_ready_notices(track):
-    rid, jid, emit, ready_mail = _transcribe_job_ending(track, "FAILED")
+    rid, jid, ready_mail = _transcribe_job_ending(track, "FAILED")
     assert db.session.get(ProcessingJob, jid).status == "completed"
     assert db.session.get(Recording, rid).status == "FAILED"
-    emit.assert_not_called()
     ready_mail.assert_not_called()
 
 
 def test_a_completed_transcription_still_sends_the_ready_notices(track):
-    rid, jid, emit, ready_mail = _transcribe_job_ending(track, "COMPLETED")
+    rid, jid, ready_mail = _transcribe_job_ending(track, "COMPLETED")
     assert db.session.get(ProcessingJob, jid).status == "completed"
-    emit.assert_not_called()
     ready_mail.assert_called_once()
 
 
@@ -1183,22 +1160,20 @@ def _empty_transcript_job(track, job_type="transcribe", notify=True,
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=runner), \
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
          patch.object(email_service, "is_smtp_configured", return_value=True), \
          patch.object(email_service, "_send_email", return_value=True) as send:
         job_queue._process_job(job)
     db.session.expire_all()
-    return rid, jid, emit, send
+    return rid, jid, send
 
 
 @pytest.mark.parametrize("job_type", ["transcribe", "reprocess_transcription"])
 def test_an_empty_transcript_sends_one_failure_email_without_a_webhook(track, job_type):
     from src.tasks.processing import EMPTY_TRANSCRIPT_MESSAGE
-    rid, jid, emit, send = _empty_transcript_job(track, job_type)
+    rid, jid, send = _empty_transcript_job(track, job_type)
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message, rec.transcription) == ("FAILED", EMPTY_TRANSCRIPT_MESSAGE, None)
     assert db.session.get(ProcessingJob, jid).status == "completed"
-    emit.assert_not_called()
     assert send.call_count == 1
     _, subject, html, text = send.call_args[0]
     assert subject.startswith("Transcription failed")
@@ -1206,8 +1181,7 @@ def test_an_empty_transcript_sends_one_failure_email_without_a_webhook(track, jo
 
 
 def test_an_empty_transcript_mails_nobody_who_did_not_opt_in(track):
-    rid, jid, emit, send = _empty_transcript_job(track, notify=False)
-    emit.assert_not_called()
+    rid, jid, send = _empty_transcript_job(track, notify=False)
     send.assert_not_called()
 
 
@@ -1216,12 +1190,11 @@ OVER_BUDGET = "Monthly transcription budget exceeded (120 of 100 minutes used)."
 
 @pytest.mark.parametrize("job_type", ["transcribe", "reprocess_transcription"])
 def test_an_exhausted_budget_sends_one_failure_email_without_a_webhook(track, job_type):
-    rid, jid, emit, send = _empty_transcript_job(track, job_type, message=OVER_BUDGET,
+    rid, jid, send = _empty_transcript_job(track, job_type, message=OVER_BUDGET,
                                                  returns_message=True, transcript="Old words.")
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message) == ("FAILED", OVER_BUDGET)
     assert db.session.get(ProcessingJob, jid).status == "completed"
-    emit.assert_not_called()
     assert send.call_count == 1
     _, subject, html, text = send.call_args[0]
     assert subject.startswith("Transcription failed")
@@ -1229,25 +1202,22 @@ def test_an_exhausted_budget_sends_one_failure_email_without_a_webhook(track, jo
 
 
 def test_an_exhausted_budget_mails_nobody_who_did_not_opt_in(track):
-    rid, jid, emit, send = _empty_transcript_job(track, notify=False, message=OVER_BUDGET,
+    rid, jid, send = _empty_transcript_job(track, notify=False, message=OVER_BUDGET,
                                                  returns_message=True)
-    emit.assert_not_called()
     send.assert_not_called()
 
 
 def test_a_failed_recording_with_an_unreturned_message_gets_no_failure_notices(track):
     """Only the message the task returned, or the empty-transcript one, counts as terminal."""
-    rid, jid, emit, send = _empty_transcript_job(track, message=OVER_BUDGET, returns_message=False,
+    rid, jid, send = _empty_transcript_job(track, message=OVER_BUDGET, returns_message=False,
                                                  transcript="Kept words.")
-    emit.assert_not_called()
     send.assert_not_called()
 
 
 def test_a_failed_summary_still_sends_no_transcription_failure(track):
     """#595: an unsuccessful summary keeps its transcript."""
     with patch("src.services.email.send_transcription_failed_email") as fail_mail:
-        rid, jid, emit, ready_mail = _transcribe_job_ending(track, "FAILED")
-    emit.assert_not_called()
+        rid, jid, ready_mail = _transcribe_job_ending(track, "FAILED")
     fail_mail.assert_not_called()
     ready_mail.assert_not_called()
 
@@ -1275,7 +1245,6 @@ def test_a_job_whose_recording_id_was_reused_leaves_the_new_row_alone(track):
     with patch("src.tasks.processing.transcribe_audio_task", side_effect=delete_and_reuse), \
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as fail_hook, \
          patch.object(job_queue, "_emit_failure_email") as fail_mail:
         job_queue._process_job(job)
 
@@ -1285,5 +1254,4 @@ def test_a_job_whose_recording_id_was_reused_leaves_the_new_row_alone(track):
     assert rec.status == "QUEUED"
     assert rec.transcription == "new upload"
     assert rec.error_message is None
-    fail_hook.assert_not_called()
     fail_mail.assert_not_called()

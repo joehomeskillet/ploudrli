@@ -138,7 +138,7 @@ SETTING_VALUE_KEYS = frozenset({
     'audit_log_enabled', 'audit_log_retention_days', 'audit_log_store_ip', 'audit_log_record_views',
     'audit_log_notice_dismissed',
     'users_can_delete', 'enable_auto_deletion', 'global_retention_days', 'deletion_mode',
-    'recording_tombstone_days', 'webhook_delivery_retention_days', 'webhook_omit_titles',
+    'recording_tombstone_days',
     'auto_export_delete_with_recording', 'video_retention', 'video_passthrough_asr', 'asr_async_jobs',
     'max_concurrent_uploads',
     'session_idle_timeout_minutes', 'api_query_tokens_enabled', 'sso_api_tokens_enabled',

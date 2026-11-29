@@ -1,10 +1,10 @@
 """Characterization tests: the machine-facing datetime formats (#412 safety net).
 
 Datetimes are stored as naive UTC. The API returns them as naive ISO strings
-without a zone suffix (the browser appends Z before converting to local time),
-and webhook envelopes carry an explicit Z. The per-user timezone work for #412
-changes only human-facing text, so every format checked here must stay exactly
-as it is, also when the container's own timezone (TZ) is not UTC.
+without a zone suffix (the browser appends Z before converting to local time).
+The per-user timezone work for #412 changes only human-facing text, so every
+format checked here must stay exactly as it is, also when the container's own
+timezone (TZ) is not UTC.
 
 SHARED-DB: the test user, recording and token are removed afterwards.
 """
@@ -21,7 +21,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import APIToken, Recording, User
-from src.services.webhook_dispatch import _build_envelope
 from src.utils.token_auth import hash_token
 
 MEETING = datetime(2026, 3, 4, 23, 30, 15)      # late evening UTC: a different day east of UTC
@@ -94,12 +93,3 @@ def test_api_v1_recording_formats(rec, container_tz):
         body = body.get("recording", body)
         assert body["meeting_date"] == "2026-03-04T23:30:15"
         assert body["created_at"] == "2026-03-05T06:13:46.123456"
-
-
-def test_webhook_envelope_timestamp_is_utc_with_z(container_tz):
-    before = datetime.utcnow().replace(microsecond=0)
-    env = _build_envelope("evt", "recording.completed", 1, {"id": 1})
-    ts = env["timestamp"]
-    assert ts.endswith("Z") and "+" not in ts
-    stamped = datetime.fromisoformat(ts[:-1])
-    assert abs((stamped - before).total_seconds()) < 60

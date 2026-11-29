@@ -87,8 +87,7 @@ def _post(uid, content, filename, **fields):
         session['_user_id'] = str(uid)
         session['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=0.25), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         return client.post(
             '/upload',
             data={'file': (io.BytesIO(content), filename), **fields},
