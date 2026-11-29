@@ -59,3 +59,6 @@ Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Aus
 
 ## FX-0ac108 – Tablet-Layout der Aufnahmeansicht
 Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahmeeinstellungen. Er prüft den langen Text der Stimmsteuerung und die Kopfleiste bei geschlossenem und geöffnetem Seitenmenü, ohne eine Aufnahme zu starten.
+
+## FX-f7da61 – Browserregression bei der Live-Übergabe
+Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium-Tests zum leeren Live-Entwurf und zur Übergabe mit korrigiertem Text und Audio bestehen mit synthetischen Daten und unveränderten Assertions.
