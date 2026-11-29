@@ -22,7 +22,7 @@ def test_worklist_opens_correction_with_staff_and_navigation(live_server, unavai
             worklist = page.get_by_test_id("clinic-worklist-view")
             row = worklist.locator(f'[data-row][data-id="{dictation}"]')
             with page.expect_response(detail) as read:
-                row.click()
+                row.get_by_test_id("preview-row").click()
             assert read.value.status == (503 if unavailable else 200)
             worklist.get_by_role("button", name="Öffnen", exact=True).click()
             view = page.locator(".clinic-correction-view")

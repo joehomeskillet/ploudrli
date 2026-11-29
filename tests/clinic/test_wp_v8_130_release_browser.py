@@ -160,6 +160,7 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
     output = page.get_by_test_id('output-view')
@@ -273,6 +274,7 @@ def test_review_and_release_current_bound_versions(review_scene):
                     edit.click()
             assert acquired.value.ok, acquired.value.text()
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
+            expect(page.get_by_test_id("clinic-detail-view")).to_have_attribute("aria-busy", "false")
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
             def publish_before_submit(route):

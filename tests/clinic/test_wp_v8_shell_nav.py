@@ -176,8 +176,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-label="Diktiert von"]').inner_text()
             pool = row.locator('[data-label="Schreibdienst"]').inner_text()
-            row.click()
-            worklist.get_by_role("button", name="Öffnen", exact=True).click()
+            row.get_by_test_id("open-row-title").click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
@@ -198,14 +197,16 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
             assert "Synthetisch" not in page.evaluate("JSON.stringify(history.state)")
-            # History from an older tab can have an ID with no matching row in this page.
+            # A stale state ID cannot replace the ID in the current URL.
             page.evaluate("""() => {
                 const state = {...history.state, dictationId: '00000000-0000-4000-8000-000000000001'};
                 history.replaceState(state, '', location.href);
                 dispatchEvent(new PopStateEvent('popstate', {state}));
             }""")
-            assert correction.locator("[data-dictator-name]").inner_text() == "Nicht angegeben"
-            assert correction.locator("[data-pool-name]").inner_text() == "Nicht angegeben"
+            assert _hash(page) == f"#/diktat/{dictation}"
+            assert dictation in correction.inner_text()
+            assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

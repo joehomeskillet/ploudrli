@@ -115,7 +115,7 @@ def show_recording(page, base, *, recorder_only=False):
     expect(view.get_by_test_id("author")).to_have_count(0)
     upload = view.get_by_role("link", name="oder Datei hochladen", exact=True)
     if recorder_only:
-        expect(upload).to_have_count(0)
+        expect(upload).to_be_hidden()
     else:
         expect(upload).to_be_visible()
     expect(view.get_by_test_id("rec-start")).to_be_visible()

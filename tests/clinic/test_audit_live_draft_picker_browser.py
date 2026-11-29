@@ -12,11 +12,8 @@ from typing import Iterator
 import pytest
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from test_audit_live_session_browser import ART, _theme
+from test_audit_live_session_browser import ART, VIEWPORTS, _theme
 from test_wp_mount_correction import PASSWORD, ROOT, SERVER, _env, _launch, _login
-
-# Phones show only the recorder; #/live there is covered by test_mobile_recorder_only.py (MB-01).
-VIEWPORTS = ((1440, 900), (1280, 720))
 
 AUTHOR = "author215@local.test"
 API = "/api/clinic/v1/live/drafts"
@@ -104,7 +101,8 @@ def _picker(page: Page, base: str) -> None:
 def _capture(page: Page, state: str) -> None:
     previous = page.viewport_size
     ART.mkdir(parents=True, exist_ok=True)
-    for width, height in VIEWPORTS:
+    # MB-01 / Q-SDD14: phones only record; below 768 px Live-Diktat shows the desktop-only hint.
+    for width, height in (size for size in VIEWPORTS if size[0] >= 768):
         page.set_viewport_size({"width": width, "height": height})
         for theme in ("light", "dark"):
             _theme(page, theme)

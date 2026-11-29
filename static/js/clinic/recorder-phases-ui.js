@@ -126,6 +126,7 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     function startRecording({ voxEnabled = false } = {}) {
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
+        merged = null;
         return audio.startRecording();
     }
 
@@ -212,6 +213,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const url = URL.createObjectURL(file);
             if (state.audioBlobURL.value) URL.revokeObjectURL(state.audioBlobURL.value);
             gatedTake = null;
+            recovered = null;
+            merged = null;
             state.audioChunks.value = [file];
             state.audioBlobURL.value = url;
         },

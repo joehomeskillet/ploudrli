@@ -31,7 +31,8 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# The full clinic app has desktop cases. Login and recording are also exercised with touch.
+# The full clinic app has desktop cases. Login and recording are also exercised with touch,
+# including the narrow phone case from HM-20.
 VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
 MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
 RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
@@ -228,9 +229,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row, "worklist row")
-    _click_noting(page, page.locator("[data-testid=clinic-worklist-view]").get_by_role("button", name="Öffnen", exact=True),
-                  "button Öffnen")
+    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
