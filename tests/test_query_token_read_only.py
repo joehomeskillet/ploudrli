@@ -19,13 +19,18 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, Tag, User
+from src.models import APIToken, Recording, User, Webhook
 from src.utils import token_auth
 from src.utils.token_auth import hash_token
 
 
+WEBHOOK_BODY = {'name': 'test-hook', 'url': 'https://example.invalid/hook',
+                'events': ['recording.created'], 'enabled': False}
+
+
 @pytest.fixture
-def world():
+def world(monkeypatch):
+    monkeypatch.setattr('src.api.webhooks.is_url_safe_for_webhook', lambda *a, **kw: (True, ''))
     saved = app.config.get('WTF_CSRF_ENABLED', True)
     app.config['WTF_CSRF_ENABLED'] = True
     plain = f"tok-{secrets.token_urlsafe(16)}"
@@ -47,7 +52,7 @@ def world():
     finally:
         app.config['WTF_CSRF_ENABLED'] = saved
         with app.app_context():
-            Tag.query.filter_by(user_id=ids['user']).delete()
+            Webhook.query.filter_by(user_id=ids['user']).delete()
             Recording.query.filter_by(user_id=ids['user']).delete()
             APIToken.query.filter_by(user_id=ids['user']).delete()
             db.session.delete(db.session.get(User, ids['user']))
@@ -58,11 +63,6 @@ def _title(rid):
     with app.app_context():
         rec = db.session.get(Recording, rid)
         return None if rec is None else rec.title
-
-
-def _tag_count(uid):
-    with app.app_context():
-        return Tag.query.filter_by(user_id=uid).count()
 
 
 def test_get_with_query_token_works_and_is_marked_deprecated(world):
@@ -92,9 +92,10 @@ def _assert_refused(resp):
 
 def test_post_with_query_token_only_is_refused(world):
     with app.test_client() as c:
-        resp = c.post(f"/api/v1/tags?token={world['plain']}", json={'name': 'via-query'})
+        resp = c.post(f"/api/v1/webhooks?token={world['plain']}", json=WEBHOOK_BODY)
     _assert_refused(resp)
-    assert _tag_count(world['user']) == 0
+    with app.app_context():
+        assert Webhook.query.filter_by(user_id=world['user']).count() == 0
 
 
 def test_put_with_query_token_only_is_refused(world):
@@ -129,9 +130,9 @@ def test_query_token_write_outside_v1_gets_401_not_a_csrf_error(world):
 
 def test_header_token_on_post_still_works(world):
     with app.test_client() as c:
-        resp = c.post("/api/v1/tags", json={'name': 'via-header'},
+        resp = c.post("/api/v1/webhooks", json=WEBHOOK_BODY,
                       headers={'Authorization': f"Bearer {world['plain']}"})
-        resp2 = c.post("/api/v1/tags", json={'name': 'via-x-header'},
+        resp2 = c.post("/api/v1/webhooks", json={**WEBHOOK_BODY, 'name': 'via-x-header'},
                        headers={'X-API-Token': world['plain']})
     assert resp.status_code == 201, (resp.status_code, resp.data)
     assert resp2.status_code == 201, (resp2.status_code, resp2.data)
@@ -140,7 +141,7 @@ def test_header_token_on_post_still_works(world):
 
 def test_header_token_wins_over_query_on_post(world):
     with app.test_client() as c:
-        resp = c.post(f"/api/v1/tags?token={world['plain']}", json={'name': 'both'},
+        resp = c.post(f"/api/v1/webhooks?token={world['plain']}", json=WEBHOOK_BODY,
                       headers={'Authorization': f"Bearer {world['plain']}"})
     assert resp.status_code == 201, (resp.status_code, resp.data)
     assert 'Deprecation' not in resp.headers
@@ -148,7 +149,7 @@ def test_header_token_wins_over_query_on_post(world):
 
 def test_invalid_query_token_on_post_is_a_plain_auth_failure(world):
     with app.test_client() as c:
-        resp = c.post("/api/v1/tags?token=not-a-real-token", json={'name': 'x'})
+        resp = c.post("/api/v1/webhooks?token=not-a-real-token", json=WEBHOOK_BODY)
     assert resp.status_code == 401
     assert resp.get_json()['code'] == 'authentication_required'
     assert 'Deprecation' not in resp.headers

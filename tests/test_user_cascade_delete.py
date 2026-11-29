@@ -210,8 +210,8 @@ class TestUserDeletionIntegration(unittest.TestCase):
 
         self.assertIsNone(db.session.get(PushSubscription, sub_id))
 
-    def test_admin_delete_user_endpoint(self):
-        """Full integration: call the admin DELETE endpoint with a user that has data."""
+    def test_admin_delete_user_preserves_jobs(self):
+        """The retired account deletion endpoint cannot delete jobs or their recording."""
         rec = Recording(user_id=self.user.id, title="admin test", status="COMPLETED")
         db.session.add(rec)
         db.session.flush()
@@ -226,40 +226,27 @@ class TestUserDeletionIntegration(unittest.TestCase):
         db.session.commit()
         user_id = self.user.id
 
-        # Create an admin user to perform the delete
-        admin = User.query.filter_by(username="cascade_admin").first()
-        if not admin:
-            admin = User(
-                username="cascade_admin",
-                email="cascade_admin@local.test",
-                password="fakehash",
-                is_admin=True,
-            )
-            db.session.add(admin)
-            db.session.commit()
+        recording_id, job_id = rec.id, job.id
+        admin = User(username="cascade_admin", email="cascade_admin@local.test", password="fakehash", is_admin=True)
+        db.session.add(admin)
+        db.session.commit()
 
         with app.test_client() as client:
             with client.session_transaction() as sess:
                 sess['_user_id'] = str(admin.id)
 
             resp = client.delete(f'/admin/users/{user_id}')
-            self.assertEqual(resp.status_code, 200, f"Admin delete failed: {resp.get_json()}")
-            data = resp.get_json()
-            self.assertTrue(data.get('success'), f"Expected success=True, got: {data}")
+            self.assertEqual(resp.status_code, 403, resp.get_json())
+            self.assertEqual(resp.get_json()['code'], 'disable_instead')
 
-        # Verify user is gone
-        self.assertIsNone(db.session.get(User, user_id))
+        db.session.expire_all()
+        self.assertIsNotNone(db.session.get(User, user_id))
+        self.assertEqual(db.session.get(Recording, recording_id).user_id, user_id)
+        job = db.session.get(ProcessingJob, job_id)
+        self.assertEqual((job.user_id, job.recording_id), (user_id, recording_id))
 
-        # Mark user as deleted so tearDown doesn't try to clean it up
-        self.user = None
-
-        # Cleanup admin
-        db.session.delete(admin)
-        db.session.commit()
-
-    def test_admin_delete_user_removes_recording_rows(self):
-        """#572: the delete removed the media but kept each recording row,
-        with user_id NULL and the transcript, summary and notes in it."""
+    def test_admin_delete_user_preserves_recording_content(self):
+        """Refusal preserves the recording and its content as well as unrelated data."""
         user_id = self.user.id
         rec = Recording(user_id=user_id, title="secret", status="COMPLETED",
                         transcription="secret transcript", transcription_translation="texto secreto",
@@ -278,13 +265,16 @@ class TestUserDeletionIntegration(unittest.TestCase):
             with client.session_transaction() as sess:
                 sess['_user_id'] = str(admin.id)
             resp = client.delete(f'/admin/users/{user_id}')
-        self.assertEqual(resp.status_code, 200, resp.get_json())
-        self.assertTrue(resp.get_json().get('success'))
-        self.user = None
+        self.assertEqual(resp.status_code, 403, resp.get_json())
+        self.assertEqual(resp.get_json()['code'], 'disable_instead')
 
         db.session.expire_all()
-        self.assertIsNone(db.session.get(User, user_id))
-        self.assertIsNone(db.session.get(Recording, rec_id))
+        self.assertIsNotNone(db.session.get(User, user_id))
+        preserved = db.session.get(Recording, rec_id)
+        self.assertIsNotNone(preserved)
+        self.assertEqual((preserved.user_id, preserved.title, preserved.transcription,
+                          preserved.transcription_translation, preserved.summary, preserved.notes),
+                         (user_id, "secret", "secret transcript", "texto secreto", "secret summary", "secret notes"))
         kept = db.session.get(Recording, kept_id)
         self.assertIsNotNone(kept)
         self.assertEqual((kept.user_id, kept.transcription), (other.id, "keep me"))

@@ -66,7 +66,7 @@ def audio(size, theme):
     with wave.open(buffer, "wb") as wav:
         wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         # The real upload deduplicates identical audio for an author.
-        frames = 8000 + support.VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
+        frames = 8000 + support.RECORDER_VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
         wav.writeframes(bytes(frames * 2))
     return {"name": "synthetisch.wav", "mimeType": "audio/wav", "buffer": buffer.getvalue()}
 
@@ -146,12 +146,14 @@ def check_audience_rows(details, facts):
     ("1280x720", "dark", "retry"),
     ("390x844", "light", "own"),
     ("390x844", "dark", "team"),
+    ("820x1180", "light", "own"),
+    ("820x1180", "dark", "team"),
 ])
 def test_send_and_reload_routing_target(browser, recipient_server, audio, size, theme, scenario):
     base = recipient_server
-    width, height = support.VIEWPORTS[size]
+    mobile = size in support.MOBILE_VIEWPORTS
     state = support.login(browser, base, scenario + "@local.test")
-    context = browser.new_context(storage_state=state, viewport={"width": width, "height": height},
+    context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
                                   **support.theme_context_options(theme))
     context.add_init_script(support.theme_init_script(theme))
     stem = f"{size}-{theme}"
@@ -165,20 +167,24 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
-        if width < 768:
+        if mobile:
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
-            page.set_viewport_size({"width": 1280, "height": 720})
-        view.get_by_test_id("mode-file").click()
-        view.get_by_test_id("file-type-bericht").click()
-        view.locator("#crv-file").set_input_files(audio)
-        with page.expect_response(base + "/upload") as upload:
-            view.get_by_test_id("file-upload").click()
-        assert upload.value.ok, upload.value.text()
-        did = upload.value.json()["dictation_id"]
-        if width < 768:
-            page.set_viewport_size({"width": width, "height": height})
+            csrf = page.request.get(base + "/api/csrf-token").json()["csrf_token"]
+            uploaded = page.request.post(base + "/upload", headers={"X-CSRFToken": csrf}, multipart={"file": audio})
+        else:
+            view.get_by_test_id("mode-file").click()
+            view.get_by_test_id("file-type-bericht").click()
+            view.locator("#crv-file").set_input_files(audio)
+            with page.expect_response(base + "/upload") as upload:
+                view.get_by_test_id("file-upload").click()
+            uploaded = upload.value
+        assert uploaded.ok, uploaded.text()
+        did = uploaded.json()["dictation_id"]
+        if mobile:
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            page.locator(f'[data-draft-id="{did}"]').get_by_role("button", name="Senden").click()
         path = f"{base}/api/clinic/v1/dictations/{did}"
-        if os.environ.get("P123_BROWSER_OUT"):
+        if os.environ.get("P123_BROWSER_OUT") and not mobile:
             draft_page = context.new_page()
             support._show_recordings(draft_page, base)
             target = open_details(draft_page, did)
@@ -188,6 +194,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         stage = view.get_by_test_id("submit-draft")
         expect(view.get_by_test_id("draft-metadata")).to_be_visible()
         metadata_etag = None
+        if mobile:
+            expect(view.get_by_label("Titel", exact=True)).to_be_disabled()
         if scenario == "retry":
             expect(stage).to_be_disabled()
             view.get_by_label("Anmerkung").fill("Synthetische Versandnotiz")

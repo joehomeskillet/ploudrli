@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import expect
 
 import v8_browser_support as support
+from tests.clinic.clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_recordings_pending import _save_rendered_dom
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_script
 
@@ -266,6 +267,8 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
         **support.theme_context_options(theme),
     ) as context:
         context.add_init_script(support.theme_init_script(theme))
+        if width == 390:
+            context.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
         page = context.new_page()
         support._open_shell_view(page, rt04_base, "#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")

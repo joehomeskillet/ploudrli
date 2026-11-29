@@ -9,6 +9,10 @@ import uuid
 from unittest import mock
 
 import pytest
+from flask import g
+
+from tests.clinic.clinic_support import csrf_header
+from src.clinic import identity
 
 from tests.audit_log_support import (  # noqa: E402
     PASSWORD, anonymous_client, api_token, app, audit, bearer, client_for, db, make_user, max_id,
@@ -39,38 +43,47 @@ def created():
         reset_audit_settings()
         for user_id in users:
             LoginFailure.query.filter_by(user_id=user_id).delete()
+            identity.ClinicAccountPolicy.query.filter_by(user_id=user_id).delete()
         db.session.commit()
         remove_users(users)
 
 
+def _local_user(created, **kwargs):
+    user = make_user(created, **kwargs)
+    db.session.add(identity.ClinicAccountPolicy(user_id=user.id, status="active", login_policy="local_only"))
+    db.session.commit()
+    return user
+
+
 def _post_login(client, email, password, remember=False):
+    g.pop('_login_user', None)
     data = {'email': email, 'password': password}
     if remember:
         data['remember'] = 'y'
     return client.post('/login', data=data, environ_base={'REMOTE_ADDR': ADDRESS},
-                       headers={'User-Agent': 'audit-test-agent'})
+                       headers={**csrf_header(client), 'User-Agent': 'audit-test-agent'})
 
 
 def test_password_sign_in_and_sign_out(created):
-    user = make_user(created)
+    user = _local_user(created)
     start = max_id()
     client = anonymous_client()
     assert _post_login(client, user.email, PASSWORD, remember=True).status_code == 302
-    assert client.post('/logout').status_code == 302
+    assert client.post('/logout', headers=csrf_header(client)).status_code == 302
     # A second sign-out without a session records nothing.
-    assert client.post('/logout').status_code == 302
+    assert client.post('/logout', headers=csrf_header(client)).status_code == 302
     rows = rows_after(start)
     assert names(rows) == ['auth.login.succeeded', 'auth.logout']
     signed_in, signed_out = rows
     assert signed_in.actor_kind == 'session' and signed_in.actor_user_id == user.id
-    assert signed_in.details == {'method': 'password', 'remember': True}
+    assert signed_in.details == {'method': 'password', 'remember': False}
     assert signed_in.ip == ADDRESS and signed_in.user_agent == 'audit-test-agent'
     assert signed_in.event_group == 'auth' and signed_in.outcome == 'success'
     assert signed_out.actor_user_id == user.id and signed_out.details is None
 
 
 def test_failed_sign_ins_carry_a_reason_code_and_never_the_typed_address(created):
-    user = make_user(created)
+    user = _local_user(created)
     no_password = make_user(created, prefix='sso', password=None)
     start = max_id()
     client = anonymous_client()
@@ -88,7 +101,7 @@ def test_failed_sign_ins_carry_a_reason_code_and_never_the_typed_address(created
 
 
 def test_repeated_failures_give_one_row_per_minute_address_and_account(created):
-    user = make_user(created)
+    user = _local_user(created)
     SystemSetting.set_setting('login_max_failed_attempts', '0', None, 'integer')
     try:
         start = max_id()
@@ -101,7 +114,7 @@ def test_repeated_failures_give_one_row_per_minute_address_and_account(created):
 
 
 def test_the_lock_is_recorded_once_and_later_attempts_are_refused_as_locked(created):
-    user = make_user(created)
+    user = _local_user(created)
     SystemSetting.set_setting('login_max_failed_attempts', '2', None, 'integer')
     SystemSetting.set_setting('login_lockout_minutes', '7', None, 'integer')
     try:
@@ -124,65 +137,26 @@ def test_the_lock_is_recorded_once_and_later_attempts_are_refused_as_locked(crea
 
 
 def test_password_change_is_recorded_with_the_change_only(created):
-    user = make_user(created)
+    user = _local_user(created)
     client = client_for(user)
+    with client.session_transaction() as state:
+        state.update(clinic_provider='local', clinic_security_version=0)
     start = max_id()
-    client.post('/change_password', data={
-        'current_password': 'not-the-password', 'new_password': 'N3w-Passw0rd!', 'confirm_password': 'N3w-Passw0rd!'})
-    assert rows_after(start) == []
-    client.post('/change_password', data={
-        'current_password': PASSWORD, 'new_password': 'N3w-Passw0rd!', 'confirm_password': 'N3w-Passw0rd!'})
+    client.post('/change_password', headers=csrf_header(client), data={
+        'current_password': 'not-the-password', 'new_password': 'Synthetic next passphrase 82!', 'confirm_password': 'Synthetic next passphrase 82!'})
+    failed = rows_after(start)
+    assert names(failed) == ['auth.login.failed']
+    assert failed[0].details == {'method': 'password_change', 'reason': 'bad_current_password'}
+    start = max_id()
+    client.post('/change_password', headers=csrf_header(client), data={
+        'current_password': PASSWORD, 'new_password': 'Synthetic next passphrase 82!', 'confirm_password': 'Synthetic next passphrase 82!'})
     rows = rows_after(start)
     assert names(rows) == ['auth.password.changed']
-    assert rows[0].actor_user_id == user.id and rows[0].details is None
-
-
-def test_sso_unlink(created):
-    user = make_user(created, sso_subject='sub-' + str(max_id()), sso_provider='Test')
-    client = client_for(user)
-    start = max_id()
-    client.post('/auth/sso/unlink')
-    rows = rows_after(start)
-    assert names(rows) == ['auth.sso.unlinked'] and rows[0].actor_user_id == user.id
-
-
-def test_sso_sign_in_link_and_failure(created):
-    from src.api import auth as auth_mod
-    user = make_user(created)
-    other = make_user(created, prefix='lnk')
-    start = max_id()
-    patches = [
-        mock.patch.object(auth_mod, 'is_sso_enabled', return_value=True),
-        mock.patch.object(auth_mod, 'get_sso_client', return_value=mock.MagicMock()),
-        mock.patch.object(auth_mod, 'get_sso_config', return_value={'provider_name': 'Test'}),
-        mock.patch.object(auth_mod, 'update_user_profile_from_claims', return_value=None),
-    ]
-    for p in patches:
-        p.start()
-    try:
-        with mock.patch.object(auth_mod, 'resolve_userinfo', return_value={'sub': 'subject-1'}), \
-                mock.patch.object(auth_mod, 'create_or_update_sso_user', return_value=user):
-            assert anonymous_client().get('/auth/sso/callback').status_code == 302
-        with mock.patch.object(auth_mod, 'resolve_userinfo', side_effect=RuntimeError('SENTINEL provider text')):
-            assert anonymous_client().get('/auth/sso/callback').status_code == 302
-        client = client_for(other)
-        with client.session_transaction() as sess:
-            sess['sso_link_user_id'] = other.id
-        with mock.patch.object(auth_mod, 'resolve_userinfo', return_value={'sub': 'subject-' + str(start)}):
-            assert client.get('/auth/sso/callback').status_code == 302
-    finally:
-        for p in patches:
-            p.stop()
-    rows = sorted(rows_after(start), key=lambda r: ['auth.login.succeeded', 'auth.login.failed', 'auth.sso.linked'].index(r.event))
-    assert names(rows) == ['auth.login.succeeded', 'auth.login.failed', 'auth.sso.linked']
-    assert rows[0].details == {'method': 'sso', 'remember': False} and rows[0].actor_user_id == user.id
-    assert rows[1].details == {'reason': 'sso_error', 'method': 'sso'}
-    assert rows[2].target_user_id == other.id
-    assert 'SENTINEL' not in json.dumps([r.to_dict() for r in rows])
+    assert rows[0].actor_user_id == rows[0].target_user_id == user.id and rows[0].details is None
 
 
 def test_token_lifecycle_records_the_id_and_scopes_and_never_the_name(created):
-    user = make_user(created)
+    user = _local_user(created)
     client = client_for(user)
     start = max_id()
     resp = client.post('/api/tokens', json={'name': 'SENTINELNAME', 'scopes': ['read', 'write'], 'expires_in_days': 30})
@@ -214,7 +188,7 @@ def test_token_lifecycle_records_the_id_and_scopes_and_never_the_name(created):
 
 
 def test_a_token_revokes_itself(created):
-    user = make_user(created)
+    user = _local_user(created)
     plain, token_id = api_token(user, scopes='["read"]')
     start = max_id()
     resp = anonymous_client().delete('/api/v1/tokens/current', headers=bearer(plain))
@@ -227,12 +201,12 @@ def test_a_token_revokes_itself(created):
 
 def test_nothing_is_recorded_while_the_log_is_off(created):
     from tests.audit_log_support import set_setting
-    user = make_user(created)
+    user = _local_user(created)
     set_setting('audit_log_enabled', 'false')
     start = max_id()
     client = anonymous_client()
     _post_login(client, user.email, 'wrong')
     _post_login(client, user.email, PASSWORD)
     client.post('/api/tokens', json={'name': 'x'})
-    client.post('/logout')
+    client.post('/logout', headers=csrf_header(client))
     assert rows_after(start) == []

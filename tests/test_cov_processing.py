@@ -508,7 +508,6 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
              patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              patch.object(proc, "generate_title_task"), \
              patch.object(proc, "generate_summary_only_task", side_effect=failing_summary), \
-             patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
              patch.object(proc, "chunking_service") as mock_chunk_svc:
             mock_chunk_svc.needs_chunking.return_value = False
             mock_chunk_svc.get_audio_duration.return_value = 120.0
@@ -524,8 +523,6 @@ def test_transcribe_with_connector_keeps_transcript_when_auto_summary_fails():
         assert out.transcription == "A transcribed body of text here."
         assert out.status == "FAILED"
         assert out.summary.startswith("[Summary generation failed:")
-        types = [c.kwargs["event_type"] for c in emit.call_args_list]
-        assert types.count("recording.summary.failed") == 1
 
 
 def test_transcribe_with_connector_persists_resolved_hints():

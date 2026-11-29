@@ -12,16 +12,16 @@ afterwards.
 import os
 import sys
 import uuid
-from unittest.mock import patch
+from time import time
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import src.api.groups as groups_module
 from src.app import app, db
 from src.auth import permissions
 from src.auth.permissions import CREATE_GROUPS, set_group_grant, set_user_grant, user_can
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import Group, GroupMembership, PermissionGrant, SystemSetting, User
 from src.utils.localization import translate
 
@@ -98,6 +98,7 @@ def ctx():
         db.session.commit()
         for user in User.query.all():
             if user.id not in before_users:
+                ClinicAccountPolicy.query.filter_by(user_id=user.id).delete()
                 db.session.delete(user)
         db.session.commit()
         _mode("admins")
@@ -332,14 +333,20 @@ def test_group_list_reports_who_may_delete(ctx):
     assert rows[group.id]["can_delete"] is False
 
 
-def test_deleting_the_creator_keeps_the_group(ctx):
+def test_hard_delete_refusal_preserves_creator_and_group(ctx):
     admin = _user("site", is_admin=True)
     creator = _user("creator")
-    group = _group(created_by=creator.id, admins=[creator])
-    assert _client(admin).delete(f"/admin/users/{creator.id}").status_code == 200
+    creator_id = creator.id
+    group_id = _group(created_by=creator_id, admins=[creator]).id
+    resp = _client(admin).delete(f"/admin/users/{creator_id}")
+    assert resp.status_code == 403
+    assert resp.get_json()["code"] == "disable_instead"
     db.session.expire_all()
-    kept = db.session.get(Group, group.id)
-    assert kept is not None and kept.created_by is None
+    assert db.session.get(User, creator_id) is not None
+    kept = db.session.get(Group, group_id)
+    assert kept is not None and kept.created_by == creator_id
+    membership = GroupMembership.query.filter_by(group_id=group_id, user_id=creator_id).one()
+    assert membership.role == "admin"
 
 
 # --------------------------------------------------------------------------
@@ -395,14 +402,16 @@ def test_site_admin_still_adds_by_user_id(ctx):
     assert resp.status_code == 201
 
 
-def test_group_admin_user_listing_stays_scoped(ctx):
+def test_group_admin_cannot_search_account_inventory(ctx):
     group_admin = _user("gadmin")
     member = _user("member")
     stranger = _user("stranger")
     _group(admins=[group_admin], members=[member])
-    resp = _client(group_admin).get(f"/admin/users?search={stranger.username}")
-    assert resp.status_code == 200
-    assert resp.get_json()["users"] == []
+    client = _client(group_admin)
+    for target in (group_admin, member, stranger):
+        resp = client.get(f"/admin/users?search={target.username}")
+        assert resp.status_code == 403
+        assert "users" not in resp.json
 
 
 # --------------------------------------------------------------------------
@@ -467,18 +476,28 @@ def test_groups_that_already_differ_only_by_case_can_still_be_edited(ctx):
 # Admin endpoints for grants and the mode
 # --------------------------------------------------------------------------
 
-def test_admin_sets_the_user_grant(ctx):
+def test_identity_admin_sets_and_revokes_the_user_grant(ctx):
+    _mode("selected")
     admin = _user("site", is_admin=True)
     user = _user("target")
+    db.session.add_all([
+        ClinicAccountPolicy(user_id=admin.id, status="active", is_identity_admin=True),
+        ClinicAccountPolicy(user_id=user.id, status="active"),
+    ])
+    db.session.commit()
     client = _client(admin)
-    resp = client.put(f"/admin/users/{user.id}", json={"create_groups_granted": True})
-    assert resp.status_code == 200, resp.data
-    assert resp.get_json()["create_groups_granted"] is True
-    assert permissions.user_has_grant(CREATE_GROUPS, user.id)
-    rows = client.get(f"/admin/users?search={user.username}").get_json()["users"]
-    assert rows[0]["create_groups_granted"] is True
-    resp = client.put(f"/admin/users/{user.id}", json={"create_groups_granted": False})
-    assert resp.get_json()["create_groups_granted"] is False
+    with client.session_transaction() as sess:
+        sess.update(clinic_provider="local", clinic_security_version=0, clinic_reauth_at=time())
+    client.environ_base["HTTP_X_CSRFTOKEN"] = client.get("/api/csrf-token").json["csrf_token"]
+    path = f"/admin/users/{user.id}"
+    for version, granted in enumerate((True, False), start=1):
+        resp = client.put(path, json={"expected_version": version, "create_groups_granted": granted})
+        assert resp.status_code == 200, resp.data
+        assert resp.get_json()["version"] == version + 1
+        assert permissions.user_has_grant(CREATE_GROUPS, user.id) is granted
+        assert user_can(user, CREATE_GROUPS) is granted
+        rows = client.get(f"/admin/users?search={user.username}").get_json()["users"]
+        assert next(row for row in rows if row["id"] == user.id)["create_groups_granted"] is granted
 
 
 def test_only_site_admin_sets_the_group_grant(ctx):
@@ -512,20 +531,20 @@ def test_mode_setting_accepts_only_known_modes(ctx):
 # Pages and API v1
 # --------------------------------------------------------------------------
 
-def test_permitted_user_reaches_group_management(ctx):
+def test_stock_create_permission_does_not_grant_clinic_admin_pages(ctx):
     _mode("everyone")
     user = _user("anyone")
     client = _client(user)
-    assert client.get("/group-management").status_code == 200
+    assert client.get("/group-management").status_code == 403
     resp = client.get("/api/admin/groups")
     assert resp.status_code == 200
     assert resp.get_json() == {"groups": [], "can_create_groups": True}
-    assert client.get("/admin").headers["Location"].endswith("/group-management")
+    assert client.get("/admin").status_code == 403
 
 
 def test_unpermitted_user_is_kept_out(ctx):
     client = _client(_user("plain"))
-    assert client.get("/group-management").status_code == 302
+    assert client.get("/group-management").status_code == 403
     assert client.get("/api/admin/groups").status_code == 403
 
 

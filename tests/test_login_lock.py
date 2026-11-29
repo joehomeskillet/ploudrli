@@ -15,7 +15,9 @@ from flask import g
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tests.clinic.clinic_support import csrf_header, local_session
 from src.app import app, db, bcrypt  # noqa: E402
+from src.clinic import identity  # noqa: E402
 from src.models import User, LoginFailure, SystemSetting  # noqa: E402
 from src.services import login_lock  # noqa: E402
 
@@ -36,6 +38,9 @@ def _ctx():
         yield made
         db.session.rollback()
         for u in made:
+            identity.ClinicLocalRecovery.query.filter_by(user_id=u.id).delete()
+        for u in made:
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             u = db.session.get(User, u.id)
             if u:
                 db.session.delete(u)
@@ -59,6 +64,9 @@ def _user(made, password=PW, **extra):
              password=bcrypt.generate_password_hash(password).decode() if password else None,
              email_verified=True, **extra)
     db.session.add(u)
+    db.session.flush()
+    db.session.add(identity.ClinicAccountPolicy(user_id=u.id, status='active', login_policy='local_only',
+                                               is_identity_admin=bool(u.is_admin)))
     db.session.commit()
     made.append(u)
     return u
@@ -74,7 +82,7 @@ def _login(user_or_email, password, addr=ADDR):
     _forget_current_user()
     email = user_or_email if isinstance(user_or_email, str) else user_or_email.email
     client = app.test_client()
-    resp = client.post('/login', data={'email': email, 'password': password},
+    resp = client.post('/login', headers=csrf_header(client), data={'email': email, 'password': password},
                        environ_base={'REMOTE_ADDR': addr})
     with client.session_transaction() as s:
         signed_in = s.get('_user_id') is not None
@@ -85,13 +93,13 @@ def _rows(user):
     return LoginFailure.query.filter_by(user_id=user.id).all()
 
 
+def _client_failure(user):
+    return LoginFailure.query.filter_by(user_id=user.id, address=ADDR).one()
+
+
 def _as(user):
     _forget_current_user()
-    client = app.test_client()
-    with client.session_transaction() as s:
-        s['_user_id'] = str(user.id)
-        s['_fresh'] = True
-    return client
+    return local_session(user, db.session.get(identity.ClinicAccountPolicy, user.id))
 
 
 def test_fifth_failure_locks_and_correct_password_is_refused(_ctx):
@@ -99,7 +107,7 @@ def test_fifth_failure_locks_and_correct_password_is_refused(_ctx):
     for _ in range(5):
         resp, signed_in = _login(user, 'wrong')
         assert resp.status_code == 200 and not signed_in
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.locked_until and row.locked_until > datetime.utcnow()
     assert row.failed_count == 0
     resp, signed_in = _login(user, PW)
@@ -108,7 +116,7 @@ def test_fifth_failure_locks_and_correct_password_is_refused(_ctx):
     until = row.locked_until
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.locked_until == until and row.failed_count == 0
 
 
@@ -136,7 +144,7 @@ def test_success_before_maximum_clears_count(_ctx):
     user = _user(_ctx)
     for _ in range(4):
         _login(user, 'wrong')
-    assert _rows(user)[0].failed_count == 4
+    assert _client_failure(user).failed_count == 4
     _, signed_in = _login(user, PW)
     assert signed_in
     db.session.expire_all()
@@ -168,7 +176,7 @@ def test_failure_after_expired_lock_starts_from_one(_ctx):
     db.session.commit()
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.failed_count == 1
     assert not login_lock.is_locked(user.id, ADDR)
 
@@ -180,7 +188,7 @@ def test_stale_failures_are_forgotten(_ctx):
     db.session.commit()
     _login(user, 'wrong')
     db.session.expire_all()
-    (row,) = _rows(user)
+    row = _client_failure(user)
     assert row.failed_count == 1 and row.locked_until is None
 
 
@@ -239,9 +247,8 @@ def test_admin_unlock_and_list_flag(_ctx):
     assert admin_rows[admin.id]['login_locked'] is False
     assert 'failed_count' not in user_rows[user.id] and 'address' not in user_rows[user.id]
 
-    resp = client.put(f'/admin/users/{user.id}', json={'unlock_login': True})
+    resp = client.put(f'/admin/users/{user.id}', json={'unlock_login': True, 'expected_version': 1})
     assert resp.status_code == 200
-    assert resp.get_json()['login_locked'] is False
     db.session.expire_all()
     assert _rows(user) == []
     rows = {r['id']: r for r in client.get(f'/admin/users?search={user.username}').get_json()['users']}
@@ -255,19 +262,27 @@ def test_unlock_requires_site_admin(_ctx):
     user = _user(_ctx)
     for _ in range(5):
         _login(user, 'wrong')
-    resp = _as(other).put(f'/admin/users/{user.id}', json={'unlock_login': True})
+    resp = _as(other).put(f'/admin/users/{user.id}', json={'unlock_login': True, 'expected_version': 1})
     assert resp.status_code == 403
     db.session.expire_all()
     assert login_lock.is_locked(user.id, ADDR)
 
 
-def test_admin_password_change_clears_lock(_ctx):
+def test_redeeming_admin_recovery_clears_lock(_ctx):
     admin = _user(_ctx, is_admin=True)
     user = _user(_ctx)
     for _ in range(5):
         _login(user, 'wrong')
-    resp = _as(admin).put(f'/admin/users/{user.id}', json={'password': 'An0therPass!'})
-    assert resp.status_code == 200
+    resp = _as(admin).put(f'/admin/users/{user.id}', json={'issue_recovery': True, 'expected_version': 1})
+    assert resp.status_code == 201
+    _forget_current_user()
+    browser = app.test_client()
+    new_password = 'Synthetic-new-passw0rd!'
+    redeemed = browser.post('/login', headers=csrf_header(browser), json={
+        'code': resp.json['code'], 'purpose': 'reset_local',
+        'new_password': new_password, 'confirmation': new_password,
+    })
+    assert redeemed.status_code == 204
     db.session.expire_all()
     assert _rows(user) == []
 
@@ -277,20 +292,22 @@ def test_unlock_flag_must_be_true(_ctx):
     user = _user(_ctx)
     for _ in range(5):
         _login(user, 'wrong')
-    resp = _as(admin).put(f'/admin/users/{user.id}', json={'unlock_login': 'yes'})
-    assert resp.status_code == 200
+    resp = _as(admin).put(f'/admin/users/{user.id}', json={'unlock_login': 'yes', 'expected_version': 1})
+    assert resp.status_code == 400
+    assert resp.json['code'] == 'invalid_request'
     assert login_lock.is_locked(user.id, ADDR)
 
 
-def test_deleting_user_removes_rows(_ctx):
+def test_hard_delete_refusal_preserves_login_failure_rows(_ctx):
     admin = _user(_ctx, is_admin=True)
     user = _user(_ctx)
     _login(user, 'wrong')
     uid = user.id
     resp = _as(admin).delete(f'/admin/users/{uid}')
-    assert resp.status_code == 200
+    assert resp.status_code == 403
+    assert resp.json['code'] == 'disable_instead'
     db.session.expire_all()
-    assert LoginFailure.query.filter_by(user_id=uid).count() == 0
+    assert LoginFailure.query.filter_by(user_id=uid).count() == 2
 
 
 @pytest.mark.parametrize('raw, key', [

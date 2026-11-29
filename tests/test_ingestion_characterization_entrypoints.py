@@ -1,7 +1,6 @@
 """Characterization of the other ingestion entry points (D556 step 0).
 
-API v1 upload, the ASR Voice Recorder integration, sliced
-upload finalization, and direct calls that exercise the
+Sliced upload finalization and direct calls that exercise the
 options only callers pass (prepare, on_conflict, reuse_duplicate,
 enforce_upload_limits, success_status). Each case is a
 representative subset of the POST /upload matrix in
@@ -13,13 +12,11 @@ SHARED-DB: every case uses its own owner and removes what it created.
 """
 
 import io
-from unittest.mock import patch
 
 import pytest
 from flask import jsonify
 from werkzeug.datastructures import FileStorage, MultiDict
 
-from src.api import api_v1
 from src.app import app
 from src.database import db
 from src.models import Recording, RecordingSession
@@ -29,130 +26,6 @@ pytestmark = needs_ffmpeg
 
 DEFERRED = {"convert_workers": 1}
 ONE = {"max_mb": 1, "video_mb": 4}
-
-
-@pytest.fixture(autouse=True)
-def _no_route_rate_limits():
-    original = api_v1.limiter
-    api_v1.limiter = None
-    try:
-        yield
-    finally:
-        api_v1.limiter = original
-
-
-
-def _api(world, token, payload, filename, form=None):
-    data = dict(form or {})
-    data["file"] = (io.BytesIO(world.sent(payload)), filename)
-    return world.client.post("/api/v1/recordings/upload", data=data, content_type="multipart/form-data",
-                             headers={"X-API-Token": token})
-
-
-@pytest.mark.parametrize("mode", ["inline", "deferred"])
-def test_api_v1_upload_with_options(world, media, mode):
-    token = world.token()
-    tag = world.tag("api")
-    form = {"title": "API upload", "notes": "via token", "participants": " Ann, Bob ",
-            "idempotency_key": "ing0-key", "tag_ids[0]": str(tag.id),
-            "meeting_date": "2024-05-01T12:00:00+02:00"}
-    with knobs(**(DEFERRED if mode == "deferred" else {})):
-        resp = _api(world, token, media["mp3"], "api.mp3", form)
-    check(f"api/{mode}/with-options", world.observe(resp))
-
-
-def test_api_v1_idempotency_key_replay(world, media):
-    token = world.token()
-    with knobs():
-        first = _api(world, token, media["wav"], "a.wav", {"idempotency_key": "k1"})
-        same = _api(world, token, media["wav"], "a.wav", {"idempotency_key": "k1"})
-        other_bytes = _api(world, token, media["mp3"], "b.mp3", {"idempotency_key": "k1"})
-        no_key = _api(world, token, media["wav"], "a.wav")
-    check("api/idempotency-key-replay", world.observe(first, same, other_bytes, no_key))
-
-
-def test_api_v1_ignored_and_strict_tags(world, media):
-    token = world.token()
-    stranger = world.stranger()
-    theirs = world.tag("theirs", owner=stranger)
-    with knobs():
-        lenient = _api(world, token, media["wav"], "a.wav", {"tag_ids[0]": str(theirs.id), "folder_id": "999999"})
-        strict = _api(world, token, media["mp3"], "b.mp3", {"tag_ids[0]": str(theirs.id), "strict": "true"})
-    check("api/ignored-and-strict-tags", world.observe(lenient, strict))
-
-
-def test_api_v1_refusals(world, media):
-    token = world.token()
-    with knobs(**ONE):
-        junk = _api(world, token, media["random"], "junk.mp3")
-        empty = _api(world, token, media["empty"], "empty.wav")
-        big = _api(world, token, media["big_wav"], "big.wav")
-        long_key = _api(world, token, media["wav"], "a.wav", {"idempotency_key": "k" * 101})
-    check("api/refusals", world.observe(junk, empty, big, long_key))
-
-
-def test_api_v1_on_conflict_race(world, media):
-    """A retry with the same key commits first while this upload is in flight (#476)."""
-    token = world.token()
-    from src.services import recording_ingestion as ingestion
-    real_probe = ingestion.get_codec_info
-    winner = []
-
-    def _probe(*args, **kwargs):
-        # The outer upload has passed its key check; the retry runs to the end now.
-        if not winner:
-            winner.append(None)
-            winner[0] = _api(world, token, media["wav"], "a.wav", {"idempotency_key": "race"})
-        return real_probe(*args, **kwargs)
-
-    with knobs(), patch("src.services.recording_ingestion.get_codec_info", side_effect=_probe):
-        loser = _api(world, token, media["wav"], "a.wav", {"idempotency_key": "race"})
-    check("api/on-conflict-race", world.observe(winner[0], loser))
-
-
-# --- ASR Voice Recorder ----------------------------------------------------------
-
-def _asr(world, secret, payload, filename, **fields):
-    data = {"secret": secret, **fields, "file": (io.BytesIO(world.sent(payload)), filename)}
-    return world.client.post("/api/v1/integrations/asr-voice-recorder/upload", data=data,
-                             content_type="multipart/form-data")
-
-
-@pytest.mark.parametrize("mode", ["inline", "deferred"])
-def test_asr_upload_and_reuse_duplicate(world, media, mode):
-    secret = world.token()
-    with knobs(**(DEFERRED if mode == "deferred" else {})):
-        first = _asr(world, secret, media["mp3"], "x.mp3", file_name="Voice 001.mp3", note="hello",
-                     date="1710495000000")
-        retry = _asr(world, secret, media["mp3"], "x.mp3", file_name="Voice 001.mp3", note="hello",
-                     date="1710495000000")
-        other_note = _asr(world, secret, media["mp3"], "x.mp3", file_name="Voice 001.mp3", note="changed",
-                          date="1710495000000")
-        no_date = _asr(world, secret, media["wav"], "y.wav", file_name="Voice 002.wav")
-        no_date_retry = _asr(world, secret, media["wav"], "y.wav", file_name="Voice 002.wav")
-    check(f"asr/{mode}/upload-and-reuse-duplicate", world.observe(first, retry, other_note, no_date,
-                                                                  no_date_retry))
-
-
-def test_asr_retry_requeues_a_lost_transcription(world, media):
-    """reuse_duplicate: a replayed QUEUED recording without a job gets its job back."""
-    secret = world.token()
-    with knobs():
-        first = _asr(world, secret, media["wav"], "y.wav", file_name="Voice 003.wav", note="n")
-        from src.models import ProcessingJob
-        ProcessingJob.query.filter_by(user_id=world.uid).delete()
-        db.session.commit()
-        retry = _asr(world, secret, media["wav"], "y.wav", file_name="Voice 003.wav", note="n")
-    check("asr/retry-requeues-lost-job", world.observe(first, retry))
-
-
-def test_asr_refusals(world, media):
-    secret = world.token()
-    with knobs(**ONE):
-        junk = _asr(world, secret, media["random"], "junk.mp3", file_name="junk.mp3")
-        empty = _asr(world, secret, media["empty"], "e.wav", file_name="e.wav")
-        big = _asr(world, secret, media["big_wav"], "big.wav", file_name="big.wav")
-    check("asr/refusals", world.observe(junk, empty, big))
 
 
 # --- sliced upload ---------------------------------------------------------------

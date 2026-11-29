@@ -118,15 +118,14 @@ def test_non_admin_account_never_reaches_the_admin_pages(live_server, browser):
     assert page.locator("[data-testid^=clinic-v8-panel-]").count() == 0
 
 
-def test_render_carries_the_v8_modules_only_in_clinic_mode(tmp_path):
-    on = _render(tmp_path, True)["/admin"]
+@pytest.mark.parametrize("clinic", (True, False))
+def test_render_always_carries_the_v8_modules(tmp_path, clinic):
+    html = _render(tmp_path, clinic)["/admin"]
+    assert 'id="clinic-admin-root"' in html
     for module in ("compose-admin-pools", "compose-authors", "compose-users", "compose-vocabulary",
                    "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-jobs",
                    "compose-activity"):
-        assert f"/static/js/clinic/{module}.js" in on, module
-    (tmp_path / "off").mkdir()
-    off = _render(tmp_path / "off", False)["/admin"]
-    assert "clinic-admin-root" not in off and "/static/js/clinic/" not in off and "clinic-v8" not in off
+        assert f"/static/js/clinic/{module}.js" in html, module
 
 
 def test_admin_template_stays_one_module_block_with_one_client():

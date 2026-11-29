@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { createPoolsStore, handleKey, label, statusSurface, POOLS_TEMPLATE } from '../../../static/js/clinic/pools-ui.js';
+import { createPoolsComponent, createPoolsStore, handleKey, label, statusSurface, POOLS_TEMPLATE } from '../../../static/js/clinic/pools-ui.js';
 
 const ok = (data) => ({ outcome: 'ok', data });
 const bad = (outcome) => ({ outcome, message: 'm' });
@@ -25,12 +26,36 @@ const src0 = () => readFileSync(new URL('../../../static/js/clinic/pools-ui.js',
 
 describe('pools ui', () => {
     it('lists both pool types separately with the persisted revision', async () => {
-        const { store } = setup([]);
+        const { store, client } = setup([]);
         await store.load();
+        expect(client.request.mock.calls).toEqual([['/pools']]);
         expect(store.state.revision).toBe(3);
         expect(store.state.pools.author.map((p) => p.id)).toEqual(['a1']);
         expect(store.state.pools.staff.map((p) => p.id)).toEqual(['s1']);
         expect(store.state.pools.author[0].memberUserIds).toEqual([1, 2]);
+    });
+
+    it('loads usage only for staff pools the viewer leads and never sends a write in read-only mode', async () => {
+        const usage = { members: 3, open_dictations: 0, links: 1 };
+        const client = { request: vi.fn()
+            .mockResolvedValueOnce(ok({ ...SNAP(3).data, staff_pools: [
+                { id: 'led/1', name: 'Nord', member_user_ids: [2], members: [{ user_id: 2, role: 'lead' }] },
+                { id: 'led-2', name: 'Süd', member_user_ids: [2], members: [{ user_id: 2, role: 'lead' }] },
+                { id: 'member-1', name: 'West', member_user_ids: [2], members: [{ user_id: 2, role: 'member' }] },
+            ] }))
+            .mockResolvedValueOnce(ok(usage))
+            .mockResolvedValueOnce(bad('permission')) };
+        const store = createPoolsStore(client, undefined, { readOnly: true });
+        await store.load();
+        expect(store.state.status).toBe('ready');
+        expect(store.state.pools.staff.map((pool) => pool.usage)).toEqual([usage, null, undefined]);
+        expect(await store.addMember('staff', 'led/1', 9)).toBeNull();
+        expect(store.requestRemoval('staff', 'led/1', 2)).toBe(false);
+        expect(await store.confirmRemoval()).toBeNull();
+        expect(await store.retry()).toBeNull();
+        expect(client.request.mock.calls).toEqual([
+            ['/pools'], ['/pool-admin/pools/staff/led%2F1/usage'], ['/pool-admin/pools/staff/led-2/usage'],
+        ]);
     });
 
     it('allows the same user in several pools and adds a membership', async () => {
@@ -99,6 +124,60 @@ describe('pools ui', () => {
         await store.addMember('author', 'a1', 0);
         await store.addMember('other', 'a1', 5);
         expect(writes()).toHaveLength(0);
+    });
+
+    it.each([true, false])('mounts the pool panel with readOnly=%s', async (readOnly) => {
+        const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta.url);
+        const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
+        const node = (tag = '', text = '') => ({ tag, text, children: [], addEventListener() {} });
+        const remove = (item) => {
+            const siblings = item.parent.children;
+            siblings.splice(siblings.indexOf(item), 1);
+        };
+        const insert = (item, parent, before) => {
+            item.parent = parent;
+            parent.children.splice(before ? parent.children.indexOf(before) : parent.children.length, 0, item);
+        };
+        const renderer = Vue.createRenderer({
+            createElement: (tag) => node(tag), createText: (text) => node('', text), createComment: () => node(),
+            setText: (item, text) => { item.text = text; },
+            setElementText: (item, text) => { item.text = text; item.children = []; },
+            patchProp: () => {}, insert, remove, parentNode: (item) => item.parent,
+            nextSibling: (item) => item.parent.children[item.parent.children.indexOf(item) + 1] || null,
+            insertStaticContent(text, parent, before) {
+                const item = node('', text);
+                insert(item, parent, before);
+                return [item, item];
+            },
+        });
+        const client = { request: vi.fn()
+            .mockResolvedValueOnce(ok({ ...SNAP(3).data, staff_pools: [{
+                ...SNAP(3).data.staff_pools[0], members: [{ user_id: 2, role: 'lead' }],
+            }] }))
+            .mockResolvedValueOnce(ok({ members: 3, open_dictations: 0, links: 1 })) };
+        const component = createPoolsComponent(Vue, client, readOnly ? { readOnly } : undefined);
+        const root = node();
+        const app = renderer.createApp({ ...component, render: Vue.compile(component.template, { decodeEntities: (raw) => raw }) });
+        const flatten = (item) => [item, ...item.children.flatMap(flatten)];
+        app.mount(root);
+        try {
+            await vi.waitFor(() => expect(flatten(root).some((item) => item.text === 'Schreibdienst')).toBe(true));
+            const nodes = flatten(root);
+            expect(nodes.filter((item) => item.tag === 'form' || item.tag === 'input')).toHaveLength(readOnly ? 0 : 4);
+            expect(nodes.filter((item) => item.tag === 'button')).toHaveLength(readOnly ? 1 : 6);
+            const text = nodes.map((item) => item.text).join(' ');
+            if (readOnly) {
+                expect(text).toContain('Meine Teams');
+                expect(text).toContain('Mitglieder: 3');
+                expect(text).toContain('Offene Diktate: 0');
+                expect(text).toContain('Zugeordnete Diktierteams: 1');
+            } else {
+                expect(text).toContain('Mitglied hinzufügen');
+                expect(text).not.toContain('Offene Diktate');
+            }
+        } finally {
+            app.unmount();
+        }
     });
 
     it('has german labels, accessible markup, no hex colours and no storage', () => {

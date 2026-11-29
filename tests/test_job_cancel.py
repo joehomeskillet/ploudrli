@@ -5,8 +5,7 @@ running one; the worker stops at its next safe point (between chunks, at a
 WhisperX poll, before an LLM call), the WhisperX job is deleted on the
 service, the temp files go and the recording is settled: COMPLETED when a
 transcript is stored, as it was before a canceled reprocess, FAILED with the
-canceled message after a canceled first transcription. A cancel sends no
-webhook and no email.
+canceled message after a canceled first transcription. A cancel sends no external notification.
 
 SHARED-DB: every assertion is scoped to the rows the test created.
 """
@@ -26,7 +25,7 @@ from sqlalchemy import event, text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
 from src.services.job_queue import FairJobQueue, job_queue
@@ -40,7 +39,6 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_webhook', '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -68,25 +66,6 @@ def _queue_app():
         Recording.query.filter(Recording.id.in_(owned_recordings)).delete(synchronize_session=False)
         db.session.bulk_update_mappings(ProcessingJob, [row._asdict() for row in parked])
         db.session.commit()
-
-
-@pytest.fixture
-def notices():
-    """Every notice the queue can send, as mocks."""
-    patches = [patch.object(job_queue, name) for name in NOTICES]
-    mocks = {name: p.start() for name, p in zip(NOTICES, patches)}
-    with patch('src.services.webhook_dispatch.emit_webhook_event') as raw:
-        mocks['raw'] = raw
-        yield mocks
-    for p in patches:
-        p.stop()
-
-
-def _assert_no_notice(notices):
-    for name in ('_emit_failure_webhook', '_emit_completion_webhook'):
-        assert not notices[name].called, name
-    sent = [call.kwargs.get('event_type') for call in notices['raw'].call_args_list]
-    assert not [e for e in sent if e and ('failed' in e or 'completed' in e or 'cancel' in e)], sent
 
 
 def _user(admin=False):
@@ -192,7 +171,7 @@ def _completed_recording(user=None):
 
 # --- a waiting job --------------------------------------------------------------
 
-def test_a_waiting_first_transcription_is_removed_and_the_recording_is_canceled(notices):
+def test_a_waiting_first_transcription_is_removed_and_the_recording_is_canceled():
     recording = _recording()
     job = _job(recording, is_new_upload=True)
     response = _cancel(recording.user_id, job.id)
@@ -211,10 +190,9 @@ def test_a_waiting_first_transcription_is_removed_and_the_recording_is_canceled(
     assert recording.audio_path == 'local://m.wav'
     from src.services.reprocessing import IN_PROGRESS
     assert recording.status not in IN_PROGRESS
-    _assert_no_notice(notices)
 
 
-def test_a_waiting_reprocess_puts_the_recording_back(notices):
+def test_a_waiting_reprocess_puts_the_recording_back():
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     recording = _fresh(Recording, recording.id)
@@ -228,7 +206,6 @@ def test_a_waiting_reprocess_puts_the_recording_back(notices):
     assert recording.resolved_hotwords == 'Speakr'
     assert recording.error_message is None
     assert _exists(job_id) is None
-    _assert_no_notice(notices)
 
 
 def test_the_reprocess_service_stores_what_it_clears():
@@ -481,7 +458,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
-         patch.object(proc, 'ENABLE_AUTO_EXPORT', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \
@@ -502,7 +478,7 @@ class SimpleNamespaceLike:
         self.__dict__.update(values)
 
 
-def test_a_cancel_before_the_job_starts_runs_nothing(notices, tmp_path):
+def test_a_cancel_before_the_job_starts_runs_nothing(tmp_path):
     recording = _recording()
     job = _job(recording, status='queued', is_new_upload=True)
     claimed = _claim(job.id, ['transcribe'])
@@ -513,10 +489,9 @@ def test_a_cancel_before_the_job_starts_runs_nothing(notices, tmp_path):
     assert _exists(job.id) is None
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.error_message) == ('FAILED', CANCELED_MESSAGE)
-    _assert_no_notice(notices)
 
 
-def test_a_cancel_between_chunks_stops_there_and_stores_nothing(notices, tmp_path):
+def test_a_cancel_between_chunks_stops_there_and_stores_nothing(tmp_path):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     claimed = _claim(job_id, ['reprocess_transcription'])
@@ -532,10 +507,9 @@ def test_a_cancel_between_chunks_stops_there_and_stores_nothing(notices, tmp_pat
     recording = _fresh(Recording, recording.id)
     # No half transcript: the recording is as it was before the reprocess.
     assert (recording.status, recording.transcription, recording.summary) == ('COMPLETED', TRANSCRIPT, SUMMARY)
-    _assert_no_notice(notices)
 
 
-def test_a_cancel_during_the_service_call_drops_the_result(notices, tmp_path):
+def test_a_cancel_during_the_service_call_drops_the_result(tmp_path):
     # A service that cannot be interrupted: the cancel takes effect when it answers.
     recording = _recording()
     job = _job(recording, status='queued', is_new_upload=True)
@@ -548,10 +522,9 @@ def test_a_cancel_during_the_service_call_drops_the_result(notices, tmp_path):
     assert (recording.status, recording.error_message) == ('FAILED', CANCELED_MESSAGE)
     assert 'Spoken part' not in (recording.transcription or '')
     assert not ran.usage.called and not ran.title.called
-    _assert_no_notice(notices)
 
 
-def test_a_cancel_after_the_transcript_is_stored_keeps_it_and_skips_the_llm(notices, tmp_path):
+def test_a_cancel_after_the_transcript_is_stored_keeps_it_and_skips_the_llm(tmp_path):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     claimed = _claim(job_id, ['reprocess_transcription'])
@@ -564,10 +537,9 @@ def test_a_cancel_after_the_transcript_is_stored_keeps_it_and_skips_the_llm(noti
     assert recording.status == 'COMPLETED'
     assert recording.transcription == 'Spoken part 1.'            # the new, complete transcript
     assert recording.completed_at is not None
-    _assert_no_notice(notices)
 
 
-def test_a_cancel_at_a_whisperx_poll_deletes_the_remote_job(notices, tmp_path, monkeypatch):
+def test_a_cancel_at_a_whisperx_poll_deletes_the_remote_job(tmp_path, monkeypatch):
     import src.services.transcription.connectors.asr_endpoint as asr
     monkeypatch.setattr(asr, '_sleep', lambda seconds: None)
     monkeypatch.delenv('ASR_ASYNC_JOBS', raising=False)
@@ -595,7 +567,6 @@ def test_a_cancel_at_a_whisperx_poll_deletes_the_remote_job(notices, tmp_path, m
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.transcription, recording.summary) == ('COMPLETED', TRANSCRIPT, SUMMARY)
     assert not ran.title.called
-    _assert_no_notice(notices)
 
 
 def test_a_chunk_request_canceled_at_its_poll_deletes_its_remote_job(monkeypatch):
@@ -619,7 +590,7 @@ def test_a_chunk_request_canceled_at_its_poll_deletes_its_remote_job(monkeypatch
     assert fake.deleted == ['job0001']
 
 
-def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
+def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back():
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -637,10 +608,9 @@ def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
     assert _exists(job_id) is None
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.summary, recording.transcription) == ('COMPLETED', SUMMARY, TRANSCRIPT)
-    _assert_no_notice(notices)
 
 
-def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
+def test_a_summary_canceled_during_the_llm_call_drops_the_reply():
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -659,10 +629,9 @@ def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.summary) == ('COMPLETED', SUMMARY)
     assert _exists(job_id) is None
-    _assert_no_notice(notices)
 
 
-def test_a_translation_canceled_between_chunks_stores_nothing(notices, monkeypatch):
+def test_a_translation_canceled_between_chunks_stores_nothing(monkeypatch):
     from src.services import transcription_translation as tt
     monkeypatch.setattr(job_control, 'PROGRESS_WRITE_INTERVAL', 0)
     segments = json.dumps([{'speaker': 'A', 'sentence': f'Sentence number {i}.', 'start_time': i,
@@ -688,10 +657,9 @@ def test_a_translation_canceled_between_chunks_stores_nothing(notices, monkeypat
     recording = _fresh(Recording, recording.id)
     assert recording.status == 'COMPLETED'
     assert not recording.transcription_translation
-    _assert_no_notice(notices)
 
 
-def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
+def test_a_cancel_after_the_last_safe_point_comes_too_late():
     recording = _recording(status='SUMMARIZING', transcription=TRANSCRIPT)
     job = _job(recording, job_type='summarize', status='queued', restore_state='{"kind": "summary", "v": 1}')
     claimed = _claim(job.id, ['summarize'], queue='summary')
@@ -702,6 +670,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
         db.session.commit()
         _mark(job.id)
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_summarization', side_effect=finish_then_cancel):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job.id)
@@ -709,10 +678,10 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    assert not notices['_emit_failure_webhook'].called
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
-def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
+def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure():
     recording = _recording()
     job = _job(recording, status='queued', is_new_upload=True)
     claimed = _claim(job.id, ['transcribe'])
@@ -726,10 +695,9 @@ def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
     assert _exists(job.id) is None                   # not re-queued for a retry
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.error_message) == ('FAILED', CANCELED_MESSAGE)
-    _assert_no_notice(notices)
 
 
-def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
+def test_a_failed_job_drops_the_copy_of_the_old_state():
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     claimed = _claim(job_id, ['reprocess_transcription'])
@@ -737,14 +705,15 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     class Permanent(Exception):
         permanent = True
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_audio_job', side_effect=Permanent('audio_too_long')):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    assert notices['_emit_failure_webhook'].called  # a failure still reports as before
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
-def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
+def test_a_restart_finishes_a_cancel_the_worker_never_reached():
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     _claim(job_id, ['reprocess_transcription'])
@@ -757,10 +726,9 @@ def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.transcription) == ('COMPLETED', TRANSCRIPT)
     assert _fresh(ProcessingJob, bystander.id).status == 'queued'   # put back as before
-    _assert_no_notice(notices)
 
 
-def test_a_canceled_conversion_queues_no_transcription(notices):
+def test_a_canceled_conversion_queues_no_transcription():
     recording = _recording()
     job = _job(recording, job_type='convert', status='queued', is_new_upload=True)
     claimed = _claim(job.id, ['convert'], queue='convert')
@@ -777,7 +745,6 @@ def test_a_canceled_conversion_queues_no_transcription(notices):
     recording = _fresh(Recording, recording.id)
     assert (recording.status, recording.error_message) == ('FAILED', CANCELED_MESSAGE)
     assert recording.audio_path == 'local://m.wav'
-    _assert_no_notice(notices)
 
 
 def test_the_conversion_checks_for_a_cancel_before_it_queues_the_transcription():
