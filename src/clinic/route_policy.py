@@ -80,12 +80,9 @@ _AUTH = _split("""
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
     auth.sso_link auth.sso_unlink
     auth.update_auto_speaker_labelling auth.update_auto_summarization
-    api_v1.create_folder api_v1.create_tag api_v1.delete_folder api_v1.delete_tag
-    api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs api_v1.get_folder
-    api_v1.get_openapi_spec api_v1.get_stats api_v1.get_transcription_info api_v1.list_folders
-    api_v1.list_recording_changes api_v1.list_recordings api_v1.list_tags
-    api_v1.search_recordings_v1 api_v1.update_auto_summarization api_v1.update_folder
-    api_v1.update_tag api_v1.upload_recording
+    api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
+    api_v1.get_openapi_spec api_v1.get_stats
+    api_v1.list_recording_changes api_v1.list_recordings api_v1.search_recordings_v1
     export_templates.create_default_export_templates
     export_templates.create_export_template export_templates.delete_export_template
     export_templates.get_export_templates export_templates.update_export_template
@@ -162,8 +159,7 @@ _DISABLED = {
         speakers.get_snippet_audio speakers.get_snippets speakers.get_speaker_recordings
         speakers.get_speaker_suggestions speakers.get_speakers speakers.list_voice_samples
         speakers.merge_speaker_profiles speakers.search_speakers speakers.update_speaker
-        recordings.auto_identify_speakers api_v1.identify_speakers api_v1.create_speaker
-        api_v1.delete_speaker api_v1.list_speakers api_v1.update_speaker""",
+        recordings.auto_identify_speakers""",
     'generative_summary': """
         recordings.generate_summary_endpoint recordings.reprocess_summary
         recordings.regenerate_title recordings.translate_transcription
@@ -179,8 +175,6 @@ _DISABLED = {
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
     'generic_admin_content_access': """
         admin.migrate_existing_recordings_api""",
-    'external_ingest': """
-        api_v1.upload_from_asr_voice_recorder""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.
@@ -188,7 +182,7 @@ _RECORDING = {
     'view': """
         api_v1.get_recording api_v1.get_notes
         api_v1.get_recording_speakers api_v1.get_recording_status api_v1.get_summary
-        api_v1.get_transcript api_v1.list_external_refs
+        api_v1.get_transcript
         recordings.get_recording_detail recordings.get_recording_status_only
         recordings.get_status recordings.get_summary_prompt recordings.index""",
     'play': """
@@ -197,9 +191,7 @@ _RECORDING = {
     'audio_export': """
         api_v1.download_audio""",
     'edit': """
-        api_v1.add_external_ref api_v1.add_tags_to_recording api_v1.assign_speakers
-        api_v1.delete_external_ref api_v1.remove_tag_from_recording
-        api_v1.replace_external_refs api_v1.replace_notes api_v1.replace_recording_tags
+        api_v1.assign_speakers api_v1.replace_notes
         api_v1.replace_summary api_v1.start_transcription api_v1.update_recording
         folders.assign_recording_folder folders.remove_recording_folder
         recordings.add_tag_to_recording recordings.remove_tag_from_recording
