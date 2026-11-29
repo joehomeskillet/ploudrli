@@ -29,6 +29,22 @@ _PG_MIGRATION_LOCK_KEY = int.from_bytes(
 )
 
 
+def _lock_path(engine, kind, digest_input, name=None):
+    database = engine.url.database if engine.name == 'sqlite' else None
+    if database and database.startswith('file:') and asbool(engine.url.query.get('uri', False)):
+        database = None if engine.url.query.get('mode') == 'memory' else unquote(urlsplit(database).path)
+    if database and database != ':memory:':
+        if name is not None:
+            if not (name.isascii() and name.isidentifier()):
+                digest = hashlib.sha256(name.encode()).hexdigest()[:16]
+                name = f'sha256-{digest}'
+            return f'{database}.{name}.{kind}.lock'
+        return f'{database}.{kind}.lock'
+
+    digest = hashlib.sha256(digest_input.encode()).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), f'speakr_{kind}_{digest}.lock')
+
+
 @contextmanager
 def migration_lock(engine, logger=None, timeout=120):
     """Serialise startup migrations across every process touching this database.
@@ -66,16 +82,12 @@ def migration_lock(engine, logger=None, timeout=120):
             # run and a hardened server's timeout could kill it mid-hold.
             connection.commit()
         else:
-            database = engine.url.database if engine.name == 'sqlite' else None
-            if database and database.startswith('file:') and asbool(engine.url.query.get('uri', False)):
-                database = None if engine.url.query.get('mode') == 'memory' else unquote(urlsplit(database).path)
-            if database and database != ':memory:':
-                lock_path = f'{database}.migration.lock'
-            else:
-                digest = hashlib.sha256(str(engine.url).encode()).hexdigest()[:16]
-                lock_path = os.path.join(tempfile.gettempdir(), f'speakr_migration_{digest}.lock')
-            # Refuse symlinks and create owner-only files. Keep the inode so
-            # current and future waiters always contend on the same lock file.
+            # One lock file per database URL so unrelated databases on the same
+            # host do not serialise against each other.
+            lock_path = _lock_path(engine, 'migration', str(engine.url))
+            # O_NOFOLLOW refuses a symlink planted at the predictable path in a
+            # shared temp dir. 0o600 restricts access to the owner at creation.
+            # Keep the inode so current and future waiters contend on the same file.
             handle = os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+')
             deadline = time.monotonic() + timeout
             while True:
@@ -143,13 +155,11 @@ def acquire_singleton_lock(engine, name, logger=None):
         return _held_singleton_locks[name][0]
 
     # One lock file per (database, name) so unrelated databases elect independently
-    digest = hashlib.sha256(f'{engine.url}|{name}'.encode()).hexdigest()[:16]
-    lock_path = os.path.join(tempfile.gettempdir(), f'speakr_singleton_{digest}.lock')
+    lock_path = _lock_path(engine, 'singleton', f'{engine.url}|{name}', name)
     handle = None
     try:
-        # O_NOFOLLOW: the path is predictable and under a shared temp dir, so a
-        # symlink planted there must not be followed and truncated. 0o600 keeps
-        # other local users from pre-creating or reading it.
+        # O_NOFOLLOW refuses a symlink planted at the predictable path in a
+        # shared temp dir. 0o600 restricts access to the owner at creation.
         handle = os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+')
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         acquired = True
