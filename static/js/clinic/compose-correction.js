@@ -494,7 +494,7 @@ export function createCorrectionViewController(options) {
     } : alignment;
     if (doc && api.watch) stops.push(api.watch([doc.doc, doc.version, editor.audio], () => highlighter?.refresh()));
 
-    const handmicWritable = () => !disposed && opts.openMode !== 'player'
+    const handmicWritable = () => active && !disposed && opts.openMode !== 'player'
         && editor.canEdit.value && lease.getState().writable;
     const handmicVersion = ref(0);
     const handmic = opts.openMode === 'player' ? null : createHandmicView(opts.hid, {
@@ -1101,6 +1101,7 @@ export function createCorrectionViewController(options) {
         if (disposed || active === next) return;
         active = next;
         saver.setActive(active);
+        handmic?.sync();
         if (active) {
             modes.start();
             pedal?.attach();

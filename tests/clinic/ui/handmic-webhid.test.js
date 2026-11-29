@@ -328,6 +328,18 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
             expect(save).toHaveBeenCalledOnce();
             expect(c.setText('Noch nicht gespeichert')).toBe(true);
 
+            c.setActive(false);
+            expect(device.sendReport).toHaveBeenLastCalledWith(0, ledReport(0));
+            const position = audio.currentTime;
+            press(0x0800);
+            press(0x2000);
+            expect(audio.currentTime).toBe(position);
+            expect(save).toHaveBeenCalledOnce();
+            expect(c.editor.dirty.value).toBe(true);
+            c.setActive(true);
+            expect(device.sendReport).toHaveBeenLastCalledWith(0, ledReport(4));
+            c.togglePlayback();
+
             c.editor.leaseController.notifyGeneration(2);
             expect(device.sendReport).toHaveBeenLastCalledWith(0, ledReport(0));
             expect(c.handmicModel.value.message).toBe('Handmikrofon gesperrt. Bearbeitung nicht möglich.');
