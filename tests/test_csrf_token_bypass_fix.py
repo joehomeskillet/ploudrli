@@ -1,37 +1,4 @@
-"""Regression tests for GHSA-x4q4-3ww4-h329 (Irina Iarlykanova).
-
-The advisory documented two coupled bugs:
-
-A. ``csrf_exempt_for_api_tokens`` called ``csrf.exempt(view_func)`` from
-   a before_request hook, mutating Flask-WTF's process-global
-   ``_exempt_views`` set on every request that looked like it carried a
-   token. That mutation persisted for the lifetime of the worker.
-
-B. ``is_token_authenticated()`` returned True for the mere presence of a
-   token value (header or ``?token=``), never validating the value
-   against the DB. So any cross-origin GET with ``?token=anything``
-   would silently disable CSRF protection on the targeted endpoint for
-   the rest of the worker's lifetime.
-
-The fix introduced:
-
-1. ``load_user_from_token_headers_only()`` — DB-validated, header-only.
-2. A per-request ``csrf_token_aware_check`` before_request hook that
-   calls ``csrf.protect()`` unless a valid header token is present.
-3. ``WTF_CSRF_CHECK_DEFAULT = False`` so Flask-WTF's own auto-check
-   does not double-run.
-
-These tests assert that:
-
-- ``?token=anything`` no longer bypasses CSRF.
-- ``X-API-Token: anything`` no longer bypasses CSRF.
-- A valid header token DOES bypass CSRF (preserving the legitimate
-  automation use case).
-- Crucially, an unsuccessful bypass attempt does NOT add the target
-  view to ``csrf._exempt_views``. The exempt set is registration-time
-  immutable from a request handler's perspective.
-- ``/account/change_password`` refuses to act on SSO-only accounts.
-"""
+"""Submitted legacy token values cannot change or bypass CSRF enforcement."""
 
 import os
 import sys
@@ -42,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.clinic.clinic_support import csrf_header
 from src.app import app, db, csrf
 from src.models import User, APIToken
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 
 def _make_user(prefix, **overrides):
@@ -62,7 +29,7 @@ def _make_token(user, value=None):
     plaintext = value or uuid.uuid4().hex
     api_token = APIToken(
         user_id=user.id,
-        token_hash=hash_token(plaintext),
+        token_hash=hash_legacy_token(plaintext),
         name='test',
     )
     db.session.add(api_token)
@@ -156,56 +123,6 @@ def test_header_with_fake_token_does_not_bypass_csrf():
         app.config['WTF_CSRF_ENABLED'] = saved
 
 
-def test_valid_header_token_bypasses_csrf_for_this_request_only():
-    """The legitimate use case: a real API token in a header lets
-    automation tools POST without a CSRF token. The bypass is per-request
-    and does not mutate csrf._exempt_views."""
-    saved = app.config.get('WTF_CSRF_ENABLED', True)
-    app.config['WTF_CSRF_ENABLED'] = True
-    try:
-        with app.app_context():
-            user = _make_user('csrf_valid')
-            plaintext, _ = _make_token(user)
-            client = app.test_client()
-            _login_session(client, user)
-
-            before = _exempt_views_snapshot()
-            resp = client.post(
-                '/account',
-                data={'summary_prompt': 'API-DRIVEN-CHANGE'},
-                headers={'X-API-Token': plaintext},
-                follow_redirects=False,
-            )
-            after = _exempt_views_snapshot()
-
-            # The set must still be unchanged: no mutation from a
-            # request handler is the whole point of the fix.
-            assert before == after
-            # 302 redirect on success (account POST redirects).
-            assert resp.status_code in (200, 302), resp.data
-
-            # And the very next request without a token must again be
-            # subject to CSRF.
-            _login_session(client, user)
-            resp2 = client.post(
-                '/account',
-                data={'summary_prompt': 'NO_TOKEN_NO_CSRF'},
-                follow_redirects=False,
-            )
-            assert resp2.status_code == 400, (
-                'Endpoint stayed exempt after a token-authenticated '
-                'request — the bypass was not properly per-request.'
-            )
-
-            # Clean up
-            for t in APIToken.query.filter_by(user_id=user.id).all():
-                db.session.delete(t)
-            db.session.delete(user)
-            db.session.commit()
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = saved
-
-
 def test_valid_query_string_token_does_not_bypass_csrf_post():
     """The query-string token is fine for read-only data access (the
     historical use case) but must never be honoured as a CSRF-bypass
@@ -274,94 +191,6 @@ def test_change_password_refuses_sso_only_account():
                 'is not fixed.'
             )
 
-            db.session.delete(user)
-            db.session.commit()
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = saved
-
-
-def test_api_v1_blueprint_remains_csrf_exempt_for_all_token_methods():
-    """The documented programmatic surface (every example in
-    docs/user-guide/api-tokens.md points at /api/v1/*) must continue
-    to work for all four documented token methods even after the
-    csrf_exempt_for_api_tokens hook was removed. The v1 blueprint is
-    CSRF-exempt at registration time, so neither the hook nor its
-    replacement is in the picture; this test pins that.
-
-    We exercise the /api/v1/stats endpoint because it is a GET that
-    Flask-WTF would normally not check anyway, plus it does not need
-    any setup. The real assertion is that authentication completes
-    via the request_loader and the route returns the user's stats."""
-    saved = app.config.get('WTF_CSRF_ENABLED', True)
-    app.config['WTF_CSRF_ENABLED'] = True
-    try:
-        with app.app_context():
-            user = _make_user('api_v1_methods')
-            plaintext, _ = _make_token(user)
-            client = app.test_client()
-            # No session login -- token must do all the work
-            for method_name, kwargs in [
-                ('Authorization Bearer', {'headers': {'Authorization': f'Bearer {plaintext}'}}),
-                ('X-API-Token', {'headers': {'X-API-Token': plaintext}}),
-                ('API-Token', {'headers': {'API-Token': plaintext}}),
-                ('query string', {'query_string': {'token': plaintext}}),
-            ]:
-                resp = client.get('/api/v1/stats', **kwargs)
-                assert resp.status_code == 200, (
-                    f'/api/v1/stats with {method_name} returned '
-                    f'{resp.status_code}; documented token method broke'
-                )
-            for t in APIToken.query.filter_by(user_id=user.id).all():
-                db.session.delete(t)
-            db.session.delete(user)
-            db.session.commit()
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = saved
-
-
-def test_api_v1_post_with_query_string_token_is_refused():
-    """#500: ``?token=`` is deprecated and accepted only on GET and HEAD.
-    A POST to /api/v1/* that carries the token only in the query string
-    gets 401 query_token_read_only (never a 400 CSRF rejection), and the
-    view does not run."""
-    saved = app.config.get('WTF_CSRF_ENABLED', True)
-    app.config['WTF_CSRF_ENABLED'] = True
-    try:
-        with app.app_context():
-            user = _make_user('api_v1_query_post')
-            plaintext, _ = _make_token(user)
-            client = app.test_client()
-            # Need a recording owned by the user to call regenerate_title
-            from src.models import Recording
-            rec = Recording(
-                user_id=user.id,
-                title='for-test',
-                audio_path='/tmp/nonexistent.mp3',
-                status='COMPLETED',
-                transcription='hello world',
-            )
-            db.session.add(rec)
-            db.session.commit()
-
-            # Pure-query-string authentication on a v1 POST endpoint.
-            # The v1 route delegates to src.api.recordings.regenerate_title,
-            # which calls _generate_ai_title (a real LLM call). Mock that so
-            # the test exercises the auth/CSRF path without needing a live LLM
-            # — otherwise it returns 500 in CI and masks what we're asserting.
-            from unittest.mock import patch
-            with patch('src.tasks.processing._generate_ai_title', return_value='Mock Title'), \
-                 patch('src.services.job_queue.job_queue.enqueue', return_value=999):
-                resp = client.post(
-                    f'/api/v1/recordings/{rec.id}/regenerate_title?token={plaintext}',
-                )
-            assert resp.status_code == 401, (resp.status_code, resp.data)
-            assert resp.get_json()['code'] == 'query_token_read_only'
-            db.session.refresh(rec)
-            assert rec.title == 'for-test'
-
-            db.session.delete(rec)
-            for t in APIToken.query.filter_by(user_id=user.id).all():
-                db.session.delete(t)
             db.session.delete(user)
             db.session.commit()
     finally:
@@ -451,53 +280,6 @@ def test_change_password_happy_path_for_user_with_existing_password():
                 'user; the SSO refusal fix was over-broad.'
             )
             identity.ClinicAccountPolicy.query.filter_by(user_id=user.id).delete()
-            db.session.delete(user)
-            db.session.commit()
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = saved
-
-
-def test_api_v1_post_with_authorization_header_token_succeeds():
-    """Backwards-compat positive for the recommended automation path.
-    docs/user-guide/api-tokens.md lists ``Authorization: Bearer ...`` as
-    the recommended method; this pins that POSTing to a v1 endpoint
-    that way returns a non-CSRF response code (i.e. authentication and
-    routing both worked; the actual route may 404 or 202 depending on
-    record state, but it must not be CSRF-rejected)."""
-    saved = app.config.get('WTF_CSRF_ENABLED', True)
-    app.config['WTF_CSRF_ENABLED'] = True
-    try:
-        with app.app_context():
-            user = _make_user('api_v1_auth_hdr_post')
-            plaintext, _ = _make_token(user)
-            client = app.test_client()
-            from src.models import Recording
-            rec = Recording(
-                user_id=user.id,
-                title='for-test',
-                audio_path='/tmp/nonexistent.mp3',
-                status='COMPLETED',
-                transcription='hello world',
-            )
-            db.session.add(rec)
-            db.session.commit()
-
-            from unittest.mock import patch
-            with patch('src.services.job_queue.job_queue.enqueue', return_value=999):
-                resp = client.post(
-                    f'/api/v1/recordings/{rec.id}/regenerate_title',
-                    headers={'Authorization': f'Bearer {plaintext}'},
-                )
-            # Anything except 400/401/403 is fine here; the route's own
-            # internal semantics may 404 if it cannot find an LLM, etc.
-            assert resp.status_code not in (400, 401, 403), (
-                f'Bearer token POST on /api/v1/* returned {resp.status_code} '
-                f'(expected success or non-auth error); the documented '
-                f'automation path is broken.'
-            )
-            db.session.delete(rec)
-            for t in APIToken.query.filter_by(user_id=user.id).all():
-                db.session.delete(t)
             db.session.delete(user)
             db.session.commit()
     finally:

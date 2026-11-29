@@ -46,7 +46,7 @@ def _build(tmp_path: Path, clinic: bool) -> dict:
 
 def test_real_app_registers_every_clinic_job_type_in_clinic_mode(tmp_path):
     result = _build(tmp_path, True)
-    assert result["jobs"] == ["clinic_alignment", "clinic_finalize", "clinic_notify", "clinic_output"]
+    assert result["jobs"] == ["clinic_alignment", "clinic_finalize", "clinic_notify"]
     assert result["handlers"] == result["jobs"]
 
 
@@ -145,45 +145,44 @@ def test_notify_does_not_reach_an_inactive_admin_without_a_grant(env):
     assert db.session.query(Notification).count() == 0
 
 
-def test_output_without_target_is_a_permanent_refusal_and_sends_nothing(env, legacy_kis_delivery, monkeypatch):
-    sent = []
-    monkeypatch.setattr(kis, "deliver", lambda *a, **k: sent.append(a))
-    job = _run(env, "clinic_output", clinic_release_id=env.release)
-    assert (job.status, sent) == ("failed", [])
-    assert "no configured output target" in job.error_message
-    assert job.retry_count == 1  # the one failed run; the job stays failed, no retry loop
+def test_output_cannot_be_enqueued_or_registered(env, legacy_kis_delivery):
+    with pytest.raises(jq.ClinicJobRefused, match="nothing was sent"):
+        _run(env, "clinic_output", clinic_release_id=env.release, target="kis")
+    with pytest.raises(ValueError):
+        jq.register_clinic_handler("clinic_output", lambda *_: None)
+    assert db.session.query(ProcessingJob).filter_by(job_type="clinic_output").count() == 0
 
 
-def test_output_with_disabled_adapter_is_refused_and_sends_nothing(env, legacy_kis_delivery, monkeypatch):
-    env.app.extensions['clinic_kis_adapter'] = kis.DisabledAdapter()
-    sent = []
-    monkeypatch.setattr(kis, "deliver", lambda *a, **k: sent.append(a))
-    job = _run(env, "clinic_output", clinic_release_id=env.release, target="kis")
-    assert (job.status, sent) == ("failed", [])
-    assert "KIS adapter not configured" in job.error_message
-
-
-def test_output_with_mock_adapter_but_untrusted_context_is_refused(env, legacy_kis_delivery, monkeypatch):
-    sent = []
-    monkeypatch.setattr(kis, "deliver", lambda *a, **k: sent.append(a))
-    job = _run(env, "clinic_output", clinic_release_id=env.release, target="kis")
-    assert (job.status, sent) == ("failed", [])
-    assert "context is not trusted" in job.error_message
-
-
-def test_output_delivers_once_through_the_adapter_when_trusted(env, legacy_kis_delivery, monkeypatch):
+def test_persisted_output_never_sends_when_the_old_flag_is_set(env, legacy_kis_delivery, monkeypatch):
     monkeypatch.setattr("src.clinic.finalize_gates.trusted_context", lambda *_: True)
     adapter = env.app.extensions["clinic_kis_adapter"] = kis.MockKisAdapter()
-    calls = []
-    real = kis.deliver
-    monkeypatch.setattr(kis, "deliver", lambda *a, **k: calls.append(a[3]) or real(*a, **k))
-    job = _run(env, "clinic_output", clinic_release_id=env.release, target="kis")
-    assert calls == [f"export:{env.release}"]
-    assert job.status == "completed", job.error_message
-    assert list(adapter.documents) == [f"export:{env.release}"]
-    again = _run(env, "clinic_output", clinic_release_id=env.release, target="kis")
-    assert again.status == "failed"  # the queue's delivery marker blocks a second send
-    assert len(adapter.documents) == 1
+    assert not hasattr(adapter, "deliver") and not hasattr(kis, "deliver")
+    recording = db.session.get(Recording, env.recording)
+    recording.status = "COMPLETED"
+    recording.transcription = "keep"
+    stored = json.dumps({"clinic_release_id": env.release, "target": "kis", "delivery_started": True})
+    job = ProcessingJob(
+        user_id=env.ids["author"], recording_id=env.recording, job_type="clinic_output",
+        params=stored, status="queued",
+    )
+    db.session.add(job)
+    db.session.commit()
+    jq.job_queue._process_job(job)
+    db.session.expire_all()
+    job = db.session.get(ProcessingJob, job.id)
+    recording = db.session.get(Recording, env.recording)
+    assert job.status == "failed" and job.retry_count == 1
+    assert "nothing was sent" in job.error_message
+    assert job.params == stored
+    assert recording.status == "COMPLETED" and recording.transcription == "keep"
+    from src.clinic.models import ClinicDelivery
+    assert db.session.query(ClinicDelivery).count() == 0
+    job.status, job.retry_count = "queued", 0
+    db.session.commit()
+    jq.job_queue._process_job(db.session.get(ProcessingJob, job.id))
+    db.session.expire_all()
+    job = db.session.get(ProcessingJob, job.id)
+    assert job.status == "failed" and job.retry_count == 1 and job.params == stored
 
 
 def test_finalize_job_checks_the_release_binding(env):

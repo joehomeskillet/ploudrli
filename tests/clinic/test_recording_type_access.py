@@ -203,10 +203,9 @@ def _exercise():
         assert not eligible_for_retention(note, now=datetime.now(timezone.utc), retention_days=1)
         assert not policy.decide(policy.build_subject(admin), 'delete', policy.build_facts(note.id, author)).allowed
         frozen = db.session.get(ClinicRelease, frozen_id)
-        context = db.session.get(ClinicContextRevision, frozen.context_revision_id)
-        adapter = kis.MockKisAdapter()
-        denied = kis.deliver(frozen, context, adapter, str(uuid4()), datetime.now(timezone.utc))
-        assert denied.outcome == kis.REFUSED and adapter.deliver_calls == 0
+        assert not hasattr(kis, 'deliver') and not hasattr(kis.MockKisAdapter(), 'deliver')
+        from src.clinic.models import ClinicDelivery
+        assert db.session.query(ClinicDelivery).filter_by(release_id=frozen.id).count() == 0
         db.session.add(Webhook(user_id=author, name='Synthetic', url='https://example.invalid/hook',
                                events='["recording.updated"]'))
         db.session.commit()
@@ -269,7 +268,9 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
 
     assert browser.post(f'{collection}/{report}/trash', headers=headers).status_code == 404
     assert browser.delete('/api/recordings/bulk', headers=headers,
-                          json={'recording_ids': [report_id]}).status_code == 403
+                          json={'recording_ids': [report_id]}).status_code == 404
+    with app.app_context():
+        assert db.session.get(Recording, report_id) is not None
     for client, csrf in other_clients:
         assert client.post(path + '/trash', headers=csrf).status_code == 404
         assert client.post(path + '/restore', headers=csrf).status_code == 404

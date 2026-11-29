@@ -177,18 +177,6 @@ def _assert_completely_deleted(rec_id, sample_id):
     assert sample is not None and sample.recording_id is None
 
 
-def test_bulk_delete_is_a_complete_delete(ctx):
-    user = _user()
-    rec_id, sample_id = _with_trail(user)
-    storage = MagicMock()
-    with patch("src.api.recordings.get_storage_service", return_value=storage):
-        r = _client(user).delete("/api/recordings/bulk", json={"recording_ids": [rec_id]})
-    assert r.status_code == 200, r.get_data(as_text=True)
-    assert r.get_json()["deleted_ids"] == [rec_id]
-    storage.delete.assert_called_once_with("local://recordings/x.mp3", missing_ok=True)
-    _assert_completely_deleted(rec_id, sample_id)
-
-
 def test_api_v1_batch_delete_is_a_complete_delete(ctx):
     user = _user()
     rec_id, sample_id = _with_trail(user)

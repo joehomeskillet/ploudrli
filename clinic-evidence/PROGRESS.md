@@ -8,6 +8,10 @@ Das Klinik-Attribut steht vor der URL des versionsgebundenen Skripts. Das Skript
 
 Auf dem Desktop öffnet `#/diktat/<ID>` den Schreibplatz für das bezeichnete Diktat. Beim Verlassen schützen die bestehende Speicherung, die bestätigte Freigabe der Bearbeitung und der Browser-Verlauf den lokalen Entwurf. Die Staging-Abnahme steht aus.
 
+## LY-14 – Direktlink und Navigationsschutz
+
+Auf dem Desktop öffnet `#/diktat/<ID>` den Schreibplatz für das bezeichnete Diktat. Beim Verlassen schützen die bestehende Speicherung, die bestätigte Freigabe der Bearbeitung und der Browser-Verlauf den lokalen Entwurf. Die Staging-Abnahme steht aus.
+
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
@@ -22,6 +26,10 @@ Lokale API- und Editor-Tests prüfen persönliche, Pool- und globale Textbaustei
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
+
+## Implementierung P-086
+
+Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
 
 ## P-123 – Versandziel bestätigen (PAR-ADM-007)
 

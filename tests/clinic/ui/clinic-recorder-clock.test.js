@@ -23,7 +23,7 @@ function setup(recordingMaxHours) {
         createMediaStreamDestination() { return { stream: { getTracks: () => [] } }; }
         close() {}
     }
-    const app = { dataset: { clinicMode: 'True', serverRecordingChunks: 'true', recordingMaxHours } };
+    const app = { dataset: { serverRecordingChunks: 'true', recordingMaxHours } };
     vi.stubGlobal('document', { getElementById: (id) => id === 'app' ? app : null });
     vi.stubGlobal('navigator', {
         mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
@@ -41,6 +41,7 @@ function setup(recordingMaxHours) {
         canRecordAudio: true, currentView: 'clinic-recording', estimatedFileSize: 0,
         fileSizeWarningShown: false, isPaused: false, isRecording: false, isServerStreamedRecording: false,
         mediaRecorder: null, recorderOnly: true, recordingDisclaimer: '', recordingInterval: null,
+        pendingRecordingMode: null, showRecordingDisclaimerModal: false,
         recordingMode: '', recordingTime: 0, recordingVideoActive: false, showUploadModal: false,
         sizeCheckInterval: null, visualizer: null, wakeLock: null,
         recordingNotes: '', selectedTagIds: [], asrLanguage: '', asrMinSpeakers: '', asrMaxSpeakers: '',
@@ -90,6 +91,30 @@ describe('useAudio clinic recording clock', () => {
         expect(state.recordingTime.value).toBe(3);
         vi.advanceTimersByTime(1000);
         expect(state.recordingTime.value).toBe(4);
+        await audio.stopRecording();
+    });
+
+    it('asks for consent before capture and stops if the recorder view has closed', async () => {
+        const { audio, state } = setup();
+        state.recordingDisclaimer.value = 'Synthetischer Hinweis';
+        const cancelled = audio.startRecording();
+        expect(state.showRecordingDisclaimerModal.value).toBe(true);
+        expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+        audio.cancelRecordingDisclaimer();
+        expect(await cancelled).toBe(false);
+
+        const stale = audio.startRecording();
+        state.currentView.value = 'clinic-worklist';
+        audio.acceptRecordingDisclaimer();
+        expect(await stale).toBe(false);
+        expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+
+        state.currentView.value = 'clinic-recording';
+        const accepted = audio.startRecording();
+        audio.acceptRecordingDisclaimer();
+        await accepted;
+        expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+        expect(state.isServerStreamedRecording.value).toBe(false);
         await audio.stopRecording();
     });
 

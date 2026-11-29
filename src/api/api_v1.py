@@ -1,19 +1,4 @@
-"""
-API v1 - RESTful API for external integrations.
-
-This blueprint provides a comprehensive REST API for:
-- Dashboard widgets (gethomepage.dev, etc.)
-- Automation tools (n8n, Zapier, etc.)
-- Third-party integrations
-
-Most endpoints accept token authentication via:
-- Authorization: Bearer <token>
-- X-API-Token: <token>
-- API-Token: <token>
-- ?token=<token> query parameter (deprecated; GET and HEAD only, #500)
-
-The recording change feed requires a browser session.
-"""
+"""API v1 for authenticated Ploudrli browser sessions."""
 
 import os
 import json
@@ -24,7 +9,6 @@ from src.utils.dates import to_utc_naive
 
 from flask import Blueprint, jsonify, request, current_app, send_file, redirect, session
 from flask_login import login_required, current_user
-from src.utils.token_auth import public_route, require_scope, session_only_route, token_rate_key
 from src.services import audit
 from src.utils.speaker_labels import clean_participants, is_generic_speaker_label, real_speaker_names
 from sqlalchemy import func, extract, or_
@@ -76,7 +60,7 @@ def init_api_v1_helpers(**kwargs):
     chunking_service = kwargs.get('chunking_service')
 
 
-def rate_limit(limit_string, **limit_options):
+def rate_limit(limit_string):
     """Apply an endpoint limit after the app injects Flask-Limiter."""
     def decorator(f):
         state = {'limited': None}
@@ -85,16 +69,10 @@ def rate_limit(limit_string, **limit_options):
         def wrapper(*args, **kwargs):
             if limiter is not None and getattr(limiter, 'enabled', True):
                 if state['limited'] is None:
-                    state['limited'] = limiter.limit(limit_string, **limit_options)(f)
+                    state['limited'] = limiter.limit(limit_string)(f)
                 return state['limited'](*args, **kwargs)
             return f(*args, **kwargs)
 
-        wrapper._rate_limit = limit_string
-        wrapper._rate_limit_options = limit_options
-        # functools.wraps copies these attributes onto any decorator above;
-        # this one points at this wrapper only, so require_scope can tell it
-        # apart from a decorator that merely inherited them.
-        wrapper._rate_limit_wrapper = wrapper
         return wrapper
     return decorator
 
@@ -118,29 +96,13 @@ OPENAPI_SPEC = {
     "openapi": "3.0.3",
     "info": {
         "title": "Speakr API",
-        "description": "REST API for Speakr - Audio transcription and note-taking application.\n\n## Authentication\nMost endpoints require token authentication via one of:\n- `Authorization: Bearer <token>`\n- `X-API-Token: <token>`\n- `API-Token: <token>`\n- `?token=<token>` query parameter (deprecated, GET only)\n\nA header is the preferred way to send a token. A token in `?token=` is accepted only on GET requests; any other method that carries the token only in the query string gets `401` with the code `query_token_read_only`, and every response to a request that uses `?token=` carries the header `Deprecation: true`.\n\nThe recording change feed requires a signed-in browser session. The ASR Voice Recorder integration uses its required multipart `secret` field for the personal Speakr API token because that client cannot set custom authorization headers. Generate tokens in Settings > API Tokens.",
+        "description": "Use a signed-in Ploudrli browser session. Write requests also require the X-CSRFToken header.",
         "version": "1.0.0"
     },
     "servers": [{"url": "/api/v1", "description": "API v1"}],
     "components": {
         "securitySchemes": {
-            "bearerAuth": {"type": "http", "scheme": "bearer",
-                           "description": "A personal API token or, when the administrator turns on SSO access "
-                                          "tokens, the JWT access token that an allowed app received from the same "
-                                          "OIDC provider as Speakr. Tokens may carry scopes: read, write, upload, "
-                                          "process, delete, webhooks, account. A token with no scopes "
-                                          "(reported as [\"full\"]) has every scope. An SSO access token has the "
-                                          "scopes the administrator sets in SSO_API_SCOPES (default read). Each "
-                                          "operation lists the scopes it needs in x-required-scopes; a scoped token "
-                                          "without them gets 403 insufficient_scope. Scoped tokens work only in a "
-                                          "header."},
-            "apiKeyHeader": {"type": "apiKey", "in": "header", "name": "X-API-Token"},
             "sessionCookie": {"type": "apiKey", "in": "cookie", "name": "session"},
-            "apiKeyQuery": {"type": "apiKey", "in": "query", "name": "token", "x-deprecated": True,
-                            "description": "Deprecated. Accepted only on GET (and HEAD) requests; any other method "
-                                           "that carries the token only here gets 401 query_token_read_only. "
-                                           "Responses carry the header Deprecation: true. Send the token in "
-                                           "the Authorization header instead. Scoped tokens are not accepted here."}
         },
         "schemas": {
             "Recording": {
@@ -196,27 +158,7 @@ OPENAPI_SPEC = {
             "Error": {
                 "type": "object",
                 "properties": {"error": {"type": "string"},
-                               "code": {"type": "string", "description": "Machine-readable error code, e.g. insufficient_scope"}}
-            },
-            "TokenInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "name": {"type": "string"},
-                    "scopes": {"type": "array", "items": {"type": "string"}},
-                    "created_at": {"type": "string", "format": "date-time"},
-                    "expires_at": {"type": "string", "format": "date-time", "nullable": True},
-                    "last_used_at": {"type": "string", "format": "date-time", "nullable": True},
-                    "via": {"type": "string", "enum": ["header", "query"]},
-                    "sso_client_id": {"type": "string", "nullable": True,
-                                      "description": "For an SSO access token: the OIDC client it was issued to; "
-                                                     "id is null then. For an API token created through the "
-                                                     "SSO token exchange: the client that exchanged. Null for "
-                                                     "any other token."},
-                    "sso_client_name": {"type": "string", "nullable": True,
-                                        "description": "The display name of that client from "
-                                                       "sso_api_client_names, or null when it has none."}
-                }
+                               "code": {"type": "string", "description": "Machine-readable error code"}}
             },
             "Capabilities": {
                 "type": "object",
@@ -230,57 +172,15 @@ OPENAPI_SPEC = {
             }
         }
     },
-    "security": [{"bearerAuth": []}, {"apiKeyHeader": []}, {"apiKeyQuery": []}],
+    "security": [{"sessionCookie": []}],
     "paths": {
-        "/tokens/current": {
-            "get": {
-                "tags": ["Tokens"],
-                "summary": "The API token used for this request",
-                "description": "Any valid token, no scope needed. A session request gets 404.",
-                "responses": {"200": {"description": "Token details",
-                                      "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TokenInfo"}}}},
-                              "404": {"description": "No API token in this request"}}
-            },
-            "delete": {
-                "tags": ["Tokens"],
-                "summary": "Revoke the API token used for this request",
-                "description": "Any valid API token, full or scoped, no scope needed. Only the token that "
-                               "authenticates the request is revoked; afterwards it gets 401. A request made "
-                               "with an SSO access token or a browser session gets 400 no_api_token.",
-                "responses": {"200": {"description": "Token revoked"},
-                              "400": {"description": "No API token in this request (no_api_token)"}}
-            }
-        },
         "/capabilities": {
             "get": {
-                "tags": ["Tokens"],
+                "tags": ["Capabilities"],
                 "summary": "Features this instance supports",
-                "description": "Any valid token or session. Clients read features here, never from the version string.",
+                "description": "Clients read features here, never from the version string.",
                 "responses": {"200": {"description": "Capabilities",
                                       "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Capabilities"}}}}}
-            }
-        },
-        "/sso/status": {
-            "get": {
-                "tags": ["Tokens"],
-                "summary": "Whether SSO token exchange is available",
-                "description": "No authentication. An app that signs users in through the same OIDC provider "
-                               "reads here whether it can exchange a user's access token. "
-                               "exchange_client_allowed is null unless client_id is given; it is true only "
-                               "when that client ID is in both sso_api_allowed_clients and "
-                               "sso_api_exchange_clients. Rate-limited per IP address.",
-                "security": [],
-                "parameters": [
-                    {"name": "client_id", "in": "query", "required": False, "schema": {"type": "string"}}
-                ],
-                "responses": {"200": {"description": "SSO status",
-                                      "content": {"application/json": {"schema": {
-                                          "type": "object",
-                                          "properties": {
-                                              "sso_token_exchange": {"type": "boolean"},
-                                              "exchange_client_allowed": {"type": "boolean", "nullable": True},
-                                          }}}}},
-                              "429": {"description": "Too many requests from this address"}}
             }
         },
         "/search": {
@@ -465,31 +365,18 @@ OPENAPI_SPEC = {
         {"name": "Audio", "description": "Audio file operations"},
         {"name": "Speakers", "description": "Recording speaker operations"},
         {"name": "Batch", "description": "Batch operations"},
-        {"name": "Tokens", "description": "Token introspection and instance capabilities"}
+        {"name": "Capabilities", "description": "Instance capabilities"}
     ]
 }
 
 
-# Security requirements without the deprecated ?token= scheme, for operations
-# on methods other than GET and HEAD (#500).
-_HEADER_SECURITY = [{"bearerAuth": []}, {"apiKeyHeader": []}]
-
-
-def _openapi_with_scopes():
-    """OPENAPI_SPEC with x-required-scopes read from the routes' require_scope
-    marks so the document cannot drift from the code.
-
-    Every operation also gets an operationId (#443), which tools that turn
-    an OpenAPI document into LLM tools (Open WebUI, for one) require. It is
-    the view function's name, with the method appended when one function
-    serves several methods, so it stays the same across releases unless the
-    function is renamed."""
+def _openapi_with_operation_ids():
+    """Build the session API document with stable operation IDs."""
     import copy
     import re
     spec = copy.deepcopy(OPENAPI_SPEC)
     spec['components']['securitySchemes']['sessionCookie']['name'] = current_app.config['SESSION_COOKIE_NAME']
     norm = lambda path: re.sub(r'<[^>]+>|\{[^}]+\}', '{}', path)
-    by_route = {}
     view_names = {}
     for rule in current_app.url_map.iter_rules():
         if not rule.rule.startswith('/api/v1/'):
@@ -498,23 +385,11 @@ def _openapi_with_scopes():
         methods = rule.methods - {'HEAD', 'OPTIONS'}
         for method in methods:
             view_names[(norm(rule.rule[len('/api/v1'):]), method.lower())] = (name, len(methods) > 1)
-        view = current_app.view_functions.get(rule.endpoint)
-        scopes = getattr(view, '_required_scopes', None)
-        if scopes is None:
-            continue
-        for method in methods:
-            by_route[(norm(rule.rule[len('/api/v1'):]), method.lower())] = sorted(scopes)
     used_ids = set()
     for path, operations in spec.get('paths', {}).items():
         for method, operation in operations.items():
             if not isinstance(operation, dict):
                 continue
-            scopes = by_route.get((norm(path), method))
-            if scopes is not None:
-                operation['x-required-scopes'] = scopes
-            if method not in ('get', 'head') and 'security' not in operation:
-                # ?token= is accepted only on GET and HEAD (#500).
-                operation['security'] = _HEADER_SECURITY
             if 'operationId' not in operation:
                 name, shared = view_names.get(
                     (norm(path), method),
@@ -527,43 +402,14 @@ def _openapi_with_scopes():
     return spec
 
 
-def _limit_to_scopes(spec, scopes):
-    """Drop the operations a token with these scopes cannot call (#526).
-
-    A tool built from the document (Open WebUI, for one) then offers only
-    what the token can do. An operation with no x-required-scopes is refused
-    for every scoped token, so it is dropped too."""
-    for path in list(spec.get('paths', {})):
-        operations = spec['paths'][path]
-        for method in list(operations):
-            operation = operations[method]
-            if not isinstance(operation, dict):
-                continue
-            required = operation.get('x-required-scopes')
-            if required is None or not set(required) <= scopes:
-                del operations[method]
-        if not any(isinstance(op, dict) for op in operations.values()):
-            del spec['paths'][path]
-    return spec
-
-
 @api_v1_bp.route('/openapi.json', methods=['GET'])
-@require_scope('read')
+@login_required
 def get_openapi_spec():
-    """Return OpenAPI specification.
-
-    Fetched with a scoped token, the document lists only the operations that
-    token may call. Full tokens and browser sessions get every operation."""
-    from src.utils.token_auth import current_api_token
-    spec = _openapi_with_scopes()
-    api_token = None if session.get('_user_id') else current_api_token()
-    if api_token is not None and api_token.scope_set is not None:
-        spec = _limit_to_scopes(spec, api_token.scope_set)
-    return jsonify(spec)
+    return jsonify(_openapi_with_operation_ids())
 
 
 @api_v1_bp.route('/docs', methods=['GET'])
-@require_scope('read')
+@login_required
 def get_docs():
     """Serve Swagger UI documentation.
 
@@ -588,8 +434,7 @@ def get_docs():
             url: "/api/v1/openapi.json",
             dom_id: '#swagger-ui',
             presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.SwaggerUIStandalonePreset],
-            layout: "BaseLayout",
-            persistAuthorization: true
+            layout: "BaseLayout"
         }});
     </script>
 </body>
@@ -602,7 +447,6 @@ def get_docs():
 # =============================================================================
 
 @api_v1_bp.route('/stats', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_stats():
     """
@@ -793,177 +637,9 @@ def get_stats():
 # Current User
 # =============================================================================
 
-@api_v1_bp.route('/tokens/current', methods=['GET'])
-@require_scope()
-@login_required
-def get_current_token():
-    """The API token of this request: id, name, scopes and times (mailr spec G1)."""
-    from flask import g
-    from src.utils.token_auth import current_api_token
-    from src.utils.token_auth import is_sso_token
-    from src.auth.sso_access_tokens import client_name
-    token = current_api_token()
-    if token is None:
-        return jsonify({'error': translate('server.apiError.no_api_token'), 'code': 'not_found'}), 404
-
-    def _z(dt):
-        return dt.isoformat(timespec='microseconds') + 'Z' if dt else None
-    if is_sso_token(token):
-        return jsonify({
-            'id': None,
-            'name': token.name,
-            'scopes': token.scope_list,
-            'created_at': _z(token.created_at),
-            'expires_at': _z(token.expires_at),
-            'last_used_at': None,
-            'via': 'header',
-            'sso_client_id': token.client_id,
-            'sso_client_name': client_name(token.client_id),
-        })
-    return jsonify({
-        'id': token.id,
-        'name': token.name,
-        'scopes': token.scope_list,
-        'created_at': _z(token.created_at),
-        'expires_at': _z(token.expires_at),
-        'last_used_at': _z(token.last_used_at),
-        'via': 'query' if g.get('api_token_via_query') else 'header',
-        'sso_client_id': token.sso_client_id,
-        'sso_client_name': client_name(token.sso_client_id),
-    })
-
-
-@api_v1_bp.route('/tokens/current', methods=['DELETE'])
-@require_scope()
-@login_required
-def revoke_current_token():
-    """Revoke the API token of this request, and only that one.
-
-    A scoped token cannot reach DELETE /api/tokens/<id> (it has no scope mark),
-    so a client that holds only a scoped token revokes it here, for example
-    when its user signs out. Revoking deletes the row, as Account settings
-    does. An SSO access token or a session has no token row to revoke.
-    """
-    from flask import session
-    from src.utils.token_auth import current_api_token, is_sso_token
-    token = None if session.get('_user_id') else current_api_token()
-    if token is None or is_sso_token(token):
-        return jsonify({'error': translate('server.apiError.no_api_token'), 'code': 'no_api_token'}), 400
-    current_app.logger.info("API token %s of user %s revoked by itself", token.id, token.user_id)
-    from src.services import audit
-    audit.record_in_tx('token.revoked', details={'token_id': token.id})
-    db.session.delete(token)
-    db.session.commit()
-    return jsonify({'message': translate('server.apiMessage.tokenRevoked')}), 200
-
-
-def _sso_account_refusal(f):
-    """Answer the exchange with the refusal code of its SSO token.
-
-    A valid SSO token whose subject has no account is refused here with its
-    code (403 or 409) instead of the 401 of an invalid token
-    (src/auth/sso_access_tokens.py)."""
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        from flask import session
-        from src.utils.token_auth import current_api_token
-        if not session.get('_user_id') and current_api_token() is None:
-            from src.auth.sso_access_tokens import refusal_response
-            refused = refusal_response()
-            if refused is not None:
-                body, status = refused
-                return jsonify(body), status
-        return f(*args, **kwargs)
-    return wrapper
-
-
-@api_v1_bp.route('/tokens/exchange', methods=['POST'])
-@require_scope()
-@rate_limit("10 per hour")
-@_sso_account_refusal
-@login_required
-def exchange_sso_token():
-    """Trade an SSO access token for a scoped API token.
-
-    Accepted only from a request authenticated by an SSO access token
-    (src/auth/sso_access_tokens.py) whose client is in
-    SSO_API_EXCHANGE_CLIENTS: an API token or a browser session is refused,
-    so a leaked API token cannot mint more of itself. The route is left out
-    of the served openapi.json, so a tool server built from the document
-    never offers it to a model; it is documented in the API reference. The scopes are
-    a subset of the ceiling of the exchanging client (its SSO_API_CLIENT_SCOPES
-    entry within SSO_API_SCOPES), and the per-account token cap applies.
-    """
-    from flask import session
-    from src.utils.token_auth import current_api_token, is_sso_token
-    from src.auth.sso_access_tokens import granted_scopes, exchange_client_for
-    from src.api.tokens import issue_token
-    sso_token = None if session.get('_user_id') else current_api_token()
-    if not is_sso_token(sso_token):
-        return jsonify({'error': translate('server.apiError.sso_token_required'),
-                        'code': 'sso_token_required'}), 403
-    # Only the clients in SSO_API_EXCHANGE_CLIENTS may mint a stored token;
-    # a tool server such as Open WebUI is allowed per request only.
-    client_id = exchange_client_for(sso_token)
-    if client_id is None:
-        current_app.logger.info("SSO token exchange refused for user %s: client %s may not exchange",
-                                sso_token.user_id, sso_token.client_id)
-        return jsonify({'error': translate('server.apiError.sso_exchange_not_allowed'),
-                        'code': 'sso_exchange_not_allowed'}), 403
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        data = {}
-    name = data.get('name')
-    if not isinstance(name, str) or not name.strip():
-        return jsonify({'error': translate('server.apiError.name_required'), 'code': 'invalid_parameter'}), 400
-    name = name.strip()
-    if len(name) > 100:
-        return jsonify({'error': translate('server.apiError.token_name_too_long', max=100),
-                        'code': 'invalid_parameter'}), 400
-
-    expires_in_days = data.get('expires_in_days', 0)
-    if not isinstance(expires_in_days, int) or isinstance(expires_in_days, bool) or expires_in_days < 0:
-        return jsonify(api_error('invalid_expires_in_days')), 400
-
-    # The ceiling of the exchanging client (SSO_API_CLIENT_SCOPES within
-    # SSO_API_SCOPES). An empty ceiling refuses every exchange with 400.
-    allowed = granted_scopes(client_id)
-    if not allowed:
-        current_app.logger.info("SSO token exchange refused for user %s: client %s has no scope",
-                                sso_token.user_id, client_id)
-        return jsonify({
-            'error': translate('server.apiError.sso_scopes_not_allowed', allowed=''),
-            'code': 'invalid_parameter',
-            'allowed_scopes': [],
-        }), 400
-    if 'scopes' in data:
-        from src.models.api_token import parse_scopes
-        scopes_value, error = parse_scopes(data.get('scopes'))
-        if error:
-            return jsonify({'error': error, 'code': 'invalid_parameter'}), 400
-        requested = None if scopes_value is None else frozenset(json.loads(scopes_value))
-        if requested is None or not requested <= allowed:
-            return jsonify({
-                'error': translate('server.apiError.sso_scopes_not_allowed', allowed=', '.join(sorted(allowed))),
-                'code': 'invalid_parameter',
-                'allowed_scopes': sorted(allowed),
-            }), 400
-    else:
-        requested = allowed
-    response, status = issue_token(sso_token.user_id, name, expires_in_days,
-                                   json.dumps(sorted(requested)), sso_client_id=client_id)
-    if status == 201:
-        current_app.logger.info("API token created through SSO token exchange for user %s by client %s",
-                                sso_token.user_id, client_id)
-    return response, status
-
-
 # Features this server supports (mailr spec G1). A key appears when the feature
 # ships; a missing key means false.
 CAPABILITY_FEATURES = {
-    'token_scopes': True,
-    'token_self_revoke': True,
     'storage_quota': True,
     'changes_feed': True,
     'etags': True,
@@ -979,7 +655,6 @@ def _can_create_groups(user):
 
 
 @api_v1_bp.route('/capabilities', methods=['GET'])
-@require_scope()
 @login_required
 def get_capabilities():
     """Feature discovery for API clients; read this instead of the version string."""
@@ -989,8 +664,6 @@ def get_capabilities():
     features['can_create_groups'] = _can_create_groups(current_user)
     from src.services.search_v1 import semantic_available
     features['search'] = {'keyword': True, 'semantic': semantic_available()}
-    from src.auth.sso_access_tokens import is_enabled as sso_access_tokens_enabled
-    features['sso_token_exchange'] = sso_access_tokens_enabled()
     features['inquire'] = {
         'enabled': os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true',
         'agent': os.environ.get('ENABLE_INQUIRE_AGENT', 'false').lower() == 'true',
@@ -1005,33 +678,7 @@ def get_capabilities():
     })
 
 
-@api_v1_bp.route('/sso/status', methods=['GET'])
-@public_route
-@rate_limit("30 per minute")
-def get_sso_status():
-    """Whether SSO token exchange is available, for apps that have no token yet.
-
-    No authentication and no token handling: a token sent here is ignored,
-    and the per-token limits do not apply. Only a per-IP limit does. Only the
-    two values are returned: no version and no client IDs."""
-    from src.auth.sso_access_tokens import allowed_clients, exchange_available, exchange_clients
-    try:
-        exchange = exchange_available()
-    except Exception:
-        current_app.logger.info("SSO status could not be read", exc_info=True)
-        exchange = False
-    client_id = request.args.get('client_id')
-    allowed = None
-    if client_id is not None:
-        allowed = bool(exchange and client_id in exchange_clients() and client_id in allowed_clients())
-    return jsonify({
-        'sso_token_exchange': exchange,
-        'exchange_client_allowed': allowed,
-    })
-
-
 @api_v1_bp.route('/users/me', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_current_user():
     """
@@ -1156,7 +803,6 @@ def _recording_list_item(r, refs=None):
 
 
 @api_v1_bp.route('/recordings', methods=['GET'])
-@require_scope('read')
 @login_required
 def list_recordings():
     """
@@ -1396,8 +1042,7 @@ def _conditional(prefix):
 
 
 @api_v1_bp.route('/search', methods=['GET'])
-@require_scope('read')
-@rate_limit(os.environ.get('API_SEARCH_RATE_LIMIT', '30 per minute'), key_func=token_rate_key)
+@rate_limit(os.environ.get('API_SEARCH_RATE_LIMIT', '30 per minute'))
 @login_required
 def search_recordings_v1():
     """Search titles, participants, notes, summaries and transcripts (mailr spec G3).
@@ -1469,7 +1114,6 @@ def search_recordings_v1():
 
 
 @api_v1_bp.route('/recordings/changes', methods=['GET'])
-@session_only_route
 def list_recording_changes():
     """Changes to the browser session user's recordings since a cursor.
 
@@ -1512,7 +1156,6 @@ def list_recording_changes():
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.viewed', dedup=audit.DEDUP_VIEW)
 @_conditional('r')
@@ -1598,7 +1241,6 @@ def get_recording(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/transcript', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'transcript'})
 @_conditional('t')
@@ -1716,7 +1358,6 @@ def get_transcript(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summary', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'summary'})
 @_conditional('s')
@@ -1733,7 +1374,6 @@ def get_summary(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/notes', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'notes'})
 @_conditional('n')
@@ -1756,7 +1396,6 @@ def get_notes(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['PATCH'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def update_recording(recording_id):
@@ -1881,7 +1520,6 @@ def update_recording(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/notes', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def replace_notes(recording_id):
@@ -1908,7 +1546,6 @@ def replace_notes(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summary', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def replace_summary(recording_id):
@@ -1936,7 +1573,6 @@ def replace_summary(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['DELETE'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.deleted')
 def delete_recording(recording_id):
@@ -1970,7 +1606,6 @@ def delete_recording(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/delete-audio', methods=['POST'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.audio.deleted')
 def delete_recording_audio(recording_id):
@@ -1999,7 +1634,6 @@ def delete_recording_audio(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/status', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_recording_status(recording_id):
     """Get processing status of a recording."""
@@ -2049,7 +1683,6 @@ def _effective_diarize():
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/regenerate_title', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def api_regenerate_title(recording_id):
@@ -2062,7 +1695,6 @@ def api_regenerate_title(recording_id):
 # Recording Speakers
 # =============================================================================
 @api_v1_bp.route('/recordings/<int:recording_id>/speakers', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'speakers'})
 @_conditional('k')
@@ -2139,7 +1771,6 @@ def get_recording_speakers(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/speakers/assign', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def assign_speakers(recording_id):
@@ -2224,7 +1855,6 @@ def assign_speakers(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/transcribe', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def start_transcription(recording_id):
@@ -2264,7 +1894,6 @@ def start_transcription(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summarize', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def start_summarization(recording_id):
@@ -2304,7 +1933,6 @@ def start_summarization(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/chat', methods=['POST'])
-@require_scope('process')
 @login_required
 def chat_with_recording(recording_id):
     """Chat about a recording's content. with_sources: true returns numbered
@@ -2349,7 +1977,6 @@ def chat_with_recording(recording_id):
 
 
 @api_v1_bp.route('/inquire', methods=['POST'])
-@require_scope('process')
 @login_required
 def inquire_v1():
     """Ask a question across recordings (mailr spec G9).
@@ -2446,7 +2073,6 @@ def inquire_v1():
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/audio', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access(audit.media_event, also=audit.MEDIA_EVENTS)
 def download_audio(recording_id):
@@ -2499,7 +2125,6 @@ def download_audio(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/batch', methods=['PATCH'])
-@require_scope('write')
 @login_required
 def batch_update_recordings():
     """Batch update multiple recordings."""
@@ -2656,7 +2281,6 @@ def batch_update_recordings():
 
 
 @api_v1_bp.route('/recordings/batch', methods=['DELETE'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.deleted')
 def batch_delete_recordings():
@@ -2708,7 +2332,6 @@ def batch_delete_recordings():
 
 
 @api_v1_bp.route('/recordings/batch/transcribe', methods=['POST'])
-@require_scope('process')
 @login_required
 def batch_transcribe_recordings():
     """Batch queue transcriptions for multiple recordings."""

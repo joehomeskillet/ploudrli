@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import test_wp_mount_correction as mount
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_wp_mount_correction import live_server  # noqa: F401
 
 
@@ -168,6 +169,7 @@ def _open_output(page, dictation_id):
     expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
+    expect(output).to_be_visible(timeout=30000)
     return output
 
 
@@ -206,6 +208,8 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
+            page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
+            page.reload()
             admin = mount._login(browser, base, "admin213@local.test")
             output_page = mount._login(browser, base, 'author213@local.test')
             output_page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
@@ -426,7 +430,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
             rtf.check()
-            kis.check()
+            expect(kis).to_have_count(0)
             with output_page.expect_response(lambda r: r.url.endswith('/preferences/output') and r.request.method == 'PUT') as saved:
                 output.get_by_role('button', name='Standardziele speichern').click()
             assert saved.value.status == 200, saved.value.text()
@@ -434,13 +438,13 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             output_page.reload(wait_until='commit')
             output = _open_output(output_page, did)
             expect(rtf).to_be_checked()
-            expect(kis).to_be_checked()
+            expect(kis).to_have_count(0)
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as rendered:
                 output.get_by_role('button', name='Ausgewählte ausgeben').click()
             assert rendered.value.request.post_data_json['format'] == 'rtf'
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
-            expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
+            expect(output.locator('[data-target=kis]')).to_have_count(0)
             _capture(output_page, output, artifacts, 'p091-rows')
             if artifacts is not None:
                 (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')

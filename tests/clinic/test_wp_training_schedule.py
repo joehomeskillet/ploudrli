@@ -195,12 +195,16 @@ def test_unauthorized_stale_and_tampered_are_refused(clinic_db):
     assert moved.value.code == "stale_version"
 
 
-def test_clinic_mode_off_refuses(clinic_db, monkeypatch):
+@pytest.mark.parametrize("legacy_flag", [None, "0", "1"])
+def test_training_scheduler_ignores_legacy_mode_flag(clinic_db, monkeypatch, legacy_flag):
     author, _scenes, manifest = _scene()
-    monkeypatch.delenv("CLINIC_MODE")
-    with pytest.raises(TrainingScheduleError) as off:
-        _call(author, manifest)
-    assert off.value.code == "clinic_mode_required"
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_flag)
+    result = _call(author, manifest)
+    assert result["state"] == SCHEDULED
+    assert [job.id for job in _jobs(author)] == [result["job_id"]]
 
 
 def test_queue_failure_and_retry_are_reported_separately(clinic_db):

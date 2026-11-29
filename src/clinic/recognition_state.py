@@ -9,7 +9,6 @@ from src.clinic import workflow
 from src.clinic.asr_profiles import ClinicAsrProfile
 from src.clinic.asr_wait_policy import WaitConfig, WaitView, config_from_options, view_state
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.models import ProcessingJob, Recording
 
@@ -148,7 +147,7 @@ def settle(session, dictation_id):
 @event.listens_for(ProcessingJob.status, 'set')
 def _on_job_status(job, status, old_status, initiator):
     """Settle in the queue's transaction, once it has decided against retry."""
-    if status not in ('completed', 'failed') or job.job_type not in _ASR_JOBS or not clinic_mode_enabled():
+    if status not in ('completed', 'failed') or job.job_type not in _ASR_JOBS:
         return
     if status == 'completed' and job.job_type not in ('transcribe', 'reprocess_transcription'):
         return

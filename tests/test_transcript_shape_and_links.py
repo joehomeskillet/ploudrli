@@ -22,8 +22,8 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, Speaker, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, Speaker, User
+from tests.clinic.clinic_support import login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
 KEYS = {"index", "speaker", "speaker_label", "speaker_id", "text", "sentence", "start_time", "end_time"}
@@ -60,24 +60,21 @@ def world():
                             {"speaker": "Dana", "text": "Second.", "start": 20, "end": 22.5}]))
         plain = Recording(user_id=u.id, title="Plain", status="COMPLETED", original_filename="c.wav",
                           transcription="Just text, no segments.")
-        plain_token = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([new, old, plain, APIToken(user_id=u.id, token_hash=hash_token(plain_token), name="ts")])
+        db.session.add_all([new, old, plain])
         db.session.commit()
-        ids = dict(user=u.id, dana=dana.id, omar=omar.id, new=new.id, old=old.id, plain=plain.id, token=plain_token)
+        ids = dict(user=u.id, dana=dana.id, omar=omar.id, new=new.id, old=old.id, plain=plain.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter_by(user_id=ids["user"]).delete()
         Speaker.query.filter_by(user_id=ids["user"]).delete()
-        APIToken.query.filter_by(user_id=ids["user"]).delete()
         User.query.filter_by(id=ids["user"]).delete()
         db.session.commit()
 
 
 def _transcript(world, rid, query=""):
-    with app.test_client() as c:
-        resp = c.get(f"/api/v1/recordings/{rid}/transcript?format=json{query}",
-                     headers={"Authorization": f"Bearer {world['token']}"})
+    with session_client(world["user"]) as c:
+        resp = c.get(f"/api/v1/recordings/{rid}/transcript?format=json{query}")
     assert resp.status_code == 200, resp.get_json()
     return resp.get_json()
 

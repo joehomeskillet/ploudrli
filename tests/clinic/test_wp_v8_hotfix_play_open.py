@@ -123,6 +123,11 @@ def test_repair_cli_plans_applies_and_skips_an_existing_head(clinic_on, author, 
         assert done.returncode == 0, done.stderr
         return done.stdout.splitlines()
 
+    dry_run = subprocess.run([sys.executable, str(BACKFILL_SCRIPT), '--dry-run'],
+                             capture_output=True, text=True, timeout=60)
+    assert dry_run.returncode == 0, dry_run.stderr
+    assert 'nothing changed' in dry_run.stdout
+    assert leftover.is_file()
     assert f'dictation={did} action=create reason=missing_audio_revision' in repair()
     assert leftover.is_file()
     with app.app_context():

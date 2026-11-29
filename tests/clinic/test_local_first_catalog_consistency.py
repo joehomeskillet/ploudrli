@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from src.auth.sso_access_tokens import is_enabled
 from src.clinic import config
 from src.clinic.entra import (
     EntraConfig,
@@ -116,10 +115,11 @@ def test_active_profiles_are_local_first_with_entra_prepared_disabled():
     assert {user["login_policy"] for user in fixture["users"]} == {"local_only"}
 
 
-def test_legacy_api_token_exchange_stays_disabled_by_default(monkeypatch):
-    monkeypatch.delenv("ENABLE_SSO", raising=False)
-    monkeypatch.delenv("SSO_DISCOVERY_URL", raising=False)
-    assert is_enabled() is False
+def test_legacy_api_token_exchange_has_no_route():
+    from src.app import app
+
+    assert 'api_v1.exchange_sso_token' not in app.view_functions
+    assert 'api_v1.get_sso_status' not in app.view_functions
 
 
 def test_unauthorized_and_stale_profiles_cannot_start_entra():

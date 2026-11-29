@@ -15,9 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.file_exporter import format_transcription_with_template
-from src.models import APIToken, Recording, User
+from src.models import Recording, User
 from src.models.templates import TranscriptTemplate
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 from src.utils.transcript_render import render_segments, render_transcription
 
 app.config["WTF_CSRF_ENABLED"] = False
@@ -135,19 +135,16 @@ def world():
         plain_rec = Recording(user_id=owner.id, title="Plain", status="COMPLETED", original_filename="c.wav",
                               transcription="Just words.", transcription_translation="Solo palabras.",
                               transcription_translation_language="Spanish")
-        token = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([vtt, plain, foreign, diarized, untranslated, plain_rec,
-                            APIToken(user_id=owner.id, token_hash=hash_token(token), name="thv")])
+        db.session.add_all([vtt, plain, foreign, diarized, untranslated, plain_rec])
         db.session.commit()
         ids = dict(owner=owner.id, other=other.id, vtt=vtt.id, plain=plain.id, foreign=foreign.id,
-                   rec=diarized.id, untranslated=untranslated.id, plain_rec=plain_rec.id, token=token)
+                   rec=diarized.id, untranslated=untranslated.id, plain_rec=plain_rec.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         for uid in (ids["owner"], ids["other"]):
             Recording.query.filter_by(user_id=uid).delete()
             TranscriptTemplate.query.filter_by(user_id=uid).delete()
-            APIToken.query.filter_by(user_id=uid).delete()
             User.query.filter_by(id=uid).delete()
         db.session.commit()
 
@@ -267,9 +264,8 @@ def test_default_templates_have_no_header(world):
 # --- API v1 transcript ------------------------------------------------------
 
 def _v1(world, rid, query):
-    with app.test_client() as c:
-        return c.get(f"/api/v1/recordings/{rid}/transcript?{query}",
-                     headers={"Authorization": f"Bearer {world['token']}"})
+    with session_client(world["owner"]) as c:
+        return c.get(f"/api/v1/recordings/{rid}/transcript?{query}")
 
 
 @pytest.mark.parametrize("fmt", ["json", "text", "srt", "vtt"])

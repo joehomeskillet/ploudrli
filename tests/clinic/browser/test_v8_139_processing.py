@@ -55,7 +55,7 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
                 rows = view.locator('button.recording-row')
                 for state, label in (('queued', 'Text wird erstellt'), ('processing', 'Text wird erstellt'),
                                      ('failed', 'Text konnte nicht erstellt werden')):
-                    row = rows.filter(has=page.get_by_text(f'Titel: Synthetic {state}', exact=True))
+                    row = rows.filter(has=page.get_by_text(f'Synthetic {state}', exact=True))
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
@@ -66,7 +66,7 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
                     expect(status).to_have_text('Sie sind dran: Diktat an den Schreibdienst senden')
                     expect(status).to_have_attribute('data-action-needed', 'true')
                 failed = text_state
-                completed = rows.filter(has=page.get_by_text('Titel: Synthetisch', exact=True))
+                completed = rows.filter(has=page.get_by_text('Synthetisch', exact=True))
                 expect(completed.get_by_test_id('recording-text-state')).to_have_text('Text erstellt')
                 status = completed.get_by_test_id('recording-next-step')
                 expect(status).to_have_count(1)
@@ -85,7 +85,7 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
         support._wait_loading_overlay_gone(page)
         view = page.get_by_test_id('clinic-recordings-view')
         view.locator('button.recording-row').filter(
-            has=page.get_by_text('Titel: Synthetic processing', exact=True)).click()
+            has=page.get_by_text('Synthetic processing', exact=True)).click()
         page.get_by_role('button', name='Verarbeitung', exact=True).click()
         jobs = page.get_by_test_id('clinic-jobs-view')
         close = page.get_by_test_id('session-review-close')

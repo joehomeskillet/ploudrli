@@ -43,15 +43,26 @@ def _contrast(text, background, *, property_name="color", minimum=4.5):
 @pytest.mark.parametrize("size", ["1440x900", "1280x720"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
-    width, height = support.VIEWPORTS[size]
+    width, height = (768, 1024) if size == "768x1024" else support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  storage_state=role_states[role], **support.theme_context_options(theme))
+                                  storage_state=role_states[role], has_touch=False, **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(app_base + path).ok
+        if width < 768:
+            if path == "/":
+                support._wait_loading_overlay_gone(page)
+                expect(page.get_by_test_id("clinic-header")).to_have_count(0)
+                header = page.get_by_test_id("clinic-recorder-header")
+                header.get_by_label("Benutzermenü", exact=True).click()
+                expect(header.get_by_role("button", name="Abmelden", exact=True)).to_be_visible()
+            else:
+                expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            assert not errors, errors
+            return
         root = page.locator("#app" if path == "/" else "#global-header")
         expect(root).to_have_attribute("data-v-app", "", timeout=support.SHOW_TIMEOUT_MS)
         if path == "/":

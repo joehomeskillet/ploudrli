@@ -38,7 +38,7 @@ from src.models import (APIToken, Folder, ProcessingJob, Recording, RecordingTag
                         User)
 from src.services.job_queue import job_queue
 from src.services.storage import get_storage_service
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -115,13 +115,11 @@ def streams_of(path):
 # --- knobs -------------------------------------------------------------------
 
 @contextmanager
-def knobs(*, convert_workers=0, retention=False, passthrough=False, chunking=False,
+def knobs(*, convert_workers=0, chunking=False,
           max_mb=None, video_mb=None, max_content=None):
     """Pin every setting that steers ingestion to a known value for one case."""
     with ExitStack() as stack:
         stack.enter_context(patch("src.services.recording_ingestion.CONVERT_WORKERS", convert_workers))
-        stack.enter_context(patch("src.services.recording_ingestion.VIDEO_RETENTION", retention))
-        stack.enter_context(patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough))
         if chunking:
             service = MagicMock()
             service.needs_chunking.return_value = False
@@ -228,7 +226,7 @@ class World:
 
     def token(self):
         plaintext = f"ing0-{uuid.uuid4().hex}"
-        db.session.add(APIToken(user_id=self.uid, token_hash=hash_token(plaintext), name="ing0"))
+        db.session.add(APIToken(user_id=self.uid, token_hash=hash_legacy_token(plaintext), name="ing0"))
         db.session.commit()
         return plaintext
 

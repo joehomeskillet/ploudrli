@@ -37,7 +37,6 @@ from .agent_channel import (
 )
 from .agent_channel_ingest import finalize_ingest, get_receipt
 from .author_resolution import AuthorResolutionError, Resolution, resolve_author
-from .config import clinic_mode_enabled
 from .ingest import ImportDefaults, IngestError, IngestService, storage_key_for
 from .migration_import_intent_metadata import IntentMetadataError, encode_metadata, interpret, upgrade
 from .models import ClinicDictation
@@ -204,8 +203,6 @@ def _may_import(actor_user_id):
     actor = db.session.get(User, actor_user_id, populate_existing=True) if type(actor_user_id) is int else None
     if actor is None:
         raise AgentChannelError("forbidden", "unknown user")
-    if not clinic_mode_enabled():
-        return  # upstream behaviour is unchanged with clinic mode off
     account = db.session.get(ClinicAccountPolicy, actor.id, populate_existing=True)
     if account is not None and account.status != "active":
         raise AgentChannelError("forbidden", "inactive account")
@@ -321,23 +318,19 @@ def list_unassigned(
     now: datetime | None = None,
 ) -> list[dict]:
     """List unresolved deliveries visible to the authenticated clinic actor."""
-    if clinic_mode_enabled():
-        if _list_for_visibility.get():
-            _list_for_visibility.set(False)
-            return _unassigned_rows()
-        if type(actor_user_id) is not int or actor_user_id <= 0 or policy is None:
-            raise AgentChannelError("forbidden", "clarification actor and policy required")
+    if _list_for_visibility.get():
+        _list_for_visibility.set(False)
+        return _unassigned_rows()
+    if type(actor_user_id) is not int or actor_user_id <= 0 or policy is None:
+        raise AgentChannelError("forbidden", "clarification actor and policy required")
 
-        from . import import_visibility
+    from . import import_visibility
 
-        token = _list_for_visibility.set(True)
-        try:
-            return import_visibility.list_unassigned(policy, actor_user_id=actor_user_id)["items"]
-        finally:
-            _list_for_visibility.reset(token)
-    if policy is not None:
-        raise AgentChannelError("not_found", "import clarification")
-    return _unassigned_rows()
+    token = _list_for_visibility.set(True)
+    try:
+        return import_visibility.list_unassigned(policy, actor_user_id=actor_user_id)["items"]
+    finally:
+        _list_for_visibility.reset(token)
 
 
 def _unassigned_rows() -> list[dict]:
@@ -372,8 +365,7 @@ def _find_intent(item, now, author_user_id=None, *, target_pool_id=None, source_
     query = ClinicImportIntent.query.filter_by(status="OPEN").filter(
         ~ClinicImportIntent.id.in_(db.select(ClinicAutosendIntent.import_intent_id)),
     )
-    if clinic_mode_enabled():
-        query = query.filter(~agent_channel.ClinicAgentIntent.query.filter_by(id=ClinicImportIntent.id).exists())
+    query = query.filter(~agent_channel.ClinicAgentIntent.query.filter_by(id=ClinicImportIntent.id).exists())
     if author_user_id is not None:
         query = query.filter_by(target_author_user_id=author_user_id)
     if target_pool_id is not None:
@@ -407,35 +399,32 @@ def assign_unassigned(
     """Claim a delivery and create its dictation atomically from its durable original."""
     if type(actor_user_id) is not int or actor_user_id <= 0:
         raise AgentChannelError("forbidden", "clarification actor required")
-    if clinic_mode_enabled():
-        claim = (actor_user_id, delivery_id, intent_id)
-        if policy is None:
-            if _claim_for_visibility.get() != claim:
-                raise AgentChannelError("forbidden", "clarification policy required")
-            _claim_for_visibility.set(None)
-        else:
-            from . import import_visibility
+    claim = (actor_user_id, delivery_id, intent_id)
+    if policy is None:
+        if _claim_for_visibility.get() != claim:
+            raise AgentChannelError("forbidden", "clarification policy required")
+        _claim_for_visibility.set(None)
+    else:
+        from . import import_visibility
 
-            may_target = policy.may_target
+        may_target = policy.may_target
 
-            def authorize_target(actor: int, scope: ImportScope, author: int, intent: ClinicImportIntent | None) -> bool:
-                if may_target is None or may_target(actor, scope, author, intent) is not True:
-                    return False
-                _claim_for_visibility.set(claim)
-                return True
+        def authorize_target(actor: int, scope: ImportScope, author: int, intent: ClinicImportIntent | None) -> bool:
+            if may_target is None or may_target(actor, scope, author, intent) is not True:
+                return False
+            _claim_for_visibility.set(claim)
+            return True
 
-            token = _claim_for_visibility.set(None)
-            try:
-                # Visibility checks the version and records the audit before calling back.
-                return import_visibility.assign_unassigned(
-                    replace(policy, may_target=authorize_target), actor_user_id=actor_user_id,
-                    delivery_id=delivery_id, intent_id=intent_id,
-                    expected_snapshot_version=expected_snapshot_version or "", now=now,
-                )
-            finally:
-                _claim_for_visibility.reset(token)
-    elif policy is not None:
-        raise AgentChannelError("not_found", "import clarification")
+        token = _claim_for_visibility.set(None)
+        try:
+            # Visibility checks the version and records the audit before calling back.
+            return import_visibility.assign_unassigned(
+                replace(policy, may_target=authorize_target), actor_user_id=actor_user_id,
+                delivery_id=delivery_id, intent_id=intent_id,
+                expected_snapshot_version=expected_snapshot_version or "", now=now,
+            )
+        finally:
+            _claim_for_visibility.reset(token)
     return _claim_unassigned(actor_user_id=actor_user_id, delivery_id=delivery_id, intent_id=intent_id, now=now)
 
 
@@ -450,7 +439,7 @@ def _claim_unassigned(*, actor_user_id: int, delivery_id: str, intent_id: str, n
         raise AgentChannelError("conflict", "delivery is already assigned")
     if intent.status != "OPEN" or aware(intent.expires_at) <= now:
         raise AgentChannelError("conflict", "intent is not open")
-    if clinic_mode_enabled() and db.session.get(agent_channel.ClinicAgentIntent, intent.id) is not None:
+    if db.session.get(agent_channel.ClinicAgentIntent, intent.id) is not None:
         ingest = db.session.get(ClinicAgentIngest, delivery.ingest_id)
         if ingest is None or ingest.intent_id != intent.id:
             raise AgentChannelError("forbidden", "intent does not match the snapshot")
@@ -582,11 +571,8 @@ def _record_delivery(agent, session_row, now, *, device_map, alias_map, embedded
     if delivery is not None:
         return delivery
     item = inventory_row(agent.id, session_row.source_id, session_row.snapshot_version)
-    if clinic_mode_enabled():
-        intent = _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for,
-                                         resolve_verified)
-    else:
-        intent = _find_intent(item, now)
+    intent = _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for,
+                                     resolve_verified)
     delivery = ClinicImportDelivery(
         ingest_id=session_row.id, agent_id=agent.id, source_id=session_row.source_id,
         root_id=item.root_id if item else None, relative_path=item.relative_path if item else None,
@@ -627,7 +613,7 @@ def _remember_original(delivery, ingest_service, fields):
 
 
 def _ingest_metadata(intent: ClinicImportIntent | None, delivery: ClinicImportDelivery) -> dict:
-    if not clinic_mode_enabled() or intent is None or intent.metadata_version is None:
+    if intent is None or intent.metadata_version is None:
         return {}
     from . import import_source_config
 
@@ -713,9 +699,7 @@ def _complete(delivery, intent, receipt):
     """After a STORED receipt: put the dictation into the target pool and settle the intent."""
     if receipt.get("state") != "STORED":
         return
-    if intent.target_pool_id and receipt.get("dictation_id") and (
-        not clinic_mode_enabled() or intent.metadata_version is None
-    ):
+    if intent.target_pool_id and receipt.get("dictation_id") and intent.metadata_version is None:
         dictation = db.session.get(ClinicDictation, receipt["dictation_id"])
         if dictation is not None and dictation.pool_id != intent.target_pool_id:
             dictation.pool_id = intent.target_pool_id
@@ -752,7 +736,7 @@ def finalize_delivery(
     can_record = session_row.state in ("RECEIVING", "UNKNOWN", "STORED")
     delivery = ClinicImportDelivery.query.filter_by(ingest_id=ingest_id).first() if can_record else None
     intent = db.session.get(ClinicImportIntent, delivery.intent_id) if delivery and delivery.intent_id else None
-    use_verified = verified_author is not None and clinic_mode_enabled()
+    use_verified = verified_author is not None
 
     def record_delivery(resolve_verified=None):
         nonlocal delivery, intent

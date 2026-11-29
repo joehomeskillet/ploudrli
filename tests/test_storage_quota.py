@@ -24,8 +24,7 @@ from src.app import app, db
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import APIToken, Notification, Recording, SystemSetting, User
 from src.services import storage_quota as sq
-from src.utils.token_auth import hash_token
-from tests.clinic.clinic_support import local_session
+from tests.clinic.clinic_support import hash_legacy_token, local_session
 from tests.test_cov_recordings_write import _do_upload, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -208,13 +207,14 @@ def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
     u = world["user"](quota_mb=1)
     world["rec"](u, MB)
     plain = f"tok-{secrets.token_urlsafe(12)}"
-    db.session.add(APIToken(user_id=u.id, token_hash=hash_token(plain), name="t"))
+    db.session.add(APIToken(user_id=u.id, token_hash=hash_legacy_token(plain), name="t"))
     db.session.commit()
     with _upload_mocks(_staging()), app.test_client() as c:
         resp = c.post("/upload", headers={"Authorization": f"Bearer {plain}"},
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
                       content_type="multipart/form-data")
-    assert resp.status_code == 507 and resp.get_json()["code"] == "storage_quota_exceeded"
+    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+    assert Recording.query.filter_by(user_id=u.id).count() == 1
 
 
 def test_a_session_cannot_open_at_the_quota(world):
@@ -308,11 +308,7 @@ def test_users_see_their_usage(world):
     assert body["used_bytes"] == 2 * MB and body["quota_bytes"] == 10 * MB
     page = client.get("/account")
     assert page.status_code == 200 and b'id="account-storage"' in page.data
-    plain = f"tok-{secrets.token_urlsafe(12)}"
-    db.session.add(APIToken(user_id=u.id, token_hash=hash_token(plain), name="t"))
-    db.session.commit()
-    with app.test_client() as c:
-        me = c.get("/api/v1/users/me", headers={"Authorization": f"Bearer {plain}"}).get_json()
+    me = client.get("/api/v1/users/me").get_json()
     assert me["storage"] == {"used_bytes": 2 * MB, "quota_bytes": 10 * MB, "available_bytes": 8 * MB}
 
 

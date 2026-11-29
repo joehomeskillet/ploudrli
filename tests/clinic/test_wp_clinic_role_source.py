@@ -1,6 +1,6 @@
 """Role source for the clinic frontend (x33).
 
-The index page renders ``data-clinic-role`` on #app in clinic mode: ``admin`` for an
+The index page always renders ``data-clinic-role`` on #app. It uses ``admin`` for an
 active site admin, ``typist`` for a staff-pool member, otherwise ``author``. The
 value is a UI hint only; this file also checks that no server-side decision reads it.
 Real Flask app in a child process, throwaway SQLite database, synthetic users only.
@@ -14,6 +14,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -79,8 +81,9 @@ def _role(html: str):
     return found.group(1) if found else None
 
 
-def test_clinic_mode_renders_role_per_user(tmp_path):
-    out = _render(tmp_path, clinic=True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_index_renders_role_per_user(tmp_path, clinic):
+    out = _render(tmp_path, clinic=clinic)
     assert _role(out["author"]) == "author"
     assert _role(out["typist"]) == "typist"
     assert _role(out["admin"]) == "admin"
@@ -88,12 +91,6 @@ def test_clinic_mode_renders_role_per_user(tmp_path):
     assert _role(out["both"]) == "typist"  # documented limitation: author and typist yields typist
     assert out["ui_role"]["unknown"] == "author"
     assert out["ui_role"]["admin"] == "admin"
-
-
-def test_clinic_mode_off_has_no_role_attribute(tmp_path):
-    out = _render(tmp_path, clinic=False)
-    for key in ("author", "admin", "typist"):
-        assert "data-clinic-role" not in out[key]
 
 
 def test_role_is_never_a_server_side_input():

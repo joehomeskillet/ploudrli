@@ -39,7 +39,10 @@ function _installMocks() {
     sessionStatus = null;
 
     global.window = { csrfManager: { refreshToken: async () => 'fresh-token' } };
-    global.document = { querySelector: () => null };
+    global.document = {
+        querySelector: () => null,
+        getElementById: () => ({ dataset: { clinicPersistentAudio: 'True' } }),
+    };
 
     store = new Map();
     global.localStorage = {
@@ -166,6 +169,28 @@ describe('uploadFileInSlices', () => {
         expect(finalizeCall.body).toBe(form);
         expect(result).toEqual({ id: 42, title: 'talk' });
         expect(progress[progress.length - 1]).toBe(1);
+    });
+
+    it('keeps the resume pointer in memory without a device grant', async () => {
+        global.document.getElementById = () => ({ dataset: {} });
+        const file = fakeFile(20 * MB);
+        await uploadFileInSlices(file, new Map(), {
+            onProgress: () => expect(store.size).toBe(0),
+        });
+        expect(slicePosts()).toHaveLength(2);
+        expect(store.size).toBe(0);
+    });
+
+    it('stops a recovered upload before sending another slice after revocation', async () => {
+        let approved = true;
+        const denial = Object.assign(new Error('PERSISTENCE_DENIED'), { code: 'PERSISTENCE_DENIED', resumable: true });
+        await expect(uploadFileInSlices(fakeFile(40 * MB), new Map(), {
+            onProgress: (fraction) => { if (fraction > 0) approved = false; },
+            assertCanSend: () => { if (!approved) throw denial; },
+        })).rejects.toBe(denial);
+        expect(slicePosts()).toHaveLength(1);
+        expect(finalizePosts()).toHaveLength(0);
+        expect(deleteCalls()).toHaveLength(0);
     });
 
     it('honours a lower max_chunk_bytes from the server', async () => {

@@ -41,9 +41,6 @@ VIEWS = [
     ("#/einstellungen", ".clinic-settings-view", "user-menu:nav-clinic-settings"),
     ("#/offline", ".clinic-offline", "user-menu:nav-clinic-offline"),
 ]
-NEW_MARKUP = ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
-              "clinic-recording-view", "clinic-live-draft-picker", "clinic-archive-view", "clinic-import-view", "clinic-settings-view",
-              "clinic-offline-view", "V8 menu views")
 
 
 def _stub(page, dictation):
@@ -314,19 +311,13 @@ def test_icon_only_entries_have_a_tooltip(live_server):
             browser.close()
 
 
-def test_clinic_page_renders_the_menu_entries(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_renders_the_menu_entries(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
+    assert 'data-clinic-mode="True"' in out
     for needle in ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
                    "<clinic-recording-view", "<clinic-live-draft-picker", "<clinic-archive-view", "<clinic-import-view",
                    "<clinic-settings-view", "<clinic-offline-view"):
         assert needle in out, needle
     assert 'aria-label="Neue Aufnahme"' in out and "Verbindungsstatus / Entwürfe" in out and "fa-wifi" not in out
-    assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
-
-
-def test_upstream_page_has_no_menu_markup(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+    assert '@click="switchToUploadView"' not in out

@@ -22,6 +22,9 @@ from src.models import Recording, User
 import src.tasks.processing as proc
 
 
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
+
+
 @pytest.fixture
 def rec():
     with app.app_context():
@@ -58,7 +61,8 @@ def _capture():
 def test_summary_prompt_recording_date_is_local(rec):
     uid, rid = rec
     seen, fake = _capture()
-    with app.app_context(), patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+         patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
          patch.object(proc, "call_llm_completion", side_effect=fake), \
          patch.object(proc, "queue_inquire_chunks"):
         proc.generate_summary_only_task(app.app_context(), rid)

@@ -201,6 +201,7 @@ def list_recordings(
             raise RecordingsQueryError("archive_month")
         if archive_month != "all":
             parse_day(f"{archive_month}-01", "archive_month")
+        pending_first = False
     pending_cursor = bool(pending_first and cursor and cursor.startswith("p."))
     after = None if cursor is None else (pending_cursor, *decode_cursor(cursor[2:] if pending_cursor else cursor))
 
@@ -250,7 +251,7 @@ def list_recordings(
         moment, source = sort_time(dictation, entry.recording)
         row_status = entry.row["status"]
         attention = None
-        if archive_month is None and pending_first and dictation.is_report and dictation.author_user_id == subject.user_id:
+        if pending_first and dictation.is_report and dictation.author_user_id == subject.user_id:
             if row_status == workflow.DRAFT:
                 attention = "unsent"
                 unsent_count += 1
@@ -302,7 +303,8 @@ def list_recordings(
                              .filter(ClinicArchiveEntry.dictation_id.in_(page_ids)))
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
+    in_progress = [dictation.id for _, _, dictation, entry, *_ in page
+                   if entry.row['status'] == workflow.IN_PROGRESS]
     resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
         flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     routed = {row.id: row for row in db.session.query(flow).filter(

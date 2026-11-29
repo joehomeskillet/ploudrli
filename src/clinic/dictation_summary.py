@@ -11,8 +11,9 @@ from flask_wtf.csrf import validate_csrf
 from sqlalchemy.exc import MultipleResultsFound
 from wtforms.validators import ValidationError
 
-from src.clinic import config, policy, pool_policy, revisions
+from src.clinic import policy, pool_policy, revisions
 from src.clinic.identity import ClinicAccountPolicy
+from src.clinic.llm_limits import local_text_client_ready
 from src.clinic.models import ClinicDictation, ClinicDictationSummary, ClinicOriginal
 from src.database import db
 from src.models import ProcessingJob, Recording, SystemSetting, User
@@ -26,9 +27,7 @@ class SummaryUnavailable(RuntimeError):
 
 
 def local_model_ready():
-    # The process's constructed client is authoritative as well as the current feature gate.
-    return (config.clinic_mode_enabled() and not config.feature_locked('generative_summary')
-            and llm.client is not None and config.is_local_model_url(str(llm.client.base_url)))
+    return local_text_client_ready(llm.client)
 
 
 def may_use_dictation(user, action, dictation):

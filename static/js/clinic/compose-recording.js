@@ -358,9 +358,8 @@ export function createRecordingViewController(options) {
     const captureAvailable = () => !noCaptureFormat() && opts.recorder.available !== false && typeof opts.recorder.startRecording === 'function';
     const isPrivate = () => recordingType !== null && recordingType !== REPORT;
     const reportBlocked = () => recordingType === REPORT && Boolean(routing);
-    const canResumeRecovery = () => phase() === 'review' && opts.recorder.hasRecoveredAudio?.();
-    const canStart = () => state.mode === 'record' && !state.disposed && !starting && captureAvailable()
-        && (canResumeRecovery() || (!recordingType && machine.controls().some(({ id, disabled }) => id === 'start' && !disabled)));
+    const canStart = () => state.mode === 'record' && !state.disposed && !starting && !recordingType && captureAvailable()
+        && machine.controls().some(({ id, disabled }) => id === 'start' && !disabled);
     const canSelectFile = () => allowed() && !state.disposed && state.mode === 'file'
         && ['idle', 'selected', 'failed'].includes(state.filePhase);
     const desktopFile = () => opts.recorderOnly?.() !== true;
@@ -1917,8 +1916,8 @@ export const RecordingView = {
             const model = c.model();
             emit('take', {
                 open: ['recording', 'paused', 'review', 'failed', 'sending'].includes(phase),
-                busy: phase === 'sending' || ['submitting', 'retryPending'].includes(model.phase),
-                privateTake: model.isPrivate,
+                busy: phase === 'sending' || model.phase === 'submitting',
+                privateTake: model.privateTake,
             });
         });
         V.watch?.(() => props.active, (active) => {
@@ -2008,8 +2007,6 @@ export const RecordingView = {
         });
         const focusTarget = V.computed(() => {
             const { mode, phase, created, privateSaved, retryingTake } = m.value;
-            if (privateSaved && props.recorderOnly) return '[data-testid="private-saved"]';
-            if (['submitted', 'notDraft'].includes(phase) && props.recorderOnly) return '[data-testid="status"]';
             if (privateSaved || phase === 'submitted' || phase === 'notDraft') return '[data-testid="open-created"]';
             if (retryingTake) return '[data-testid="confirm-send"]';
             if (mode === 'record' && !created && ['review', 'failed'].includes(phase)) return '[data-testid="rec-send"]';

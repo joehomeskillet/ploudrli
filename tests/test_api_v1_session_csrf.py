@@ -1,11 +1,4 @@
-"""Browser sessions on the CSRF-exempt API blueprints (#478).
-
-api_v1_bp is exempt from CSRF so that token clients need no CSRF token.
-A request signed in by the browser session or the remember-me cookie must
-still present one; token clients keep working unchanged. The retired webhook
-routes are unmatched. CSRF does not run when the request has no endpoint, so
-the answer is 404 rather than a CSRF rejection.
-"""
+"""Session and retired credentials cannot bypass the API v1 CSRF check."""
 
 import os
 import re
@@ -18,7 +11,7 @@ import pytest
 
 from src.app import app, db
 from src.models import User, APIToken, Recording, Webhook
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 
 @pytest.fixture
@@ -43,7 +36,7 @@ def _make_user():
 
 def _make_token(user):
     plaintext = uuid.uuid4().hex
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(plaintext), name='test'))
+    db.session.add(APIToken(user_id=user.id, token_hash=hash_legacy_token(plaintext), name='test'))
     db.session.commit()
     return plaintext
 
@@ -135,38 +128,20 @@ def test_session_get_needs_no_csrf_token(csrf_on):
     assert client.get('/api/v1/stats').status_code == 200
 
 
-@pytest.mark.parametrize('how', ['header', 'query'])
-def test_token_clients_still_need_no_csrf_token(csrf_on, how):
+@pytest.mark.parametrize('signed_in', [False, True])
+@pytest.mark.parametrize('value', [None, 'invalid'])
+def test_legacy_bearer_cannot_bypass_csrf(csrf_on, signed_in, value):
     user = _make_user()
     plaintext = _make_token(user)
-    client = app.test_client()
+    client = _session_client(user) if signed_in else app.test_client()
     rec = _recording(user)
-    path = f'/api/v1/recordings/{rec.id}/delete-audio'
-    if how == 'header':
-        resp = client.post(path, headers={'Authorization': f'Bearer {plaintext}'})
-        assert resp.status_code == 200 and resp.get_json()['success'], (resp.status_code, resp.data)
-        db.session.refresh(rec)
-        assert rec.audio_deleted_at is not None
-    else:
-        # #500: ?token= is GET-only; a write with it gets 401, not a CSRF 400.
-        resp = client.post(f'{path}?token={plaintext}')
-        assert resp.status_code == 401, (resp.status_code, resp.data)
-        assert resp.get_json()['code'] == 'query_token_read_only'
-        db.session.refresh(rec)
-        assert rec.audio_deleted_at is None
-
-
-def test_session_with_header_token_needs_no_csrf_token(csrf_on):
-    """Automation that also carries a cookie keeps the header-token path."""
-    user = _make_user()
-    plaintext = _make_token(user)
-    client = _session_client(user)
-    rec = _recording(user)
-    resp = client.post(f'/api/v1/recordings/{rec.id}/delete-audio',
-                       headers={'Authorization': f'Bearer {plaintext}'})
-    assert resp.status_code == 200 and resp.get_json()['success'], (resp.status_code, resp.data)
+    headers = {'Authorization': f'Bearer {plaintext}'}
+    if value is not None:
+        headers['X-CSRFToken'] = value
+    response = client.patch(f'/api/v1/recordings/{rec.id}', json={'title': 'changed'}, headers=headers)
+    assert _is_csrf_rejection(response), (response.status_code, response.data)
     db.session.refresh(rec)
-    assert rec.audio_deleted_at is not None
+    assert rec.title == 'original'
 
 
 def teardown_module(module):

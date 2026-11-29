@@ -11,8 +11,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Folder, Recording, RecordingExternalRef, RecordingTag, Tag, User, Webhook, WebhookDelivery
-from src.utils.token_auth import hash_token
+from src.models import Folder, Recording, RecordingExternalRef, RecordingTag, Tag, User, Webhook, WebhookDelivery
+from tests.clinic.clinic_support import login as session_client
 
 EVENT = {"system": "mailr", "kind": "event", "ref": "5f1c@example.com@2026-10-06T15:00:00Z",
          "url": "https://mail.example.com/calendar/event/5f1c", "label": "Weekly sync (6 Oct)"}
@@ -32,12 +32,11 @@ def world():
         rec = Recording(user_id=owner.id, title="Weekly sync", participants="Dana, Omar",
                         folder_id=folder.id, meeting_date=datetime(2026, 10, 6, 15),
                         status="COMPLETED", original_filename="s.wav")
-        plain = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([rec, APIToken(user_id=owner.id, token_hash=hash_token(plain), name="xr")])
+        db.session.add(rec)
         db.session.flush()
         db.session.add(RecordingTag(recording_id=rec.id, tag_id=tag.id))
         db.session.commit()
-        ids = dict(owner=owner.id, rec=rec.id, folder=folder.id, tag=tag.id, token=plain)
+        ids = dict(owner=owner.id, rec=rec.id, folder=folder.id, tag=tag.id)
     yield ids
     with app.app_context():
         RecordingExternalRef.query.filter_by(recording_id=ids["rec"]).delete()
@@ -48,7 +47,6 @@ def world():
         db.session.delete(db.session.get(Recording, ids["rec"]))
         db.session.delete(db.session.get(Tag, ids["tag"]))
         db.session.delete(db.session.get(Folder, ids["folder"]))
-        APIToken.query.filter_by(user_id=ids["owner"]).delete()
         db.session.delete(db.session.get(User, ids["owner"]))
         db.session.commit()
 
@@ -62,32 +60,26 @@ def stored_ref(world):
         return ref.id
 
 
-def _h(world):
-    return {"Authorization": f"Bearer {world['token']}"}
-
-
 def test_recording_detail_includes_stored_external_ref(world, stored_ref):
-    with app.test_client() as c:
-        detail = c.get(f"/api/v1/recordings/{world['rec']}", headers=_h(world)).get_json()
+    with session_client(world["owner"]) as c:
+        detail = c.get(f"/api/v1/recordings/{world['rec']}").get_json()
     refs = detail["external_refs"]
     assert [r["id"] for r in refs] == [stored_ref]
     assert [r["ref"] for r in refs] == [EVENT["ref"]] and refs[0]["created_at"].endswith("Z")
 
 
 def test_list_filter_by_ref(world, stored_ref):
-    with app.test_client() as c:
-        found = c.get(f"/api/v1/recordings?external_system=mailr&external_ref={EVENT['ref']}",
-                      headers=_h(world)).get_json()["recordings"]
-        kind = c.get(f"/api/v1/recordings?external_system=mailr&external_ref={EVENT['ref']}&external_kind=conversation",
-                     headers=_h(world)).get_json()["recordings"]
-        lone = c.get("/api/v1/recordings?external_system=mailr", headers=_h(world))
+    with session_client(world["owner"]) as c:
+        found = c.get(f"/api/v1/recordings?external_system=mailr&external_ref={EVENT['ref']}").get_json()["recordings"]
+        kind = c.get(f"/api/v1/recordings?external_system=mailr&external_ref={EVENT['ref']}&external_kind=conversation").get_json()["recordings"]
+        lone = c.get("/api/v1/recordings?external_system=mailr")
     assert [r["id"] for r in found] == [world["rec"]] and found[0]["external_refs"][0]["ref"] == EVENT["ref"]
     assert kind == [] and lone.status_code == 400
 
 
 def test_recording_list_serializes_metadata_with_external_refs(world, stored_ref):
-    with app.test_client() as c:
-        listed = c.get("/api/v1/recordings", headers=_h(world), query_string={
+    with session_client(world["owner"]) as c:
+        listed = c.get("/api/v1/recordings", query_string={
             "external_system": "mailr", "external_ref": EVENT["ref"],
         }).get_json()["recordings"]
     item = next(r for r in listed if r["id"] == world["rec"])

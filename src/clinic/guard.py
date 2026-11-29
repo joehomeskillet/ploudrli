@@ -276,11 +276,6 @@ def clinic_guard():
         logger.warning('clinic policy: unclassified route %s %s refused', request.method, request.path)
         return _refuse(403, 'clinic_unclassified_route')
 
-    if rule.kind != PUBLIC and feature_locked('personal_api_tokens') and not session.get('_user_id'):
-        from src.utils.token_auth import resolve_request_token
-        if resolve_request_token()[0] is not None:
-            return _refuse(403, 'clinic_feature_disabled', feature='personal_api_tokens')
-
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):

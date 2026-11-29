@@ -10,7 +10,6 @@ import pytest
 from playwright.sync_api import expect
 
 import v8_browser_support as support
-from tests.clinic.clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_recordings_pending import _save_rendered_dom
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_script
 
@@ -110,6 +109,7 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
             expect(listing.get_by_test_id("filters")).to_be_visible()
+            expect(listing.get_by_test_id("filters-toggle")).to_be_hidden()
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
@@ -147,12 +147,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             date = listing.get_by_label(label, exact=True)
             date.fill(first["day"])
             assert date.bounding_box()["height"] >= 48
-        search = listing.get_by_label("Suche", exact=True)
+        search = listing.get_by_label(FILTERS["search"], exact=True)
         search.fill(first["own_title"] + " " + author["display_name"])
-        with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as filtered:
+        with page.expect_response(lambda res: urlsplit(res.url).path == "/api/clinic/v1/recordings") as filtered:
             listing.get_by_test_id("apply").click()
         assert filtered.value.ok
-        params = parse_qs(urlparse(filtered.value.url).query)
+        params = parse_qs(urlsplit(filtered.value.url).query)
         assert params == {
             "limit": ["50"], "pending_first": ["1"], "status": [first["workflow_status"]],
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
@@ -163,10 +163,10 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         search.fill("kein passender Titel")
         expect(listing.get_by_test_id("total-count")).to_have_text("0 von 1 Aufnahmen")
         expect(listing.get_by_test_id("empty-state")).to_be_visible()
-        with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as reset:
-            listing.get_by_test_id("reset").click()
+        with page.expect_response(lambda res: urlsplit(res.url).path == "/api/clinic/v1/recordings") as reset:
+            listing.get_by_test_id("empty-state").get_by_test_id("reset").click()
         assert reset.value.ok
-        assert parse_qs(urlparse(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
+        assert parse_qs(urlsplit(reset.value.url).query) == {"limit": ["50"], "pending_first": ["1"]}
         expect(search).to_have_value("")
         expect(period).to_have_value("all")
         expect(listing.get_by_test_id("total-count")).to_have_text("1 Aufnahme")
@@ -178,7 +178,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             view = page.get_by_test_id("clinic-recording-view")
             expect(view.get_by_role("heading", name="Was möchten Sie aufnehmen?")).to_be_visible()
             for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
-                expect(view.get_by_role("button", name=name)).to_be_enabled()
+                expect(view.get_by_role("button", name=re.compile(rf"^{name}\b"))).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
 
@@ -258,21 +258,28 @@ def _expect_rt04_mobile_layout(page, type_filter):
 
 
 @pytest.mark.parametrize("scenario", ["rows", "empty"])
-@pytest.mark.parametrize("size", (*support.VIEWPORTS, "390x844"))
+@pytest.mark.parametrize("size,narrow_component", [*((size, False) for size in support.VIEWPORTS),
+                                                     ("390x844", False), ("390x844", True)])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, theme):
     width, _ = support.RECORDER_VIEWPORTS[size]
     with browser.new_context(
-        storage_state=rt04_states[scenario], **support.recorder_context_options(size),
+        storage_state=rt04_states[scenario], viewport={"width": width, "height": height},
+        has_touch=width == 390 and not narrow_component, is_mobile=width == 390 and not narrow_component,
         **support.theme_context_options(theme),
     ) as context:
         context.add_init_script(support.theme_init_script(theme))
-        if width == 390:
-            context.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
+        if narrow_component:
+            # Exercise the list at this width separately from the real recorder-only gate.
+            context.add_init_script("""(() => {
+                const match = window.matchMedia.bind(window);
+                window.matchMedia = query => match(['(width < 768px)', '(max-width: 767px)'].includes(query)
+                    ? '(width: 0px)' : query);
+            })()""")
         page = context.new_page()
         support._open_shell_view(page, rt04_base, "#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")
-        if size == "390x844":
+        if width == 390 and not narrow_component:
             expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
             expect(listing).to_have_count(0)
             if os.environ.get("V8_BROWSER_OUT"):

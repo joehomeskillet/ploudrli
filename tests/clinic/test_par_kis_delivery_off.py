@@ -1,7 +1,6 @@
 """Synthetic Q-05 evidence for disabled KIS delivery and readable history."""
 
 import json
-from unittest.mock import Mock
 
 import pytest
 from flask import current_app
@@ -9,6 +8,7 @@ from flask import current_app
 from src.clinic import kis
 from src.clinic.models import ClinicDelivery
 from src.database import db
+from src.models import ProcessingJob, Recording
 from src.services import job_queue as jq
 from test_wp_v8_clinic_job_handlers import _run, env  # noqa: F401
 from test_wp_v8_output_routes import NOW, _base, _body, _key, _release, case, web  # noqa: F401
@@ -22,10 +22,8 @@ def test_exports_refuse_kis_and_preserve_history(web, monkeypatch, legacy_enable
     release = _release(c)
     adapter = kis.MockKisAdapter()
     monkeypatch.setitem(current_app.extensions, 'clinic_kis_adapter', adapter)
-    send = Mock(wraps=adapter.deliver)
-    lookup = Mock(wraps=adapter.lookup)
-    monkeypatch.setattr(adapter, 'deliver', send)
-    monkeypatch.setattr(adapter, 'lookup', lookup)
+    assert not hasattr(adapter, 'deliver') and not hasattr(adapter, 'lookup')
+    assert not hasattr(kis, 'deliver') and not hasattr(kis, 'reconcile')
     receipt = ClinicDelivery(release_id=release.id, target=adapter.name, idempotency_key='historical',
                              payload_hash='d' * 64, state='UNKNOWN', created_at=NOW)
     db.session.add(receipt)
@@ -37,15 +35,9 @@ def test_exports_refuse_kis_and_preserve_history(web, monkeypatch, legacy_enable
     for request_key in (key, key, _key()):
         refused = cl.post(base + '/exports', headers=request_key | csrf, json=_body(c, 'kis'))
         assert (refused.status_code, refused.json['code']) == (400, 'INVALID_PAYLOAD')
-    send.assert_not_called()
     targets = cl.get(base + '/output-targets')
     assert [t['id'] for t in targets.json['targets']] == ['txt', 'docx', 'clipboard']
     assert cl.post(base + '/exports', headers=key | csrf, json=_body(c)).status_code == 201
-    if legacy_enabled == '0':
-        assert kis.deliver(release, c['context'], adapter, 'new-send', NOW).outcome == kis.REFUSED
-        assert kis.reconcile(receipt, adapter, NOW).outcome == kis.REFUSED
-    send.assert_not_called()
-    lookup.assert_not_called()
 
     status = cl.get(base + f'/exports/{receipt.id}')
     assert status.status_code == 404
@@ -64,18 +56,37 @@ def test_exports_refuse_kis_and_preserve_history(web, monkeypatch, legacy_enable
     assert db.session.query(ClinicDelivery).count() == 1
 
 
-def test_default_finalize_completes_and_legacy_output_job_never_sends(env, monkeypatch):
+@pytest.mark.parametrize('legacy_enabled', [None, '0', '1'])
+def test_default_finalize_completes_and_legacy_output_job_never_sends(env, monkeypatch, legacy_enabled):
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
-    monkeypatch.delenv('CLINIC_KIS_DELIVERY_ENABLED', raising=False)
+    if legacy_enabled is None:
+        monkeypatch.delenv('CLINIC_KIS_DELIVERY_ENABLED', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', legacy_enabled)
     adapter = env.app.extensions['clinic_kis_adapter'] = kis.MockKisAdapter()
-    send = Mock(wraps=adapter.deliver)
-    monkeypatch.setattr(adapter, 'deliver', send)
+    assert not hasattr(adapter, 'deliver')
     monkeypatch.setattr('src.clinic.finalize_gates.trusted_context', lambda *_: True)
+    recording = db.session.get(Recording, env.recording)
+    recording.transcription = 'keep'
+    recording.status = 'COMPLETED'
+    db.session.commit()
 
+    with pytest.raises(jq.ClinicJobRefused, match='nothing was sent'):
+        jq.job_queue.enqueue(user_id=env.ids['author'], recording_id=env.recording,
+                             job_type='clinic_output', params={'clinic_release_id': env.release, 'target': 'kis'})
     finalized = _run(env, 'clinic_finalize', clinic_release_id=env.release, text_hash='h')
-    legacy = _run(env, 'clinic_output', clinic_release_id=env.release, target='kis')
-    send.assert_not_called()
+    legacy = ProcessingJob(
+        user_id=env.ids['author'], recording_id=env.recording, job_type='clinic_output',
+        params=json.dumps({'clinic_release_id': env.release, 'target': 'kis'}), status='queued',
+    )
+    db.session.add(legacy)
+    db.session.commit()
+    jq.job_queue._process_job(legacy)
+    db.session.expire_all()
+    legacy = db.session.get(ProcessingJob, legacy.id)
+    recording = db.session.get(Recording, env.recording)
     assert finalized.status == 'completed'
-    assert legacy.status == 'failed' and 'KIS delivery is disabled' in legacy.error_message
+    assert legacy.status == 'failed' and 'nothing was sent' in legacy.error_message
     assert jq.CLINIC_DELIVERY_STARTED not in json.loads(legacy.params)
+    assert recording.transcription == 'keep' and recording.status == 'COMPLETED'
     assert db.session.query(ClinicDelivery).count() == 0

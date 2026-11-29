@@ -55,6 +55,9 @@ def admin_client():
 def test_each_page_renders_the_shared_header_controls(admin_client, path):
     html = admin_client.get(path).get_data(as_text=True)
     markers = (*SHARED_MARKERS[:2], 'data-testid="clinic-pages-menu"') if path == "/account" else SHARED_MARKERS
+    if path == "/":
+        markers = (*SHARED_MARKERS, 'data-testid="nav-clinic-new"')
+        assert '@click="switchToUploadView"' not in html
     for marker in markers:
         assert marker in html, (path, marker)
     if path == "/account":

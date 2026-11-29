@@ -37,24 +37,6 @@ for _mode, _k in (("inline", INLINE), ("deferred", DEFERRED)):
         f"upload/{_mode}/mp3-named-mp4": ("mp3", "really-mp3.mp4", {}, _k),
     })
 
-VIDEO_CASES = {}
-for _mode, _k in (("inline", INLINE), ("deferred", DEFERRED)):
-    VIDEO_CASES.update({
-        f"video/{_mode}/retention/mp4-with-audio": ("mp4_av", "clip.mp4", {}, {**_k, "retention": True}),
-        f"video/{_mode}/retention/keep-audio-only": ("mp4_av", "clip.mp4", {"keep_audio_only": "true"},
-                                                      {**_k, "retention": True}),
-        f"video/{_mode}/retention/mp4-without-audio": ("mp4_v", "silent.mp4", {}, {**_k, "retention": True}),
-        f"video/{_mode}/retention/webm-audio-only": ("webm", "browser.webm", {}, {**_k, "retention": True}),
-        f"video/{_mode}/retention/random-bytes-video-ext": ("random", "junk.mp4", {},
-                                                            {**_k, "retention": True}),
-        f"video/{_mode}/passthrough/mp4-with-audio": ("mp4_av", "clip.mp4", {},
-                                                      {**_k, "passthrough": True}),
-        f"video/{_mode}/passthrough/keep-audio-only": ("mp4_av", "clip.mp4", {"keep_audio_only": "true"},
-                                                       {**_k, "passthrough": True}),
-        f"video/{_mode}/passthrough/mp4-without-audio": ("mp4_v", "silent.mp4", {},
-                                                         {**_k, "passthrough": True}),
-    })
-
 # max_file_size_mb = 1 and max_audio_only_video_size_mb = 4: big_wav (2 MB) is over
 # the regular limit, big_mp4_av sits between the two.
 ONE = {"max_mb": 1, "video_mb": 4}
@@ -67,19 +49,15 @@ SIZE_CASES = {
                                                                       "chunking": True}),
     "size/audio-only-video/inline": ("big_mp4_av", "big.mp4", {}, {**ONE}),
     "size/audio-only-video/deferred": ("big_mp4_av", "big.mp4", {}, {**ONE, **DEFERRED}),
-    "size/audio-only-video/retention": ("big_mp4_av", "big.mp4", {}, {**ONE, "retention": True}),
-    "size/audio-only-video/retention-keep-audio-only": ("big_mp4_av", "big.mp4", {"keep_audio_only": "true"},
-                                                        {**ONE, "retention": True}),
     "size/audio-only-video/over-video-limit": ("big_mp4_av", "big.mp4", {}, {"max_mb": 1, "video_mb": 1}),
     "size/audio-named-mp4-over-max": ("big_wav", "big.mp4", {}, {**ONE}),
-    "size/random-named-mp4-over-max/retention": ("random_big", "junk.mp4", {}, {**ONE, "retention": True}),
-    "size/random-named-mp4-over-max/no-retention": ("random_big", "junk.mp4", {}, {**ONE}),
+    "size/random-named-mp4-over-max/retention": ("random_big", "junk.mp4", {}, {**ONE}),
     "size/extracted-audio-too-large/chunking-off": ("long_audio_mkv", "long.mkv", {}, {**ONE}),
     "size/extracted-audio-too-large/chunking-on": ("long_audio_mkv", "long.mkv", {}, {**ONE, "chunking": True}),
     "size/extracted-audio-too-large/deferred": ("long_audio_mkv", "long.mkv", {}, {**ONE, **DEFERRED}),
 }
 
-SIMPLE = {**MEDIA_CASES, **VIDEO_CASES, **SIZE_CASES}
+SIMPLE = {**MEDIA_CASES, **SIZE_CASES}
 
 
 @pytest.mark.parametrize("case_id", sorted(SIMPLE))

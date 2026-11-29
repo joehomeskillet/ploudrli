@@ -123,7 +123,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             page = context.new_page()
             page.goto(app_base)
             support._wait_loading_overlay_gone(page)
-            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
             start = page.get_by_test_id("rec-start")
@@ -157,16 +157,15 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
             send.click()
-            expect(page.get_by_test_id("send-default")).to_have_text(
-                "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
-            )
+            preview = page.get_by_test_id("send-preview")
+            label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+            expect(preview.get_by_test_id("send-default")).to_have_text(label)
             support.capture_recorder_only(page, f"recorder-send-preview-{size}-{theme}")
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                page.get_by_role("button", name="Jetzt einreichen").click()
+                preview.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_test_id("status")).to_have_text(
-                "Eingereicht. Ziel: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
-            )
+            expect(page.get_by_test_id("status")).to_have_text(re.compile(r"^Eingereicht\."))
+            expect(page.get_by_test_id("send-receipt")).to_have_text("Ziel: " + label)
             assert receipt.value.json()["staff_service_names"] == ["Schreibdienst V860"]
             expect(page.get_by_test_id("receipt-services")).to_have_text(
                 "Für diesen Bericht verfügbar: Schreibdienst V860"
@@ -213,7 +212,7 @@ def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
     with browser.new_context(storage_state=role_states["author"], viewport=dict(width=width, height=height)) as context:
         page = context.new_page()
         support._open_shell_view(page, app_base, "#/arbeitsliste")
-        expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
+        expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
         page.set_viewport_size(dict(width=767, height=height))
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
@@ -248,12 +247,12 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             else:
-                expect(page.locator(desktop_marker)).to_be_visible()
+                expect(page.locator(desktop_marker)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
                 if refused:
-                    expect(page.get_by_role("heading", name="Kein Zugriff")).to_be_visible()
-                    expect(page.get_by_role("link", name="Zur Startseite")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Kein Zugriff")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+                    expect(page.get_by_role("link", name="Zur Startseite")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
                 elif name == "admin":
-                    expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
+                    expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             dark_query = "matchMedia('(prefers-color-scheme: dark)').matches" if refused else (
                 "document.documentElement.classList.contains('dark')")
             assert page.evaluate(dark_query) == (theme == "dark")

@@ -16,7 +16,7 @@ from unittest import mock
 import pytest
 
 from tests.audit_log_support import (  # noqa: E402
-    anonymous_client, api_token, app, audit, bearer, client_for, db, make_recording, make_user,
+    anonymous_client, app, audit, client_for, db, make_recording, make_user,
     max_id, names, remove_users, reset_audit_settings, rows_after, set_setting,
 )
 from src.models import AuditEvent, ProcessingJob, Recording, SystemSetting  # noqa: E402
@@ -115,14 +115,12 @@ def test_fifty_range_requests_are_one_play_and_a_download_is_its_own_event(creat
         resp = client.get(f'/audio/{recording.id}?download=true')
         assert resp.status_code == 200
         resp.close()
-    plain, token_id = api_token(owner, scopes='["read"]')
-    resp = anonymous_client().get(f'/api/v1/recordings/{recording.id}/audio', headers=bearer(plain))
+    resp = client.get(f'/api/v1/recordings/{recording.id}/audio')
     assert resp.status_code == 200
     resp.close()
     rows = rows_after(start)
     by_event = sorted((r.event, r.actor_kind) for r in rows if r.event.startswith('recording.'))
-    assert by_event == [('recording.media.downloaded', 'session'), ('recording.media.played', 'api_token'),
-                        ('recording.media.played', 'session')]
+    assert by_event == [('recording.media.downloaded', 'session'), ('recording.media.played', 'session')]
     assert all(r.details is None for r in rows if r.event.startswith('recording.'))
     assert SENTINEL not in _dump(rows)
 
@@ -166,37 +164,35 @@ def test_downloads_record_part_and_format_from_fixed_codes(created):
 
 # --- API v1 reads -------------------------------------------------------------------
 
-def test_api_reads_record_the_token_and_the_part(created):
+def test_api_reads_record_the_session_and_the_part(created):
     owner = make_user(created)
     recording = make_recording(owner, title=SENTINEL, notes=SENTINEL)
-    plain, token_id = api_token(owner, scopes='["read"]', name=SENTINEL)
-    headers = bearer(plain)
+    client = client_for(owner)
     start = max_id()
     paths = ['', '/transcript', '/transcript?format=text', '/summary', '/notes', '/speakers']
     for path in paths + paths:
-        resp = anonymous_client().get(f'/api/v1/recordings/{recording.id}{path}', headers=headers)
+        resp = client.get(f'/api/v1/recordings/{recording.id}{path}')
         assert resp.status_code == 200, (path, resp.status_code, resp.data[:200])
-    rows = [r for r in rows_after(start) if r.event != 'token.first_used']
+    rows = rows_after(start)
     assert sorted((r.event, (r.details or {}).get('part')) for r in rows) == [
         ('recording.content.read', 'notes'),
         ('recording.content.read', 'speakers'), ('recording.content.read', 'summary'),
         ('recording.content.read', 'transcript'), ('recording.viewed', None)]
-    assert all(r.actor_kind == 'api_token' and r.actor_token_id == token_id for r in rows)
+    assert all(r.actor_kind == 'session' and r.actor_token_id is None for r in rows)
     assert all(r.actor_user_id == owner.id and r.recording_owner_id == owner.id for r in rows)
-    assert SENTINEL not in _dump(rows) and plain not in _dump(rows)
+    assert SENTINEL not in _dump(rows)
 
 
 def test_an_api_read_of_another_users_recording_is_denied(created):
     owner = make_user(created)
     other = make_user(created, prefix='oth')
     recording = make_recording(owner)
-    plain, token_id = api_token(other)
     start = max_id()
-    resp = anonymous_client().get(f'/api/v1/recordings/{recording.id}/transcript', headers=bearer(plain))
+    resp = client_for(other).get(f'/api/v1/recordings/{recording.id}/transcript')
     assert resp.status_code == 404
-    rows = [r for r in rows_after(start) if r.event != 'token.first_used']
+    rows = rows_after(start)
     assert [(r.event, r.outcome, r.details, r.actor_token_id) for r in rows] == [
-        ('recording.content.read', 'denied', {'part': 'transcript'}, token_id)]
+        ('recording.content.read', 'denied', {'part': 'transcript'}, None)]
 
 
 # --- Changes ------------------------------------------------------------------------
@@ -226,18 +222,16 @@ def test_web_edits_record_the_field_names_only(created):
 def test_api_edits(created):
     owner = make_user(created)
     recording = make_recording(owner)
-    plain, token_id = api_token(owner)
-    headers = bearer(plain)
+    client = client_for(owner)
     start = max_id()
     base = f'/api/v1/recordings/{recording.id}'
-    assert anonymous_client().patch(base, json={'title': SENTINEL, 'participants': SENTINEL},
-                                    headers=headers).status_code == 200
-    assert anonymous_client().put(base + '/notes', json={'notes': SENTINEL}, headers=headers).status_code == 200
-    assert anonymous_client().put(base + '/summary', json={'summary': SENTINEL}, headers=headers).status_code == 200
+    assert client.patch(base, json={'title': SENTINEL, 'participants': SENTINEL}).status_code == 200
+    assert client.put(base + '/notes', json={'notes': SENTINEL}).status_code == 200
+    assert client.put(base + '/summary', json={'summary': SENTINEL}).status_code == 200
     rows = rows_after(start, 'recording.edited')
     assert [r.details for r in rows] == [{'fields': ['participants', 'title']}, {'fields': ['notes']},
                                          {'fields': ['summary']}]
-    assert all(r.actor_token_id == token_id for r in rows)
+    assert all(r.actor_user_id == owner.id and r.actor_token_id is None for r in rows)
     assert SENTINEL not in _dump(rows_after(start))
 
 
@@ -262,24 +256,20 @@ def test_an_edit_that_is_rolled_back_leaves_no_row(created):
 
 # --- Deletion -------------------------------------------------------------------------
 
-def test_web_and_api_deletion_are_recorded_once_and_the_rows_survive(created):
+def test_api_deletion_is_recorded_once_and_the_rows_survive(created):
     owner = make_user(created)
-    first = make_recording(owner, title=SENTINEL)
-    second = make_recording(owner, title=SENTINEL)
-    first_id, second_id = first.id, second.id
+    recording = make_recording(owner, title=SENTINEL)
+    recording_id = recording.id
     client = client_for(owner)
-    assert client.get(f'/api/recordings/{first_id}').status_code == 200
+    assert client.get(f'/api/recordings/{recording_id}').status_code == 200
     start = max_id()
-    assert client.delete(f'/recording/{first_id}').status_code == 200
-    plain, token_id = api_token(owner)
-    assert anonymous_client().delete(f'/api/v1/recordings/{second_id}', headers=bearer(plain)).status_code == 200
+    assert client.delete(f'/api/v1/recordings/{recording_id}').status_code == 200
     rows = rows_after(start, 'recording.deleted')
     assert [(r.recording_id, r.recording_owner_id, r.details, r.actor_kind) for r in rows] == [
-        (first_id, owner.id, {'reason': 'user'}, 'session'),
-        (second_id, owner.id, {'reason': 'user'}, 'api_token')]
-    assert db.session.get(Recording, first_id) is None
+        (recording_id, owner.id, {'reason': 'user'}, 'session')]
+    assert db.session.get(Recording, recording_id) is None
     # The view before the deletion is still there.
-    assert AuditEvent.query.filter_by(event='recording.viewed', recording_id=first_id).count() >= 1
+    assert AuditEvent.query.filter_by(event='recording.viewed', recording_id=recording_id).count() >= 1
     assert SENTINEL not in _dump(rows)
 
 
@@ -319,7 +309,7 @@ def test_audio_deletion(created, tmp_path):
     kept = make_recording(owner, audio_path=_wav(tmp_path))
     client = client_for(owner)
     start = max_id()
-    assert client.post(f'/recording/{recording.id}/delete_audio').status_code == 200
+    assert client.post(f'/api/v1/recordings/{recording.id}/delete-audio').status_code == 200
     remove_recording_audio(db.session.get(Recording, kept.id), reason='retention')
     rows = rows_after(start, 'recording.audio.deleted')
     assert [(r.recording_id, r.details, r.actor_kind) for r in rows] == [

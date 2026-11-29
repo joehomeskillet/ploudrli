@@ -39,6 +39,10 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
+# Outbound notices (email, webhook) are retired: the queue has none of
+# these senders left, so a cancel cannot send one.
+RETIRED_NOTICES = ('_emit_failure_email', '_emit_completion_email', '_emit_failure_webhook',
+                   '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -439,7 +443,7 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
     audio = tmp_path / 'm.wav'
     audio.write_bytes(b'audio bytes')
     recording_id = job.recording_id
-    conversion = MagicMock(was_converted=bool(converted), output_path=converted, mime_type='audio/mpeg',
+    conversion = MagicMock(was_converted=bool(converted), output_path=converted or str(audio), mime_type='audio/mpeg',
                            original_codec='wav', final_codec='mp3', original_size_mb=1.0, final_size_mb=0.5)
 
     def run_audio_job(job_row, recording, params, job_type='transcribe'):

@@ -18,8 +18,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, User
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 MISSING_ID = 2_000_000_000
 
@@ -39,28 +39,22 @@ def world():
                             transcription="Private words.")
         db.session.add_all([mine, foreign])
         db.session.commit()
-        tokens = {}
-        for who in (me, admin):
-            plain = f"tok-{secrets.token_urlsafe(16)}"
-            db.session.add(APIToken(user_id=who.id, token_hash=hash_token(plain), name="oracle"))
-            tokens[who.id] = plain
         db.session.commit()
-        ids = dict(me=me.id, evan=evan.id, admin=admin.id, mine=mine.id, foreign=foreign.id,
-                   token=tokens[me.id], admin_token=tokens[admin.id])
+        ids = dict(me=me.id, evan=evan.id, admin=admin.id, mine=mine.id, foreign=foreign.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         users = [ids["me"], ids["evan"], ids["admin"]]
         recs = [r.id for r in Recording.query.filter(Recording.user_id.in_(users))]
         Recording.query.filter(Recording.id.in_(recs)).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_(users)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(users)).delete(synchronize_session=False)
         db.session.commit()
 
 
-def _call(world, method, path, token=None, **kw):
-    with app.test_client() as c:
-        return c.open(path, method=method, headers={"Authorization": f"Bearer {token or world['token']}"}, **kw)
+def _call(world, method, path, user="me", **kw):
+    client = session_client(world[user])
+    headers = csrf_header(client) if method in {"POST", "PUT", "PATCH", "DELETE"} else None
+    return client.open(path, method=method, headers=headers, **kw)
 
 
 def _exists(rec_id):
@@ -98,7 +92,11 @@ def test_foreign_and_missing_writes_match(world, method, suffix, body):
     foreign = _call(world, method, f"/api/v1/recordings/{world['foreign']}{suffix}", **kw)
     missing = _call(world, method, f"/api/v1/recordings/{MISSING_ID}{suffix}", **kw)
     assert foreign.status_code == missing.status_code == 404
-    assert foreign.get_json()["code"] == missing.get_json()["code"]
+    if suffix == "/tags":
+        assert foreign.mimetype == missing.mimetype
+        assert foreign.get_data() == missing.get_data()
+    else:
+        assert foreign.get_json()["code"] == missing.get_json()["code"]
     assert _exists(world["foreign"])
     with app.app_context():
         assert db.session.get(Recording, world["foreign"]).title == "Evan only"
@@ -132,7 +130,7 @@ def test_batch_delete_hides_ids_but_keeps_admin_rights(world):
     # An administrator could batch-delete another account's recording before
     # this change and still can.
     with patch("src.services.recording_deletion.cleanup_orphaned_speakers_quietly"):
-        r = _call(world, "DELETE", "/api/v1/recordings/batch", token=world["admin_token"],
+        r = _call(world, "DELETE", "/api/v1/recordings/batch", user="admin",
                   json={"recording_ids": [world["foreign"]]})
     assert r.status_code == 200 and r.get_json()["deleted"] == 1
     assert not _exists(world["foreign"])

@@ -10,7 +10,7 @@ import pytest
 from werkzeug.exceptions import NotFound
 
 from src.app import app
-from src.api.api_v1 import _openapi_with_scopes
+from src.api.api_v1 import _openapi_with_operation_ids
 
 
 RETIRED_ROUTES = (
@@ -34,7 +34,7 @@ RETIRED_ROUTES = (
 
 def _operations():
     with app.test_request_context():
-        spec = _openapi_with_scopes()
+        spec = _openapi_with_operation_ids()
     return [(method, path, op) for path, ops in spec['paths'].items()
             for method, op in ops.items() if isinstance(op, dict)]
 

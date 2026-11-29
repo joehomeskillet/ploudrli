@@ -455,7 +455,8 @@ def test_audio_parts_skip_conversion_but_video_parts_do_not(ctx):
         return r
 
     def _probe(video):
-        return {"has_video": video, "audio_codec": "aac", "video_codec": "h264" if video else None, "duration": 60.0}
+        return {"has_video": video, "audio_codec": "aac", "video_codec": "h264" if video else None,
+                "duration": 60.0, "format_name": "mp4"}
 
     with _upload_mocks(ctx):
         with patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert) as convert, \
@@ -464,8 +465,7 @@ def test_audio_parts_skip_conversion_but_video_parts_do_not(ctx):
         assert convert.call_count == 0
 
         with patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert) as convert, \
-             patch("src.services.recording_ingestion.get_codec_info", return_value=_probe(True)), \
-             patch("src.services.recording_ingestion.VIDEO_RETENTION", False):
+             patch("src.services.recording_ingestion.get_codec_info", side_effect=[_probe(True), _probe(False)]):
             _part(c, _group(), 0, 2, name="talk.mp4")
         assert convert.call_count == 1
 

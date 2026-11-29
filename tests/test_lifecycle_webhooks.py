@@ -63,13 +63,13 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
             delete_recording_completely(recording, reason="retention")
             assert db.session.get(Recording, rid) is None
-            tombstone = new_tombstones.one()
+            tombstone = ours.one()
             assert tombstone.reason == "retention"
             assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         finally:
             WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
             Webhook.query.filter_by(id=hook_id).delete()
-            new_tombstones.delete()
+            ours.delete(synchronize_session=False)
             db.session.commit()
 
 

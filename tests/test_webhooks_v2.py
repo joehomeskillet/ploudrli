@@ -10,9 +10,8 @@ from flask import g, has_app_context
 from flask.testing import FlaskClient
 
 from src.app import app, db
-from src.models import (APIToken, Recording, RecordingTag, Speaker, Tag, User, Webhook,
+from src.models import (Recording, RecordingTag, Speaker, Tag, User, Webhook,
                         WebhookDelivery)
-from src.utils.token_auth import hash_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 SEGMENTS = [{"speaker": "SPEAKER_00", "sentence": "Launch moves to Q3.", "start_time": 0.0, "end_time": 2.0}]
@@ -37,10 +36,9 @@ def world():
         tag = Tag(name=f"t-{s}", user_id=me.id)
         hook = Webhook(user_id=me.id, name="mailr", url="https://example.com/hook", secret="a" * 40,
                        events=json.dumps(["recording.updated", "recording.transcription.completed"]))
-        plain = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([rec, tag, hook, APIToken(user_id=me.id, token_hash=hash_token(plain), name="wh")])
+        db.session.add_all([rec, tag, hook])
         db.session.commit()
-        ids = dict(me=me.id, rec=rec.id, tag=tag.id, hook=hook.id, token=plain)
+        ids = dict(me=me.id, rec=rec.id, tag=tag.id, hook=hook.id)
     yield ids
     with app.app_context():
         db.session.rollback()
@@ -50,7 +48,6 @@ def world():
         Recording.query.filter_by(user_id=ids["me"]).delete()
         Tag.query.filter_by(user_id=ids["me"]).delete()
         Speaker.query.filter_by(user_id=ids["me"]).delete()
-        APIToken.query.filter_by(user_id=ids["me"]).delete()
         User.query.filter_by(id=ids["me"]).delete()
         db.session.commit()
 
@@ -69,10 +66,6 @@ def _session(uid):
     return c
 
 
-def _api(world):
-    return {"Authorization": f"Bearer {world['token']}"}
-
-
 @pytest.mark.parametrize("action", ["save_title", "tag_add", "put_notes", "speaker_rename", "v1_patch"])
 def test_edits_succeed_without_recording_updated_delivery(world, action):
     c = _session(world["me"])
@@ -83,12 +76,12 @@ def test_edits_succeed_without_recording_updated_delivery(world, action):
         elif action == "tag_add":
             resp = c.post(f"/api/recordings/{world['rec']}/tags", json={"tag_id": world["tag"]})
         elif action == "put_notes":
-            resp = c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": "n"}, headers=_api(world))
+            resp = c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": "n"})
         elif action == "speaker_rename":
             resp = c.post(f"/recording/{world['rec']}/update_speakers",
                           json={"speaker_map": {"SPEAKER_00": {"name": "Jane", "isMe": False}}})
         else:
-            resp = c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Patched"}, headers=_api(world))
+            resp = c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Patched"})
     assert resp.status_code in (200, 201), resp.get_data(as_text=True)[:300]
     assert _updates(world) == []
 
@@ -105,10 +98,9 @@ def test_processing_status_changes_fire_no_update(world):
 
 
 def test_quick_note_saves_create_no_deliveries(world):
-    c = app.test_client()
+    c = _session(world["me"])
     for text in ("first", "second", "third"):
-        assert c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": text},
-                     headers=_api(world)).status_code == 200
+        assert c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": text}).status_code == 200
     with app.app_context():
         assert db.session.get(Recording, world["rec"]).notes == "third"
     assert _updates(world) == []

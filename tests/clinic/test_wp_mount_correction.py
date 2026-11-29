@@ -379,18 +379,13 @@ def test_user_without_rights_gets_denied_state(live_server):
             browser.close()
 
 
-def test_clinic_page_declares_correction_mount(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_declares_correction_mount(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
+    assert 'data-clinic-mode="True"' in out
     assert "<clinic-correction-view" in out
     assert "Zurück zur Arbeitsliste" in out
     assert "@open=\"openClinicDictation\"" in out
-
-
-def test_clinic_mode_off_page_is_unchanged(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "clinic-correction" not in out
-    assert "Zurück zur Arbeitsliste" not in out
 
 
 def test_import_graph_is_clinic_gated_and_dynamic():
