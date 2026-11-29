@@ -319,7 +319,7 @@ def _asr_state(dictation, status: str, outcomes=None) -> str:
     outcome = recognition_state.asr_outcome(dictation, outcomes=outcomes, detailed=True)
     return {'completed': 'SUCCEEDED', 'processing': 'RUNNING', 'queued': 'PENDING',
             'failed': 'FAILED', 'skipped': 'SKIPPED'}.get(
-                outcome, 'SKIPPED' if status == workflow.TO_WRITE else 'PENDING')
+                outcome, 'SKIPPED' if not dictation.is_report or status == workflow.TO_WRITE else 'PENDING')
 
 
 def case_displays(dictation_ids, *, trusted_case=None):

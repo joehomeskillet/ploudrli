@@ -6514,15 +6514,14 @@ select:disabled {
    theme sets with --hdr-icon-w / --hdr-icon-h. The id selector outranks the
    themes' own header button sizes.
 
-   Every page header gets these rules: the main app's (#app > header, also the
-   share page's), Ask Ambrose's (#inquire-app > header) and the page header of
-   the account, admin and group pages (#global-header). Theme files use the
-   same :is() list. :is() keeps the specificity of #app > header. */
+   The legacy headers use these rules in the main app, share page, Ask Ambrose,
+   account, admin and group pages. Theme files use the same :is() list.
+   :is() keeps the specificity of #app > header. */
 :root { --hdr-icon-w: 36px; --hdr-icon-h: 36px; }
 @media (max-width: 639px) {
     :root { --hdr-icon-w: 40px; --hdr-icon-h: 40px; }
 }
-:is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: var(--bg-accent);
     color: var(--text-accent);
     border-color: transparent;
@@ -6538,7 +6537,7 @@ select:disabled {
     }
 }
 @media (max-width: 1023px) {
-    :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+    :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
         width: var(--hdr-icon-w);
         min-width: var(--hdr-icon-w);
         height: var(--hdr-icon-h);
@@ -6548,7 +6547,7 @@ select:disabled {
     }
 }
 @media (max-width: 639px) {
-    :is(#app > header, #inquire-app > header, #global-header) .btn.header-action {
+    :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
         width: var(--hdr-icon-w);
         min-width: var(--hdr-icon-w);
         height: var(--hdr-icon-h);
@@ -6578,63 +6577,63 @@ code, kbd, samp, pre {
     font-family: var(--ui-font-mono, 'JetBrains Mono', ui-monospace, monospace);
 }
 
-:is(#app > header, #inquire-app > header, #global-header) {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) {
     background-color: var(--brand-primary) !important;
     color: var(--brand-canvas) !important;
     border-bottom: 1px solid rgba(0, 0, 0, 0.2) !important;
 }
 
-:is(#app > header, #inquire-app > header, #global-header) :is(h1, h2, h3, a, button, input) {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
     color: var(--brand-canvas);
 }
 
 /* Explicitly exempt dropdown menus, notification panels and raised surfaces from inheriting header text color */
-:is(#app > header, #inquire-app > header, #global-header) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
     color: var(--text-primary);
 }
 
-:is(#app > header, #inquire-app > header, #global-header) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
     background-color: var(--ui-hover);
     color: var(--text-primary);
 }
 
-:is(#app > header, #inquire-app > header, #global-header) .btn.header-action {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
     color: var(--brand-canvas);
     background: transparent;
     border-color: transparent;
 }
 
-:is(#app > header, #inquire-app > header, #global-header) .btn.header-action:hover {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
     background: rgba(247, 246, 242, 0.12);
     color: var(--brand-canvas);
 }
 
-:is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: rgba(247, 246, 242, 0.12);
     color: var(--brand-canvas);
     border-color: transparent;
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header) {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) {
     background-color: var(--brand-canvas) !important;
     color: var(--ui-text) !important;
     border-bottom: 1px solid var(--ui-border) !important;
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header) :is(h1, h2, h3, a, button, input) {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header) .btn.header-action {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header) .btn.header-action:hover {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
     background: var(--ui-hover);
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: var(--ui-hover);
     color: var(--ui-text);
 }
@@ -6653,9 +6652,9 @@ code, kbd, samp, pre {
     --border-focus: var(--work-surface-focus);
 }
 
-/* The petrol header stays dark in light mode. Its menus use the work surface. */
-.v8-ui .topbar,
-body:is(.v8-ui, .v8-focus) #global-header {
+/* The older header uses its own focus colour. Menus use the work surface. */
+.v8-ui .topbar:not(.clinic-header),
+body:is(.v8-ui, .v8-focus) #global-header:not(.clinic-header) {
     --border-focus: var(--brand-accent-darkmode);
 }
 :is(.topbar, #global-header) :is(.v6-menu, .v8-usermenu) {
@@ -6676,11 +6675,11 @@ body:is(.v8-ui, .v8-focus) .focus\:outline-none:focus-visible {
 body.v8-focus #tabs-container .tab:focus-visible {
     outline-offset: -2px;
 }
-:is(#app > header, #inquire-app > header, #global-header) .btn.header-action:focus-visible {
+:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
     outline: 2px solid var(--brand-canvas);
     outline-offset: 2px;
 }
-.dark :is(#app > header, #inquire-app > header, #global-header) .btn.header-action:focus-visible {
+.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
     outline: 2px solid var(--brand-accent);
     outline-offset: 2px;
 }

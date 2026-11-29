@@ -43,10 +43,10 @@ const routes = (extra) => Object.assign({ 'GET /asr-profiles': () => ok(PROFILES
 
 describe('asr profiles ui', () => {
     it.each([
-        ['runtime', 'gpu', false, 'GPU', false],
-        ['runtime', 'cpu', false, 'CPU', false],
-        ['runtime', 'cpu', true, 'CPU', true],
-        ['synthetic', null, false, 'Synthetischer Test', false],
+        ['runtime', 'gpu', false, 'Mit Grafikbeschleunigung', false],
+        ['runtime', 'cpu', false, 'Ohne Grafikbeschleunigung', false],
+        ['runtime', 'cpu', true, 'Ohne Grafikbeschleunigung', true],
+        ['synthetic', null, false, 'Testbetrieb', false],
         ['unavailable', null, false, 'Nicht ermittelt', false],
     ])('shows a %s job observation (%s, fallback %s)', async (status, actual, fallback, label, expectedFallback) => {
         const data = { ...PROFILES, engine: { configured: 'gpu', status, actual, fallback } };
@@ -63,7 +63,7 @@ describe('asr profiles ui', () => {
         expect(controller.view().engine.label).toBe('Nicht ermittelt');
         status.capabilities.proven = ['batch'];
         await controller.load();
-        expect(controller.view().engine.label).toBe('CPU');
+        expect(controller.view().engine.label).toBe('Ohne Grafikbeschleunigung');
     });
 
     it('shows profile, source, format, actual engine and capability proof (positive)', async () => {
@@ -71,10 +71,10 @@ describe('asr profiles ui', () => {
         expect(await c.load()).toBe(true);
         const v = c.view();
         expect(v.profile).toEqual({ id: 'p1', name: 'Klinik Turbo', version: 7 });
-        expect(v.sources.map((s) => s.label)).toEqual(['Headset', 'Recorder']);
+        expect(v.sources.map((s) => s.label)).toEqual(['Headset', 'Aufnahmegerät']);
         expect(v.output).toEqual({ container: 'wav', codec: 'pcm_s16le', sampleRate: 16000 });
-        expect(v.engine).toMatchObject({ configured: 'gpu', actual: 'cpu', label: 'CPU', fallback: true });
-        expect(v.engine.fallbackLabel).toContain('CPU');
+        expect(v.engine).toMatchObject({ configured: 'gpu', actual: 'cpu', label: 'Ohne Grafikbeschleunigung', fallback: true });
+        expect(v.engine.fallbackLabel).toBe('Die Spracherkennung läuft ohne Grafikbeschleunigung.');
         expect(v.engine.surface.status).toBe('warning');
         expect(v.capabilities).toEqual([
             { name: 'gpu_turbo', proven: false, label: 'Nicht nachgewiesen' },
@@ -185,7 +185,7 @@ describe('asr profiles ui', () => {
         await c.switchContext({ accountId: 'u2' });
         expect(client.switchContext).toHaveBeenCalledWith({ accountId: 'u2', dictationId: undefined });
         expect(c.view().live).toEqual([]);
-        expect(c.view().notice).toBe('Die gewählte Auswahl ist nicht mehr verfügbar.');
+        expect(c.view().notice).toBe('Das gewählte Profil ist nicht mehr verfügbar.');
     });
 
     it('moves the source with arrow keys and cancels with Escape', async () => {

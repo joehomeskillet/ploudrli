@@ -153,11 +153,12 @@
 .v8-ui .ploudrli-recorder{align-items:start;padding:clamp(10px,5.5vh,54px) 10px var(--ui-space-6);background:var(--canvas)}
 .v8-ui .ploudrli-recorder .clinic-recording-body{display:grid;justify-items:stretch;max-width:420px}
 .v8-ui .recorder-preparation .clinic-recording-body{max-width:80rem;text-align:start}
+.v8-ui .recorder-overview{display:inline-flex;align-items:center;justify-self:start;gap:var(--ui-space-2);min-block-size:48px;margin-block-end:var(--ui-space-2);font-size:.875rem;font-weight:600;color:var(--ui-text-muted);text-decoration:none}
+.v8-ui .recorder-overview:hover{text-decoration:underline}
 .v8-ui .ploudrli-recorder h1{font-size:clamp(25px,4vw,34px);font-weight:600;margin:0 0 var(--ui-space-3)}
 .v8-ui .ploudrli-recorder .recorder-status{font-size:.9375rem;color:var(--ui-text-muted)}
 .v8-ui .ploudrli-recorder .recorder-status-live{color:var(--brand-accent)}
 .v8-ui .ploudrli-recorder .recorder-status::before{content:"";display:inline-block;inline-size:.5rem;block-size:.5rem;border-radius:50%;background:currentColor;margin-inline-end:var(--ui-space-2);vertical-align:.1em}
-.v8-ui .ploudrli-recorder .recorder-template{font-size:.875rem;color:var(--ui-text-muted);overflow-wrap:anywhere}
 .v8-ui .ploudrli-recorder :is(.button,summary){min-block-size:48px}
 .v8-ui .ploudrli-recorder :is(.button,summary):focus-visible{outline:3px solid var(--border-focus);outline-offset:3px}
 .v8-ui .ploudrli-recorder .button{border-color:var(--v8-input-line);font-size:1rem}
@@ -170,13 +171,23 @@
 .v8-ui .recorder-purpose-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ui-space-2)}
 .v8-ui .recorder-purpose{position:relative;min-inline-size:0;cursor:pointer}
 .v8-ui .recorder-purpose input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
-.v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);height:100%;min-block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose-label{max-inline-size:100%;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:normal;word-break:normal}
 .v8-ui .recorder-purpose svg{flex:none}
 .v8-ui .recorder-purpose:hover>span{background:var(--v8-s1)}
-.v8-ui .recorder-purpose input:checked+span{border-color:var(--v8-text);box-shadow:inset 0 0 0 1px var(--v8-text);background:var(--v8-s2);font-weight:650}
-.v8-ui .recorder-purpose input:focus-visible+span{outline:3px solid var(--border-focus);outline-offset:3px}
-.v8-ui .recorder-purpose input:disabled+span{cursor:default;opacity:.65}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline:2px solid var(--v8-text);outline-offset:-2px;background:var(--v8-s2);font-weight:650}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:focus-visible+span{box-shadow:0 0 0 3px var(--border-focus)}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:disabled+span{cursor:default;opacity:.65}
 .v8-ui .recorder-purpose-note{margin:var(--ui-space-3) 0 var(--ui-space-4);font-size:.875rem;line-height:1.5;color:var(--ui-text-muted)}
+.v8-ui .recorder-recognition{min-inline-size:0;margin:0;padding:0;border:0}
+.v8-ui .recorder-recognition legend{padding:0;margin-block-end:var(--ui-space-2);font-weight:650}
+.v8-ui .recorder-recognition-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-space-2);max-inline-size:22.5rem}
+.v8-ui .recorder-recognition-options label{position:relative;cursor:pointer}
+.v8-ui .recorder-recognition-options input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
+.v8-ui .recorder-recognition-options span{display:grid;place-items:center;min-block-size:48px;border:1px solid var(--v8-input-line);border-radius:var(--radius-sm);background:var(--surface);color:var(--v8-text);font-size:1rem}
+.v8-ui .recorder-recognition p{margin:var(--ui-space-2) 0 var(--ui-space-4);font-size:.875rem;color:var(--ui-text-muted)}
+.v8-ui .recorder-start-destination{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-2);margin:0 0 var(--ui-space-2);text-align:center}
+.v8-ui .recorder-start-destination svg{flex:none}
 .v8-ui .ploudrli-recorder .recorder-start{display:flex;inline-size:min(100%,22.5rem);min-block-size:56px;margin:0 auto var(--ui-space-2)}
 .v8-ui .recorder-setup-settings{border-inline-start:1px solid var(--line);padding-inline-start:var(--ui-space-6)}
 .v8-ui .recorder-setup-settings .recorder-settings{border-block-start:1px solid var(--line)}
@@ -184,7 +195,7 @@
 .v8-ui .recorder-settings-summary{display:block;font-size:.875rem;font-weight:400;color:var(--ui-text-muted)}
 .v8-ui .recorder-setup-settings .recorder-settings-fields{justify-items:stretch}
 .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{min-block-size:48px}
-.v8-ui .recorder-device-in-use,.v8-ui .recorder-location{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
+.v8-ui .recorder-device-in-use{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
 .v8-ui .recorder-settings summary::after{content:"";display:inline-block;inline-size:.45em;block-size:.45em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .3em .2em .45em;flex:none}
 .v8-ui .recorder-settings[open] summary::after{transform:rotate(225deg);margin-block-end:-.2em}
 .v8-ui .recorder-setup-settings .recorder-settings>summary::after{content:none}
@@ -198,9 +209,16 @@
 .v8-ui .recorder-meter>span{block-size:10px;border-radius:2px;background:var(--ui-border)}
 .v8-ui .recorder-meter>.is-lit{background:var(--brand-accent)}
 .v8-ui .recorder-signal-active{justify-content:center;min-block-size:54px;margin-block-end:var(--ui-space-6)}
-.v8-ui .recorder-signal-active .recorder-meter{max-inline-size:306px}
+/* lit bars grow to 4+24*2=52px; a fixed box keeps the page from jumping while recording */
+.v8-ui .recorder-signal-active .recorder-meter{max-inline-size:306px;block-size:52px}
 .v8-ui .recorder-signal-active .recorder-meter>span{block-size:4px}
 .v8-ui .recorder-elapsed{font-size:clamp(48px,8vw,60px);font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:.02em}
+.v8-ui .recorder-capture-summary{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-4)}
+.v8-ui .recorder-capture-choices{font-size:.875rem;text-align:start;color:var(--ui-text-muted)}
+.v8-ui .recorder-capture-choices p{margin:0}
+.v8-ui .recorder-list-type{color:var(--ui-text-muted)}
+.v8-ui .recorder-list-type .record-subtitle-item{display:inline-block;margin-inline-end:var(--ui-space-2)}
+.v8-ui .recorder-list-type svg{display:inline-block;inline-size:1em;block-size:1em;vertical-align:-.12em}
 .v8-ui .recorder-actions{display:grid;gap:var(--ui-space-3)}
 .v8-ui .recorder-actions>.button,.v8-ui .ploudrli-recorder .recorder-upload{min-block-size:56px}
 .v8-ui .ploudrli-recorder .recorder-upload{margin-block-start:var(--ui-space-4)}
@@ -208,7 +226,29 @@
 .v8-ui .recorder-settings{color:var(--ui-text-muted);font-size:.875rem}
 .v8-ui .recorder-settings summary{display:inline-flex;align-items:center;min-block-size:48px;padding-inline:var(--ui-space-2);cursor:pointer}
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
-.v8-ui .ploudrli-recorder .recorder-location{margin:var(--ui-space-6) 0 0;padding-block-start:var(--ui-space-3);border-block-start:1px solid var(--ui-border);font-size:.8125rem}
+.v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
+.v8-ui .recorder-routing svg{flex:none}
+.v8-ui .recorder-purpose .recorder-routing{font-size:.75rem;font-weight:500}
+.v8-ui .recorder-review-body,.v8-ui .recorder-review-content,.v8-ui .recorder-complete{display:grid;gap:var(--ui-space-3);min-inline-size:0}
+.v8-ui .recorder-review-content audio{inline-size:100%}
+.v8-ui .recorder-review-content .field{max-inline-size:100%}
+.v8-ui .recorder-review-content :is(select,input,textarea){min-block-size:44px;font-size:1rem}
+.v8-ui .recorder-review-bar{position:sticky;inset-block-end:0;z-index:1;padding:var(--ui-space-2) 0 max(var(--ui-space-2),env(safe-area-inset-bottom));background:var(--canvas)}
+.v8-ui .recorder-review-bar:empty{display:none}
+.v8-ui .recorder-review-bar .button{inline-size:100%}
+.v8-ui .recorder-complete{text-align:center;justify-items:center;max-inline-size:36rem;margin-inline:auto;padding:var(--ui-space-4) 0;overflow-wrap:anywhere}
+.v8-ui .recorder-complete :is(h1,h2,p){margin:0}
+.v8-ui .recorder-complete h2{font-size:clamp(25px,4vw,34px);font-weight:600}
+.v8-ui .recorder-check{display:grid;place-items:center;inline-size:5.625rem;block-size:5.625rem;border-radius:50%;background:var(--ui-success-bg);color:var(--ui-success)}
+.v8-ui .recorder-complete-actions{display:grid;gap:var(--ui-space-2);inline-size:min(100%,27.5rem)}
+.v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px}
+.v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
+.v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow-wrap:anywhere}
+.v8-ui .clinic-report-send :is(.recorder-destination,.field){display:grid;gap:var(--ui-space-2);justify-items:start}
+.v8-ui .clinic-report-send :is(input,select,textarea){max-inline-size:100%;font-size:1rem}
+.v8-ui .clinic-report-send .recorder-destination ul{padding-inline-start:var(--ui-space-4);list-style:disc}
+.v8-ui .editor-page[data-report-submitted] > :not(.clinic-report-send,.editor-close-error){display:none!important}
+.v8-ui .editor-page[data-report-submitted] > .clinic-report-send{border:0;background:transparent}
 @media(width < 1100px){
   .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -217,7 +257,7 @@
   .v8-ui .recorder-setup{grid-template-columns:minmax(0,1fr);margin-block-start:var(--ui-space-2)}
   .v8-ui .recorder-ready-hint{display:none}
   .v8-ui .recorder-purposes legend{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .v8-ui .recorder-purpose>span{block-size:96px;gap:var(--ui-space-1);font-size:.875rem}
+  .v8-ui .recorder-purpose>span{min-block-size:96px;gap:var(--ui-space-1);font-size:.875rem}
   .v8-ui .ploudrli-recorder .recorder-start{inline-size:100%}
   .v8-ui .recorder-setup-settings{border-inline-start:0;border-block-start:1px solid var(--line);padding:var(--ui-space-4) 0 0}
   .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{font-size:1rem}
@@ -225,8 +265,11 @@
   .v8-ui .recorder-signal-active{margin-block-end:var(--ui-space-4)}
   .v8-ui .recorder-signal-active .recorder-meter{max-inline-size:246px}
 }
+.v8-ui .recorder-only-capture .recorder-capture-summary{flex-direction:column;gap:var(--ui-space-2)}
+.v8-ui .recorder-only-capture .recorder-capture-choices{text-align:center}
 @media(forced-colors:active){
-  .v8-ui .recorder-purpose input:checked+span{border:2px solid Highlight}
+  .v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline-color:Highlight;border-color:Highlight}
+  .v8-ui :is(.recorder-purpose,.recorder-recognition) input:focus-visible+span{outline:2px solid Highlight;outline-offset:2px}
 }
 .v8-ui .wave{height:48px;margin:15px 0;display:flex;align-items:center;justify-content:center;gap:3px;overflow:hidden}
 .v8-ui .wave i{width:3px;flex:0 0 3px;background:#a8c2b7;border-radius:2px}
@@ -741,7 +784,7 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
-.v8-ui .dictation-chrome > .button { flex: none; }
+.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); min-inline-size: 12rem; }
 .v8-ui .dictation-chrome .record-tabs {
   flex: 1;
   min-width: 0;
@@ -950,7 +993,9 @@
 /* Standalone admin views set a header-wide outline colour. Keep menu links on their surface token. */
 .v8-ui:is(#global-header *) :is(.v6-menu,.v8-usermenu) a:focus-visible{outline-color:var(--border-focus)!important}
 
-:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) :is(.wf-panel,[aria-labelledby="login-panel-title"]){--v8-input-line:var(--v8-input-outline)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) .wf-panel{--v8-input-line:var(--v8-input-outline)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) [aria-labelledby="login-panel-title"]{--v8-input-line:var(--ui-input-border-strong)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) [aria-labelledby="login-panel-title"] input:is([type=text],[type=email],[type=password]){background-color:var(--brand-primary)}
 .v8-ui :is(.v8-page,.v8-chrome) :where(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset]),select,textarea){border-color:var(--v8-input-line)}
 /* These views carry inline field borders from their component styles. */
 .v8-ui .record-role-filters input[list],
@@ -969,19 +1014,16 @@
 @media(width < 1024px){
   .v8-ui .topbar{flex-wrap:wrap;align-content:center;gap:var(--ui-space-2);padding-block:10px}
   .v8-ui .topnav{order:5;flex:0 0 100%;height:auto;margin:0;gap:8px}
-  .v8-ui .topnav button{flex:1;justify-content:center;min-height:var(--ui-touch-min)}
-  .v8-ui .topbar :is(.top-icon,.top-action,.topavatar,.v6-admin summary),
-  .v8-ui:is(#global-header *) :is(.top-icon,.top-action,.topavatar,.v6-admin summary){
+  .v8-ui .topnav :is(a,button){flex:1;justify-content:center;min-height:var(--ui-touch-min)}
+  .v8-ui .topbar :is(.top-icon,.top-action,.topavatar,.v6-admin summary){
     min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);justify-content:center
   }
   .v8-ui .topavatar{width:auto;height:var(--ui-touch-min)}
-  .v8-ui .topbar :is(.v6-admin,.v8-userwrap),
-  .v8-ui:is(#global-header *) :is(.v6-admin,.v8-userwrap){position:static}
-  .v8-ui .topbar :is(.v6-menu,.v8-usermenu),
-  .v8-ui:is(#global-header *) :is(.v6-menu,.v8-usermenu){
+  .v8-ui .topbar :is(.v6-admin,.v8-userwrap){position:static}
+  .v8-ui .topbar :is(.v6-menu,.v8-usermenu){
     position:absolute;inset:100% 12px auto auto;max-width:calc(100% - 24px)
   }
-  .v8-ui .topbar .v6-menu,.v8-ui:is(#global-header *) .v6-menu{
+  .v8-ui .topbar .v6-menu{
     width:min(520px,100%);max-height:min(74dvh,calc(100dvh - 140px))
   }
 }
@@ -1007,8 +1049,7 @@
   .v8-ui :is(.v8-page,.cadm) :is(button,a.button,label.btn,summary,select,.back-link),
   .v8-ui :is(.v8-page,.cadm) input:not([type=hidden],[type=checkbox],[type=radio]),
   .v8-ui :is(.brand-link,.cadm-nav__item,[data-testid=clinic-dictation-back]),
-  .v8-ui :is(.v8-page,.cadm) label:has(> input[type=checkbox],> input[type=radio]),
-  .v8-chrome.page-header__brand {
+  .v8-ui :is(.v8-page,.cadm) label:has(> input[type=checkbox],> input[type=radio]) {
     min-width:var(--ui-touch-min)!important;min-height:var(--ui-touch-min)!important
   }
   /* The touch target overlaps the gaps around the crumb line instead of growing it (FX-9b6bb0). */
@@ -1055,19 +1096,18 @@
 .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v8-ui .clinic-admin-pools-view button.danger{color:var(--text-danger-strong)}
 .v8-ui .clinic-admin-pools-view :is(button, a, input, #cap-detail-title):focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
-/* ---- LY-01: flat light desktop header, active-tab underline, profile menu with the page destinations ---- */
-.v8-ui [data-testid=clinic-header]{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
-.v8-ui [data-testid=clinic-header] .topnav{align-self:stretch;height:auto}
-.v8-ui [data-testid=clinic-header] .topnav button{align-self:stretch;height:auto;min-height:48px;border-radius:0;color:var(--v8-text-2);box-shadow:inset 0 -3px 0 transparent}
-.v8-ui [data-testid=clinic-header] .topnav button:hover{background:var(--v8-s2);color:var(--v8-text)}
-.v8-ui [data-testid=clinic-header] .topnav button[aria-current=page]{background:transparent;color:var(--v8-text);box-shadow:inset 0 -3px 0 var(--burgundy)}
-.v8-ui [data-testid=clinic-header] :is(a,button,[tabindex]):focus-visible{outline-color:var(--v8-text)}
-.v8-ui [data-testid=clinic-header] .topnav button:focus-visible{outline-offset:-3px}
-.v8-ui [data-testid=clinic-header] :is(.tool-icon,.top-icon),.v8-ui [data-testid=clinic-header] button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
-.v8-ui [data-testid=clinic-header] .top-icon:hover,.v8-ui [data-testid=clinic-header] button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
+/* Shared clinic header and active-tab underline. */
+.v8-ui .clinic-header{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
+.v8-ui .clinic-header .topnav{align-self:stretch;height:auto}
+.v8-ui .clinic-header .topnav :is(a,button){align-self:stretch;height:auto;min-height:48px;border-radius:0;color:var(--v8-text-2);box-shadow:inset 0 -3px 0 transparent}
+.v8-ui .clinic-header .topnav :is(a,button):hover{background:var(--v8-s2);color:var(--v8-text)}
+.v8-ui .clinic-header .topnav :is(a,button)[aria-current=page]{background:transparent;color:var(--v8-text);box-shadow:inset 0 -3px 0 var(--burgundy)}
+.v8-ui .clinic-header :is(a,button,[tabindex]):focus-visible{outline-color:var(--v8-text)}
+.v8-ui .clinic-header .topnav :is(a,button):focus-visible{outline-offset:-3px}
+.v8-ui .clinic-header :is(.tool-icon,.top-icon),.v8-ui .clinic-header button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
+.v8-ui .clinic-header .top-icon:hover,.v8-ui .clinic-header button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
 .v8-ui .topbar.recorder-header{flex-wrap:nowrap;gap:var(--ui-space-2);block-size:56px;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
 .v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
 .v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
-.v8-ui .v8-usermenu a[hidden]{display:none}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}

@@ -32,6 +32,7 @@ import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
 import { AssignmentPanel } from './assign-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
+import { formatTime, groupByDay, zurichToday } from './recordings-ui.js';
 
 export const COMPOSE_WORKLIST_VERSION = 1;
 
@@ -240,7 +241,7 @@ const COL_CLASS = Object.freeze({
 // Columns shown by default (the V8 prototype table).
 const V8_COLUMNS = Object.freeze(['status', 'priority', 'staff_pools', 'dictated_by', 'source_kind', 'duration_seconds', 'created_at']);
 const STANDARD_LAYOUT = {
-    version: 1, sort: [], group_by: [],
+    version: 1, sort: [['created_at', 'desc']], group_by: [],
     columns: LIST_COLUMNS.map(({ key }) => ({ key, width: 140, visible: V8_COLUMNS.includes(key) })),
 };
 
@@ -795,7 +796,7 @@ export function createWorklistViewController(options) {
         else return;
         stop();
         select(target);
-        const body = event.currentTarget && event.currentTarget.parentElement;
+        const body = event.currentTarget?.closest?.('[data-testid=clinic-worklist-view]') || event.currentTarget?.parentElement;
         const node = body && typeof body.querySelectorAll === 'function'
             ? Array.from(body.querySelectorAll('[data-row]')).find((n) => n.getAttribute('data-id') === rowKey(target)) : null;
         if (node && typeof node.focus === 'function') node.focus();
@@ -1109,10 +1110,32 @@ export const WorklistView = {
             });
         const root = V.ref(null);
         const tableScroll = V.ref(null);
+        const tableView = V.ref(Boolean(props.returnContext?.tableView));
+        const dateGroups = V.computed(() => {
+            const groups = groupByDay(c.shownRows().map(row => {
+                const instant = new Date(row.created_at);
+                const day = row.created_at && Number.isFinite(instant.getTime()) ? zurichToday(instant) : null;
+                return { day, row };
+            }));
+            const occurrences = new Map();
+            return groups.map((group) => {
+                const occurrence = (occurrences.get(group.day) ?? 0) + 1;
+                occurrences.set(group.day, occurrence);
+                return { ...group, key: group.day + ':' + occurrence };
+            });
+        });
+        const rowTitle = (row) => row.title || dictationLabel({ created_at: row.created_at });
+        const resultCount = () => c.view.chip === 'all' ? c.view.total ?? c.counts.value.all : c.chipRows.value.length;
+        const resetFilters = () => {
+            c.setChip('all');
+            c.filters.state.query = '';
+            return c.filters.select(null);
+        };
         const shellScroll = () => root.value?.closest('[data-clinic-shell-view]');
 
         const captureList = () => ({
             page: c.view.page, filterId: c.view.filterId, query: c.view.search, chip: c.view.chip, checkedIds: c.checkedIds(),
+            tableView: tableView.value,
             scrollTop: shellScroll()?.scrollTop ?? 0,
             scrollLeft: tableScroll.value?.scrollLeft ?? 0,
         });
@@ -1242,41 +1265,34 @@ export const WorklistView = {
             return context;
         }
         return { c, parts, rowContext, showOpenDenied: c.showOpenDenied, root, historySummary, showEmptyNotice, teamNames,
-            tableScroll, captureList, captureReturn, openRow, openTitle, openPreview, onRowKey };
+            tableScroll, tableView, dateGroups, formatTime, rowTitle, resultCount, resetFilters,
+            captureList, captureReturn, openRow, openTitle, openPreview, onRowKey };
     },
     template: `
-<section ref="root" class="v8-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
+<section ref="root" class="v8-page clinic-list-page clinic-worklist-view" data-testid="clinic-worklist-view" aria-labelledby="cwv-title"
          @keydown.f5.exact.capture="c.onRefreshKey" @keydown="c.onHistoryKey($event)">
   <div class="page-head">
     <div>
       <div class="hline">
         <h1 id="cwv-title" tabindex="-1">{{ caseView ? 'Diktate zum Fall' : c.text.title }}</h1>
-        <span v-if="c.refresh.hasLoaded.value" class="count-pill" data-testid="result-count">{{ c.entryCount(c.view.total ?? c.counts.value.all) }}</span>
+        <span v-if="c.refresh.hasLoaded.value" role="status" class="count-pill" data-testid="result-count"
+              :aria-label="c.entryCount(resultCount())">{{ resultCount() }}</span>
       </div>
       <a v-if="caseView" class="subtitle underline" :href="worklistUrl">Alle Diktate</a>
-      <p v-else class="subtitle">{{ exactTarget ? 'Ausgewähltes Diktat' : c.text.subline }}</p>
+      <p v-else-if="exactTarget" class="subtitle">Ausgewähltes Diktat</p>
     </div>
-    <div class="page-actions">
-      <button v-if="exactTarget" type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">Zurück zu Aufnahmen</button>
-      <button v-if="exactTarget" type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
-      <span v-if="c.refresh.hasLoaded.value" role="status" aria-live="polite" class="last-update" data-testid="last-update">{{ c.updatedLabel() }}</span>
-      <button v-if="!c.loadFailed.value" type="button" class="icon-btn" data-testid="refresh-button" aria-keyshortcuts="F5"
-              :aria-label="c.text.refresh" :title="c.text.refresh"
-              :disabled="c.refresh.isRefreshing.value" :aria-busy="c.refresh.isRefreshing.value ? 'true' : 'false'"
-              @click="c.reload()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v5h5M4 13a8 8 0 0 0 14.6 4.5M20 20v-5h-5"/></svg>{{ c.text.refresh }}</button>
+    <div v-if="exactTarget" class="page-actions">
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">Zurück zu Aufnahmen</button>
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
+    <a v-else-if="!caseView" href="/#/neu" data-testid="start-recording" class="button primary">
+      <i class="fa-solid fa-microphone" aria-hidden="true"></i> Aufnahme starten
+    </a>
   </div>
   <div v-if="c.loadFailed.value" class="note burgundy" data-testid="load-error"
        style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px">
     <span role="alert">{{ c.text.loadFailed }}</span>
     <button type="button" class="btn primary cl-load-action" @click="c.reload()">{{ c.text.retry }}</button>
-  </div>
-  <div v-if="showEmptyNotice" class="note cl-empty-notice" data-testid="empty-state">
-    <div role="status">
-      <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
-      <p v-if="teamNames">{{ teamNames }}</p>
-    </div>
-    <a href="/#/aufnahmen" class="btn primary cl-load-action">{{ c.text.recordings }}</a>
   </div>
   <div v-if="c.worklist.isPermissionLost.value" role="alert" class="note burgundy" data-testid="permission-loss-state" style="margin: 0 0 16px">
     {{ c.worklist.errorMessage.value || c.text.denied }}
@@ -1288,58 +1304,104 @@ export const WorklistView = {
     </div>
     <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>
     <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
-    <section v-if="!exactTarget && c.refresh.hasLoaded.value" class="metrics" :aria-label="c.text.summary" data-testid="status-totals">
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiAll }}</div><div class="metric-number" data-kpi="all">{{ c.counts.value.all }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiOpen }}</div><div class="metric-number" data-kpi="open">{{ c.counts.value.open }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiWorking }}</div><div class="metric-number" data-kpi="working">{{ c.counts.value.working }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></div></div>
-      <div class="metric"><div><div class="metric-label">{{ c.text.kpiDone }}</div><div class="metric-number" data-kpi="done">{{ c.counts.value.done }}</div></div>
-        <div class="metric-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div></div>
-    </section>
-    <section v-if="!c.loadFailed.value || c.refresh.hasLoaded.value" class="workspace" :aria-label="c.text.title" style="overflow: visible">
+    <section :aria-label="c.text.title">
       <WorklistFiltersPanel v-if="!exactTarget" :controller="c.filters" :auto-load="!returnContext">
-        <template #start>
-          <span class="viewtitle">{{ c.text.listTitle }}</span>
-          <span class="viewhelp" data-testid="sort-note">{{ c.sortNote() }}</span>
-        </template>
-        <template #end>
-          <component :is="parts.Layout" :layout="c.layout" />
-        </template>
-        <template #toolbar>
-          <div class="chiprow" role="group" :aria-label="c.text.chips" style="display: contents">
-            <button type="button" class="filter-pill" :class="c.view.chip === 'all' ? 'active' : ''" data-chip="all" :aria-pressed="c.view.chip === 'all' ? 'true' : 'false'" @click="c.setChip('all')">Alle <span v-if="c.refresh.hasLoaded.value" class="num-circle">{{ c.counts.value.all }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'open' ? 'active' : ''" data-chip="open" :aria-pressed="c.view.chip === 'open' ? 'true' : 'false'" @click="c.setChip('open')">{{ c.text.kpiOpen }} <span v-if="c.refresh.hasLoaded.value" class="num-circle">{{ c.counts.value.open }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'working' ? 'active' : ''" data-chip="working" :aria-pressed="c.view.chip === 'working' ? 'true' : 'false'" @click="c.setChip('working')">{{ c.text.kpiWorking }} <span v-if="c.refresh.hasLoaded.value" class="num-circle">{{ c.counts.value.working }}</span></button>
-            <button type="button" class="filter-pill" :class="c.view.chip === 'done' ? 'active' : ''" data-chip="done" :aria-pressed="c.view.chip === 'done' ? 'true' : 'false'" @click="c.setChip('done')">{{ c.text.kpiDone }} <span v-if="c.refresh.hasLoaded.value" class="num-circle">{{ c.counts.value.done }}</span></button>
-          </div>
-          <span class="toolbar-right">
-            <select class="select" style="width: auto; height: auto; min-height: 34px; appearance: auto" :aria-label="c.text.sortLabel" :disabled="!c.layout.state.canEdit" :value="c.sortValue()" @change="c.setSort($event.target.value)">
-              <option v-for="o in c.sortChoices" :key="o.value" :value="o.value">{{ o.label }}</option>
-              <option v-if="!c.sortChoices.some((o) => o.value === c.sortValue())" :value="c.sortValue()">{{ c.sortNote() }}</option>
+        <template #status>
+          <label><span>Status</span>
+            <select class="record-select" data-testid="worklist-status-filter" :value="c.view.chip" @change="c.setChip($event.target.value)">
+              <option value="all">Alle Status</option>
+              <option value="open">{{ c.text.kpiOpen }}</option>
+              <option value="working">{{ c.text.kpiWorking }}</option>
+              <option value="done">{{ c.text.kpiDone }}</option>
             </select>
-          </span>
+          </label>
         </template>
       </WorklistFiltersPanel>
-      <div v-if="!exactTarget && c.chipRows.value.length" class="listhead">
-        <strong data-testid="list-count">{{ c.shownRows().length }} von {{ c.counts.value.all }} auf dieser Seite ({{ c.worklist.totals.value.formattedTotalDuration }})</strong>
-        <span>{{ c.text.hintSelect }}</span>
+      <div class="record-list-actions">
+        <div class="record-filter-actions" v-if="!exactTarget">
+          <button v-if="c.view.filterId || c.view.search || c.view.chip !== 'all'" type="button" class="record-list-link"
+                  @click="resetFilters">Filter zurücksetzen</button>
+          <button type="button" class="record-list-link" :aria-pressed="tableView"
+                  data-testid="worklist-table-toggle" @click="tableView = !tableView">Tabellenansicht</button>
+          <component v-if="tableView" :is="parts.Layout" :layout="c.layout" />
+        </div>
+        <label v-if="!exactTarget" class="record-sort">
+          <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+          <span class="cl-sr-only">{{ c.text.sortLabel }}</span>
+          <select data-testid="worklist-sort" :disabled="!c.layout.state.canEdit || c.layout.busy()"
+                  :value="c.sortValue()" @change="c.setSort($event.target.value)">
+            <option v-for="o in c.sortChoices" :key="o.value" :value="o.value">{{ o.label }}</option>
+            <option v-if="!c.sortChoices.some((o) => o.value === c.sortValue())" :value="c.sortValue()">{{ c.sortNote() }}</option>
+          </select>
+        </label>
+        <span v-if="c.refresh.hasLoaded.value" role="status" aria-live="polite" class="cl-sr-only" data-testid="last-update">{{ c.updatedLabel() }}</span>
+        <button v-if="!c.loadFailed.value" type="button" class="record-refresh" data-testid="refresh-button" aria-keyshortcuts="F5"
+                :aria-label="c.text.refresh" :title="c.text.refresh" :disabled="c.refresh.isRefreshing.value" @click="c.reload()">
+          <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+        </button>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
       <div class="cl-body" :class="c.selectedId.value ? 'lg:grid-cols-2' : ''" style="display: block">
         <div class="listbody" :class="c.selectedId.value ? 'has-detail' : ''">
-          <div v-if="!showEmptyNotice" ref="tableScroll" class="table-container">
-            <div v-if="!c.refresh.hasLoaded.value" class="empty v8-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
+          <div ref="tableScroll" class="table-container">
+            <div v-if="!tableView && c.refresh.hasLoaded.value" class="record-column-head record-row-grid" aria-hidden="true">
+              <span class="record-time">Zeit</span><span class="record-text">Aufnahme</span>
+              <span class="record-author">Diktiert von</span><span class="record-team">Schreibdienst</span>
+              <span class="record-workflow">Status</span><span class="record-duration">Dauer</span>
+            </div>
+            <div v-if="showEmptyNotice" class="record-empty" data-testid="empty-state">
+              <i class="fa-regular fa-folder-open record-empty-icon" aria-hidden="true"></i>
+              <div role="status">
+                <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
+                <p v-if="teamNames">{{ teamNames }}</p>
+              </div>
+              <a href="/#/aufnahmen" class="btn primary cl-load-action">{{ c.text.recordings }}</a>
+            </div>
+            <div v-else-if="!c.refresh.hasLoaded.value && !c.loadFailed.value" class="record-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
               <h2>{{ c.text.loading }}</h2>
             </div>
-            <div v-else-if="!c.chipRows.value.length" v-show="!c.loadFailed.value" class="empty v8-empty" data-layout="cl-state" data-testid="empty-state">
+            <div v-else-if="c.refresh.hasLoaded.value && !c.chipRows.value.length && !c.loadFailed.value" class="record-empty" data-layout="cl-state" data-testid="empty-state">
               <div class="empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
               <h2 v-if="exactTarget" role="status">Dieses Diktat ist in Ihrer Arbeitsliste nicht verfügbar.</h2>
               <h2 v-else>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
+              <button v-if="!exactTarget && (c.view.filterId || c.view.search || c.view.chip !== 'all')" type="button"
+                      class="button" @click="resetFilters">Filter zurücksetzen</button>
             </div>
-            <table v-else class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys" :style="c.tableStyle()">
+            <div v-else-if="c.chipRows.value.length && !tableView" class="record-timeline" data-testid="worklist-timeline">
+              <section v-for="(g, index) in dateGroups" :key="g.key" class="date-group" :aria-labelledby="'cwv-day-' + index">
+                <div class="date-heading">
+                  <h2 :id="'cwv-day-' + index">{{ g.title }}</h2>
+                  <span v-if="g.caption" class="date-caption">{{ g.caption }}</span>
+                  <span class="group-count">{{ g.countText }}</span>
+                </div>
+                <div class="record-group-list">
+                  <button v-for="{ row } in g.rows" :key="c.key(row)" type="button" class="recording-row record-row-grid"
+                          data-row :data-id="c.key(row)" aria-describedby="cwv-keys"
+                          @click="openRow(row)" @keydown="onRowKey($event, row)">
+                    <time class="record-time" :datetime="row.created_at || null"><span class="cl-sr-only">Zeit: </span>{{ formatTime(row.created_at) }}</time>
+                    <span class="record-text">
+                      <span class="record-title">{{ rowTitle(row) }}</span>
+                      <span class="record-subtitle">
+                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                        {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
+                        <span class="record-tablet-team"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                      </span>
+                    </span>
+                    <span class="record-author" data-cell="author"><span class="cl-sr-only">Diktiert von: </span>{{ c.cell(row, 'dictated_by') }}</span>
+                    <span class="record-team" data-cell="pool"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                    <span class="record-workflow">
+                      <span class="status record-status" :class="c.statusTone(row)">
+                        <i class="fa-regular" :class="c.statusTone(row) === 'erledigt' ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
+                        {{ c.badge(row).workflow }}
+                      </span>
+                    </span>
+                    <span class="record-duration"><span class="cl-sr-only">Dauer: </span>{{ c.cell(row, 'duration_seconds') }}</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+            <table v-else-if="c.chipRows.value.length" class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys" :style="c.tableStyle()">
               <thead>
                 <tr>
                   <th class="check"><label><input type="checkbox" :checked="c.allChecked()" :aria-label="c.text.selectAll" @change="c.toggleAll()"></label></th>
@@ -1461,7 +1523,7 @@ export const WorklistView = {
           </aside>
         </div>
       </div>
-      <div v-if="c.checkedCount()" class="quick-actions show" data-testid="bulk-bar">
+      <div v-if="tableView && c.checkedCount()" class="quick-actions show" data-testid="bulk-bar">
         <strong>{{ c.checkedCount() }} {{ c.text.selected }}</strong>
         <button type="button" class="secondary" @click="c.clearChecked()">{{ c.text.clearSelection }}</button>
       </div>

@@ -53,7 +53,7 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(app_base + path).ok
         root = page.locator("#app" if path == "/" else "#global-header")
-        expect(root).to_have_attribute("data-v-app", "")
+        expect(root).to_have_attribute("data-v-app", "", timeout=support.SHOW_TIMEOUT_MS)
         if path == "/":
             support._wait_loading_overlay_gone(page)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
@@ -67,9 +67,16 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(root.get_by_test_id("clinic-pages-menu").locator("summary")).to_have_count(0)
         assert page.locator("details.v6-admin").count() == 0
         assert page.locator("[data-clinic-connection], .fa-wifi").count() == 0
-        if path == "/":
-            header = page.locator("header.topbar").first
-            _contrast(header.locator(".topnav button").first, header)
+        header = page.get_by_test_id("clinic-header")
+        nav = header.get_by_test_id("clinic-primary-nav")
+        expect(nav).to_be_visible()
+        _contrast(nav.get_by_test_id("nav-recordings"), header)
+        assert header.evaluate(
+            "el => getComputedStyle(el).backgroundColor === getComputedStyle(el.querySelector('.brand-link')).backgroundColor")
+        if path != "/":
+            expect(nav.locator("[aria-current]")).to_have_count(0)
+            expect(nav.get_by_role("link", name="Aufnahmen")).to_have_attribute("href", "/#/aufnahmen")
+            expect(nav.get_by_role("link", name="Arbeitsliste")).to_have_attribute("href", "/#/arbeitsliste")
 
         avatar = root.locator("[data-user-menu-toggle]")
         account = root.locator("[data-user-menu-dropdown]")
@@ -88,8 +95,9 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         _contrast(account.locator(".v8-group").first, account)
         link.hover()
         _contrast(link, link)
+        expect(account.locator('a[href^="/admin"]')).to_have_count(1 if role == "admin" else 0)
         if role == "admin":
-            assert pages.locator("a[data-clinic-admin-link]").count() == 8
+            expect(account.get_by_role("menuitem", name="Administration", exact=True)).to_have_attribute("href", "/admin")
         page.screenshot(path=str(support.OUT_DIR / f"{stem}_profile.png"), animations="disabled")
         if path != "/":
             support.capture_recorder_only(page, f"ly01-{path.strip('/')}-{size}-{theme}")
@@ -156,7 +164,7 @@ def test_header_at_desktop_breakpoint(browser, app_base, role_states, role, them
         menu = header.locator("[data-user-menu-dropdown]")
         expect(menu).to_be_visible()
         expect(menu.locator(".v8-theme")).to_be_visible()
-        expect(menu.locator("[data-clinic-admin-link]")).to_have_count(8 if role == "admin" else 0)
+        expect(menu.locator('a[href^="/admin"]')).to_have_count(1 if role == "admin" else 0)
         for _ in range(3):
             page.keyboard.press("Tab")
         status = menu.get_by_role("menuitem", name="Verbindungsstatus / Entwürfe")
@@ -190,17 +198,15 @@ def test_shell_header_visuals(browser, header_state, size, theme):
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             header = page.get_by_test_id("clinic-header")
+            support._open_shell_view(page, base, f"#/{fragment}")
             if size == "390x844":
-                support._open_shell_view(page, base, f"#/{fragment}")
                 expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
                 expect(header).to_have_count(0)
             else:
-                show = support._show_recordings if fragment == "aufnahmen" else support._show_worklist
-                show(page, base)
                 expect(header.get_by_role("button", name=fragment, exact=False)).to_have_attribute("aria-current", "page")
                 view = page.get_by_test_id("clinic-recordings-view" if fragment == "aufnahmen" else "clinic-worklist-view")
                 marker = view.locator("[data-row]").first if state == "rows" else view.get_by_test_id("empty-state")
-                expect(marker).to_be_visible()
+                expect(marker).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
                 header.locator("[data-user-menu-toggle]").click()
                 expect(header.locator("[data-user-menu-dropdown]")).to_be_visible()
             support.capture_recorder_only(page, f"ly01-{fragment}-{state}-{size}-{theme}")

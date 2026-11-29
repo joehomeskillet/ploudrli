@@ -53,7 +53,7 @@ def _exercise() -> None:
         })
 
     assert client.get(preflight).json == {'routable': False}
-    assert client.get(take_preflight).json == {'routable': False}
+    assert client.get(take_preflight).json == {'routable': False, 'can_save_report': True}
     assert send(ordinary, {}).json['code'] == 'NO_STAFF_POOL'
     assert send(override, {'override': SELF}).status_code == 200
     preference = client.put(f'{API}/preferences/recipient-default',
