@@ -33,6 +33,8 @@ describe('per-user key bindings', () => {
         expect(await set('play_pause', ' Shift + Ctrl + F ')).toBe(false);
         expect(await set('play_pause', 'Ctrl+B')).toBe(false);
         expect(await set('play_pause', 'Meta+Shift+M')).toBe(false);
+        expect(await set('play_pause', 'Ctrl+Alt+P')).toBe(false);
+        expect(await set('play_pause', 'Meta+Alt+P')).toBe(false);
         expect(request).toHaveBeenCalledTimes(3);
         expect(state.notice).toBe('');
     });
