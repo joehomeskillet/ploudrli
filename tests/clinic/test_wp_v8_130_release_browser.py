@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import test_wp_mount_correction as mount
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_wp_mount_correction import live_server  # noqa: F401
 
 
@@ -168,7 +169,18 @@ def _open_output(page, dictation_id):
     expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
+    expect(output).to_be_visible(timeout=30000)
     return output
+
+
+def _download_report(page, output, fmt, job, dest):
+    target = output.locator(f'[data-target={fmt}]')
+    with page.expect_download() as downloaded:
+        target.get_by_role('link', name='Herunterladen', exact=True).click()
+    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
+    path = dest / f'released-report.{fmt}'
+    downloaded.value.save_as(path)
+    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
 
 
 def _copy_p16(page, output, binding):
@@ -181,7 +193,7 @@ def _copy_p16(page, output, binding):
     assert page.evaluate('navigator.clipboard.readText()') == 'Synthetischer und fachlich geprüfter Testtext.'
 
 
-def test_review_and_release_current_bound_versions(review_scene):
+def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
     from src.clinic.output import ClinicOutputReceipt
     from src.models import AuditEvent, ProcessingJob
@@ -196,6 +208,8 @@ def test_review_and_release_current_bound_versions(review_scene):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
+            page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
+            page.reload()
             admin = mount._login(browser, base, "admin213@local.test")
             output_page = mount._login(browser, base, 'author213@local.test')
             output_page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
@@ -425,6 +439,7 @@ def test_review_and_release_current_bound_versions(review_scene):
             _capture(output_page, output, artifacts, 'p091-rows')
             if artifacts is not None:
                 (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
+            _download_report(output_page, output, 'rtf', rendered.value.json(), tmp_path)
 
             targets_pattern = '**/output-targets?file_formats=all'
 

@@ -123,8 +123,8 @@ def test_chat_api_fix():
     print("\n=== Testing Chat API Fix (#245) ===")
 
     from src.app import app, db
-    from src.models import User, Recording, APIToken
-    from src.utils.token_auth import hash_token
+    from src.models import User, Recording
+    from tests.clinic.clinic_support import csrf_header, login as session_client
 
     def _get_or_create_test_user():
         user = User.query.filter_by(username="chat_test_user").first()
@@ -149,23 +149,11 @@ def test_chat_api_fix():
         db.session.commit()
         return recording
 
-    def _create_api_token(user):
-        plaintext = f"test-token-{secrets.token_urlsafe(16)}"
-        token = APIToken(
-            user_id=user.id,
-            token_hash=hash_token(plaintext),
-            name="chat-test-token"
-        )
-        db.session.add(token)
-        db.session.commit()
-        return token, plaintext
-
     def t1():
         """Chat endpoint returns JSON string, not ChatCompletion object."""
         with app.app_context():
             user, created_user = _get_or_create_test_user()
             recording = _create_test_recording(user)
-            token_record, token = _create_api_token(user)
 
             try:
                 # Mock the LLM call to return a ChatCompletion-like object
@@ -176,10 +164,10 @@ def test_chat_api_fix():
                 with patch('src.services.llm.call_chat_completion', return_value=mock_completion), \
                      patch('src.services.llm.chat_client', new=MagicMock()), \
                      patch('src.api.api_v1.has_recording_access', return_value=True):
-                    client = app.test_client()
+                    client = session_client(user.id)
                     response = client.post(
                         f"/api/v1/recordings/{recording.id}/chat",
-                        headers={"X-API-Token": token, "Content-Type": "application/json"},
+                        headers=csrf_header(client),
                         json={"message": "What was discussed?"}
                     )
 
@@ -189,7 +177,6 @@ def test_chat_api_fix():
                     assert data['response'] == "This is the AI response"
                     assert isinstance(data['response'], str), f"Response should be string, got {type(data['response'])}"
             finally:
-                db.session.delete(token_record)
                 db.session.delete(recording)
                 db.session.commit()
                 if created_user:

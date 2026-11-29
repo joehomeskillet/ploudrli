@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.app import app, db, bcrypt  # noqa: E402
 from src.models import APIToken, Group, GroupMembership, User  # noqa: E402
 from src.services import last_active  # noqa: E402
-from src.utils.token_auth import hash_token  # noqa: E402
+from tests.clinic.clinic_support import hash_legacy_token  # noqa: E402
 
 app.config['WTF_CSRF_ENABLED'] = False
 
@@ -111,7 +111,7 @@ def _set_last_seen(user, value):
 
 def _api_token(user, scopes=None):
     plain = uuid.uuid4().hex + uuid.uuid4().hex
-    db.session.add(APIToken(user_id=user.id, name='last active test', token_hash=hash_token(plain),
+    db.session.add(APIToken(user_id=user.id, name='last active test', token_hash=hash_legacy_token(plain),
                             scopes=scopes))
     db.session.commit()
     return plain
@@ -191,17 +191,17 @@ def test_the_admin_sees_the_time_written_by_the_listing_request_itself(accounts)
         assert not db.session.dirty
 
 
-def test_api_token_usage_counts_for_the_owner_of_the_token(accounts):
+def test_legacy_api_token_does_not_count_for_its_owner(accounts):
     with app.app_context():
         admin = _user(accounts, 'admin', is_admin=True)
         member = _user(accounts, 'member')
         token = _api_token(member)
 
         resp = app.test_client().get('/api/v1/capabilities', headers={'Authorization': f'Bearer {token}'})
-        assert resp.status_code == 200
+        assert resp.status_code == 401
 
         row = _listed_by_id(_client_for(admin))[member.id]
-        assert row['last_seen_at'] and row['last_seen_at'].endswith('Z')
+        assert row['last_seen_at'] is None
 
 
 def test_a_stored_time_is_reported_as_an_explicit_utc_instant(accounts):
@@ -299,21 +299,6 @@ def test_requests_sent_on_a_timer_are_not_use(accounts, method, path):
         assert _stored_last_seen(user) is not None
 
 
-def test_a_request_refused_for_its_scope_still_counts(accounts):
-    with app.app_context():
-        user = _user(accounts, 'scoped')
-        token = _api_token(user, scopes='["read"]')
-
-        # A write route with a read-only token: the request is authenticated,
-        # then refused before the view runs.
-        resp = app.test_client().post(
-            '/api/v1/recordings/999999/external-refs',
-            headers={'Authorization': f'Bearer {token}'}, json={})
-        assert resp.status_code == 403
-
-        assert _stored_last_seen(user) is not None
-
-
 def test_an_anonymous_request_records_nothing(accounts):
     with app.app_context():
         user = _user(accounts, 'member')
@@ -331,7 +316,7 @@ def test_a_request_with_an_invalid_token_records_nothing(accounts):
 
         resp = app.test_client().get(
             '/admin/users',
-            headers={'Authorization': 'Bearer not-a-real-token'})
+            headers={'Authorization': 'Bearer not-a-real-token', 'Accept': 'application/json'})
 
         assert resp.status_code == 401
         assert _stored_last_seen(user) is None

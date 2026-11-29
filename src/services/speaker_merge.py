@@ -193,22 +193,16 @@ def rename_speaker_in_recordings(user_id, old_name, new_name, speaker_id=None, n
 
 
 def refresh_renamed_recordings(changed):
-    """After names change in committed recordings: rebuild their Inquire
-    chunks (the chunk text holds the names), rewrite their auto-exports and
-    recording.updated goes out from the change listener on commit.
-    changed: {recording id: fields}."""
+    """Rebuild Inquire chunks after names change in committed recordings.
+
+    The change listener emits recording.updated on commit.
+    changed: {recording id: fields}.
+    """
     if not changed:
         return
-    from flask import current_app
     from src.api import recordings as recordings_api
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
     for rid in sorted(changed):
         recordings_api.reindex_recording_chunks_async(rid)
-        if ENABLE_AUTO_EXPORT:
-            try:
-                export_recording(rid)
-            except Exception as e:
-                current_app.logger.warning(f"Export after speaker rename failed for {rid}: {e}")
 
 
 def _merge_voice_samples(target, sources):

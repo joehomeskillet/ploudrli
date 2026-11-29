@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
 from test_wp_mount_correction import _login as _login_author
 
@@ -40,9 +41,6 @@ VIEWS = [
     ("#/einstellungen", ".clinic-settings-view", "user-menu:nav-clinic-settings"),
     ("#/offline", ".clinic-offline", "user-menu:nav-clinic-offline"),
 ]
-NEW_MARKUP = ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
-              "clinic-recording-view", "clinic-live-draft-picker", "clinic-archive-view", "clinic-import-view", "clinic-settings-view",
-              "clinic-offline-view", "V8 menu views")
 
 
 def _stub(page, dictation):
@@ -72,6 +70,8 @@ def _hash(page):
 
 def _start(browser, base, dictation, width, height):
     page = _login(browser, base, width, height)
+    if width == 390:
+        page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -225,6 +225,37 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
+def test_recordings_reachable_while_live_drafts_load(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, dictation = live_server
+    with sync_playwright() as p:
+        browser = _launch(p)
+        try:
+            # Phones only record (MB-01); the FX-a165ab regression runs on the desktop shell.
+            page = _login(browser, base, 1280, 720)
+            _stub(page, dictation)
+            page.goto(base + "/#/aufnahmen")
+            page.reload()
+            _mounted(page)
+            held = []
+            drafts_url = "**/api/clinic/v1/live/drafts"
+            page.route(drafts_url, lambda route: held.append(route))
+            with page.expect_request(drafts_url):
+                _open_entry(page, "menu-live")
+            try:
+                expect(page.get_by_text("Entwürfe werden geladen …", exact=True)).to_be_visible()
+                page.locator("[data-testid=nav-recordings]").click()
+                expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
+                assert _hash(page) == "#/aufnahmen"
+            finally:
+                for route in held:
+                    route.fulfill(json={"drafts": []})
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
 @pytest.mark.parametrize("width", [768, 820])
 def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, width: int):
     from playwright.sync_api import sync_playwright
@@ -285,19 +316,13 @@ def test_icon_only_entries_have_a_tooltip(live_server):
             browser.close()
 
 
-def test_clinic_page_renders_the_menu_entries(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_renders_the_menu_entries(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
+    assert 'data-clinic-mode="True"' in out
     for needle in ("clinic-menu-actions", "clinic-menu-view", "nav-clinic-new", "nav-clinic-offline", "nav-clinic-settings",
                    "<clinic-recording-view", "<clinic-live-draft-picker", "<clinic-archive-view", "<clinic-import-view",
                    "<clinic-settings-view", "<clinic-offline-view"):
         assert needle in out, needle
     assert 'aria-label="Neue Aufnahme"' in out and "Verbindungsstatus / Entwürfe" in out and "fa-wifi" not in out
-    assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
-
-
-def test_upstream_page_has_no_menu_markup(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+    assert '@click="switchToUploadView"' not in out

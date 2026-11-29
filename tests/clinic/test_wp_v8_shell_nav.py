@@ -13,8 +13,8 @@ Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
 * a dictation opened from Aufnahmen and from Arbeitsliste opens the correction view and closing
   returns to the view it came from.
 
-With CLINIC_MODE off the rendered page still has the sidebar and none of the clinic shell. The
-browser cases need Playwright and its Chromium (requirements-dev.lock), the gitignored static/vendor
+The shell omits the stock sidebar with or without CLINIC_MODE. The browser cases need
+Playwright and its Chromium (requirements-dev.lock), the gitignored static/vendor
 and a built static/css/tailwind.css; without them they error. The rendered-page cases need no browser.
 """
 
@@ -266,8 +266,9 @@ def test_no_upstream_placeholder_and_shell_fills_main(live_server, width, height
             browser.close()
 
 
-def test_clinic_page_has_no_sidebar_markup(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_has_no_sidebar_markup(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
     assert 'data-clinic-mode="True"' in out
     assert "<aside" not in out
     assert "emptyState.readyToCapture" not in out  # upstream empty-state placeholder (detail view) is not rendered
@@ -277,11 +278,3 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
     assert "data-testid=\"nav-recordings\"" in out and "data-testid=\"nav-clinic-worklist\"" in out
     assert out.count("data-testid=\"nav-clinic-resources\"") == 1  # the header menu, not a tab
     assert "Ressourcen" in out
-
-
-def test_upstream_page_still_renders_the_sidebar(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "<aside" in out and "emptyState.readyToCapture" in out and "sidebar-content-wrapper" in out and "isMobile ? 'ph-list'" in out
-    assert "clinic-primary-nav" not in out and "clinic-recordings-view" not in out
-    assert "nav-clinic-resources" not in out

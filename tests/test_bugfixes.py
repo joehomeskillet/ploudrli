@@ -2,7 +2,7 @@
 """
 Tests for specific bug fixes.
 
-- Issue #230: Bulk delete crash when recordings have speaker_snippets
+- Issue #230: Delete crash when recordings have speaker_snippets
 """
 
 import json
@@ -85,7 +85,7 @@ class TestIssue230BulkDeleteCascade:
     """Verify that deleting a recording with speaker_snippets doesn't crash."""
 
     def test_single_delete_with_snippets(self):
-        """Single DELETE /recording/<id> should succeed when snippets exist."""
+        """Single API v1 DELETE should succeed when snippets exist."""
         with app.app_context():
             user = _get_or_create_user()
             rec, speaker, snippet = _create_recording_with_snippets(user)
@@ -97,7 +97,7 @@ class TestIssue230BulkDeleteCascade:
                 with client.session_transaction() as sess:
                     sess['_user_id'] = str(user.id)
 
-                resp = client.delete(f'/recording/{rec_id}')
+                resp = client.delete(f'/api/v1/recordings/{rec_id}')
                 assert resp.status_code == 200, f"Delete failed: {resp.get_json()}"
                 data = resp.get_json()
                 assert data.get('success') is True
@@ -111,7 +111,7 @@ class TestIssue230BulkDeleteCascade:
             db.session.commit()
 
     def test_bulk_delete_with_snippets(self):
-        """DELETE /api/recordings/bulk should succeed when snippets exist."""
+        """API v1 batch DELETE should succeed when snippets exist."""
         with app.app_context():
             user = _get_or_create_user()
             rec, speaker, snippet = _create_recording_with_snippets(user)
@@ -123,14 +123,14 @@ class TestIssue230BulkDeleteCascade:
                     sess['_user_id'] = str(user.id)
 
                 resp = client.delete(
-                    '/api/recordings/bulk',
+                    '/api/v1/recordings/batch',
                     json={'recording_ids': [rec_id]},
                     content_type='application/json',
                 )
                 assert resp.status_code == 200, f"Bulk delete failed: {resp.get_json()}"
                 data = resp.get_json()
                 assert data.get('success') is True
-                assert rec_id in data.get('deleted_ids', [])
+                assert data['results'] == [{'id': rec_id, 'success': True}]
 
             # Verify snippet was also deleted
             orphan = db.session.get(SpeakerSnippet, snippet_id)
@@ -156,13 +156,13 @@ class TestIssue230BulkDeleteCascade:
                     sess['_user_id'] = str(user.id)
 
                 resp = client.delete(
-                    '/api/recordings/bulk',
+                    '/api/v1/recordings/batch',
                     json={'recording_ids': [rec1_id, rec2_id]},
                     content_type='application/json',
                 )
                 assert resp.status_code == 200, f"Bulk delete failed: {resp.get_json()}"
                 data = resp.get_json()
-                assert data.get('deleted_count') == 2
+                assert data.get('deleted') == 2
 
             # Cleanup speaker
             db.session.delete(speaker)

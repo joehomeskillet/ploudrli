@@ -33,6 +33,9 @@ ENRICHED = ["xylophone contract", "Ottoline"]
 ANSWER = "Ottoline postponed the xylophone contract."
 
 
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
+
+
 @pytest.fixture
 def world():
     with app.app_context():
@@ -88,7 +91,8 @@ def _assert_only_at_debug(log, *contents):
 
 def test_title_generation_logs_no_title_at_info(world, log):
     with app.app_context():
-        with patch.object(proc, "client", MagicMock()), \
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
              patch.object(proc, "call_llm_completion", return_value=_completion(TITLE)), \
              patch.object(proc, "ENABLE_INQUIRE_MODE", False):
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
@@ -105,7 +109,8 @@ def test_user_provided_title_is_not_logged_at_info(world, log):
         rec = db.session.get(Recording, world.rec)
         rec.title = TITLE
         db.session.commit()
-        with patch.object(proc, "client", MagicMock()), \
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
              patch.object(proc, "call_llm_completion") as call, \
              patch.object(proc, "ENABLE_INQUIRE_MODE", False):
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
@@ -115,10 +120,10 @@ def test_user_provided_title_is_not_logged_at_info(world, log):
 
 def test_summary_generation_logs_no_summary_at_info(world, log):
     with app.app_context():
-        with patch.object(proc, "client", MagicMock()), \
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
              patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"):
+             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).summary == SUMMARY
@@ -249,7 +254,7 @@ def test_loggable_params_keeps_everything_but_user_text():
 # The error body of a transcription service or an LLM provider can quote what
 # was sent to it. At INFO and above the log has the class, the status and the
 # length; the text is at DEBUG. The text stored on the job and the recording,
-# and sent by webhook, has the provider's short message without
+# has the provider's short message without
 # what it repeats of the request.
 
 ECHO_PROMPT = "Minutes of the heliotrope-prompt committee."
@@ -278,14 +283,14 @@ def _failing_asr_connector():
     return connector
 
 
-def _failing_llm_client():
+def _failing_llm_client(base_url="http://llm.test/v1"):
     import httpx
     from openai import OpenAI
 
     def handle(request):
         return httpx.Response(400, json={"error": {"message": LLM_MESSAGE, "type": "invalid_request_error",
                                                    "code": "context_length_exceeded"}})
-    return OpenAI(api_key="test-key", base_url="http://llm.test/v1", max_retries=0,
+    return OpenAI(api_key="test-key", base_url=base_url, max_retries=0,
                   http_client=httpx.Client(transport=httpx.MockTransport(handle)))
 
 
@@ -337,11 +342,12 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
         rec = db.session.get(Recording, world.rec)
         rec.transcription = json.dumps([{"speaker": "SPEAKER_00", "sentence": ECHO_TRANSCRIPT}])
         db.session.commit()
-        c = _failing_llm_client()
-        with patch.object(llm, "client", c), patch.object(proc, "client", c), \
+        c = _failing_llm_client(LOCAL_MODEL_URL)
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(c, "with_options", return_value=c), \
+             patch.object(llm, "client", c), patch.object(proc, "client", c), \
              patch.object(llm, "TEXT_MODEL_NAME", "fake-model"), \
              patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"), \
              pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
@@ -357,15 +363,14 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
     assert f"Error generating summary for recording {world.rec}: BadRequestError status=400" in default_log
 
 
-def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
-    """Check processing_job.error_message, the recording and the webhook."""
+def test_failed_job_stores_the_short_provider_message(world, log):
+    """Check processing_job.error_message and the recording."""
     from src.services.job_queue import job_queue
     from src.services.transcription.exceptions import ProviderError
     job_queue.init_app(app)
     error = ProviderError(
         f"ASR request failed with status 400: {json.dumps(ASR_BODY)}", provider="asr_endpoint", status_code=400)
     error.permanent = True
-    sent = {}
     with app.app_context():
         rec = db.session.get(Recording, world.rec)
         rec.original_filename = ECHO_FILENAME
@@ -377,19 +382,13 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         db.session.commit()
         job_id = job.id
 
-        def webhook(user_id, event_type, data):
-            sent["webhook"] = (event_type, dict(data))
-
-        with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=webhook):
+        with patch.object(job_queue, "_run_audio_job", side_effect=error):
             job_queue._process_job(job)
         db.session.expire_all()
         job = db.session.get(ProcessingJob, job_id)
         rec = db.session.get(Recording, world.rec)
-        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
-                 "webhook": sent["webhook"][1]["error"]}
+        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription}
         assert job.status == "failed" and rec.status == "FAILED"
-    assert sent["webhook"][0] == "recording.transcription.failed"
     for name, text in texts.items():
         assert "status 400" in text and PROVIDER_MESSAGE in text, name
         for marker in B1_MARKERS:

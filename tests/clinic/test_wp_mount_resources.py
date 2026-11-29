@@ -161,19 +161,13 @@ def test_browser_login_resources_load_and_add_entry(live_server):
             browser.close()
 
 
-def test_clinic_page_declares_entry_and_flag(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_declares_entry_and_flag(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
     assert 'data-clinic-mode="True"' in out
     assert "Ressourcen" in out
     assert "Arbeitsliste" in out
     assert "<clinic-resources-view" in out
-
-
-def test_clinic_mode_off_page_has_no_entry(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "Ressourcen" not in out
-    assert "clinic-resources-view" not in out
 
 
 def test_import_graph_is_clinic_gated_and_dynamic():

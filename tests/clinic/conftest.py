@@ -28,9 +28,7 @@ from src.clinic.append_only_guards import (
 from src.models import (
     APIToken, AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
 )
-from src.utils.token_auth import hash_token
-
-from clinic_support import SECRET_MARKER
+from tests.clinic.clinic_support import SECRET_MARKER, hash_legacy_token
 
 # Claim takes a queued row and the orphan sweep requeues a processing row.
 # Each pytest process has its own database (root conftest), so a file lock
@@ -101,7 +99,7 @@ def clinic_off(monkeypatch):
 
 @pytest.fixture
 def legacy_kis_delivery(monkeypatch):
-    """Opt into the retired path only for synthetic compatibility tests."""
+    """Set the retired flag. It cannot enable a KIS write."""
     monkeypatch.setenv('CLINIC_MODE', '1')
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
     monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', '1')
@@ -140,7 +138,7 @@ def world(_queue_table_quiet):
         db.session.add_all([rec_a, rec_b])
         db.session.commit()
         plain = f'tok-{secrets.token_urlsafe(16)}'
-        token = APIToken(user_id=users['a'].id, token_hash=hash_token(plain), name='clinic-test')
+        token = APIToken(user_id=users['a'].id, token_hash=hash_legacy_token(plain), name='clinic-test')
         job_a = ProcessingJob(user_id=users['a'].id, recording_id=rec_a.id, job_type='transcribe', status='queued')
         job_b = ProcessingJob(user_id=users['b'].id, recording_id=rec_b.id, job_type='transcribe', status='queued')
         # a failed new upload: DELETE on it removes its recording as well

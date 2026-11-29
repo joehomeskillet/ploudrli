@@ -142,9 +142,11 @@ def _upload_mocks(staging_dir, has_video=False, audio_codec="mp3"):
         return result
 
     with patch("src.api.recordings.get_storage_service", return_value=fake_storage), \
-         patch("src.services.recording_ingestion.get_codec_info",
-               return_value={"has_video": has_video, "audio_codec": audio_codec,
-                             "video_codec": "h264" if has_video else None, "duration": 12.0}), \
+         patch("src.services.recording_ingestion.get_codec_info", side_effect=lambda path, timeout: {
+             "has_video": has_video and timeout != 30,
+             "audio_codec": audio_codec if timeout != 30 else "mp3",
+             "format_name": "mp4" if has_video and timeout != 30 else "mp3",
+         }), \
          patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert), \
          patch("src.services.recording_ingestion.get_duration", return_value=12.0), \
          patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
@@ -217,7 +219,7 @@ def test_upload_with_html_extension_is_not_stored_as_html():
             resp = _do_upload(client, filename="song.mp3.html")
         assert resp.status_code == 202, resp.data
         rec = _latest_rec(user)
-        assert rec.mime_type == "application/octet-stream"
+        assert rec.mime_type == "audio/mpeg"
         _cleanup(rec, user)
 
 
@@ -301,8 +303,8 @@ def test_upload_keep_audio_only_flag_persisted():
         _cleanup(rec, user)
 
 
-def test_upload_keep_audio_only_default_when_video_retention_off():
-    with app.app_context(), patch("src.services.recording_ingestion.VIDEO_RETENTION", False):
+def test_upload_keep_audio_only_without_form_flag():
+    with app.app_context():
         user = _mk_user("up_vroff")
         client = app.test_client()
         _login(client, user)
@@ -311,7 +313,6 @@ def test_upload_keep_audio_only_default_when_video_retention_off():
             resp = _do_upload(client, filename="movie.mp4")
         assert resp.status_code == 202
         rec = _latest_rec(user)
-        # VIDEO_RETENTION off => effective_audio_only True even without flag
         assert rec.keep_audio_only is True
         _cleanup(rec, user)
 

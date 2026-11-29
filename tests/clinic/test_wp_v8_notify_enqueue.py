@@ -18,7 +18,8 @@ from src.clinic.models import ClinicDictation
 from src.database import db
 from src.models import Notification, ProcessingJob, Recording
 from src.services.job_queue import ClinicJobError, job_queue
-from tests.clinic.test_wp_v8_lease_and_acceptance_defaults import Browser, ROOT, TEXT, _seed
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_mounted_transitions_enqueue_after_commit(tmp_path):
@@ -30,6 +31,8 @@ def test_mounted_transitions_enqueue_after_commit(tmp_path):
 
 
 def exercise(app):
+    from tests.clinic.test_wp_v8_lease_and_acceptance_defaults import Browser, TEXT, _seed
+
     users, target = _seed(app)
     did, author, actor = target['id'], users['author'], users['typist']
     policy.register_grant_provider(lambda uid: [policy.Grant('all', frozenset({
@@ -141,9 +144,11 @@ def exercise(app):
             ArchiveBook().register(target_id, user_id=author, links=Links('o', 'a', 't', 'c', None),
                                    data_class='audio', finished_at=None)
         db.session.commit()
-    for target_id, action in ((did, 'archive'), (draft_id, 'delete')):
+    # Archive still matches the book version from register. A deletion request
+    # matches the dictation version and does not move the workflow.
+    for target_id, action, version in ((did, 'archive', 1), (draft_id, 'delete', 0)):
         reviewer = Browser(app, actor, target_id)
-        response = reviewer.write('/archive', if_match=f'"{target_id}:1"', body={'action': action, 'confirm': True})
+        response = reviewer.write('/archive', if_match=f'"{target_id}:{version}"', body={'action': action, 'confirm': True})
         assert response.status_code == 200, response.json
     with app.app_context():
         assert ProcessingJob.query.filter_by(job_type='clinic_notify').count() == 7

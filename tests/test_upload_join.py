@@ -130,9 +130,8 @@ def _upload_mocks(staging, durations=None):
          patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert), \
          patch("src.services.recording_ingestion.get_duration", side_effect=_duration), \
          patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as webhook, \
          patch("src.services.job_queue.job_queue.enqueue", return_value=1) as enqueue:
-        yield storage, enqueue, webhook
+        yield storage, enqueue
 
 
 def _part(client, group, index, count, name=None, payload=None, **form):
@@ -158,7 +157,7 @@ def test_three_files_become_one_recording_with_the_upload_options(ctx):
     form = {"tag_ids[0]": str(tag.id), "folder_id": str(folder.id), "language": "de", "notes": "agenda"}
     stamps = [1_700_000_300_000, 1_700_000_100_000, 1_700_000_200_000]  # ms, part 2 is the earliest
 
-    with _upload_mocks(ctx, durations=[600.0, 300.0, 120.0]) as (storage, enqueue, webhook):
+    with _upload_mocks(ctx, durations=[600.0, 300.0, 120.0]) as (storage, enqueue):
         bodies = [_part(c, group, i, 3, file_last_modified=str(stamps[i]), **form) for i in range(3)]
 
     assert [b.status_code for b in bodies] == [202, 202, 202]
@@ -181,14 +180,13 @@ def test_three_files_become_one_recording_with_the_upload_options(ctx):
     assert [j["job_type"] for j in jobs] == ["merge"]
     assert jobs[0]["params"]["part_ids"] == [p.id for p in parts]
     assert jobs[0]["params"]["transcribe_params"]["language"] == "de"
-    assert [call.kwargs["event_type"] for call in webhook.call_args_list] == ["recording.created"]
     assert Recording.query.filter_by(user_id=user.id).count() == 1
 
 
 def test_parts_may_arrive_in_any_order(ctx):
     user = _user()
     c, group = _client(user), _group()
-    with _upload_mocks(ctx) as (storage, enqueue, _):
+    with _upload_mocks(ctx) as (storage, enqueue):
         for i in (2, 0, 1):
             r = _part(c, group, i, 3)
     body = r.get_json()
@@ -212,7 +210,7 @@ def test_a_user_title_is_kept(ctx):
 def test_retrying_a_part_after_the_join_returns_the_same_recording(ctx):
     user = _user()
     c, group = _client(user), _group()
-    with _upload_mocks(ctx) as (storage, enqueue, _):
+    with _upload_mocks(ctx) as (storage, enqueue):
         _part(c, group, 0, 2)
         joined = _part(c, group, 1, 2).get_json()
         again = _part(c, group, 1, 2).get_json()
@@ -224,7 +222,7 @@ def test_retrying_a_part_after_the_join_returns_the_same_recording(ctx):
 def test_retrying_a_part_before_the_join_replaces_it(ctx):
     user = _user()
     c, group = _client(user), _group()
-    with _upload_mocks(ctx) as (storage, enqueue, _):
+    with _upload_mocks(ctx) as (storage, enqueue):
         _part(c, group, 0, 3)
         first_locator = UploadJoinPart.query.filter_by(user_id=user.id, group_id=group).one().audio_path
         body = _part(c, group, 0, 3).get_json()
@@ -457,7 +455,8 @@ def test_audio_parts_skip_conversion_but_video_parts_do_not(ctx):
         return r
 
     def _probe(video):
-        return {"has_video": video, "audio_codec": "aac", "video_codec": "h264" if video else None, "duration": 60.0}
+        return {"has_video": video, "audio_codec": "aac", "video_codec": "h264" if video else None,
+                "duration": 60.0, "format_name": "mp4"}
 
     with _upload_mocks(ctx):
         with patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert) as convert, \
@@ -466,8 +465,7 @@ def test_audio_parts_skip_conversion_but_video_parts_do_not(ctx):
         assert convert.call_count == 0
 
         with patch("src.services.recording_ingestion.convert_if_needed", side_effect=_convert) as convert, \
-             patch("src.services.recording_ingestion.get_codec_info", return_value=_probe(True)), \
-             patch("src.services.recording_ingestion.VIDEO_RETENTION", False):
+             patch("src.services.recording_ingestion.get_codec_info", side_effect=[_probe(True), _probe(False)]):
             _part(c, _group(), 0, 2, name="talk.mp4")
         assert convert.call_count == 1
 

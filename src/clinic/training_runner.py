@@ -1,4 +1,4 @@
-"""Run a scheduled local adaptation through the pinned provider (CLINIC_MODE only).
+"""Run a scheduled local adaptation through the pinned provider.
 
 Input is a sealed training manifest (``training_manifest.build_manifest``) that
 ``training_schedule`` accepted. The runner invokes exactly one provider whose
@@ -37,7 +37,6 @@ from src.clinic.asr_capabilities import (
     AsrTarget,
 )
 from src.clinic.asr_profiles import ClinicAsrTrainingRun, record_training_run
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicTranscriptRevision
 from src.clinic.training_schedule import (
     TrainingScheduleError,
@@ -116,8 +115,6 @@ def run_training(
     """Execute one intent. ``provider.train(manifest, cancel)`` returns
     ``{"model_ref": str, "checkpoints": [sha256 hex, ...], "audio_seconds": float}``.
     """
-    if not clinic_mode_enabled():
-        raise TrainingScheduleError("clinic_mode_required")
     items = _verified_items(actor_id, manifest)
     user_id = manifest["subject_user_id"]
     profile_version = _profile_version(user_id, expected_profile_version)
@@ -308,8 +305,6 @@ def evaluate_provider(
     ``refused``. An artifact counts only after this check scores it on held-out
     reviewed pairs. Nothing here records a training run or promotes a model.
     """
-    if not clinic_mode_enabled():
-        raise TrainingScheduleError("clinic_mode_required")
     if not _approved(provider, registry, target):
         return {
             "capability": OPEN,

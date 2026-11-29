@@ -1,7 +1,7 @@
 """Dates the server writes into text use the owner's local time (#412, Df).
 
-Export filenames, exported text and the dates given to the LLM in the summary
-and event prompts were written in UTC. For an owner in Tokyo, a meeting at
+Dates given to the LLM in the summary and event prompts were written in UTC.
+For an owner in Tokyo, a meeting at
 2026-03-04 23:30 UTC happened on 5 March.
 
 SHARED-DB: the user and recording are removed afterwards.
@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.app import app, db
 from src.models import Recording, User
 import src.tasks.processing as proc
-from src.file_exporter import render_export_filename
+
+
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
 
 
 @pytest.fixture
@@ -28,8 +30,7 @@ def rec():
     with app.app_context():
         s = uuid.uuid4().hex[:8]
         u = User(username=f"loc_{s}", email=f"loc_{s}@local.test", password="x",
-                 timezone="Asia/Tokyo", timezone_mode="fixed",
-                 export_filename_template="{{date}} {{title}}")
+                 timezone="Asia/Tokyo", timezone_mode="fixed")
         db.session.add(u)
         db.session.commit()
         r = Recording(user_id=u.id, title="Standup", original_filename="s.wav", status="PROCESSING",
@@ -57,19 +58,12 @@ def _capture():
     return seen, fake
 
 
-def test_export_filename_date_is_local(rec):
-    uid, rid = rec
-    with app.app_context():
-        name = render_export_filename(db.session.get(Recording, rid), db.session.get(User, uid))
-        assert "2026-03-05" in name and "2026-03-04" not in name
-
-
 def test_summary_prompt_recording_date_is_local(rec):
     uid, rid = rec
     seen, fake = _capture()
-    with app.app_context(), patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+         patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
          patch.object(proc, "call_llm_completion", side_effect=fake), \
-         patch.object(proc, "export_recording"), \
          patch.object(proc, "queue_inquire_chunks"):
         proc.generate_summary_only_task(app.app_context(), rid)
     assert any("Recording date: March 05, 2026" in p for p in seen)

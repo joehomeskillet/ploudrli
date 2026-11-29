@@ -193,7 +193,7 @@ def test_unauthenticated_form_and_json_do_not_redirect(client):
     data = client.get("/protected", headers=JSON)
     assert data.status_code == 401
     assert data.get_json()["code"] == "authentication_required"
-    assert data.headers["WWW-Authenticate"] == "Bearer"
+    assert "WWW-Authenticate" not in data.headers
     assert "Location" not in data.headers
 
 

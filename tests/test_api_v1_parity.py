@@ -14,9 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.app import app, db
-from src.models import User, Recording, APIToken
+from src.models import User, Recording
 from src.models.organization import Folder
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 
 
 PASSED = 0
@@ -68,15 +68,8 @@ def setup_user_and_recording():
     db.session.add(rec)
     db.session.flush()
 
-    plaintext = f"v1parity-{secrets.token_urlsafe(16)}"
-    token = APIToken(
-        user_id=user.id,
-        token_hash=hash_token(plaintext),
-        name="v1parity-token",
-    )
-    db.session.add(token)
     db.session.commit()
-    return user, rec, folder, plaintext
+    return user, rec, folder
 
 
 REQUIRED_DETAIL_FIELDS = {
@@ -102,11 +95,10 @@ REQUIRED_LIST_FIELDS = {
 
 def test_detail_has_all_new_fields():
     with app.app_context():
-        user, rec, folder, token = setup_user_and_recording()
-        client = app.test_client()
+        user, rec, folder = setup_user_and_recording()
+        client = session_client(user.id)
         resp = client.get(
             f"/api/v1/recordings/{rec.id}",
-            headers={"X-API-Token": token},
         )
         assert resp.status_code == 200, f"unexpected status {resp.status_code}: {resp.data!r}"
         body = resp.get_json()
@@ -123,11 +115,10 @@ def test_detail_has_all_new_fields():
 
 def test_list_has_all_new_fields():
     with app.app_context():
-        user, rec, folder, token = setup_user_and_recording()
-        client = app.test_client()
+        user, rec, folder = setup_user_and_recording()
+        client = session_client(user.id)
         resp = client.get(
             "/api/v1/recordings",
-            headers={"X-API-Token": token},
         )
         assert resp.status_code == 200, f"unexpected status {resp.status_code}: {resp.data!r}"
         body = resp.get_json()

@@ -173,7 +173,10 @@ def _title_messages(rec, prefix_mode):
         stub.choices[0].message.reasoning = None
         return stub
 
-    with patch.object(processing, "PREFIX_CACHE_OPTIMIZED_PROMPTS", prefix_mode), \
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(processing, "client", MagicMock(base_url=url)), \
+         patch.object(processing, "PREFIX_CACHE_OPTIMIZED_PROMPTS", prefix_mode), \
          patch("src.tasks.processing.call_llm_completion", side_effect=fake):
         title = processing._generate_ai_title(rec)
     return title, {m["role"]: m["content"] for m in calls[-1]}

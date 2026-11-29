@@ -125,11 +125,13 @@ def test_import_rollback_and_retry(ctx, clinic_on, monkeypatch):
     assert _job(author).status == 'queued'
 
 
-def test_stock_batch_has_no_transcription_job(ctx, clinic_off):
+def test_batch_queues_transcription_without_legacy_flag(ctx, clinic_off):
     stored, = _run(ctx, [BatchFile('tone.wav', FIXTURE.read_bytes(), ctx[1])])
     original = db.session.get(ClinicOriginal, stored.original_id)
-    assert original.origin_ref == 'tone.wav'
-    assert ProcessingJob.query.filter_by(user_id=ctx[1]).count() == 0
+    assert json.loads(original.receipt)['origin_ref'] == 'tone.wav'
+    job = _job(ctx[1])
+    assert job.status == 'queued'
+    _assert_link(job, original, FIXTURE.read_bytes(), ctx[0])
 
 
 def test_matched_agent_import_reports_unsupported_audio(env, clinic_on):

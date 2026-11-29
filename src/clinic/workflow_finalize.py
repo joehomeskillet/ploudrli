@@ -26,7 +26,6 @@ from sqlalchemy.engine import CursorResult
 
 from src.clinic import acceptance_rules, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptancePolicyVersion
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.lease import assert_current
 from src.clinic.live_session import assert_edit_allowed
 from src.clinic.models import (
@@ -94,8 +93,6 @@ def finalize(
     acceptance_decision: acceptance_rules.AcceptanceDecision | None = None,
 ) -> FinalizeResult:
     """Release and schedule once. Raises ``WorkflowError`` with a stable code."""
-    if not clinic_mode_enabled():
-        raise workflow.WorkflowError("clinic_disabled")
     if (not isinstance(dictation_id, str) or not dictation_id
             or type(actor_user_id) is not int or actor_user_id < 1
             or type(lease_generation) is not int or lease_generation < 1

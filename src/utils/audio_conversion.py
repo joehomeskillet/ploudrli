@@ -155,14 +155,6 @@ def convert_if_needed(
 
     # Get original file size
     original_size = os.path.getsize(filepath)
-    if getattr(connector_specs, 'preserve_original_audio', False):
-        from src.utils.mime import guess_media_type
-        return ConversionResult(
-            output_path=filepath,
-            mime_type=guess_media_type(original_filename) or 'application/octet-stream',
-            was_converted=False, was_compressed=False,
-            original_size=original_size, final_size=original_size)
-
     # Probe if codec info not provided
     if codec_info is None:
         try:
@@ -179,6 +171,12 @@ def convert_if_needed(
     original_codec = codec_info.get('audio_codec') if codec_info else None
     audio_codec = original_codec
     has_video = codec_info.get('has_video', False) if codec_info else False
+    if audio_codec and not has_video and getattr(connector_specs, 'preserve_original_audio', False):
+        return ConversionResult(
+            output_path=filepath,
+            mime_type=_guess_mime_type(original_filename),
+            was_converted=False, was_compressed=False,
+            original_size=original_size, final_size=original_size)
 
     # Get supported codecs based on processing mode and connector specs
     supported_codecs = get_supported_codecs(needs_chunking, connector_specs)

@@ -80,28 +80,11 @@ def test_view_only_user_cannot_write_notes_via_save_metadata(world):
 
 
 def test_view_only_user_cannot_write_notes_via_api_v1(world):
-    with app.app_context():
-        import secrets
-        from src.models import APIToken
-        from src.utils.token_auth import hash_token
-        plain = f'tok-{secrets.token_urlsafe(16)}'
-        token = APIToken(user_id=world['viewer'], token_hash=hash_token(plain),
-                         name='nw', scopes='read write')
-        db.session.add(token)
-        db.session.commit()
-        token_id = token.id
-    try:
-        with patch('src.api.api_v1.has_recording_access', side_effect=_view_only_access):
-            resp = app.test_client().put(
-                f"/api/v1/recordings/{world['rec']}/notes",
-                json={'notes': 'overwritten'},
-                headers={'Authorization': f'Bearer {plain}'})
-        assert resp.status_code == 403, resp.get_data(as_text=True)
-        assert _notes(world['rec']) == NOTES
-    finally:
-        with app.app_context():
-            APIToken.query.filter_by(id=token_id).delete()
-            db.session.commit()
+    with patch('src.api.api_v1.has_recording_access', side_effect=_view_only_access):
+        resp = _client(world['viewer']).put(
+            f"/api/v1/recordings/{world['rec']}/notes", json={'notes': 'overwritten'})
+    assert resp.status_code == 403, resp.get_data(as_text=True)
+    assert _notes(world['rec']) == NOTES
 
 
 def test_without_any_access_the_recording_stays_hidden(world):

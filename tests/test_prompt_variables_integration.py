@@ -15,6 +15,7 @@ section. This test catches that.
 """
 
 import pytest
+import os
 from unittest.mock import patch, MagicMock
 
 
@@ -105,8 +106,10 @@ def test_variables_substitute_in_resolved_prompt(app_with_db):
     from src.tasks.processing import generate_summary_only_task
 
     captured, fake_completion = _capture_summary_prompt(app)
-    with patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
-         patch("src.tasks.processing.client", new=MagicMock()):
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
+         patch("src.tasks.processing.client", new=MagicMock(base_url=url)):
         generate_summary_only_task(app.app_context(), recording.id, user_id=user.id)
 
     prompt = captured["user_prompt"] or ""
@@ -125,8 +128,10 @@ def test_variables_substitute_in_appended_custom_prompt(app_with_db):
     from src.tasks.processing import generate_summary_only_task
 
     captured, fake_completion = _capture_summary_prompt(app)
-    with patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
-         patch("src.tasks.processing.client", new=MagicMock()):
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
+         patch("src.tasks.processing.client", new=MagicMock(base_url=url)):
         generate_summary_only_task(
             app.app_context(),
             recording.id,

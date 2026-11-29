@@ -27,11 +27,21 @@ class ConversionFailed(Exception):
     permanent = True
 
 
-def _stored_mime(path, codec_info=None):
-    from src.utils.mime import guess_media_type, resolve_media_mime, served_media_mime
-    mime_type = guess_media_type(path)
-    if not (mime_type or '').startswith(('audio/', 'video/')):
-        mime_type = served_media_mime(resolve_media_mime(path, codec_info=codec_info))
+def stored_audio_mime(path: str, codec_info: dict | None = None) -> str:
+    """Validate upload output by its streams, never by the filename or client MIME."""
+    from src.utils.ffprobe import FFProbeError, get_codec_info, has_audio_stream
+    from src.utils.mime import resolve_media_mime
+
+    if codec_info is None:
+        try:
+            codec_info = get_codec_info(path, timeout=30)
+        except FFProbeError as e:
+            raise ConversionFailed(AUDIO_DECODE_FAILED_MESSAGE) from e
+    if codec_info.get('has_video') or not has_audio_stream(codec_info):
+        raise ConversionFailed(AUDIO_DECODE_FAILED_MESSAGE)
+    mime_type = resolve_media_mime(path, codec_info=codec_info, has_video=False)
+    if not mime_type.startswith('audio/'):
+        raise ConversionFailed(AUDIO_DECODE_FAILED_MESSAGE)
     return mime_type
 
 
@@ -57,7 +67,6 @@ def convert_uploaded_recording(recording_id, params):
     original_filename = recording.original_filename or os.path.basename(old_locator or 'recording.bin')
     new_locator = None
     language = getattr(recording.owner, 'ui_language', None)
-    stored_mime = recording.mime_type
 
     with storage.materialize(old_locator) as materialized:
         local_path = materialized.local_path
@@ -111,7 +120,7 @@ def convert_uploaded_recording(recording_id, params):
             after = os.stat(output_path)
             changed_copy = (not converted and materialized.cleanup_required
                             and (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns))
-            mime_type = _stored_mime(output_path) if converted else stored_mime
+            mime_type = stored_audio_mime(output_path)
             duration = None
             try:
                 duration = get_duration(output_path, timeout=30)

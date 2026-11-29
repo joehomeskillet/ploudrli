@@ -8,9 +8,11 @@ import uuid
 
 import pytest
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, db
 from src.api import auth as auth_mod
 from src.models import User
+from src.clinic import identity
 
 PW = "Reg1ster-Pw!"
 
@@ -29,6 +31,7 @@ def emails():
     with app.app_context():
         yield created
         for u in User.query.filter(User.email.in_(created or [''])).all():
+            identity.ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
         db.session.commit()
 
@@ -39,9 +42,11 @@ def test_an_account_on_a_local_domain_can_sign_in(emails):
     hashed = auth_mod.bcrypt.generate_password_hash(PW).decode('utf-8')
     user = User(username="loc_" + uuid.uuid4().hex[:10], email=email, password=hashed, email_verified=True)
     db.session.add(user)
+    db.session.flush()
+    db.session.add(identity.ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only'))
     db.session.commit()
     client = app.test_client()
-    resp = client.post('/login', data={'email': email, 'password': PW})
+    resp = client.post('/login', headers=csrf_header(client), data={'email': email, 'password': PW})
     assert resp.status_code == 302
     with client.session_transaction() as s:
         assert s.get('_user_id') == str(user.id)
@@ -49,5 +54,6 @@ def test_an_account_on_a_local_domain_can_sign_in(emails):
 
 def test_sign_in_still_refuses_a_malformed_address():
     with app.app_context():
-        resp = app.test_client().post('/login', data={'email': 'not an address', 'password': PW})
+        client = app.test_client()
+        resp = client.post('/login', headers=csrf_header(client), data={'email': 'not an address', 'password': PW})
     assert resp.status_code == 200

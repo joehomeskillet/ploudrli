@@ -11,7 +11,6 @@ from unittest.mock import patch
 
 import pytest
 
-from clinic_support import browser_session
 from src.app import app, db
 from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
@@ -54,11 +53,10 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as s:
-        s.update(browser_session(uid))
+        s['_user_id'] = str(uid)
         s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         return client.post('/upload', data={'file': (io.BytesIO(content), filename), **fields},
                            content_type='multipart/form-data')
 
@@ -204,7 +202,7 @@ def test_cancel_during_request_leaves_no_dictation(clinic_on, originals, author)
     assert _dictations(author['id']) == []
 
 
-def test_clinic_mode_off_creates_no_dictation(clinic_off, author):
+def test_upload_creates_dictation_without_legacy_mode_flag(clinic_off, originals, author):
     response = _post(author['id'])
     assert response.status_code == 202, response.get_data(as_text=True)
-    assert _dictations(author['id']) == []
+    assert len(_dictations(author['id'])) == 1

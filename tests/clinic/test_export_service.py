@@ -29,6 +29,7 @@ from src.clinic.export import (
     render_docx,
     render_rtf,
     render_text,
+    sanitize_export_filename,
     user_confirmed,
 )
 from src.clinic.output import CHANNEL_TEXT, FORMAT_FORMATTED, record_output
@@ -370,6 +371,13 @@ def test_filename_sanitising(clinic_db):
     assert rtf_name.endswith('.rtf')
     assert rtf_name.startswith('clinic-released-')
     assert transcript.id in rtf_name
+
+
+def test_filename_sanitizer_preserves_unicode_and_caps_the_stem():
+    assert sanitize_export_filename('A/B\\C:D*E?F"G<H>I|J\x00\x1f') == 'ABCDEFGHIJ'
+    assert sanitize_export_filename('  Réunion   générale — Überblick.. ') == 'Réunion générale — Überblick'
+    assert sanitize_export_filename('...') == ''
+    assert sanitize_export_filename('x' * 400) == 'x' * 150
 
 
 def test_docx_roundtrip_umlauts_and_long_text(clinic_db):

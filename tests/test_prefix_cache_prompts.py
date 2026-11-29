@@ -14,6 +14,7 @@ behavioural change). These tests assert both guarantees.
 """
 
 import pytest
+import os
 from unittest.mock import patch, MagicMock
 
 import src.tasks.processing as processing
@@ -99,8 +100,10 @@ def _run_both_calls(app, recording, user):
     """Run the title call then the summary call, returning (title_messages,
     summary_messages) as {role: content} dicts."""
     calls, fake_completion = _capture_messages()
-    with patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
-         patch("src.tasks.processing.client", new=MagicMock()):
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch("src.tasks.processing.call_llm_completion", side_effect=fake_completion), \
+         patch("src.tasks.processing.client", new=MagicMock(base_url=url)):
         processing._generate_ai_title(recording)
         title_messages = dict((m["role"], m["content"]) for m in calls[-1])
 
