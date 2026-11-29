@@ -1272,3 +1272,216 @@ ESCALATE — Die Wiederholung enthält dieselben drei Fehler wie der SB-02-Beric
 Der Brief beschränkt die Gates auf die JavaScript-Syntax und die Klinik-UI-Suite. Der Python-Vertragstest zur Vorabprüfung, die übrigen Python- und npm-Gates, der CSS-Build, der Paketvalidator, Lint, Typprüfung und OCR wurden nicht ausgeführt. Browser, Staging, tatsächlicher Versand, Verarbeitungsort und Live-ASR wurden nicht geprüft. Die vorgelegte Persona-Runde 2 war Grundlage der Änderungen.
 
 WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
+
+
+## FX-DEBT · Klinik-UI-Tests und temporäre Dateien
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/fx-debt`  
+Branch `clinic/fx-debt-tests-tmp`  
+Basis `fork/dev` bei `a6cc22fb44cbfdd1ea10648524179b3ff04c8ad9`
+
+### Drei reproduzierte Vitest-Fehler
+
+- `par-open-dispatch.test.js` (PAR-WF-001). LY-14 (`96fedc7a8`) ersetzte die direkte Zuweisung an `currentView` durch `navigateClinic` für die Browser-History. Nur die Shell-Assertion wurde auf diese Verdrahtung angepasst. Sie prüft den Detailpfad und den direkten Editorpfad aus LY-10 (`d4cccce7e`). Die private Leseansicht und ihre bestehenden Tests aus SB-03 (`f8caaa85f`) bleiben erhalten.
+- `par-open-lease.test.js` (PAR-WF-007). P-211 (`0dd44f1ef`) machte die Lease-Freigabe vor der Navigation vom optionalen Session-Review abhängig. LY-14 (`96fedc7a8`) ergänzte den bestätigten Freigabepfad für den History-Wechsel, der normale Close ohne Review blieb betroffen. Der Controller wartet bei Close auf den Save und die bestätigte Lease-Freigabe vor `onClose`. Ein unbestätigtes Release kann erneut versucht werden. Der Test blieb unverändert und prüft Save vor Release, Freigabe vor Close und anschliessende Schreibberechtigung für die zweite Person.
+- `recorder-phases-ui.test.js`. RT-03 (`13da12866a`) erwartete `recording_type` im internen Upload-Aufruf. Die bewusste Zusammenführung in LY-08 (`1e583253b`) vereinheitlichte diesen JavaScript-Aufruf auf `recordingType`. Nur die Payload-Assertion für beide Versuche wurde aktualisiert. Der Beleg verwendet weiterhin `recording_type`. Die VOX-Prüfung und die in SB-02 (`d9a3e62e3`) ergänzte Übermittlung der vor der Aufnahme getroffenen Transkriptionswahl bleiben erhalten.
+
+### Temporäre Dateien
+
+- `src/utils/database.py`. Seit `e3c0bc4e6` erzeugte jeder neue dateibasierte SQLite-URL eine Digest-Lockdatei im globalen Temp-Verzeichnis. Dateibasierte SQLite-Datenbanken verwenden nun `<db file>.migration.lock` neben der DB. In-Memory-SQLite und der übrige Dateilock-Fallback verwenden weiter den Temp-Digest. PostgreSQL verwendet weiterhin Advisory Locks. `O_NOFOLLOW` und `0o600` bleiben erhalten. Die Lockdatei bleibt bestehen, damit wartende Prozesse denselben Inode sperren. Der neue Pytest prüft, dass der Lock neben der DB liegt und im Temp-Verzeichnis kein Digest-Lock angelegt wurde. Vor der Korrektur schlug der Test an der fehlenden benachbarten Lockdatei fehl.
+- `tests/test_recording_stitch.py` erzeugte `_webmprobe_*.webm` (`10e1d577d`) und `_webmvprobe_*.webm` (`77bdebb25`). `tests/test_stitch_conversion.py` erzeugte `_probe_*.webm` (`407488dd5`). Alle drei FFmpeg-Probes löschen ihre Ausgabedatei in `finally`. Die Suche in `tests/`, `src/` und `scripts/` fand genau diese drei Erzeuger. Der vorhandene Hostbestand blieb unberührt.
+- Worker mit dem alten und dem neuen SQLite-Lockpfad synchronisieren sich während überlappender Startmigrationen nicht miteinander.
+
+### Beauftragte Prüfungen
+
+`rtk node --check static/js/clinic/compose-correction.js`, Exit `0`. Leere Ausgabe.
+
+`rtk node --check tests/clinic/ui/par-open-dispatch.test.js`, Exit `0`. Leere Ausgabe.
+
+`rtk node --check tests/clinic/ui/recorder-phases-ui.test.js`, Exit `0`. Leere Ausgabe.
+
+`rtk npx vitest run tests/clinic/ui`, Exit `0`.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/fx-debt
+ ✓ tests/clinic/ui/correction-toolbar-ui.test.js (27 tests) 21ms
+ ✓ tests/clinic/ui/vocabulary-ui.test.js (30 tests) 25ms
+ ✓ tests/clinic/ui/vocabulary-review-ui.test.js (19 tests) 21ms
+ ✓ tests/clinic/ui/preferences-panel.test.js (13 tests) 22ms
+ ✓ tests/clinic/ui/clipboard-ui.test.js (19 tests) 20ms
+ ✓ tests/clinic/ui/voice-commands-ui.test.js (11 tests) 12ms
+ ✓ tests/clinic/ui/worklist-filters-ui.test.js (12 tests) 13ms
+ ✓ tests/clinic/ui/regex-ui.test.js (14 tests) 13ms
+ ✓ tests/clinic/ui/ui-api-client.test.js (22 tests) 25ms
+ ✓ tests/clinic/ui/alignment-binding.test.js (49 tests) 56ms
+ ✓ tests/clinic/ui/v8-alignment-ui.test.js (18 tests) 33ms
+ ✓ tests/clinic/ui/worklist-ui.test.js (22 tests) 18ms
+ ✓ tests/clinic/ui/columns-ui.test.js (17 tests) 19ms
+ ✓ tests/clinic/ui/grants-ui.test.js (14 tests) 23ms
+ ✓ tests/clinic/ui/recordings-ui.test.js (53 tests) 33ms
+ ✓ tests/clinic/ui/v8-word-highlight.test.js (19 tests) 78ms
+ ✓ tests/clinic/ui/compose-archive.test.js (16 tests) 18ms
+ ✓ tests/clinic/ui/recordings-v8-look.test.js (15 tests) 20ms
+ ✓ tests/clinic/ui/worklist-refresh-ui.test.js (15 tests) 24ms
+ ✓ tests/clinic/ui/lease-ui.test.js (17 tests) 43ms
+ ✓ tests/clinic/ui/templates-ui.test.js (26 tests) 232ms
+ ✓ tests/clinic/ui/clinic-recorder-adapter.test.js (15 tests) 27ms
+ ✓ tests/clinic/ui/compose-vocabulary.test.js (18 tests) 42ms
+ ✓ tests/clinic/ui/correction-waveform-controls.test.js (7 tests) 22ms
+ ✓ tests/clinic/ui/compose-admin-pools.test.js (31 tests) 33ms
+ ✓ tests/clinic/ui/compose-asr-profiles.test.js (19 tests) 32ms
+ ✓ tests/clinic/ui/compose-import.test.js (38 tests) 41ms
+ ✓ tests/clinic/ui/asr-profiles-ui.test.js (17 tests) 16ms
+ ✓ tests/clinic/ui/compose-authors.test.js (17 tests) 30ms
+ ✓ tests/clinic/ui/compose-output.test.js (46 tests) 93ms
+ ✓ tests/clinic/ui/compose-activity.test.js (53 tests) 42ms
+ ✓ tests/clinic/ui/compose-settings.test.js (12 tests) 24ms
+ ✓ tests/clinic/ui/compose-offline.test.js (28 tests) 251ms
+ ✓ tests/clinic/ui/live-session-ui.test.js (13 tests) 15ms
+ ✓ tests/clinic/ui/repeat-transcription.test.js (36 tests) 36ms
+ ✓ tests/clinic/ui/compose-users.test.js (18 tests) 20ms
+ ✓ tests/clinic/ui/correction-modes-ui.test.js (14 tests) 23ms
+ ✓ tests/clinic/ui/audio-markers-ui.test.js (9 tests) 15ms
+ ✓ tests/clinic/ui/audio-edit-ui.test.js (12 tests) 15ms
+ ✓ tests/clinic/ui/worklist-layout-ui.test.js (10 tests) 15ms
+ ✓ tests/clinic/ui/compose-resources.test.js (12 tests) 26ms
+ ✓ tests/clinic/ui/correction-editor-ui.test.js (15 tests) 43ms
+ ✓ tests/clinic/ui/preferences-ui.test.js (10 tests) 14ms
+ ✓ tests/clinic/ui/correction-alignment-ui.test.js (8 tests) 16ms
+ ✓ tests/clinic/ui/correction-document-ui.test.js (7 tests) 25ms
+ ✓ tests/clinic/ui/compose-settings-pedal-consent.test.js (9 tests) 14ms
+ ✓ tests/clinic/ui/correction-waveform-ui.test.js (11 tests) 21ms
+ ✓ tests/clinic/ui/offline-crypto-ui.test.js (12 tests) 58ms
+ ✓ tests/clinic/ui/acceptance-policy-ui.test.js (13 tests) 17ms
+ ✓ tests/clinic/ui/directory-ui.test.js (13 tests) 20ms
+ ✓ tests/clinic/ui/compose-live.test.js (37 tests) 39ms
+ ✓ tests/clinic/ui/voice-consent-ui.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/correction-save-ui.test.js (11 tests) 38ms
+ ✓ tests/clinic/ui/offline-store-ui.test.js (13 tests) 48ms
+ ✓ tests/clinic/ui/accounts-ui.test.js (15 tests) 14ms
+ ✓ tests/clinic/ui/categories-ui.test.js (12 tests) 17ms
+ ✓ tests/clinic/ui/compose-review.test.js (48 tests) 56ms
+ ✓ tests/clinic/ui/playback-gain-ui.test.js (9 tests) 22ms
+ ✓ tests/clinic/ui/compose-worklist.test.js (31 tests) 114ms
+ ✓ tests/clinic/ui/workflow-actions-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/compose-worklist-open.test.js (13 tests) 24ms
+ ✓ tests/clinic/ui/par-pedal-replay.test.js (8 tests) 10ms
+ ✓ tests/clinic/ui/key-bindings-ui.test.js (6 tests) 10ms
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 9ms
+ ✓ tests/clinic/ui/recorder-phases-ui.test.js (10 tests) 14ms
+ ✓ tests/clinic/ui/jobs-ui.test.js (10 tests) 13ms
+ ✓ tests/clinic/ui/compose-commands-templates.test.js (12 tests) 119ms
+ ✓ tests/clinic/ui/richtext-editor-ui.test.js (10 tests) 12ms
+ ✓ tests/clinic/ui/dictation-protection-ui.test.js (11 tests) 13ms
+ ✓ tests/clinic/ui/compose-jobs.test.js (19 tests) 23ms
+ ✓ tests/clinic/ui/compose-detail.test.js (28 tests) 32ms
+ ✓ tests/clinic/ui/v8-worklist-prototype.test.js (19 tests) 30ms
+ ✓ tests/clinic/ui/par-worklist-layout.test.js (8 tests) 14ms
+ ✓ tests/clinic/ui/par-history-shortcut.test.js (6 tests) 18ms
+ ✓ tests/clinic/ui/v8-profile-offline-login.test.js (12 tests) 15ms
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > accumulates subsecond active segments on the same recorder, ignoring pauses and wall-clock jumps
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > snapshots elapsed time when stopped between display ticks and then freezes
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > includes the prior time when continuing a recovered stock server session in clinic mode
+[Recording] Resuming server session recovered-session from chunk 4
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 60 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Released
+ ✓ tests/clinic/ui/list-views-visual.test.js (8 tests) 18ms
+ ✓ tests/clinic/ui/vox-gate.test.js (5 tests) 23ms
+ ✓ tests/clinic/ui/clinic-recorder-clock.test.js (5 tests) 24ms
+ ✓ tests/clinic/ui/ui-token-contract.test.js (7 tests) 11ms
+ ✓ tests/clinic/ui/account-pages.test.js (5 tests) 19ms
+ ✓ tests/clinic/ui/dictation-properties-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/v8-save-contract.test.js (22 tests) 208ms
+ ✓ tests/clinic/ui/pools-ui.test.js (8 tests) 13ms
+ ✓ tests/clinic/ui/persistence-gate.test.js (12 tests) 18ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 236ms
+ ✓ tests/clinic/ui/pedal-ui.test.js (22 tests) 41ms
+ ✓ tests/clinic/ui/takeover-and-rowfilter.test.js (7 tests) 137ms
+ ✓ tests/clinic/ui/p04-submit-draft.test.js (17 tests) 140ms
+ ✓ tests/clinic/ui/history-ui.test.js (9 tests) 13ms
+ ✓ tests/clinic/ui/playback-tempo-ui.test.js (8 tests) 14ms
+ ✓ tests/clinic/ui/par-worklist-filters.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/tooltip.test.js (10 tests) 7ms
+ ✓ tests/clinic/ui/par-review-marker-editor.test.js (9 tests) 34ms
+ ✓ tests/clinic/ui/pedal-webhid.test.js (3 tests) 11ms
+ ✓ tests/clinic/ui/par-open-dispatch.test.js (9 tests) 24ms
+ ✓ tests/clinic/ui/audit-live-capture.test.js (9 tests) 440ms
+stdout | tests/clinic/ui/worklist-load-states.test.js
+You are running a development build of Vue.
+Make sure to use the production build (*.prod.js) when deploying for production.
+ ✓ tests/clinic/ui/worklist-roles.test.js (8 tests) 19ms
+ ✓ tests/clinic/ui/context-bind-ui.test.js (24 tests) 21ms
+ ✓ tests/clinic/ui/par-open-lease.test.js (6 tests) 38ms
+ ✓ tests/clinic/ui/compose-recordings.test.js (6 tests) 14ms
+ ✓ tests/clinic/ui/admin-pool-lead.test.js (10 tests) 20ms
+ ✓ tests/clinic/ui/vocabulary-family-v8.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/wfb-finish-options.test.js (7 tests) 12ms
+ ✓ tests/clinic/ui/arbeitsseiten-v8.test.js (22 tests) 18ms
+ ✓ tests/clinic/ui/correction-recognition-marks.test.js (6 tests) 23ms
+ ✓ tests/clinic/ui/par-metadata-fields.test.js (4 tests) 6ms
+ ✓ tests/clinic/ui/handmic-webhid.test.js (18 tests) 474ms
+ ✓ tests/clinic/ui/assign-ui.test.js (11 tests) 15ms
+ ✓ tests/clinic/ui/workflow-contract-v130.test.js (12 tests) 12ms
+ ✓ tests/clinic/ui/v8-schreibplatz.test.js (12 tests) 15ms
+ ✓ tests/clinic/ui/par-own-enrollment.test.js (4 tests) 22ms
+ ✓ tests/clinic/ui/wfb-acceptance-scopes.test.js (6 tests) 9ms
+ ✓ tests/clinic/ui/v8-verwaltung-content.test.js (11 tests) 9ms
+ ✓ tests/clinic/ui/caution-words.test.js (5 tests) 8ms
+ ✓ tests/clinic/ui/compose-scoped-views.test.js (9 tests) 12ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 223ms
+ ✓ tests/clinic/ui/par-training-capability.test.js (3 tests) 7ms
+ ✓ tests/clinic/ui/compose-resources-presentation.test.js (6 tests) 15ms
+ ✓ tests/clinic/ui/workflow-actions-v8-130.test.js (4 tests) 9ms
+ ✓ tests/clinic/ui/recorder-only.test.js (10 tests) 137ms
+ ✓ tests/clinic/ui/history-labels.test.js (3 tests) 6ms
+ ✓ tests/clinic/ui/ui-api-client-codes.test.js (17 tests) 19ms
+ ✓ tests/clinic/ui/dictation-choices.test.js (3 tests) 13ms
+ ✓ tests/clinic/ui/compose-ops-v8.test.js (14 tests) 12ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 578ms
+ ✓ tests/clinic/ui/asr-consent-v8.test.js (4 tests) 13ms
+ ✓ tests/clinic/ui/correction-player-position.test.js (5 tests) 10ms
+ ✓ tests/clinic/ui/list-safe-headings.test.js (4 tests) 7ms
+ ✓ tests/clinic/ui/correction-constituents-v8.test.js (2 tests) 7ms
+ ✓ tests/clinic/ui/compose-command-catalog.test.js (1 test) 4ms
+ ✓ tests/clinic/ui/par-worklist-refresh.test.js (3 tests) 26ms
+ ✓ tests/clinic/ui/no-auto-open-last-recording.test.js (3 tests) 24ms
+ ✓ tests/clinic/ui/clinic-recording-formats.test.js (1 test) 3ms
+ ✓ tests/clinic/ui/list-references.test.js (4 tests) 15ms
+ ✓ tests/clinic/ui/par-worklist-search.test.js (4 tests) 12ms
+ ✓ tests/clinic/ui/par-asr-skip.test.js (4 tests) 29ms
+ ✓ tests/clinic/ui/v8-peaks-wiring.test.js (4 tests) 23ms
+ ✓ tests/clinic/ui/par-source-boundary.test.js (8 tests) 18ms
+ ✓ tests/clinic/ui/discovery.test.js (2 tests) 3ms
+ ✓ tests/clinic/ui/neu-one-button.test.js (3 tests) 26ms
+ ✓ tests/clinic/ui/par-recognition-choice.test.js (2 tests) 21ms
+ ✓ tests/clinic/ui/processing-state.test.js (6 tests) 8ms
+ ✓ tests/clinic/ui/v8-small-fixes.test.js (3 tests) 15ms
+ ✓ tests/clinic/ui/recordings-text-pruefen.test.js (1 test) 6ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 20ms
+ Test Files  145 passed (145)
+      Tests  2021 passed (2021)
+   Start at  14:00:14
+   Duration  4.24s (transform 23.99s, setup 0ms, collect 102.66s, tests 6.07s, environment 36ms, prepare 14.83s)
+~~~
+
+`rtk venv/bin/python -m pytest tests/test_recording_stitch.py tests/test_migration_infrastructure.py tests/test_generic_speaker_cleanup.py -q -p no:cacheprovider`, Exit `0`.
+
+~~~text
+.............................sss.........                                [100%]
+38 passed, 3 skipped in 9.86s
+~~~
+
+Die drei PostgreSQL-spezifischen Pytests wurden mangels `TEST_DATABASE_URI` für PostgreSQL übersprungen. `tests/test_stitch_conversion.py` war kein angefordertes Gate. Die vollständigen Python- und npm-Gates, CSS-Build, Paketvalidator, Lint, Typprüfung, OCR, Browser und Staging lagen ausserhalb der beauftragten Prüfungen.
+
+WP-REPORT: DONE — Alle beauftragten Prüfungen bestanden.
