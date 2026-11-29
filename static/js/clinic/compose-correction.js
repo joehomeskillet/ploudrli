@@ -31,6 +31,7 @@
 
 import { useCorrectionPlayerPosition } from './correction-player-position.js';
 import { formatDictationReference, STATUS_LABELS } from './worklist-ui.js';
+import { isPrivateRecordingType } from './recordings-ui.js';
 import { createClinicApiClient } from './api-client.js';
 import { SessionTransportNotice } from './compose-settings.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
@@ -53,7 +54,7 @@ import { showToast } from '../modules/utils/toast.js';
 
 export const COMPOSE_CORRECTION_VERSION = 1;
 
-const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details']);
+const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details', 'private']);
 const SESSION_FORMATS = Object.freeze([
     { id: 'sdict', label: 'Diktatdatei (.sdict)', mime: 'application/zip' },
     { id: 'rtf', label: 'Formatierter Text (.rtf)', mime: 'application/rtf' },
@@ -71,7 +72,7 @@ function downloadSession(blob, format) {
 
 /**
  * Where a list open event lands.
- * An own author case opened from either list goes to the existing editor.
+ * An own private recording opens read-only. Report author cases go to the existing editor.
  * An explicit details action (including the Aufnahmen arrow) still opens details.
  * A permitted typist reaches the player for audio still to write, and the correction editor
  * for a recognised case or a document. A denied row stays closed (null).
@@ -90,6 +91,8 @@ export function resolveClinicOpenTarget(payload, context) {
     const authorId = payload.author_user_id != null ? payload.author_user_id : payload.authorUserId;
     const hasAuthor = authorId != null && user.id != null && String(user.id) !== '';
     const isAuthor = hasAuthor && String(authorId) === String(user.id);
+    if (mode === 'private') return isAuthor && isPrivateRecordingType(payload.recordingType)
+        ? { surface: 'private', dictationId: id, openMode: null } : null;
     if (mode === 'author_case' && !isAuthor && (hasAuthor || role === 'typist' || role === 'staff')) return null;
     if (mode === 'author_case' && !['clinic-recordings', 'clinic-worklist'].includes(ctx.view)
         && !(ctx.view === 'clinic-recording' && isAuthor)) {

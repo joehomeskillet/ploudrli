@@ -25,12 +25,13 @@ export const RECORDING_TYPES = Object.freeze({
     notiz: 'Persönliche Notizen',
 });
 // Recorder purpose pictograms from compose-recording.js.
-const RECORDING_TYPE_ICONS = Object.freeze({
+export const RECORDING_TYPE_ICONS = Object.freeze({
     bericht: 'M13 3H6v18h12V8zM13 3v5h5M9 12h6M9 16h6',
     sitzung: 'M15 7a3 3 0 1 0-6 0a3 3 0 1 0 6 0zM6 21v-3a6 6 0 0 1 12 0v3M5 6a2.5 2.5 0 0 0 0 5M19 6a2.5 2.5 0 0 1 0 5M3 20v-2a4 4 0 0 1 2-3.5M21 20v-2a4 4 0 0 0-2-3.5',
     patientengespraech: 'M14 3H5a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3v4l5-4h4a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3ZM19 8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3v3l-4-3h-4a3 3 0 0 1-3-3',
     notiz: 'M11 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M7 8h3M7 12h2M7 16h2M17 3a2.1 2.1 0 0 1 3 3l-8 8-4 1 1-4ZM15 5l3 3',
 });
+export const isPrivateRecordingType = (kind) => kind !== 'bericht' && Object.hasOwn(RECORDING_TYPES, kind);
 const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
     Object.entries(STATUS_LABELS).filter(([status]) => status !== ARCHIVE_STATUS),
 ));
@@ -324,6 +325,7 @@ export function toViewRow(item, userId) {
         day: item.day || null,
         time,
         datetime,
+        recordingType: kind,
         typeLabel,
         typeIcon: typeLabel ? RECORDING_TYPE_ICONS[kind] : '',
         routingLabel: typeLabel ? (isReport ? 'Sekretariat' : 'Nur für mich') : '',
@@ -725,7 +727,11 @@ export function createRecordingsController(options) {
         if (mode === 'correction' && !row.canCorrect) return false;
         persist();
         if (typeof options.onOpen === 'function') {
-            options.onOpen({ dictationId: row.dictationId, mode: mode ?? getOpenMode({ status: row.workflowStatus }, user.role) });
+            const payload = { dictationId: row.dictationId, mode: mode ?? getOpenMode({ status: row.workflowStatus }, user.role) };
+            if (isPrivateRecordingType(row.recordingType)) Object.assign(payload, {
+                mode: 'private', recordingType: row.recordingType, authorUserId: row.authorId,
+            });
+            options.onOpen(payload);
         }
         return true;
     }
