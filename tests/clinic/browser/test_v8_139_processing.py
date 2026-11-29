@@ -59,6 +59,12 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
+                    phase = row.get_by_test_id('recording-transcription-phase')
+                    if state == 'failed':
+                        expect(phase).to_have_count(0)
+                    else:
+                        expect(phase).to_have_text(
+                            '(Transkription wartet)' if state == 'queued' else '(Transkription läuft)')
                     expect(row.get_by_test_id('recording-status')).to_have_text('Arbeitsstand: Nicht gesendet')
                 failed = text_state
                 completed = rows.filter(has=page.get_by_test_id('own-title').get_by_text('Synthetisch', exact=True))
