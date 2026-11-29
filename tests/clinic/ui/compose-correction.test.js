@@ -279,19 +279,31 @@ describe('compose-correction contract', () => {
         expect(ui.documentMode.value).toBe(structured);
         const offset = structured ? 0 : prefix.length;
         const area = { selectionStart: offset, selectionEnd: offset, focus: vi.fn() };
+        const ownerDocument = { hasFocus: vi.fn(() => true) };
+        const currentTarget = { ownerDocument, contains: (target) => target === area };
         if (structured) {
             const node = ui.doc.doc.value.nodes.at(-1);
-            ui.setRunRoot({ querySelector: () => area });
+            area.dataset = { runId: node.runs[0].id };
+            ui.setRunRoot({ querySelector: (selector) => (selector === '[data-run-id="' + node.runs[0].id + '"]' ? area : null), contains: (target) => target === area });
             ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
         } else {
             ui.setTextEl(area);
         }
-        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
+        const press = (extra = {}) => ui.onSectionKeydown({
+            target: area, currentTarget, ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra,
+        });
         press();
         expect(ui.entryDraft.value).toBeNull();
         area.selectionEnd += 'Hallo   Welt'.length;
         press({ repeat: true });
         press({ isComposing: true });
+        press({ getModifierState: (key) => key === 'AltGraph' });
+        press({ target: {} });
+        ownerDocument.hasFocus.mockReturnValueOnce(false);
+        press();
+        ui.entryDialog.value = { contains: (target) => target === area };
+        press();
+        ui.entryDialog.value = null;
         expect(ui.entryDraft.value).toBeNull();
         press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
         expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
@@ -315,19 +327,41 @@ describe('compose-correction contract', () => {
         expect(CorrectionView.emits).toContain('close');
     });
 
-    it('composes the editor and finish building blocks and reuses tokens and api-client', () => {
+    it('composes the editor and finish building blocks and reuses tokens, api-client and key bindings', () => {
         const expected = [
             'correction-editor-ui', 'correction-alignment-ui', 'correction-waveform-ui', 'playback-tempo-ui',
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
-            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings',
-            'handmic-webhid', 'vocabulary-ui',
+            'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'compose-settings', 'handmic-webhid',
+            'key-bindings-ui', 'vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
         expect(imports).toHaveLength(expected.length);
         expect(imports.sort()).toEqual(expected);
+    });
+
+    it('keeps the fixed finish command in the focused section alongside personal shortcuts', () => {
+        const ref = (value) => ({ value });
+        const vue = { ref, shallowRef: ref, reactive: (value) => value, computed: (fn) => ({ get value() { return fn(); } }) };
+        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue });
+        const finish = vi.fn();
+        view.finishOptions.value = { onKeydown: finish };
+        const hasFocus = vi.fn(() => false);
+        const event = { key: 'F5', currentTarget: { ownerDocument: { hasFocus } },
+            stopPropagation: vi.fn(), preventDefault: vi.fn() };
+
+        view.onSectionKeydown(event);
+        expect(finish).not.toHaveBeenCalled();
+        hasFocus.mockReturnValue(true);
+        view.onSectionKeydown(event);
+        expect(finish).toHaveBeenCalledOnce();
+        expect(finish).toHaveBeenCalledWith(event);
+        expect(event.stopPropagation).toHaveBeenCalledOnce();
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(view.SHORTCUTS.value).toContainEqual(['Fertigstellen (wenn verfügbar)', 'F5']);
+        view.c.dispose();
     });
 
     it('uses German labels, tokens only, keyboard-operable native controls and no browser storage', () => {
