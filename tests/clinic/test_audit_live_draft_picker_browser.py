@@ -104,7 +104,8 @@ def _picker(page: Page, base: str) -> None:
 def _capture(page: Page, state: str) -> None:
     previous = page.viewport_size
     ART.mkdir(parents=True, exist_ok=True)
-    for width, height in VIEWPORTS:
+    # MB-01 / Q-SDD14: phones only record; below 768 px Live-Diktat shows the desktop-only hint.
+    for width, height in (size for size in VIEWPORTS if size[0] >= 768):
         page.set_viewport_size({"width": width, "height": height})
         for theme in ("light", "dark"):
             _theme(page, theme)

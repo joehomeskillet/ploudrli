@@ -85,7 +85,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
     context.add_init_script(support.theme_init_script(theme))
     try:
         page = context.new_page()
-        support._open_shell_view(page, app_base, "#/aufnahme")
+        support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
 
         def capture(state):
@@ -105,20 +105,26 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
                 support.save_rendered_dom(page, stem.with_suffix(".html"))
 
-        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
-        expect(view.locator("input")).to_have_count(0)
-        tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
-        expect(tiles.get_by_role("button")).to_have_count(4)
-        expect(tiles.locator('[data-recording-type]')).to_have_count(4)
+        start = view.get_by_test_id("rec-begin")
+        expect(start).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.locator('input[type="file"]')).to_have_count(0)
+        purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
+        expect(purposes.get_by_role("radio")).to_have_count(4)
+        expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
         for kind in ("sitzung", "patientengespraech", "notiz"):
-            expect(tiles.get_by_test_id(f"rec-start-{kind}")).to_be_enabled()
-        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text("Einverständnis")
-        expect(tiles.get_by_role("button", name=re.compile("Persönliche Notizen"))).to_contain_text(
-            "Nur für Sie sichtbar. Bitte keine Patientendaten.")
+            expect(purposes.locator(f'[data-recording-type="{kind}"]')).to_be_enabled()
+        note = view.locator("#crv-purpose-note")
+        purposes.get_by_role("radio", name="Patientengespräch", exact=True).check()
+        expect(note).to_contain_text("holen Sie die Einwilligung ein")
+        purposes.get_by_role("radio", name="Persönliche Notizen", exact=True).check()
+        expect(note).to_contain_text("Nur für Sie sichtbar. Bitte keine Patientendaten.")
+        purposes.get_by_role("radio", name="Bericht", exact=True).check()
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
-        page.goto(app_base + "/#/neu")
-        expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        support._open_shell_view(page, app_base, "#/aufnahme")
+        expect(view.get_by_test_id("rec-begin")).to_be_enabled()
+        support._open_shell_view(page, app_base, "#/neu")
+        expect(view.get_by_test_id("rec-begin")).to_be_enabled()
         capture("empty")
         posts = []
         page.on("request", lambda req: posts.append(req.url)
@@ -222,8 +228,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
-        expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
-        expect(row.get_by_test_id("recording-next-step")).to_have_text("Nur für Sie")
+        _expect_restored_private_note(page, app_base, row, private["dictation_id"])
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
@@ -341,17 +346,19 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
         context.close()
 
 
-def test_wide_touch_tablet_has_no_file_picker(browser, app_base, recorder_author):
-    context = browser.new_context(viewport={'width': 1024, 'height': 768}, has_touch=True, storage_state=recorder_author)
+def test_short_touch_tablet_has_no_file_picker(browser, app_base, recorder_author):
+    context = browser.new_context(viewport={'width': 1023, 'height': 500}, has_touch=True, storage_state=recorder_author)
     try:
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
-        assert page.evaluate("matchMedia('(pointer: coarse)').matches && innerWidth === 1024")
+        assert page.evaluate("matchMedia('(pointer: coarse)').matches && innerWidth === 1023")
         view = page.get_by_test_id('clinic-recording-view')
         view.get_by_test_id('rec-start').tap()
         expect(view.get_by_test_id('rec-begin')).to_be_visible()
         expect(view.get_by_test_id('mode-file')).to_have_count(0)
         expect(view.locator('#crv-file')).to_have_count(0)
+        page.set_viewport_size({'width': 1024, 'height': 500})
+        expect(view.get_by_test_id('mode-file')).to_be_visible()
     finally:
         context.close()
 
@@ -390,13 +397,20 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
-        expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
-        step = row.get_by_test_id("recording-next-step")
-        expect(step).to_have_text("Nur für Sie")
-        expect(step).to_have_attribute("data-action-needed", "false")
+        _expect_restored_private_note(page, app_base, row, private["dictation_id"])
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
+
+
+def _expect_restored_private_note(page, base, row, dictation_id):
+    expect(row.get_by_test_id("recording-status")).to_contain_text("Nur für Sie")
+    expect(row).to_have_accessible_description(re.compile("Nur für Sie"))
+    response = page.request.get(base + "/api/clinic/v1/recordings", params={"recording_type": "notiz"})
+    assert response.ok, response.text()
+    restored = next(item for item in response.json()["items"] if item["dictation_id"] == dictation_id)
+    assert restored["recording_type"] == "notiz"
+    assert restored["in_worklist"] is False
 
 
 @pytest.fixture(scope="module")
@@ -443,8 +457,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         start = view.get_by_test_id("rec-begin")
         meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
         bars = view.get_by_test_id("recorder-meter-bars")
-        devices = view.locator(".recorder-devices")
-        settings = view.locator(".recorder-settings")
+        microphone = view.get_by_label("Mikrofon", exact=True)
+        settings = view.locator(".recorder-setup .recorder-settings")
         out = os.environ.get("RD01_ARTIFACTS")
 
         def capture(state):
@@ -475,19 +489,16 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
 
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b" if theme == "dark" else r"^(?!.*\bdark\b)"))
         capture("vorlagen")
-        tile = view.get_by_test_id("rec-start")
-        tile.focus()
-        page.keyboard.press("Enter")
-        expect(view.get_by_role("heading", name="Bereit zur Aufnahme")).to_be_visible()
+        report = view.get_by_role("radio", name="Bericht", exact=True)
+        report.focus()
+        page.keyboard.press("Tab")
         expect(start).to_be_focused()
         assert start.evaluate("(el) => getComputedStyle(el).outlineStyle") == "solid"
         assert page.evaluate("window.microphoneRequests") == 0
-        expect(status).to_have_text("Mikrofon wird beim Start geprüft.")
+        expect(status).to_have_text("Bereit zur Aufnahme")
         expect(settings).not_to_have_attribute("open", "")
-        expect(meter).to_have_attribute("aria-valuenow", "0")
-        expect(meter).to_have_attribute("aria-valuetext", "Inaktiv")
+        expect(meter).to_have_count(0)
         expect(bars.locator(".is-lit")).to_have_count(0)
-        expect(view.get_by_test_id("record-level-caption")).to_be_visible()
         capture("bereit")
 
         if size == "390x844":
@@ -496,26 +507,22 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
             expect(start).to_be_in_viewport()
             page.set_viewport_size({"width": width, "height": height})
 
-        summary = devices.locator("summary")
-        summary.focus()
-        page.keyboard.press("Space")
-        desk = devices.get_by_role("button", name=re.compile("Synthetisches Tischmikrofon"))
-        expect(desk).to_be_visible()
+        microphone.focus()
+        expect(microphone).to_be_focused()
+        expect(microphone.locator('option[value="synthetic-desk"]')).to_contain_text("Synthetisches Tischmikrofon")
+        microphone.select_option("synthetic-desk")
+        expect(microphone).to_have_value("synthetic-desk")
         capture("geraetewahl")
-        desk.focus()
-        page.keyboard.press("Enter")
-        expect(summary).to_be_focused()
-        expect(summary).to_contain_text("Synthetisches Tischmikrofon")
-        page.keyboard.press("Space")
-        devices.get_by_role("button", name="Standardmikrofon", exact=True).click()
-        expect(summary).to_have_text("Standardmikrofon")
+        microphone.select_option(label="Standardmikrofon")
+        expect(microphone).to_have_value("")
         assert page.evaluate("window.microphoneRequests") == 0
+        microphone.select_option("synthetic-desk")
 
         for error in ("NotAllowedError", "NotFoundError"):
             page.evaluate("error => { window.microphoneError = error; }", error)
             start.click()
             expect(view.get_by_role("heading", name="Mikrofon nicht verfügbar")).to_be_visible()
-            expect(start).to_have_text("Mikrofon prüfen und starten")
+            expect(start).to_have_text("Aufnahme starten")
             expect(view.get_by_test_id("elapsed")).to_have_count(0)
             if width < 768:
                 expect(view.get_by_test_id("mode-file")).to_have_count(0)
@@ -528,12 +535,14 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
                 expect(view.get_by_text("Schliessen Sie es erneut an", exact=False)).to_be_visible()
 
         page.evaluate("window.microphoneError = null")
+        microphone.select_option(label="Standardmikrofon")
         start.click()
         expect(view.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
         expect(status).to_have_text("Mikrofon zeichnet auf")
         expect(view.get_by_test_id("rec-stop")).to_be_focused()
         expect(meter).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
         expect(bars.locator(".is-lit").first).to_be_visible()
+        expect(view.get_by_test_id("record-level-caption")).to_be_visible()
         elapsed = view.get_by_test_id("elapsed")
         expect(elapsed).not_to_have_text("00:00")
         expect(elapsed).to_have_attribute("aria-live", "off")
@@ -562,7 +571,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         context.close()
 
 
-def test_only_attested_managed_browser_retains_take_when_network_drops(tmp_path, browser):
+def test_only_attested_managed_browser_retains_take_when_network_drops(browser, tmp_path):
+    # Reuse the module's sync Playwright instance; a second sync_playwright() in the same process fails.
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
     with support.serve_app(tmp_path, source) as base:
         session = support.login(browser, base, support.ROLES['author'])
@@ -652,6 +662,8 @@ def _check_offline_take(context, base, managed):
                                              **support.theme_context_options(theme)) as mobile:
                 mobile.add_init_script(support.theme_init_script(theme))
                 recovery = mobile.new_page()
+                if size == "820x1180":
+                    recovery.set_viewport_size({"width": 820, "height": 480})
                 errors = []
                 recovery.on('pageerror', lambda error: errors.append(str(error)))
                 attest(recovery)
@@ -733,11 +745,11 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
 
     for size in support.RECORDER_VIEWPORTS if out else ('1440x900', *support.MOBILE_VIEWPORTS):
         for theme in support.THEMES if out else ('light',):
-            mobile = size in support.MOBILE_VIEWPORTS
+            mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
             author, page = open_page('author', size, theme)
             page.goto(app_base + '/#/neu')
             view = page.get_by_test_id('clinic-recording-view')
-            expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+            expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
             if mobile:
                 expect(view.get_by_test_id('mode-file')).to_have_count(0)
@@ -823,8 +835,8 @@ def _prepare_draft(page, base, view, wav, mobile):
     expect(view.locator('#crv-file')).to_be_disabled()
     tiles.get_by_test_id('file-type-bericht').click()
     expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
-    view.locator('input[type=file]').set_input_files(wav)
-    with page.expect_response(base + '/upload') as upload:
+    view.locator('#crv-file').set_input_files(wav)
+    with page.expect_response(lambda res: res.url == base + '/upload' and res.request.method == 'POST') as upload:
         view.get_by_test_id('file-upload').click()
     assert upload.value.status == 202, upload.value.text()
     return upload.value.json()
@@ -834,7 +846,7 @@ def _prepare_draft(page, base, view, wav, mobile):
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
     width, height = support.RECORDER_VIEWPORTS[size]
-    mobile = size in support.MOBILE_VIEWPORTS
+    mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
     author = browser.new_context(**support.recorder_context_options(size),
                                  storage_state=role_states['author'], **support.theme_context_options(theme))
     admin = browser.new_context(storage_state=role_states['admin'])
@@ -912,7 +924,7 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
 @pytest.mark.parametrize('theme', support.THEMES)
 @pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
 def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_base, size, theme):
-    mobile = size in support.MOBILE_VIEWPORTS
+    mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
                                   **support.recorder_context_options(size), **support.theme_context_options(theme))
     try:
@@ -921,7 +933,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         page.goto(app_base + '/#/neu')
         view = page.get_by_test_id('clinic-recording-view')
         support._wait_loading_overlay_gone(page)
-        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.locator('html')).to_have_class(re.compile(r'\bdark\b' if theme == 'dark' else r'^(?!.*\bdark\b)'))
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
@@ -948,7 +960,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
 
         capture('empty')
         view.get_by_test_id('rec-start').click()
-        view.get_by_text('Aufnahmeeinstellungen', exact=True).click()
+        view.get_by_text('Weitere Einstellungen', exact=True).click()
         recognition = view.get_by_role('switch', name='Spracherkennung')
         recognition.click()
         expect(recognition).to_have_attribute('aria-checked', 'false')
@@ -1064,7 +1076,7 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id('clinic-recording-view')
-        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
 

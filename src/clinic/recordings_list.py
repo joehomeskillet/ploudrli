@@ -346,8 +346,6 @@ def list_recordings(
             "case_display": contexts.get(dictation_id),
             "own_title": (recording.title or None) if dictation.author_user_id == subject.user_id else None,
         })
-        if attention:
-            items[-1]["send_attention"] = attention
         if archive_month is not None:
             items[-1].update(archive_author_id=str(dictation.author_user_id), archive_month=month)
             if (pool_policy.decide(subject, 'reopen', dictation).allowed

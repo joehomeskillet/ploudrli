@@ -59,19 +59,15 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
-                    if state == 'failed':
-                        expect(row).to_contain_text('Transkription fehlgeschlagen')
-                    status = row.get_by_test_id('recording-next-step')
+                    status = row.get_by_test_id('recording-status')
                     expect(status).to_have_count(1)
-                    expect(status).to_have_text('Sie sind dran: Diktat an den Schreibdienst senden')
-                    expect(status).to_have_attribute('data-action-needed', 'true')
+                    expect(status).to_have_text('Arbeitsstand: Nicht gesendet')
                 failed = text_state
                 completed = rows.filter(has=page.get_by_text('Synthetisch', exact=True))
                 expect(completed.get_by_test_id('recording-text-state')).to_have_text('Text erstellt')
-                status = completed.get_by_test_id('recording-next-step')
+                status = completed.get_by_test_id('recording-status')
                 expect(status).to_have_count(1)
-                expect(status).to_have_attribute('data-action-needed', 'false')
-                expect(status).to_contain_text('Sie müssen nichts tun')
+                expect(status).to_have_text('Arbeitsstand: Zu schreiben')
             else:
                 for label in ('Transkription wartet', 'Transkription läuft', 'Transkription fehlgeschlagen'):
                     expect(view.get_by_text(label, exact=False).first).to_be_visible()

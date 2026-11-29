@@ -763,7 +763,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                     const action = editor?.hasDraft() ? await chooseClinicDeparture() : 'save';
                     attempt.result = !recorderOnly.value && action !== 'cancel'
-                        && Boolean(await editor?.depart(action, clinicDetailsOverEditor.value));
+                        && Boolean(await editor?.depart(action, {
+                            allowSuspended: clinicDetailsOverEditor.value,
+                            review: action === 'save' && attempt.route?.reviewOnClose === true,
+                        }));
                 } catch {
                     attempt.result = false;
                 } finally {
@@ -783,7 +786,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             let clinicLiveLeave = null;
             const navigateClinic = (route, alreadyClosed = false) => {
                 if (pendingClinicNavigation) return;
-                if (needsClinicLiveDeparture(route)) {
+                if (!alreadyClosed && needsClinicLiveDeparture(route)) {
                     clinicLiveMount.value.leave(() => navigateClinic(route, alreadyClosed));
                 } else if (!alreadyClosed && needsClinicDeparture(route)) {
                     void checkClinicDeparture(beginClinicDeparture(route));
@@ -804,7 +807,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 navigateClinic({ view: 'clinic-worklist', exactWorklist: { id, opener } });
             };
             const guardClinicHeaderLink = (event) => {
-                if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value) || event.defaultPrevented || event.button !== 0
+                if ((!clinicCorrectionVisible.value && !clinicDetailsOverEditor.value && !needsClinicLiveDeparture({}))
+                    || event.defaultPrevented || event.button !== 0
                     || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 const link = event.target.closest('a[href]');
                 if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
@@ -842,7 +846,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 attempt.checking = true;
                 const resume = editor?.pauseAutosave();
                 try {
-                    if (!await editor?.depart('save', true)) return false;
+                    if (!await editor?.depart('save', { allowSuspended: true })) return false;
                     if (!clinicDetailsOverEditor.value) return false;
                     clinicCorrectionId.value = null;
                     history.replaceState({ ...history.state, editorDetails: false }, '');

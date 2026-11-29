@@ -12,21 +12,22 @@ import v8_browser_support as support
 from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_script
 
 
-FILTERS = {
-    "search": "Suche",
-    "status": "Status",
-    "period": "Zeitraum",
-    "pool": "Schreibteam",
-    "author": "Diktiert von",
-    "type": "Art",
-}
-
-
 @pytest.fixture(scope="module")
 def app_base(tmp_path_factory):
     # The filter checks must start without leases left by other recordings modules.
     with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
         yield base
+
+
+
+FILTERS = {
+    "search": "Suche",
+    "status": "Status",
+    "period": "Zeitraum",
+    "pool": "Schreibdienst",
+    "author": "Diktiert von",
+    "type": "Art",
+}
 
 
 def measure(page, listing, name):
@@ -138,7 +139,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         author = first["dictated_by"]
         expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
         expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
-        listing.get_by_label("Schreibteam", exact=True).fill(pool["name"])
+        listing.get_by_label("Schreibdienst", exact=True).fill(pool["name"])
         listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
         for label in ("Von", "Bis"):
             date = listing.get_by_label(label, exact=True)
@@ -173,9 +174,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             if navigate:
                 navigate()
             view = page.get_by_test_id("clinic-recording-view")
-            expect(view.get_by_role("heading", name="Was möchten Sie aufnehmen?")).to_be_visible()
+            purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
+            expect(purposes).to_be_visible()
             for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
-                expect(view.get_by_role("button", name=re.compile(rf"^{name}\b"))).to_be_enabled()
+                expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+            expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+            expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
 
@@ -224,21 +228,20 @@ def rt04_states(browser, rt04_base):
     }
 
 
-def _expect_rt04_rows(listing, kinds):
+def _expect_rt04_rows(listing, kinds, items):
+    assert sorted(item["recording_type"] for item in items) == sorted(kinds)
     rows = listing.locator("[data-row]")
     expect(rows).to_have_count(len(kinds))
-    for kind in kinds:
-        badge = listing.page.get_by_test_id("recording-type").filter(has_text=RT04_TYPES[kind])
-        row = rows.filter(has=badge)
-        expect(row.get_by_test_id("recording-type")).to_be_visible()
-        expect(row.get_by_test_id("recording-type")).to_have_text(RT04_TYPES[kind])
-        expect(row).to_have_accessible_description(re.compile(RT04_TYPES[kind]))
-        step = row.get_by_test_id("recording-next-step")
-        if kind == "bericht":
-            expect(step).not_to_have_text("Nur für Sie")
+    for item in items:
+        row = listing.locator(f'[data-row][data-id="{item["dictation_id"]}"]')
+        status = row.get_by_test_id("recording-status")
+        expect(status).to_be_visible()
+        if item["recording_type"] == "bericht":
+            expect(status).not_to_contain_text("Nur für Sie")
         else:
-            expect(step).to_be_visible()
-            expect(step).to_have_text("Nur für Sie")
+            expect(status).to_contain_text("Nur für Sie")
+            expect(row).to_have_accessible_description(re.compile("Nur für Sie"))
+            assert item["in_worklist"] is False
     for marker in ("pending-heading", "pending-shortcut"):
         if "bericht" in kinds:
             expect(listing.get_by_test_id(marker)).to_be_visible()
@@ -293,11 +296,12 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             "", *RT04_TYPES,
         }
         expect(control.locator("option")).to_have_count(5)
+        items = page.request.get(rt04_base + "/api/clinic/v1/recordings").json()["items"]
         if scenario == "rows":
-            _expect_rt04_rows(listing, RT04_TYPES)
+            _expect_rt04_rows(listing, RT04_TYPES, items)
         else:
             expect(listing.get_by_test_id("empty-state")).to_be_visible()
-            _expect_rt04_rows(listing, ())
+            _expect_rt04_rows(listing, (), items)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         if width <= 390:
             _expect_rt04_mobile_layout(page, control)
@@ -320,6 +324,6 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 params = parse_qs(urlsplit(response.value.url).query, keep_blank_values=True)
                 assert params.get("recording_type") == ([kind] if kind else None)
                 expect(control).to_have_value(kind)
-                _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES)
+                _expect_rt04_rows(listing, (kind,) if kind else RT04_TYPES, response.value.json()["items"])
                 if width <= 390:
                     _expect_rt04_mobile_layout(page, control)

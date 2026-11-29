@@ -11,12 +11,14 @@ import json
 import os
 import time
 import uuid
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import src.tasks.processing as proc
 from src.app import app, db
+from src.clinic.job_lease import claim_values
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.revisions import add_asr_revision, add_human_revision, current_revision, history
 from src.models import ProcessingJob, Recording, User
@@ -50,7 +52,8 @@ def _recording(user, transcription=None):
 
 def _job(rec, params):
     job = ProcessingJob(user_id=rec.user_id, recording_id=rec.id, job_type="transcribe",
-                        status="processing", params=json.dumps(params))
+                        status="processing", params=json.dumps(params),
+                        **claim_values(datetime.utcnow()))
     db.session.add(job)
     db.session.commit()
     return job

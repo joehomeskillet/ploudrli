@@ -2,18 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadOpenRecordings, recorderOnlyView, watchRecorderOnly } from '../../../static/js/clinic/recorder-only.js';
 
 describe('clinic recorder-only mode', () => {
-    it('uses viewport width or the primary pointer and listens to both queries', () => {
+    it('limits recorder-only mode to narrow viewports and short touch viewports', () => {
         const makeQuery = () => Object.assign(new EventTarget(), { matches: false });
         const narrow = makeQuery();
-        const coarse = makeQuery();
+        const shortTouch = makeQuery();
         const matchMedia = vi.fn(query => ({
             '(width < 768px)': narrow,
-            '(pointer: coarse)': coarse,
+            '(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)': shortTouch,
         })[query]);
         const update = vi.fn();
         const stop = watchRecorderOnly(matchMedia, update);
         expect(update.mock.calls).toEqual([[false]]);
-        for (const query of [narrow, coarse]) {
+        for (const query of [narrow, shortTouch]) {
             query.matches = true;
             query.dispatchEvent(new Event('change'));
             expect(update).toHaveBeenLastCalledWith(true);
@@ -22,7 +22,7 @@ describe('clinic recorder-only mode', () => {
             expect(update).toHaveBeenLastCalledWith(false);
         }
         stop();
-        coarse.dispatchEvent(new Event('change'));
+        shortTouch.dispatchEvent(new Event('change'));
         expect(update).toHaveBeenCalledTimes(5);
     });
 

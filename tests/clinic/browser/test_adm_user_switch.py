@@ -14,6 +14,13 @@ DRAFT = 'Synthetischer Text für den Benutzerwechsel.'
 
 
 @pytest.fixture(scope='module')
+def app_base(tmp_path_factory):
+    # A successful recording upload leaves a draft in the database.
+    with support.serve_app(tmp_path_factory.mktemp('v8-user-switch'), support.SERVER) as base:
+        yield base
+
+
+@pytest.fixture(scope='module')
 def browser():
     with sync_playwright() as playwright:
         instance = playwright.chromium.launch(

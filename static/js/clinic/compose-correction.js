@@ -347,9 +347,9 @@ export function createCorrectionViewController(options) {
     let active = opts.active !== false;
     let opening = null;
     let closing = false;
-    let closed = false;
     const switchingUser = ref(false);
     let leaseOperation = null;
+    let closed = false;
     const stops = [];
     const audioListeners = [];
     let activeRange = null;
@@ -1146,7 +1146,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false, reviewVocabulary = true } = {}) {
+    async function endSession(navigate, { action = 'save', notify = true, review = notify, allowSuspended = false } = {}) {
         if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value || reloadBusy.value) return false;
         closing = true;
         try {
@@ -1170,12 +1170,12 @@ export function createCorrectionViewController(options) {
                 (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
                 const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
                 if (disposed) return false;
-                if ((!navigate || reviewOnClose || !notify) && !result?.released) {
+                if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose && !allowSuspended && reviewVocabulary) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             } else if (editor.lease.value.status === 'held') {
                 await editor.release();
@@ -1190,7 +1190,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    const close = (reviewVocabulary = true) => endSession(true, { reviewVocabulary });
+    const close = (reviewVocabulary = true) => endSession(true, { review: reviewVocabulary });
     async function saveBeforeClose(allowSuspended) {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
         // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
@@ -1214,11 +1214,11 @@ export function createCorrectionViewController(options) {
 
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
 
-    async function depart(action, allowSuspended = false) {
+    async function depart(action, allowSuspended = false, review = false) {
         if (switchingUser.value || closing) return false;
         switchingUser.value = true;
         try {
-            return await endSession(true, { action, notify: false, allowSuspended });
+            return await endSession(true, { action, notify: false, review, allowSuspended });
         } finally {
             switchingUser.value = false;
         }
@@ -1482,7 +1482,6 @@ export const CorrectionBody = {
             // word-by-word editor and was never wanted. The editor stays on the word-aligned text view.
             document: false,
             active: props.active,
-            openMode: props.openMode,
             onSessionEnd: (navigate) => {
                 // Lease release has already queued the proposals. The host can defer review during navigation.
                 if (!props.active || (navigate && !props.shouldReviewOnClose())) return;
@@ -1499,10 +1498,13 @@ export const CorrectionBody = {
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
         V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
+        ctx?.expose?.({ close: c.close });
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             unregisterDeparture = props.registerDeparture?.({
-                hasDraft: c.hasDraft, depart: c.depart, pauseAutosave: c.saver.pauseAutosave,
+                hasDraft: c.hasDraft,
+                depart: (action, { allowSuspended = false, review = false } = {}) => c.depart(action, allowSuspended, review),
+                pauseAutosave: c.saver.pauseAutosave,
             });
             c.start();
         });

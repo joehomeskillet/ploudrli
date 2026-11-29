@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.sync_api import expect
 import pytest
 
-from v8_browser_support import ROLES, SERVER, login, serve_app, theme_context_options, theme_init_script
+from v8_browser_support import ROLES, SERVER, _expand_admin_nav, login, serve_app, theme_context_options, theme_init_script
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / ".wp" / "artifacts"
 DEFAULT_URL = "/api/clinic/v1/preferences/recipient-default"
@@ -48,11 +48,9 @@ def visual_app(tmp_path_factory, browser):
 
 def open_grants(page, base, user="Alpha"):
     page.goto(base + "/admin")
-    nav = page.get_by_test_id("clinic-v8-nav")
+    nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
     expect(nav).to_be_attached()
-    toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-    if toggle.is_visible():
-        toggle.click()
+    _expand_admin_nav(page)
     nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
     users = page.get_by_test_id("clinic-users-view")
     users.get_by_role("button", name="Fachrechte", exact=True).click()

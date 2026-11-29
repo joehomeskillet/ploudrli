@@ -446,7 +446,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
     output = os.environ.get("P217_ARTIFACTS")
     phone = {"390x844": support.MOBILE_VIEWPORTS["390x844"]}
     sizes = {**support.VIEWPORTS, **phone} if output else {
-        "1440x900": support.VIEWPORTS["1440x900"], **phone,
+        "1280x720": support.VIEWPORTS["1280x720"], **phone,
     }
     with support.serve_app(tmp_path, source) as base:
         state = support.login(browser, base, support.ROLES["admin"])

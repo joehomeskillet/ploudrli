@@ -135,18 +135,20 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     function startRecording({ voxEnabled = false } = {}) {
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
-        const continuing = recovered !== null;
+        merged = null;
         const disclaimer = audio.showRecordingDisclaimerModal;
         const text = audio.recordingDisclaimer;
-        if (continuing && disclaimer && text) {
+        if (recovered && disclaimer && text) {
             const shown = disclaimer.value;
             const notice = text.value;
             disclaimer.value = false;
             text.value = '';
-            const started = audio.startRecording();
-            text.value = notice;
-            if (shown) disclaimer.value = true;
-            return started;
+            try {
+                return audio.startRecording();
+            } finally {
+                text.value = notice;
+                disclaimer.value = shown;
+            }
         }
         return audio.startRecording();
     }
@@ -234,6 +236,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const url = URL.createObjectURL(file);
             if (state.audioBlobURL.value) URL.revokeObjectURL(state.audioBlobURL.value);
             gatedTake = null;
+            recovered = null;
+            merged = null;
             state.audioChunks.value = [file];
             state.audioBlobURL.value = url;
         },
