@@ -116,8 +116,8 @@ def capture(page, view, stem, state):
 
 
 def open_details(page, did):
-    row = page.locator(f'[data-recording-id="{did}"]')
-    row.locator('[data-row-action="details"]').click()
+    page.locator(f'[data-row][data-id="{did}"]').click()
+    page.get_by_test_id("clinic-dictation-link-detail").click()
     return page.get_by_test_id("routing-target")
 
 
@@ -163,7 +163,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         view = page.get_by_test_id("clinic-recording-view")
         if width < 768:
             page.get_by_role("button", name="Neue Aufnahme", exact=True).click()
-        expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id("rec-start").get_by_role("radio")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         if theme == "dark":
             expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         else:
@@ -366,10 +366,11 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
 
 @pytest.mark.parametrize(("size", "theme", "touch"), [
     (size, theme, size == "390x844") for size in support.RECORDER_VIEWPORTS for theme in support.THEMES
-] + [("1280x720", "light", True)])
+] + [("1280x720", "light", True), ("900x480", "light", True)])
 def test_review_audience_can_be_opened_without_saving(browser, recipient_server, size, theme, touch):
     base = recipient_server
-    width, height = support.RECORDER_VIEWPORTS[size]
+    width, height = (900, 480) if size == "900x480" else support.RECORDER_VIEWPORTS[size]
+    recorder_only = width < 768 or size == "900x480"
     context = browser.new_context(storage_state=support.login(browser, base, support.ROLES["author"]),
                                   viewport={"width": width, "height": height}, has_touch=touch,
                                   **support.theme_context_options(theme))
@@ -378,7 +379,7 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
         page = context.new_page()
         support._open_shell_view(page, base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
-        if touch or width < 768:
+        if recorder_only:
             page.get_by_role("button", name="Neue Aufnahme", exact=True).click()
         view.get_by_test_id("rec-start").click()
         view.get_by_test_id("rec-begin").click()
@@ -390,7 +391,7 @@ def test_review_audience_can_be_opened_without_saving(browser, recipient_server,
         page.on("request", lambda req: writes.append(req.url) if req.method in ("PUT", "POST") else None)
         if touch:
             assert page.evaluate("matchMedia('(pointer: coarse)').matches")
-        if width < 768 or touch:
+        if touch:
             expect(view.get_by_test_id("recipient-audience")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:

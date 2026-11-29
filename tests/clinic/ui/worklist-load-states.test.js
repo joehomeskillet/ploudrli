@@ -44,13 +44,14 @@ function findAll(item, predicate) {
 const textOf = (item) => item.text + item.children.map(textOf).join('');
 const ok = (data) => ({ outcome: 'ok', data });
 
-it('renders loading, retry, an empty team list and the unchanged counts for rows', async () => {
-    let rejectLoad;
+it('leaves initial loading after cancellation and renders an empty team list or dated rows after retry', async () => {
+    let finishLoad;
     const load = vi.fn()
-        .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectLoad = reject; }))
+        .mockImplementationOnce(() => new Promise((resolve) => { finishLoad = resolve; }))
         .mockResolvedValueOnce(ok({ items: [], total: 0 }))
         .mockResolvedValueOnce(ok({ items: [
-            { dictation_id: 'test-1', status: 'zu_schreiben', duration_seconds: 30 },
+            { dictation_id: 'test-1', title: 'Synthetisches Diktat', created_at: '2026-01-08T09:00:00Z',
+                status: 'zu_schreiben', duration_seconds: 30 },
         ], total: 1 }));
     const client = {
         request: vi.fn((path) => {
@@ -71,24 +72,23 @@ it('renders loading, retry, an empty team list and the unchanged counts for rows
         components: {
             WorklistFiltersPanel: {
                 inheritAttrs: false,
-                setup: (_props, { slots }) => () => slots.toolbar?.().slice(0, 1),
+                setup: (_props, { slots }) => () => slots.status?.(),
             },
         },
     }, { client, currentUser: { id: '7' }, vue: Vue, intervalMs: 0 });
     const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
     const assertNoCounts = () => {
         expect(Boolean(byTestId('result-count'))).toBe(false);
-        expect(Boolean(byTestId('status-totals'))).toBe(false);
-        expect(findAll(root, (item) => item.props.class === 'num-circle')).toHaveLength(0);
     };
     app.mount(root);
     try {
         assertNoCounts();
         expect(textOf(byTestId('loading-state'))).toContain('Wird geladen …');
 
-        rejectLoad(new Error('offline'));
+        finishLoad({ outcome: 'cancelled' });
         await vi.waitFor(() => expect(byTestId('load-error')).toBeDefined());
         assertNoCounts();
+        expect(byTestId('loading-state')).toBeUndefined();
         expect(textOf(byTestId('load-error'))).toContain('Laden fehlgeschlagen');
         const retry = findAll(byTestId('load-error'), (item) => item.props.onClick)[0];
         expect(textOf(retry)).toBe('Erneut versuchen');
@@ -104,8 +104,15 @@ it('renders loading, retry, an empty team list and the unchanged counts for rows
         expect(textOf(recordings)).toBe('Aufnahmen');
 
         byTestId('refresh-button').props.onClick();
-        await vi.waitFor(() => expect(textOf(byTestId('result-count'))).toBe('1 Eintrag'));
-        expect(findAll(byTestId('status-totals'), (item) => item.props['data-kpi']).map(textOf)).toEqual(['1', '1', '0', '0']);
+        await vi.waitFor(() => expect(textOf(byTestId('result-count'))).toBe('1'));
+        expect(byTestId('result-count').props['aria-label']).toBe('1 Eintrag');
+        const timeline = byTestId('worklist-timeline');
+        expect(textOf(timeline)).toContain('Donnerstag');
+        expect(textOf(timeline)).toContain('1 Aufnahme');
+        const [row] = findAll(timeline, item => item.props['data-id'] === 'test-1');
+        expect(row.props.type).toBe('button');
+        expect(textOf(row)).toContain('Synthetisches Diktat');
+        expect(textOf(row)).toContain('00:30');
         expect(byTestId('empty-state')).toBeUndefined();
     } finally {
         app.unmount();
