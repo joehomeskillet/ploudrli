@@ -375,7 +375,6 @@ def list_recordings(
             items[-1].update(archive_author_id=str(dictation.author_user_id), archive_month=month)
             if (pool_policy.decide(subject, 'reopen', dictation).allowed
                     and pool_policy.decide(subject, 'view', dictation).allowed
-                    and pool_policy.decide(subject, 'history', dictation).allowed
                     and workflow_actions.archived_reopen_available(dictation, archived)):
                 version = dictation.version_counter
                 items[-1]['archive_reopen'] = {'revision': version, 'etag': f'"{dictation_id}:{version}"'}
