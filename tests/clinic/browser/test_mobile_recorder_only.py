@@ -119,6 +119,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
+            expect(page.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
             destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)

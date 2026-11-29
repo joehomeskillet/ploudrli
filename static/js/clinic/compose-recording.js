@@ -1542,7 +1542,8 @@ export function createRecordingViewController(options) {
             author: displayName(user),
             authorId: String(user.id),
             title: s.title,
-            plannedDestination: saved && !routing && destination && (retry || (!submission && !submitError))
+            plannedDestination: oneButtonRecording && !routing && destination
+                && (retry || (saved && !submission && !submitError))
                 ? (retry || plannedDirectDestination ? 'Vorgesehen: ' + destination : availableServicesLabel(plannedServices)) : '',
             localVisibility: opts.oneButton && recordingType && state.mode === 'record' && allowed()
                 && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',

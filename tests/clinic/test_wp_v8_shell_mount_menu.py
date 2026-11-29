@@ -1,10 +1,10 @@
 """Menu-level V8 views mounted in the clinic shell (v8-71; V8 P04, P05, P08, P09, P19, P21, DESIGN_SYSTEM section 1).
 
-The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
-headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
+The real application runs in a child process (the synthetic server of the w213 mount test).
+Headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
 its module root renders (1280x720), that desktop entries are reachable at 768x844 and 820x844, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
-With CLINIC_MODE off the rendered page carries none of the new markup.
+The rendered page also carries the clinic markup with legacy boot settings.
 
 The browser cases need Playwright, its Chromium, the gitignored static/vendor and a built static/css/tailwind.css.
 """
@@ -339,9 +339,9 @@ def test_clinic_page_renders_the_menu_entries(tmp_path):
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 
-def test_upstream_page_has_no_menu_markup(tmp_path):
+def test_legacy_boot_config_still_renders_the_clinic_menu(tmp_path):
     out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
+    assert 'data-clinic-mode="True"' in out
     for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+        assert needle in out, needle
+    assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]

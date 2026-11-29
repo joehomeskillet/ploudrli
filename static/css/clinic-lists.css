@@ -204,6 +204,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     margin-inline-end: var(--ui-space-2);
 }
 .v8-ui .clinic-list-page .record-subtitle-item > svg {
+    /* preflight makes every svg a block; keep the type icon on the label's line */
     display: inline-block;
     width: 1em;
     height: 1em;
