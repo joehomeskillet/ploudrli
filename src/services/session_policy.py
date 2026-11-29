@@ -1,4 +1,4 @@
-"""Browser session policy, idle timeout and warnings about insecure cookies.
+"""Session idle timeout, and the warning about a session cookie without Secure.
 
 **Idle timeout.** With session_idle_timeout_minutes (SESSION_IDLE_TIMEOUT_MINUTES)
 above 0, a browser session ends when no request of the user arrived for that
@@ -26,13 +26,13 @@ request. The default is not changed.
 import logging
 import time
 
-from flask import current_app, flash, g, request, session
+from flask import current_app, g, request, session
 from flask_login import current_user
+from flask_login.utils import decode_cookie
 
 logger = logging.getLogger(__name__)
 
 LAST_ACTIVITY_KEY = '_last_activity'
-CLINIC_SESSION_EXPIRED_MESSAGE = 'Bitte melde dich erneut an.'
 # The stored time is renewed at most this often, so that most responses do
 # not carry a new session cookie.
 RENEW_AFTER_SECONDS = 30
@@ -45,50 +45,40 @@ PASSIVE_PATHS = frozenset({
 _https_cookie_warned = False
 
 
-def clinic_wants_json():
-    return (request.is_json or request.accept_mimetypes.best == 'application/json'
-            or request.headers.get('X-Requested-With') == 'XMLHttpRequest')
-
-
-def clinic_session_policy_matches(policy):
-    from src.clinic.identity import LOCAL_POLICIES
-
-    return (session.get('clinic_security_version') == policy.security_version
-            and session.get('clinic_provider') == 'local'
-            and policy.login_policy in LOCAL_POLICIES)
-
-
 def enforce_clinic_session():
-    """Validate browser sessions before the clinic guard authorizes an endpoint."""
+    """Reject obsolete browser credentials before the guard resolves an actor."""
     if not request.endpoint or request.endpoint == 'static':
         return None
+    user_id = session.get('_user_id')
     remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
-    has_remember_cookie = remember_name in request.cookies
-    if has_remember_cookie:
-        # Suppress restoration before Flask-Login first resolves current_user.
+    remember = request.cookies.get(remember_name)
+    if remember is not None:
+        # Prevent Flask-Login from falling back to this cookie in this request.
         session['_remember'] = 'clear'
-    if '_user_id' not in session and not has_remember_cookie:
-        return None
+    signed_in_by_clinic = 'clinic_reauth_at' in session
+    if signed_in_by_clinic or 'clinic_provider' in session or 'clinic_security_version' in session:
+        from src.api.auth import clinic_session_matches
+        from src.clinic.identity import ClinicAccountPolicy
+        from src.database import db
 
-    from src.api.auth import expire_clinic_session
-    from src.clinic.case_handoff import is_handoff_request
-    from src.clinic.identity import ClinicAccountPolicy
-    from src.database import db
-
-    # Flask-Login has checked the browser's user ID and session version.
-    # Account changes that revoke sessions bump both stored versions.
-    if '_user_id' in session and not current_user.is_anonymous:
-        policy = db.session.get(ClinicAccountPolicy, current_user.id)
-        if policy and clinic_session_policy_matches(policy):
+        if current_user.is_authenticated and user_id == current_user.get_id():
+            policy = db.session.get(ClinicAccountPolicy, current_user.id)
+            # A direct login can carry provider/version metadata without an
+            # enrolled policy. A clinic sign-in always records the auth time.
+            if policy is None and not signed_in_by_clinic:
+                return None
+            if policy and clinic_session_matches(policy):
+                return None
+    else:
+        # Flask-Login restores _user_id and _fresh from a remember cookie but
+        # only a direct login sets _id. Leave ordinary sessions and CSRF alone.
+        if user_id and ('_id' in session or session.get('_fresh') is not False):
+            return None
+        if remember is None or decode_cookie(remember) is None:
             return None
 
-    expire_clinic_session()
-    if not clinic_wants_json() and (
-        (request.endpoint == 'auth.login' and request.method in ('GET', 'HEAD')) or is_handoff_request()
-    ):
-        flash(CLINIC_SESSION_EXPIRED_MESSAGE, 'info')
-        return None
-    return current_app.login_manager.unauthorized()
+    from src.api.auth import expire_clinic_session
+    return expire_clinic_session()
 
 
 def idle_timeout_minutes():
@@ -107,6 +97,7 @@ def idle_timeout_minutes():
 def _enforce_idle_timeout():
     if not request.endpoint or request.endpoint == 'static':
         return
+    from flask import current_app
     remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
     has_session = bool(session.get('_user_id'))
     if not has_session and remember_name not in request.cookies:
@@ -138,6 +129,7 @@ def _warn_https_without_secure_cookie():
     global _https_cookie_warned
     if _https_cookie_warned:
         return
+    from flask import current_app
     if current_app.config.get('SESSION_COOKIE_SECURE'):
         _https_cookie_warned = True
         return
@@ -166,7 +158,7 @@ def init_app(app):
         hooks.insert(0, _enforce_idle_timeout)
     if _warn_https_without_secure_cookie not in hooks:
         hooks.append(_warn_https_without_secure_cookie)
-    from src.services.email import get_app_base_url
+    from src.config.app_config import get_app_base_url
     warning = secure_cookie_startup_warning(app.config, get_app_base_url())
     if warning:
         app.logger.warning(warning)

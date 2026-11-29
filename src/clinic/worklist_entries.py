@@ -226,25 +226,35 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
         # A private capture without an author pool has no workflow row.
         query = query.outerjoin(item, item.id == ClinicDictation.id)
         types = or_(and_(types, item.id.is_not(None)),
-                    and_(ClinicDictation.author_user_id == actor, ClinicDictation.recording_type.in_(PRIVATE_TYPES)))
+                    and_(ClinicDictation.author_user_id == actor,
+                         or_(item.id.is_not(None), ClinicDictation.recording_type.in_(PRIVATE_TYPES))))
     else:
         query = query.join(item, item.id == ClinicDictation.id)
     query = query.filter(types, ClinicDictation.private_purge_at.is_(None))
     admin = _is_active_site_admin(db.session, db.session.get(User, actor))
+    review: set[str] = set()
     if not admin:
         conditions = [ClinicDictation.author_user_id == actor, item.assignee_user_id == actor]
         led = _led_author_pools(actor)
         if led:
             conditions.append(and_(item.assignee_user_id.is_(None), item.status != workflow.DRAFT,
                                    ClinicDictation.pool_id.in_(led)))
-        review = _acceptance_ids(actor)
+        review = set(_acceptance_ids(actor))
         if review:
             conditions.append(ClinicDictation.id.in_(review))
         query = query.filter(or_(*conditions))
     from src.clinic.dictation_roles import project_roles  # lazy: dictation_roles imports stamp from here
     from src.clinic.routes_dictation_properties import content_unlocked
 
-    found = list(query)
+    found = []
+    for dictation, row, recording in query:
+        if (row is not None and not admin
+                and actor not in (dictation.author_user_id, row.assignee_user_id)
+                and dictation.id not in review):
+            target = workflow.read_routing_target(row)
+            if target is not None and target.mode == 'self_correction':
+                continue
+        found.append((dictation, row, recording))
     roles = project_roles(dictation for dictation, _row, _rec in found)
     sources = _sources([dictation.id for dictation, _row, _rec in found])
     outcomes = recognition_state.asr_outcomes(d for d, _, _ in found)
@@ -267,7 +277,8 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
             source_kind=source_kind,
             open_mode=_open_mode(actor, dictation, queue_status), revision=dictation.version_counter,
             source_label=source_label, asr_state=_asr_state(dictation, queue_status, outcomes),
-            **roles[dictation.id]), dictation.pool_id, metadata_xml=metadata_xml))
+            **roles[dictation.id]), dictation.pool_id, metadata_xml=metadata_xml,
+            worklist_eligible=dictation.is_report and row is not None))
     if admin:
         foreign = {d.id: (rec.id, rec.user_id) for d, _, rec in found
                    if actor not in (d.author_user_id, rec.user_id)}

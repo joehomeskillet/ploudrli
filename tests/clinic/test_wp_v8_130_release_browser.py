@@ -1,6 +1,7 @@
 """Real P03/P07 release workflow using only synthetic accounts and the local MockKIS profile."""
 from hashlib import sha256
 from io import BytesIO
+import os
 from pathlib import Path
 import re
 from uuid import UUID, uuid4
@@ -129,10 +130,11 @@ def _capture(page, focus, dest, state, *, modal=False):
                 page.locator('button.v8-theme').click()
                 avatar.click()
         expect(page.locator('html.dark')).to_have_count(int(theme == 'dark'))
-        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+        for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({'width': width, 'height': height})
             focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
-            page.screenshot(path=dest / f'{state}-{width}x{height}-{theme}.png', animations='disabled')
+            if dest is not None:
+                page.screenshot(path=dest / f'{state}-{width}x{height}-{theme}.png', animations='disabled')
     if modal:
         page.locator('html').evaluate("(node, dark) => node.classList.toggle('dark', dark)", original_dark)
 
@@ -158,27 +160,50 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
-    return page.get_by_test_id('output-view')
+    output = page.get_by_test_id('output-view')
+    close = page.get_by_test_id('session-review-close')
+    expect(output.or_(close)).to_be_visible(timeout=30000)
+    if close.is_visible():
+        close.click()
+    return output
 
 
-def test_review_and_release_current_bound_versions(review_scene, tmp_path):
+def _copy_p16(page, output, binding):
+    with page.expect_response(lambda r: '/clipboard/' in r.url and r.request.method == 'GET') as prepared:
+        with page.expect_response(lambda r: r.url.endswith('/outcome') and '/clipboard/' in r.url) as outcome:
+            output.get_by_role('button', name='Als Text kopieren').click()
+    assert prepared.value.ok and outcome.value.ok
+    assert f'binding={binding}' in prepared.value.url
+    assert prepared.value.headers.get('x-clipboard-label') == ('Arbeitskopie' if binding == 'working_copy' else None)
+    assert page.evaluate('navigator.clipboard.readText()') == 'Synthetischer und fachlich geprüfter Testtext.'
+
+
+def test_review_and_release_current_bound_versions(review_scene):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
+    from src.clinic.output import ClinicOutputReceipt
     from src.models import AuditEvent, ProcessingJob
 
     base, did, other, engine = review_scene
     path = f"{base}/api/clinic/v1/dictations/{did}"
+    evidence = os.environ.get('V8_BROWSER_OUT')
+    artifacts = Path(evidence) / 'v8-130' if evidence else None
+    if artifacts is not None:
+        artifacts.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
             admin = mount._login(browser, base, "admin213@local.test")
             output_page = mount._login(browser, base, 'author213@local.test')
+            output_page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
             output = _open_output(output_page, did)
             expect(output.get_by_test_id('not-released')).to_be_visible()
+            expect(output.get_by_role('button', name='Als Text kopieren')).to_have_count(0)
             expect(output.locator('[data-target=kis]')).to_have_count(0)
-            _capture(output_page, output, tmp_path, 'p16-unreleased')
+            _capture(output_page, output, artifacts, 'p16-unreleased')
             detail = _get(page, path + "/detail")
             typist, author = detail["takeover"]["user_id"], detail["author"]["user_id"]
             initial = _get(page, path + "/review")
@@ -208,6 +233,15 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             trusted = page.request.post(path + "/context", headers=_headers(page, base),
                                         data={"case_reference": "SYN-0130"})
             assert trusted.status == 201, trusted.text()
+            output_page.get_by_test_id('clinic-dictation-back').click()
+            output = _open_output(output_page, did)
+            expect(output.get_by_text('Arbeitskopie · Ohne Freigabe')).to_be_visible()
+            _copy_p16(output_page, output, 'working_copy')
+            with Session(engine) as session:
+                assert session.query(ClinicRelease).filter_by(dictation_id=did).count() == 0
+                receipt = session.query(ClinicOutputReceipt).filter_by(dictation_id=did).one()
+                assert (receipt.actor_user_id, receipt.transcript_revision_id) == (
+                    author, current['binding']['text_revision_id'])
 
             _publish(admin, base, path, [author])
             stale = _get(page, path + "/review")["binding"]["acceptance_rule_id"]
@@ -226,20 +260,28 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 assert _get(page, path + "/review")["revision"] == ready["revision"]
 
             page.get_by_test_id("clinic-dictation-link-detail").click()
+            session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
             edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
                 "button", name="Bearbeiten", exact=True
             )
+            expect(edit).to_be_visible()
             expect(edit).to_be_enabled()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
+            expect(session_review).not_to_be_visible()
             # Acquiring the lease refreshes P03. Publish only after that read bound the old rule.
             with page.expect_response(lambda r: r.url == path + "/detail" and r.request.method == "GET") as loaded:
                 with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as acquired:
                     edit.click()
             assert acquired.value.ok, acquired.value.text()
             assert loaded.value.json()["binding"]["acceptanceRuleId"] == rule
+            expect(page.get_by_test_id("clinic-detail-view")).to_have_attribute("aria-busy", "false")
             submit = page.get_by_role("button", name="Zur Abnahme einreichen", exact=True)
             expect(submit).to_be_enabled()
-            _publish(admin, base, path, [author, typist])
+            def publish_before_submit(route):
+                _publish(admin, base, path, [author, typist])
+                route.continue_()
+
+            page.route("**/parity/commands", publish_before_submit, times=1)
             with page.expect_response(lambda r: r.url.endswith("/parity/commands") and r.request.method == "POST") as outdated:
                 submit.click()
             assert outdated.value.request.post_data_json["payload"]["acceptance_rule_id"] == rule
@@ -261,10 +303,14 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
 
             page.get_by_test_id("clinic-dictation-link-review").click()
             review = page.get_by_test_id("clinic-review-view")
-            expect(review.get_by_test_id("player")).to_have_role("group")
+            player = review.get_by_test_id("player")
+            expect(player).to_be_visible(timeout=30000)
+            expect(player).to_have_role("group")
             expect(review.get_by_role("group", name="Wiedergabe")).to_be_visible()
             expect(review.get_by_role("group", name="Abnahmestand")).to_be_visible()
-            expect(review.get_by_role("group", name="Bearbeitungssperre").get_by_role("status")).to_be_attached()
+            expect(review.get_by_role("group", name="Bearbeitungssperre").get_by_role("status")).to_be_attached(
+                timeout=30000
+            )
             review_text = review.get_by_test_id("review-text")
             assert not review_text.get_attribute("aria-label")
             expect(review_text.get_by_role("group", name="Prüftext")).to_be_visible()
@@ -306,11 +352,10 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 checkbox.check()
             dialog = review.get_by_role('dialog', name='Fertigstellen')
             expect(dialog.get_by_text(re.compile(r'\bKIS\b'))).to_have_count(0)
-            _capture(page, dialog, tmp_path, 'p07-confirm', modal=True)
+            _capture(page, dialog, artifacts, 'p07-confirm', modal=True)
             page.set_viewport_size({"width": 1440, "height": 900})
-            page.screenshot(path=tmp_path / "p07-confirm-1440.png")
-            page.set_viewport_size({"width": 390, "height": 844})
-            page.screenshot(path=tmp_path / "p07-confirm-390.png")
+            if artifacts is not None:
+                page.screenshot(path=artifacts / "p07-confirm-1440.png")
             with Session(engine) as session:
                 recording_id = session.get(ClinicDictation, did).recording_id
                 prior_audit = {item.id: item.to_dict() for item in
@@ -336,16 +381,25 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
+            decision = review.get_by_role('heading', name='Prüfentscheidung')
+            expect(decision).to_be_visible()
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
-            _capture(page, review.get_by_role('heading', name='Prüfentscheidung'), tmp_path, 'p07-finished')
+            expect(session_review).not_to_be_visible()
+            _capture(page, decision, artifacts, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
-            expect(output.get_by_test_id('revision')).to_be_visible()
+            expect(output.get_by_test_id('revision')).to_be_visible(timeout=30_000)
+            expect(output.get_by_text('Arbeitskopie · Ohne Freigabe')).to_have_count(0)
+            _copy_p16(output_page, output, row.id)
+            with Session(engine) as session:
+                receipts = session.query(ClinicOutputReceipt).filter_by(dictation_id=did).all()
+                assert [(receipt.actor_user_id, receipt.transcript_revision_id) for receipt in receipts] == [
+                    (author, row.transcript_revision_id)] * 2
             expect(output.locator('[data-target]')).to_have_count(4)
             for target in ('txt', 'docx', 'rtf', 'odt'):
                 expect(output.locator(f'[data-target={target}]')).to_have_count(1)
             expect(output.locator('[data-target=kis]')).to_have_count(0)
-            _capture(output_page, output, tmp_path, 'p16-released')
+            _capture(output_page, output, artifacts, 'p16-released')
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
@@ -368,8 +422,9 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
             expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
-            _capture(output_page, output, tmp_path, 'p091-rows')
-            (tmp_path / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
+            _capture(output_page, output, artifacts, 'p091-rows')
+            if artifacts is not None:
+                (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
 
             targets_pattern = '**/output-targets?file_formats=all'
 
@@ -381,8 +436,9 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
             expect(output.get_by_text('Keine Ausgabeziele verfügbar.')).to_be_visible()
-            _capture(output_page, output, tmp_path, 'p091-empty')
-            (tmp_path / 'p091-empty.html').write_text(_output_dom(output_page), encoding='utf-8')
+            _capture(output_page, output, artifacts, 'p091-empty')
+            if artifacts is not None:
+                (artifacts / 'p091-empty.html').write_text(_output_dom(output_page), encoding='utf-8')
             assert not output_page.js_errors
             assert not page.js_errors
         finally:

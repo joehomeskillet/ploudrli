@@ -10,11 +10,11 @@ const worklist = (user) => ({ view: 'clinic-worklist', user });
 const open = (payload, ctx) => resolveClinicOpenTarget(payload, ctx);
 
 describe('PAR-WF-001 open dispatch', () => {
-    it('routes an own author case from the worklist to its details, for every case kind', () => {
+    it('routes an own author case directly to the editor, for every case kind', () => {
         for (const source_kind of ['audio', 'recognized', 'document']) {
             expect(open({
                 dictationId: 'd-' + source_kind, mode: 'author_case', source_kind, status: 'zu_schreiben', author_user_id: 7,
-            }, worklist(author))).toEqual({ surface: 'details', dictationId: 'd-' + source_kind, openMode: null });
+            }, worklist(author))).toEqual({ surface: 'correction', dictationId: 'd-' + source_kind, openMode: 'correction' });
         }
     });
 
@@ -23,9 +23,9 @@ describe('PAR-WF-001 open dispatch', () => {
             .toEqual({ surface: 'correction', dictationId: 'own', openMode: 'correction' });
     });
 
-    it('opens own case details for an author who also works as a typist', () => {
+    it('opens the own case editor for an author who also works as a typist', () => {
         expect(open({ dictationId: 'own', mode: 'author_case', author_user_id: 9 }, worklist(typist)))
-            .toEqual({ surface: 'details', dictationId: 'own', openMode: null });
+            .toEqual({ surface: 'correction', dictationId: 'own', openMode: 'correction' });
     });
 
     it('sends a permitted typist to the player, the correction editor, or stays closed', () => {

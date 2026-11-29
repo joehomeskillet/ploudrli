@@ -1,29 +1,3 @@
-{% if disabled_page_problem %}
-<!doctype html>
-<html lang="de">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Ploudrli</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
-    <style>
-        /* Hallmark · V8 */
-        html, body { overflow-x: clip; }
-        .feature-refusal { max-width: 90rem; margin-inline: auto; padding: var(--ui-space-4); }
-        .feature-refusal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-        [data-recorder-only-hint] a:focus-visible { outline: 3px solid var(--ui-text); outline-offset: 4px; }
-    </style>
-    <script>
-        document.documentElement.classList.toggle('dark', localStorage.getItem('darkMode') === 'true');
-    </script>
-</head>
-<body class="min-h-screen bg-brand-canvas text-ui-text">
-<main class="feature-refusal" aria-label="Zugriff verweigert">
-    <p class="mb-2 text-xl font-semibold">Diese Seite ist gesperrt.</p>
-    <pre>{{ disabled_page_problem|tojson }}</pre>
-</main>
-{% endif %}
 {% if desktop_only_inline %}
 <div v-if="currentView === 'clinic-desktop-only'" data-clinic-shell-view class="flex-1 overflow-y-auto">
 {% else %}
@@ -45,8 +19,4 @@
     import { mountDesktopOnlyHint } from {{ url_for('static', filename='js/clinic/recorder-only.js', v=app_version)|tojson }};
     mountDesktopOnlyHint(document.querySelector('[data-recorder-only-hint]'));
 </script>
-{% endif %}
-{% if disabled_page_problem %}
-</body>
-</html>
 {% endif %}

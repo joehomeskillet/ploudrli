@@ -572,14 +572,12 @@ def test_recording_deleted_while_the_job_runs_drops_the_job(track):
         db.session.commit()
 
     with patch("src.tasks.processing.generate_summary_only_task", side_effect=delete_then_write), \
-         patch.object(job_queue, "_emit_failure_webhook") as fail_hook, \
-         patch.object(job_queue, "_emit_failure_email") as fail_mail:
+         patch.object(job_queue, "_emit_failure_webhook") as fail_hook:
         job_queue._process_job(job)
 
     assert db.session.get(Recording, rid) is None
     assert db.session.get(ProcessingJob, jid) is None
     fail_hook.assert_not_called()
-    fail_mail.assert_not_called()
 
 
 def test_retry_exhaustion_marks_failed(track):
@@ -862,7 +860,7 @@ def test_a_failed_summary_job_keeps_the_transcript(track):
 
     with patch("src.tasks.processing.generate_summary_only_task", side_effect=RuntimeError("model gone")), \
          patch.object(job_queue, "_is_permanent_error", return_value=True), \
-         patch.object(job_queue, "_emit_failure_webhook"), patch.object(job_queue, "_emit_failure_email"):
+         patch.object(job_queue, "_emit_failure_webhook"):
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -897,8 +895,7 @@ def _real_summary_step(llm):
          patch.object(proc, "call_llm_completion", llm), \
          patch.object(proc, "export_recording"), \
          patch.object(proc, "queue_inquire_chunks"), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch.object(job_queue, "_emit_failure_email"):
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         yield emit
 
 
@@ -1069,8 +1066,7 @@ def test_merge_mergeerror_commits_user_safe_text(track):
     from src.services.recording_merge import MergeError
     rid, jid, job = _merge_job(track)
     with patch("src.services.recording_merge.run_merge_job", side_effect=MergeError(_MERGE_MSG)), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch("src.services.email.send_transcription_failed_email") as fail_mail:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -1084,15 +1080,13 @@ def test_merge_mergeerror_commits_user_safe_text(track):
     assert _MERGE_MSG in rec.transcription
     assert "is not defined" not in (rec.transcription or "")
     emit.assert_not_called()
-    fail_mail.assert_not_called()
 
 
-def test_merge_terminal_failure_emits_webhook_and_email(track):
+def test_merge_terminal_failure_emits_webhook(track):
     from src.services.recording_merge import MergeError
     rid, jid, job = _merge_job(track, retry_count=MAX_RETRIES - 1)
     with patch("src.services.recording_merge.run_merge_job", side_effect=MergeError(_MERGE_MSG)), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch("src.services.email.send_transcription_failed_email", return_value=True) as fail_mail:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -1101,7 +1095,6 @@ def test_merge_terminal_failure_emits_webhook_and_email(track):
     assert refreshed.retry_count == MAX_RETRIES
     assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.transcription.failed"]
     assert emit.call_args.kwargs["data"]["error"] == _MERGE_MSG
-    fail_mail.assert_called_once()
     rec = db.session.get(Recording, rid)
     assert rec.status == "FAILED"
     assert rec.error_message == _MERGE_MSG
@@ -1112,14 +1105,12 @@ def test_merge_terminal_failure_emits_webhook_and_email(track):
 def test_merge_job_success_completes_without_failure_notice(track):
     rid, jid, job = _merge_job(track)
     with patch("src.services.recording_merge.run_merge_job", return_value=None), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch("src.services.email.send_transcription_failed_email") as fail_mail:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         job_queue._process_job(job)
 
     db.session.expire_all()
     assert db.session.get(ProcessingJob, jid).status == "completed"
     emit.assert_not_called()
-    fail_mail.assert_not_called()
 
 
 # --------------------------------------------------------------------------
@@ -1163,8 +1154,7 @@ def test_http_500_unauthorized_requeues_transcription(track, error):
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
          patch.object(job_queue, "_emit_started_webhook"), \
-         patch.object(job_queue, "_emit_failure_webhook") as fail_hook, \
-         patch.object(job_queue, "_emit_failure_email") as fail_mail:
+         patch.object(job_queue, "_emit_failure_webhook") as fail_hook:
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -1173,7 +1163,6 @@ def test_http_500_unauthorized_requeues_transcription(track, error):
     assert refreshed.retry_count == 1
     assert db.session.get(Recording, rid).audio_path == "/tmp/jq_test.mp3"
     fail_hook.assert_not_called()
-    fail_mail.assert_not_called()
 
 
 # --------------------------------------------------------------------------
@@ -1199,35 +1188,32 @@ def _transcribe_job_ending(track, final_status):
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
          patch.object(job_queue, "_emit_started_webhook"), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch("src.services.email.send_transcription_complete_email", return_value=True) as ready_mail:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         job_queue._process_job(job)
     db.session.expire_all()
-    return rid, jid, emit, ready_mail
+    return rid, jid, emit
 
 
 def test_a_failed_recording_gets_no_transcription_ready_notices(track):
-    rid, jid, emit, ready_mail = _transcribe_job_ending(track, "FAILED")
+    rid, jid, emit = _transcribe_job_ending(track, "FAILED")
     assert db.session.get(ProcessingJob, jid).status == "completed"
     assert db.session.get(Recording, rid).status == "FAILED"
     types = [c.kwargs["event_type"] for c in emit.call_args_list]
     assert "recording.transcription.completed" not in types
-    ready_mail.assert_not_called()
 
 
 def test_a_completed_transcription_still_sends_the_ready_notices(track):
-    rid, jid, emit, ready_mail = _transcribe_job_ending(track, "COMPLETED")
+    _, jid, emit = _transcribe_job_ending(track, "COMPLETED")
     assert db.session.get(ProcessingJob, jid).status == "completed"
     types = [c.kwargs["event_type"] for c in emit.call_args_list]
     assert types == ["recording.transcription.completed"]
-    ready_mail.assert_called_once()
 
 
 # --------------------------------------------------------------------------
 # A transcription that returned no text sends the failure notices (#406, #595)
 # --------------------------------------------------------------------------
 
-def _empty_transcript_job(track, job_type="transcribe", notify=True,
+def _empty_transcript_job(track, job_type="transcribe", saved_mail_opt_in=True,
                           message=None, returns_message=False, transcript=None):
     """A job whose runner ends as the empty-transcript branch does (#406).
 
@@ -1235,12 +1221,11 @@ def _empty_transcript_job(track, job_type="transcribe", notify=True,
     branch does instead: the recording is FAILED with the translated budget
     message, which the task returns.
     """
-    from src.services import email as email_service
     from src.tasks.processing import EMPTY_TRANSCRIPT_MESSAGE
     message = message or EMPTY_TRANSCRIPT_MESSAGE
     uid = _make_user(); track.user_ids.append(uid)
     user = db.session.get(User, uid)
-    user.notify_email_on_completion = notify
+    user.notify_email_on_completion = saved_mail_opt_in
     db.session.commit()
     rid = _make_recording(uid, status="QUEUED"); track.recording_ids.append(rid)
     jid = job_queue.enqueue(uid, rid, job_type); track.job_ids.append(jid)
@@ -1258,81 +1243,56 @@ def _empty_transcript_job(track, job_type="transcribe", notify=True,
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
          patch.object(job_queue, "_emit_started_webhook"), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit, \
-         patch.object(email_service, "is_smtp_configured", return_value=True), \
-         patch.object(email_service, "_send_email", return_value=True) as send:
+         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
         job_queue._process_job(job)
     db.session.expire_all()
-    return rid, jid, emit, send
+    return rid, jid, emit
 
 
 @pytest.mark.parametrize("job_type", ["transcribe", "reprocess_transcription"])
-def test_an_empty_transcript_sends_one_failed_webhook_and_one_failure_email(track, job_type):
+@pytest.mark.parametrize("saved_mail_opt_in", [False, True])
+def test_an_empty_transcript_sends_one_failed_webhook(track, job_type, saved_mail_opt_in):
     from src.tasks.processing import EMPTY_TRANSCRIPT_MESSAGE
-    rid, jid, emit, send = _empty_transcript_job(track, job_type)
+    rid, jid, emit = _empty_transcript_job(track, job_type, saved_mail_opt_in)
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message, rec.transcription) == ("FAILED", EMPTY_TRANSCRIPT_MESSAGE, None)
     assert db.session.get(ProcessingJob, jid).status == "completed"
     assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.transcription.failed"]
     assert emit.call_args.kwargs["data"] == {"recording_id": rid, "title": "JQ Test Recording",
                                              "error": EMPTY_TRANSCRIPT_MESSAGE}
-    assert send.call_count == 1
-    _, subject, html, text = send.call_args[0]
-    assert subject.startswith("Transcription failed")
-    assert EMPTY_TRANSCRIPT_MESSAGE in text
-
-
-def test_an_empty_transcript_mails_nobody_who_did_not_opt_in(track):
-    rid, jid, emit, send = _empty_transcript_job(track, notify=False)
-    assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.transcription.failed"]
-    send.assert_not_called()
 
 
 OVER_BUDGET = "Monthly transcription budget exceeded (120 of 100 minutes used)."
 
 
 @pytest.mark.parametrize("job_type", ["transcribe", "reprocess_transcription"])
-def test_an_exhausted_budget_sends_one_failed_webhook_and_one_failure_email(track, job_type):
-    rid, jid, emit, send = _empty_transcript_job(track, job_type, message=OVER_BUDGET,
-                                                 returns_message=True, transcript="Old words.")
+@pytest.mark.parametrize("saved_mail_opt_in", [False, True])
+def test_an_exhausted_budget_sends_one_failed_webhook(track, job_type, saved_mail_opt_in):
+    rid, jid, emit = _empty_transcript_job(track, job_type, saved_mail_opt_in, message=OVER_BUDGET,
+                                          returns_message=True, transcript="Old words.")
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message) == ("FAILED", OVER_BUDGET)
     assert db.session.get(ProcessingJob, jid).status == "completed"
     assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.transcription.failed"]
     assert emit.call_args.kwargs["data"] == {"recording_id": rid, "title": "JQ Test Recording",
                                              "error": OVER_BUDGET}
-    assert send.call_count == 1
-    _, subject, html, text = send.call_args[0]
-    assert subject.startswith("Transcription failed")
-    assert OVER_BUDGET in text
-
-
-def test_an_exhausted_budget_mails_nobody_who_did_not_opt_in(track):
-    rid, jid, emit, send = _empty_transcript_job(track, notify=False, message=OVER_BUDGET,
-                                                 returns_message=True)
-    assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.transcription.failed"]
-    send.assert_not_called()
 
 
 def test_a_failed_recording_with_an_unreturned_message_gets_no_failure_notices(track):
     """Only the message the task returned, or the empty-transcript one, counts as terminal."""
-    rid, jid, emit, send = _empty_transcript_job(track, message=OVER_BUDGET, returns_message=False,
-                                                 transcript="Kept words.")
+    _, _, emit = _empty_transcript_job(track, message=OVER_BUDGET, returns_message=False,
+                                     transcript="Kept words.")
     types = [c.kwargs["event_type"] for c in emit.call_args_list]
     assert "recording.transcription.failed" not in types
     assert "recording.transcription.completed" not in types
-    send.assert_not_called()
 
 
 def test_a_failed_summary_still_sends_no_transcription_failure(track):
     """#595 unchanged: the transcript is kept and only recording.summary.failed applies."""
-    with patch("src.services.email.send_transcription_failed_email") as fail_mail:
-        rid, jid, emit, ready_mail = _transcribe_job_ending(track, "FAILED")
+    _, _, emit = _transcribe_job_ending(track, "FAILED")
     types = [c.kwargs["event_type"] for c in emit.call_args_list]
     assert "recording.transcription.failed" not in types
     assert "recording.transcription.completed" not in types
-    fail_mail.assert_not_called()
-    ready_mail.assert_not_called()
 
 
 # --------------------------------------------------------------------------
@@ -1359,8 +1319,7 @@ def test_a_job_whose_recording_id_was_reused_leaves_the_new_row_alone(track):
          patch("src.services.storage.get_storage_service", return_value=_fake_materialized("/tmp/jq_test.mp3")), \
          patch("os.path.exists", return_value=True), \
          patch.object(job_queue, "_emit_started_webhook"), \
-         patch.object(job_queue, "_emit_failure_webhook") as fail_hook, \
-         patch.object(job_queue, "_emit_failure_email") as fail_mail:
+         patch.object(job_queue, "_emit_failure_webhook") as fail_hook:
         job_queue._process_job(job)
 
     db.session.expire_all()
@@ -1370,4 +1329,3 @@ def test_a_job_whose_recording_id_was_reused_leaves_the_new_row_alone(track):
     assert rec.transcription == "new upload"
     assert rec.error_message is None
     fail_hook.assert_not_called()
-    fail_mail.assert_not_called()

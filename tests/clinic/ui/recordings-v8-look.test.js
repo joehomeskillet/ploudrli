@@ -15,8 +15,8 @@ describe('recordings prototype look (V8 P01)', () => {
     it('renders a single heading, count and recording action above day groups and rows', () => {
         const tpl = RecordingsView.template;
         for (const part of ['count-pill', 'record-filter-grid', 'record-select',
-            'date-group', 'date-heading', 'group-count', 'record-group-list', 'recording-row', 'record-icon',
-            'record-roles', 'record-subtitle', 'class="status"', 'record-source', 'record-duration', 'record-chevron']) {
+            'date-group', 'date-heading', 'group-count', 'record-group-list', 'recording-row', 'record-column-head',
+            'record-author', 'record-team', 'record-subtitle', 'class="status"', 'record-workflow', 'record-duration', 'record-chevron']) {
             expect(tpl).toContain(part);
         }
         expect(tpl.match(/<h1\b/g)).toHaveLength(1);
@@ -40,11 +40,11 @@ describe('recordings prototype look (V8 P01)', () => {
         expect(groups.map((g) => [g.title, g.countText])).toEqual([['Heute', '2 Aufnahmen'], ['Gestern', '1 Aufnahme']]);
     });
 
-    it('derives the Fall-ID heading and fallback text of a row from contract fields only and infers no origin from time_source', () => {
+    it('derives the heading, Fallnummer and fallback text of a row from contract fields only and infers no origin from time_source', () => {
         const rec = toViewRow(item(1));
-        expect(rec).toMatchObject({ heading: 'Fall-ID F-77', fallbackText: '', hasLease: false });
+        expect(rec).toMatchObject({ heading: 'Aufnahme · Freitag, 20.11.2026, 09:30', caseDisplay: 'F-77', fallbackText: '', hasLease: false });
         const imp = toViewRow(item(2, { time_source: 'imported', case_display: '', lease_holder: { id: 9, display_name: 'Frau Typ' } }));
-        expect(imp).toMatchObject({ heading: 'Diktat', fallbackText: 'Importdatum', hasLease: true });
+        expect(imp).toMatchObject({ heading: 'Importdatum · Freitag, 20.11.2026, 09:30', fallbackText: 'Importdatum', hasLease: true });
         for (const row of [rec, imp, toViewRow(item(3, { time_source: 'created' }))]) {
             expect(row).not.toHaveProperty('sourceKind');
             expect(row).not.toHaveProperty('sourceLabel');
@@ -55,13 +55,13 @@ describe('recordings prototype look (V8 P01)', () => {
 
     it('carries the author-entered title apart from the Fall-ID and renders it only when present', () => {
         const own = toViewRow(item(1, { own_title: ' Eigener Titel ' }));
-        expect(own).toMatchObject({ ownTitle: 'Eigener Titel', heading: 'Fall-ID F-77', caseDisplay: 'F-77' });
+        expect(own).toMatchObject({ ownTitle: 'Eigener Titel', heading: 'Eigener Titel', caseDisplay: 'F-77' });
         expect(toViewRow(item(2, { own_title: null })).ownTitle).toBe('');
         expect(toViewRow(item(3)).ownTitle).toBe('');
-        expect(RecordingsView.template).toContain('v-if="r.ownTitle"');
+        expect(RecordingsView.template).toContain("r.ownTitle ? 'own-title' : null");
         expect(matchesQuery(own, 'zeller eigener')).toBe(true);
         expect(matchesQuery(toViewRow(item(2, { case_display: '', capture_label: 'Sichtbare Aufnahme' })), 'sichtbare')).toBe(true);
-        expect(matchesQuery(toViewRow(item(3, { capture_label: 'Verdeckter Titel' })), 'verdeckter')).toBe(false);
+        expect(matchesQuery(toViewRow(item(3, { own_title: 'Sichtbarer Titel', capture_label: 'Verdeckter Titel' })), 'verdeckter')).toBe(false);
     });
 
     it('maps period presets to a Zurich date range and back', () => {
@@ -84,7 +84,7 @@ describe('recordings prototype look (V8 P01)', () => {
         c.state.query = 'amrein';
         expect(c.visibleRows().map((r) => r.key)).toEqual(['2']);
         expect(c.countLabel()).toBe('1 von 2 Aufnahmen');
-        expect(c.totalLabel()).toBe('2');
+        expect(c.state.rows).toHaveLength(2);
         expect(client.request).toHaveBeenCalledTimes(1); // the search never goes to the server
         await c.resetFilters();
         expect(c.state.query).toBe('');
@@ -141,7 +141,7 @@ describe('recordings review fixes (V8 P01)', () => {
         c.state.query = 'kein-treffer';
         expect(c.visibleRows()).toEqual([]);
         expect(c.searchPartial()).toBe(true);
-        expect(c.countLabel()).toBe('0 von 2+ Aufnahmen');
+        expect(c.countLabel()).toBe('0 von 2 geladenen Aufnahmen');
         expect(tpl).toContain('t.noMatchLoaded');
         expect(tpl).toContain('data-testid="search-hint"');
         c.state.nextCursor = null;
@@ -156,7 +156,7 @@ describe('recordings review fixes (V8 P01)', () => {
         const c = createRecordingsController({ client, currentUser: user, memory: createRecordingsMemory() });
         await c.start();
         c.state.query = 'zeller späterer';
-        expect(c.countLabel()).toBe('0 von 2+ Aufnahmen');
+        expect(c.countLabel()).toBe('0 von 2 geladenen Aufnahmen');
         await c.loadMore();
         expect(c.visibleRows().map((r) => r.key)).toEqual(['3']);
         expect(c.countLabel()).toBe('1 von 3 Aufnahmen');
@@ -185,10 +185,10 @@ describe('recordings review fixes (V8 P01)', () => {
         expect(toViewRow(item(1, { workflow_status: 'zu_schreiben' })).statusClass).toBe('wartet');
         expect(toViewRow(item(1, { workflow_status: 'unbekannt' })).statusClass).toBe('neu');
         const row = toViewRow(item(1));
-        expect(row.ariaLabel.startsWith('Fall-ID F-77, Diktiert von Dr. Zeller, Schreibkräfte-Pool Radiologie, Freitag, 20. November 2026')).toBe(true);
+        expect(row.ariaLabel.startsWith(row.heading + ', Aufnahmenummer #1, Diktiert von Dr. Zeller, Schreibteam: Radiologie')).toBe(true);
         expect(row.ariaLabel).toMatch(/09:30, 01:05$/);
         expect(row.ariaLabel).not.toContain('Zu schreiben');
-        expect(row.nextStep).toBe('Beim Schreibdienst Radiologie – Sie müssen nichts tun');
+        expect(row.nextStep).toBe('Schreibdienst ist zuständig – Sie müssen nichts tun');
         expect(tpl).toContain("'crv-next-' + r.key");
         expect(row.datetime).toBe('2026-11-20T08:30:00Z');
         expect(tpl).toContain(':datetime="r.datetime || null"');
@@ -199,7 +199,7 @@ describe('recordings review fixes (V8 P01)', () => {
         const mounted = []; const unmounted = [];
         const vue = { ref: (v) => ({ value: v }), reactive: (o) => o, onMounted: (f) => mounted.push(f), onBeforeUnmount: (f) => unmounted.push(f), nextTick: () => Promise.resolve() };
         const host = { scrollTop: 0, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-        const memory = { snapshot: { rows: [], nextCursor: null, filters: {}, draft: {}, query: '', scrollTop: 340 } };
+        const memory = { snapshot: { accountId: String(user.id), rows: [], nextCursor: null, filters: {}, draft: {}, query: '', scrollTop: 340 } };
         const s = RecordingsView.setup({ client: mk([]), currentUser: user, vue, memory, autoStart: true }, { emit: vi.fn() });
         s.scroller.value = host; // no DOM in the unit test: the fallback host is used
         await mounted[0]();

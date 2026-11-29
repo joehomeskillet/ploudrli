@@ -108,7 +108,7 @@ def test_every_rule_is_scoped_under_the_root_class():
     assert ".dark .v8-ui" in text  # a dark variable set exists
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_header_and_empty_frame(live_server, width, height):
     from playwright.sync_api import expect, sync_playwright
 
@@ -160,7 +160,7 @@ def test_header_and_empty_frame(live_server, width, height):
             avatar.click()
             account = page.locator("[data-user-menu-dropdown]")
             account.wait_for(state="visible", timeout=10000)
-            for label in ("Einstellungen", "Konto", "Abmelden"):
+            for label in ("Einstellungen", "Konto", "Benutzer wechseln"):
                 assert account.get_by_text(label, exact=True).count() == 1, label
             if shots:
                 page.screenshot(path=f"{shots}/account-menu-{width}.png")

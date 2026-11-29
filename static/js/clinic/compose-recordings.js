@@ -1,38 +1,36 @@
 /**
  * Composed clinic recordings view (V8 P01 Aufnahmen): one responsive list of
- * record rows in day groups (the grid of .recording-row changes at the
+ * record rows in a pending section and day groups (the grid of .recording-row changes at the
  * prototype breakpoints). The server filters and sorts; only the free-text
  * search runs client-side over the loaded rows. Mounting into the page and the shared api-client
  * come from the page (package v8-03). Opening a row emits `open` with
  * { dictationId, mode }, the payload of the worklist.
  *
- * Owner decision W16: no patient name, free-text title or notes are read or shown; the
- * case is referenced by Fall-ID (case_display) when the server supplies it.
+ * Only list-approved titles and case numbers are shown. Full dictation identifiers
+ * are displayed in the authorized details view.
  * Colours come from tokens.js. Nothing is written to browser storage or URLs.
  */
 
-import { PERIODS, RECORDINGS_PAGE_SIZE, TEXT, createRecordingsController, formatDay } from './recordings-ui.js';
-import { RECORDING_TYPES } from './compose-recording.js';
+import { PERIODS, RECORDINGS_PAGE_SIZE, RECORDING_TYPES, TEXT, createRecordingsController, createRecordingsMemory, formatDay } from './recordings-ui.js';
 
 export const COMPOSE_RECORDINGS_VERSION = 1;
-export { RECORDINGS_PAGE_SIZE, createRecordingsController };
+export { RECORDINGS_PAGE_SIZE, createRecordingsController, createRecordingsMemory };
 
-/** Use the list-approved case display, capture label or timestamp and its provenance. */
+/** Use the same title in the row and its accessible name. */
 export function recordingLabel(row) {
-    if (row.caseDisplay || row.captureLabel) return row.heading;
-    const provenance = row.fallbackText || (row.isFallback ? 'Diktat' : 'Aufnahme');
-    return provenance + ' · ' + formatDay(row.day) + (row.datetime ? ', ' + row.time : '');
+    return row.heading;
 }
 
 export const RecordingsView = {
     name: 'ClinicRecordingsView',
-    emits: ['open'],
+    emits: ['open', 'locate-worklist'],
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
         startSelection: { type: Promise, default: null },
         vue: { type: Object, default: null },
         memory: { type: Object, default: null },
+        returnContext: { type: Object, default: null },
         autoStart: { type: Boolean, default: true },
     },
     setup(props, ctx) {
@@ -42,7 +40,12 @@ export const RecordingsView = {
             startSelection: props.startSelection,
             vue: props.vue || undefined,
             memory: props.memory || undefined,
-            onOpen: (payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit('open', payload); },
+            pendingFirst: true,
+            captureWindow: () => captureWindow(),
+            onOpen: (payload) => {
+                try { ctx?.emit?.('open', payload); }
+                finally { clickedAction = null; }
+            },
         });
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
         if (!V) throw new Error('Vue is required to mount the recordings view');
@@ -79,13 +82,13 @@ export const RecordingsView = {
                 return;
             }
             trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
-            await c.load();
+            await c.refresh({ afterMutation: true });
         }
 
-        const typeLabel = kind => RECORDING_TYPES.find(type => type.id === kind)?.label;
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
+        let starting = true;
         const isWindow = (h) => typeof window !== 'undefined' && h === window;
         const hostScrollTop = () => (isWindow(host) ? window.scrollY : host.scrollTop);
         const onHostScroll = () => c.setScroll(hostScrollTop());
@@ -105,6 +108,81 @@ export const RecordingsView = {
             if (isWindow(host)) window.scrollTo(0, c.scrollTop());
             else host.scrollTop = c.scrollTop();
         };
+        const rowsIn = (list) => Array.from(list.querySelectorAll('[data-recording-id]'));
+        const findRow = (list, id) => id && rowsIn(list).find(row => row.dataset.recordingId === id);
+        const rowButton = (row, action) => Array.from(row?.querySelectorAll('[data-row-action]:not(:disabled)') || [])
+            .find(button => button.dataset.rowAction === action);
+        const hostTop = () => isWindow(host) ? 0 : host.getBoundingClientRect().top;
+        let clickedAction = null;
+        function rememberClickedAction(event) {
+            clickedAction = event.target.closest('[data-row-action]');
+        }
+
+        function locateWorklist(event, row) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            try { ctx.emit('locate-worklist', { dictationId: row.dictationId }); }
+            finally { clickedAction = null; }
+        }
+
+        function captureReturn(payload) {
+            const snapshot = props.memory?.snapshot;
+            const list = root.value;
+            if (!snapshot || !list || !host) return null;
+            const row = findRow(list, String(payload.dictationId));
+            if (!row) return null;
+            const action = payload.mode === 'details' ? 'details'
+                : row.contains(clickedAction) ? clickedAction.dataset.rowAction : 'open';
+            // c.open has already persisted filters and pages before emitting; read the real scroller now.
+            c.setScroll(hostScrollTop());
+            return { snapshot: { ...props.memory.snapshot }, action, rowTop: row.getBoundingClientRect().top - hostTop() };
+        }
+
+        function restoreReturn(context) {
+            const list = root.value;
+            if (!list?.isConnected || !host || context !== props.returnContext || !context.canRestore()) return;
+            const heading = list.querySelector('#crv-title');
+            const focused = document.activeElement;
+            if (focused && ![document.body, document.documentElement, host, heading].includes(focused)) return;
+            const row = findRow(list, context.id);
+            if (row && Number.isFinite(context.rowTop)) {
+                c.setScroll(hostScrollTop() + row.getBoundingClientRect().top - hostTop() - context.rowTop);
+            }
+            restoreScroll();
+            const button = rowButton(row, context.action) || rowButton(row, 'open');
+            const target = button || heading;
+            target?.focus({ preventScroll: true });
+            if (!button) target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            c.setScroll(hostScrollTop());
+        }
+
+        function captureWindow() {
+            const list = root.value;
+            if (!list || !host || starting) return;
+            const focus = document.activeElement;
+            const focusRow = focus?.closest('[data-recording-id]');
+            const action = focusRow && list.contains(focusRow) ? focus.dataset.rowAction : null;
+            const bounds = isWindow(host) ? { top: 0, bottom: window.innerHeight } : host.getBoundingClientRect();
+            const inView = (row) => {
+                const box = row.getBoundingClientRect();
+                return box.bottom > bounds.top && box.top < bounds.bottom;
+            };
+            const anchor = action && inView(focusRow) ? focusRow : rowsIn(list).find(inView);
+            const top = anchor?.getBoundingClientRect().top;
+            const offset = hostScrollTop();
+            const listControlFocused = focus?.matches('[data-recordings-retry], [data-testid="load-more"]');
+            return async () => {
+                await V.nextTick();
+                if (!active.value || root.value !== list) return;
+                const replacement = findRow(list, anchor?.dataset.recordingId);
+                c.setScroll(replacement ? hostScrollTop() + replacement.getBoundingClientRect().top - top : offset);
+                restoreScroll();
+                c.setScroll(hostScrollTop());
+                if (document.activeElement !== document.body || (!action && !listControlFocused)) return;
+                const button = rowButton(findRow(list, focusRow?.dataset.recordingId), action);
+                (button || list.querySelector('[data-recordings-refresh]'))?.focus({ preventScroll: true });
+            };
+        }
         const active = V.ref(false);
         const pageVisible = V.ref(typeof document !== 'undefined' && !document.hidden);
         const visibilityChanged = () => { pageVisible.value = !document.hidden; };
@@ -126,21 +204,29 @@ export const RecordingsView = {
         if (typeof V.onMounted === 'function' && props.autoStart) {
             V.onMounted(async () => {
                 active.value = true;
+                host = findHost();
                 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visibilityChanged);
-                await c.start();
+                const context = props.returnContext;
+                if (context && props.memory?.snapshot?.error) {
+                    props.memory.snapshot = { ...props.memory.snapshot, error: null };
+                }
+                const started = c.start();
+                // start already refreshes on a local revision change. Otherwise revalidate the same
+                // loaded window once on return, since the row could have disappeared elsewhere.
+                await (context && c.state.loaded && !c.state.loading ? c.refresh() : started);
                 if (typeof V.nextTick === 'function') await V.nextTick();
+                if (!active.value) return;
+                starting = false;
                 host = findHost();
                 if (host && typeof host.addEventListener === 'function') host.addEventListener('scroll', onHostScroll, { passive: true });
-                restoreScroll();
+                if (context) restoreReturn(context);
+                else restoreScroll();
             });
         }
         if (typeof V.onActivated === 'function' && props.autoStart) {
-            V.onActivated(async () => {
+            V.onActivated(() => {
                 active.value = true;
-                if (await c.refreshIfChanged()) {
-                    await V.nextTick();
-                    restoreScroll();
-                }
+                void c.refreshIfChanged();
             });
         }
         if (typeof V.onDeactivated === 'function') V.onDeactivated(() => { active.value = false; });
@@ -156,11 +242,19 @@ export const RecordingsView = {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
             return row && { dictator: row.author, pool: row.poolText };
         }
-        return { c, rowContext, recordingLabel, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
+        function jumpToPending() {
+            const heading = root.value?.querySelector('#crv-pending-title');
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView({ block: 'start' });
+        }
+        const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
+        const showFilterReset = () => c.canReset() && !empty();
+        return { c, rowContext, captureReturn, rememberClickedAction, locateWorklist, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
+            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
     },
     template: `
-<section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view" aria-labelledby="crv-title">
+<section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view"
+         aria-labelledby="crv-title" @click.capture="rememberClickedAction">
   <div class="page-head recordings-head">
     <div class="hline">
       <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
@@ -171,13 +265,18 @@ export const RecordingsView = {
     </a>
   </div>
   <p v-if="c.state.startNotice" class="break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice }}</p>
+  <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
+          style="min-height: 48px; margin-bottom: var(--ui-space-4); white-space: normal"
+          data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
+    {{ c.pendingLabel() }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+  </button>
   <section v-if="trashOpen" id="crv-trash" class="panel" aria-labelledby="crv-trash-title" :aria-busy="trashBusy">
     <h2 id="crv-trash-title">Papierkorb</h2>
     <p v-if="trashError" role="alert">{{ trashError }}</p>
     <p v-else-if="!trashBusy && !trashItems.length">Der Papierkorb ist leer.</p>
     <ul v-if="trashItems.length">
       <li v-for="row in trashItems" :key="row.dictation_id">
-        <strong>{{ row.title || typeLabel(row.recording_type) }} · {{ formatDay(row.recorded_day) }}</strong>
+        <strong>{{ row.title || types[row.recording_type] }} · {{ formatDay(row.recorded_day) }}</strong>
         <p>Wird am {{ formatDay(row.purge_day) }} endgültig gelöscht.</p>
         <button type="button" class="btn btn--primary" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
       </li>
@@ -186,7 +285,7 @@ export const RecordingsView = {
   <!-- The server filters by author, pool, status and period; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
-    <div class="record-filter-grid">
+    <div id="crv-role-filters" class="record-filter-grid">
       <label><span>{{ t.searchLabel }}</span>
         <input type="search" class="record-select" data-testid="filter-search" :placeholder="t.searchPlaceholder"
                autocomplete="off" v-model="c.state.query">
@@ -213,6 +312,12 @@ export const RecordingsView = {
                :placeholder="t.authorAny" :value="c.picker.author" @input="c.pick('author', $event.target.value)">
         <datalist id="crv-authors"><option v-for="o in c.options.authors" :key="o.value" :value="o.label"></option></datalist>
       </label>
+      <label><span>{{ t.typeLabel }}</span>
+        <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
+          <option value="">{{ t.typeAll }}</option>
+          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+        </select>
+      </label>
     </div>
     <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
       <label><span>{{ t.from }}</span>
@@ -222,83 +327,125 @@ export const RecordingsView = {
         <input type="date" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
       </label>
     </div>
-    <div v-if="c.canReset() || c.hasDraftChanges()" class="page-actions record-filter-actions">
+    <div v-if="showFilterReset() || c.hasDraftChanges()" class="page-actions record-filter-actions">
       <button v-if="c.hasDraftChanges()" type="submit" class="button" data-testid="apply">{{ t.apply }}</button>
-      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
+      <button v-if="showFilterReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
   </form>
   <div class="page-actions record-list-actions">
     <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
             aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
             @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-    <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
-            :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
+    <span v-if="c.state.loading && c.state.loaded" class="self-center" role="status">{{ t.refreshing }}</span>
+    <button type="button" class="btn btn--ghost btn--icon" data-recordings-refresh :aria-label="t.refresh" :title="t.refresh"
+            :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.refresh()"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
   </div>
   <div v-if="c.state.denied" role="alert" class="cl-alert" data-testid="denied-state">{{ t.denied }}</div>
   <template v-else>
     <div v-if="c.state.error" role="alert" class="cl-alert" :style="c.errorStyle" data-testid="load-error">
       <span><span v-if="c.state.stale">{{ t.stale }} </span>{{ c.state.error }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" @click="c.load()">{{ t.retry }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" data-recordings-retry
+              :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.retry()">{{ t.retry }}</button>
     </div>
-    <p v-if="c.searchPartial()" class="sort-label" role="status" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
-    <div v-if="c.state.loading" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
+    <p v-if="c.searchPartial() && c.visibleRows().length" class="sort-label" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
+    <div v-if="c.state.loading && !c.state.loaded" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
       <i class="fa-solid fa-spinner cl-spin" aria-hidden="true"></i>
       <p>{{ t.loading }}</p>
     </div>
-    <div v-else-if="c.state.loaded && !c.visibleRows().length && !c.state.error" class="record-empty" data-testid="empty-state">
+    <div v-else-if="empty()" class="record-empty" data-testid="empty-state">
       <div class="empty-icon" aria-hidden="true">◉</div>
       <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
-      <p>{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
+      <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
+      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
     <!-- One responsive list: the grid of .recording-row changes at the prototype breakpoints.
-         The former copies (table "hidden md:table" and cards) are gone; the role cells keep their data-cell markers. -->
+         The row and its secondary actions are separate native buttons. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
-      <section v-for="g in c.groups()" :key="'d:' + g.day" class="date-group" :aria-label="g.caption ? g.title + ', ' + g.caption : g.title">
+      <div class="record-column-head record-row-frame" aria-hidden="true">
+        <div class="record-row-grid">
+          <span class="record-time">{{ t.time }}</span>
+          <span class="record-text">{{ t.recording }}</span>
+          <span class="record-author">{{ t.author }}</span>
+          <span class="record-team">{{ t.pool }}</span>
+          <span class="record-workflow">{{ t.status }}</span>
+          <span class="record-duration">{{ t.duration }}</span>
+        </div>
+      </div>
+      <section v-for="g in c.groups()" :key="g.key || 'd:' + g.day" class="date-group"
+               :id="g.pending ? 'crv-pending' : null" :aria-labelledby="g.pending ? 'crv-pending-title' : null"
+               :aria-label="g.pending ? null : (g.caption ? g.title + ', ' + g.caption : g.title)">
         <div class="date-heading">
-          <h2 data-testid="day-heading">{{ g.title }}</h2>
+          <h2 :id="g.pending ? 'crv-pending-title' : null" :tabindex="g.pending ? -1 : null"
+              :data-testid="g.pending ? 'pending-heading' : 'day-heading'">{{ g.title }}</h2>
           <span v-if="g.caption" class="date-caption">{{ g.caption }}</span>
-          <span class="group-count">{{ g.countText }}</span>
+          <span v-if="g.countText" class="group-count">{{ g.countText }}</span>
         </div>
         <div class="record-group-list" data-testid="cards">
-          <div v-for="r in g.rows" :key="r.key" class="cl-reference-row">
-          <button type="button" class="recording-row" data-row data-card :data-id="r.dictationId" data-testid="open-link"
-             :disabled="!r.dictationId" :aria-label="r.ariaLabel" :aria-describedby="'crv-next-' + r.key + (r.processing ? ' crv-processing-' + r.key : '')" @click.prevent="c.open(r)">
-            <time class="record-time" :datetime="r.datetime || null">{{ r.time }}</time>
-            <span class="record-icon" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM15 3v6h5M9 12h6M9 16h6"/></svg>
-            </span>
-            <span class="record-text">
-              <span class="record-title">{{ recordingLabel(r) }}</span>
-              <span v-if="r.ownTitle" class="record-subtitle" data-testid="own-title">Titel: {{ r.ownTitle }}</span>
-              <span class="record-roles">
-                <span class="record-role"><span class="record-role-label">{{ t.author }}:</span> <span class="dictator-name" data-cell="author" :title="r.author">{{ r.author }}</span></span>
-                <span class="record-role"><span class="record-role-label">{{ t.pool }}:</span> <span class="pool-name" data-cell="pool" :title="r.poolText">{{ r.poolText }}</span></span>
-                <span v-if="r.hasLease" class="record-role">
+          <div v-for="r in g.rows" :key="r.key" class="cl-reference-row record-row-frame" :data-recording-id="r.dictationId">
+            <button type="button" class="recording-row record-row-grid" data-row data-card data-row-action="open" :data-id="r.dictationId" data-testid="open-link"
+                    :disabled="!r.dictationId" :aria-label="r.ariaLabel"
+                    :aria-describedby="[
+                      'crv-workflow-' + r.key, r.typeLabel && 'crv-type-' + r.key,
+                      r.caseDisplay && 'crv-case-' + r.key, (r.processing || r.processingDetail) && 'crv-processing-' + r.key,
+                      r.originalStored && 'crv-stored-' + r.key, r.audience && 'crv-audience-' + r.key
+                    ].filter(Boolean).join(' ')"
+                    @click.prevent="c.open(r)">
+              <time class="record-time" :datetime="r.datetime || null">{{ r.time }}</time>
+              <span class="record-text">
+                <span class="record-title" :id="'crv-title-' + r.key"
+                      :data-testid="r.ownTitle ? 'own-title' : null">{{ recordingLabel(r) }}</span>
+                <span class="record-subtitle record-identifiers">
+                  <span v-if="r.reference">{{ t.recordingNumber }} {{ r.reference }}</span>
+                  <span v-if="r.caseDisplay" :id="'crv-case-' + r.key">{{ t.caseId }} {{ r.caseDisplay }}</span>
+                  <span v-if="r.fallbackText" class="date-fallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip">{{ r.fallbackText }}</span>
+                  <span v-else-if="r.isFallback" class="date-fallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip">{{ r.fallbackLabel }}</span>
+                </span>
+                <span v-if="r.typeLabel" :id="'crv-type-' + r.key" class="cl-badge" data-testid="recording-type">{{ r.typeLabel }}</span>
+                <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
+                  <span class="cl-sr-only">Spracherkennung: </span>
+                  <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span>
+                  <span v-if="r.processingDetail" data-testid="recording-text-detail">{{ r.processingDetail }}</span>
+                </span>
+                <span v-if="r.originalStored" :id="'crv-stored-' + r.key" class="record-subtitle" data-testid="original-stored">{{ t.recordingSaved }} <span aria-hidden="true">✓</span></span>
+              </span>
+              <span class="record-author">
+                <span class="dictator-name" data-cell="author">{{ r.author }}</span>
+                <span v-if="r.hasLease" class="record-subtitle">
                   <span class="dictator-name" data-cell="lease"><span class="record-role-label font-normal">{{ t.lease }}:</span> {{ r.leaseHolder }}</span>
                 </span>
               </span>
-              <span class="record-subtitle" :class="r.isFallback ? 'date-fallback' : ''"><span>Diktat {{ r.reference }}</span><span v-if="r.fallbackText" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackText }}</span><span v-else-if="r.isFallback" data-testid="fallback" :title="r.fallbackTip" :aria-label="r.fallbackTip"> · {{ r.fallbackLabel }}</span></span>
-              <span v-if="r.processing" :id="'crv-processing-' + r.key" class="cl-processing" data-testid="recording-text-state">{{ r.processing }}</span>
-            </span>
-            <span class="status" :id="'crv-next-' + r.key" :class="r.needsAction ? 'wartet' : r.statusClass"
-                   data-testid="recording-next-step" :data-action-needed="r.needsAction ? 'true' : 'false'"><span>{{ r.nextStep }}</span></span>
-            <span class="record-source" hidden></span>
-            <span class="record-duration">{{ r.duration }}</span>
-            <span class="record-chevron" aria-hidden="true">›</span>
-          </button>
-          <details v-if="r.dictationId" class="cl-id-disclosure" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
-            <summary :aria-label="'Kennung anzeigen: ' + r.heading + ' ' + r.reference"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
-            <label class="cl-id-value">Vollständige Diktatkennung
-              <textarea readonly rows="2" :value="r.dictationId" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung"></textarea>
-              <span>Zum Kopieren markieren.</span>
-            </label>
-          </details>
+              <span v-if="r.isReport" class="record-team">
+                <span class="record-team-label">{{ t.pool }}: </span><span data-cell="pool">{{ r.poolText }}</span>
+                <span v-if="r.audience" :id="'crv-audience-' + r.key" class="record-subtitle" data-testid="recording-audience">{{ t.visibleTo }}: {{ r.audience }}</span>
+              </span>
+              <span class="record-workflow" :id="'crv-workflow-' + r.key">
+                <span v-if="r.isReport" class="status" :class="r.statusClass"><span class="cl-sr-only">Arbeitsstand:</span> {{ r.status }}</span>
+                <span class="record-next-step" :id="'crv-next-' + r.key" data-testid="recording-next-step"
+                      :data-action-needed="r.needsAction ? 'true' : 'false'">{{ r.nextStep }}</span>
+              </span>
+              <span class="record-duration">{{ r.duration }}</span>
+            </button>
+            <div v-if="r.dictationId" class="record-actions">
+              <button v-if="r.canCorrect" type="button" class="btn btn--primary" data-row-action="correction" :aria-describedby="'crv-title-' + r.key"
+                      @click="c.open(r, 'correction')">{{ t.checkText }}</button>
+              <button type="button" class="btn btn--quiet btn--icon record-chevron" data-row-action="details" :aria-label="t.openDetails" :title="t.openDetails"
+                      :aria-describedby="'crv-title-' + r.key" @click="c.open(r, 'details')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <div v-if="r.dictationId" class="record-actions" style="grid-column: 1 / -1">
+              <a v-if="r.inWorklist === true" href="#/arbeitsliste" class="btn btn--quiet cl-load-action"
+                 style="white-space: nowrap" data-row-action="worklist"
+                 :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
+                 @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
+              <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
+            </div>
           </div>
         </div>
       </section>
     </div>
     <div v-if="c.state.loaded && c.state.nextCursor" class="cl-more">
-      <button type="button" class="btn btn--ghost" data-testid="load-more" :disabled="c.state.loadingMore" @click="c.loadMore()">
+      <button type="button" class="btn btn--ghost" data-testid="load-more" style="min-height: 48px" :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.loadMore()">
         {{ c.state.loadingMore ? t.loadingMore : t.loadMore }}
       </button>
     </div>

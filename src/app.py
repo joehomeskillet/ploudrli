@@ -20,8 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import (Flask, Response, flash, g, jsonify, make_response, redirect, render_template,
-                   request, send_file, session, url_for)
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -707,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1031,8 +1030,6 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
-    if _clinic_mode_enabled() and '_user_id' in session:
-        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1048,10 +1045,12 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
-    also receive a 401 on form endpoints.
+    A request is API-shaped when it targets an /api/ path, presented an
+    API token in any of the forms token_auth accepts, or explicitly asks
+    for JSON (JSON body, XMLHttpRequest, or an Accept header preferring
+    JSON). The data path prefixes of the clinic error pages (e.g. /admin/)
+    are not used here: a browser page load of such a path keeps the login
+    redirect.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1059,16 +1058,18 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
-    if request.path.startswith('/api/') or presented_token or clinic_json:
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
+    )
+    if request.path.startswith('/api/') or presented_token or asks_for_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
-
-    if getattr(g, 'clinic_session_expired', False):
-        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
-        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
@@ -1095,7 +1096,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1148,7 +1148,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1521,6 +1520,7 @@ def register_clinic_audio(flask_app):
         return may(user.id, name, dictation)
 
     originals_root = startup.originals_root(flask_app)
+    graphic_store = GraphicStore(originals_root)
     load_sources = app_wiring.make_source_loader(originals_root)
     protection_store = app_wiring.DurableProtectionStore(
         lambda user_id, dictation_id: may(user_id, 'play', db.session.get(ClinicDictation, dictation_id)),
@@ -1531,6 +1531,10 @@ def register_clinic_audio(flask_app):
         dictation = db.session.get(ClinicDictation, dictation_id)
         return None if dictation is None else bundle_store.load(
             dictation, originals_root, load_sources, include_audio=include_audio)
+
+    def bundle_graphic(actor, dictation_id, object_id):
+        _, data = graphic_store.get(dictation_id, object_id, actor_user_id=actor)
+        return data
 
     def bundle_persist(actor, dictation_id, doc, audio, expected):
         return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
@@ -1566,7 +1570,7 @@ def register_clinic_audio(flask_app):
     flask_app.register_blueprint(routes_bundle.create_blueprint(
         bundle_load, lambda actor, dictation_id, action: may(actor, action, db.session.get(ClinicDictation, dictation_id)),
         bundle_persist, lambda scope, digest, operation: bundle_store.run_locked(scope, digest, operation, run_once, may),
-        managed_client))
+        managed_client, bundle_graphic))
     flask_app.register_blueprint(routes_live.create_blueprint(
         may_edit_live, IngestService(originals_root), drafts=drafts,
         stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
@@ -1578,7 +1582,7 @@ def register_clinic_audio(flask_app):
         run_once=run_once, require_if_match=True))
     flask_app.register_blueprint(routes_correction_documents.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation)))
-    flask_app.register_blueprint(create_graphics_blueprint(GraphicStore(originals_root)))
+    flask_app.register_blueprint(create_graphics_blueprint(graphic_store))
     # V8 alignment (v8-86)
     from src.clinic import alignment_job, routes_alignment
     from src.services.job_queue import register_clinic_handler
@@ -1591,8 +1595,7 @@ def register_clinic_audio(flask_app):
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):
@@ -1608,7 +1611,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1627,7 +1631,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
@@ -1678,17 +1686,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

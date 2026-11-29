@@ -1,7 +1,6 @@
 /* Clinic list views: Arbeitsliste (P02) and Aufnahmen (P01), one consistent look.
  * Tokens and primitives only (static/css/tokens.css, primitives.css, styles.css):
- * no raw colours. Loaded after primitives.css; the compiled Tailwind utilities
- * (md:hidden, hidden md:table, sr-only) still follow it. */
+ * no raw colours. Loaded after primitives.css; the compiled Tailwind utilities follow it. */
 
 .cl-view {
     display: flex;
@@ -34,6 +33,7 @@
 .v8-ui .clinic-recordings-view .record-filter-grid .record-select {
     width: 100%;
     min-width: 0;
+    min-height: 48px;
     padding: var(--ui-space-2) var(--ui-space-3);
     font: inherit;
     font-weight: 400;
@@ -44,7 +44,7 @@
     margin-block-start: var(--ui-space-2);
 }
 .v8-ui .clinic-recordings-view :is(.record-filter-actions, .record-list-actions) { justify-content: flex-end; }
-.v8-ui .clinic-recordings-view .record-list-actions .btn { min-width: 48px; }
+.v8-ui .clinic-recordings-view .record-list-actions .btn { min-width: 48px; min-height: 48px; }
 .v8-ui .clinic-recordings-view .record-list-actions { margin-block-end: var(--ui-space-2); }
 .v8-ui .clinic-recordings-view .record-group-list {
     border: 0;
@@ -57,7 +57,7 @@
 .v8-ui .clinic-recordings-view .recording-row:not(:hover, :focus-visible) { background: transparent; }
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: var(--ui-space-8); }
-    .v8-ui .clinic-recordings-view .record-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .v8-ui .clinic-recordings-view .record-filter-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (min-width: 1800px) {
     .v8-ui .content:has(> .clinic-recordings-view) { padding-inline: calc(var(--ui-space-8) + var(--ui-space-1)); }
@@ -89,7 +89,6 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.v8-ui .clinic-recordings-view .recording-row > .status,
 .v8-ui .clinic-worklist-view .status.cl-workflow-status {
     font-size: var(--fs-meta);
     line-height: 1.4;
@@ -97,38 +96,125 @@
     overflow-wrap: normal;
     max-width: 100%;
 }
-.v8-ui .clinic-recordings-view .recording-row > .status::before,
 .v8-ui .clinic-worklist-view .cl-workflow-status::before { flex-shrink: 0; }
-.v8-ui .clinic-recordings-view .recording-row > .status { overflow-wrap: anywhere; }
-.v8-ui .clinic-recordings-view .recording-row > .status[data-action-needed="true"] {
-    color: var(--v8-text);
-    background: var(--v8-s2);
-    border: 1px solid currentColor;
+.v8-ui .clinic-recordings-view .record-select { border-color: var(--v8-text-2) !important; }
+.v8-ui .clinic-recordings-view .record-select:focus-visible { outline: 2px solid var(--v8-text); }
+.v8-ui #crv-pending-title { scroll-margin-block-start: var(--ui-space-2); }
+.v8-ui #crv-pending-title:focus { outline: 2px solid var(--v8-text); outline-offset: 2px; }
+
+.v8-ui .clinic-recordings-view .record-timeline {
+    --record-columns: 3.5rem minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) 3rem;
+    --record-gap: var(--sp-3);
+    --record-action-width: 7rem;
 }
-.v8-ui .clinic-recordings-view :is(.record-search, .record-select, .cl-id-value textarea) { border-color: var(--v8-text-2) !important; }
-.v8-ui .clinic-recordings-view .record-select:disabled {
-    opacity: 1;
-    background-color: var(--v8-s2);
+.v8-ui .clinic-recordings-view .record-row-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--record-action-width);
+    gap: var(--sp-2);
+    border-block-end: 1px solid var(--border-primary);
+}
+.v8-ui .clinic-recordings-view .record-column-head {
+    margin-block-end: var(--sp-3);
     color: var(--v8-text-2);
+    font-size: var(--fs-meta);
+    font-weight: 600;
 }
-.v8-ui .clinic-recordings-view :is(.record-search:focus-within, .record-select:focus-visible, .cl-id-value textarea:focus-visible) {
-    outline: 2px solid var(--v8-text);
+.v8-ui .clinic-recordings-view .record-row-grid {
+    display: grid;
+    grid-template-columns: var(--record-columns);
+    grid-template-areas: "time title author team workflow duration";
+    align-items: start;
+    gap: var(--record-gap);
+    padding: var(--sp-3) var(--sp-2);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.v8-ui .clinic-recordings-view .recording-row {
+    min-width: 0;
+    min-height: 48px;
+    border: 0;
+    border-radius: 0;
+    font-weight: 400;
 }
 .v8-ui .clinic-recordings-view .recording-row:focus-visible { outline-color: var(--v8-text); }
-.v8-ui .clinic-recordings-view :is(.record-search, .record-select:not(:disabled), .page-actions button, .cl-id-disclosure > summary) {
-    min-height: 48px !important;
+.v8-ui .clinic-recordings-view .record-row-grid > .record-time { grid-area: time; }
+.v8-ui .clinic-recordings-view .record-row-grid > .record-text { grid-area: title; }
+.v8-ui .clinic-recordings-view .record-row-grid > .record-author { grid-area: author; }
+.v8-ui .clinic-recordings-view .record-row-grid > .record-team { grid-area: team; }
+.v8-ui .clinic-recordings-view .record-row-grid > .record-workflow { grid-area: workflow; }
+.v8-ui .clinic-recordings-view .record-row-grid > .record-duration { grid-area: duration; text-align: right; }
+.v8-ui .clinic-recordings-view .record-row-grid > :is(.record-time, .record-duration) {
+    font: inherit;
+    font-variant-numeric: tabular-nums;
 }
-.v8-ui .clinic-recordings-view .cl-id-disclosure > summary { min-width: 48px; }
-.v8-ui .clinic-recordings-view .cl-id-disclosure > summary:focus-visible { outline-color: var(--v8-text); }
-@media (min-width: 701px) {
-    .v8-ui .clinic-recordings-view .recording-row {
-        grid-template-columns: 55px 36px minmax(0, 1fr) minmax(0, 24rem) 63px 18px;
+.v8-ui .clinic-recordings-view .record-team-label { display: none; }
+.v8-ui .clinic-recordings-view .record-subtitle {
+    color: var(--v8-text-2);
+    font-size: var(--fs-meta);
+    white-space: normal;
+    overflow: visible;
+}
+.v8-ui .clinic-recordings-view .record-identifiers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+}
+.v8-ui .clinic-recordings-view .recording-row .status {
+    font-size: var(--fs-meta);
+    white-space: normal;
+    max-width: 100%;
+}
+.v8-ui .clinic-recordings-view .recording-row .status::before { flex-shrink: 0; }
+.v8-ui .clinic-recordings-view :is(.record-next-step, .cl-processing > [data-testid="recording-text-detail"]) { display: block; }
+.v8-ui .clinic-recordings-view .record-next-step[data-action-needed="true"] { font-weight: 650; }
+.v8-ui .clinic-recordings-view .record-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--sp-1);
+    padding-block: var(--sp-2);
+}
+.v8-ui .clinic-recordings-view .record-actions .btn { min-height: 48px; }
+.v8-ui .clinic-recordings-view .record-actions .btn:focus-visible { outline-color: var(--v8-text); }
+.v8-ui .clinic-recordings-view .record-actions .btn--primary {
+    background: var(--bg-button);
+    border-color: var(--bg-button);
+    color: var(--text-button);
+}
+.v8-ui .clinic-recordings-view .record-actions .btn--primary:hover:not(:disabled) {
+    background: var(--bg-button-hover);
+    border-color: var(--bg-button-hover);
+}
+.v8-ui .clinic-recordings-view .record-actions .record-chevron {
+    display: inline-flex;
+    min-width: 48px;
+    color: var(--v8-text-2);
+}
+@media (max-width: 939px) {
+    .v8-ui .clinic-recordings-view .record-timeline {
+        --record-columns: 3rem minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 3rem;
+        --record-gap: var(--sp-2);
+    }
+    .v8-ui .clinic-recordings-view .record-row-grid {
+        grid-template-areas: "time title author workflow duration" ". team . . .";
+    }
+    .v8-ui .clinic-recordings-view .record-column-head .record-row-grid { grid-template-areas: "time title author workflow duration"; }
+    .v8-ui .clinic-recordings-view .record-column-head .record-team { display: none; }
+    .v8-ui .clinic-recordings-view .record-team-label { display: inline; }
+}
+@media (min-width: 1200px) {
+    .v8-ui .clinic-recordings-view .record-timeline {
+        --record-columns: 5rem minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) 3.5rem;
+        --record-action-width: 10rem;
+    }
+    .v8-ui .clinic-recordings-view .record-actions {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: flex-end;
     }
 }
-@media (min-width: 701px) and (max-width: 1000px) {
-    .v8-ui .clinic-recordings-view .recording-row {
-        grid-template-columns: 45px 33px minmax(0, 1fr) minmax(0, 35%) 52px 13px;
-    }
+@media (min-width: 1800px) {
+    .v8-ui .clinic-recordings-view .record-timeline { --record-gap: var(--sp-5); }
 }
 .clinic-worklist-view .worktable .statuscol { width: 11rem; }
 
@@ -148,37 +234,17 @@
     .v8-ui .clinic-worklist-view .worktable .group-row, .v8-ui .clinic-worklist-view .worktable .group-row th { display: block; white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* Full identifiers stay available without stretching the default list rows. */
-.clinic-recordings-view .cl-reference-row { position: relative; border-bottom: 1px solid var(--border-primary); }
-.clinic-recordings-view .cl-reference-row:last-child { border-bottom: 0; }
-.clinic-recordings-view .cl-reference-row .recording-row { border-bottom: 0; }
-.clinic-recordings-view .cl-reference-row .record-title { padding-right: 34px; }
-.clinic-recordings-view .cl-reference-row > .cl-id-disclosure { position: absolute; right: 4px; top: 4px; }
-.clinic-recordings-view .cl-id-disclosure > summary { display: grid; place-items: center; width: 44px; height: 44px; }
-:is(.clinic-recordings-view, .clinic-worklist-view) .cl-id-disclosure > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-meta); }
-:is(.clinic-recordings-view, .clinic-worklist-view) .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-:is(.clinic-recordings-view, .clinic-worklist-view) .cl-id-value { display: grid; gap: var(--sp-1); padding: var(--sp-2); color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); font-size: var(--fs-meta); white-space: normal; }
-.clinic-recordings-view .cl-id-disclosure[open] { position: static; padding: 0 var(--sp-3) var(--sp-3); }
-.clinic-recordings-view .cl-id-disclosure[open] > summary { position: absolute; right: 4px; top: 4px; }
-.clinic-recordings-view .cl-id-value { max-width: 28rem; margin-left: auto; }
+/* Worklist identifier disclosure. */
+.clinic-worklist-view .cl-id-disclosure > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-meta); }
+.clinic-worklist-view .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.clinic-worklist-view .cl-id-value { display: grid; gap: var(--sp-1); padding: var(--sp-2); color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); font-size: var(--fs-meta); white-space: normal; }
 .clinic-worklist-view .cl-id-disclosure > summary { min-height: 24px; width: fit-content; }
-:is(.clinic-recordings-view, .clinic-worklist-view) .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: 12px; overflow-wrap: anywhere; }
+.clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: 12px; overflow-wrap: anywhere; }
+
 
 @media (prefers-reduced-motion: reduce) {
-    .v8-ui .clinic-recordings-view .recording-row { transition: none; }
+    .v8-ui .clinic-recordings-view :is(.recording-row, .record-actions .btn) { transition: none; }
 }
-@media (max-width: 700px) {
-    /* Keep the first result in view below the taller phone header. */
-    .v8-ui .clinic-recordings-view .recordings-head {
-        gap: var(--sp-2);
-        margin-bottom: var(--sp-2);
-    }
-    .v8-ui .clinic-recordings-view .recording-row { padding-block: 12px; }
-    .v8-ui .clinic-recordings-view .recording-row > .status { grid-column: 2; grid-row: 3; margin-left: 0; }
-    .v8-ui .clinic-recordings-view .record-chevron { display: block; grid-column: 3; grid-row: 3; justify-self: end; }
-    .v8-ui .clinic-worklist-view .listbody.has-detail { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* ---- Heading ------------------------------------------------------------ */
 
 .cl-head {
@@ -643,7 +709,6 @@
     background-repeat: no-repeat;
 }
 .cl-filterbar input[list]::-webkit-calendar-picker-indicator { opacity: 0; }
-.cl-filters-toggle { display: none; }
 @media (min-width: 1100px) {
     .cl-filterbar { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }
 }
@@ -699,93 +764,5 @@
     white-space: nowrap;
 }
 
-/* Cards (phone) for the Aufnahmen list */
-.cl-cards { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-.cl-card {
-    padding: var(--sp-3) var(--sp-4);
-    background: var(--bg-secondary);
-    border: var(--border-hairline) solid var(--border-primary);
-    border-radius: var(--radius-lg);
-}
-.cl-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 28px; }
-.cl-card dl { margin: var(--sp-2) 0 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-meta); }
-.cl-card dt { color: var(--text-muted); }
-.cl-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
 .cl-scroller { max-height: 72vh; overflow-y: auto; min-width: 0; padding-right: var(--sp-1); }
 .cl-more { display: flex; justify-content: center; padding: var(--sp-3) 0; }
-
-/* ---- Phone (below 768px): rows as cards, full-width sheets -------------------------------------- */
-
-@media (max-width: 767.98px) {
-    .cl-toolbar { padding: var(--sp-2); }
-    .cl-toolbar__search { flex: 1 1 100%; max-width: none; }
-    .cl-select { flex: 1 1 8rem; max-width: none; }
-    .cl-toolbar__spacer { display: none; }
-    .cl-last-update { white-space: normal; }
-    .cl-condition { grid-template-columns: 1fr; }
-    .cl-checklist { grid-template-columns: 1fr; }
-    .cl-condition > .btn { justify-self: start; }
-
-    .cl-popover {
-        position: fixed;
-        top: auto;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: auto;
-        max-height: 80vh;
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    }
-
-    .cl-tablewrap { background: transparent; border: 0; overflow: visible; }
-    .cl-table, .cl-table tbody, .cl-table tr, .cl-table td { display: block; width: 100%; }
-    .cl-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-    .cl-table tbody { display: flex; flex-direction: column; gap: var(--sp-2); }
-    .cl-row {
-        padding: var(--sp-2) var(--sp-3);
-        background: var(--bg-secondary);
-        border: var(--border-hairline) solid var(--border-primary);
-        border-radius: var(--radius-lg);
-    }
-    .cl-row[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--border-focus); border-color: var(--border-focus); }
-    .cl-row[aria-selected="true"] td:first-child { box-shadow: none; }
-    .cl-table tbody td { white-space: normal; }
-    .cl-table tbody td, .cl-row:hover td, .cl-row[aria-selected="true"] td {
-        display: grid;
-        grid-template-columns: minmax(6.5rem, 38%) 1fr;
-        gap: var(--sp-2);
-        align-items: center;
-        height: auto;
-        min-height: 32px;
-        padding: var(--sp-1) 0;
-        background: transparent;
-        border-bottom: 0;
-        box-shadow: none;
-        text-align: left;
-    }
-    .cl-table tbody td.cl-empty { display: none; }
-    .cl-table tbody td > .cl-pill { justify-self: start; }
-    .cl-table tbody td::before {
-        content: attr(data-label);
-        font-size: var(--fs-meta);
-        color: var(--text-muted);
-    }
-    .cl-table tbody td.cl-num { text-align: left; }
-    .cl-group { display: block; }
-    .cl-group th { display: block; border-radius: var(--radius-md); border: var(--border-hairline) solid var(--border-primary); }
-    .cl-pager { border: 0; padding: var(--sp-3) 0; }
-    .cl-body { grid-template-columns: 1fr; }
-
-    .cl-filters-toggle { display: inline-flex; }
-    .cl-filterbar { grid-template-columns: 1fr 1fr; padding: var(--sp-3); }
-    .cl-filterbar[data-collapsed="true"] { display: none; }
-    .cl-filterbar > label:nth-child(-n+3) { grid-column: 1 / -1; }
-    .cl-filterbar__actions { grid-column: 1 / -1; }
-    .cl-filterbar__actions .btn { flex: 1 1 0; }
-    .cl-scroller { max-height: none; overflow: visible; padding-right: 0; }
-}
-
-@media (min-width: 768px) {
-    .cl-filterbar[data-collapsed="true"] { display: grid; }
-}

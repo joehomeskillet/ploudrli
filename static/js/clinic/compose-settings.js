@@ -24,6 +24,7 @@
 import { createPreferencesComponent, WORKSTATION_FIELDS, WORKSTATION_ORIGINS } from './preferences-ui.js';
 import { createHandmicController } from './handmic-webhid.js';
 import { CorrectionModes } from './correction-modes-ui.js';
+import { captureChord, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
 import { surfaceFor } from './tokens.js';
 import {
     CONFIGURABLE_ACTIONS as ACTIONS, TEXT as PEDAL_TEXT, createKeyCapture, loadSettings, normalizeSettings, saveSettings,
@@ -378,13 +379,13 @@ export function createConsentComponent(Vue, client, props = {}) {
 
 // Class bundles for the V8 look. The app's utility reset (preflight) wins over the element rules of clinic-v8.css, so headings
 // get their sizes here; the buttons of the unowned preferences child are skinned from outside.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
+const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
     + '[&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]';
-const DANGER = 'danger max-[760px]:min-h-11 [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
+const DANGER = 'danger [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
 const NOTE_BURGUNDY = 'note burgundy [.dark_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
 const NOTE_WARNING = 'note warning [.dark_&]:!bg-[var(--v8-s2)] [.dark_&]:!border-[color:var(--line)] [.dark_&]:!text-[color:var(--v8-text)] '
     + '[[data-theme=dark]_&]:!bg-[var(--v8-s2)] [[data-theme=dark]_&]:!border-[color:var(--line)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
-const PRIMARY = 'primary max-[760px]:min-h-11 !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold !px-[13px] hover:!bg-[var(--brand2)]';
+const PRIMARY = 'primary !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold !px-[13px] hover:!bg-[var(--brand2)]';
 const CHILD_BUTTONS = '[&_.btn]:!min-h-12 [&_.btn]:rounded-lg [&_.btn]:border [&_.btn]:border-[color:var(--line)] [&_.btn]:bg-[var(--surface)] [&_.btn]:px-[13px] [&_.btn]:text-[13px] [&_.btn]:font-semibold [&_.btn]:text-[color:var(--v8-text)] [&_.btn:disabled]:opacity-50 '
     + '[&_button[type=submit]]:!bg-[var(--ink)] [&_button[type=submit]]:!border-[color:var(--ink)] [&_button[type=submit]]:!text-[color:var(--v8-on-ink,var(--ui-surface))]';
 const CHOICES = '[&_legend]:mb-2 [&_legend]:text-[12px] [&_legend]:font-bold [&_fieldset]:m-0 [&_fieldset]:mb-4 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0 '
@@ -419,14 +420,12 @@ const PEDAL_TEMPLATE = `
   </div>
   <p v-if="!rows().length" class="hint mt-3" role="status" data-testid="clinic-settings-pedal-empty">{{ labels.empty }}</p>
   <div v-else class="table-wrap mt-4">
-    <table class="max-[760px]:block" :aria-label="labels.title">
-      <thead class="max-[760px]:sr-only"><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th><th scope="col"><span class="sr-only">{{ labels.remove }}</span></th></tr></thead>
-      <tbody class="max-[760px]:block">
-        <tr v-for="r in rows()" :key="r.code" :data-code="r.code"
-            class="max-[760px]:grid max-[760px]:gap-2 max-[760px]:p-3 max-[760px]:border-b max-[760px]:border-[color:var(--line)] max-[760px]:last:border-0 max-[760px]:[&_td]:p-0 max-[760px]:[&_td]:border-0">
-          <td><span class="hidden max-[760px]:inline">{{ labels.key }} </span><kbd class="tag neutral">{{ r.code }}</kbd></td>
+    <table :aria-label="labels.title">
+      <thead><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th><th scope="col"><span class="sr-only">{{ labels.remove }}</span></th></tr></thead>
+      <tbody>
+        <tr v-for="r in rows()" :key="r.code" :data-code="r.code">
+          <td><kbd class="tag neutral">{{ r.code }}</kbd></td>
           <td>
-            <span class="hidden max-[760px]:block">{{ labels.action }}</span>
             <select class="w-full min-w-0 !pl-3 !pr-8 !text-[13px]" style="border-color: var(--v8-input-line)"
                     :value="r.action" :aria-label="labels.action + ' ' + r.code" @change="setAction(r.code, $event.target.value)">
               <option v-for="a in actions" :key="a" :value="a">{{ labels.actions[a] }}</option>
@@ -457,6 +456,123 @@ const PEDAL_TEMPLATE = `
   <p v-if="saveError" class="${NOTE_WARNING}" role="alert">{{ labels.notSaved }}</p>
 </section>`;
 
+const KEY_BINDINGS_TEMPLATE = `
+<section ref="panel" class="panel col-span-full" aria-labelledby="clinic-settings-shortcuts-title" data-testid="clinic-settings-key-bindings">
+  <h2 id="clinic-settings-shortcuts-title">Tastenkürzel</h2>
+  <p class="hint">{{ scope }}</p>
+  <p v-if="state.error && state.errorAction == null" id="clinic-shortcut-error" class="${NOTE_BURGUNDY}" role="alert">{{ state.error }}</p>
+  <p v-if="state.version === null && !state.error" class="hint mt-3" role="status">Tastenkürzel werden geladen …</p>
+  <button v-if="state.version === null && state.error" type="button" class="mt-3 !min-h-12" :disabled="state.busy" @click="load()">Erneut laden</button>
+  <template v-if="state.version !== null">
+    <p v-if="!hasOverrides" class="hint mt-3">Keine eigenen Tastenkürzel. Es gelten die Standardwerte.</p>
+    <ul class="mt-3" role="list">
+      <li v-for="(label, action) in actionLabels" :key="action" class="py-2" style="border-bottom: 1px solid var(--line)">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold">{{ label }}</span>
+            <kbd v-if="state.bindings[action]" class="tag neutral" style="white-space: normal; overflow-wrap: anywhere">{{ state.bindings[action] }}</kbd>
+            <span v-else class="hint">Nicht zugewiesen</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button :id="'clinic-shortcut-edit-' + action" type="button" class="!min-h-12" :disabled="state.busy"
+                    :aria-label="label + ': Kürzel ändern'" :aria-expanded="editing === action"
+                    :aria-controls="editing === action ? 'clinic-shortcut-form-' + action : null" @click="edit(action)">Ändern</button>
+            <button type="button" class="!min-h-12" :disabled="state.busy" :aria-label="label + ': auf Standard zurücksetzen'"
+                    :aria-describedby="state.error && state.errorAction === action ? 'clinic-shortcut-error-' + action : null"
+                    @click="restore(action)">Zurücksetzen</button>
+          </div>
+        </div>
+        <p v-if="state.error && state.errorAction === action" :id="'clinic-shortcut-error-' + action" class="${NOTE_BURGUNDY}" role="alert">{{ state.error }}</p>
+        <p role="status" :class="{ 'note': state.notice && state.noticeAction === action }">{{ state.noticeAction === action ? state.notice : '' }}</p>
+        <form v-if="editing === action" :id="'clinic-shortcut-form-' + action" class="mt-3" @submit.prevent="save(action)">
+          <label class="block font-semibold" :for="'clinic-shortcut-input-' + action">Neues Kürzel für {{ label }}</label>
+          <p id="clinic-shortcut-hint" class="hint mb-2">Kürzel eintippen (z. B. Alt+Shift+P) oder über «Tasten erfassen» drücken.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <input :id="'clinic-shortcut-input-' + action" v-model="draft" required type="text" class="!min-h-12 min-w-0 sm:!w-64" style="border: 1px solid var(--v8-text-2)"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" :readonly="state.busy"
+                   :aria-invalid="state.error && state.errorAction === action ? 'true' : null"
+                   :aria-describedby="'clinic-shortcut-hint' + (state.error && state.errorAction === action ? ' clinic-shortcut-error-' + action : '')">
+            <button type="button" class="!min-h-12" :disabled="state.busy" :aria-pressed="capturing"
+                    @click="toggleCapture" @keydown="capture" @blur="capturing = false">Tasten erfassen</button>
+            <button type="submit" class="primary !min-h-12" :disabled="state.busy">Speichern</button>
+            <button type="button" class="!min-h-12" :disabled="state.busy" @click="edit(action)">Abbrechen</button>
+          </div>
+          <p class="hint" role="status">{{ capturing ? 'Kürzel jetzt drücken. Mit Esc abbrechen.' : '' }}</p>
+        </form>
+      </li>
+    </ul>
+    <button type="button" class="mt-3 !min-h-12" :disabled="state.busy"
+            :aria-describedby="state.error && state.errorAction == null ? 'clinic-shortcut-error' : null"
+            @click="restore()">Alle Kürzel zurücksetzen</button>
+  </template>
+  <p class="text-status" :class="{ 'note': state.notice && state.noticeAction == null }" role="status">{{ state.noticeAction == null ? state.notice : '' }}</p>
+</section>`;
+
+function createKeyBindingsSettingsComponent(Vue, client, accountId) {
+    return {
+        template: KEY_BINDINGS_TEMPLATE,
+        setup() {
+            const { state, load, set, reset } = useKeyBindings(Vue, client, accountId);
+            const editing = Vue.ref(null);
+            const draft = Vue.ref('');
+            const capturing = Vue.ref(false);
+            const panel = Vue.ref(null);
+            const hasOverrides = Vue.computed(() => Object.keys(KEY_BINDING_LABELS)
+                .some((action) => state.bindings[action] !== state.defaults[action]));
+            const focus = (id) => Vue.nextTick(() => panel.value?.querySelector(`#${id}`)?.focus());
+
+            function edit(action) {
+                capturing.value = false;
+                const closing = editing.value === action;
+                editing.value = closing ? null : action;
+                if (!closing) draft.value = state.bindings[action] ?? '';
+                return focus(`clinic-shortcut-${closing ? 'edit' : 'input'}-${action}`);
+            }
+
+            function toggleCapture(event) {
+                capturing.value = !capturing.value;
+                if (capturing.value) event.currentTarget.focus();
+            }
+
+            function capture(event) {
+                if (!capturing.value || state.busy || event.isComposing || event.repeat) return;
+                if (event.key === 'Tab' || event.key === 'Escape') {
+                    capturing.value = false;
+                    return;
+                }
+                const chord = captureChord(event);
+                if (!chord) return;
+                event.preventDefault();
+                draft.value = chord;
+                capturing.value = false;
+                return focus(`clinic-shortcut-input-${editing.value}`);
+            }
+
+            async function save(action) {
+                if (state.busy || editing.value !== action) return;
+                if (await set(action, draft.value.trim())) await edit(action);
+                else await focus(`clinic-shortcut-input-${action}`);
+            }
+
+            async function restore(action) {
+                if (state.busy) return;
+                const prompt = action == null
+                    ? 'Alle Tastenkürzel auf die Standardwerte zurücksetzen?'
+                    : `Tastenkürzel für «${KEY_BINDING_LABELS[action]}» auf den Standardwert zurücksetzen?`;
+                if (!globalThis.confirm(prompt)) return;
+                if (await reset(action) && editing.value !== null && (action == null || editing.value === action)) {
+                    draft.value = state.bindings[editing.value] ?? '';
+                }
+            }
+
+            return {
+                state, load, actionLabels: KEY_BINDING_LABELS, scope: KEY_BINDING_SCOPE,
+                panel, editing, draft, capturing, hasOverrides, edit, toggleCapture, capture, save, restore,
+            };
+        },
+    };
+}
+
 const HANDMIC_STATUS = Object.freeze({
     disconnected: 'Kein Handmikrofon verbunden.',
     pairing: 'Verbindung wird hergestellt …',
@@ -471,7 +587,7 @@ function createHandmicSettingsComponent(Vue, hid) {
   <h2 id="clinic-settings-handmic-title">Handmikrofon (WebHID)</h2>
   <p class="hint mb-3">Für unterstützte Geräte im HID-Modus. Alternativ den Tastaturmodus des Geräts verwenden.</p>
   <div class="actions">
-    <button v-if="available" type="button" class="max-[760px]:min-h-11"
+    <button v-if="available" type="button"
             :disabled="state.status === 'pairing' || state.status === 'connected'" @click="pair">Handmikrofon koppeln</button>
   </div>
   <div class="mt-3" role="status">
@@ -499,7 +615,7 @@ const CONSENT_TEMPLATE = `
   </div>
   <p class="hint mb-2">{{ labels.optIn }}</p>
   <dl class="keyvalues">
-    <div class="max-[760px]:!grid-cols-1 max-[760px]:!gap-1"><dt>{{ view.statement.label }}</dt><dd data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd></div>
+    <div><dt>{{ view.statement.label }}</dt><dd data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd></div>
     <div><dt>{{ labels.embeddings }}</dt><dd data-testid="clinic-settings-consent-count">{{ view.embeddingCount }}</dd></div>
   </dl>
   <ul v-if="view.history.length" role="list" class="hint mt-3" :aria-label="labels.history">
@@ -702,6 +818,7 @@ export const SETTINGS_TEMPLATE = `
         <section class="panel clinic-settings-correction ${CHOICES} [&_legend]:!text-[16px] [&_legend]:!mb-[14px] [&_legend]:tracking-[-0.2px] [&_[role=alert]]:mt-3 [&_[role=alert]]:rounded-lg [&_[role=alert]]:border [&_[role=alert]]:border-[color:var(--line)] [&_[role=alert]]:bg-[var(--v8-s2)] [&_[role=alert]]:p-3 [&_[role=alert]]:text-xs [&_.clinic-correction-mode]:grid [&_.clinic-correction-mode]:grid-cols-[auto_1fr] [&_.clinic-correction-mode]:gap-x-2 [&_.clinic-correction-mode]:items-baseline [&_.clinic-correction-mode]:text-[13px] [&_.clinic-correction-mode_small]:col-start-2 [&_.clinic-correction-mode_small]:text-[color:var(--v8-muted)]"><component :is="correction" :audio="audio" :client="client" :vue="vue" :key="'c:' + state.epoch"></component></section>
         <component :is="consent" :key="'v:' + state.epoch"></component>
       </div>
+      <component :is="keyBindings" :key="'keys:' + state.epoch"></component>
       <component :is="pedal"></component>
       <component :is="handmic" :key="'hid:' + state.epoch"></component>
     </div>
@@ -733,6 +850,7 @@ export const SettingsView = {
         const pedal = Vue.markRaw(createPedalSettingsComponent(Vue));
         const handmic = Vue.markRaw(createHandmicSettingsComponent(Vue, globalThis.navigator?.hid));
         const consent = Vue.markRaw(createConsentComponent(Vue, ctrl.client, { t: props.t }));
+        const keyBindings = Vue.markRaw(createKeyBindingsSettingsComponent(Vue, ctrl.client, () => ctrl.state.userId));
         const notifications = Vue.markRaw(createNotificationSettingsComponent(Vue, ctrl.client, ctrl.state));
         const s = surfaceFor('error');
         const errorStyle = { background: s.background, color: s.color, borderColor: s.border };
@@ -743,7 +861,7 @@ export const SettingsView = {
         Vue.onBeforeUnmount(() => ctrl.dispose());
         return {
             state: ctrl.state, labels: LABELS, rows: ctrl.originRows, client: ctrl.client, vue: props.vue,
-            audio: NO_AUDIO, preferences, correction, pedal, handmic, consent, notifications, errorStyle,
+            audio: NO_AUDIO, preferences, correction, pedal, handmic, consent, notifications, keyBindings, errorStyle,
             activePoolLabels: ACTIVE_POOL_LABELS, loadActivePool: ctrl.loadActivePool, saveActivePool: ctrl.saveActivePool,
             fieldLabels: WORKSTATION_FIELDS,
         };

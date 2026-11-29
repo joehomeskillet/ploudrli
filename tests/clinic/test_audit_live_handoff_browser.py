@@ -51,6 +51,9 @@ Vue.createApp({
     render: () => view.value
         ? Vue.h(CorrectionView, { ...props, onClose: () => { view.value = false; } })
         : Vue.h(LiveView, { ...props, onCorrect: id => { view.value = id === props.dictationId; } }),
+}).provide('clinicUserSwitch', (adapter) => {
+    window.prepareClinicSwitch = adapter.prepare;
+    return () => { delete window.prepareClinicSwitch; };
 }).mount('#app');
 </script></body></html>'''
 
@@ -102,9 +105,12 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         db.session.add(staff)
         db.session.flush()
         db.session.add_all([
+            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
             GroupMembership(group_id=group.id, user_id=lead, role='admin'),
             GroupMembership(group_id=group.id, user_id=typist, role='member'),
+            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
             pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=author),
+            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
         ])
 
         def draft(title: str) -> str:
@@ -118,6 +124,7 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
         empty, populated = draft('Leeres Live-Diktat'), draft('Live-Diktat zur Übergabe')
         db.session.commit()
+        pools.add_author_member(pool.id, author, actor_id=admin)
         pools.allow(typist, 'pool', actor_id=admin, pool_id=pool.id, actions=('play',))
 
     server = make_server('127.0.0.1', 0, app, threaded=True)
@@ -211,7 +218,8 @@ def test_empty_live_draft_cannot_be_submitted(handoff_server) -> None:
         browser.close()
 
 
-def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server) -> None:
+@pytest.mark.parametrize('explicit_editing_end', [False, True], ids=['back-to-live', 'end-editing'])
+def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server, explicit_editing_end: bool) -> None:
     app, base, (author, lead, typist), _, dictation = handoff_server
     scope = f'{base}{PREFIX}/dictations/{dictation}'
     corrected_text = '\n'.join((CORRECTION, PHRASES[1]))
@@ -270,12 +278,17 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert recording.transcription == corrected_text
 
         expect(field).to_have_value(corrected_text)
-        page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        close = page.get_by_test_id('close')
+        if explicit_editing_end:
+            page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        else:
+            close.click()
         expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()
         review.get_by_test_id('session-review-close').click()
-        expect(field).to_be_visible()
-        expect(field).not_to_be_editable()
-        page.get_by_test_id('close').click()
+        if explicit_editing_end:
+            expect(field).to_be_visible()
+            expect(field).not_to_be_editable()
+            close.click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
         expect(review).to_have_count(0)
         expect(submit).to_be_enabled()
@@ -293,19 +306,23 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         submit.click()
         confirm = page.get_by_role('button', name='Jetzt einreichen', exact=True)
         expect(confirm).to_be_visible()
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is False
         assert sends == []
         _capture(page, 'confirm', clips)
         first_attempt = []
+        first_response = []
 
         def lose_receipt(route):
             request = route.request
             first_attempt.append((request.headers['idempotency-key'], request.headers['if-match'], request.post_data_json))
-            assert route.fetch().ok
+            response = route.fetch()
+            first_response.append((response.ok, response.text()))
             route.abort()
 
         page.route(f'{scope}/send', lose_receipt, times=1)
         confirm.click()
         expect(page.get_by_text('Das Einreichen ist noch nicht bestätigt.', exact=False)).to_be_visible()
+        assert first_response and first_response[0][0], first_response
         assert page.request.get(f'{scope}/correction').json()['text'] == corrected_text
         expect(rows.locator('audio')).to_have_count(len(PHRASES))
         retry = page.get_by_role('button', name='Erneut versuchen', exact=True).first
@@ -318,6 +335,7 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         assert sends == ['POST', 'POST']
         sent_data = sent.value.json()
         assert sent_data['status'] == workflow.TO_CORRECT
+        assert page.evaluate("window.prepareClinicSwitch('leave')") is True
         assert not errors, errors
 
         lead_page, token, _ = _open(browser, base, lead)
