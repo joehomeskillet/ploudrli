@@ -59,6 +59,7 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         assert back.bounding_box()["height"] >= 48
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
+        expect(page).to_have_url(app_base + "/#/aufnahme", timeout=support.SHOW_TIMEOUT_MS)
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
 
 

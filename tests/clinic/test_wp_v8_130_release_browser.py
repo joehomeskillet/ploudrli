@@ -160,7 +160,7 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
-    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible(timeout=30000)
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
     output = page.get_by_test_id('output-view')
@@ -168,6 +168,7 @@ def _open_output(page, dictation_id):
     expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
+    expect(output).to_be_visible(timeout=30000)
     return output
 
 
