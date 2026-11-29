@@ -196,10 +196,9 @@ def _exercise():
         assert not eligible_for_retention(note, now=datetime.now(timezone.utc), retention_days=1)
         assert not policy.decide(policy.build_subject(admin), 'delete', policy.build_facts(note.id, author)).allowed
         frozen = db.session.get(ClinicRelease, frozen_id)
-        context = db.session.get(ClinicContextRevision, frozen.context_revision_id)
-        adapter = kis.MockKisAdapter()
-        denied = kis.deliver(frozen, context, adapter, str(uuid4()), datetime.now(timezone.utc))
-        assert denied.outcome == kis.REFUSED and adapter.deliver_calls == 0
+        assert not hasattr(kis, 'deliver') and not hasattr(kis.MockKisAdapter(), 'deliver')
+        from src.clinic.models import ClinicDelivery
+        assert db.session.query(ClinicDelivery).filter_by(release_id=frozen.id).count() == 0
         db.session.add(Webhook(user_id=author, name='Synthetic', url='https://example.invalid/hook',
                                events='["recording.updated"]'))
         db.session.commit()
