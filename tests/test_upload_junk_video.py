@@ -1,12 +1,4 @@
-"""Uploads with a video extension under VIDEO_RETENTION / VIDEO_PASSTHROUGH_ASR (#482).
-
-A file named .mp4 that ffprobe cannot read used to be kept as a video and
-fail later in processing. It is now converted like any other upload and
-refused with 400 audio_decode_failed; so is a video without an audio track,
-as without these settings. Only a probe that did not finish still trusts the
-extension. The real ffprobe and ffmpeg binaries are used where they are
-installed.
-"""
+"""Reject junk and extract audio from video uploads."""
 import io
 import os
 import shutil
@@ -91,8 +83,8 @@ def _upload(user_id, payload, filename, *, retention=False, passthrough=False, p
     if probe_error is not None:
         extra.append(patch("src.services.recording_ingestion.get_codec_info", side_effect=probe_error))
     with patch("src.api.recordings.get_storage_service", return_value=storage), \
-         patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
-         patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough), \
+         patch.dict(os.environ, {"VIDEO_RETENTION": str(retention).lower(),
+                                 "VIDEO_PASSTHROUGH_ASR": str(passthrough).lower()}), \
          patch("src.api.recordings.chunking_service", None), \
          patch("src.services.job_queue.job_queue.enqueue", return_value=1) as enqueue:
         for p in extra:
@@ -178,14 +170,16 @@ def test_video_without_an_audio_track_is_refused_as_without_retention(user, tmp_
 
 @needs_ffmpeg
 @pytest.mark.parametrize("retention,passthrough", [(True, False), (False, True)])
-def test_real_video_with_audio_is_kept_as_video(user, tmp_path, retention, passthrough):
+def test_real_video_with_audio_is_extracted_even_with_retired_settings(user, tmp_path, retention, passthrough):
     payload = _ffmpeg_video(tmp_path / "talk.mp4", with_audio=True)
     resp, storage, enqueue, leftovers = _upload(user, payload, "talk.mp4",
                                                 retention=retention, passthrough=passthrough)
     assert resp.status_code in (200, 202), resp.get_data(as_text=True)
     assert enqueue.call_count == 1
     assert len(storage.uploaded) == 1
-    assert storage.uploaded[0][0].endswith(".mp4")   # the video itself, not extracted audio
+    assert not storage.uploaded[0][0].endswith(".mp4")
+    with app.app_context():
+        assert Recording.query.filter_by(user_id=user).one().mime_type.startswith("audio/")
 
 
 @needs_ffmpeg
@@ -228,17 +222,13 @@ def test_mp3_with_cover_art_is_kept_as_audio_under_retention(user, tmp_path):
         rec = Recording.query.filter_by(user_id=user).one()
         assert not (rec.mime_type or "").startswith("video/"), rec.mime_type
 
-def test_a_probe_that_timed_out_still_trusts_the_video_extension(user):
-    """A large MP4 can be slow to probe: it is kept as a video, as before."""
-    with patch("src.services.recording_ingestion.convert_if_needed") as convert, \
-         patch("src.services.recording_ingestion.get_duration", return_value=12.0), \
-         patch("src.services.recording_ingestion.get_creation_date", return_value=None):
-        resp, storage, enqueue, leftovers = _upload(
-            user, JUNK, "slow.mp4", retention=True,
-            probe_error=FFProbeTimeoutError("ffprobe timed out after 10 seconds"))
-    assert resp.status_code in (200, 202), resp.get_data(as_text=True)
-    assert convert.call_count == 0
-    assert enqueue.call_count == 1
+@needs_ffmpeg
+def test_a_probe_that_timed_out_does_not_trust_the_video_extension(user):
+    resp, storage, enqueue, leftovers = _upload(
+        user, JUNK, "slow.mp4", retention=True,
+        probe_error=FFProbeTimeoutError("ffprobe timed out after 10 seconds"))
+    _assert_refused(resp, enqueue, leftovers, user)
+    assert storage.uploaded == []
 
 
 @needs_ffmpeg

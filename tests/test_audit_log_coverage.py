@@ -59,8 +59,6 @@ AUDITED = {
     'recordings.reprocess_summary': REPROCESSED,
     'recordings.regenerate_title': REPROCESSED,
     'recordings.translate_transcription': REPROCESSED,
-    'recordings.delete_recording': {'recording.deleted'},
-    'recordings.delete_recording_audio': {'recording.audio.deleted'},
     # API v1
     'api_v1.get_recording': VIEWED,
     'api_v1.get_transcript': READ,
@@ -167,7 +165,6 @@ ADMIN_AUDITED = {
     'admin.admin_process_recordings_for_inquire': {'admin.inquire.processed'},
     'admin.migrate_existing_recordings_api': {'admin.inquire.processed'},
     'admin.admin_delete_user': {'admin.user.deleted', 'recording.deleted'},
-    'recordings.bulk_delete_recordings': {'recording.deleted'},
     'api_v1.batch_delete_recordings': {'recording.deleted'},
     'recordings.delete_job': {'recording.job.canceled'},
 }
@@ -378,7 +375,9 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     recording.title = f'{MARK} title'
     db.session.commit()
     _tour(owner, reader, recording, token)
-    client_for(owner).delete(f'/recording/{recording.id}')
+    from tests.clinic.clinic_support import csrf_header
+    client = client_for(owner)
+    client.delete(f'/api/v1/recordings/{recording.id}', headers=csrf_header(client))
 
     rows = rows_after(start)
     names = {row.event for row in rows}

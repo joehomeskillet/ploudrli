@@ -269,7 +269,9 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
 
     assert browser.post(f'{collection}/{report}/trash', headers=headers).status_code == 404
     assert browser.delete('/api/recordings/bulk', headers=headers,
-                          json={'recording_ids': [report_id]}).status_code == 403
+                          json={'recording_ids': [report_id]}).status_code == 404
+    with app.app_context():
+        assert db.session.get(Recording, report_id) is not None
     for client, csrf in other_clients:
         assert client.post(path + '/trash', headers=csrf).status_code == 404
         assert client.post(path + '/restore', headers=csrf).status_code == 404

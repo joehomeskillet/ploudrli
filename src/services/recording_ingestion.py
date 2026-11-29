@@ -25,14 +25,11 @@ Probe:
 
 * :func:`probe_upload` reads the upload's codecs with ffprobe, repairing a
   malformed .webm/.mkv header.
-* :func:`has_video_after_failed_probe` takes a video extension as video
-  when the probe did not finish, under _self.VIDEO_RETENTION or
-  _self.VIDEO_PASSTHROUGH_ASR.
 
 Conversion:
 
-* :func:`decide_conversion` keeps a retained video or a join part as it is,
-  leaves a readable file to the convert job, or asks for conversion now.
+* :func:`decide_conversion` keeps an audio join part as it is, leaves
+  readable audio to the convert job, or asks for conversion now.
 * :func:`convert_upload_in_request` converts the file before the request is
   answered and turns an FFmpeg failure into the error answer.
 * :func:`check_extracted_audio_size` refuses a video whose extracted audio
@@ -78,22 +75,21 @@ from src.models import (
 )
 from src.services.job_queue import CONVERT_WORKERS, job_queue
 from src.services.transcription_defaults import resolve_transcription_params
+from src.services.upload_conversion import ConversionFailed, stored_audio_mime
 from src.utils.audio_conversion import convert_if_needed
 from src.utils.dates import to_utc_naive
 from src.utils.log_filters import loggable_error, loggable_locator, loggable_path
 from src.utils.ffmpeg_utils import FFmpegError, FFmpegNotFoundError, FFmpegTimeoutError
 from src.utils.ffprobe import (
     FFProbeError, get_codec_info, get_creation_date, get_duration, has_audio_stream,
-    probe_rejected_input, try_repair_malformed_webm,
+    try_repair_malformed_webm,
 )
 from src.utils.filenames import shorten_filename
 from src.utils.localization import api_error, format_number, translate
-from src.utils.mime import guess_media_type, served_media_mime
 from src.utils.titles import resolve_upload_title, upload_title_source
 
 
-# Extensions taken as video before (or without) a probe: the size limit
-# before the upload is saved, and the fallback when the probe fails.
+# Extensions eligible for the larger video intake limit before probing.
 VIDEO_EXTENSIONS = frozenset({'.mp4', '.mov', '.mkv', '.avi', '.webm', '.m4v', '.wmv', '.flv', '.ts', '.mts'})
 
 
@@ -226,8 +222,6 @@ def handle_duplicate_replay(existing, *, owner, filepath, file_hash, success_sta
 
 class SizePolicy(NamedTuple):
     """The size limits :func:`resolve_size_policy` set for one upload."""
-    keep_audio_only_flag: bool
-    effective_audio_only: bool
     is_likely_video_by_ext: bool
     original_file_size: int
     regular_limit_mb: int
@@ -239,32 +233,21 @@ class SizePolicy(NamedTuple):
     should_enforce_size_limit: bool
 
 
-def resolve_size_policy(*, file, form, original_filename, enforce_upload_limits):
+def resolve_size_policy(*, file, original_filename, enforce_upload_limits):
     """Work out the size limits for an upload before it is saved.
 
-    Reads the upload's size from file (leaving it at the start), the
-    keep_audio_only form field, the per-type limits and the request ceiling,
-    and whether chunking lifts the per-type limit. Raises nothing itself:
+    Reads the upload's size from file (leaving it at the start), the per-type
+    limits and the request ceiling, and whether chunking lifts the per-type
+    limit. Raises nothing itself:
     :func:`enforce_size_policy` refuses an upload over the limits.
     """
     # Read from src.api.recordings at call time: its routes use
     # USE_NEW_TRANSCRIPTION_ARCHITECTURE too, and init sets chunking_service.
     from src.api.recordings import USE_NEW_TRANSCRIPTION_ARCHITECTURE, chunking_service
 
-    # Per-upload override for VIDEO_RETENTION. When True, the
-    # processing pipeline extracts audio and discards the video stream
-    # regardless of the server's VIDEO_RETENTION env var. Also signals
-    # that this upload is allowed to exceed max_file_size_mb because
-    # only the extracted audio needs to fit that limit. Sent by the
-    # frontend either explicitly (toggle) or implicitly when
-    # VIDEO_RETENTION is off and the queued file is video.
-    keep_audio_only_flag = form.get('keep_audio_only', 'false').lower() == 'true'
-    effective_audio_only = keep_audio_only_flag or not _self.VIDEO_RETENTION
-
     # Detect "this looks like a video" by extension up front so the
     # size-gate can pick the right limit before reading any bytes.
-    # ffprobe runs later and is authoritative for the keep-video
-    # decision; the extension list here is a pre-save heuristic.
+    # Only the probe can confirm eligibility for the larger limit.
     _ext_lower = os.path.splitext(original_filename)[1].lower()
     is_likely_video_by_ext = _ext_lower in VIDEO_EXTENSIONS
 
@@ -273,14 +256,8 @@ def resolve_size_policy(*, file, form, original_filename, enforce_upload_limits)
     original_file_size = file.tell()
     file.seek(0)
 
-    # Resolve effective size limit. Video files (by extension) get
-    # the larger video cap regardless of whether the user opted
-    # into "Keep audio only". Audio files use the regular cap.
-    # This is the option-B model: admins set a single per-file-type
-    # upload cap and don't have to think about how the keep-audio
-    # toggle interacts with size validation. The post-extraction
-    # guard further down still enforces that the *stored* artifact
-    # fits the regular limit when only audio is kept.
+    # The larger intake cap allows extraction from video; the stored audio
+    # must still fit the regular limit.
     regular_limit_mb = int(SystemSetting.get_setting('max_file_size_mb', 250))
     audio_only_limit_mb = int(
         SystemSetting.get_setting('max_audio_only_video_size_mb', regular_limit_mb * 4)
@@ -322,8 +299,6 @@ def resolve_size_policy(*, file, form, original_filename, enforce_upload_limits)
                 current_app.logger.info(f"Duration-based chunking enabled ({chunking_config.limit_value}s, source={chunking_config.source}) - skipping {original_file_size/1024/1024:.1f}MB size limit check")
 
     return SizePolicy(
-        keep_audio_only_flag=keep_audio_only_flag,
-        effective_audio_only=effective_audio_only,
         is_likely_video_by_ext=is_likely_video_by_ext,
         original_file_size=original_file_size,
         regular_limit_mb=regular_limit_mb,
@@ -362,7 +337,7 @@ class SizeRecheck(NamedTuple):
     too_large: bool
 
 
-def recheck_size_after_probe(*, codec_info, has_video, original_filename, is_likely_video_by_ext,
+def recheck_size_after_probe(*, codec_info, has_video, is_likely_video_by_ext,
                              effective_limit_mb, regular_limit_mb, should_enforce_size_limit,
                              original_file_size):
     """Apply the regular limit once the probe shows a video extension did not mean video.
@@ -380,19 +355,10 @@ def recheck_size_after_probe(*, codec_info, has_video, original_filename, is_lik
             effective_limit_mb = regular_limit_mb
             return SizeRecheck(is_likely_video_by_ext, effective_limit_mb, True)
 
-    # A file the probe could not read, with a video extension, under
-    # VIDEO_RETENTION or VIDEO_PASSTHROUGH_ASR (see has_video_after_failed_probe).
-    if codec_info is None and (_self.VIDEO_RETENTION or _self.VIDEO_PASSTHROUGH_ASR) and not has_video:
-        file_ext = os.path.splitext(original_filename)[1].lower()
-        if file_ext in VIDEO_EXTENSIONS:
-            # A failed probe cannot justify the larger video ceiling: an
-            # arbitrary blob or audio file can also carry a video-looking
-            # extension. Require positive video detection for oversized
-            # uploads; smaller files can continue through conversion.
-            if should_enforce_size_limit and original_file_size > regular_limit_mb * 1024 * 1024:
-                effective_limit_mb = regular_limit_mb
-                is_likely_video_by_ext = False
-                return SizeRecheck(is_likely_video_by_ext, effective_limit_mb, True)
+    # A failed probe cannot justify the larger video ceiling either.
+    if (codec_info is None and is_likely_video_by_ext and should_enforce_size_limit
+            and original_file_size > regular_limit_mb * 1024 * 1024):
+        return SizeRecheck(False, regular_limit_mb, True)
     return SizeRecheck(is_likely_video_by_ext, effective_limit_mb, False)
 
 
@@ -438,44 +404,13 @@ def probe_upload(*, filepath, original_filename):
                 probe_error = None
                 current_app.logger.info(f"Recovered malformed WebM header for {loggable_path(filepath)}; probe succeeded after trim")
 
-    # Video retention/passthrough: skip conversion for videos, processing pipeline handles extraction
     has_video = codec_info.get('has_video', False) if codec_info else False
 
     return UploadProbe(codec_info, probe_error, has_video)
 
 
-def has_video_after_failed_probe(*, codec_info, probe_error, has_video, original_filename):
-    """Take a video extension as video when the probe did not finish.
-
-    Only under _self.VIDEO_RETENTION or _self.VIDEO_PASSTHROUGH_ASR. A probe that read the
-    file and rejected it is not overruled. Returns has_video.
-    """
-    # Fallback: if probe failed but VIDEO_RETENTION or VIDEO_PASSTHROUGH_ASR is on, check file extension
-    # to avoid silently discarding video from files we couldn't probe
-    if codec_info is None and (_self.VIDEO_RETENTION or _self.VIDEO_PASSTHROUGH_ASR) and not has_video:
-        file_ext = os.path.splitext(original_filename)[1].lower()
-        if file_ext in VIDEO_EXTENSIONS:
-            if probe_error is not None and probe_rejected_input(probe_error):
-                # ffprobe read the file and could not make sense of it.
-                # Only a probe that did not finish is trusted to the
-                # extension: this file goes through conversion, which
-                # refuses it with audio_decode_failed, as without these
-                # settings (#482).
-                current_app.logger.info(
-                    f"ffprobe could not read '{file_ext}' upload; converting it as audio"
-                )
-            else:
-                has_video = True
-                current_app.logger.info(
-                    f"Probe failed but file extension '{file_ext}' indicates video — "
-                    f"treating as video for {'VIDEO_PASSTHROUGH_ASR' if _self.VIDEO_PASSTHROUGH_ASR else 'VIDEO_RETENTION'}"
-                )
-    return has_video
-
-
 class ConversionDecision(NamedTuple):
     """How :func:`decide_conversion` treats one upload's media."""
-    keep_video_for_this_upload: bool
     skip_conversion_for_join: bool
     chunking_will_handle_large_audio: bool
     extracted_audio_limit_mb: Optional[int]
@@ -484,29 +419,18 @@ class ConversionDecision(NamedTuple):
     convert_in_request: bool
 
 
-def decide_conversion(*, codec_info, has_video, keep_audio_only_flag, join, original_filename,
-                      should_enforce_size_limit, enforce_upload_limits, effective_audio_only,
+def decide_conversion(*, codec_info, has_video, join, original_filename,
+                      should_enforce_size_limit, enforce_upload_limits,
                       is_likely_video_by_ext, regular_limit_mb, original_file_size, log_path=None):
     """Decide whether the upload is kept as it is, converted later or converted now.
 
-    A retained or passed-through video and an audio part of a join are kept;
-    a readable file with audio is left to the convert job (#543). Anything
-    else has convert_in_request set: :func:`convert_upload_in_request`.
+    An audio part of a join is kept; other readable audio-only files can
+    defer conversion to the worker (#543). Video is converted in the request.
     log_path is the staged file: the log names the upload by it (#620).
     """
     # Read from src.api.recordings at call time: init sets it.
     from src.api.recordings import chunking_service
 
-    # Per-upload `keep_audio_only` overrides VIDEO_RETENTION for this
-    # request. VIDEO_PASSTHROUGH_ASR is an admin escape hatch that
-    # sends video directly to the ASR endpoint — left untouched here.
-    # A video without an audio track has nothing to transcribe: it goes
-    # through conversion, which refuses it, as without these settings.
-    keep_video_for_this_upload = (
-        ((_self.VIDEO_RETENTION and not keep_audio_only_flag) or _self.VIDEO_PASSTHROUGH_ASR)
-        and has_video
-        and (codec_info is None or has_audio_stream(codec_info))
-    )
     # An audio file uploaded to be joined is decoded and re-encoded by the
     # merge job anyway, so converting it here would only delay the upload
     # response (minutes for a long recording). Video parts still have their
@@ -519,30 +443,23 @@ def decide_conversion(*, codec_info, has_video, keep_audio_only_flag, join, orig
     # Only the extracted audio of a video has to fit the regular limit.
     extracted_audio_limit_mb = (
         regular_limit_mb
-        if (enforce_upload_limits and effective_audio_only and is_likely_video_by_ext
-            and not chunking_will_handle_large_audio)
+        if (enforce_upload_limits and is_likely_video_by_ext and not chunking_will_handle_large_audio)
         else None
     )
-    # A file ffprobe could read, with an audio track, is converted after
-    # the upload is answered, by the convert job (#543). The request still
-    # refuses at once what it can: a file ffprobe could not read goes
-    # through the conversion here, which refuses it with
-    # audio_decode_failed, and so does a video without audio. So does a
-    # video that only passes the size limit once its audio is extracted,
-    # and parts of a join, which the merge job converts. Without convert
-    # workers (CONVERT_QUEUE_WORKERS=0) every file is converted here.
+    # Extract video audio before storage: some clinic uploads do not queue
+    # transcription, and registration may create an immutable original.
+    # Unreadable input still gets a synchronous decode attempt.
     can_defer_conversion = (
         CONVERT_WORKERS > 0
         and not join
+        and not has_video
         and codec_info is not None
         and has_audio_stream(codec_info)
         and not (extracted_audio_limit_mb and original_file_size > extracted_audio_limit_mb * 1024 * 1024)
     )
     conversion_deferred = False
     convert_in_request = False
-    if keep_video_for_this_upload:
-        current_app.logger.info(f"Video {'passthrough' if _self.VIDEO_PASSTHROUGH_ASR else 'retention'}: keeping original video, skipping conversion")
-    elif skip_conversion_for_join:
+    if skip_conversion_for_join:
         current_app.logger.info(f"Join part {loggable_path(log_path or original_filename)}: skipping conversion, the merge re-encodes it")
     elif can_defer_conversion:
         conversion_deferred = True
@@ -550,7 +467,6 @@ def decide_conversion(*, codec_info, has_video, keep_audio_only_flag, join, orig
     else:
         convert_in_request = True
     return ConversionDecision(
-        keep_video_for_this_upload=keep_video_for_this_upload,
         skip_conversion_for_join=skip_conversion_for_join,
         chunking_will_handle_large_audio=chunking_will_handle_large_audio,
         extracted_audio_limit_mb=extracted_audio_limit_mb,
@@ -781,10 +697,7 @@ def store_recording(*, owner, storage, filepath, now, recorded_in_app, original_
         processing_source=processing_source,
         file_hash=file_hash,
         prompt_variables=prompt_variables,
-        # Per-upload override: record the effective audio-only flag so
-        # the processing task knows whether to drop the video stream
-        # regardless of the server's VIDEO_RETENTION setting. True when
-        # the user explicitly toggled it or when VIDEO_RETENTION is off.
+        # The serialized flag remains for compatibility with historic rows.
         keep_audio_only=effective_audio_only,
     )
     db.session.add(recording)
@@ -1027,12 +940,9 @@ def ingest(
 
         size_policy = resolve_size_policy(
             file=file,
-            form=form,
             original_filename=original_filename,
             enforce_upload_limits=enforce_upload_limits,
         )
-        keep_audio_only_flag = size_policy.keep_audio_only_flag
-        effective_audio_only = size_policy.effective_audio_only
         is_likely_video_by_ext = size_policy.is_likely_video_by_ext
         original_file_size = size_policy.original_file_size
         regular_limit_mb = size_policy.regular_limit_mb
@@ -1138,12 +1048,12 @@ def ingest(
         else:
             upload_probe = probe_upload(filepath=filepath, original_filename=original_filename)
         codec_info = upload_probe.codec_info
-        probe_error = upload_probe.probe_error
         has_video = upload_probe.has_video
 
-        if keep_declared_original and codec_info is not None:
-            probed_codec = codec_info.get('audio_codec')
-            if not dictation_upload.codec_matches_declared(declared, probed_codec):
+        if keep_declared_original:
+            probed_codec = codec_info.get('audio_codec') if codec_info else None
+            if (codec_info is None or has_video or not has_audio_stream(codec_info)
+                    or not dictation_upload.codec_matches_declared(declared, probed_codec)):
                 current_app.logger.info(
                     f"Upload refused for user {owner.id}: declared audio codec mismatch ({probed_codec})")
                 _discard_staging(filepath)
@@ -1155,7 +1065,6 @@ def ingest(
         size_recheck = recheck_size_after_probe(
             codec_info=codec_info,
             has_video=has_video,
-            original_filename=original_filename,
             is_likely_video_by_ext=is_likely_video_by_ext,
             effective_limit_mb=effective_limit_mb,
             regular_limit_mb=regular_limit_mb,
@@ -1167,35 +1076,26 @@ def ingest(
         if size_recheck.too_large:
             raise RequestEntityTooLarge()
 
-        has_video = has_video_after_failed_probe(
-            codec_info=codec_info,
-            probe_error=probe_error,
-            has_video=has_video,
-            original_filename=original_filename,
-        )
         if dictation.is_dictation or keep_declared_original:
             # Kept as uploaded. A dictation is decoded by the transcription job;
             # a matching negotiated format is already the container it claims.
             conversion = ConversionDecision(
-                keep_video_for_this_upload=False, skip_conversion_for_join=False,
+                skip_conversion_for_join=False,
                 chunking_will_handle_large_audio=False, extracted_audio_limit_mb=None,
                 can_defer_conversion=False, conversion_deferred=False, convert_in_request=False)
         else:
             conversion = decide_conversion(
                 codec_info=codec_info,
                 has_video=has_video,
-                keep_audio_only_flag=keep_audio_only_flag,
                 join=join,
                 original_filename=original_filename,
                 should_enforce_size_limit=should_enforce_size_limit,
                 enforce_upload_limits=enforce_upload_limits,
-                effective_audio_only=effective_audio_only,
                 is_likely_video_by_ext=is_likely_video_by_ext,
                 regular_limit_mb=regular_limit_mb,
                 original_file_size=original_file_size,
                 log_path=filepath,
             )
-        keep_video_for_this_upload = conversion.keep_video_for_this_upload
         extracted_audio_limit_mb = conversion.extracted_audio_limit_mb
         conversion_deferred = conversion.conversion_deferred
         if conversion.convert_in_request:
@@ -1209,6 +1109,11 @@ def ingest(
             if converted.error_response is not None:
                 return converted.error_response
             filepath = converted.filepath
+            try:
+                codec_info = get_codec_info(filepath, timeout=30)
+            except FFProbeError:
+                _discard_staging(filepath)
+                return jsonify(api_error('audio_decode_failed')), 400
 
         # Get final file size (of original or converted file)
         final_file_size = os.path.getsize(filepath)
@@ -1231,27 +1136,11 @@ def ingest(
         elif keep_declared_original:
             mime_type = dictation_upload.negotiated_intake_mime(declared)
         else:
-            mime_type = guess_media_type(filepath)
-
-        # For a retained-video file, derive the MIME from the file's ACTUAL
-        # container via the shared probe-driven resolver (the same one the
-        # processing task uses) rather than the extension guess, which
-        # mislabels ambiguous containers — notably '.webm', registered as
-        # audio/webm in app.py — and would hide the video player in the UI.
-        # We already have codec_info from the probe above, so no second probe.
-        if keep_video_for_this_upload:
-            from src.utils.mime import resolve_media_mime
-            corrected = resolve_media_mime(filepath, codec_info=codec_info, has_video=True)
-            if corrected != mime_type:
-                current_app.logger.info(f"Resolved video mime {mime_type!r} -> {corrected!r} from container for {loggable_path(filepath)}")
-            mime_type = corrected
-
-        # The extension is the uploader's choice: an audio file named .html
-        # was stored as text/html (#438). A guess that is not audio or video
-        # is replaced by the type of the contents.
-        if not (mime_type or '').startswith(('audio/', 'video/')):
-            from src.utils.mime import resolve_media_mime
-            mime_type = served_media_mime(resolve_media_mime(filepath, codec_info=codec_info))
+            try:
+                mime_type = stored_audio_mime(filepath, codec_info=codec_info)
+            except ConversionFailed:
+                _discard_staging(filepath)
+                return jsonify(api_error('audio_decode_failed')), 400
 
         current_app.logger.info(f"Final MIME type: {mime_type} for file {loggable_path(filepath)}")
 
@@ -1465,7 +1354,7 @@ def ingest(
             processing_source=recording_type.PRIVATE_WEB_SOURCE if private_upload else processing_source,
             file_hash=file_hash,
             prompt_variables=prompt_variables,
-            effective_audio_only=effective_audio_only,
+            effective_audio_only=True,
             prepare=prepare,
             finalize=finalize_take if take_id else None,
         )
@@ -1535,7 +1424,7 @@ def ingest(
             limit_mb = float(current_app.config['MAX_CONTENT_LENGTH']) / (1024 * 1024)
         audio_only_mode = False
         try:
-            audio_only_mode = bool(effective_audio_only) and bool(is_likely_video_by_ext)
+            audio_only_mode = bool(is_likely_video_by_ext)
         except NameError:
             pass
         current_app.logger.warning(
@@ -1554,12 +1443,3 @@ def ingest(
         _discard_staging(filepath)
         current_app.logger.error(f"Error during file upload: {loggable_error(e, filepath)}", exc_info=True)
         return jsonify(api_error('unexpected_error_upload')), 500
-
-
-# Hot-applied System Settings (high priority) with environment fallback.
-from src.utils.system_settings import apply_hot_settings
-_SYSTEM_SETTING_MAP = {
-    "VIDEO_RETENTION": ('video_retention', 'VIDEO_RETENTION', False),
-    "VIDEO_PASSTHROUGH_ASR": ('video_passthrough_asr', 'VIDEO_PASSTHROUGH_ASR', False),
-}
-_self, __getattr__ = apply_hot_settings(__name__, _SYSTEM_SETTING_MAP)

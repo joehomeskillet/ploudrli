@@ -880,11 +880,8 @@ export function createRecordingViewController(options) {
         }
         const uploaded = await saveRecording();
         if (!uploaded.ok) return uploaded;
-        if (opts.draftMetadata) {
-            await loadDraft();
-            return uploaded;
-        }
-        return { ok: true };
+        if (opts.draftMetadata) await loadDraft();
+        return uploaded;
     }
 
     async function cancelRecording() {
@@ -1165,8 +1162,7 @@ export function createRecordingViewController(options) {
             author: displayName(user),
             authorId: String(user.id),
             title: s.title,
-            plannedDestination: oneButtonRecording && !routing && destination
-                && (s.phase === 'review' || retry || (saved && !submission && !submitError))
+            plannedDestination: saved && !routing && destination && (retry || (!submission && !submitError))
                 ? (retry || plannedDirectDestination ? 'Vorgesehen: ' + destination : availableServicesLabel(plannedServices)) : '',
             localVisibility: opts.oneButton && recordingType && state.mode === 'record' && allowed()
                 && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',

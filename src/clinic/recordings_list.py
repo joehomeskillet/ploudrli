@@ -212,13 +212,9 @@ def list_recordings(
                 continue
             dictations[dictation.id] = dictation
 
-    own_unknown = {did for did, dictation in dictations.items()
-                   if dictation.author_user_id == subject.user_id
-                   and dictation.recording_type
-                   and dictation.recording_type not in recording_type.SPEAKER_RANGES}
-    visible = query_worklist((routes_worklist._query_row(entry) for did, entry in by_id.items()
-                              if did in dictations and did not in own_unknown), subject, page_size=maxsize).items
-    ids = [row["dictation_id"] for row in visible] + sorted(own_unknown)
+    visible = query_worklist((routes_worklist._query_row(entry) for did, entry in by_id.items() if did in dictations),
+                             subject, page_size=maxsize).items
+    ids = [row["dictation_id"] for row in visible]
     confirmed = set()
     for start in range(0, len(ids), 500):
         part = ids[start:start + 500]

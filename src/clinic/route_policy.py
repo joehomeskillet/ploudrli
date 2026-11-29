@@ -159,9 +159,8 @@ _DISABLED = {
         recordings.download_notes_word recordings.download_summary_word
         recordings.download_transcript_with_template""",
     'clinical_user_hard_delete': """
-        recordings.delete_recording recordings.delete_recording_audio
-        recordings.bulk_delete_recordings api_v1.delete_recording
-        api_v1.delete_recording_audio api_v1.batch_delete_recordings admin.admin_delete_user""",
+        api_v1.delete_recording api_v1.delete_recording_audio
+        api_v1.batch_delete_recordings admin.admin_delete_user""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
     'generic_admin_content_access': """

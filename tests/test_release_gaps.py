@@ -256,7 +256,6 @@ def test_web_refusals_for_the_new_routes(ctx):
     user = _user()
     c = _client(user)
     assert c.post('/recording/99999999/toggle_archive').status_code == 404
-    assert c.post('/recording/99999999/delete_audio').status_code == 404
     assert c.post('/api/recordings/bulk-toggle', json={"recording_ids": [1], "field": "nope", "value": True}).status_code == 400
 
 

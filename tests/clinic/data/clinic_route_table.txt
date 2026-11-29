@@ -125,7 +125,6 @@ off recording_sessions.get_session {"action":null,"arg":"recording_id","batch_al
 off recording_sessions.upload_chunk {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recordings.add_tag_to_recording {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.auto_identify_speakers {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"speaker_identification","forbid_args":[],"kind":"disabled"}
-off recordings.bulk_delete_recordings {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 off recordings.bulk_reprocess {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.bulk_toggle {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 off recordings.bulk_update_tags {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
@@ -134,8 +133,6 @@ off recordings.chat_with_transcription {"action":"edit","arg":"recording_id","ba
 off recordings.clear_completed_jobs {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recordings.clear_failed_jobs {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recordings.delete_job {"action":"edit","arg":"job_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
-off recordings.delete_recording {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
-off recordings.delete_recording_audio {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 off recordings.discard_upload_join {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off recordings.download_chat_word {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"chat","forbid_args":[],"kind":"disabled"}
 off recordings.download_notes_word {"action":"export","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"stock_unversioned_export","forbid_args":[],"kind":"disabled"}
@@ -546,7 +543,6 @@ on recording_sessions.get_session {"action":null,"arg":"recording_id","batch_all
 on recording_sessions.upload_chunk {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recordings.add_tag_to_recording {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.auto_identify_speakers {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"speaker_identification","forbid_args":[],"kind":"disabled"}
-on recordings.bulk_delete_recordings {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 on recordings.bulk_reprocess {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.bulk_toggle {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
 on recordings.bulk_update_tags {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
@@ -555,8 +551,6 @@ on recordings.chat_with_transcription {"action":"edit","arg":"recording_id","bat
 on recordings.clear_completed_jobs {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recordings.clear_failed_jobs {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recordings.delete_job {"action":"edit","arg":"job_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"recording"}
-on recordings.delete_recording {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
-on recordings.delete_recording_audio {"action":"delete","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"clinical_user_hard_delete","forbid_args":[],"kind":"disabled"}
 on recordings.discard_upload_join {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on recordings.download_chat_word {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"chat","forbid_args":[],"kind":"disabled"}
 on recordings.download_notes_word {"action":"export","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"stock_unversioned_export","forbid_args":[],"kind":"disabled"}

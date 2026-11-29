@@ -1,6 +1,7 @@
 """Real P03 detail playback of cut audio, with independent view, play, edit and export rights."""
 import io
 import os
+import subprocess
 import wave
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -20,10 +21,21 @@ def detail_server(tmp_path_factory, request):
     server = mount.SERVER.replace('actions=("play", "edit", "release")', 'actions=("play",)')
     server = server.replace('    rec = Recording(', '''    pools.deny(author.id, "pool", actor_id=admin.id, pool_id=pool.id, actions=("play", "edit"))
     rec = Recording(''', 1)
-    # Four distinct square waves make cutting out the second interval byte-verifiable.
-    variable_envelope = getattr(request, "param", None) == "variable_envelope"
-    server = server.replace("with app.app_context():", f"""with app.app_context():
-    from math import sin
+    media = getattr(request, "param", None)
+    if isinstance(media, tuple):
+        ext, video_codec, audio_codec = media
+        path = tmp_path_factory.mktemp("legacy-detail") / f"legacy.{ext}"
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:d=4.2",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4.2",
+            "-c:v", video_codec, "-c:a", audio_codec, str(path),
+        ], check=True, timeout=30)
+        server = server.replace('original_filename="s.wav"', f'original_filename={path.name!r}', 1)
+        source = f"    audio_bytes = Path({str(path)!r}).read_bytes()"
+    else:
+        # Four distinct square waves make cutting out the second interval byte-verifiable.
+        variable_envelope = media == "variable_envelope"
+        source = f"""    from math import sin
     def sample(i, half_period):
         amplitude = int(12000 * (.03 + abs(sin(i / 1850)) ** 2)) if {variable_envelope!r} else 3000
         return (amplitude if i // half_period % 2 else -amplitude).to_bytes(2, "little", signed=True)
@@ -34,7 +46,8 @@ def detail_server(tmp_path_factory, request):
         for half_period in (40, 32, 25, 20):
             wav.writeframes(b"".join(sample(i, half_period)
                                     for i in range(16000)))
-    audio_bytes = audio_buffer.getvalue()""", 1)
+    audio_bytes = audio_buffer.getvalue()"""
+    server = server.replace("with app.app_context():", f"with app.app_context():\n{source}", 1)
     server = server.replace('    init_audio_revision(dic, original, 4000)', '''    init_audio_revision(dic, original, 4000)
     from src.clinic.audio_revisions import apply_cut
     apply_cut(dic, 1000, 2000)''')
@@ -120,6 +133,46 @@ def test_read_only_detail_plays_seeks_cut_audio_without_a_lease_or_export(detail
         finally:
             browser.close()
 
+
+@pytest.mark.parametrize("detail_server", [
+    pytest.param(("mp4", "mpeg4", "aac"), id="mp4"),
+    pytest.param(("webm", "libvpx", "libopus"), id="webm"),
+], indirect=True)
+def test_detail_plays_legacy_video_container_as_audio(detail_server) -> None:
+    base, did, _ = detail_server
+    with sync_playwright() as p:
+        browser = mount._launch(p)
+        try:
+            page, panel, head, _ = _detail(browser, base, mount.TYPIST, did, {"width": 1440, "height": 900})
+            assert head.status == 200
+            rev = head.json()["revision_id"]
+            audio = panel.get_by_label("Diktat anhören", exact=True)
+            expect(audio).to_have_js_property("duration", 3)
+            src = audio.evaluate("e => e.currentSrc")
+            assert urlsplit(src).path == f"/api/clinic/v1/dictations/{did}/audio/derived"
+            assert parse_qs(urlsplit(src).query) == {"format": ["wav"], "audio_revision_id": [rev]}
+            response = page.request.get(src)
+            assert response.status == 200
+            assert response.headers["x-audio-revision"] == rev
+            with wave.open(io.BytesIO(response.body())) as wav:
+                assert any(wav.readframes(16000))
+            expect(panel.locator("video")).to_have_count(0)
+
+            panel.get_by_role("button", name="Wiedergabe starten").click()
+            page.wait_for_function("document.querySelector('.clinic-detail-view audio').currentTime > 0.1")
+            panel.get_by_role("button", name="Wiedergabe pausieren").click()
+            expect(audio).to_have_js_property("paused", True)
+            timeline = panel.get_by_role("slider", name="Abspielposition")
+            bounds = timeline.bounding_box()
+            assert bounds is not None
+            timeline.click(position={"x": bounds["width"] * .65, "y": bounds["height"] / 2})
+            page.wait_for_function("""() => {
+                const audio = document.querySelector('.clinic-detail-view audio');
+                return !audio.seeking && audio.currentTime > 1.7 && audio.currentTime < 2.2;
+            }""")
+            assert not page.js_errors
+        finally:
+            browser.close()
 
 
 def test_detail_explains_a_missing_media_source(tmp_path_factory):

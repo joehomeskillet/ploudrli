@@ -457,7 +457,7 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
     audio = tmp_path / 'm.wav'
     audio.write_bytes(b'audio bytes')
     recording_id = job.recording_id
-    conversion = MagicMock(was_converted=bool(converted), output_path=converted, mime_type='audio/mpeg',
+    conversion = MagicMock(was_converted=bool(converted), output_path=converted or str(audio), mime_type='audio/mpeg',
                            original_codec='wav', final_codec='mp3', original_size_mb=1.0, final_size_mb=0.5)
 
     def run_audio_job(job_row, recording, params, job_type='transcribe'):

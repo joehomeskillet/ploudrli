@@ -100,7 +100,7 @@ def _upload_mocks(staging_dir):
     before = {row.id for row in WebhookDelivery.query.all()}
     try:
         with patch("src.api.recordings.get_storage_service", return_value=storage), \
-             patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac"}), \
+             patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac", "format_name": "mp4"}), \
              patch("src.services.recording_ingestion.convert_if_needed", side_effect=convert), \
              patch("src.services.recording_ingestion.get_duration", return_value=12.5), \
              patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
@@ -227,7 +227,6 @@ def test_unprobeable_video_named_upload_uses_audio_limit_and_cleans_staging(tmp_
             with patch("src.api.recordings.get_storage_service", return_value=storage), \
                  patch("src.api.recordings.SystemSetting.get_setting", side_effect=setting), \
                  patch("src.services.recording_ingestion.get_codec_info", side_effect=FFProbeError("unprobeable")), \
-                 patch("src.services.recording_ingestion.VIDEO_RETENTION", True), \
                  patch("src.api.recordings.chunking_service", None):
                 response = _post(
                     client,

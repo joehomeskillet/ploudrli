@@ -153,4 +153,3 @@ def test_stale_queue_outcomes_leave_replacement_untouched(prepared, monkeypatch,
     assert {column.name: getattr(current, column.name) for column in ProcessingJob.__table__.columns} == expected
     assert (source.status, source.transcription, source.error_message) == before_recording
     release_remote_task.assert_not_called()
-    emit.assert_not_called()

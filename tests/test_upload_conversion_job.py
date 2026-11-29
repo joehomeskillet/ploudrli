@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import uuid
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -21,6 +22,7 @@ from src.models import ProcessingJob, Recording, User
 from src.services.job_queue import CONVERT_JOBS, job_queue
 from src.services.storage import get_storage_service
 from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE, FFmpegError, FFmpegTimeoutError
+from src.utils.ffprobe import get_codec_info, has_audio_stream
 from src.utils.localization import translate
 
 app.config["WTF_CSRF_ENABLED"] = False
@@ -269,6 +271,51 @@ def test_without_convert_workers_the_upload_converts_the_file_itself(user, tmp_p
         # The stored file keeps the uploaded name in this path; its type shows the conversion.
         assert db.session.get(Recording, rid).mime_type != "audio/webm"
         assert _jobs(rid) == [("transcribe", "queued")]
+
+
+@pytest.mark.parametrize('unchanged', [False, True])
+def test_convert_job_checks_output_streams_even_when_mime_claims_audio(user, tmp_path, unchanged):
+    from pathlib import Path
+
+    with app.app_context():
+        rid = _upload(user, _webm(tmp_path), 'meeting.webm').get_json()['id']
+        rec = db.session.get(Recording, rid)
+        locator = rec.audio_path
+        original = Path(_local_path(locator))
+        output = original if unchanged else tmp_path / 'misleading.mp3'
+        if unchanged:
+            rec.mime_type = 'audio/mpeg'
+            db.session.commit()
+        # Simulate an already queued upload or a converter returning a video
+        # under an audio name. The actual MP4 bytes are identical in both cases.
+        video = _ffmpeg(tmp_path / 'input.mp4', '-f', 'lavfi', '-i',
+                        'testsrc=size=64x64:rate=10:duration=1', '-f', 'lavfi', '-i',
+                        'sine=duration=1', '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest')
+        output.write_bytes(video)
+
+        result = SimpleNamespace(output_path=str(output), mime_type='audio/mpeg')
+        with patch('src.utils.audio_conversion.convert_if_needed', return_value=result):
+            assert _run_convert_job().status == 'failed'
+
+        assert db.session.get(Recording, rid).audio_path == locator
+        assert _jobs(rid) == [('convert', 'failed')]
+        assert original.exists()
+        if not unchanged:
+            assert not output.exists()
+
+
+def test_upload_extracts_only_audio_before_storage_even_with_an_audio_filename(user, tmp_path):
+    with app.app_context():
+        video = _ffmpeg(tmp_path / 'input.mp4', '-f', 'lavfi', '-i',
+                        'testsrc=size=64x64:rate=10:duration=1', '-f', 'lavfi', '-i',
+                        'sine=duration=1', '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest')
+        res = _upload(user, video, 'mislabeled.mp3')
+        assert res.status_code == 202
+        rec = db.session.get(Recording, res.get_json()['id'])
+        assert rec.mime_type == 'audio/mp4'
+        info = get_codec_info(_local_path(rec.audio_path))
+        assert has_audio_stream(info) and not info['has_video']
+        assert _jobs(rec.id) == [('transcribe', 'queued')]
 
 
 def test_the_status_api_says_what_a_queued_recording_waits_for(user, tmp_path):
