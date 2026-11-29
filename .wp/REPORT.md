@@ -1485,3 +1485,33 @@ Make sure to use the production build (*.prod.js) when deploying for production.
 Die drei PostgreSQL-spezifischen Pytests wurden mangels `TEST_DATABASE_URI` für PostgreSQL übersprungen. `tests/test_stitch_conversion.py` war kein angefordertes Gate. Die vollständigen Python- und npm-Gates, CSS-Build, Paketvalidator, Lint, Typprüfung, OCR, Browser und Staging lagen ausserhalb der beauftragten Prüfungen.
 
 WP-REPORT: DONE — Alle beauftragten Prüfungen bestanden.
+
+## FX-DEBT-2
+
+`migration_lock()` und `acquire_singleton_lock()` wählen den Lockpfad über dieselbe Hilfsfunktion. Bei dateibasiertem SQLite liegt der Singleton-Lock unter `<DB-Datei>.<sicherer Name>.singleton.lock`. Namen ausserhalb der ASCII-Bezeichner werden als `sha256-` mit 16 Hex-Zeichen abgelegt. In-Memory-SQLite und andere Backends behalten für Singleton-Locks den bisherigen Digest-Pfad im temporären Verzeichnis. Die Lebensdauer des Singleton-Locks bleibt an den Prozess gebunden.
+
+- `tests/clinic/test_job_queue_owner.py` erwartet bei dateibasiertem SQLite den Pfad neben der Datenbank, weil der alte Pfad pro Testdatenbank eine dauerhafte Datei im gemeinsamen Temp-Verzeichnis hinterliess. Ein eigener Lockname hält den Test vom bereits gehaltenen Startup-Lock getrennt. Die bestehende Erwartung für PostgreSQL bleibt beim Temp-Pfad.
+- `tests/test_job_queue_singleton.py` verwendet im bestehenden Symlink-Test eine echte In-Memory-Engine für den gemeinsamen Temp-Pfad. Der neue Regressionstest prüft einen Locknamen mit Schrägstrich, die Lockdatei neben der Datenbank und ein leeres separates Temp-Verzeichnis.
+
+`rtk venv/bin/python -m pytest tests/test_migration_infrastructure.py tests/test_job_queue_singleton.py tests/clinic/test_job_queue_owner.py -q -p no:cacheprovider`, Exit `0`.
+
+~~~text
+.............sss....................                                     [100%]
+33 passed, 3 skipped in 7.13s
+~~~
+
+`rtk venv/bin/python -m pytest tests/ -q -p no:cacheprovider -n 8 --dist loadfile --timeout=180 -k "singleton or job_queue or migration"`, Exit `0`.
+
+~~~text
+bringing up nodes...
+bringing up nodes...
+
+....................................sssss............................... [ 34%]
+.......................................................................s [ 69%]
+...............s....................................sss.......           [100%]
+196 passed, 10 skipped in 29.03s
+~~~
+
+Die vollständigen Python- und npm-Gates, CSS-Build, Paketvalidator, Lint, Typprüfung und OCR lagen ausserhalb der beauftragten Prüfungen.
+
+WP-REPORT: DONE — Beide beauftragten Pytest-Läufe mit Exit 0 abgeschlossen.
