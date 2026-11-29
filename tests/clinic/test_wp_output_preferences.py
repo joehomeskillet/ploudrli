@@ -135,6 +135,7 @@ def test_missing_if_match_bad_format_and_auth_without_legacy_flag(world, monkeyp
     assert one.put(URL, headers={"If-Match": '"0"'}, json={"formats": FORMATS}).status_code == 403
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert one.get(URL).status_code == 200
+    assert world["flask"].test_client().get(URL).status_code == 401
 
 
 @pytest.mark.parametrize(

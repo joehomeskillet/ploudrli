@@ -26,8 +26,6 @@ from src.clinic import (
     route_policy_imports,
     route_policy_output,
 )
-from src.clinic.config import clinic_mode_enabled
-
 _CLINIC_CATALOGS = (
     route_policy_output,
     route_policy_editor,
@@ -212,21 +210,19 @@ def _build() -> dict[str, RouteRule]:
             raise ValueError(f'route-policy: {endpoint} is classified twice')
         table[endpoint] = rule
 
-    clinic = clinic_mode_enabled()
     for endpoint in _PUBLIC:
         add(endpoint, RouteRule(PUBLIC))
     for endpoint in _AUTH:
         add(endpoint, RouteRule(AUTH))
     for endpoint in _ADMIN:
         add(endpoint, RouteRule(ADMIN))
-    if clinic:
-        for catalog in _CLINIC_CATALOGS:
-            for endpoint in catalog.PUBLIC:
-                add(endpoint, RouteRule(PUBLIC))
-            for endpoint in catalog.AUTH:
-                add(endpoint, RouteRule(AUTH))
-            for endpoint in catalog.ADMIN:
-                add(endpoint, RouteRule(ADMIN))
+    for catalog in _CLINIC_CATALOGS:
+        for endpoint in catalog.PUBLIC:
+            add(endpoint, RouteRule(PUBLIC))
+        for endpoint in catalog.AUTH:
+            add(endpoint, RouteRule(AUTH))
+        for endpoint in catalog.ADMIN:
+            add(endpoint, RouteRule(ADMIN))
     for feature, endpoints in _DISABLED.items():
         for endpoint in _split(endpoints):
             add(endpoint, RouteRule(DISABLED, action=_FEATURE_ACTIONS.get(feature, 'edit'),

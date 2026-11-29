@@ -174,3 +174,7 @@ P-110 gruppiert das Archiv nach Monat und diktierender Person. Berechtigte Perso
 P-140 ergänzt das vorhandene Importformular um die Sicherungseinstellungen für Administratoren. P-248 bindet Live-Diktate an den gewählten Entwurf und das Browserfenster. P-253 ergänzt eine optionale Bindungsregel und anheftbare Aufnahmebedienelemente. Die lokalen Prüfergebnisse stehen im Arbeitspaketbericht.
 ## SA-31 – Klinik-Intake und Workflow
 Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabhängig vom alten Modusschalter. Synthetische Tests prüfen Originale, Berechtigungen, Übergabe und Archiv. Staging-Abnahme ausstehend.
+
+## SA-41 – Klinik-Routen für Arbeitsliste und Workflow
+
+Elf HTTP-Adapter wenden die Klinikregeln unabhängig vom Modusschalter an. Die lokalen Tests prüfen Anmeldung, Objekt- und Feldrechte, Versionsbindung und Eingabevalidierung. Chromium hat mit synthetischen Konten die Arbeitslisten von Autor, Schreibkraft und Teamleitung sowie die Ablehnung fremder Pool-Diktate geprüft. Das flagfreie App-Startup und die Staging-Abnahme folgen separat.

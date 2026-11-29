@@ -7,7 +7,6 @@ from typing import cast
 
 from src.clinic import policy, pools
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.database import db
 from src.models import User
@@ -31,7 +30,7 @@ def decide(
     restriction = policy.recording_type_denial(dictation, subject.user_id, action)
     if restriction is not None:
         return restriction
-    if dictation.is_report and action in ('view', 'play', 'correction_read') and clinic_mode_enabled():
+    if dictation.is_report and action in ('view', 'play', 'correction_read'):
         if _is_active_site_admin(db.session, db.session.get(User, subject.user_id)):
             return policy.Decision(True, 'admin_full', visible=True)
     facts = policy.build_facts(dictation.recording_id, dictation.author_user_id)
