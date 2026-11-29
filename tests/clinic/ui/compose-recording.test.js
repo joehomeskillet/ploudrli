@@ -1042,6 +1042,21 @@ describe('managed take files', () => {
         expect(rec.openRecordedFile).not.toHaveBeenCalled();
     });
 
+    it('blocks local file actions after switching to recorder-only even with a managed grant', async () => {
+        let recorderOnly = false;
+        const rec = { ...recorder(), canUseLocalFiles: () => true, recordedFile: vi.fn(), openRecordedFile: vi.fn() };
+        const { c } = make({ recorder: rec, options: { recorderOnly: () => recorderOnly } });
+        await toReview(c);
+        expect(c.model()).toMatchObject({ canOpenLocal: true, canSaveLocal: true });
+
+        recorderOnly = true;
+        expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false });
+        expect(c.openLocal(audio()).code).toBe('local_denied');
+        expect(c.saveLocal().code).toBe('local_denied');
+        expect(rec.openRecordedFile).not.toHaveBeenCalled();
+        expect(rec.recordedFile).not.toHaveBeenCalled();
+    });
+
     it('replaces only the in-memory preview and retries the actual reopened bytes', async () => {
         const state = { audioBlobURL: { value: 'blob:original' }, audioChunks: { value: [] } };
         const createObjectURL = vi.fn(() => 'blob:reopened');
