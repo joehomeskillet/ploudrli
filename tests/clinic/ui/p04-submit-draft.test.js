@@ -4,11 +4,11 @@ import { RECORDING_TEMPLATE, createRecordingViewController } from '../../../stat
 const id = '636677e5-622e-4fa1-ba8e-18858971edc6';
 const path = '/dictations/' + id;
 const etag = '"' + id + ':3"';
+const detail = { outcome: 'ok', data: { dictation_id: id, etag } };
 const preview = { outcome: 'ok', data: { dictation_id: id, etag, default_version: 3,
     default_label: 'Mira Schreib', options: [] } };
 const sent = { outcome: 'ok', data: { dictation_id: id, status: 'vorbereitung_online',
     routing_target: { label: 'Noah Schreib' } } };
-const detail = { outcome: 'ok', data: { dictation_id: id, etag } };
 const categorySet = { id: 's1', name: 'Testbereich', version: 3, categories: ['Rot', 'Blau'], required: true };
 
 function categories(sets) {

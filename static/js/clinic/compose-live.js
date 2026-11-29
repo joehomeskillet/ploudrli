@@ -196,7 +196,7 @@ export function createLiveViewController(options) {
 
     function state() {
         const snap = snapshot();
-        snap.actions = liveViewActions(snap).map((action) => busy ? { ...action, disabled: true } : action);
+        snap.actions = liveViewActions(snap).map((action) => busy || switchingUser ? { ...action, disabled: true } : action);
         return snap;
     }
 
@@ -218,7 +218,7 @@ export function createLiveViewController(options) {
         holder = null;
         draftSession?.ended(s.sessionId);
         setPhase('stopped');
-        if (!disposed) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
+        if (!disposed && !switchingUser) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
     session.subscribe(() => { if (!disposed) emit(); });
@@ -350,7 +350,7 @@ export function createLiveViewController(options) {
     const canStop = (s) => (phase === 'live' || phase === 'paused') && s.status !== 'stale';
     const hasDraft = () => {
         const s = session.getState();
-        return pending > 0 || s.hasUnsaved || hasPartialOrStale(s)
+        return pending > 0 || !!capture || s.hasUnsaved || hasPartialOrStale(s)
             || (!!s.sessionId && !['stopped', 'read_only'].includes(phase) && !canStop(s));
     };
 
@@ -358,7 +358,8 @@ export function createLiveViewController(options) {
         if (disposed || switchingUser || pending || !['save', 'discard', 'leave'].includes(action)) return false;
         if (action === 'leave' && hasDraft()) return false;
         const snap = session.getState();
-        if (action === 'save' && (phase === 'stale' || snap.status === 'stale' || hasPartialOrStale(snap))) return false;
+        if (action === 'save' && (phase === 'stale' || snap.status === 'stale'
+            || (!capture && hasPartialOrStale(snap)))) return false;
         switchingUser = true;
         try {
             if (canStop(snap) && (action === 'save' || !hasDraft())) {
@@ -532,6 +533,7 @@ export function createLiveViewController(options) {
                 phase = back;
                 const s = session.getState();
                 if (s.hasUnsaved || s.status === 'stale' || (forSwitch && hasPartialOrStale(s))) {
+                    // A conflict or a failed save keeps the phrase text and does not end the session.
                     if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
                     else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
                     return state();
@@ -682,6 +684,7 @@ const LiveBody = {
         const leave = () => {
             active = false;
             reviewOpen.value = false;
+            unregisterSwitch?.();
             stop();
             c.dispose();
         };
@@ -690,17 +693,23 @@ const LiveBody = {
             await V.nextTick();
             if (active) controls.value?.querySelector('button[data-action="start"]:enabled')?.focus();
         }
-        if (typeof V.onMounted === 'function') V.onMounted(() => {
-            unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
+        V.onMounted?.(() => {
+            unregisterSwitch = registerSwitch?.({
+                hasDraft: c.hasDraft,
+                prepare: async (action) => {
+                    if (handoffLocked.value && !submitted.value) return false;
+                    const prepared = await c.prepare(action);
+                    if (prepared) reviewOpen.value = false;
+                    return prepared;
+                },
+            });
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
-            unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             if (loading) void loading.then(() => c.restore());
             else void c.restore();
             if (props.onReady) props.onReady(c);
         });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
-            unregisterSwitch?.();
+        V.onBeforeUnmount?.(() => {
             globalThis.removeEventListener('pagehide', leave);
             globalThis.removeEventListener('offline', c.markDisconnected);
             leave();

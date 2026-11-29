@@ -81,8 +81,8 @@ it('requires one of four templates and saves private recordings without sending 
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
-        expect(c.model().plannedDestination).toBe('');
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition,
+            plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recordingType: kind, useSpeechRecognition: requiresRecognition,
@@ -375,8 +375,8 @@ describe('recording view controller', () => {
         expect(Object.keys(c)).not.toContain('setPool');
         const sendTarget = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
         const draftForm = RECORDING_TEMPLATE.match(/<form\b[^>]*data-testid="draft-metadata"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
-        const recordingControls = draftForm ? RECORDING_TEMPLATE.replace(draftForm, '') : RECORDING_TEMPLATE;
-        expect(recordingControls.replace(sendTarget, '')).not.toMatch(/<select|author-picker|pool/i);
+        const recordingControls = RECORDING_TEMPLATE.replace(draftForm, '').replace(sendTarget, '');
+        expect(recordingControls).not.toMatch(/<select\b|author-picker|pool/i);
         expect(draftForm.match(/<select\b[^>]*>/gi) || []).toEqual(draftForm ? [
             expect.stringContaining(':value="m.draft.fields.priority"'),
         ] : []);
@@ -579,8 +579,11 @@ describe('recording view controller', () => {
         expect((await c.saveRecording()).ok).toBe(true);
         expect(c.model()).toMatchObject({ editableDraftId: 'draft-7', canSubmit: true, message: TEXT.sent });
         expect(request).not.toHaveBeenCalled();
-        request.mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', etag: 'version', default_version: 0, default_label: 'Schreibteam', options: [] } })
-            .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'draft-7', status: 'vorbereitung_online', routing_target: { label: 'Schreibteam' } } });
+        request.mockResolvedValueOnce({ outcome: 'ok', data: {
+            dictation_id: 'draft-7', etag: 'version', default_version: 1, default_label: 'Schreibdienst', options: [],
+        } }).mockResolvedValueOnce({ outcome: 'ok', data: {
+            dictation_id: 'draft-7', status: 'vorbereitung_online', routing_target: { label: 'Schreibdienst' },
+        } });
         expect((await c.prepareSubmit()).ok).toBe(true);
         expect((await c.submit()).ok).toBe(true);
         expect(c.model().editableDraftId).toBeNull();

@@ -175,6 +175,42 @@ def exercise_text_save(browser, app_base):
         context.close()
 
 
+def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states['author'])
+    try:
+        page = context.new_page()
+        dictation, editor = open_editor(page, app_base)
+        lease = f'{app_base}/api/clinic/v1/dictations/{dictation}/leases'
+        release_keys = []
+        logouts = []
+
+        def record_write(request):
+            if request.method == 'POST' and request.url == lease + '/release':
+                release_keys.append(request.headers['idempotency-key'])
+            if request.method == 'POST' and request.url == app_base + '/logout':
+                logouts.append(request.url)
+
+        page.on('request', record_write)
+        page.route(lease + '/release', lambda route: route.fulfill(status=503), times=1)
+        editor.fill(DRAFT)
+        dialog = open_switch(page)
+        dialog.get_by_role('button', name='Speichern und abmelden').click()
+        expect(dialog.get_by_role('alert')).to_contain_text('konnte nicht abgeschlossen werden')
+        assert context.request.get(lease).json()['held']
+        assert logouts == []
+        dialog.get_by_role('button', name='Abbrechen').click()
+        expect(editor).to_have_value(DRAFT)
+
+        with page.expect_response(lambda res: res.url == lease + '/release') as released:
+            open_switch(page).get_by_role('button', name='Abmelden', exact=True).click()
+        assert released.value.ok
+        expect(page.locator('input[name=email]')).to_be_visible()
+        assert len(release_keys) == 2 and release_keys[0] == release_keys[1]
+        assert logouts == [app_base + '/logout']
+    finally:
+        context.close()
+
+
 def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
     context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
     page = context.new_page()

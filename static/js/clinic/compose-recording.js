@@ -82,15 +82,15 @@ export const TEXT = Object.freeze({
     startFailed: 'Prüfen Sie Ihr Mikrofon oder wählen Sie „oder Datei hochladen“.',
     noCaptureFormat: 'Dieser Browser kann hier keine Aufnahme starten. Sie können eine Audiodatei hochladen.',
     microphoneDenied: 'Erlauben Sie den Mikrofonzugriff in den Website-Einstellungen Ihres Browsers und starten Sie die Aufnahme erneut.',
-    routingPending: 'Zugang zum Schreibdienst wird geprüft …',
-    routingMissing: 'Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.',
-    routingError: 'Der Zugang zum Schreibdienst konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
-    recordFailed: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
+    routingPending: 'Berechtigung wird geprüft …',
+    routingMissing: 'Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.',
+    routingError: 'Die Berechtigung konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
+    recordFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
+    recordRetry: 'Speichern nicht bestätigt. Sie können es erneut versuchen.',
     takeNotConfirmed: 'Senden fehlgeschlagen. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
     saveNotConfirmed: 'Speichern nicht bestätigt. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
     takeSendFailed: 'Aufnahme gespeichert. Senden hat nicht geklappt.',
     retryPending: 'Sie müssen nichts tun – es wird automatisch erneut gesendet.',
-    recordRetry: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Sie können es erneut versuchen.',
     recordRetained: 'Die Aufnahme liegt verschlüsselt unter „Offline und Wiederherstellung“. Der Server hat den Entwurf nicht bestätigt.',
     fileFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Audiodatei wird nicht lokal gespeichert.',
     sent: 'Gespeichert. Noch nicht eingereicht.',
@@ -238,9 +238,9 @@ export function createRecordingViewController(options) {
     let fileGeneration = 0;
     let routingGeneration = 0;
     let fileTarget = null;
-    let switchingUser = false;
     let useSpeechRecognition = true;
     let clientUploadId = null;
+    let switchingUser = false;
     let submission = null;
     let submitError = '';
     let pendingSend = null;
@@ -407,7 +407,7 @@ export function createRecordingViewController(options) {
         if (!allowed()) return denied('unauthorized');
         if (!MODES.includes(mode)) return denied('invalid_mode');
         if (mode === 'file' && !desktopFile()) return denied('recorder_only');
-        if (state.disposed || created() || recorderBusy() || state.filePhase === 'sending') return denied('invalid_phase');
+        if (state.disposed || created() || machine.capturePending() || recorderBusy() || state.filePhase === 'sending') return denied('invalid_phase');
         if (mode !== state.mode) {
             localMessage = '';
             resetUploadChoice();
@@ -699,7 +699,7 @@ export function createRecordingViewController(options) {
             const data = res.data;
             if (res.outcome === 'ok' && data?.dictation_id === id && data.etag
                 && Number.isInteger(data.default_version) && Array.isArray(data.options)) {
-                if (draft && data.etag !== draft.etag) {
+                if (draft && draft.etag !== data.etag) {
                     handleRefusal({ code: 'STALE_VERSION' });
                     return denied('STALE_VERSION');
                 }
@@ -778,16 +778,16 @@ export function createRecordingViewController(options) {
                 submission = 'submitted';
                 return { ok: true };
             }
-            if (CATEGORY_REFUSALS.includes(res.code)) {
-                pendingSend = sendPreview = null;
-                selectedTarget = -1;
-                const loaded = await loadCategories();
-                submitError = loaded ? TEXT.categoriesChanged : TEXT.categoriesFailed;
-            } else if (['conflict', 'permission', 'validation'].includes(res.outcome)) {
+            const categoryRefusal = CATEGORY_REFUSALS.includes(res.code);
+            if (categoryRefusal || ['conflict', 'permission', 'validation'].includes(res.outcome)) {
                 pendingSend = null;
                 sendPreview = null;
                 selectedTarget = -1;
-                handleRefusal(res);
+                if (categoryRefusal) {
+                    submitError = await loadCategories() ? TEXT.categoriesChanged : TEXT.categoriesFailed;
+                } else {
+                    handleRefusal(res);
+                }
             }
             if (takeId && ['network', 'UNKNOWN'].includes(res.outcome)) scheduleRetry();
             return denied(res.code || 'unconfirmed');
@@ -979,7 +979,7 @@ export function createRecordingViewController(options) {
         return state.mode === 'file' ? state.filePhase : machine.getState().phase;
     }
 
-    const canUseRecorder = () => !state.disposed && state.mode === 'record' && !reportBlocked() && allowed()
+    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && !reportBlocked() && allowed()
         && !(opts.draftMetadata && created());
     // The mounted compose view requires an explicit template; direct controllers can start a report.
     const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
@@ -1358,18 +1358,17 @@ export function createRecordingViewController(options) {
         clearTimeout(uploadProgress?.timer);
         uploadProgress = null;
         fileGeneration += 1;
-        unsubscribeMachine();
-        void append?.dispose();
-        fileGeneration += 1;
         if (forSwitch) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
             confirmedTarget = submitError = '';
+            plannedServices = confirmedServices = [];
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);
             machine.clearForSwitch();
         }
+        unsubscribeMachine();
         listeners.clear();
         const releasingHandmic = handmic.dispose();
         const p = machine.getState().phase;
@@ -1390,15 +1389,16 @@ export function createRecordingViewController(options) {
             return () => listeners.delete(listener);
         },
         setMode: whileActive(setMode), setTitle: whileActive(machine.setTitle),
-        toggleVox: whileActive(toggleVox), start: whileActive(start),
-        chooseMicrophone: whileActive(chooseMicrophone), cancelMicrophone: whileActive(cancelMicrophone),
-        confirmMicrophone: whileActive(confirmMicrophone),
-        pause: whileActive(pause), resume: whileActive(resume),
-        stop: whileActive(stop), rewind: whileActive(machine.rewind), play: whileActive(play),
+        toggleVox: whileActive(toggleVox),
+        start: whileActive(start), chooseMicrophone: whileActive(chooseMicrophone),
+        cancelMicrophone: whileActive(cancelMicrophone), confirmMicrophone: whileActive(confirmMicrophone),
+        pause: whileActive(pause), resume: whileActive(resume), stop: whileActive(stop),
+        rewind: whileActive(machine.rewind), play: whileActive(play),
         beginning: machine.beginning, end: machine.end,
         send: whileActive(send), cancel: whileActive(cancelRecording), toggleSpeechRecognition: whileActive(toggleSpeechRecognition),
         canOpenLocal, saveLocal: whileActive(saveLocal), openLocal: whileActive(openLocal),
-        selectFileType: whileActive(selectFileType), selectFile: whileActive(selectFile), sendFile: whileActive(sendFile), cancelFile: whileActive(cancelFile),
+        selectFileType: whileActive(selectFileType), selectFile: whileActive(selectFile),
+        sendFile: whileActive(sendFile), cancelFile: whileActive(cancelFile),
         prepareSubmit: whileActive(prepareSubmit), selectTarget: whileActive(selectTarget),
         cancelSubmit: whileActive(cancelSubmit), submit: whileActive(() => submit()), retryTake: whileActive(() => submit(true)),
         sendRecording: whileActive(sendRecording), checkRouting, loadCategories, selectCategory: whileActive(selectCategory),

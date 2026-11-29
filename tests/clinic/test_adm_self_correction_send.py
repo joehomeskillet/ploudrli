@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from src.clinic import pools, workflow
-from src.clinic.models import ClinicOriginal
+from src.clinic import pools, revisions, workflow
+from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.release import current_audio_id
 from src.database import db
 from test_wp_mount_correction import _env
 from test_wp_v8_assignment_route import ROOT, _client, _staff_pool, _user
@@ -103,14 +104,25 @@ def _exercise() -> None:
     with app.app_context():
         staff = _staff_pool(admin, 'Staff', [(lead, 'admin'), (typist, 'member')])
         pools.link_staff_pool(pool, staff, actor_id=admin)
+        linked_row = db.session.get(ClinicDictation, linked)
+        original = ClinicOriginal(dictation_id=linked, content_hash='c' * 64, size_bytes=1,
+                                  storage_key='synthetic-live', receipt='stored', origin_ref='synthetic')
+        db.session.add(original)
+        db.session.flush()
+        head = revisions.add_asr_revision(linked_row, original, 'Synthetischer Satz.', 'test')
+        binding = {'text_revision_id': head.id, 'audio_revision_id': current_audio_id(linked),
+                   'document_version': 0, 'lease_generation': None}
+        db.session.commit()
     assert client.get(preflight).json == {'routable': True}
     stale = send(linked, {'expected_version': 1, 'live_revision': {
         'text_revision_id': str(uuid4()), 'audio_revision_id': str(uuid4()),
         'document_version': 0, 'lease_generation': None,
     }})
     assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
-    linked_send = send(linked, {'expected_version': 1})
-    assert linked_send.status_code == 200
+    stale = send(linked, {'expected_version': 1, 'live_revision': {**binding, 'document_version': 1}})
+    assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
+    linked_send = send(linked, {'expected_version': 1, 'live_revision': binding})
+    assert linked_send.status_code == 200, linked_send.json
     assert linked_send.json['staff_service_names'] == []
     for actor in (outsider, lead, typist):
         other, other_csrf = _client(app, actor)

@@ -1505,8 +1505,8 @@ export const CorrectionBody = {
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
             unregisterDeparture?.();
-            c.dispose();
             dismissSessionReview();
+            return c.dispose();
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');

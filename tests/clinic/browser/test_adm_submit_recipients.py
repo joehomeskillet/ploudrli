@@ -149,12 +149,16 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             capture(draft_page, target, stem, "detail-empty")
             draft_page.close()
         stage = view.get_by_test_id("submit-draft")
+        expect(view.get_by_test_id("draft-metadata")).to_be_visible()
         expect(stage).to_be_disabled()
         with page.expect_response(path + "/metadata") as saved:
             view.get_by_test_id("save-draft").click()
         assert saved.value.ok
         metadata_etag = saved.value.json()["etag"]
         expect(stage).to_be_enabled()
+        stage.evaluate("button => button.scrollIntoView({block: 'center', behavior: 'instant'})")
+        expect(stage).to_be_in_viewport(ratio=1)
+        capture(page, view, stem, "draft")
         stage.click()
         preview = view.get_by_test_id("send-preview")
         default_label, label, mode = {
