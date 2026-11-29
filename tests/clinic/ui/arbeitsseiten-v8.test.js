@@ -43,7 +43,7 @@ describe('V8 work pages: prototype structure', () => {
         it(name + ' does not use the app field class on wrappers and restates the heading size', () => {
             expect(template).not.toMatch(/class="field[ "]/);
             if (name === 'recording') {
-                expect(template).toContain('<h1 id="crv-title" class="sr-only">{{ c.text.title }}</h1>');
+                expect(template).toContain('<h1 id="crv-title" :class="{ \'sr-only\': !recorderScreen }">{{ recorderTitle }}</h1>');
             } else {
                 expect(template).toMatch(/<h1 id="[a-z-]+" style="font-size: clamp\(26px, 4vw, 30px\)/);
             }
@@ -78,8 +78,9 @@ describe('V8 work pages: prototype structure', () => {
         const t = templates.recording;
         expect(t).not.toContain('data-testid="author"');
         expect(t.match(/data-testid="rec-start"/g)).toHaveLength(1);
-        expect(t).toMatch(/<button v-if="type.id === 'bericht'"[^>]*data-testid="rec-start"[^>]*@click="startType\(type.id\)"/);
-        expect(t).toMatch(/<button v-else[^>]*:data-testid="'rec-start-' \+ type.id"[^>]*@click="startType\(type.id\)"/);
+        expect(t).toMatch(/<button v-if="type.id === 'bericht'"[^>]*data-testid="rec-start"[^>]*@click="chooseType\(type.id\)"/);
+        expect(t).toMatch(/<button v-else[^>]*:data-testid="'rec-start-' \+ type.id"[^>]*@click="chooseType\(type.id\)"/);
+        expect(t).toMatch(/<button[^>]*data-testid="rec-begin"[^>]*@click="beginRecording"/);
         expect(t).toContain(`:data-testid="'file-type-' + type.id"`);
         for (const action of ['start', 'pause', 'resume', 'stop', 'send', 'cancel']) {
             expect(t).toContain(`data-testid="rec-${action}"`);
@@ -87,7 +88,10 @@ describe('V8 work pages: prototype structure', () => {
         for (const part of ['data-testid="file-upload"', 'data-testid="created"', 'data-testid="status"']) {
             expect(t).toContain(part);
         }
-        expect(t).not.toMatch(/<select|<input[^>]*readonly/);
+        const preview = t.match(/<fieldset v-if="m\.sendPreview"[^>]*>[\s\S]*?<\/fieldset>/)?.[0];
+        expect(preview).toMatch(/<select id="crv-send-target"[^>]*@change="c\.selectTarget\(/);
+        expect(t.replace(preview, preview.replace(/<select id="crv-send-target"[^>]*>/, '')))
+            .not.toMatch(/<select|<input[^>]*readonly/);
     });
 });
 

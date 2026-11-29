@@ -267,6 +267,9 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         page = context.new_page()
         page.v8_notes = []
         next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
+        if page_id == "P04":
+            page.get_by_test_id("rec-start").click()
+            page.get_by_text("Aufnahmeeinstellungen", exact=True).click()
         label = page.get_by_test_id("vox-status") if page_id == "P04" else page.locator(".v8-page h1:visible").first
         label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
         # LY-01: the page entries live in the profile menu; the header has no pages menu any more.

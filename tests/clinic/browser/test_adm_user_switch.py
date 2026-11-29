@@ -181,6 +181,7 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, role_s
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')
     view.get_by_test_id('rec-start').click()
+    view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     dialog = open_switch(page)
     dialog.get_by_role('button', name='Abbrechen').click()

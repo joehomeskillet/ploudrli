@@ -54,7 +54,7 @@ def audio(size, theme):
     with wave.open(buffer, "wb") as wav:
         wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         # The real upload deduplicates identical audio for an author.
-        frames = 8000 + support.VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
+        frames = 8000 + support.RECORDER_VIEWPORTS[size][0] + (1 if theme == "dark" else 0)
         wav.writeframes(bytes(frames * 2))
     return {"name": "synthetisch.wav", "mimeType": "audio/wav", "buffer": buffer.getvalue()}
 
@@ -107,7 +107,8 @@ def open_details(page, did):
 ])
 def test_send_and_reload_routing_target(browser, recipient_server, audio, size, theme, scenario):
     base = recipient_server
-    width, height = support.VIEWPORTS[size]
+    mobile = size in support.MOBILE_VIEWPORTS
+    width, height = support.RECORDER_VIEWPORTS[size]
     state = support.login(browser, base, scenario + "@local.test")
     context = browser.new_context(storage_state=state, viewport={"width": width, "height": height},
                                   **support.theme_context_options(theme))
@@ -115,7 +116,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
     stem = f"{size}-{theme}"
     try:
         page = context.new_page()
-        page.goto(base + "/#/aufnahme")
+        support.navigation.show_recording(page, base, recorder_only=mobile)
         view = page.get_by_test_id("clinic-recording-view")
         expect(view.get_by_test_id("rec-start")).to_be_enabled()
         if theme == "dark":
@@ -123,15 +124,26 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
-        view.get_by_test_id("mode-file").click()
-        view.get_by_label("Audiodatei").set_input_files(audio)
-        with page.expect_response(base + "/upload") as upload:
-            view.get_by_test_id("file-upload").click()
-        assert upload.value.ok, upload.value.text()
-        did = upload.value.json()["dictation_id"]
+        if mobile:
+            csrf = page.request.get(base + "/api/csrf-token").json()["csrf_token"]
+            uploaded = page.request.post(base + "/upload", headers={"X-CSRFToken": csrf}, multipart={"file": audio})
+            assert uploaded.status == 202, uploaded.text()
+            did = uploaded.json()["dictation_id"]
+            page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
+            page.locator(f'[data-draft-id="{did}"]').get_by_role("button", name="Senden").click()
+        else:
+            view.get_by_test_id("mode-file").click()
+            view.get_by_test_id("file-type-bericht").click()
+            view.get_by_label("Audiodatei", exact=True).set_input_files(audio)
+            with page.expect_response(base + "/upload") as upload:
+                view.get_by_test_id("file-upload").click()
+            assert upload.value.ok, upload.value.text()
+            did = upload.value.json()["dictation_id"]
         path = f"{base}/api/clinic/v1/dictations/{did}"
         if os.environ.get("P123_BROWSER_OUT"):
             draft_page = context.new_page()
+            if mobile:
+                draft_page.set_viewport_size({"width": 1280, "height": 720})
             draft_page.goto(base + "/#/aufnahmen")
             target = open_details(draft_page, did)
             expect(target).to_have_text("Kein Versandziel")
@@ -139,6 +151,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             draft_page.close()
         stage = view.get_by_test_id("submit-draft")
         expect(stage).to_be_disabled()
+        if mobile:
+            view.get_by_label("Titel", exact=True).fill("Synthetischer Empfängertest")
         view.get_by_test_id("save-draft").click()
         expect(stage).to_be_enabled()
         stage.click()
@@ -201,10 +215,18 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             assert len(sent) == 2 and sent[0] == sent[1]
         expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + label)
         capture(page, view, stem, "receipt")
-        view.get_by_test_id("open-created").click()
-        page.get_by_test_id("clinic-dictation-link-detail").click()
-        expect(page.get_by_test_id("routing-target")).to_have_text(label)
+        if mobile:
+            expect(view.get_by_test_id("open-created")).to_have_count(0)
+            page.set_viewport_size({"width": 1280, "height": 720})
+            page.goto(base + "/#/aufnahmen")
+            target = open_details(page, did)
+        else:
+            view.get_by_test_id("open-created").click()
+            page.get_by_test_id("clinic-dictation-link-detail").click()
+            target = page.get_by_test_id("routing-target")
+        expect(target).to_have_text(label)
         page.reload()
+        support._show_recordings(page, base)
         target = open_details(page, did)
         expect(target).to_have_text(label)
         capture(page, target, stem, "detail-filled")
