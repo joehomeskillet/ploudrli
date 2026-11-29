@@ -250,7 +250,7 @@ def test_the_picker_shows_only_available_themes(user, classic_available):
     assert 'data-ui-theme-choice="default" aria-pressed="true"' in account
     assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
     assert "/static/img/themes/default.webp" in account
-    assert "Classic" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
+    assert "Klassisch" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
     assert "?open=appearance" in account
     assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
 

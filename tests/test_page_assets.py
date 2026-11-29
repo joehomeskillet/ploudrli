@@ -205,12 +205,12 @@ def test_bootstrap_for_english_has_one_table():
     assert data["translations"]["en"]["nav"]["account"] == "Account"
 
 
-@pytest.mark.parametrize("locale", ["xx", "../en", "en/../de", "", None])
-def test_bootstrap_for_an_unknown_or_invalid_locale_is_english_only(locale):
+@pytest.mark.parametrize("locale,expected", [("xx", "en"), ("../en", "en"), ("en/../de", "en"), ("", "de"), (None, "de")])
+def test_bootstrap_loads_only_the_fallback_locale(locale, expected):
     with app.test_request_context():
         data = i18n_bootstrap(locale)
-    assert data["locale"] == "en"
-    assert list(data["translations"]) == ["en"]
+    assert data["locale"] == expected
+    assert list(data["translations"]) == [expected]
 
 
 # --- Rendered pages -----------------------------------------------------------
@@ -434,7 +434,7 @@ def test_loading_overlay_hides_the_page_from_the_first_paint():
 
 # --- Sign-in pages (server-side text) ----------------------------------------
 
-@pytest.mark.parametrize("accept, locale", [("fr-FR,fr;q=0.9", "fr"), ("pt", "pt-BR"), (None, "en")])
+@pytest.mark.parametrize("accept, locale", [("fr-FR,fr;q=0.9", "fr"), ("pt", "pt-BR"), (None, "de")])
 @pytest.mark.parametrize("path, key", [("/login", "authPages.loginTitle")])
 def test_sign_in_pages_follow_the_visitors_browser_language(path, key, accept, locale):
     """The forms are rendered on the server in the Accept-Language locale, so

@@ -149,7 +149,7 @@ def test_user_cannot_update_other_users_folder():
         assert resp.status_code == 403, (
             f"Expected 403 editing another user's folder, got {resp.status_code}"
         )
-        assert "permission" in resp.get_json()["error"].lower()
+        assert resp.get_json()["code"] == "folder_edit_denied"
         # Ensure the folder was not actually renamed.
         db.session.expire_all()
         assert db.session.get(Folder, bob_folder.id).name == "bob-secret"
@@ -170,7 +170,7 @@ def test_user_cannot_delete_other_users_folder():
         assert resp.status_code == 403, (
             f"Expected 403 deleting another user's folder, got {resp.status_code}"
         )
-        assert "permission" in resp.get_json()["error"].lower()
+        assert resp.get_json()["code"] == "folder_delete_denied"
         assert db.session.get(Folder, bob_folder.id) is not None, (
             "Another user's folder was deleted (IDOR)"
         )
@@ -221,17 +221,17 @@ def test_folder_endpoints_refuse_when_feature_disabled():
         # an incidental CSRF/auth 403).
         resp = client.post("/api/folders", json={"name": "nope"})
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # PUT update is rejected with 403.
         resp = client.put(f"/api/folders/{folder.id}", json={"name": "x"})
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # DELETE is rejected with 403.
         resp = client.delete(f"/api/folders/{folder.id}")
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # GET list returns an empty array (feature-off sentinel, not an error).
         resp = client.get("/api/folders")

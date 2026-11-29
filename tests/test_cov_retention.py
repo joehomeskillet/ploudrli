@@ -274,7 +274,7 @@ class TestProcessAutoDeletion(RetentionTestBase):
 
     def test_disabled_returns_error(self):
         stats, _ = self._run(enabled=False)
-        self.assertEqual(stats, {'error': 'Automatic archival is not enabled', 'code': 'auto_deletion_disabled'})
+        self.assertEqual(stats, {'error': 'Die automatische Archivierung ist nicht aktiviert', 'code': 'auto_deletion_disabled'})
 
     def test_legacy_full_mode_archives_and_preserves_audio(self):
         rec = self.make_recording(age_days=100, audio_path='user/old.mp3')

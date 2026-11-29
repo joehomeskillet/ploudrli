@@ -97,7 +97,7 @@ def test_a_length_cut_reply_fails_the_summary_with_the_token_advice(rec_id, capl
         assert rec.status == "FAILED"
         assert rec.transcription == TRANSCRIPT
         assert rec.summary.startswith("[Summary generation failed: ")
-        assert _locale("en")["server"]["summaryError"]["emptyReplyLength"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["emptyReplyLength"] in rec.summary
         assert "finish_reason=length" in rec.summary
         assert rec.error_message == rec.summary
     logged = [r.getMessage() for r in caplog.records]
@@ -115,7 +115,7 @@ def test_an_empty_reply_fails_the_summary(rec_id, content):
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert rec.status == "FAILED"
-        assert _locale("en")["server"]["summaryError"]["emptyReply"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["emptyReply"] in rec.summary
         assert rec.summary != "[Summary not generated]"
 
 
@@ -199,7 +199,7 @@ def test_a_reply_cut_off_at_the_limit_fails_and_is_not_stored(rec_id):
         rec = db.session.get(Recording, rec_id)
         assert rec.status == "FAILED"
         assert partial not in rec.summary
-        assert _locale("en")["server"]["summaryError"]["truncatedReply"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["truncatedReply"] in rec.summary
 
 
 def test_every_locale_has_the_cut_off_message():

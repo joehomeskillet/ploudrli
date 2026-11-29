@@ -1363,7 +1363,7 @@ def test_download_transcript_empty_transcription_400(owner):
     login(c, owner)
     resp = c.get(f"/recording/{rid}/download/transcript")
     assert resp.status_code == 400
-    assert "transcript" in resp.get_json()["error"].lower()
+    assert resp.get_json()["code"] == "no_transcription_for_recording"
 
 
 def test_download_transcript_present_returns_file_not_400(owner):
@@ -1553,7 +1553,7 @@ def test_download_summary_empty_400(owner):
     login(c, owner)
     resp = c.get(f"/recording/{rid}/download/summary")
     assert resp.status_code == 400
-    assert "summary" in resp.get_json()["error"].lower()
+    assert resp.get_json()["code"] == "no_summary"
 
 
 def test_download_summary_present_returns_docx(owner):

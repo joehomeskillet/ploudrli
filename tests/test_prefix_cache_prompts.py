@@ -184,18 +184,17 @@ def test_flag_on_with_summary_timestamps_keeps_shared_prefix(app_with_recording)
         db.session.commit()
 
 
-def test_flag_off_keeps_upstream_prompts(app_with_recording):
-    """With the flag OFF, the prompts are the original upstream prompts: distinct
-    system messages and the original transcript wrappers."""
+def test_flag_off_keeps_distinct_prompts_in_the_default_language(app_with_recording):
+    """Without prefix caching the title and summary use distinct prompt wrappers."""
     app, db, user, recording, created_user = app_with_recording
 
     with patch.object(processing, "PREFIX_CACHE_OPTIMIZED_PROMPTS", False):
         title_msgs, summary_msgs = _run_both_calls(app, recording, user)
 
-    # Upstream system messages are distinct and use the original wording.
+    # The title uses the default language and keeps its own system message.
     assert title_msgs["system"] == (
         "You are an AI assistant that generates concise titles for audio "
-        "transcriptions. Respond only with the title."
+        "transcriptions. Respond only with the title. Ensure your response is in German."
     )
     assert summary_msgs["system"].startswith(
         "You are an AI assistant that generates comprehensive summaries for "
