@@ -1093,9 +1093,7 @@ def _process(job_id, error=None, retry_count=0):
         db.session.commit()
         runner = Mock(side_effect=error) if error is not None else Mock(return_value=None)
         with patch.object(job_queue, '_run_audio_job', runner), \
-             patch.object(job_queue, '_emit_failure_webhook'), \
              patch.object(job_queue, '_emit_failure_email'), \
-             patch.object(job_queue, '_emit_completion_webhook'), \
              patch.object(job_queue, '_emit_completion_email'):
             job_queue._process_job(job)
     with app.app_context():

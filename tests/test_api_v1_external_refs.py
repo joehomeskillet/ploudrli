@@ -152,7 +152,7 @@ def test_validation(world, bad):
     assert resp.status_code == 400 and resp.get_json()["code"] == "invalid_parameter"
 
 
-def test_a_ref_change_moves_updated_at_and_fires_a_webhook(world):
+def test_a_ref_change_moves_updated_at_without_a_webhook(world):
     with app.app_context():
         r = db.session.get(Recording, world["rec"])
         r.updated_at = datetime(2020, 1, 1)
@@ -165,9 +165,7 @@ def test_a_ref_change_moves_updated_at_and_fires_a_webhook(world):
         c.post(_url(world), json=EVENT, headers=_h(world))
     with app.app_context():
         assert db.session.get(Recording, world["rec"]).updated_at > datetime(2025, 1, 1)
-        payloads = [json.loads(d.payload)["data"] for d in WebhookDelivery.query.filter_by(webhook_id=hook_id)]
-    assert [p["fields_changed"] for p in payloads] == [["external_refs"]]
-    assert [x["ref"] for x in payloads[0]["external_refs"]] == [EVENT["ref"]]
+        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
 
 
 # ------------------------------------------------------------ upload

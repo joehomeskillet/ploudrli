@@ -17,6 +17,7 @@ native Word document (WB-013) and native file pickers (WB-014).
 from __future__ import annotations
 
 import hashlib
+import re
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,7 +33,6 @@ from src.clinic.odt_export import ODT_MIMETYPE, OdtExportError
 from src.clinic.odt_export import render_odt as render_odt_file
 from src.clinic.output_rtf import RTFValidationError, get_rtf_bytes, validate_rtf
 from src.database import db
-from src.file_exporter import sanitize_export_filename
 from src.services.document import DOCX_MIMETYPE, add_document_header, new_document
 
 DRAFT_MARK = 'ENTWURF \u2013 nicht freigegeben'
@@ -46,6 +46,8 @@ TEXT_MIMETYPE = 'text/plain; charset=utf-8'
 RTF_MIMETYPE = 'application/rtf'
 _RELEASED_TITLE = 'Freigegebenes Diktat'
 _ID_CHARS = frozenset('0123456789abcdefABCDEF-')
+_MAX_EXPORT_FILENAME_LENGTH = 150
+_UNSAFE_FILENAME_CHARS = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
 
 
 class ExportRefused(Exception):
@@ -105,6 +107,18 @@ class _Source:
     released_at: datetime | None
     document_type: str
     release_type: str
+
+
+def sanitize_export_filename(name: str) -> str:
+    """Strip filesystem separators and unsafe characters while preserving Unicode."""
+    if not name:
+        return ''
+    result = _UNSAFE_FILENAME_CHARS.sub('', name)
+    result = re.sub(r'\s+', ' ', result)
+    result = result.strip(' .')
+    if len(result) > _MAX_EXPORT_FILENAME_LENGTH:
+        result = result[:_MAX_EXPORT_FILENAME_LENGTH].strip(' .')
+    return result
 
 
 def export_filename(dictation_id: str, revision_id: str, extension: str, *, mode: str, label: str = '') -> str:

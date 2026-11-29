@@ -83,7 +83,7 @@ JOB_RUNNERS = {
 }
 
 # Jobs that run beside a recording's processing: they leave recording.status
-# alone and send no webhooks or emails.
+# alone and send no emails.
 BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
@@ -205,7 +205,7 @@ def is_background(job_type: str) -> bool:
     """Whether ``job_type`` runs beside a recording's processing.
 
     Background jobs (translation, Inquire chunks) leave the recording's
-    status untouched and send no webhooks or emails. Centralising this
+    status untouched and send no emails. Centralising this
     predicate keeps the "is this a background job" decision in one place
     instead of scattered ``in``/``not in`` membership checks.
     """
@@ -631,32 +631,12 @@ class FairJobQueue:
                 else:
                     logger.info(f"Job {job_id} completed successfully")
 
-                # Webhook fan-out (#275). One emit per job-type completion;
-                # subscribers map these to user-visible lifecycle events.
-                # Best-effort: if the webhook subsystem throws, the job is
-                # still marked completed. Background jobs (translation,
-                # Inquire chunks) send no webhooks or emails.
-
                 if terminal_error:
-                    # The transcription ended FAILED without raising: it
-                    # returned no text (#406) or the transcription budget
-                    # was used up. The job ran to its end, so the notices
-                    # are those of a failed transcription, sent once (#595
-                    # left both silent).
-                    try:
-                        self._emit_failure_webhook(job_type, recording_id, terminal_error)
-                    except Exception as e:
-                        logger.warning(f"Webhook emit on job {job_id} terminal failure failed: {e}")
                     try:
                         self._emit_failure_email(job_type, recording_id, terminal_error)
                     except Exception as e:
                         logger.warning(f"Failure email for job {job_id} failed: {e}")
                 elif not is_background(job_type):
-                    try:
-                        self._emit_completion_webhook(job_type, recording_id)
-                    except Exception as e:
-                        logger.warning(f"Webhook emit on job {job_id} completion failed: {e}")
-
                     try:
                         self._emit_completion_email(job_type, recording_id)
                     except Exception as e:
@@ -664,7 +644,7 @@ class FairJobQueue:
 
             except job_control.JobCanceled:
                 # The owner canceled the job and its code stopped at a safe
-                # point. Not a failure: no retry, no webhook, no email.
+                # point. Not a failure: no retry, no email.
                 self._finish_canceled(job_id, recording_id, loaded_created_at)
 
             except Exception as e:
@@ -726,7 +706,7 @@ class FairJobQueue:
                 is_permanent_error = getattr(e, 'permanent', False) or self._is_permanent_error(error_str)
 
                 # From here on error_str is what is stored, shown, and sent by
-                # webhook and email: the provider's short message, without
+                # email: the provider's short message, without
                 # what it repeats of the request (src/utils/error_text.py).
                 try:
                     _params = params if isinstance(locals().get('params'), dict) else {}
@@ -802,17 +782,6 @@ class FairJobQueue:
                             logger.error(f"Job {job_id} failed permanently (non-retryable error)")
                         else:
                             logger.error(f"Job {job_id} failed permanently after {MAX_RETRIES} retries")
-
-                        # Webhook fan-out for permanent failure (#275). The
-                        # retryable-failure case does not emit because the
-                        # subscriber will see the eventual success or
-                        # permanent failure that follows the retry loop.
-                        # Background jobs send no webhooks or emails.
-                        if not is_background(job_type):
-                            try:
-                                self._emit_failure_webhook(job_type, recording_id, error_str)
-                            except Exception as e:
-                                logger.warning(f"Webhook emit on job {job_id} failure failed: {e}")
 
                         if not is_background(job_type):
                             try:
@@ -898,17 +867,6 @@ class FairJobQueue:
         with storage.materialize(audio_path) as materialized:
             filepath = materialized.local_path
             filename_for_asr = recording.original_filename or os.path.basename(filepath)
-
-            # Emit recording.transcription.started AFTER the file is on disk
-            # (materialized from storage) so subscribers don't see misleading
-            # started→failed events for jobs that abort immediately. Best-effort;
-            # emit errors don't block the actual work. Kept INSIDE the materialize
-            # block so the temp file still exists when transcription runs.
-            if filepath and os.path.exists(filepath):
-                try:
-                    self._emit_started_webhook(job_type, recording.id)
-                except Exception as e:
-                    logger.warning(f"Webhook emit ({job_type} started) failed: {e}")
 
             return transcribe_audio_task(
                 current_app._get_current_object().app_context(),
@@ -1464,63 +1422,6 @@ class FairJobQueue:
                 logger.info(f"Cleaned up {deleted} old jobs")
 
 
-    # --- Webhook emission helpers (#275) ---------------------------------
-
-    # recording.summary.completed is emitted by the summary step itself
-    # (processing.generate_summary_only_task, #412): a summary job can end with
-    # a FAILED summary, and the first summary of an upload runs inside the
-    # transcribe job, so the job type alone cannot say whether a summary exists.
-    _COMPLETION_EVENT_MAP = {
-        'transcribe': 'recording.transcription.completed',
-        'reprocess_transcription': 'recording.transcription.completed',
-    }
-
-    _FAILURE_EVENT_MAP = {
-        'transcribe': 'recording.transcription.failed',
-        'summarize': 'recording.summary.failed',
-        'reprocess_transcription': 'recording.transcription.failed',
-        'reprocess_summary': 'recording.summary.failed',
-        # A permanent stitch failure means the recording will never reach
-        # transcription, so subscribers should hear about it under the
-        # transcription.failed event (the follow-up transcribe job that would
-        # normally emit this is never enqueued on a stitch failure, so there
-        # is no double-emit). Stitch deliberately has NO started/completed
-        # mapping: those fire from the real transcribe job after a successful
-        # stitch.
-        'stitch': 'recording.transcription.failed',
-        # Likewise for an upload whose conversion failed (#543), and for a
-        # merge or multi-file join whose audio was never assembled (#592).
-        'convert': 'recording.transcription.failed',
-        'merge': 'recording.transcription.failed',
-    }
-
-    # No `summary.started` in the vocabulary today; if one is added later,
-    # extend this map and the dispatcher will pick it up automatically.
-    _STARTED_EVENT_MAP = {
-        'transcribe': 'recording.transcription.started',
-        'reprocess_transcription': 'recording.transcription.started',
-    }
-
-    def _emit_started_webhook(self, job_type: str, recording_id: int):
-        event_type = self._STARTED_EVENT_MAP.get(job_type)
-        if not event_type:
-            return
-        with self._app_context():
-            from src.database import db
-            from src.models import Recording
-            from src.services.webhook_dispatch import emit_webhook_event
-            recording = db.session.get(Recording, recording_id)
-            if not recording:
-                return
-            emit_webhook_event(
-                user_id=recording.user_id,
-                event_type=event_type,
-                data={
-                    'recording_id': recording.id,
-                    'title': recording.title,
-                },
-            )
-
     def _terminal_failure_error(self, job_type: str, recording_id: int, runner_outcome=None):
         """The error of a transcription that ended FAILED without raising, else None.
 
@@ -1532,7 +1433,7 @@ class FairJobQueue:
         FAILED for another reason (its automatic summary failed, #595) keeps
         its own notices.
         """
-        if job_type not in self._COMPLETION_EVENT_MAP:
+        if job_type not in ('transcribe', 'reprocess_transcription'):
             return None
         with self._app_context():
             from src.database import db
@@ -1547,48 +1448,6 @@ class FairJobQueue:
             if recording.error_message in terminal:
                 return recording.error_message
             return None
-
-    def _emit_completion_webhook(self, job_type: str, recording_id: int):
-        event_type = self._COMPLETION_EVENT_MAP.get(job_type)
-        if not event_type:
-            return
-        with self._app_context():
-            from src.database import db
-            from src.models import Recording
-            from src.services.webhook_dispatch import emit_webhook_event
-            recording = db.session.get(Recording, recording_id)
-            if not recording:
-                return
-            if getattr(recording, 'status', None) == 'FAILED':
-                # The transcription job returned, but the recording ended
-                # FAILED: its auto-summary failed (recording.summary.failed
-                # was already sent, #595) or the transcript came back empty
-                # (recording.transcription.failed is sent instead, #406).
-                return
-            # Both of these were documented from #275 and neither was ever
-            # sent. audio_duration_seconds read `recording.audio_duration`,
-            # which is not a column, and `language` read a per-recording
-            # language that did not exist either. getattr's default made both
-            # None and the None-filter below then dropped the keys.
-            #
-            # The language is now recorded at transcription time from what the
-            # service reports, so it describes this audio rather than the
-            # user's current preference. It stays absent for recordings
-            # transcribed before that column existed, and for backends that
-            # report no language.
-            data = {
-                'recording_id': recording.id,
-                'title': recording.title,
-                'language': recording.transcription_language,
-                'audio_duration_seconds': recording.audio_duration_seconds,
-                'transcription_duration_seconds': recording.transcription_duration_seconds,
-                'summarization_duration_seconds': recording.summarization_duration_seconds,
-            }
-            emit_webhook_event(
-                user_id=recording.user_id,
-                event_type=event_type,
-                data={k: v for k, v in data.items() if v is not None},
-            )
 
     # Only transcription reaches the inbox. A summary finishing is not an
     # event a user waits on the way they wait on a transcript, and mailing
@@ -1630,26 +1489,6 @@ class FairJobQueue:
             if send_transcription_failed_email(owner, recording, error):
                 logger.info(f"Sent failure email for recording {recording_id} to user {owner.id}")
 
-    def _emit_failure_webhook(self, job_type: str, recording_id: int, error: str):
-        event_type = self._FAILURE_EVENT_MAP.get(job_type)
-        if not event_type:
-            return
-        with self._app_context():
-            from src.database import db
-            from src.models import Recording
-            from src.services.webhook_dispatch import emit_webhook_event
-            recording = db.session.get(Recording, recording_id)
-            if not recording:
-                return
-            emit_webhook_event(
-                user_id=recording.user_id,
-                event_type=event_type,
-                data={
-                    'recording_id': recording.id,
-                    'title': recording.title,
-                    'error': (error or '')[:500],
-                },
-            )
 
 
 # Global job queue instance

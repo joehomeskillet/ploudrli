@@ -706,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -1086,7 +1086,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1139,7 +1138,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1674,17 +1672,8 @@ if _clinic_mode_enabled():
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)

@@ -138,7 +138,7 @@ def test_a_named_upload_is_stored_and_linked(user):
     assert _jobs(user) == 1
     row = ClientUpload.query.filter_by(user_id=user, client_upload_id=upload_id).one()
     assert row.recording_id == recording_id and row.canceled_at is None
-    assert 'recording.created' in _events(webhook)
+    assert _events(webhook) == []
 
 
 def test_an_upload_without_an_id_writes_no_row(user):
@@ -201,7 +201,7 @@ def test_a_cancel_while_the_server_works_on_the_file_discards_the_recording(user
     assert _recordings(user) == []                   # no half-created row
     assert _jobs(user) == 0                          # nothing was queued
     assert _files_on_disk() == before                # neither staging copy nor stored media
-    assert _events(webhook) == []                    # never announced, so no webhook at all
+    assert _events(webhook) == []
 
 
 def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
@@ -220,7 +220,7 @@ def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
     assert _jobs(user) == 0
     assert _files_on_disk() == before
     # It was announced as created, so its deletion is announced as well.
-    assert _events(webhook) == ['recording.deleted']
+    assert _events(webhook) == []
 
     # A second cancel finds nothing more to do.
     again = _cancel(user, upload_id)

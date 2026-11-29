@@ -30,7 +30,9 @@ def test_private_recording_access_through_real_app(tmp_path):
            'CLINIC_KIS_DELIVERY_ENABLED': '1', 'SPEAKR_SKIP_BACKGROUND_TASKS': 'true',
            'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1', 'PYTHONPATH': str(ROOT),
            'SQLALCHEMY_DATABASE_URI': f'sqlite:///{tmp_path / "access.db"}',
-           'UPLOAD_FOLDER': str(tmp_path / 'uploads')}
+           'UPLOAD_FOLDER': str(tmp_path / 'uploads'),
+           'ENABLE_AUTO_EXPORT': 'true', 'AUTO_EXPORT_DIR': str(tmp_path / 'legacy-exports'),
+           'AUTO_EXPORT_TRANSCRIPTION': 'true'}
     result = subprocess.run([sys.executable, str(Path(__file__).resolve())], cwd=ROOT,
                             env=env, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -98,11 +100,11 @@ def _seed(app):
 
 
 def _exercise():
-    from src import file_exporter
     from src.app import app
     from src.clinic import policy
     from src.clinic.models import ClinicRelease
     from src.init_db import initialize_database
+    from src.tasks.processing import finish_processing
 
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
     with app.app_context():
@@ -209,17 +211,11 @@ def _exercise():
         report_id = report_recording.id
         db.session.commit()
         assert enqueue_event(db.session, author, 'recording.updated', {'recording_id': report_id}) == 1
-    with patch.object(file_exporter, 'ENABLE_AUTO_EXPORT', True), \
-            patch.object(file_exporter, 'AUTO_EXPORT_TRANSCRIPTION', True), \
-            patch.object(file_exporter, 'get_export_directory',
-                         return_value=Path(app.config['UPLOAD_FOLDER'])) as output:
-        for kind in PRIVATE:
-            assert file_exporter.export_recording(rows[kind][1]) is None
-        assert file_exporter.export_recording(source) is None
-        assert file_exporter.export_recording(pending_id) is None
-        output.assert_not_called()
-        exported = file_exporter.export_recording(report_id)
-        assert exported is not None and 'Synthetischer Bericht' in Path(exported).read_text(encoding='utf-8')
+        assert report_recording.export_filename is None
+        finish_processing(report_id)
+        assert report_recording.status == 'COMPLETED' and report_recording.completed_at is not None
+        assert not Path(os.environ['AUTO_EXPORT_DIR']).exists()
+        assert report_recording.export_filename is None
 
     _exercise_trash(app, browser, headers, other_clients,
                     author, rows['notiz'], report, report_id, source, job, revision)

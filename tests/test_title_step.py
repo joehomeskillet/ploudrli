@@ -147,19 +147,16 @@ def _regenerate(ids):
             sess["_user_id"] = str(ids["user"])
         with patch.object(processing, "_generate_ai_title", return_value="Launch moved"), \
              patch("src.api.recordings.client", object()), \
-             patch.object(processing, "client", object()), \
-             patch("src.api.recordings.export_recording") as exp:
-            resp = c.post(f"/recording/{ids['rec']}/regenerate_title")
-        return resp, exp
+             patch.object(processing, "client", object()):
+            return c.post(f"/recording/{ids['rec']}/regenerate_title")
 
 
 def test_regenerate_applies_the_tag_template(world):
     with app.app_context():
         _setup(world, tag=True, user=True)
-    resp, exp = _regenerate(world)
+    resp = _regenerate(world)
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     assert resp.get_json()["title"] == "TAG Launch moved"
-    exp.assert_called_once_with(world["rec"])
 
 
 def test_regenerate_with_a_template_only_title_needs_no_llm(world):
@@ -170,8 +167,7 @@ def test_regenerate_with_a_template_only_title_needs_no_llm(world):
         c = _Client(app, app.response_class, use_cookies=True)
         with c.session_transaction() as sess:
             sess["_user_id"] = str(world["user"])
-        with patch("src.api.recordings.client", None), patch.object(processing, "client", None), \
-             patch("src.api.recordings.export_recording"):
+        with patch("src.api.recordings.client", None), patch.object(processing, "client", None):
             resp = c.post(f"/recording/{world['rec']}/regenerate_title")
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     assert resp.get_json()["title"] == "2026-10-01 call"
@@ -184,6 +180,6 @@ def test_background_task_and_regenerate_give_the_same_title(world):
              patch.object(processing, "client", object()):
             processing.generate_title_task(app.app_context(), world["rec"], will_auto_summarize=True)
         task_title = db.session.get(Recording, world["rec"]).title
-    resp, _ = _regenerate(world)
+    resp = _regenerate(world)
     assert task_title == "FOLDER Launch moved"
     assert resp.get_json()["title"] == task_title

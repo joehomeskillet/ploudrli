@@ -7,6 +7,7 @@ static/js/service-worker-client.test.js, and both in a browser in
 tests/e2e/test_service_worker_ui.py.
 """
 
+import io
 import os
 import sys
 import uuid
@@ -16,7 +17,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User
+from src.clinic.identity import ClinicAccountPolicy
+from src.models import Recording, User
+from tests.clinic.clinic_support import browser_session
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -37,9 +40,12 @@ def signed_in():
         db.session.commit()
         client = app.test_client()
         with client.session_transaction() as sess:
-            sess["_user_id"] = str(user.id)
-            sess["_fresh"] = True
+            sess.update(browser_session(user.id), _fresh=True)
         yield client
+        policy = db.session.get(ClinicAccountPolicy, user.id)
+        if policy is not None:
+            db.session.delete(policy)
+            db.session.flush()
         db.session.delete(db.session.get(User, user.id))
         db.session.commit()
     app.config["WTF_CSRF_ENABLED"] = previous
@@ -67,6 +73,37 @@ def test_the_worker_is_revalidated_with_its_etag():
     client = app.test_client()
     etag = client.get("/sw.js").headers["ETag"]
     assert client.get("/sw.js", headers={"If-None-Match": etag}).status_code == 304
+
+
+@pytest.mark.parametrize(("method", "path"), [
+    ("GET", "/api/push/config"),
+    ("POST", "/api/push/subscribe"),
+    ("POST", "/api/push/unsubscribe"),
+])
+def test_retired_push_urls_have_no_routes(method, path, signed_in):
+    assert signed_in.get("/api/notifications/count").status_code == 200
+    for client in (app.test_client(), signed_in):
+        assert client.open(path, method=method).status_code == 404
+    assert all(rule.rule != path for rule in app.url_map.iter_rules())
+
+
+def test_retired_share_target_has_no_route_exemption_or_worker_entry(signed_in):
+    """The OS share sheet entry is gone: no route, no CSRF exemption, nothing
+    stored from a share, and the worker no longer names the URL."""
+    assert signed_in.get("/api/notifications/count").status_code == 200
+    assert all(rule.rule != "/share-target" for rule in app.url_map.iter_rules())
+    assert "recordings.share_target" not in app.view_functions
+    assert not [name for name in app.extensions["csrf"]._exempt_views if "share_target" in name]
+    with app.app_context():
+        before = Recording.query.count()
+    for client in (app.test_client(), signed_in):
+        assert client.get("/share-target").status_code == 404
+        response = client.post("/share-target", content_type="multipart/form-data",
+                               data={"shared_audio": (io.BytesIO(b"RIFF0000WAVE"), "shared.wav")})
+        assert response.status_code in (400, 404), response.status_code
+    with app.app_context():
+        assert Recording.query.count() == before
+    assert b"/share-target" not in _worker_source()
 
 
 def _signed_out_cookie(response):
