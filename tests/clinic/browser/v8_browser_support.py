@@ -31,12 +31,11 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# The full clinic matrix stays on desktop. Phones use the recorder. Header checks also use the narrow HM-20 size.
+# The full clinic app has desktop cases. Login and recording are also exercised with touch,
+# including the narrow phone case from HM-20.
 VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
-MOBILE_VIEWPORTS = {"390x844": (390, 844), "820x1180": (820, 1180)}
-NARROW_VIEWPORTS = {"320x568": (320, 568)}
+MOBILE_VIEWPORTS = {"390x844": (390, 844), "320x568": (320, 568), "820x1180": (820, 1180)}
 RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
-HEADER_VIEWPORTS = {**VIEWPORTS, "768x1024": (768, 1024), "390x844": (390, 844), **NARROW_VIEWPORTS}
 THEMES = ("light", "dark")
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 

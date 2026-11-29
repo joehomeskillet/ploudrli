@@ -65,11 +65,11 @@ const enter = (extra = {}) => ({ key: 'Enter', preventDefault: vi.fn(), ...extra
 
 describe('worklist open event', () => {
     it('declares the open emit and a German, labelled open button in the detail panel', () => {
-        expect(WorklistView.emits).toEqual(['open']);
-        expect(WorklistView.template).toContain('@click="c.open(item.row)"');
-        expect(WorklistView.template).toContain('@click.stop="c.open(item.row)"');
+        expect(WorklistView.emits).toEqual(['open', 'show-recordings', 'show-worklist']);
+        expect(WorklistView.template).toContain('@click="openRow(item.row)"');
+        expect(WorklistView.template).toContain('@click.stop="openTitle(item.row)"');
         expect(WorklistView.template).not.toContain('@dblclick');
-        expect(WorklistView.template).toMatch(/data-testid="open-dictation"[^>]*:disabled="!c\.canOpen\.value"[^>]*@click="c\.open\(\)"/);
+        expect(WorklistView.template).toMatch(/data-testid="open-dictation"[^>]*:disabled="!c\.canOpen\.value"[^>]*@click="openPreview\(\)"/);
         expect(WorklistView.template).toContain('c.text.open');
         expect(createWorklistViewController({
             client: fakeClient(), currentUser: { id: 7 },
@@ -82,7 +82,7 @@ describe('worklist open event', () => {
         const ev = enter();
         c.onRowKey(ev, c.worklist.rows.value[1]);
         expect(ev.preventDefault).toHaveBeenCalled();
-        expect(c.previewId.value).toBeNull();
+        expect(c.selectedId.value).toBeNull();
         expect(onOpen).toHaveBeenCalledTimes(1);
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '2', mode: 'player' });
         c.dispose();
@@ -91,7 +91,7 @@ describe('worklist open event', () => {
     it('one activation opens a row without selecting it for preview', async () => {
         const { c, onOpen } = await started([row('1', { status: 'korrektur' })], 'staff');
         expect(c.open(c.worklist.rows.value[0])).toBe(true);
-        expect(c.previewId.value).toBeNull();
+        expect(c.selectedId.value).toBeNull();
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction' });
         c.dispose();
     });
@@ -100,8 +100,7 @@ describe('worklist open event', () => {
         const { c, onOpen } = await started([row('1'), row('2')], 'typist');
         c.select(c.worklist.rows.value[1]);
         expect(c.open({ dictation_id: '1' })).toBe(true);
-        expect(c.selectedId.value).toBe('1');
-        expect(c.previewId.value).toBe('2');
+        expect(c.selectedId.value).toBe('2');
         expect(onOpen).toHaveBeenCalledOnce();
         expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player' });
         c.dispose();
@@ -189,7 +188,6 @@ describe('worklist open event', () => {
         expect(c.open({ dictation_id: '2' })).toBe(false);
         expect(onOpen).not.toHaveBeenCalled();
         expect(c.selectedId.value).toBe('1');
-        expect(c.previewId.value).toBe('1');
         c.dispose();
     });
 

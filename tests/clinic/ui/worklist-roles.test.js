@@ -110,8 +110,8 @@ describe('preview panel only with a selection', () => {
     it('the aside is conditional on the selection and no column is reserved without it', () => {
         const t = WorklistView.template;
         expect(t.match(/<aside\b[^>]*>/g)).toHaveLength(1);
-        expect(t).toMatch(/<aside v-if="c\.previewId\.value"/);
-        expect(t).toContain(`:class="c.previewId.value ? 'lg:grid-cols-2' : ''"`);
+        expect(t).toMatch(/<aside v-if="c\.selectedId\.value"/);
+        expect(t).toContain(`:class="c.selectedId.value ? 'lg:grid-cols-2' : ''"`);
         expect(t).not.toContain('lg:grid-cols-2">');
         expect(t).not.toContain('noSelection');
         expect(TEXT.noSelection).toBeUndefined();

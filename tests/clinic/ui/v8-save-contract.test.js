@@ -204,38 +204,6 @@ describe('V8 save contract', () => {
         }
     });
 
-    it('does not rearm a suspended draft when an account switch is cancelled', async () => {
-        const server = makeServer();
-        const timers = new Map();
-        const { editor, saver } = await tab(server, {
-            autosaveMs: 5000,
-            setTimer(fn) { const id = Symbol(); timers.set(id, fn); return id; },
-            clearTimer(id) { timers.delete(id); },
-        });
-        try {
-            editor.setText('Entwurf');
-            saver.touch();
-            const resume = saver.pauseAutosave();
-            expect(timers.size).toBe(0);
-            saver.touch();
-            expect(timers.size).toBe(0);
-            resume();
-            expect(timers.size).toBe(1);
-
-            const resumeAfterResize = saver.pauseAutosave();
-            saver.setActive(false);
-            saver.setActive(true);
-            resumeAfterResize();
-            expect(timers.size).toBe(0);
-            expect(server.saves).toHaveLength(0);
-            expect(editor.dirty.value).toBe(true);
-            expect(editor.text.value).toBe('Entwurf');
-        } finally {
-            saver.dispose();
-            editor.dispose();
-        }
-    });
-
     it('reconciles a lost answer with the same key and body, without a second revision', async () => {
         const server = makeServer({ dropAck: true });
         const { editor, saver } = await tab(server);

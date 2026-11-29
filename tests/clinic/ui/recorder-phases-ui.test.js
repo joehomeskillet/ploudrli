@@ -80,8 +80,8 @@ describe('recorder phases', () => {
         expect((await m.send()).ok).toBe(false);
         expect((await m.send()).ok).toBe(true);
         expect(rec.uploadRecordedAudio.mock.calls).toEqual([
-            [{ title: 'Test', recordingType: 'sitzung' }],
-            [{ title: 'Test', recordingType: 'sitzung' }],
+            [{ title: 'Test', recording_type: 'sitzung' }],
+            [{ title: 'Test', recording_type: 'sitzung' }],
         ]);
         m.reset();
         await toReview(m);

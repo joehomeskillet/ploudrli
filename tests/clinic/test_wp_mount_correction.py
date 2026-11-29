@@ -335,6 +335,7 @@ def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
             expect(text).to_be_editable()
             text.fill(text.input_value() + " Prüfwortnavigation")
             editor.get_by_test_id("clinic-correction-back").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
             expect(review).to_have_count(0)
 
@@ -400,7 +401,7 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert src.count("const client = createClinicApiClient();") == 1, "one shared api-client for desktop views"
     assert src.count("openRecordingsClient: createClinicApiClient(),") == 1, "phone recovery has its own request context"
     assert src.count("createClinicApiClient()") == 2
-    assert src.count("ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null)") == 1
+    assert src.count("ref(clinicWorklist ? initialMobileView || initialClinicRoute.view : null)") == 1
 
 
 def test_dictation_files_round_trip(file_server, tmp_path):
@@ -410,8 +411,11 @@ def test_dictation_files_round_trip(file_server, tmp_path):
     artifacts = ROOT / '.wp' / 'artifacts'
     with sync_playwright() as playwright, _launch(playwright) as browser:
         page = _login(browser, base, FILE_AUTHOR)
-        page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
-        expect(page).to_have_url(re.compile(r'#/diktat$'))
+        row = page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first
+        dictation = row.get_attribute("data-id")
+        assert dictation
+        row.click()
+        expect(page).to_have_url(f"{base}/#/diktat/{dictation}")
         editor = page.get_by_test_id('clinic-correction-view')
         files = editor.get_by_test_id('session-files')
         file_menu = files.get_by_text('Diktatdateien', exact=True)
@@ -448,12 +452,15 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                         page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
                         files.evaluate("(element, width) => element.scrollIntoView({"
                                        " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
-                        assert files.locator('summary, button').evaluate_all(
+                        controls_fit = (
                             "controls => controls.every(control => {"
                             " const r = control.getBoundingClientRect();"
                             " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
                             " && r.top >= 0 && r.bottom <= innerHeight; })"
                         )
+                        controls = files.locator('summary, button')
+                        page.wait_for_function(controls_fit, arg=controls.element_handles())
+                        assert controls.evaluate_all(controls_fit)
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
                     if width == 390:

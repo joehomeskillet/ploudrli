@@ -2,8 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900 and 1280x720 and checks.
-The recorder-only phone shell is covered by browser/test_mobile_recorder_only.py:
+Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -198,14 +197,16 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
             assert "Synthetisch" not in page.evaluate("JSON.stringify(history.state)")
-            # History from an older tab can have an ID with no matching row in this page.
+            # A stale state ID cannot replace the ID in the current URL.
             page.evaluate("""() => {
                 const state = {...history.state, dictationId: '00000000-0000-4000-8000-000000000001'};
                 history.replaceState(state, '', location.href);
                 dispatchEvent(new PopStateEvent('popstate', {state}));
             }""")
-            assert correction.locator("[data-dictator-name]").inner_text() == "Nicht angegeben"
-            assert correction.locator("[data-pool-name]").inner_text() == "Nicht angegeben"
+            assert _hash(page) == f"#/diktat/{dictation}"
+            assert dictation in correction.inner_text()
+            assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

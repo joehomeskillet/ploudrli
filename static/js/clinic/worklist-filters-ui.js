@@ -211,7 +211,7 @@ export function createWorklistFilters(options) {
         return res.outcome;
     }
 
-    async function load() {
+    async function load({ restorePreference = true } = {}) {
         state.loading = true;
         clearMessage();
         try {
@@ -221,6 +221,7 @@ export function createWorklistFilters(options) {
             state.filters = items.map((f) => ({ id: f.id, name: f.name, version: f.version, spec: f.spec || null }));
             state.loaded = true;
             refreshLimit();
+            if (!restorePreference) return true;
             if (!selected()) {
                 const last = readLast(storage, userId);
                 const known = last && state.filters.some((f) => f.id === last);
@@ -240,14 +241,14 @@ export function createWorklistFilters(options) {
 
     // The list may omit specs. The spec and version used for editing always come
     // from GET /filters/<id>; until it arrives writes stay blocked (specLoaded).
-    async function select(id, silent) {
+    async function select(id, silent, { persist = true, apply = true } = {}) {
         const found = id ? state.filters.find((f) => f.id === id) : null;
         state.selectedId = found ? found.id : null;
-        writeLast(storage, userId, state.selectedId);
+        if (persist) writeLast(storage, userId, state.selectedId);
         state.draft = { name: found ? found.name : '', conditions: [] };
         state.specLoaded = !found;
         if (!silent) clearMessage();
-        onApply({ filterId: state.selectedId, query: state.query });
+        if (apply) onApply({ filterId: state.selectedId, query: state.query });
         if (!found) return true;
         const res = await client.request(BASE + '/' + encodeURIComponent(found.id));
         if (state.selectedId !== found.id) return false; // a newer selection won
@@ -353,7 +354,10 @@ const FOCUS_NOTE = FOCUS_INDICATOR.applies; // keyboard ring comes from the glob
  */
 export const WorklistFiltersPanel = {
     name: 'WorklistFiltersPanel',
-    props: { controller: { type: Object, required: true } },
+    props: {
+        controller: { type: Object, required: true },
+        autoLoad: { type: Boolean, default: true },
+    },
     data() {
         return { open: false, labels: LABELS, fields: FIELDS, operators: OPERATORS, max: MAX_FILTERS, focusNote: FOCUS_NOTE, boxStyle: BOX, errorStyle: `background:${ERROR_SURFACE.background};color:${ERROR_SURFACE.color};border:1px solid ${ERROR_SURFACE.border};` };
     },
@@ -365,7 +369,7 @@ export const WorklistFiltersPanel = {
         },
         countLabel() { return this.labels.count.replace('{n}', this.s.filters.length).replace('{max}', this.max); },
     },
-    mounted() { if (!this.s.loaded) this.controller.load(); },
+    mounted() { if (this.autoLoad && !this.s.loaded) this.controller.load(); },
     template: `
 <section aria-labelledby="wf-title" class="wf-panel workspace-top" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
   <h2 id="wf-title" class="cl-sr-only">{{ labels.title }}</h2>

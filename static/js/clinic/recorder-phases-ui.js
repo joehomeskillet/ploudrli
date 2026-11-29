@@ -126,6 +126,7 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     function startRecording({ voxEnabled = false } = {}) {
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
+        merged = null;
         return audio.startRecording();
     }
 
@@ -212,6 +213,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const url = URL.createObjectURL(file);
             if (state.audioBlobURL.value) URL.revokeObjectURL(state.audioBlobURL.value);
             gatedTake = null;
+            recovered = null;
+            merged = null;
             state.audioChunks.value = [file];
             state.audioBlobURL.value = url;
         },
@@ -224,6 +227,9 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         },
         async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
+            const recovery = recovered;
+            const capture = recordedFile();
+            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             const previous = takes.get(chunks);
             const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
             const take = previous || { id, title, recordingType, useSpeechRecognition };
@@ -231,8 +237,6 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
             if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
-            const capture = recordedFile();
-            const file = recovered ? (merged ||= await combineWithRecovery(recovered.file, capture)) : capture;
             // The managed draft format only supports the report flow.
             const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
@@ -255,8 +259,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (take?.onSaved) {
-                try { await take.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recovery?.onSaved) {
+                try { await recovery.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {
@@ -319,7 +323,7 @@ export function createRecorderPhases(options) {
         return { ok: true };
     }
 
-    async function start(type = null, recordingOptions) {
+    async function start(type, recordingOptions) {
         const phases = automaticTitle ? ['title', 'ready'] : ['ready'];
         if (state.phase === 'review' && recorder.hasRecoveredAudio?.()) phases.push('review');
         const blocked = guard(phases);

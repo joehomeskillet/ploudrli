@@ -108,10 +108,10 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("button")).to_have_count(4)
+        expect(tiles.locator('[data-recording-type]')).to_have_count(4)
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}")).to_be_enabled()
-        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text(
-            re.compile("Einwilligung|Einverständnis"))
+        expect(tiles.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text("Einverständnis")
         expect(tiles.get_by_role("button", name=re.compile("Persönliche Notizen"))).to_contain_text(
             "Nur für Sie sichtbar. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
@@ -510,7 +510,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         context.close()
 
 
-def test_only_attested_managed_browser_retains_take_when_network_drops(tmp_path, browser):
+def test_only_attested_managed_browser_retains_take_when_network_drops(browser, tmp_path):
+    # Reuse the module's sync Playwright instance; a second sync_playwright() in the same process fails.
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
     with support.serve_app(tmp_path, source) as base:
         session = support.login(browser, base, support.ROLES['author'])
@@ -756,7 +757,6 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
 
 def _prepare_draft(page, base, view, wav, mobile):
     if mobile:
-        expect(view.get_by_test_id('mode-file')).to_have_count(0)
         csrf = page.request.get(base + '/api/csrf-token').json()['csrf_token']
         upload = page.request.post(base + '/upload', headers={'X-CSRFToken': csrf}, multipart={'file': wav})
         assert upload.status == 202, upload.text()
@@ -770,8 +770,8 @@ def _prepare_draft(page, base, view, wav, mobile):
     expect(view.locator('#crv-file')).to_be_disabled()
     tiles.get_by_test_id('file-type-bericht').click()
     expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
-    view.locator('input[type=file]').set_input_files(wav)
-    with page.expect_response(base + '/upload') as upload:
+    view.locator('#crv-file').set_input_files(wav)
+    with page.expect_response(lambda res: res.url == base + '/upload' and res.request.method == 'POST') as upload:
         view.get_by_test_id('file-upload').click()
     assert upload.value.status == 202, upload.value.text()
     return upload.value.json()
@@ -790,12 +790,21 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         page = author.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        support.navigation.show_recording(page, app_base)
+        support.navigation.show_recording(page, app_base, recorder_only=mobile)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
         view = page.get_by_test_id('clinic-recording-view')
         out = os.environ.get('P04_ARTIFACTS')
         if out:
             page.screenshot(path=Path(out) / f'p04-empty-{size}-{theme}.png', full_page=True, animations='disabled')
+        if width < 768:
+            expect(view.get_by_test_id('mode-file')).to_have_count(0)
+            page.set_viewport_size({'width': 1280, 'height': 720})
+        view.get_by_test_id('mode-file').click()
+        tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
+        expect(tiles.get_by_role('button', pressed=False)).to_have_count(4)
+        expect(view.locator('#crv-file')).to_be_disabled()
+        tiles.get_by_test_id('file-type-bericht').click()
+        expect(tiles.get_by_role('button', name=re.compile('Bericht'), pressed=True)).to_be_visible()
         audio = io.BytesIO()
         with wave.open(audio, 'wb') as wav:
             wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
@@ -808,6 +817,11 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         form = view.get_by_test_id('draft-metadata')
         expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
         expect(view.get_by_test_id('submit-draft')).to_be_disabled()
+        audio_edit = view.get_by_test_id('edit-created-audio')
+        if mobile:
+            expect(audio_edit).to_have_count(0)
+        else:
+            expect(audio_edit).to_be_enabled()
         form.get_by_label('Titel').fill('Synthetischer P04-Entwurf')
         form.get_by_label('Anmerkung').fill('Synthetische Anmerkung für den Versand.')
         form.get_by_label('Priorität').select_option(label='Dringend')
@@ -817,6 +831,10 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
             view.get_by_test_id('save-draft').click()
         assert save.value.ok, save.value.text()
         expect(view.get_by_test_id('submit-draft')).to_be_enabled()
+        if mobile:
+            expect(audio_edit).to_have_count(0)
+        else:
+            expect(audio_edit).to_be_enabled()
         policy = admin.request.put(path + '/acceptance-policy', headers={
             'X-CSRF-Token': admin.request.get(app_base + '/api/csrf-token').json()['csrf_token'],
             'If-Match': '0', 'Idempotency-Key': str(uuid.uuid4()),
