@@ -39,7 +39,7 @@ describe('P04 speech recognition choice', () => {
         await c.start('bericht');
         await c.stop();
         expect(c.toggleSpeechRecognition().ok).toBe(true);
-        expect((await c.sendRecording()).code).toBe('no_receipt');
+        expect((await c.saveRecording()).code).toBe('no_receipt');
         expect(c.model().useSpeechRecognition).toBe(false);
         expect(c.toggleSpeechRecognition().ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
