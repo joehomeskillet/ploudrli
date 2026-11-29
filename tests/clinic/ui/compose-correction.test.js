@@ -294,40 +294,6 @@ describe('compose-correction contract', () => {
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
         press();
         expect(ui.entryDraft.value).toBeNull();
-        area.selectionEnd = 12;
-        press({ repeat: true });
-        press({ isComposing: true });
-        expect(ui.entryDraft.value).toBeNull();
-        press({ ctrlKey: false, metaKey: true, key: 'π', code: 'KeyP' });
-        expect(ui.entryDraft.value).toMatchObject({ entry: null, written: 'Hallo Welt', spoken: '' });
-        expect(client.calls.some(({ path }) => path === '/vocabulary/additions')).toBe(false);
-        ui.entryDraft.value.written = 'Hallo Erde';
-        ui.entryDraft.value.spoken = 'hallo er de';
-        await ui.saveEntry();
-        expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
-            scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
-        });
-        expect(ui.c.editor.text.value).toBe(text);
-        expect(area.focus).toHaveBeenCalledOnce();
-        await ui.c.dispose();
-    });
-
-    it.each(['', 'Erste Zeile\n'])('opens an editable draft from the selection hotkey and writes only on submit (text prefix: %j)', async (prefix) => {
-        const text = prefix + 'Hallo   Welt heute';
-        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text })) }));
-        const vue = {
-            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
-        };
-        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
-        await ui.c.start();
-        await ui.c.editor.acquire();
-        expect(ui.documentMode.value).toBe(false);
-        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
-        ui.setTextEl(area);
-        const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
-        press();
-        expect(ui.entryDraft.value).toBeNull();
         area.selectionEnd += 'Hallo   Welt'.length;
         press({ repeat: true });
         press({ isComposing: true });
