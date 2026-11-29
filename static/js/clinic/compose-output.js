@@ -150,15 +150,6 @@ const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(button,.button){white-space:nowrap}
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px;min-width:180px}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
-@media(max-width:760px){
-  .v8-ui .clinic-output-view table,.v8-ui .clinic-output-view tbody,.v8-ui .clinic-output-view tr,.v8-ui .clinic-output-view td{display:block;width:100%}
-  .v8-ui .clinic-output-view thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .v8-ui .clinic-output-view tbody tr{display:grid;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
-  .v8-ui .clinic-output-view tbody tr:last-child{border-bottom:0}
-  .v8-ui .clinic-output-view td{padding:0;border:0}
-  .v8-ui .clinic-output-view .out-template-fields{grid-template-columns:1fr;min-width:0}
-  .v8-ui .clinic-output-view .actions>*{flex:1 1 auto}
-}
 `;
 
 function ensureLocalCss() {

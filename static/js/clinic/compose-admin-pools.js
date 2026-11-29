@@ -590,7 +590,6 @@ export const ADMIN_POOLS_TEMPLATE = `
             <tr v-for="p in c.visibleRows()" :key="p.id" role="row" :data-id="p.id" :class="{ 'is-selected': c.state.selectedId === p.id }">
               <td role="cell" class="cap-identity"><strong>{{ p.name }}</strong><small>{{ c.text.groupNote }}</small></td>
               <td role="cell" class="wrap cap-members">
-                <span class="cap-phone-label" aria-hidden="true">{{ c.text.members }}: </span>
                 <span v-if="p.memberUserIds.length">{{ c.memberNames(p.id).join(', ') }}</span>
                 <span v-else class="muted">{{ c.text.noMembersShort }}</span>
               </td>
@@ -600,11 +599,10 @@ export const ADMIN_POOLS_TEMPLATE = `
                         :aria-labelledby="'cap-open-label-' + p.id"
                         :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
                         @click="c.select(p.id); $nextTick(() => $refs.details?.focus())">
-                  ${ICONS.edit}<span class="cap-phone-label" aria-hidden="true">{{ c.text.openDetails }}</span>
+                   ${ICONS.edit}
                 </button>
                 <span :id="'cap-open-label-' + p.id" class="visually-hidden">
-                  <span class="cap-desktop-label">{{ c.text.edit }}: {{ p.name }}</span>
-                  <span class="cap-phone-label">{{ c.text.openDetails }} für {{ p.name }}</span>
+                   {{ c.text.edit }}: {{ p.name }}
                 </span>
               </td>
             </tr>

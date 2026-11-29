@@ -224,9 +224,9 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         },
         async uploadRecordedAudio({ title, recording_type, recordingType = recording_type, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
-            const recovery = recovered;
+            const recoveredTake = recovered;
             const capture = recordedFile();
-            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
+            const file = recoveredTake ? (merged ||= await combineWithRecovery(recoveredTake.file, capture)) : capture;
             const previous = takes.get(chunks);
             const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
             const take = previous || { id, title, recordingType, useSpeechRecognition };
@@ -256,8 +256,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
                     await drafts.removeTake(binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
-            if (recovery?.onSaved) {
-                try { await recovery.onSaved(); } catch { /* the server already confirmed the audio */ }
+            if (recoveredTake?.onSaved) {
+                try { await recoveredTake.onSaved(); } catch { /* the server already confirmed the audio */ }
             }
             // A new take gets its own chunk array as soon as capture starts.
             if (state.audioChunks.value === chunks) {

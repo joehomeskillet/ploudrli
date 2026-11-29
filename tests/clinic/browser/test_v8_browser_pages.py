@@ -122,7 +122,7 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
     page_entry, role, size, theme = case
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
-    width, height = support.RECORDER_VIEWPORTS[size]
+    width, _height = support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
                                   **support.theme_context_options(theme))
     try:

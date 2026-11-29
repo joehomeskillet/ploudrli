@@ -47,6 +47,7 @@ def _detail(browser, base, username, did, size, *, peaks_offline=False):
     page = mount._login(browser, base, username)
     page.set_viewport_size(size)
     page.get_by_test_id("clinic-recordings-view").locator(f'[data-row][data-id="{did}"]').click()
+    expect(page.get_by_test_id("text")).not_to_have_value("")
     if peaks_offline:
         # Only the optional waveform transport is unavailable. All permission, WAV and edit routes remain real.
         page.route("**/audio-revisions/*/peaks", lambda route: route.abort("connectionfailed"))
@@ -55,7 +56,8 @@ def _detail(browser, base, username, did, size, *, peaks_offline=False):
     with page.expect_response(lambda r: urlsplit(r.url).path.endswith("/audio-revisions/current")) as head:
         page.get_by_test_id("clinic-dictation-link-detail").click()
     host = page.get_by_test_id("clinic-detail-view")
-    expect(host.get_by_test_id("open-editor")).to_be_visible()
+    expect(host.get_by_test_id("detail-header")).to_be_visible()
+    expect(page.get_by_test_id("clinic-dictation-back")).to_have_text("Zurück zum Editor")
     return page, host.get_by_test_id("detail-playback"), head.value, events
 
 

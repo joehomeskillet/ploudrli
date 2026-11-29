@@ -326,14 +326,14 @@ def list_recordings(
             "case_display": contexts.get(dictation_id),
             "own_title": (recording.title or None) if dictation.author_user_id == subject.user_id else None,
         })
-        if attention:
-            items[-1]["send_attention"] = attention
         if dictation_id in stored:
             items[-1]["original_stored"] = True
         shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],
                                      members_by_pool)
         if shared:
             items[-1]["shared_with_staff_pools"] = shared
+        if attention:
+            items[-1]["send_attention"] = attention
         if assignees[dictation_id] is not None:
             items[-1]["assignee"] = assignees[dictation_id]
         if outcomes[dictation_id] == "completed":
