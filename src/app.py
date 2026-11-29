@@ -506,7 +506,7 @@ install_clinic_guard(app)
 @app.before_request
 def serve_clinic_manifest() -> Response | None:
     if (request.endpoint != 'static' or request.view_args != {'filename': 'manifest.json'}
-            or request.method not in ('GET', 'HEAD') or not _clinic_mode_enabled()):
+            or request.method not in ('GET', 'HEAD')):
         return None
 
     with app.open_resource('../static/manifest.json', 'r', encoding='utf-8') as source:
@@ -1363,22 +1363,22 @@ def register_clinic_voice_consent(flask_app):
 # --- end v8-75 ---
 
 
-if _clinic_mode_enabled():
-    register_clinic_resources(app)
-    register_clinic_identity(app)
-    register_clinic_worklist(app)
-    register_clinic_audio(app)
-    register_clinic_operations(app)
-    # --- v8-90: clinic job handlers (start) ---
-    from src.clinic.job_handlers import register_clinic_job_handlers
-    register_clinic_job_handlers(app)
-    # --- end v8-90 ---
-    register_clinic_voice_consent(app)  # v8-75
-    # --- v8-152: managed offline capability ---
-    from src.clinic import routes_offline
-    app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
-    app.register_blueprint(routes_offline.blueprint)
-    # --- end v8-152 ---
+# Ploudrli is the clinic app: its routes and handlers mount at every start.
+register_clinic_resources(app)
+register_clinic_identity(app)
+register_clinic_worklist(app)
+register_clinic_audio(app)
+register_clinic_operations(app)
+# --- v8-90: clinic job handlers (start) ---
+from src.clinic.job_handlers import register_clinic_job_handlers
+register_clinic_job_handlers(app)
+# --- end v8-90 ---
+register_clinic_voice_consent(app)  # v8-75
+# --- v8-152: managed offline capability ---
+from src.clinic import routes_offline
+app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
+app.register_blueprint(routes_offline.blueprint)
+# --- end v8-152 ---
 
 # Startup functions (extracted to src/config/startup.py)
 from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
@@ -1392,14 +1392,13 @@ _session_policy.init_app(app)
 # init_app puts its idle hook at index 0: put the clinic guard back in front.
 from src.clinic.guard import ensure_guard_first as _ensure_guard_first
 _ensure_guard_first(app)
-if _clinic_mode_enabled():
-    from src.clinic import case_handoff
+from src.clinic import case_handoff
 
-    app.register_blueprint(case_handoff.create_blueprint(app.view_functions['recordings.index']))
-    # The guard and idle-session checks occupy the first two positions.
-    app.before_request_funcs[None].insert(2, case_handoff.capture)
-    for _access_logger in ('werkzeug', 'gunicorn.access'):
-        logging.getLogger(_access_logger).addFilter(case_handoff.CaseAccessLogFilter())
+app.register_blueprint(case_handoff.create_blueprint(app.view_functions['recordings.index']))
+# The guard and idle-session checks occupy the first two positions.
+app.before_request_funcs[None].insert(2, case_handoff.capture)
+for _access_logger in ('werkzeug', 'gunicorn.access'):
+    logging.getLogger(_access_logger).addFilter(case_handoff.CaseAccessLogFilter())
 from src.config.outbound_warnings import log_plain_http_warnings as _log_plain_http_warnings
 _log_plain_http_warnings(app)
 

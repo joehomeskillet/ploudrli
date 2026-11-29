@@ -358,10 +358,12 @@ def on(tmp_path_factory):
     return _run("on", tmp_path_factory.mktemp("w198_on"))
 
 
-def test_clinic_mode_off_registers_nothing(tmp_path):
+def test_routes_mount_and_refuse_anonymous_without_the_legacy_flag(tmp_path):
+    """SA-29: the clinic routes mount at every start; anonymous callers are still refused."""
     result = _run("off", tmp_path)
-    assert result["clinic_endpoints"] == []
-    assert result["off_status"] == [404, 404]
+    assert EXPECTED <= set(result["clinic_endpoints"])
+    # The TTS capability refuses the anonymous GET; the live resume route is POST-only.
+    assert result["off_status"][0] in (302, 401, 403) and result["off_status"][1] == 405, result["off_status"]
 
 
 def test_real_url_map_lists_every_handler_classified_as_auth(on):

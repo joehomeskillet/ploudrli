@@ -204,11 +204,12 @@ def _check_offline(tmp):
     assert hinted.status_code == 200 and hinted.json == response.json
 
 
-def _check_upstream(_tmp):
+def _check_without_flag(_tmp):
     from src.app import app
 
-    assert not any(rule.rule == CAPABILITY for rule in app.url_map.iter_rules())
-    assert app.test_client().get(CAPABILITY).status_code == 404
+    # SA-29: the offline capability mounts at every start; anonymous callers are refused.
+    assert any(rule.rule == CAPABILITY for rule in app.url_map.iter_rules())
+    assert app.test_client().get(CAPABILITY).status_code in (302, 401, 403)
 
 
 def test_derived_audio_byte_ranges(tmp_path):
@@ -236,8 +237,8 @@ def test_offline_capability_is_session_bound_and_denied(tmp_path):
     _run(tmp_path, "_check_offline")
 
 
-def test_offline_capability_is_not_registered_upstream(tmp_path):
-    _run(tmp_path, "_check_upstream", clinic=False)
+def test_offline_capability_is_registered_without_the_legacy_flag(tmp_path):
+    _run(tmp_path, "_check_without_flag", clinic=False)
 
 
 @pytest.mark.parametrize("width,height", [(1280, 720)])

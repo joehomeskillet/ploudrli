@@ -117,7 +117,8 @@ def test_every_endpoint_answers_401_without_login(clinic_app):
     assert clinic_app["answers"] == {name: 401 for name in EXPECTED}, clinic_app["answers"]
 
 
-def test_none_of_them_exists_with_clinic_mode_off(plain_app):
-    assert not set(BLUEPRINTS) & set(plain_app["blueprints"])
-    assert plain_app["endpoints"] == {name: None for name in EXPECTED}
-    assert plain_app["answers"] == {name: 404 for name in EXPECTED}, plain_app["answers"]
+def test_all_of_them_exist_without_the_legacy_flag(plain_app):
+    """SA-29: the clinic routes mount at every start; anonymous callers are still refused."""
+    assert set(BLUEPRINTS) <= set(plain_app["blueprints"])
+    assert plain_app["endpoints"] == {name: [method] for name, (method, _path) in EXPECTED.items()}
+    assert all(status in (302, 401, 403) for status in plain_app["answers"].values()), plain_app["answers"]

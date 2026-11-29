@@ -168,7 +168,8 @@ def test_open_mode_per_actor():
         assert admin_modes[write.id] == "player" and admin_modes[correct.id] == "correction"
 
 
-def test_clinic_code_is_only_registered_in_clinic_mode():
+def test_clinic_code_is_registered_at_every_start():
     source = inspect.getsource(app_module)
-    assert "if _clinic_mode_enabled():" in source
+    assert "if _clinic_mode_enabled():\n    register_clinic_resources(app)" not in source
+    assert "\nregister_clinic_worklist(app)\n" in source
     assert "worklist_entries.dictation_snapshot" in inspect.getsource(app_module.register_clinic_worklist)
