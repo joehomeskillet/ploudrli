@@ -83,6 +83,9 @@ def _open(page: Page, base: str, mount: str) -> str:
     else:
         row.click()
         page.get_by_test_id(f"clinic-dictation-link-{mount}").click()
+        if mount == "review":
+            view = page.get_by_test_id("clinic-review-view")
+            expect(view).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     return path
 
 

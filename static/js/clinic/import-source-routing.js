@@ -34,7 +34,7 @@ export const ImportSourceRouting = {
         const access = ref(false), sources = ref([]), authors = ref([]), pools = ref([]);
         const creating = ref(false), choice = ref(null), confirmDeleteId = ref(null);
         const form = ref({}), formElement = ref(null), addButton = ref(null);
-        const notice = ref(''), error = ref(''), errorElement = ref(null), busy = ref(false), allowDelete = ref(false);
+        const notice = ref(''), error = ref(''), errorElement = ref(null), busy = ref(false);
         let retry = null, trigger = null;
 
         function showError(message) {
@@ -79,7 +79,6 @@ export const ImportSourceRouting = {
         function startForm(item, button) {
             creating.value = !item;
             choice.value = item;
-            allowDelete.value = item?.allow_source_delete === true;
             notice.value = '';
             error.value = '';
             retry = null;
@@ -89,6 +88,7 @@ export const ImportSourceRouting = {
                 asr_profile_id: item.asr_profile_id ?? '',
                 autosend_enabled: item.autosend_enabled === true,
                 eol_filter_enabled: item.eol_filter_enabled !== false,
+                allow_source_delete: item.allow_source_delete === true,
             });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
@@ -161,8 +161,10 @@ export const ImportSourceRouting = {
             const isFolder = isCreate || item?.source_kind === 'folder';
             const draft = form.value;
             const name = draft.source_ref.trim();
-            const root = draft.approved_root.trim();
+            const root = draft.approved_root?.trim() || '';
             const profileId = draft.asr_profile_id.trim();
+            const cleanupChanged = item?.can_set_source_delete
+                && draft.allow_source_delete !== (item.allow_source_delete === true);
 
             if (isCreate && !REF_PATTERN.test(name)) {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
@@ -202,14 +204,12 @@ export const ImportSourceRouting = {
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
+                if (cleanupChanged) body.allow_source_delete = draft.allow_source_delete === true;
                 if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
                     body.autosend_enabled = draft.autosend_enabled;
                 }
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
-                }
-                if (item.can_set_source_delete && allowDelete.value !== (item.allow_source_delete === true)) {
-                    body.allow_source_delete = allowDelete.value;
                 }
                 if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
@@ -232,7 +232,7 @@ export const ImportSourceRouting = {
                     await load();
                     notice.value = (isCreate ? 'Ordner angelegt.'
                         : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
-                        + ('allow_source_delete' in body ? ' Einstellung zum Löschen gespeichert.' : '');
+                        + (cleanupChanged ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
                     if (isCreate) {
                         showError('Ein Ordner mit diesem Namen existiert bereits.');
@@ -270,7 +270,7 @@ export const ImportSourceRouting = {
         onMounted(load);
         return {
             access, sources, authors, pools, creating, choice, confirmDeleteId, form,
-            notice, error, errorElement, busy, allowDelete, formElement, addButton, controlStyle: CONTROL_STYLE, fieldStyle: FIELD_STYLE,
+            notice, error, errorElement, busy, formElement, addButton, controlStyle: CONTROL_STYLE, fieldStyle: FIELD_STYLE,
             priorityOptions: PRIORITY_OPTIONS, languageOptions: LANGUAGE_OPTIONS,
             startCreate, edit, cancelForm, onAuthorChange, askRemove, cancelRemove, confirmRemove,
             save, authorName, poolName, priorityLabel, languageLabel,
@@ -352,12 +352,13 @@ export const ImportSourceRouting = {
               <small id="isr-profile-hint">Leer lassen für die Standardeinstellung oder Profilkennung eingeben.</small>
             </div>
           </template>
-          <div v-if="!creating && choice.can_set_source_delete" class="field full min-w-0">
+          <div v-if="choice?.can_set_source_delete" class="field full">
             <label class="inline-flex min-h-12 items-center gap-2">
-              <input v-model="allowDelete" type="checkbox" class="focus-visible:outline-brand-accent" :disabled="busy" aria-describedby="source-delete-hint">
+              <input v-model="form.allow_source_delete" type="checkbox" class="focus-visible:outline-ui-text"
+                     :disabled="busy" aria-describedby="source-delete-hint">
               Automatisches Löschen von dieser Quelle erlauben
             </label>
-            <small id="source-delete-hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</small>
+            <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</p>
           </div>
         </div>
         <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
