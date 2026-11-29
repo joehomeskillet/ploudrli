@@ -1379,7 +1379,9 @@ export function createRecordingViewController(options) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
             confirmedTarget = submitError = '';
-            plannedServices = confirmedServices = [];
+            plannedServices = [];
+            plannedDirectDestination = defaultNotice = '';
+            confirmedAudience = null;
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);
