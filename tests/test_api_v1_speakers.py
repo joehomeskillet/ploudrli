@@ -431,7 +431,7 @@ def test_assign_regenerate_summary():
 
 
 def test_assign_embeddings_updated():
-    """With speaker_embeddings -> update_speaker_embedding called, counts returned."""
+    """With speaker_embeddings -> no voice is stored (SA-25), the count is 0."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         token_rec, token = _create_api_token(user)
@@ -453,9 +453,8 @@ def test_assign_embeddings_updated():
                                   json={"speaker_map": {"SPEAKER_00": "Alice"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
-            assert body.get("embeddings_updated") >= 1, f"embeddings_updated: {body}"
-            sample = SpeakerVoiceSample.query.filter_by(recording_id=rec.id, label="SPEAKER_00").first()
-            assert sample is not None and sample.speaker_id == speaker.id
+            assert body.get("embeddings_updated") == 0, f"embeddings_updated: {body}"
+            assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
             SpeakerVoiceSample.query.filter_by(recording_id=rec.id).delete()
             db.session.commit()
         finally:
