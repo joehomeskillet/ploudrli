@@ -23,7 +23,7 @@ const ENCODINGS = { 'utf-8': 'UTF-8', cp1252: 'Windows-1252', 'latin-1': 'ISO-88
 const DUPLICATE_RULES = { replace: 'Aktualisieren', skip: 'Überspringen', error: 'Import abbrechen' };
 
 const LABELS = {
-    'clinic.vocabulary.title': 'Wortliste',
+    'clinic.vocabulary.title': 'Wortschatzeinträge',
     'clinic.vocabulary.scope': 'Aktueller Bereich',
     'clinic.vocabulary.scopeUser': 'Persönlich',
     'clinic.vocabulary.ownList': 'Eigene Liste',

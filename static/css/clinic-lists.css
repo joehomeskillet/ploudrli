@@ -198,6 +198,16 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .v8-ui .clinic-list-page .record-subtitle { color: var(--v8-text-2); font-size: var(--fs-body); }
 .v8-ui .clinic-list-page .record-subtitle > i { margin-inline-end: var(--ui-space-1); }
+.v8-ui .clinic-list-page .record-subtitle-item {
+    display: inline-block;
+    max-width: 100%;
+    margin-inline-end: var(--ui-space-2);
+}
+.v8-ui .clinic-list-page .record-subtitle-item > svg {
+    width: 1em;
+    height: 1em;
+    vertical-align: -.12em;
+}
 .v8-ui .clinic-list-page .record-tablet-team { display: none; }
 .v8-ui .clinic-list-page .record-status {
     max-width: 100%;

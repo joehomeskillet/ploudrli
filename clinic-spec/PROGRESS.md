@@ -1,4 +1,8 @@
 # Fortschritt V4
+## FX-rta93 – Typfilter in Aufnahmen
+
+Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
+
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
 ## FX-037474 – Hover und Fokus für Hinweise
@@ -100,3 +104,9 @@ Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet
 ## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
 
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
+
+## FX-dev137 – Regressionen nach der Design-Integration
+
+Die Browsermatrix verwendet wieder die Breite des gewählten Viewports. Q-MOBILE begrenzt Geräte mit grobem Zeiger auf die Aufnahme. Der Schreibplatz gibt die Bearbeitungssperre beim Schliessen frei. Die Live-Übergabe behält ihren Schutz beim Benutzerwechsel. Der Arbeitspaketbericht enthält die lokalen Prüfungen mit synthetischen Daten und die offenen Befunde.
+
+Die mobile Startseite verwendet gemäss Q-MOBILE den Titel «Meine offenen Aufnahmen». Die Browserprüfungen folgen der automatischen Speicherung und dem Versand im Schreibplatz oder über das konfigurierte Standardziel auf Mobilgeräten. Die Schaltflächen für Abschluss und Versand erreichen die geforderte Höhe von 48 Pixeln.

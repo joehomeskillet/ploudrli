@@ -52,27 +52,20 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
             support._wait_loading_overlay_gone(page)
             view = page.get_by_test_id(testid)
             if fragment == 'aufnahmen':
-                rows = view.locator('button.recording-row')
+                rows = view.get_by_test_id('open-link')
                 for state, label in (('queued', 'Text wird erstellt'), ('processing', 'Text wird erstellt'),
                                      ('failed', 'Text konnte nicht erstellt werden')):
-                    row = rows.filter(has=page.get_by_text(f'Titel: Synthetic {state}', exact=True))
+                    row = rows.filter(has=page.get_by_test_id('own-title').get_by_text(f'Synthetic {state}', exact=True))
                     text_state = row.get_by_test_id('recording-text-state')
                     expect(text_state).to_be_visible()
                     expect(text_state).to_have_text(label)
-                    if state == 'failed':
-                        expect(row).to_contain_text('Transkription fehlgeschlagen')
-                    status = row.get_by_test_id('recording-next-step')
-                    expect(status).to_have_count(1)
-                    expect(status).to_have_text('Sie sind dran: Diktat an den Schreibdienst senden')
-                    expect(status).to_have_attribute('data-action-needed', 'true')
+                    expect(row.get_by_test_id('recording-status')).to_have_text('Arbeitsstand: Nicht gesendet')
                 failed = text_state
-                completed = rows.filter(has=page.get_by_text('Titel: Synthetisch', exact=True))
+                completed = rows.filter(has=page.get_by_test_id('own-title').get_by_text('Synthetisch', exact=True))
                 expect(completed.get_by_test_id('recording-text-state')).to_have_text('Text erstellt')
-                status = completed.get_by_test_id('recording-next-step')
-                expect(status).to_have_count(1)
-                expect(status).to_have_attribute('data-action-needed', 'false')
-                expect(status).to_contain_text('Sie müssen nichts tun')
+                expect(completed.get_by_test_id('recording-status')).to_have_text('Arbeitsstand: Zu schreiben')
             else:
+                view.get_by_test_id('worklist-table-toggle').click()
                 for label in ('Transkription wartet', 'Transkription läuft', 'Transkription fehlgeschlagen'):
                     expect(view.get_by_text(label, exact=False).first).to_be_visible()
                 assert view.locator('[data-layout="pill-status"]').evaluate_all(
@@ -84,8 +77,7 @@ def test_processing_labels_and_dictation_jobs(browser, app_base, role_states, si
         page.goto(app_base + '/#/aufnahmen')
         support._wait_loading_overlay_gone(page)
         view = page.get_by_test_id('clinic-recordings-view')
-        view.locator('button.recording-row').filter(
-            has=page.get_by_text('Titel: Synthetic processing', exact=True)).click()
+        view.get_by_test_id('open-link').filter(has_text='Synthetic processing').click()
         page.get_by_role('button', name='Verarbeitung', exact=True).click()
         jobs = page.get_by_test_id('clinic-jobs-view')
         close = page.get_by_test_id('session-review-close')

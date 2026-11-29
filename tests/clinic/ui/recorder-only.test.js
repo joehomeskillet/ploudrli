@@ -2,18 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadOpenRecordings, recorderOnlyView, watchRecorderOnly } from '../../../static/js/clinic/recorder-only.js';
 
 describe('clinic recorder-only mode', () => {
-    it('enables recorder-only mode for narrow viewports or a coarse primary pointer', () => {
+    it('limits recorder-only mode to narrow viewports and coarse pointers', () => {
         const makeQuery = () => Object.assign(new EventTarget(), { matches: false });
         const narrow = makeQuery();
-        const coarsePointer = makeQuery();
+        const coarse = makeQuery();
         const matchMedia = vi.fn(query => ({
             '(width < 768px)': narrow,
-            '(pointer: coarse)': coarsePointer,
+            '(pointer: coarse)': coarse,
         })[query]);
         const update = vi.fn();
         const stop = watchRecorderOnly(matchMedia, update);
         expect(update.mock.calls).toEqual([[false]]);
-        for (const query of [narrow, coarsePointer]) {
+        for (const query of [narrow, coarse]) {
             query.matches = true;
             query.dispatchEvent(new Event('change'));
             expect(update).toHaveBeenLastCalledWith(true);
@@ -22,7 +22,7 @@ describe('clinic recorder-only mode', () => {
             expect(update).toHaveBeenLastCalledWith(false);
         }
         stop();
-        coarsePointer.dispatchEvent(new Event('change'));
+        coarse.dispatchEvent(new Event('change'));
         expect(update).toHaveBeenCalledTimes(5);
     });
 
@@ -43,21 +43,23 @@ describe('clinic recorder-only mode', () => {
         expect(recorderOnlyView(true, '', true)).toBe('clinic-desktop-only');
     });
 
-    it('shows only the current author’s unsent drafts across pages', async () => {
-        const row = (dictation_id, userId, workflow_status = 'neu_angelegt') => ({
-            dictation_id, dictated_by: { id: userId }, workflow_status,
+    it('shows only the current author’s open recordings and allows sending reports only', async () => {
+        const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type) => ({
+            dictation_id, dictated_by: { id: userId }, workflow_status, recording_type,
         });
         const response = (items, next_cursor) => ({ outcome: 'ok', data: { items, next_cursor } });
         const request = vi.fn()
-            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13), row('sent', 12, 'zu_schreiben'), row('private', 12)], 'page2'))
+            .mockResolvedValueOnce(response([row('ours', 12), row('other', 13, 'neu_angelegt', 'notiz'),
+                row('sent', 12, 'zu_schreiben'), row('private', 12, 'neu_angelegt', 'notiz')], 'page2'))
             .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'bericht', allowed_actions: ['send'] } })
-            .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'notiz', allowed_actions: [] } })
             .mockResolvedValueOnce(response([row('ours', 12), row('next', 12)], null))
             .mockResolvedValueOnce({ outcome: 'permission' });
         const drafts = await loadOpenRecordings({ request }, '12', () => true);
-        expect(drafts.map(({ id, canSend }) => ({ id, canSend }))).toEqual([
-            { id: 'ours', canSend: true }, { id: 'next', canSend: false },
+        expect(drafts.map(({ id, canSend, recordingType }) => ({ id, canSend, recordingType }))).toEqual([
+            { id: 'ours', canSend: true, recordingType: 'bericht' },
+            { id: 'private', canSend: false, recordingType: 'notiz' },
+            { id: 'next', canSend: false, recordingType: 'bericht' },
         ]);
-        expect(request).toHaveBeenNthCalledWith(4, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
+        expect(request).toHaveBeenNthCalledWith(3, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
     });
 });

@@ -1,12 +1,12 @@
 export function watchRecorderOnly(matchMedia, update) {
     // Match the lower side of Tailwind's md breakpoint, including fractional widths.
     const narrow = matchMedia('(width < 768px)');
-    const coarsePointer = matchMedia('(pointer: coarse)');
-    const sync = () => update(narrow.matches || coarsePointer.matches);
-    for (const query of [narrow, coarsePointer]) query.addEventListener('change', sync);
+    const coarse = matchMedia('(pointer: coarse)');
+    const sync = () => update(narrow.matches || coarse.matches);
+    for (const query of [narrow, coarse]) query.addEventListener('change', sync);
     sync();
     return () => {
-        for (const query of [narrow, coarsePointer]) query.removeEventListener('change', sync);
+        for (const query of [narrow, coarse]) query.removeEventListener('change', sync);
     };
 }
 
@@ -18,7 +18,7 @@ export function recorderOnlyView(enabled, hash, isCaseView = false) {
 }
 
 export async function loadOpenRecordings(client, userId, isCurrent) {
-    const { buildPath, formatDay, formatTime } = await import('./recordings-ui.js');
+    const { buildPath, formatDay, formatTime, isPrivateRecordingType, RECORDING_TYPES } = await import('./recordings-ui.js');
     const rows = new Map();
     let cursor = null;
     do {
@@ -31,17 +31,23 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
         // Keep detail requests bounded while using their existing action contract.
         for (let index = 0; index < ownDrafts.length; index += 5) {
             const batch = ownDrafts.slice(index, index + 5);
-            const details = await Promise.all(batch.map(item =>
-                client.request('/dictations/' + encodeURIComponent(item.dictation_id) + '/detail')));
+            const details = await Promise.all(batch.map(item => isPrivateRecordingType(item.recording_type) ? null
+                : client.request('/dictations/' + encodeURIComponent(item.dictation_id) + '/detail')));
             if (!isCurrent()) return null;
             batch.forEach((item, offset) => {
                 const detail = details[offset];
-                const type = detail.data?.recording_type;
-                if (type && type !== 'bericht') return;
+                const recordingType = detail?.data?.recording_type ?? item.recording_type ?? 'bericht';
+                if (!Object.hasOwn(RECORDING_TYPES, recordingType)) return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
-                const canSend = detail.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
-                rows.set(item.dictation_id, { id: item.dictation_id, label: [day, time && 'um ' + time].filter(Boolean).join(' '), canSend });
+                const label = [day, time && 'um ' + time].filter(Boolean).join(' ');
+                if (isPrivateRecordingType(recordingType)) {
+                    rows.set(item.dictation_id, { id: item.dictation_id, recordingType,
+                        title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false });
+                    return;
+                }
+                const canSend = detail?.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
+                rows.set(item.dictation_id, { id: item.dictation_id, label, canSend, recordingType });
             });
         }
         const next = result.data.next_cursor;

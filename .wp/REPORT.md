@@ -1010,3 +1010,837 @@ ESCALATE · Beide Läufe melden dieselben vier Assertions in Aufnahme- und Edito
 Der Brief begrenzt die Checks auf JS-Syntax und npm. Abhängigkeitsinstallation, CSS-Build, vollständige und Klinik-Pytest-Suite, Paketvalidator, Playwright, Browser- und Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
 
 WP-REPORT: BLOCKED — npm test scheitert in sechs Suiten.
+
+---
+
+# SB-01 · Aufnahme speichern, Transkript öffnen und Bericht versenden
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-01`  
+Branch `clinic/sb-01-simple-submit`  
+Basis `fork/dev` bei `deacae3b352f09af917c244a516fc37fda02bb8b`
+
+Der Vergleich verwendet den festgehaltenen Ausgangscommit. `fork/dev` wurde während der Arbeit weitergeführt und hat ebenfalls Änderungen an `.wp/REPORT.md`.
+
+Die Entscheidungen von 11:00 und 11:06 bestimmen den Ablauf. Grundlage für die Gestaltung waren das Abschlussbild 16, REC-05/06/07/09/10 und die Top Findings des Panels mit zwölf Personas. Alle zwölf brauchten vor einer bewussten Übergabe das tatsächliche Ziel und die Zugriffe.
+
+## Vorher und nachher
+
+| Bildschirm | Vorher | SB-01 |
+| --- | --- | --- |
+| Neue Aufnahme | Vier Typen mit Beschreibung zum ausgewählten Typ. | «Bericht» zeigt das Sendesymbol und «Geht ans Sekretariat». Bei Sitzung, Patientengespräch und persönlichen Notizen steht auf jeder Kachel ein Schloss mit «Nur für Sie». |
+| Aufnahme beendet | Prüfansicht mit «Entwurf sichern», Wiedergabe, Gerätekacheln und mehreren Aktionen. | Automatische Speicherung. Während der Übertragung erscheint «Wird gespeichert …». Erst die bestätigte Diktat-ID zeigt den grossen Haken, «Gespeichert» und die Dauer. Bei Speicherfehler bleiben Wiedergabe, Wiederholung und bestätigte Neuaufnahme verfügbar. Die Geräteausgabe ist eine Auswahl unter «Weitere Einstellungen». |
+| Desktop und Tablet nach dem Speichern | Separates Versanddatenformular und danach Empfängerdialog. | Nach rund 1,5 Sekunden öffnet der bestehende Editor für alle vier Typen. Laufende Spracherkennung erscheint im Editor. Bei ausgeschalteter Erkennung bleibt das Textfeld leer und die Wiedergabe verfügbar. |
+| Bericht im Desktop-Editor | Die Einreichung war vom Recorder aus erreichbar. | «Geht an» und die freigegebenen Zugriffe auf Ton und Text stehen über «Ans Sekretariat senden». «Ändern» öffnet die erlaubten Ziele inline. Die Checkbox speichert das ausgewählte Ziel als Standard. Die Versanddaten stehen unter «Details (optional)» mit TT.MM.JJJJ und Priorität gemäss Berechtigung. «Später senden» führt zu «Aufnahmen» und bestätigt, dass der Entwurf erhalten bleibt. Die Sende-Taste folgt der bestehenden Tastenbelegung. |
+| Privat im Desktop-Editor | Der gespeicherte Take konnte separat geöffnet werden. | Der Haken zeigt «Nur für Sie sichtbar». Der bestehende Autoreneditor öffnet ohne Versandbereich. |
+| Telefon nach dem Speichern | Formular und Versand per zusätzlicher Aktion. Der nächste Recorderstart fehlte in der Abschlussansicht. | Ein Bericht wird nach dem Speicherbeleg ausschliesslich über den geprüften, hinterlegten Standard versendet. Private Takes bleiben gespeichert. Ohne hinterlegtes Sekretariat bleibt der Bericht als Entwurf erhalten. Der Haken zeigt den Versandstatus oder den privaten Zugriff sowie den Speicherort. «Weitere Aufnahme starten» führt direkt zur Startansicht. Nach Abschluss der Speicher- und gegebenenfalls Versandprüfung geschieht das nach rund drei Sekunden auch automatisch. Die nächste Aufnahme beginnt mit einer bewussten Startaktion. |
+| Bericht gesendet | «Eingereicht.» | Desktop und Tablet zeigen im Editor den Haken «Gesendet», Ziel, Dauer, «Weitere Aufnahme starten» und «Zur Übersicht». Das Telefon bestätigt «Ans Sekretariat gesendet» unter «Gespeichert». |
+
+## Routing und Annahmen
+
+- Die bestehende UI behandelte Sitzung, Patientengespräch und persönliche Notizen über `privateTake` und `author_case`. In diesem Ablauf gab es keinen Versandpfad für diese Typen. Die neue Berichtsaktion verlangt zusätzlich zum lokalen Typ die serverseitige Bestätigung `recording_type: bericht` und `allowed_actions: send`. Das Backend blieb unverändert.
+- Version 0 in der Zielvorschau bedeutet die serverseitige Rückfallvorgabe «Alle berechtigten Schreibkräfte». Das Telefon behandelt diese als fehlenden hinterlegten Standard. Ein Desktop-Benutzer kann ein verifiziertes Ziel mit sichtbaren Zugriffsrechten bewusst bestätigen. Ein Standard «Selbst korrigieren» ist kein Sekretariatsziel.
+- Die Tablet-Grenze folgt der bestehenden Recorder-only-Erkennung des App-Shells. Eine schmale oder niedrige Touch-Ansicht, die der Shell als Recorder-only gilt, bleibt auf dem Telefonpfad.
+- Der Editor gibt nach bestätigtem Versand seine Bearbeitungssperre über den bestehenden Lease-Ablauf frei. Beim Verlassen der Abschlussansicht bleibt ein etwaiger Freigabefehler sichtbar.
+- Die Kontrollfälle gehören zur synthetischen UI-Suite. Staging, Browser-Layout bei 390 × 844 px, iPhone-Mikrofon, echter Versand und Dark Mode wurden im Auftrag mit den vorgegebenen Checks nicht live geprüft.
+
+## Geänderte Test-Erwartungen
+
+- `compose-recording.test.js` erwartet beim Öffnen eines gespeicherten Mikrofondiktats den Autorenmodus mit Diktat-ID. Die Auswahlliste enthält jetzt auch das schlichte Wiedergabegerät. Die Wiedergabe- und Shortcut-Tests prüfen die weiter verfügbare Prüfung nach fehlgeschlagener automatischer Speicherung. Die Finish-Taste prüft jetzt den verifizierten Bericht im Editor einschliesslich Sperre bei laufender Bearbeitung oder Schutzänderung.
+- Weitere Fälle prüfen den verzögerten Editorstart für alle Typen, die autoritative Diktat-ID, private Speicherung mit Rückkehr in den Telefon-Recorder, den Standardversand und die Entwurfserhaltung bei fehlender Vorgabe oder Ablehnung.
+- `compose-correction.test.js` prüft den Verarbeitungsstatus beim Öffnen eines gespeicherten Berichts und die leere Texteingabe bei einer privaten Aufnahme mit ausgeschalteter Erkennung. Bestehende Assertions in dieser Suite blieben erhalten.
+
+## Checks
+
+Alle vier Syntaxprüfungen endeten mit Exit 0 und leerer Ausgabe.
+
+~~~sh
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/compose-correction.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/playback-gain-ui.js
+~~~
+
+`rtk npx vitest run tests/clinic/ui`, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/sb-01
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 293ms
+ ✓ tests/clinic/ui/compose-recording.test.js (110 tests) 630ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2011 passed (2014)
+   Start at  11:24:37
+   Duration  6.62s (transform 38.43s, setup 0ms, collect 156.95s, tests 8.04s, environment 41ms, prepare 25.57s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-01-vitest-final-first.log).
+
+Identische Wiederholung, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/sb-01
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 283ms
+ ✓ tests/clinic/ui/compose-recording.test.js (110 tests) 596ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2011 passed (2014)
+   Start at  11:24:58
+   Duration  6.50s (transform 43.66s, setup 0ms, collect 164.04s, tests 7.39s, environment 37ms, prepare 21.49s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-01-vitest-final-retry.log).
+
+Dieselbe Suite auf dem unveränderten Basisstand, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /tmp/sb-01-baseline.4J9Dal
+ Test Files  4 failed | 141 passed (145)
+      Tests  4 failed | 1995 passed (1999)
+   Start at  11:15:57
+   Duration  5.23s (transform 28.23s, setup 0ms, collect 119.00s, tests 6.61s, environment 36ms, prepare 20.37s)
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Basisausgabe](/tmp/sb-01-baseline-vitest.log).
+
+ESCALATE · Die drei verbleibenden Fehler reproduzieren sich auf der Basis. Der vierte Basisfehler zur P04-Schutzanzeige tritt auf SB-01 nicht mehr auf. Die Assertions der drei verbleibenden Fehler blieben unangetastet.
+
+Der Auftrag begrenzt die Checks auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
+
+WP-REPORT: BLOCKED — Drei reproduzierte Basisfehler halten das Klinik-UI-Gate rot.
+
+## SB-02 · Ziel und automatische Textumwandlung
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-02`
+- Branch `clinic/sb-02-start-choices`
+- Ausgangscommit `d0f58613b55a6c95472016890477522185dc1426` auf `fork/dev` mit SB-01 und LS-153
+
+- «Bericht» ist vorausgewählt, zeigt den Umschlag und nennt das Sekretariat. Die drei privaten Typen zeigen ein Schloss und erklären, dass kein Versand erfolgt. Das Ziel steht erneut am Startknopf. Das Telefon sendet Berichte nach dem Speicherbeleg über das vorhandene Standardziel. Am Computer erfolgt der Versand im Editor.
+- «Automatisch in Text umwandeln?» bietet zwei native Radiobuttons. Jeder Typwechsel setzt die Wahl zurück. «Bericht» startet mit «Ja», die privaten Typen mit «Nein». Stimmsteuerung bleibt separat. Während Aufnahme und Pause stehen Ziel und eingefrorene Wahl beim Timer.
+- Der Browser-Take-Pfad berücksichtigt die Wahl auch für Sitzungen und Patientengespräche. Bei «Nein» speichert er den Opt-out im Beleg und legt keinen Transkriptionsjob an. Bei «Ja» bleiben die Sprecherparameter des Typs wirksam. Die verschlüsselte Offline-Wiederaufnahme übernimmt die gespeicherte Wahl. Beim Anhängen an einen bestehenden Bericht löst das neue Segment keine separate Erkennung aus.
+- Die Abschlussansichten zeigen Speicherung, bestätigten Versand oder privaten Zugriff sowie den Textstatus getrennt. Die Textanzeige liest den serverseitigen Verarbeitungsstatus, solange der Recorderabschluss sichtbar ist. Die Telefonliste verwendet dieselbe Typ- und Zielanzeige wie die Desktopliste. Private Zeilen sind auf dem Telefon reine Statusanzeigen.
+- Der Hinweis nennt die lokale Verarbeitung auf dem Klinikserver. Der vorhandene Browser-Take lädt an `/upload` hoch, und der Server stellt den Auftrag in die lokale Warteschlange. Die Formulierung «auf diesem Gerät» aus dem Brief würde Verarbeitung auf dem Telefon oder Desktop versprechen.
+
+## SB-02 · Prüfungen
+
+Alle elf Syntaxprüfungen endeten mit Exit 0 und leerer Ausgabe.
+
+~~~sh
+rtk node --check static/js/app.modular.js
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/compose-recordings.js
+rtk node --check static/js/clinic/managed-recorder-drafts.js
+rtk node --check static/js/clinic/recorder-only.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/recordings-ui.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/par-recognition-choice.test.js
+rtk node --check tests/clinic/ui/recorder-only.test.js
+rtk node --check tests/clinic/ui/recordings-v8-look.test.js
+~~~
+
+Für die Vue-basierten Tests verwendet der Worktree einen ignorierten Symlink zur bereits vorhandenen Vue-Datei des Projekts. SHA-256 `b191cf809aa83452971804f9df2d8c67de65de34caa40f0fcf828c508c7099e2` entspricht dem Pin in `scripts/download_offline_deps.py`.
+
+`rtk npx vitest run tests/clinic/ui`, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:09
+   Duration  6.10s (transform 31.00s, setup 0ms, collect 143.89s, tests 7.57s, environment 40ms, prepare 23.56s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-02-vitest-final.log).
+
+Identische Wiederholung, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:35
+   Duration  5.82s (transform 35.25s, setup 0ms, collect 141.49s, tests 7.01s, environment 38ms, prepare 21.23s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Wiederholung](/tmp/sb-02-vitest-retry.log).
+
+ESCALATE · Beide Läufe zeigen dieselben drei Fehler wie SB-01. Deren Assertions blieben unangetastet. Die geänderten Recorder-, Opt-out- und Listentests bestanden.
+
+Der Brief begrenzt die Prüfungen auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest einschliesslich des neuen Browser-Upload-Vertragstests, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser und Dark Mode, Live-ASR, echter Versand, erneuter Persona-Panel-Lauf, Lint, Typprüfung und OCR wurden nicht ausgeführt. Die Umsetzung verwendet das bereitgestellte Panel mit zwölf Personas.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
+
+## SB-04 · Aufnahme-Ablauf nach Persona-Runde 2
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-04`  
+Branch `clinic/sb-04-recorder-polish`  
+Basis `fork/dev` bei `0fd858678d6de04f72f5244723a9fdb47963eef9`
+
+- Auf dem Telefon steht beim Bericht der aufgelöste Standard-Schreibpool vor «Aufnahme starten». Ohne Standard oder nach einem Wechsel der Standardversion bleibt die Aufnahme ein Entwurf. Der Abschluss verweist auf «Aufnahmen» am Computer, weil die Telefonansicht keinen Bericht im Schreibplatz oder in Statusdetails öffnet.
+- Der bestehende GET `/api/clinic/v1/recording-takes/preflight` liefert bei einem aufgelösten Standard `default_secretariat` mit Poolnamen und Standardversion. `can_save_report` unterscheidet einen berechtigten Autor ohne routbaren Schreibpool von einem Konto ohne Autorenpool. Der GET schreibt keine Daten. Der Schreibplatz bezieht Poolnamen und Zugriffe aus den bestehenden Detail- und Vorschauantworten. Ein separat gepflegtes Standortfeld gibt es im Poolmodell nicht. Ortsnamen im Poolnamen werden angezeigt.
+- Neben der Auswahl zur Textumwandlung steht genau ein Standort-Hinweis. `docs/recorder/PLAN.md` (FR-07) dokumentiert den bestehenden Status als unbestätigt. Der Zustand bleibt ohne bestätigte Standortquelle auf «Verarbeitungsort noch nicht bestätigt.».
+- Speichern und Transkript-Wartezustand erläutern die Hintergrundverarbeitung. Der Recorder und der Schreibplatz verwenden die vereinfachten Hinweise und die Bezeichnung «Schreibplatz». Die Gerätebox wurde aus den betroffenen Ansichten entfernt. Die Einstellung «Automatisch» steht im Formatmenü.
+- Die private Leseansicht erklärt den Zugriff in Ploudrli und weist auf die lokale Datei beim Download hin. «Aufnahme löschen» verwendet den vorhandenen Bestätigungsdialog und `POST /recordings/<id>/trash`. Die Aktion ist auf geladene eigene private Aufnahmen beschränkt. Die serverseitige Zugriffsaussage stammt aus `src/clinic/policy.py::recording_type_denial`.
+
+### JavaScript-Syntax
+
+Alle folgenden Befehle lieferten Exit `0` bei leerer Ausgabe. `compose-recording.js` wurde nach der letzten Änderung erneut geprüft.
+
+```text
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/record-level-ui.js
+rtk node --check static/js/clinic/private-recording-view.js
+rtk node --check static/js/clinic/compose-correction.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/compose-correction.test.js
+rtk node --check tests/clinic/ui/par-open-dispatch.test.js
+rtk node --check tests/clinic/ui/record-level-ui.test.js
+rtk node --check tests/clinic/ui/session-transport-ui.test.js
+```
+
+### Klinik-UI-Suite
+
+`rtk npx vitest run tests/clinic/ui`, erster Lauf, Exit `1`. Auszug aus der Tool-Ausgabe. Die Tool-Ausgabe hat den grossen Diff der Shell-Assertion gekürzt.
+
+```text
+ Test Files  6 failed | 139 passed (145)
+      Tests  4 failed | 2008 passed (2012)
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/compose-correction.test.js > compose-correction contract > composes the editor and finish building blocks and reuses tokens, api-client and key bindings
+AssertionError: expected [ './api-client.js', …(20) ] to deeply equal [ './api-client.js', …(20) ]
+```
+
+Für die Wiederholung wurde die vorhandene Vue-Datei 3.5.43 im ignorierten Vendor-Verzeichnis des Worktrees verlinkt. Die Import-Assertion wurde an den geänderten Import angepasst.
+
+`rtk npx vitest run tests/clinic/ui`, Wiederholung, Exit `1`. Vollständige [Ausgabe der Wiederholung](/tmp/sb-04-vitest-retry.log).
+
+```text
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 7ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 222ms
+ ❯ tests/clinic/ui/par-open-dispatch.test.js (9 tests | 1 failed) 52ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 217ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 568ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 22ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2018 passed (2021)
+   Start at  12:03:48
+   Duration  3.50s (transform 19.02s, setup 0ms, collect 79.22s, tests 5.80s, environment 29ms, prepare 13.30s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+```
+
+ESCALATE — Die Wiederholung enthält dieselben drei Fehler wie der SB-02-Bericht auf der Basis. Ihre Assertions blieben erhalten. Die beiden neuen Mobilfälle und die Prüfung der Papierkorb-Aktion bestanden.
+
+Der Brief beschränkt die Gates auf die JavaScript-Syntax und die Klinik-UI-Suite. Der Python-Vertragstest zur Vorabprüfung, die übrigen Python- und npm-Gates, der CSS-Build, der Paketvalidator, Lint, Typprüfung und OCR wurden nicht ausgeführt. Browser, Staging, tatsächlicher Versand, Verarbeitungsort und Live-ASR wurden nicht geprüft. Die vorgelegte Persona-Runde 2 war Grundlage der Änderungen.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
+
+
+## FX-DEBT · Klinik-UI-Tests und temporäre Dateien
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/fx-debt`  
+Branch `clinic/fx-debt-tests-tmp`  
+Basis `fork/dev` bei `a6cc22fb44cbfdd1ea10648524179b3ff04c8ad9`
+
+### Drei reproduzierte Vitest-Fehler
+
+- `par-open-dispatch.test.js` (PAR-WF-001). LY-14 (`96fedc7a8`) ersetzte die direkte Zuweisung an `currentView` durch `navigateClinic` für die Browser-History. Nur die Shell-Assertion wurde auf diese Verdrahtung angepasst. Sie prüft den Detailpfad und den direkten Editorpfad aus LY-10 (`d4cccce7e`). Die private Leseansicht und ihre bestehenden Tests aus SB-03 (`f8caaa85f`) bleiben erhalten.
+- `par-open-lease.test.js` (PAR-WF-007). P-211 (`0dd44f1ef`) machte die Lease-Freigabe vor der Navigation vom optionalen Session-Review abhängig. LY-14 (`96fedc7a8`) ergänzte den bestätigten Freigabepfad für den History-Wechsel, der normale Close ohne Review blieb betroffen. Der Controller wartet bei Close auf den Save und die bestätigte Lease-Freigabe vor `onClose`. Ein unbestätigtes Release kann erneut versucht werden. Der Test blieb unverändert und prüft Save vor Release, Freigabe vor Close und anschliessende Schreibberechtigung für die zweite Person.
+- `recorder-phases-ui.test.js`. RT-03 (`13da12866a`) erwartete `recording_type` im internen Upload-Aufruf. Die bewusste Zusammenführung in LY-08 (`1e583253b`) vereinheitlichte diesen JavaScript-Aufruf auf `recordingType`. Nur die Payload-Assertion für beide Versuche wurde aktualisiert. Der Beleg verwendet weiterhin `recording_type`. Die VOX-Prüfung und die in SB-02 (`d9a3e62e3`) ergänzte Übermittlung der vor der Aufnahme getroffenen Transkriptionswahl bleiben erhalten.
+
+### Temporäre Dateien
+
+- `src/utils/database.py`. Seit `e3c0bc4e6` erzeugte jeder neue dateibasierte SQLite-URL eine Digest-Lockdatei im globalen Temp-Verzeichnis. Dateibasierte SQLite-Datenbanken verwenden nun `<db file>.migration.lock` neben der DB. In-Memory-SQLite und der übrige Dateilock-Fallback verwenden weiter den Temp-Digest. PostgreSQL verwendet weiterhin Advisory Locks. `O_NOFOLLOW` und `0o600` bleiben erhalten. Die Lockdatei bleibt bestehen, damit wartende Prozesse denselben Inode sperren. Der neue Pytest prüft, dass der Lock neben der DB liegt und im Temp-Verzeichnis kein Digest-Lock angelegt wurde. Vor der Korrektur schlug der Test an der fehlenden benachbarten Lockdatei fehl.
+- `tests/test_recording_stitch.py` erzeugte `_webmprobe_*.webm` (`10e1d577d`) und `_webmvprobe_*.webm` (`77bdebb25`). `tests/test_stitch_conversion.py` erzeugte `_probe_*.webm` (`407488dd5`). Alle drei FFmpeg-Probes löschen ihre Ausgabedatei in `finally`. Die Suche in `tests/`, `src/` und `scripts/` fand genau diese drei Erzeuger. Der vorhandene Hostbestand blieb unberührt.
+- Worker mit dem alten und dem neuen SQLite-Lockpfad synchronisieren sich während überlappender Startmigrationen nicht miteinander.
+
+### Beauftragte Prüfungen
+
+`rtk node --check static/js/clinic/compose-correction.js`, Exit `0`. Leere Ausgabe.
+
+`rtk node --check tests/clinic/ui/par-open-dispatch.test.js`, Exit `0`. Leere Ausgabe.
+
+`rtk node --check tests/clinic/ui/recorder-phases-ui.test.js`, Exit `0`. Leere Ausgabe.
+
+`rtk npx vitest run tests/clinic/ui`, Exit `0`.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/fx-debt
+ ✓ tests/clinic/ui/correction-toolbar-ui.test.js (27 tests) 21ms
+ ✓ tests/clinic/ui/vocabulary-ui.test.js (30 tests) 25ms
+ ✓ tests/clinic/ui/vocabulary-review-ui.test.js (19 tests) 21ms
+ ✓ tests/clinic/ui/preferences-panel.test.js (13 tests) 22ms
+ ✓ tests/clinic/ui/clipboard-ui.test.js (19 tests) 20ms
+ ✓ tests/clinic/ui/voice-commands-ui.test.js (11 tests) 12ms
+ ✓ tests/clinic/ui/worklist-filters-ui.test.js (12 tests) 13ms
+ ✓ tests/clinic/ui/regex-ui.test.js (14 tests) 13ms
+ ✓ tests/clinic/ui/ui-api-client.test.js (22 tests) 25ms
+ ✓ tests/clinic/ui/alignment-binding.test.js (49 tests) 56ms
+ ✓ tests/clinic/ui/v8-alignment-ui.test.js (18 tests) 33ms
+ ✓ tests/clinic/ui/worklist-ui.test.js (22 tests) 18ms
+ ✓ tests/clinic/ui/columns-ui.test.js (17 tests) 19ms
+ ✓ tests/clinic/ui/grants-ui.test.js (14 tests) 23ms
+ ✓ tests/clinic/ui/recordings-ui.test.js (53 tests) 33ms
+ ✓ tests/clinic/ui/v8-word-highlight.test.js (19 tests) 78ms
+ ✓ tests/clinic/ui/compose-archive.test.js (16 tests) 18ms
+ ✓ tests/clinic/ui/recordings-v8-look.test.js (15 tests) 20ms
+ ✓ tests/clinic/ui/worklist-refresh-ui.test.js (15 tests) 24ms
+ ✓ tests/clinic/ui/lease-ui.test.js (17 tests) 43ms
+ ✓ tests/clinic/ui/templates-ui.test.js (26 tests) 232ms
+ ✓ tests/clinic/ui/clinic-recorder-adapter.test.js (15 tests) 27ms
+ ✓ tests/clinic/ui/compose-vocabulary.test.js (18 tests) 42ms
+ ✓ tests/clinic/ui/correction-waveform-controls.test.js (7 tests) 22ms
+ ✓ tests/clinic/ui/compose-admin-pools.test.js (31 tests) 33ms
+ ✓ tests/clinic/ui/compose-asr-profiles.test.js (19 tests) 32ms
+ ✓ tests/clinic/ui/compose-import.test.js (38 tests) 41ms
+ ✓ tests/clinic/ui/asr-profiles-ui.test.js (17 tests) 16ms
+ ✓ tests/clinic/ui/compose-authors.test.js (17 tests) 30ms
+ ✓ tests/clinic/ui/compose-output.test.js (46 tests) 93ms
+ ✓ tests/clinic/ui/compose-activity.test.js (53 tests) 42ms
+ ✓ tests/clinic/ui/compose-settings.test.js (12 tests) 24ms
+ ✓ tests/clinic/ui/compose-offline.test.js (28 tests) 251ms
+ ✓ tests/clinic/ui/live-session-ui.test.js (13 tests) 15ms
+ ✓ tests/clinic/ui/repeat-transcription.test.js (36 tests) 36ms
+ ✓ tests/clinic/ui/compose-users.test.js (18 tests) 20ms
+ ✓ tests/clinic/ui/correction-modes-ui.test.js (14 tests) 23ms
+ ✓ tests/clinic/ui/audio-markers-ui.test.js (9 tests) 15ms
+ ✓ tests/clinic/ui/audio-edit-ui.test.js (12 tests) 15ms
+ ✓ tests/clinic/ui/worklist-layout-ui.test.js (10 tests) 15ms
+ ✓ tests/clinic/ui/compose-resources.test.js (12 tests) 26ms
+ ✓ tests/clinic/ui/correction-editor-ui.test.js (15 tests) 43ms
+ ✓ tests/clinic/ui/preferences-ui.test.js (10 tests) 14ms
+ ✓ tests/clinic/ui/correction-alignment-ui.test.js (8 tests) 16ms
+ ✓ tests/clinic/ui/correction-document-ui.test.js (7 tests) 25ms
+ ✓ tests/clinic/ui/compose-settings-pedal-consent.test.js (9 tests) 14ms
+ ✓ tests/clinic/ui/correction-waveform-ui.test.js (11 tests) 21ms
+ ✓ tests/clinic/ui/offline-crypto-ui.test.js (12 tests) 58ms
+ ✓ tests/clinic/ui/acceptance-policy-ui.test.js (13 tests) 17ms
+ ✓ tests/clinic/ui/directory-ui.test.js (13 tests) 20ms
+ ✓ tests/clinic/ui/compose-live.test.js (37 tests) 39ms
+ ✓ tests/clinic/ui/voice-consent-ui.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/correction-save-ui.test.js (11 tests) 38ms
+ ✓ tests/clinic/ui/offline-store-ui.test.js (13 tests) 48ms
+ ✓ tests/clinic/ui/accounts-ui.test.js (15 tests) 14ms
+ ✓ tests/clinic/ui/categories-ui.test.js (12 tests) 17ms
+ ✓ tests/clinic/ui/compose-review.test.js (48 tests) 56ms
+ ✓ tests/clinic/ui/playback-gain-ui.test.js (9 tests) 22ms
+ ✓ tests/clinic/ui/compose-worklist.test.js (31 tests) 114ms
+ ✓ tests/clinic/ui/workflow-actions-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/compose-worklist-open.test.js (13 tests) 24ms
+ ✓ tests/clinic/ui/par-pedal-replay.test.js (8 tests) 10ms
+ ✓ tests/clinic/ui/key-bindings-ui.test.js (6 tests) 10ms
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 9ms
+ ✓ tests/clinic/ui/recorder-phases-ui.test.js (10 tests) 14ms
+ ✓ tests/clinic/ui/jobs-ui.test.js (10 tests) 13ms
+ ✓ tests/clinic/ui/compose-commands-templates.test.js (12 tests) 119ms
+ ✓ tests/clinic/ui/richtext-editor-ui.test.js (10 tests) 12ms
+ ✓ tests/clinic/ui/dictation-protection-ui.test.js (11 tests) 13ms
+ ✓ tests/clinic/ui/compose-jobs.test.js (19 tests) 23ms
+ ✓ tests/clinic/ui/compose-detail.test.js (28 tests) 32ms
+ ✓ tests/clinic/ui/v8-worklist-prototype.test.js (19 tests) 30ms
+ ✓ tests/clinic/ui/par-worklist-layout.test.js (8 tests) 14ms
+ ✓ tests/clinic/ui/par-history-shortcut.test.js (6 tests) 18ms
+ ✓ tests/clinic/ui/v8-profile-offline-login.test.js (12 tests) 15ms
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > accumulates subsecond active segments on the same recorder, ignoring pauses and wall-clock jumps
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > snapshots elapsed time when stopped between display ticks and then freezes
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > includes the prior time when continuing a recovered stock server session in clinic mode
+[Recording] Resuming server session recovered-session from chunk 4
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 60 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Released
+ ✓ tests/clinic/ui/list-views-visual.test.js (8 tests) 18ms
+ ✓ tests/clinic/ui/vox-gate.test.js (5 tests) 23ms
+ ✓ tests/clinic/ui/clinic-recorder-clock.test.js (5 tests) 24ms
+ ✓ tests/clinic/ui/ui-token-contract.test.js (7 tests) 11ms
+ ✓ tests/clinic/ui/account-pages.test.js (5 tests) 19ms
+ ✓ tests/clinic/ui/dictation-properties-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/v8-save-contract.test.js (22 tests) 208ms
+ ✓ tests/clinic/ui/pools-ui.test.js (8 tests) 13ms
+ ✓ tests/clinic/ui/persistence-gate.test.js (12 tests) 18ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 236ms
+ ✓ tests/clinic/ui/pedal-ui.test.js (22 tests) 41ms
+ ✓ tests/clinic/ui/takeover-and-rowfilter.test.js (7 tests) 137ms
+ ✓ tests/clinic/ui/p04-submit-draft.test.js (17 tests) 140ms
+ ✓ tests/clinic/ui/history-ui.test.js (9 tests) 13ms
+ ✓ tests/clinic/ui/playback-tempo-ui.test.js (8 tests) 14ms
+ ✓ tests/clinic/ui/par-worklist-filters.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/tooltip.test.js (10 tests) 7ms
+ ✓ tests/clinic/ui/par-review-marker-editor.test.js (9 tests) 34ms
+ ✓ tests/clinic/ui/pedal-webhid.test.js (3 tests) 11ms
+ ✓ tests/clinic/ui/par-open-dispatch.test.js (9 tests) 24ms
+ ✓ tests/clinic/ui/audit-live-capture.test.js (9 tests) 440ms
+stdout | tests/clinic/ui/worklist-load-states.test.js
+You are running a development build of Vue.
+Make sure to use the production build (*.prod.js) when deploying for production.
+ ✓ tests/clinic/ui/worklist-roles.test.js (8 tests) 19ms
+ ✓ tests/clinic/ui/context-bind-ui.test.js (24 tests) 21ms
+ ✓ tests/clinic/ui/par-open-lease.test.js (6 tests) 38ms
+ ✓ tests/clinic/ui/compose-recordings.test.js (6 tests) 14ms
+ ✓ tests/clinic/ui/admin-pool-lead.test.js (10 tests) 20ms
+ ✓ tests/clinic/ui/vocabulary-family-v8.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/wfb-finish-options.test.js (7 tests) 12ms
+ ✓ tests/clinic/ui/arbeitsseiten-v8.test.js (22 tests) 18ms
+ ✓ tests/clinic/ui/correction-recognition-marks.test.js (6 tests) 23ms
+ ✓ tests/clinic/ui/par-metadata-fields.test.js (4 tests) 6ms
+ ✓ tests/clinic/ui/handmic-webhid.test.js (18 tests) 474ms
+ ✓ tests/clinic/ui/assign-ui.test.js (11 tests) 15ms
+ ✓ tests/clinic/ui/workflow-contract-v130.test.js (12 tests) 12ms
+ ✓ tests/clinic/ui/v8-schreibplatz.test.js (12 tests) 15ms
+ ✓ tests/clinic/ui/par-own-enrollment.test.js (4 tests) 22ms
+ ✓ tests/clinic/ui/wfb-acceptance-scopes.test.js (6 tests) 9ms
+ ✓ tests/clinic/ui/v8-verwaltung-content.test.js (11 tests) 9ms
+ ✓ tests/clinic/ui/caution-words.test.js (5 tests) 8ms
+ ✓ tests/clinic/ui/compose-scoped-views.test.js (9 tests) 12ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 223ms
+ ✓ tests/clinic/ui/par-training-capability.test.js (3 tests) 7ms
+ ✓ tests/clinic/ui/compose-resources-presentation.test.js (6 tests) 15ms
+ ✓ tests/clinic/ui/workflow-actions-v8-130.test.js (4 tests) 9ms
+ ✓ tests/clinic/ui/recorder-only.test.js (10 tests) 137ms
+ ✓ tests/clinic/ui/history-labels.test.js (3 tests) 6ms
+ ✓ tests/clinic/ui/ui-api-client-codes.test.js (17 tests) 19ms
+ ✓ tests/clinic/ui/dictation-choices.test.js (3 tests) 13ms
+ ✓ tests/clinic/ui/compose-ops-v8.test.js (14 tests) 12ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 578ms
+ ✓ tests/clinic/ui/asr-consent-v8.test.js (4 tests) 13ms
+ ✓ tests/clinic/ui/correction-player-position.test.js (5 tests) 10ms
+ ✓ tests/clinic/ui/list-safe-headings.test.js (4 tests) 7ms
+ ✓ tests/clinic/ui/correction-constituents-v8.test.js (2 tests) 7ms
+ ✓ tests/clinic/ui/compose-command-catalog.test.js (1 test) 4ms
+ ✓ tests/clinic/ui/par-worklist-refresh.test.js (3 tests) 26ms
+ ✓ tests/clinic/ui/no-auto-open-last-recording.test.js (3 tests) 24ms
+ ✓ tests/clinic/ui/clinic-recording-formats.test.js (1 test) 3ms
+ ✓ tests/clinic/ui/list-references.test.js (4 tests) 15ms
+ ✓ tests/clinic/ui/par-worklist-search.test.js (4 tests) 12ms
+ ✓ tests/clinic/ui/par-asr-skip.test.js (4 tests) 29ms
+ ✓ tests/clinic/ui/v8-peaks-wiring.test.js (4 tests) 23ms
+ ✓ tests/clinic/ui/par-source-boundary.test.js (8 tests) 18ms
+ ✓ tests/clinic/ui/discovery.test.js (2 tests) 3ms
+ ✓ tests/clinic/ui/neu-one-button.test.js (3 tests) 26ms
+ ✓ tests/clinic/ui/par-recognition-choice.test.js (2 tests) 21ms
+ ✓ tests/clinic/ui/processing-state.test.js (6 tests) 8ms
+ ✓ tests/clinic/ui/v8-small-fixes.test.js (3 tests) 15ms
+ ✓ tests/clinic/ui/recordings-text-pruefen.test.js (1 test) 6ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 20ms
+ Test Files  145 passed (145)
+      Tests  2021 passed (2021)
+   Start at  14:00:14
+   Duration  4.24s (transform 23.99s, setup 0ms, collect 102.66s, tests 6.07s, environment 36ms, prepare 14.83s)
+~~~
+
+`rtk venv/bin/python -m pytest tests/test_recording_stitch.py tests/test_migration_infrastructure.py tests/test_generic_speaker_cleanup.py -q -p no:cacheprovider`, Exit `0`.
+
+~~~text
+.............................sss.........                                [100%]
+38 passed, 3 skipped in 9.86s
+~~~
+
+Die drei PostgreSQL-spezifischen Pytests wurden mangels `TEST_DATABASE_URI` für PostgreSQL übersprungen. `tests/test_stitch_conversion.py` war kein angefordertes Gate. Die vollständigen Python- und npm-Gates, CSS-Build, Paketvalidator, Lint, Typprüfung, OCR, Browser und Staging lagen ausserhalb der beauftragten Prüfungen.
+
+WP-REPORT: DONE — Alle beauftragten Prüfungen bestanden.
+
+---
+
+## GR-RX — Aufnahme-Startseite
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/gr-rx`, Branch `clinic/fx-recorder-texts`, Ausgangscommit `c047afba5fa6ee6d7b9df542aab55be2ea8c5702` von `clinic/int-dev-green`.
+
+- Unter den vier Aufnahmekacheln steht jeweils der vollständige Hinweis in Sie-Form. Die Hinweise der separaten Datei-Upload-Kacheln dienen weiter der Auswahl einer vorhandenen Audiodatei.
+- Die deutschen Kachelbeschriftungen verwenden automatische Silbentrennung. Bei 320 px passt die bestehende Schriftgrösse von 14 px. Im Screenshot steht «Patientenge-» am Zeilenende und «spräch» in der Folgezeile.
+- In der Aufnahmeansicht lautet der Status eines nicht verbundenen Handmikrofons «Kein Handmikrofon verbunden.».
+- «Zur Übersicht» steht bei der Aufnahmevorbereitung oberhalb von «Neue Aufnahme». Der Link verwendet `goClinicView('clinic-recordings')`. Playwright bestätigte Navigation zu `#/aufnahmen` sowie das Ausblenden auf dem Telefon, bei laufender oder pausierter Aufnahme und während des Speicherns.
+
+Geänderte Assertions in `tests/clinic/ui/compose-recording.test.js` und `tests/clinic/browser/test_v8_recorder_adapter.py`. Der Auftrag nennt als Grund «owner: Texte wie Prototyp, kein Satzfragment».
+
+### Lokale Screenshots
+
+- [Desktop 1440 × 900](gr-rx-neu-1440x900.png)
+- [Telefon 320 × 640](gr-rx-neu-320x640.png)
+
+Beide Aufnahmen zeigen `#/neu` der lokalen App mit synthetischem Autor und ausgewähltem «Patientengespräch». Die PNGs liegen im Worktree unter `.wp/` und sind durch den lokalen Git-Ausschluss erfasst.
+
+### Prüfprotokoll
+
+`rtk scripts/build_css.sh`, Exit `0`.
+
+~~~text
+Downloading https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.19/tailwindcss-linux-x64
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+Rebuilding...
+
+Done in 5138ms.
+~~~
+
+`rtk node --check static/js/clinic/compose-recording.js`, Exit `0`.
+
+Keine Ausgabe.
+
+`rtk node --check static/js/clinic/handmic-webhid.js`, Exit `0`.
+
+Keine Ausgabe.
+
+`rtk node --check tests/clinic/ui/compose-recording.test.js`, Exit `0`.
+
+Keine Ausgabe.
+
+`rtk npx vitest run tests/clinic/ui`, Exit `0`.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/gr-rx
+ ✓ tests/clinic/ui/correction-toolbar-ui.test.js (27 tests) 23ms
+ ✓ tests/clinic/ui/regex-ui.test.js (14 tests) 12ms
+ ✓ tests/clinic/ui/voice-commands-ui.test.js (11 tests) 13ms
+ ✓ tests/clinic/ui/ui-api-client.test.js (22 tests) 29ms
+ ✓ tests/clinic/ui/clipboard-ui.test.js (19 tests) 20ms
+ ✓ tests/clinic/ui/worklist-filters-ui.test.js (12 tests) 14ms
+ ✓ tests/clinic/ui/preferences-panel.test.js (13 tests) 21ms
+ ✓ tests/clinic/ui/vocabulary-review-ui.test.js (19 tests) 30ms
+ ✓ tests/clinic/ui/grants-ui.test.js (14 tests) 26ms
+ ✓ tests/clinic/ui/columns-ui.test.js (17 tests) 20ms
+ ✓ tests/clinic/ui/vocabulary-ui.test.js (30 tests) 34ms
+ ✓ tests/clinic/ui/alignment-binding.test.js (49 tests) 65ms
+ ✓ tests/clinic/ui/v8-alignment-ui.test.js (18 tests) 39ms
+ ✓ tests/clinic/ui/worklist-ui.test.js (22 tests) 24ms
+ ✓ tests/clinic/ui/worklist-refresh-ui.test.js (15 tests) 23ms
+ ✓ tests/clinic/ui/v8-word-highlight.test.js (19 tests) 87ms
+ ✓ tests/clinic/ui/recordings-v8-look.test.js (15 tests) 21ms
+ ✓ tests/clinic/ui/recordings-ui.test.js (53 tests) 33ms
+ ✓ tests/clinic/ui/compose-archive.test.js (16 tests) 17ms
+ ✓ tests/clinic/ui/lease-ui.test.js (17 tests) 45ms
+ ✓ tests/clinic/ui/templates-ui.test.js (26 tests) 247ms
+ ✓ tests/clinic/ui/clinic-recorder-adapter.test.js (15 tests) 25ms
+ ✓ tests/clinic/ui/compose-vocabulary.test.js (18 tests) 35ms
+ ✓ tests/clinic/ui/correction-waveform-controls.test.js (7 tests) 25ms
+ ✓ tests/clinic/ui/compose-admin-pools.test.js (31 tests) 36ms
+ ✓ tests/clinic/ui/compose-asr-profiles.test.js (19 tests) 40ms
+ ✓ tests/clinic/ui/compose-authors.test.js (17 tests) 29ms
+ ✓ tests/clinic/ui/compose-import.test.js (38 tests) 46ms
+ ✓ tests/clinic/ui/compose-settings.test.js (12 tests) 21ms
+ ✓ tests/clinic/ui/compose-output.test.js (46 tests) 101ms
+ ✓ tests/clinic/ui/asr-profiles-ui.test.js (17 tests) 20ms
+ ✓ tests/clinic/ui/repeat-transcription.test.js (36 tests) 42ms
+ ✓ tests/clinic/ui/compose-offline.test.js (28 tests) 288ms
+ ✓ tests/clinic/ui/compose-activity.test.js (53 tests) 40ms
+ ✓ tests/clinic/ui/compose-users.test.js (18 tests) 20ms
+ ✓ tests/clinic/ui/live-session-ui.test.js (13 tests) 16ms
+ ✓ tests/clinic/ui/correction-modes-ui.test.js (14 tests) 15ms
+ ✓ tests/clinic/ui/audio-edit-ui.test.js (12 tests) 21ms
+ ✓ tests/clinic/ui/worklist-layout-ui.test.js (10 tests) 15ms
+ ✓ tests/clinic/ui/audio-markers-ui.test.js (9 tests) 17ms
+ ✓ tests/clinic/ui/correction-editor-ui.test.js (15 tests) 38ms
+ ✓ tests/clinic/ui/compose-resources.test.js (12 tests) 19ms
+ ✓ tests/clinic/ui/preferences-ui.test.js (10 tests) 12ms
+ ✓ tests/clinic/ui/offline-crypto-ui.test.js (12 tests) 36ms
+ ✓ tests/clinic/ui/correction-alignment-ui.test.js (8 tests) 16ms
+ ✓ tests/clinic/ui/correction-waveform-ui.test.js (11 tests) 21ms
+ ✓ tests/clinic/ui/directory-ui.test.js (13 tests) 13ms
+ ✓ tests/clinic/ui/compose-live.test.js (37 tests) 32ms
+ ✓ tests/clinic/ui/correction-document-ui.test.js (7 tests) 23ms
+ ✓ tests/clinic/ui/acceptance-policy-ui.test.js (13 tests) 14ms
+ ✓ tests/clinic/ui/compose-settings-pedal-consent.test.js (9 tests) 13ms
+ ✓ tests/clinic/ui/offline-store-ui.test.js (13 tests) 41ms
+ ✓ tests/clinic/ui/voice-consent-ui.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/accounts-ui.test.js (15 tests) 14ms
+ ✓ tests/clinic/ui/correction-save-ui.test.js (11 tests) 44ms
+ ✓ tests/clinic/ui/categories-ui.test.js (12 tests) 15ms
+ ✓ tests/clinic/ui/compose-worklist.test.js (31 tests) 115ms
+ ✓ tests/clinic/ui/playback-gain-ui.test.js (9 tests) 26ms
+ ✓ tests/clinic/ui/compose-worklist-open.test.js (13 tests) 26ms
+ ✓ tests/clinic/ui/jobs-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/par-pedal-replay.test.js (8 tests) 9ms
+ ✓ tests/clinic/ui/key-bindings-ui.test.js (6 tests) 11ms
+ ✓ tests/clinic/ui/compose-review.test.js (48 tests) 60ms
+ ✓ tests/clinic/ui/compose-commands-templates.test.js (12 tests) 115ms
+ ✓ tests/clinic/ui/workflow-actions-ui.test.js (10 tests) 12ms
+ ✓ tests/clinic/ui/recorder-phases-ui.test.js (10 tests) 13ms
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 10ms
+ ✓ tests/clinic/ui/dictation-protection-ui.test.js (11 tests) 10ms
+ ✓ tests/clinic/ui/compose-detail.test.js (28 tests) 30ms
+ ✓ tests/clinic/ui/richtext-editor-ui.test.js (10 tests) 13ms
+ ✓ tests/clinic/ui/v8-worklist-prototype.test.js (19 tests) 25ms
+ ✓ tests/clinic/ui/compose-jobs.test.js (19 tests) 25ms
+ ✓ tests/clinic/ui/v8-profile-offline-login.test.js (12 tests) 12ms
+ ✓ tests/clinic/ui/par-history-shortcut.test.js (6 tests) 21ms
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > accumulates subsecond active segments on the same recorder, ignoring pauses and wall-clock jumps
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > snapshots elapsed time when stopped between display ticks and then freezes
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > includes the prior time when continuing a recovered stock server session in clinic mode
+[Recording] Resuming server session recovered-session from chunk 4
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 60 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+[WakeLock] Released
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Acquired - screen will stay awake during recording
+ ✓ tests/clinic/ui/par-worklist-layout.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/list-views-visual.test.js (8 tests) 14ms
+stdout | tests/clinic/ui/clinic-recorder-clock.test.js > useAudio clinic recording clock > warns once and enforces the active-time cap at 62 displayed seconds
+[WakeLock] Released
+ ✓ tests/clinic/ui/dictation-properties-ui.test.js (10 tests) 11ms
+ ✓ tests/clinic/ui/clinic-recorder-clock.test.js (5 tests) 31ms
+ ✓ tests/clinic/ui/vox-gate.test.js (5 tests) 28ms
+ ✓ tests/clinic/ui/ui-token-contract.test.js (7 tests) 22ms
+ ✓ tests/clinic/ui/account-pages.test.js (5 tests) 17ms
+ ✓ tests/clinic/ui/v8-save-contract.test.js (22 tests) 195ms
+ ✓ tests/clinic/ui/pedal-ui.test.js (22 tests) 47ms
+ ✓ tests/clinic/ui/pools-ui.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/persistence-gate.test.js (12 tests) 24ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 242ms
+ ✓ tests/clinic/ui/history-ui.test.js (9 tests) 15ms
+ ✓ tests/clinic/ui/p04-submit-draft.test.js (17 tests) 161ms
+ ✓ tests/clinic/ui/takeover-and-rowfilter.test.js (7 tests) 132ms
+ ✓ tests/clinic/ui/playback-tempo-ui.test.js (8 tests) 13ms
+ ✓ tests/clinic/ui/pedal-webhid.test.js (3 tests) 10ms
+ ✓ tests/clinic/ui/tooltip.test.js (10 tests) 9ms
+ ✓ tests/clinic/ui/par-worklist-filters.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/worklist-roles.test.js (8 tests) 25ms
+ ✓ tests/clinic/ui/par-review-marker-editor.test.js (9 tests) 37ms
+ ✓ tests/clinic/ui/admin-pool-lead.test.js (10 tests) 15ms
+ ✓ tests/clinic/ui/context-bind-ui.test.js (24 tests) 16ms
+ ✓ tests/clinic/ui/compose-recordings.test.js (6 tests) 13ms
+ ✓ tests/clinic/ui/par-open-lease.test.js (6 tests) 27ms
+ ✓ tests/clinic/ui/par-open-dispatch.test.js (9 tests) 21ms
+ ✓ tests/clinic/ui/audit-live-capture.test.js (9 tests) 436ms
+ ✓ tests/clinic/ui/vocabulary-family-v8.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/wfb-finish-options.test.js (7 tests) 13ms
+stdout | tests/clinic/ui/worklist-load-states.test.js
+You are running a development build of Vue.
+Make sure to use the production build (*.prod.js) when deploying for production.
+ ✓ tests/clinic/ui/arbeitsseiten-v8.test.js (22 tests) 16ms
+ ✓ tests/clinic/ui/compose-resources-presentation.test.js (6 tests) 14ms
+ ✓ tests/clinic/ui/handmic-webhid.test.js (18 tests) 466ms
+ ✓ tests/clinic/ui/v8-schreibplatz.test.js (12 tests) 10ms
+ ✓ tests/clinic/ui/correction-recognition-marks.test.js (6 tests) 19ms
+ ✓ tests/clinic/ui/workflow-contract-v130.test.js (12 tests) 13ms
+ ✓ tests/clinic/ui/par-own-enrollment.test.js (4 tests) 18ms
+ ✓ tests/clinic/ui/v8-verwaltung-content.test.js (11 tests) 10ms
+ ✓ tests/clinic/ui/assign-ui.test.js (11 tests) 12ms
+ ✓ tests/clinic/ui/par-metadata-fields.test.js (4 tests) 9ms
+ ✓ tests/clinic/ui/wfb-acceptance-scopes.test.js (6 tests) 11ms
+ ✓ tests/clinic/ui/compose-scoped-views.test.js (9 tests) 14ms
+ ✓ tests/clinic/ui/caution-words.test.js (5 tests) 8ms
+ ✓ tests/clinic/ui/workflow-actions-v8-130.test.js (4 tests) 10ms
+ ✓ tests/clinic/ui/compose-ops-v8.test.js (14 tests) 12ms
+ ✓ tests/clinic/ui/par-training-capability.test.js (3 tests) 9ms
+ ✓ tests/clinic/ui/dictation-choices.test.js (3 tests) 9ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 581ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 229ms
+ ✓ tests/clinic/ui/history-labels.test.js (3 tests) 6ms
+ ✓ tests/clinic/ui/asr-consent-v8.test.js (4 tests) 9ms
+ ✓ tests/clinic/ui/recorder-only.test.js (10 tests) 148ms
+ ✓ tests/clinic/ui/ui-api-client-codes.test.js (17 tests) 27ms
+ ✓ tests/clinic/ui/list-safe-headings.test.js (4 tests) 13ms
+ ✓ tests/clinic/ui/correction-player-position.test.js (5 tests) 6ms
+ ✓ tests/clinic/ui/clinic-recording-formats.test.js (1 test) 3ms
+ ✓ tests/clinic/ui/correction-constituents-v8.test.js (2 tests) 11ms
+ ✓ tests/clinic/ui/compose-command-catalog.test.js (1 test) 4ms
+ ✓ tests/clinic/ui/par-worklist-search.test.js (4 tests) 14ms
+ ✓ tests/clinic/ui/no-auto-open-last-recording.test.js (3 tests) 29ms
+ ✓ tests/clinic/ui/par-worklist-refresh.test.js (3 tests) 29ms
+ ✓ tests/clinic/ui/list-references.test.js (4 tests) 15ms
+ ✓ tests/clinic/ui/par-source-boundary.test.js (8 tests) 15ms
+ ✓ tests/clinic/ui/neu-one-button.test.js (3 tests) 24ms
+ ✓ tests/clinic/ui/v8-peaks-wiring.test.js (4 tests) 19ms
+ ✓ tests/clinic/ui/par-recognition-choice.test.js (2 tests) 21ms
+ ✓ tests/clinic/ui/par-asr-skip.test.js (4 tests) 28ms
+ ✓ tests/clinic/ui/discovery.test.js (2 tests) 3ms
+ ✓ tests/clinic/ui/processing-state.test.js (6 tests) 8ms
+ ✓ tests/clinic/ui/v8-small-fixes.test.js (3 tests) 12ms
+ ✓ tests/clinic/ui/recordings-text-pruefen.test.js (1 test) 5ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 23ms
+ Test Files  145 passed (145)
+      Tests  2021 passed (2021)
+   Start at  14:12:34
+   Duration  3.88s (transform 20.53s, setup 0ms, collect 86.45s, tests 6.17s, environment 39ms, prepare 16.36s)
+~~~
+
+`rtk venv/bin/python -` mit Playwright-Szenario und dem lokalen Browser-Harness `v8_browser_support.py`, Exit `0`.
+
+~~~text
+[{"text": "Bericht", "fontSize": "14px", "hyphens": "auto", "overflowWrap": "normal", "wordBreak": "normal", "boxes": [{"width": 46.828125, "fits": true}]}, {"text": "Sitzung", "fontSize": "14px", "hyphens": "auto", "overflowWrap": "normal", "wordBreak": "normal", "boxes": [{"width": 48.859375, "fits": true}]}, {"text": "Patientengespräch", "fontSize": "14px", "hyphens": "auto", "overflowWrap": "normal", "wordBreak": "normal", "boxes": [{"width": 85.75, "fits": true}, {"width": 4.515625, "fits": true}, {"width": 46.75, "fits": true}]}, {"text": "Persönliche Notizen", "fontSize": "14px", "hyphens": "auto", "overflowWrap": "normal", "wordBreak": "normal", "boxes": [{"width": 76.46875, "fits": true}, {"width": 50.90625, "fits": true}]}]
+320x640: local #/neu screenshot .wp/gr-rx-neu-320x640.png
+1440x900: local #/neu screenshot .wp/gr-rx-neu-1440x900.png
+Desktop: overview link navigates and stays hidden during capture, pause and in-flight save.
+~~~
+
+Der erste Vitest-Lauf fand die fehlende Aktualisierung der Vergleichsliste der Vue-Events. Der erste Browserlauf fand vier zu kleine Klickflächen für den neuen Link. Die Höhe ist jetzt 48 px. Auszug aus dem ersten Browserlauf, Exit `1`.
+
+~~~text
+E           assert ({'x': 80, 'y': 140.5, 'width': 112.90625, 'height': 44} and 112.90625 >= 48 and 44 >= 48)
+E           assert ({'x': 42, 'y': 130.59375, 'width': 112.90625, 'height': 44} and 112.90625 >= 48 and 44 >= 48)
+E           assert ({'x': 80, 'y': 140.5, 'width': 112.90625, 'height': 44} and 112.90625 >= 48 and 44 >= 48)
+E           assert ({'x': 42, 'y': 130.59375, 'width': 112.90625, 'height': 44} and 112.90625 >= 48 and 44 >= 48)
+FAILED tests/clinic/browser/test_v8_recorder_adapter.py::test_ploudrli_recorder_states[light-1440x900]
+FAILED tests/clinic/browser/test_v8_recorder_adapter.py::test_ploudrli_recorder_states[light-1280x720]
+FAILED tests/clinic/browser/test_v8_recorder_adapter.py::test_ploudrli_recorder_states[dark-1440x900]
+FAILED tests/clinic/browser/test_v8_recorder_adapter.py::test_ploudrli_recorder_states[dark-1280x720]
+4 failed, 149 passed in 329.48s (0:05:29)
+~~~
+
+`rtk venv/bin/python -m pytest tests/clinic/browser/test_v8_recorder_adapter.py tests/clinic/browser/test_mobile_recorder_only.py -q -p no:cacheprovider -n 4 --dist loadfile --timeout=180`, Wiederholung, Exit `0`.
+
+~~~text
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 47%]
+........................................................................ [ 94%]
+.........                                                                [100%]ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)
+ℹ️  Auto-deletion: Disabled (set ENABLE_AUTO_DELETION=true to enable)
+ℹ️  User deletion: Enabled (all users can delete their recordings)
+ℹ️  Video retention: Disabled (video uploads extract audio only)
+2026-11-29 14:16:58,163 - src.utils.proxy - WARNING - X-Forwarded-For/-Proto/-Host are trusted from any client (TRUSTED_PROXY_HOPS=1, TRUSTED_PROXIES unset). Behind a reverse proxy, set TRUSTED_PROXIES to its address or network; with no proxy in front of Speakr, set TRUSTED_PROXY_HOPS=0.
+2026-11-29 14:16:58,163 - src.app - INFO - Session cookies are NOT marked Secure. Set SESSION_COOKIE_SECURE=true for production HTTPS deployments.
+2026-11-29 14:16:58,189 - src.services.llm - INFO - LLM client configured: read_timeout=600s, connect_timeout=30.0s, write_timeout=30.0s, max_retries=2
+2026-11-29 14:16:58,555 - src.services.job_queue - INFO - FairJobQueue initialized: 0 transcription workers, 0 summary workers
+2026-11-29 14:16:58,785 - src.app - INFO - SQLite WAL mode enabled for better concurrency
+2026-11-29 14:16:58,785 - src.app - INFO - Removed world read access from /tmp/speakr_pytest_661_8ovq/test.db
+2026-11-29 14:16:59,053 - src.app - INFO - Applied one-shot migration '0002_backfill_recording_updated_at'
+2026-11-29 14:16:59,076 - src.app - INFO - Updated order values for 0 existing tag associations
+2026-11-29 14:16:59,077 - src.app - INFO - meeting_date already in DATETIME format, skipping migration
+2026-11-29 14:16:59,081 - src.app - INFO - Created unique index ix_user_sso_subject on user.sso_subject
+2026-11-29 14:16:59,083 - src.app - INFO - Created index ix_recording_user_file_hash on recording (user_id, file_hash)
+2026-11-29 14:16:59,090 - src.app - INFO - Applied one-shot migration 'v8_146_notice_handoff'
+2026-11-29 14:16:59,091 - src.app - INFO - Initialized default transcript_length_limit setting
+2026-11-29 14:16:59,092 - src.app - INFO - Initialized default default_storage_quota_mb setting
+2026-11-29 14:16:59,093 - src.app - INFO - Initialized default max_file_size_mb setting
+2026-11-29 14:16:59,094 - src.app - INFO - Initialized default login_max_failed_attempts setting
+2026-11-29 14:16:59,095 - src.app - INFO - Initialized default login_lockout_minutes setting
+2026-11-29 14:16:59,096 - src.app - INFO - Initialized default max_audio_only_video_size_mb setting
+2026-11-29 14:16:59,097 - src.app - INFO - Initialized default asr_timeout_seconds setting
+2026-11-29 14:16:59,098 - src.app - INFO - Initialized admin_default_summary_prompt setting
+2026-11-29 14:16:59,098 - src.app - INFO - Initialized admin_default_title_prompt setting
+2026-11-29 14:16:59,099 - src.app - INFO - Initialized admin_default_contextual_speaker_prompt setting
+2026-11-29 14:16:59,100 - src.app - INFO - Initialized recording_disclaimer setting
+2026-11-29 14:16:59,101 - src.app - INFO - Initialized upload_disclaimer setting
+2026-11-29 14:16:59,102 - src.app - INFO - Initialized custom_banner setting
+2026-11-29 14:16:59,102 - src.app - INFO - Initialized disable_auto_summarization setting
+2026-11-29 14:16:59,103 - src.app - INFO - Initialized disable_auto_translation setting
+2026-11-29 14:16:59,104 - src.app - INFO - Initialized admin_default_hotwords setting
+2026-11-29 14:16:59,105 - src.app - INFO - Initialized admin_default_initial_prompt setting
+2026-11-29 14:16:59,105 - src.app - INFO - Initialized enable_folders setting
+2026-11-29 14:16:59,106 - src.app - INFO - Initialized default_timezone setting
+2026-11-29 14:16:59,107 - src.app - INFO - Initialized permission_create_groups setting
+2026-11-29 14:16:59,108 - src.app - INFO - Initialized audit_log_notice_dismissed setting
+2026-11-29 14:16:59,109 - src.app - INFO - Initialized users_can_delete setting
+2026-11-29 14:16:59,109 - src.app - INFO - Initialized enable_auto_deletion setting
+2026-11-29 14:16:59,110 - src.app - INFO - Initialized global_retention_days setting
+2026-11-29 14:16:59,111 - src.app - INFO - Initialized deletion_mode setting
+2026-11-29 14:16:59,112 - src.app - INFO - Initialized recording_tombstone_days setting
+2026-11-29 14:16:59,112 - src.app - INFO - Initialized webhook_delivery_retention_days setting
+2026-11-29 14:16:59,113 - src.app - INFO - Initialized webhook_omit_titles setting
+2026-11-29 14:16:59,114 - src.app - INFO - Initialized auto_export_delete_with_recording setting
+2026-11-29 14:16:59,115 - src.app - INFO - Initialized video_retention setting
+2026-11-29 14:16:59,115 - src.app - INFO - Initialized video_passthrough_asr setting
+2026-11-29 14:16:59,116 - src.app - INFO - Initialized asr_async_jobs setting
+2026-11-29 14:16:59,117 - src.app - INFO - Initialized help_center_url setting
+2026-11-29 14:16:59,118 - src.app - INFO - Initialized help_center_label setting
+2026-11-29 14:16:59,118 - src.app - INFO - Initialized default_ui_theme setting
+2026-11-29 14:16:59,119 - src.app - INFO - Initialized default_color_scheme setting
+2026-11-29 14:16:59,120 - src.app - INFO - Initialized default_audio_player_position setting
+2026-11-29 14:16:59,121 - src.app - INFO - Initialized max_concurrent_uploads setting
+2026-11-29 14:16:59,121 - src.app - INFO - Initialized session_idle_timeout_minutes setting
+2026-11-29 14:16:59,122 - src.app - INFO - Initialized api_query_tokens_enabled setting
+2026-11-29 14:16:59,123 - src.app - INFO - Initialized sso_api_tokens_enabled setting
+2026-11-29 14:16:59,124 - src.app - INFO - Initialized sso_api_allowed_clients setting
+2026-11-29 14:16:59,124 - src.app - INFO - Initialized sso_api_exchange_clients setting
+2026-11-29 14:16:59,125 - src.app - INFO - Initialized sso_api_scopes setting
+2026-11-29 14:16:59,126 - src.app - INFO - Initialized sso_api_client_scopes setting
+2026-11-29 14:16:59,127 - src.app - INFO - Initialized sso_api_client_names setting
+2026-11-29 14:16:59,127 - src.app - INFO - Initialized audit_log_enabled setting
+2026-11-29 14:16:59,128 - src.app - INFO - Initialized audit_log_retention_days setting
+2026-11-29 14:16:59,129 - src.app - INFO - Initialized audit_log_store_ip setting
+2026-11-29 14:16:59,130 - src.app - INFO - Initialized audit_log_record_views setting
+2026-11-29 14:16:59,141 - src.app - INFO - Applied one-shot migration '0001_normalize_transcription_language'
+2026-11-29 14:16:59,145 - src.app - INFO - Linked transcript speakers to saved speakers in 0 recording(s)
+2026-11-29 14:16:59,145 - src.app - INFO - Applied one-shot migration '0003_link_transcript_speakers'
+2026-11-29 14:16:59,146 - src.app - INFO - Applied one-shot migration '0004_remove_orphaned_speaker_rows'
+2026-11-29 14:16:59,146 - src.app - INFO - Applied one-shot migration '0005_clear_stale_session_links'
+2026-11-29 14:16:59,147 - src.app - INFO - Applied one-shot migration '0006_folder_group_name_index'
+2026-11-29 14:16:59,151 - src.app - INFO - Applied one-shot migration '0008_remove_generic_speaker_labels'
+2026-11-29 14:16:59,152 - src.app - INFO - Applied one-shot migration '0010_clear_ended_session_text'
+2026-11-29 14:16:59,157 - src.app - INFO - LLM client initialized:  / 
+2026-11-29 14:16:59,157 - src.app - INFO - === Speakr v0.11.1 Starting Up ===
+2026-11-29 14:16:59,163 - src.services.transcription.registry - INFO - Initialized transcription connector: openai_whisper
+2026-11-29 14:16:59,163 - src.services.transcription.registry - INFO - Capabilities: ['LANGUAGE_DETECTION', 'HOTWORDS', 'TIMESTAMPS', 'CHUNKING', 'INITIAL_PROMPT']
+2026-11-29 14:16:59,163 - src.app - INFO - Transcription connector initialized: openai_whisper
+2026-11-29 14:16:59,163 - src.app - INFO - Connector capabilities: ['LANGUAGE_DETECTION', 'HOTWORDS', 'TIMESTAMPS', 'CHUNKING', 'INITIAL_PROMPT']
+2026-11-29 14:16:59,163 - src.app - INFO - Speaker diarization: NOT AVAILABLE (connector does not support it)
+2026-11-29 14:16:59,219 - src.app - INFO - Set MAX_CONTENT_LENGTH to 1000MB (max_file_size_mb=250, max_audio_only_video_size_mb=1000)
+2026-11-29 14:16:59,220 - src.app - INFO - Singleton 'speakr.job_queue_owner': this process holds it
+2026-11-29 14:16:59,223 - src.services.job_queue - INFO - Started 0 transcription workers, 0 summary workers, 0 index workers and 0 convert workers
+2026-11-29 14:16:59,228 - src.app - INFO - Job queues started: transcription (0 workers, 0 queued), summary (0 workers, 0 queued), index (0 workers, 0 queued), convert (0 workers, 0 queued)
+2026-11-29 14:16:59,228 - src.app - INFO - Singleton 'speakr.auto_deletion_owner': this process holds it
+2026-11-29 14:16:59,228 - src.app - INFO - Archival scheduler started - will run daily at 2:00 AM
+2026-11-29 14:16:59,228 - src.app - INFO - Archival scheduler initialized - running daily at 2:00 AM
+2026-11-29 14:16:59,228 - src.app - INFO - Next archival scheduled for: 2026-11-30 02:00:00 (in 11.7 hours)
+2026-11-29 14:16:59,229 - src.app - INFO - Singleton 'speakr.session_cleanup_owner': this process holds it
+2026-11-29 14:16:59,229 - src.app - INFO - Recording-session cleanup scheduler started (interval=3600s)
+2026-11-29 14:16:59,229 - src.app - INFO - ✅ Recording-session cleanup scheduler initialized
+2026-11-29 14:16:59,229 - src.app - INFO - Singleton 'speakr.webhook_dispatcher_owner': this process holds it
+2026-11-29 14:16:59,231 - src.app - INFO - Webhook dispatcher started (interval=86400s)
+2026-11-29 14:16:59,231 - src.app - INFO - ✅ Webhook dispatcher thread initialized
+2026-11-29 14:16:59,231 - src.app - INFO - Singleton 'speakr.voice_embedding_check_owner': this process holds it
+2026-11-29 14:16:59,231 - src.app - INFO - Voice embedding check disabled (DISABLE_VOICE_EMBEDDING_CHECK=true)
+2026-11-29 14:16:59,231 - src.app - INFO - ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)
+
+153 passed in 396.39s (0:06:36)
+~~~
+
+Das Briefing begrenzt die Prüfungen auf die obigen Läufe. Vollständige Python- und Klinik-Suites, Paketvalidator, `npm test`, Neuinstallation der Abhängigkeiten, Lint, Typprüfung, OCR, Persona-Panel, Staging und ein physisches Handmikrofon wurden in diesem Paket nicht geprüft.
+
+WP-REPORT: DONE — Aufnahmetexte, Silbentrennung, Handmikrofonstatus und Übersichtslink geprüft.
