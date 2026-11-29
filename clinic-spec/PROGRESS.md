@@ -1,4 +1,7 @@
 # Fortschritt V4
+## SA-45 – Organizer- und System-API
+Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Synthetische lokale Browserprüfungen decken Teamzugriff, Verwaltung und Poolauswahl ab; Staging steht aus.
+
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
 ## FX-037474 – Hover und Fokus für Hinweise

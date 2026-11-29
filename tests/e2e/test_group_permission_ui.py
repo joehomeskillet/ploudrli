@@ -102,4 +102,4 @@ def test_team_page_matches_clinic_role(clinic_page, role):
     shot(page, f"clinic-{role}-team-route")
     check_common(page, problems, TEAM_PAGE)
     if role != "admin":
-        assert page.request.get(f"{base}/api/admin/groups").status == 403
+        assert page.request.get(f"{base}/api/admin/groups").status == 404

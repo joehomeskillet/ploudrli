@@ -347,10 +347,8 @@
                          v-show="currentView === 'clinic-recording'" style="display: contents">
                     <clinic-recording-view
                                            :key="clinicRecorderKey" ref="clinicRecorderMount"
-                                           :recorder-only="clinicRecorderSurfaceOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
-                                           @take="updateClinicTake"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     </div>
                     <clinic-live-draft-picker v-if="currentView === 'clinic-live'" ref="clinicLiveMount" :client="clinicClient"

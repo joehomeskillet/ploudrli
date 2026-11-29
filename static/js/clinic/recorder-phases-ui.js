@@ -287,7 +287,10 @@ function localDictationTitle() {
  * @param {() => boolean} [options.authorized]
  */
 export function createRecorderPhases(options) {
-    const { recorder, player = null, api = null, authorized = () => true, automaticTitle = false } = options;
+    const {
+        recorder, player = null, api = null, authorized = () => true, automaticTitle = false,
+        recordingTypeOption = 'recording_type',
+    } = options;
     let media = player;
     let capturePending = false;
     let discardPending = false;
@@ -351,13 +354,13 @@ export function createRecorderPhases(options) {
         }
     }
 
-    function openFile(file) {
+    function openFile(file, recordingType = null) {
         const blocked = guard(['title', 'ready', 'review', 'failed']);
         if (blocked) return blocked;
         if (capturePending) return denied('capture_pending');
         media?.pause?.();
         recorder.openRecordedFile(file);
-        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType: null });
+        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType });
         return { ok: true };
     }
 
@@ -472,7 +475,7 @@ export function createRecorderPhases(options) {
         const recordingType = state.recordingType ?? uploadOptions?.recording_type ?? uploadOptions?.recordingType;
         try {
             const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
-            if (recordingType != null) metadata.recording_type = recordingType;
+            if (recordingType != null) metadata[recordingTypeOption] = recordingType;
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';

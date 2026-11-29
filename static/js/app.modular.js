@@ -1,4 +1,4 @@
-const { createApp, ref, shallowRef, reactive, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
+const { createApp, ref, shallowRef, reactive, computed, onMounted, onUnmounted, watch, nextTick, provide } = Vue;
 
 // Import composables
 import { useRecordings } from './modules/composables/recordings.js';
@@ -3646,6 +3646,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecorderCanSend.value = open && !privateTake;
                 clinicRecorderBusy.value = busy && Boolean(recorderOnlyTake);
             };
+            if (clinicRecorder) provide('clinicRecorderHost', {
+                recorderOnly: clinicRecorderSurfaceOnly,
+                active: computed(() => currentView.value === 'clinic-recording'),
+                target: clinicRecorderTarget,
+                updateTake: updateClinicTake,
+            });
             const clinicMicrophone = clinicRecorder ? {
                 get inputs() { return inputAudioDevices.value; },
                 get deviceId() { return selectedMicDeviceId.value; },
@@ -6060,8 +6066,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
-                clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
-                clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
+                clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey,
+                clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveMount, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)

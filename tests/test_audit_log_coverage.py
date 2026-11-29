@@ -92,7 +92,6 @@ NOT_AUDITED = {
     'recordings.remove_tag_from_recording': 'tag assignment',
     'recordings.reorder_recording_tags': 'tag order',
     'folders.assign_recording_folder': 'folder assignment',
-    'folders.remove_recording_folder': 'folder assignment',
     'recordings.toggle_inbox': 'personal state of the viewer',
     'recordings.toggle_highlight': 'personal state of the viewer',
     'recordings.toggle_archive': 'personal state of the viewer',
@@ -251,6 +250,12 @@ def test_every_current_event_of_the_registry_is_recorded_somewhere():
         'admin.user.deleted',        # account hard-delete is refused
         'admin.user.password_set',  # direct password edits use recovery instead
         'recording.exported',       # unversioned export was retired
+        'group.created',            # stock group administration was retired
+        'group.changed',
+        'group.deleted',
+        'group.member.added',
+        'group.member.role_changed',
+        'group.member.removed',
     }
     sources = '\n'.join(path.read_text(encoding='utf-8') for path in (ROOT / 'src').rglob('*.py')
                         if path.name != 'audit.py' or path.parent.name != 'services')
@@ -303,7 +308,7 @@ def _wav(tmp_path):
     return str(path)
 
 
-def _tour(owner, reader, recording, token):
+def _tour(owner, reader, recording, token, token_id):
     """Reads and changes that carry the marker wherever a user can type."""
     client = client_for(owner)
     base = f'/api/v1/recordings/{recording.id}'
@@ -319,14 +324,21 @@ def _tour(owner, reader, recording, token):
     client.post('/api/tokens', json={'name': f'{MARK} token'})
     client.post('/admin/settings', json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
     client.post('/admin/settings', json={'key': 'help_center_label', 'value': f'{MARK} label'})
-    client.post('/api/admin/groups', json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    renamed = client.patch(f'/api/tokens/{token_id}', json={'name': f'{MARK} renamed token'})
+    assert renamed.status_code == 200, renamed.data
+    assert renamed.get_json()['name'] == f'{MARK} renamed token'
     client.get(f'/admin/audit-log?user={MARK}')
     anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=headers)
     anonymous_client().patch(base, json={'title': f'{MARK} api title'}, headers=headers)
     anonymous_client().put(f'{base}/notes', json={'notes': f'{MARK} api notes'}, headers=headers)
     stranger = anonymous_client()
-    stranger.post('/login', data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!'})
-    stranger.post('/login', data={'email': owner.email, 'password': f'{MARK}-Passw0rd!'})
+    from flask import g
+    g.pop('csrf_token', None)
+    csrf = stranger.get('/api/csrf-token').get_json()['csrf_token']
+    stranger.post('/login', data={'email': f'{MARK}@example.com', 'password': f'{MARK}-Passw0rd!',
+                                  'csrf_token': csrf})
+    stranger.post('/login', data={'email': owner.email, 'password': f'{MARK}-Passw0rd!',
+                                  'csrf_token': csrf})
     client_for(reader).get(f'/recording/{recording.id}/download/notes?x={MARK}')
 
 
@@ -338,7 +350,7 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
                                transcription=f'[{{"speaker": "SPEAKER_00", "sentence": "{MARK} words", '
                                              f'"start_time": 0, "end_time": 1}}]',
                                audio_path=_wav(tmp_path), mime_type='audio/wav')
-    token, _ = api_token(owner, name=f'{MARK} token')
+    token, token_id = api_token(owner, name=f'{MARK} token')
     secrets = [MARK, token, owner.email, reader.email, reader.username]
 
     # First with a database the writer cannot write: every queued event
@@ -349,7 +361,7 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     monkeypatch.setattr(audit, '_write_batch',
                         lambda main, rows: (_ for _ in ()).throw(RuntimeError(f'{MARK} database error')))
     with caplog.at_level(logging.ERROR, logger='speakr.audit'):
-        _tour(owner, reader, recording, token)
+        _tour(owner, reader, recording, token, token_id)
         assert audit.flush(timeout=20)
     lines = [r.getMessage() for r in caplog.records if r.name == 'speakr.audit']
     fallback = [line for line in lines if line.startswith('AUDIT-FALLBACK ')]
@@ -370,7 +382,7 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     monkeypatch.setattr(audit, '_epoch', lambda: later)
     recording.title = f'{MARK} title'
     db.session.commit()
-    _tour(owner, reader, recording, token)
+    _tour(owner, reader, recording, token, token_id)
     client_for(owner).delete(f'/recording/{recording.id}')
 
     rows = rows_after(start)
@@ -378,16 +390,13 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded', 'recording.downloaded',
             'recording.edited', 'recording.content.read', 'recording.deleted',
             'token.created', 'admin.setting.changed',
-            'group.created', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+            'token.changed', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
     dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
     for secret in secrets:
         assert secret not in dump, f'{secret!r} in an audit row'
     # The only names in the rows of this tour are event names and codes.
     values = [value for row in rows for value in (row.details or {}).values() if isinstance(value, str)]
     assert all(re.fullmatch(r'[a-z0-9_.\- ]{1,40}', value) for value in values), values
-    from src.models import Group
-    for group in Group.query.filter(Group.name.like(f'{MARK}%')).all():
-        db.session.delete(group)
     SystemSetting.query.filter(SystemSetting.key.like(f'{MARK}%')).delete(synchronize_session=False)
     SystemSetting.set_setting('help_center_label', None, None, None)
     db.session.commit()
