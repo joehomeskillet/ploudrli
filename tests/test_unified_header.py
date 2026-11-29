@@ -54,7 +54,11 @@ def admin_client():
 @pytest.mark.parametrize("path", ["/", "/account", "/admin"])
 def test_each_page_renders_the_shared_header_controls(admin_client, path):
     html = admin_client.get(path).get_data(as_text=True)
-    for marker in SHARED_MARKERS:
+    markers = SHARED_MARKERS
+    if path == "/":
+        markers = ('data-notifications-toggle', 'openColorSchemeModal', 'data-testid="nav-clinic-new"')
+        assert '@click="switchToUploadView"' not in html
+    for marker in markers:
         assert marker in html, (path, marker)
     buttons = re.findall(r'<button[^>]*data-user-menu-toggle', html)
     assert len(buttons) == 1, (path, len(buttons))

@@ -411,9 +411,7 @@ def test_stitch_preserves_a_real_user_title():
 
 @_needs_webm_video
 def test_stitch_video_session_end_to_end():
-    """A video capture (#303) delivered as byte-fragments must stitch to a
-    playable video file: full duration preserved, .webm extension, and the
-    recording's mime resolved to video/* from the probe."""
+    """Existing video chunks stitch into playable audio at full duration."""
     upload_folder = tempfile.mkdtemp(prefix="speakr-stitch-video-")
     with app.app_context():
         app.config["UPLOAD_FOLDER"] = upload_folder
@@ -428,13 +426,13 @@ def test_stitch_video_session_end_to_end():
         recording_id, media_path, metadata = stitch_recording_session(session.id)
 
         assert os.path.exists(media_path)
-        assert media_path.endswith('.webm')
+        assert media_path.endswith('.opus')
         duration = _probe_duration(media_path)
         assert 5.5 <= duration <= 6.5, f"expected ~6s, got {duration}"
 
         rec = db.session.get(Recording, recording_id)
         assert rec.status == 'PENDING'
-        assert rec.mime_type and rec.mime_type.startswith('video/'), rec.mime_type
+        assert rec.mime_type and rec.mime_type.startswith('audio/'), rec.mime_type
 
         os.remove(media_path)
         db.session.delete(db.session.get(RecordingSession, session.id))
@@ -446,9 +444,7 @@ def test_stitch_video_session_end_to_end():
 
 @_needs_webm_video
 def test_stitch_probe_overrides_client_claimed_mime():
-    """The session mime is a client claim; the stitched bytes are
-    authoritative. A session claiming audio/webm whose chunks actually carry
-    video must end up with a video/* recording mime (ffprobe-first policy)."""
+    """A claimed audio MIME does not bypass extraction from video chunks."""
     upload_folder = tempfile.mkdtemp(prefix="speakr-stitch-liar-")
     with app.app_context():
         app.config["UPLOAD_FOLDER"] = upload_folder
@@ -462,8 +458,11 @@ def test_stitch_probe_overrides_client_claimed_mime():
 
         recording_id, media_path, metadata = stitch_recording_session(session.id)
 
+        from src.utils.ffprobe import get_codec_info
         rec = db.session.get(Recording, recording_id)
-        assert rec.mime_type and rec.mime_type.startswith('video/'), rec.mime_type
+        assert rec.mime_type and rec.mime_type.startswith('audio/'), rec.mime_type
+        info = get_codec_info(media_path)
+        assert info['has_audio'] and not info['has_video']
 
         os.remove(media_path)
         db.session.delete(db.session.get(RecordingSession, session.id))

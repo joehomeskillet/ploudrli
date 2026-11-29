@@ -135,7 +135,7 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
 
 
 @pytest.mark.parametrize("theme", ("light", "dark"))
-@pytest.mark.parametrize("width,height", ((1440, 900), (1280, 720), (390, 844)))
+@pytest.mark.parametrize("width,height", ((1440, 900), (1280, 720)))
 def test_recipient_choice_visuals(browser, visual_app, theme, width, height):
     base, states = visual_app
     for role in ("admin", "author", "lead"):

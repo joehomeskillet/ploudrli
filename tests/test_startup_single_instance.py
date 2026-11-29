@@ -47,21 +47,16 @@ def _reset_process_local_guards():
     that is useless across processes still hides the bypass from an
     in-process test.
     """
-    from src.services import webhook_dispatch
-    webhook_dispatch._dispatcher_thread_started = False
     startup._cleanup_thread_started = False
 
 
 @pytest.fixture
 def unguarded():
     """Run with the process-local guards down, and put them back after."""
-    from src.services import webhook_dispatch
-    saved = (webhook_dispatch._dispatcher_thread_started,
-             startup._cleanup_thread_started)
+    saved = startup._cleanup_thread_started
     _reset_process_local_guards()
     yield
-    (webhook_dispatch._dispatcher_thread_started,
-     startup._cleanup_thread_started) = saved
+    startup._cleanup_thread_started = saved
 
 
 # ---------------------------------------------------------------------------
@@ -157,7 +152,7 @@ def test_legacy_auto_processing_does_not_watch_the_inbox(
     start_queue.assert_called_once_with(app)
     assert 'speakr.file_monitor_owner' not in [call.args[1] for call in elect.call_args_list]
     assert {call.args[0].name for call in start_thread.call_args_list} <= {
-        'AutoDeletionScheduler', 'RecordingSessionCleanup', 'WebhookDispatcher',
+        'AutoDeletionScheduler', 'RecordingSessionCleanup',
         'VoiceEmbeddingCheck',
     }
     assert inbox not in [call.args[0] for call in scan.call_args_list]
@@ -272,12 +267,18 @@ def test_three_workers_booting_together_start_each_task_exactly_once():
 
 
 def test_eight_workers_do_not_start_eight_dispatchers():
-    """More workers must not mean more duplication."""
+    """More workers must not mean more duplication. The retired dispatcher stays off."""
     per_process = _run_workers(8)
     started = [name for r in per_process for name in r['started']]
-    for task in ('webhook dispatcher', 'job queue', 'auto-deletion scheduler',
-                 'recording-session cleanup'):
-        assert started.count(task) == 1, (
+    expected = {
+        'webhook dispatcher': 0,
+        'job queue': 1,
+        'auto-deletion scheduler': 1,
+        'recording-session cleanup': 1,
+        'voice embedding check': 1,
+    }
+    for task, count in expected.items():
+        assert started.count(task) == count, (
             f"{task!r} started {started.count(task)} times across 8 processes: {per_process}")
 
 

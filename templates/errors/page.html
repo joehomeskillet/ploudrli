@@ -16,3 +16,8 @@
     {% if g.get('clinic_desktop_only_hint') %}{% include 'components/phone/desktop-only.html' %}{% endif %}
 {% endblock %}
 {% block navigation_cue %}<p class="clinic-error__cue">So geht’s weiter</p>{% endblock %}
+{% block extra_body %}
+  {% if recorder_only_hint %}
+    {% with desktop_only_error=true %}{% include 'components/phone/desktop-only.html' %}{% endwith %}
+  {% endif %}
+{% endblock %}

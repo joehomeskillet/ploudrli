@@ -23,6 +23,10 @@ Lokale API- und Editor-Tests prüfen persönliche, Pool- und globale Textbaustei
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.
 
+## Implementierung P-086
+
+Autoren mit Selbstkorrektur als Versandziel können ohne Schreibpool aufnehmen und einreichen. Synthetische HTTP-/DB-Tests belegen die eigene Editierlease, das Speichern von Text und den Ausschluss impliziter Pool-Sicht und Freigaberechte. Staging- und Referenznachweis für BT-ADM-007 stehen aus.
+
 ## P-123 – Versandziel bestätigen (PAR-ADM-007)
 
 Synthetische Chromium-Tests zeigen vor dem Einreichen die benannte Vorgabe und nur die erlaubten Alternativen. Die Quittung und die erneut geladenen Diktatdetails zeigen dasselbe gespeicherte Ziel. Versanddaten und Pflichtkategorien bleiben Teil des Ablaufs. Staging und Originalsystemvergleich stehen aus.

@@ -46,7 +46,6 @@ from src.services.document import (
 )
 from src.services.llm import client, chat_client, call_chat_completion, process_streaming_with_thinking, TokenBudgetExceeded
 from src.services.embeddings import process_recording_chunks
-from src.file_exporter import export_recording
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -367,62 +366,6 @@ def download_notes_word(recording_id):
         return jsonify(api_error('word_document_failed')), 500
 
 
-
-@recordings_bp.route('/api/recordings/export-existing', methods=['POST'])
-@login_required
-def export_existing_recordings():
-    """Export the current user's already-processed recordings to disk.
-
-    Auto-export only fires when a recording finishes processing, so anything
-    transcribed before the feature was enabled never got written. This endpoint
-    lets a user backfill those files to the configured AUTO_EXPORT_DIR on demand.
-    It reuses the same writer as auto-export (`export_recording`), so the output
-    format, per-user directory, and template resolution are all identical.
-    """
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
-
-    if not ENABLE_AUTO_EXPORT:
-        return jsonify(api_error('auto_export_disabled')), 400
-
-    try:
-        # Candidate recordings: owned by the user and holding exportable content.
-        recordings = Recording.query.filter(
-            Recording.user_id == current_user.id,
-            Recording.status == 'COMPLETED'
-        ).filter(
-            (Recording.transcription.isnot(None)) | (Recording.summary.isnot(None))
-        ).all()
-
-        recording_ids = [r.id for r in recordings]
-        total = len(recording_ids)
-
-        exported = 0
-        failed = 0
-        # export_recording opens its own app context and re-fetches by id, so it
-        # is safe to call per-recording from within this request.
-        for rid in recording_ids:
-            try:
-                if export_recording(rid):
-                    exported += 1
-                else:
-                    failed += 1
-            except Exception as e:
-                current_app.logger.error(f"Bulk export failed for recording {rid}: {e}")
-                failed += 1
-
-        # The number of recordings written to the export folder, nothing else.
-        audit.record('recording.exported', details={'count': exported})
-        return jsonify({
-            'exported': exported,
-            'failed': failed,
-            'total': total,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error during bulk export: {e}")
-        return jsonify(api_error('recordings_export_failed')), 500
-
-
 @recordings_bp.route('/api/recordings/merge', methods=['POST'])
 @login_required
 def merge_recordings_endpoint():
@@ -698,10 +641,6 @@ def update_transcript(recording_id):
                 params={'user_id': current_user.id}
             )
             summary_queued = True
-            # Export will happen after summary regenerates
-        else:
-            # Re-export the recording if auto-export is enabled
-            export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -799,10 +738,9 @@ def reprocess_transcription(recording_id):
             return jsonify({'code': e.code, 'error': e.message}), e.status
         current_app.logger.info(f"Queued transcription reprocessing for recording {recording_id}")
 
-        # Get queue position for response
-        from src.clinic.config import clinic_mode_enabled
-        queued_job = db.session.get(ProcessingJob, job_id) if clinic_mode_enabled() else None
-        queue_position = job_queue.get_position_in_queue(queued_job.recording_id if queued_job else recording.id)
+        # A clinic repeat can queue against a different recording.
+        queued_job = db.session.get(ProcessingJob, job_id)
+        queue_position = job_queue.get_position_in_queue(queued_job.recording_id) if queued_job else None
         queue_status = job_queue.get_queue_status()
 
         # Return recording with per-user status and queue info
@@ -954,12 +892,6 @@ def regenerate_title(recording_id):
         recording.title_source = 'auto'
         audit.record_in_tx('recording.reprocessed', recording=recording, details={'kind': 'title'})
         db.session.commit()
-        # Keep the exported file in step with the new title, as /save does.
-        try:
-            export_recording(recording.id)
-        except Exception as export_error:
-            current_app.logger.warning(f"Export after title regeneration failed for {recording.id}: {export_error}")
-
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
         return jsonify({
@@ -1132,27 +1064,15 @@ def index(recording_id=None, label_name=None, case_view=False):
         recording_chunk_seconds = 5
     recording_chunk_seconds = max(1, min(60, recording_chunk_seconds))
 
-    # Video bitrate cap (kbps) for the opt-in tab/window/screen video capture
-    # (#303). Screen content compresses well, so the 2500 kbps default keeps
-    # an hour of capture near 1 GB. Clamped to [100, 50000].
-    try:
-        recording_video_kbps = int(float(os.environ.get('RECORDING_VIDEO_KBPS', '2500')))
-    except (TypeError, ValueError):
-        recording_video_kbps = 2500
-    recording_video_kbps = max(100, min(50000, recording_video_kbps))
-
-    from src.clinic.config import clinic_mode_enabled
-    clinic_role = None
-    if clinic_mode_enabled():
-        from src.clinic.pools import ui_role
-        clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
+    from src.clinic.pools import ui_role
+    clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
     case_marker = None
     if case_view:
         from src.clinic.case_handoff import private_response, view_marker
         case_marker = view_marker()
 
     page = render_template('index.html',
-                         clinic_mode=clinic_mode_enabled(),
+                         clinic_mode=True,
                          clinic_case_marker=case_marker,
                          clinic_role=clinic_role,
                          use_asr_endpoint=USE_ASR_ENDPOINT,  # Backwards compat
@@ -1169,7 +1089,6 @@ def index(recording_id=None, label_name=None, case_view=False):
                          server_recording_chunks_enabled=server_recording_chunks_enabled,
                          recording_max_hours=recording_max_hours,
                          recording_chunk_seconds=recording_chunk_seconds,
-                         recording_video_kbps=recording_video_kbps,
                          text_model_configured=_text_model_configured())
     return private_response(current_app.make_response(page)) if case_view else page
 
@@ -1631,10 +1550,6 @@ def save_metadata():
                      + (['notes'] if 'notes' in data else []))
         db.session.commit()
 
-        # Re-export the recording if auto-export is enabled and editable fields were changed
-        if requires_edit:
-            export_recording(recording_id)
-
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
         enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
@@ -1680,9 +1595,6 @@ def update_transcription(recording_id):
                                  'translation' if new_translation is not None else None])
         db.session.commit()
         current_app.logger.info(f"Transcription for recording {recording_id} was updated.")
-
-        # Re-export the recording if auto-export is enabled
-        export_recording(recording_id)
 
         # Return recording with per-user status
         recording_dict = recording.to_dict(viewer_user=current_user)
@@ -1870,41 +1782,6 @@ def toggle_archive(recording_id):
         return jsonify(api_error('unexpected_error')), 500
 
 
-@recordings_bp.route('/recording/<int:recording_id>/delete_audio', methods=['POST'])
-@login_required
-@audit.emits('recording.audio.deleted')
-def delete_recording_audio(recording_id):
-    """Delete a recording's media file and keep the transcript, summary and notes.
-
-    Same permission as deleting the recording. The recording then shows as
-    "Audio removed", exactly like audio-only retention leaves it.
-    """
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-        if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-            return jsonify(api_error('recording_delete_denied')), 403
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-        if recording.audio_deleted_at:
-            return jsonify(api_error('audio_already_removed')), 409
-        if recording.status not in ('COMPLETED', 'FAILED'):
-            return jsonify(api_error('audio_remove_while_processing')), 409
-
-        from src.services.retention import remove_recording_audio
-        remove_recording_audio(recording)
-        current_app.logger.info(f"User {current_user.id} removed the audio of recording {recording_id}")
-
-        recording_dict = recording.to_dict(viewer_user=current_user)
-        enrich_recording_dict_with_user_status(recording_dict, recording, current_user)
-        return jsonify({'success': True, 'recording': recording_dict})
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error removing audio for recording {recording_id}: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error')), 500
-
-
 @recordings_bp.route('/upload', methods=['POST'])
 @login_required
 def upload_file():
@@ -1984,8 +1861,6 @@ def _ingest_join_part(owner, join, filepath, storage, now, *, original_filename,
         owner, parts, title=title, notes=notes, folder=folder, tags=tags,
         prompt_variables=prompt_variables, transcribe_params=transcribe_params)
     current_app.logger.info(f"Joined {count} uploaded files into recording {recording.id}")
-    from src.services.webhook_dispatch import emit_recording_created
-    emit_recording_created(recording)
     response_data = recording.to_dict(viewer_user=owner)
     response_data['joined_parts'] = count
     if duplicate_warning:
@@ -2027,42 +1902,6 @@ def cancel_upload_route():
         return jsonify(api_error('unexpected_error')), 500
     return jsonify({'success': True, **result})
 
-
-# Status Endpoint
-
-
-@recordings_bp.route('/recording/<int:recording_id>', methods=['DELETE'])
-@login_required
-@audit.emits('recording.deleted')
-def delete_recording(recording_id):
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        # Check if the recording belongs to the current user
-        if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-            return jsonify(api_error('recording_delete_denied')), 403
-
-        # Check deletion permissions (admin-only if USERS_CAN_DELETE is false)
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-
-        # Log embeddings cleanup for Inquire Mode if enabled
-        if ENABLE_INQUIRE_MODE:
-            chunk_count = TranscriptChunk.query.filter_by(recording_id=recording_id).count()
-            if chunk_count > 0:
-                current_app.logger.info(f"Deleting {chunk_count} transcript chunks with embeddings for recording {recording_id}")
-
-        from src.services.recording_deletion import delete_recording_completely, cleanup_orphaned_speakers_quietly
-        delete_recording_completely(recording, storage=get_storage_service())
-        cleanup_orphaned_speakers_quietly()
-
-        return jsonify({'success': True})
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error deleting recording {recording_id}: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error_deleting')), 500
 
 
 # --- Inbox and Archive Endpoints ---
@@ -2568,14 +2407,11 @@ def get_audio_peaks(recording_id):
             return jsonify(api_error('recording_or_audio_not_found')), 404
         if recording.audio_deleted_at:
             return '', 204
+        from src.clinic import dictation_playback
         from src.services.waveform_peaks import get_peaks
         storage = get_storage_service()
-        peaks_source = recording.audio_path
-        # Clinic: DS2/DSS peaks come from the playable MP3, like /audio/<id>.
-        from src.clinic.config import clinic_mode_enabled
-        if clinic_mode_enabled():
-            from src.clinic import dictation_playback
-            peaks_source = dictation_playback.playable_locator(storage, recording.audio_path)
+        # DS2/DSS peaks come from the same playable MP3 as /audio/<id>.
+        peaks_source = dictation_playback.playable_locator(storage, recording.audio_path)
         result = get_peaks(storage, current_app.config['UPLOAD_FOLDER'], recording.id,
                            peaks_source, log=current_app.logger)
         if result.status == 'pending':
@@ -2646,15 +2482,12 @@ def get_audio(recording_id):
                 conditional=True,
             ))
 
-        # Clinic: DS2/DSS are not browser-playable; play a derived MP3, the
-        # original stays untouched and is what a download returns.
-        from src.clinic.config import clinic_mode_enabled
-        if clinic_mode_enabled():
-            from src.clinic import dictation_playback
-            derived = dictation_playback.ensure_playback(delivery.local_path)
-            if derived:
-                return sandbox_media_response(send_file(
-                    derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True))
+        # DS2/DSS are not browser-playable; downloads still return the original.
+        from src.clinic import dictation_playback
+        derived = dictation_playback.ensure_playback(delivery.local_path)
+        if derived:
+            return sandbox_media_response(send_file(
+                derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True))
 
         return sandbox_media_response(send_file(delivery.local_path, mimetype=serve_mime, conditional=True))
     except Exception as e:
@@ -3005,67 +2838,6 @@ def reorder_recording_tags(recording_id):
 
 
 # --- Bulk Operations ---
-
-@recordings_bp.route('/api/recordings/bulk', methods=['DELETE'])
-@login_required
-@audit.emits('recording.deleted')
-def bulk_delete_recordings():
-    """Delete multiple recordings at once."""
-    try:
-        data = request.get_json()
-        if not data or 'recording_ids' not in data:
-            return jsonify(api_error('missing_recording_ids')), 400
-
-        recording_ids = data.get('recording_ids', [])
-        if not isinstance(recording_ids, list) or len(recording_ids) == 0:
-            return jsonify(api_error('recording_ids_empty')), 400
-
-        # Limit bulk operations to prevent abuse
-        if len(recording_ids) > 100:
-            return jsonify(api_error('bulk_delete_limit')), 400
-
-        # Check deletion permissions
-        if not _self.USERS_CAN_DELETE and not current_user.is_admin:
-            return jsonify(api_error('recording_delete_admin_only')), 403
-
-        deleted_ids = []
-        errors = []
-
-        for recording_id in recording_ids:
-            try:
-                recording = db.session.get(Recording, recording_id)
-                if not recording or not has_recording_access(recording, current_user):
-                    errors.append(f"Recording {recording_id} not found")
-                    continue
-
-                # Check ownership
-                if recording.user_id != current_user.id:  # a recording without an owner is nobody's (#581)
-                    errors.append(f"No permission for recording {recording_id}")
-                    continue
-
-                delete_recording_completely(recording, storage=get_storage_service())
-                deleted_ids.append(recording_id)
-
-            except Exception as e:
-                db.session.rollback()
-                current_app.logger.error(f"Error deleting recording {recording_id}: {e}")
-                errors.append(f"Error with recording {recording_id}")
-
-        if deleted_ids:
-            cleanup_orphaned_speakers_quietly()
-
-        return jsonify({
-            'success': True,
-            'deleted_ids': deleted_ids,
-            'deleted_count': len(deleted_ids),
-            'errors': errors if errors else None
-        })
-
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error in bulk delete: {e}", exc_info=True)
-        return jsonify(api_error('unexpected_error')), 500
-
 
 @recordings_bp.route('/api/recordings/bulk-tags', methods=['POST'])
 @login_required

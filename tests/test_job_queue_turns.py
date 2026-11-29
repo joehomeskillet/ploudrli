@@ -8,9 +8,9 @@ import pytest
 
 from src.app import app
 from src.database import db
-from src.models import APIToken, ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, User
 from src.services.job_queue import job_queue
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 
 
 @pytest.fixture
@@ -107,17 +107,9 @@ def test_the_status_api_gives_the_place_of_a_queued_recording(queue):
     _upload(queue, a, 'A1', 0)
     _upload(queue, a, 'A2', 1)
     _upload(queue, b, 'B1', 2)
-    plaintext = f"turn-token-{secrets.token_urlsafe(16)}"
-    token = APIToken(user_id=a, token_hash=hash_token(plaintext), name='turns')
-    db.session.add(token)
-    db.session.commit()
-    try:
-        a2 = queue['recordings'][1]
-        res = app.test_client().get(f'/api/v1/recordings/{a2}/status', headers={'X-API-Token': plaintext})
-        assert res.status_code == 200
-        assert res.get_json()['status'] == 'QUEUED'
-        # B1 goes before A's second file.
-        assert res.get_json()['queue_position'] == 3
-    finally:
-        db.session.delete(db.session.get(APIToken, token.id))
-        db.session.commit()
+    a2 = queue['recordings'][1]
+    res = session_client(a).get(f'/api/v1/recordings/{a2}/status')
+    assert res.status_code == 200
+    assert res.get_json()['status'] == 'QUEUED'
+    # B1 goes before A's second file.
+    assert res.get_json()['queue_position'] == 3

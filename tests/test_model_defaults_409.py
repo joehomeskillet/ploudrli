@@ -264,32 +264,16 @@ def test_bulk_reprocess_transcription_uses_the_resolved_params(ctx, monkeypatch)
         db.session.commit()
 
 
-# ------------------------------------------------------------ API v1
-
-def test_api_capabilities_report_the_default_the_resolver_uses(ctx):
-    from src.services.transcription_defaults import resolve_transcription_model
-    user = _user()
-    try:
-        _set_default('  large-v3 ')
-        body = _client(user).get('/api/v1/transcription').get_json()
-        assert body['default_model'] == resolve_transcription_model(None) == 'large-v3'
-    finally:
-        db.session.delete(db.session.get(User, user.id))
-        db.session.commit()
-
-
-def test_api_capabilities_list_env_models_without_an_admin_list(ctx):
-    """The endpoint imported a name that does not exist and returned 500
-    whenever the admin had not saved a model list."""
+def test_web_config_lists_env_models_without_an_admin_list(ctx):
     user = _user()
     saved = SystemSetting.get_setting('transcription_models_visible_json', None)
     try:
         SystemSetting.set_setting('transcription_models_visible_json', '', setting_type='string')
         options = [{'value': 'large-v3', 'label': 'Large v3'}, {'value': 'medium', 'label': 'medium'}]
-        with patch('src.config.app_config.TRANSCRIPTION_MODEL_OPTIONS', options):
-            r = _client(user).get('/api/v1/transcription')
+        with patch('src.api.system.TRANSCRIPTION_MODEL_OPTIONS', options):
+            r = _client(user).get('/api/config')
         assert r.status_code == 200, r.get_data(as_text=True)
-        assert r.get_json()['models'] == options
+        assert r.get_json()['transcription_model_options'] == options
     finally:
         SystemSetting.set_setting('transcription_models_visible_json', saved or '', setting_type='string')
         db.session.delete(db.session.get(User, user.id))

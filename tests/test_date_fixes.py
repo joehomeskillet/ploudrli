@@ -21,8 +21,8 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, User
+from tests.clinic.clinic_support import login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,14 +49,12 @@ def world():
         # 2026-03-04 10:00 UTC = 2026-03-04 19:00 in Tokyo
         b = Recording(user_id=u.id, title="Evening Tokyo", status="COMPLETED", original_filename="b.wav",
                       meeting_date=datetime(2026, 3, 4, 10, 0))
-        plain = f"test-token-{secrets.token_urlsafe(16)}"
-        t = APIToken(user_id=u.id, token_hash=hash_token(plain), name="dates")
-        db.session.add_all([a, b, t])
+        db.session.add_all([a, b])
         db.session.commit()
-        ids = dict(user=u.id, a=a.id, b=b.id, token=t.id)
-    yield ids, plain
+        ids = dict(user=u.id, a=a.id, b=b.id)
+    yield ids
     with app.app_context():
-        for model, key in ((APIToken, "token"), (Recording, "a"), (Recording, "b"), (User, "user")):
+        for model, key in ((Recording, "a"), (Recording, "b"), (User, "user")):
             obj = db.session.get(model, ids[key])
             if obj is not None:
                 db.session.delete(obj)
@@ -76,25 +74,25 @@ def _search(ids, q, tz="Asia/Tokyo"):
 # ---------------------------------------------------- search (T9, B4)
 
 def test_today_and_yesterday_are_the_viewers_calendar_days(world):
-    ids, _ = world
+    ids = world
     assert _search(ids, "date:today") == {"Morning Tokyo"}
     assert _search(ids, "date:yesterday") == {"Evening Tokyo"}
 
 
 def test_a_specific_day_is_the_viewers_calendar_day(world):
-    ids, _ = world
+    ids = world
     assert _search(ids, "date:2026-03-05") == {"Morning Tokyo"}
     assert _search(ids, "date:2026-03-04", tz="UTC") == {"Morning Tokyo", "Evening Tokyo"}
 
 
 def test_date_to_includes_the_whole_last_day(world):
-    ids, _ = world
+    ids = world
     # Before: meeting_date <= 2026-03-05 (midnight) dropped the 08:30 recording.
     assert _search(ids, "date_from:2026-03-05 date_to:2026-03-05") == {"Morning Tokyo"}
 
 
 def test_last_month_includes_its_last_day(world):
-    ids, _ = world
+    ids = world
     with app.app_context():
         r = db.session.get(Recording, ids["a"])
         r.meeting_date = datetime(2026, 2, 28, 20, 0)     # 28 Feb 20:00 UTC, last day of Feb in UTC
@@ -110,7 +108,7 @@ def test_last_month_includes_its_last_day(world):
 # ------------------------------------------------------- B1: Inquire filters
 
 def test_inquire_filter_dates_are_plain_iso(world):
-    ids, _ = world
+    ids = world
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(ids["user"])
@@ -125,12 +123,11 @@ def test_inquire_filter_dates_are_plain_iso(world):
 # --------------------------------------------- B5: date-only meeting_date edit
 
 def test_a_date_only_edit_keeps_the_time_of_day(world):
-    ids, _ = world
+    ids = world
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(ids["user"])
-    with patch("src.api.recordings.export_recording"):
-        resp = c.post("/save", json={"id": ids["b"], "meeting_date": "2026-03-10"})
+    resp = c.post("/save", json={"id": ids["b"], "meeting_date": "2026-03-10"})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     with app.app_context():
         assert db.session.get(Recording, ids["b"]).meeting_date == datetime(2026, 3, 10, 10, 0)
@@ -160,14 +157,13 @@ def test_file_mtime_is_naive_utc_whatever_the_server_zone():
 # ------------------------------------------------- B8: API v1 date filters
 
 def test_v1_date_to_includes_the_whole_day(world):
-    ids, plain = world
+    ids = world
     with app.app_context():
         for key, created in (("a", datetime(2026, 3, 5, 18, 0)), ("b", datetime(2026, 3, 6, 1, 0))):
             db.session.get(Recording, ids[key]).created_at = created
         db.session.commit()
-    with app.test_client() as c:
-        resp = c.get("/api/v1/recordings", query_string={"date_from": "2026-03-05", "date_to": "2026-03-05", "per_page": 100},
-                     headers={"Authorization": f"Bearer {plain}"})
+    with session_client(ids["user"]) as c:
+        resp = c.get("/api/v1/recordings", query_string={"date_from": "2026-03-05", "date_to": "2026-03-05", "per_page": 100})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     titles = {r["title"] for r in resp.get_json()["recordings"]}
     assert "Morning Tokyo" in titles and "Evening Tokyo" not in titles

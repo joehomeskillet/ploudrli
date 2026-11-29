@@ -125,8 +125,7 @@ def test_an_edited_title_is_kept_on_reprocess(made):
         c = _Client(app, app.response_class, use_cookies=True)
         with c.session_transaction() as sess:
             sess["_user_id"] = str(u.id)
-        with patch("src.api.recordings.export_recording"):
-            resp = c.post("/save", json={"id": r.id, "title": "Q3 planning"})
+        resp = c.post("/save", json={"id": r.id, "title": "Q3 planning"})
         assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
         db.session.expire_all()
         assert db.session.get(Recording, r.id).title_source == "user"

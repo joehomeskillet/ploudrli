@@ -64,20 +64,26 @@ FALLBACK_PREFIX = 'AUDIT-FALLBACK'
 # --- Events -----------------------------------------------------------------
 # event -> (group, keys allowed in details)
 _NONE = frozenset()
+# Keep historical events readable and filterable in the audit log.
+HISTORICAL_EVENTS = {
+    'recording.exported': ('access', frozenset({'count'})),
+    'auth.sso.unlinked': ('auth', _NONE),
+    'auth.sso.linked': ('auth', _NONE),
+    'token.created': ('auth', frozenset({'token_id', 'scopes', 'expires', 'sso_client_id'})),
+    'token.changed': ('auth', frozenset({'token_id', 'scopes'})),
+    'token.revoked': ('auth', frozenset({'token_id'})),
+    'token.first_used': ('auth', frozenset({'token_id'})),
+}
+
 EVENTS = {
+    **HISTORICAL_EVENTS,
     # Sign-in and session
     'auth.login.succeeded': ('auth', frozenset({'method', 'remember'})),
     'auth.login.failed': ('auth', frozenset({'reason', 'method'})),
     'auth.login.locked': ('auth', frozenset({'minutes'})),
     'auth.logout': ('auth', _NONE),
     'auth.password.changed': ('auth', _NONE),
-    'auth.sso.linked': ('auth', _NONE),
-    'auth.sso.unlinked': ('auth', _NONE),
     'auth.sso.link_requested': ('auth', _NONE),
-    'token.created': ('auth', frozenset({'token_id', 'scopes', 'expires', 'sso_client_id'})),
-    'token.changed': ('auth', frozenset({'token_id', 'scopes'})),
-    'token.revoked': ('auth', frozenset({'token_id'})),
-    'token.first_used': ('auth', frozenset({'token_id'})),
     # Access to a recording
     'recording.viewed': ('access', _NONE),
     'recording.content.read': ('access', frozenset({'part'})),
@@ -85,7 +91,6 @@ EVENTS = {
     'recording.media.played': ('access', _NONE),
     'recording.media.downloaded': ('access', _NONE),
     'recording.downloaded': ('access', frozenset({'part', 'format'})),
-    'recording.exported': ('access', frozenset({'count'})),
     # Changes
     'recording.edited': ('change', frozenset({'fields'})),
     'recording.deleted': ('change', frozenset({'reason'})),
@@ -138,7 +143,7 @@ SETTING_VALUE_KEYS = frozenset({
     'audit_log_enabled', 'audit_log_retention_days', 'audit_log_store_ip', 'audit_log_record_views',
     'audit_log_notice_dismissed',
     'users_can_delete', 'enable_auto_deletion', 'global_retention_days', 'deletion_mode',
-    'recording_tombstone_days', 'webhook_delivery_retention_days', 'webhook_omit_titles',
+    'recording_tombstone_days',
     'auto_export_delete_with_recording', 'video_retention', 'video_passthrough_asr', 'asr_async_jobs',
     'max_concurrent_uploads',
     'session_idle_timeout_minutes', 'api_query_tokens_enabled', 'sso_api_tokens_enabled',
@@ -283,17 +288,7 @@ def _request_actor():
         authenticated = False
     if not authenticated:
         return 'anonymous', None, None
-    user_id = current_user.id
-    try:
-        from src.utils.token_auth import current_api_token, is_sso_token
-        api_token = current_api_token()
-    except Exception:
-        api_token = None
-    if api_token is None:
-        return 'session', user_id, None
-    if is_sso_token(api_token):
-        return 'sso_token', user_id, None
-    return 'api_token', user_id, getattr(api_token, 'id', None)
+    return 'session', current_user.id, None
 
 
 def _visitor_hash(with_agent=True):
