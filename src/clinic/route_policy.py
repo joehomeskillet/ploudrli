@@ -77,6 +77,7 @@ _PUBLIC = _split("""
 """)
 
 _AUTH = _split("""
+    admin.group_management
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
     auth.update_auto_speaker_labelling auth.update_auto_summarization
     api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
@@ -135,7 +136,7 @@ _DISABLED = {
         groups.delete_team groups.get_team groups.get_teams groups.remove_team_member
         groups.update_team groups.update_team_member
         tags.create_group_tag tags.get_group_tags folders.create_group_folder
-        folders.get_group_folders admin.group_management""",
+        folders.get_group_folders""",
     'chat': """
         recordings.chat_with_transcription recordings.download_chat_word
         api_v1.chat_with_recording""",

@@ -30,7 +30,7 @@ off admin.admin_voice_embedding_check {"action":null,"arg":"recording_id","batch
 off admin.admin_voice_embedding_rebaseline {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.admin_voice_embedding_status {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off admin.get_auto_deletion_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-off admin.group_management {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"internal_sharing","forbid_args":[],"kind":"disabled"}
+off admin.group_management {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 off admin.migrate_existing_recordings_api {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"generic_admin_content_access","forbid_args":[],"kind":"disabled"}
 off admin.run_auto_deletion {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 off api_v1.api_regenerate_title {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"generative_summary","forbid_args":[],"kind":"disabled"}
@@ -249,7 +249,7 @@ on admin.admin_voice_embedding_check {"action":null,"arg":"recording_id","batch_
 on admin.admin_voice_embedding_rebaseline {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.admin_voice_embedding_status {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on admin.get_auto_deletion_stats {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
-on admin.group_management {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"internal_sharing","forbid_args":[],"kind":"disabled"}
+on admin.group_management {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 on admin.migrate_existing_recordings_api {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"generic_admin_content_access","forbid_args":[],"kind":"disabled"}
 on admin.run_auto_deletion {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 on api_v1.api_regenerate_title {"action":"edit","arg":"recording_id","batch_all":false,"body_keys":["recording_ids"],"delete_flags":[],"feature":"generative_summary","forbid_args":[],"kind":"disabled"}

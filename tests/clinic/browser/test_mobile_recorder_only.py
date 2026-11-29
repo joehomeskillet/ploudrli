@@ -33,21 +33,37 @@ def context_options(size, theme="light"):
 @pytest.mark.parametrize("path", DESKTOP_ROUTES)
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 def test_desktop_only_path(browser, app_base, role_states, path, size):
-    with browser.new_context(storage_state=role_states["admin"], **context_options(size)) as context:
+    role = "lead" if path == "/group-management" else "admin"
+    with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
         page = context.new_page()
         response = page.goto(app_base + path)
-        if path in ("/group-management", "/inquire"):
+        if path == "/inquire":
             assert response.status == 403
             refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
             assert refusal.status == 403
             assert refusal.json()["code"] == "clinic_feature_disabled"
-        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
+        elif path == "/group-management":
+            assert response.status == 200 and page.url == app_base + path
+        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
         expect(back).to_be_visible()
         assert back.bounding_box()["height"] >= 48
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
-        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+
+
+@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
+@pytest.mark.parametrize("path", ("/admin", "/group-management"))
+def test_forbidden_admin_path_keeps_mobile_hint_and_json_denial(browser, app_base, role_states, size, path):
+    with browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+        page = context.new_page()
+        assert page.goto(app_base + path).status == 403
+        expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Zur Aufnahme", exact=True)).to_be_visible()
+        refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
+        assert refusal.status == 403
+        assert refusal.json()["code"] == "forbidden"
 
 
 @pytest.mark.parametrize("role", tuple(support.ROLES))
@@ -181,9 +197,10 @@ def test_fine_pointer_keeps_desktop_shell(browser, app_base, role_states, size):
 
 @pytest.mark.parametrize("size", support.RECORDER_VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_shell_and_standalone_visuals(browser, app_base, role_states, size, theme):
+@pytest.mark.parametrize("role", ("admin", "author"))
+def test_shell_and_standalone_visuals(browser, app_base, role_states, size, theme, role):
     mobile = size in support.MOBILE_VIEWPORTS
-    with browser.new_context(storage_state=role_states["admin"], **context_options(size, theme)) as context:
+    with browser.new_context(storage_state=role_states[role], **context_options(size, theme)) as context:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         for path, name, desktop_marker in (
@@ -193,6 +210,8 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/group-management", "group-management", '[data-error-view="page"]'),
             ("/inquire", "inquire", '[data-error-view="page"]'),
         ):
+            if (name == "group-management") != (role == "author"):
+                continue
             response = page.goto(app_base + path)
             refused = name in ("group-management", "inquire")
             if refused:
@@ -211,7 +230,7 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             assert page.evaluate(dark_query) == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
 
-    if not mobile:
+    if not mobile and role == "admin":
         with browser.new_context(storage_state=role_states["author"], **context_options(size, theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()

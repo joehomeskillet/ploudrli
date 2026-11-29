@@ -69,11 +69,33 @@ def test_team_admin_cannot_open_native_system_hash(live_server, browser):
     assert page.request.get(base + "/admin/audit-log").status == 403
 
 
-def test_standard_admin_retains_its_existing_tab_and_user_inventory(tmp_path):
+def test_system_hash_changed_while_capabilities_are_loading(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    held = []
+    path = "**/api/clinic/v1/categories"
+    page.route(path, lambda route: held.append(route))
+    with page.expect_request(path):
+        page.goto(base + "/admin")
+    assert page.locator("#clinic-admin-system-nav").count() == 0
+
+    page.evaluate("""() => new Promise(resolve => {
+        window.addEventListener('hashchange', () => setTimeout(resolve, 0), { once: true });
+        window.location.hash = '#/system/einstellungen';
+    })""")
+    assert not errors, errors
+
+    held[0].continue_()
+    page.get_by_role("heading", name="Systemeinstellungen").wait_for()
+    assert page.get_by_role("link", name="Systemeinstellungen").get_attribute("aria-current") == "page"
+    assert not errors, errors
+
+
+def test_admin_retains_clinic_navigation_and_user_inventory_without_mode_flag(tmp_path):
     html = _render(tmp_path, clinic=False)["/admin"]
-    assert "clinic-admin-system-nav" not in html
-    assert "data-user-sort-compact" in html
-    assert "activeTab = 'users'" in html
+    assert "clinic-admin-system-nav" in html
+    assert "data-user-sort-compact" not in html
+    assert "clinic-users-view" in html
 
 @pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_account_actions_and_active_pool_group_have_clear_context(live_server, browser, width, height):

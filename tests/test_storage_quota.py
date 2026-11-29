@@ -21,9 +21,11 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import APIToken, Notification, Recording, SystemSetting, User
 from src.services import storage_quota as sq
 from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import local_session
 from tests.test_cov_recordings_write import _do_upload, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -56,6 +58,7 @@ def world():
         yield made
         db.session.rollback()
         for uid in made["users"]:
+            ClinicAccountPolicy.query.filter_by(user_id=uid).delete()
             Notification.query.filter_by(user_id=uid).delete()
             APIToken.query.filter_by(user_id=uid).delete()
             Recording.query.filter_by(user_id=uid).delete()
@@ -263,30 +266,35 @@ def test_a_quota_notice_resolves_when_there_is_room(world):
 def test_admins_set_and_clear_the_quota(world):
     admin = world["user"](admin=True)
     target = world["user"]()
-    client = app.test_client()
-    _login(client, admin)
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": 500}).get_json()["storage_quota_mb"] == 500
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": -1}).status_code == 400
-    assert client.put(f"/admin/users/{target.id}", json={"storage_quota_mb": None}).get_json()["storage_quota_mb"] is None
+    db.session.add(ClinicAccountPolicy(user_id=target.id, status="active"))
+    client = local_session(admin, ClinicAccountPolicy(user_id=admin.id, status="active", is_identity_admin=True))
+    path = f"/admin/users/{target.id}"
+    saved = client.put(path, json={"storage_quota_mb": 500, "expected_version": 1})
+    assert saved.status_code == 200
+    assert db.session.get(User, target.id).storage_quota_mb == 500
+    version = saved.json["version"]
+    assert client.put(path, json={"storage_quota_mb": -1, "expected_version": version}).status_code == 400
+    assert db.session.get(User, target.id).storage_quota_mb == 500
+    assert client.put(path, json={"storage_quota_mb": None, "expected_version": version}).status_code == 200
+    assert db.session.get(User, target.id).storage_quota_mb is None
 
 
 def test_new_accounts_get_the_default_quota(world):
     admin = world["user"](admin=True)
-    client = app.test_client()
-    _login(client, admin)
+    client = local_session(admin, ClinicAccountPolicy(user_id=admin.id, status="active", is_identity_admin=True))
     old = SystemSetting.get_setting("default_storage_quota_mb", 0)
     SystemSetting.set_setting("default_storage_quota_mb", "250", setting_type="integer")
     try:
         s = secrets.token_hex(4)
-        made = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test", "password": "Passw0rd!x"})
+        made = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test"})
         assert made.status_code == 201, made.data
         world["users"].append(made.get_json()["id"])
-        assert made.get_json()["storage_quota_mb"] == 250
+        assert db.session.get(User, made.json["id"]).storage_quota_mb == 250
         s = secrets.token_hex(4)
-        own = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test",
-                                                "password": "Passw0rd!x", "storage_quota_mb": 40})
+        own = client.post("/admin/users", json={"username": f"n_{s}", "email": f"n_{s}@local.test", "storage_quota_mb": 40})
+        assert own.status_code == 201, own.data
         world["users"].append(own.get_json()["id"])
-        assert own.get_json()["storage_quota_mb"] == 40
+        assert db.session.get(User, own.json["id"]).storage_quota_mb == 40
     finally:
         SystemSetting.set_setting("default_storage_quota_mb", str(old or 0), setting_type="integer")
 
