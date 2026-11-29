@@ -9,7 +9,9 @@ from tempfile import TemporaryDirectory
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.clinic import audio_render, audio_revisions, audio_segments, decoder, lease, live_session, release, revisions, workflow
+from src.clinic import (
+    audio_render, audio_revisions, audio_segments, decoder, lease, live_session, release, revisions, workflow,
+)
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import CommandProblem
 from src.clinic.rich_text_doc import RichTextError
