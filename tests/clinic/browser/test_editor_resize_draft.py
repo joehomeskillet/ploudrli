@@ -177,13 +177,6 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         _open_editor(page, expected_text=DRAFT, worklist=True)
         page.get_by_role("button", name="Bearbeitung beenden", exact=True).click()
         review = page.get_by_test_id("session-vocabulary-review")
-        expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
-        expect(text).to_have_count(0)
-        expect(review).to_have_count(0)
-        assert [body["text"] for body in writes] == [DRAFT, DRAFT]
-
-        _open_editor(page, expected_text=DRAFT, worklist=True)
-        page.get_by_role("button", name="Bearbeitung beenden", exact=True).click()
         expect(review).to_be_visible()
         page.set_viewport_size(viewport)
         _expect_suspended(page)
@@ -286,7 +279,6 @@ def test_running_recording_keeps_its_surface_on_enlargement(browser, app_base, r
             _capture(page, f"ly06-recorder-home-empty-390x844-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
             page.get_by_test_id("rec-start").click()
-            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")

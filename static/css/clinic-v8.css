@@ -847,6 +847,12 @@
 .v8-ui .v6-preview-note strong{color:var(--v8-text)}
 @media(max-width:760px){.v8-ui .v6-admin summary{font-size:11px;padding:7px}
 .v8-ui .topbar{gap:8px;padding:0 12px}}
+@media(max-width:340px){
+  .v8-ui .v6-menu{grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);padding:var(--ui-space-3)}
+  .v8-ui .v6-admin summary{gap:var(--ui-space-1);padding-inline:var(--ui-space-1)}
+  .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
+  .v8-ui .topbar .topspacer{min-width:0}
+}
 .v8-ui .ui-icon{width:20px;height:20px;display:block;flex:none;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;flex:none}
 .v8-ui .icon-button{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--v8-text-2)}
@@ -866,6 +872,7 @@
 .v8-ui .top-action>.ui-icon{width:16px;height:16px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-stepper .tooltip,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).detailhead .tooltip{top:calc(100% + 7px);bottom:auto;left:auto;right:0;transform:none}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).pool-dialog .tool-wrap .tooltip{top:calc(100% + 7px);bottom:auto;left:auto;right:0;transform:none}
+@media(pointer:coarse){.v8-ui .icon-button.step-btn,.v8-ui .icon-button.closebtn{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip::after{content:"";position:absolute;left:0;right:0;top:100%;height:9px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-stepper .tooltip::after,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).detailhead .tooltip::after,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).pool-dialog .tool-wrap .tooltip::after{top:auto;bottom:100%}
 
@@ -1023,7 +1030,6 @@
 .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v8-ui .clinic-admin-pools-view button.danger{color:var(--text-danger-strong)}
 .v8-ui .clinic-admin-pools-view :is(button, a, input, #cap-detail-title):focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
-
 /* ---- LY-01: flat light desktop header, active-tab underline, profile menu with the page destinations ---- */
 .v8-ui [data-testid=clinic-header]{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
 .v8-ui [data-testid=clinic-header] .topnav{align-self:stretch;height:auto}

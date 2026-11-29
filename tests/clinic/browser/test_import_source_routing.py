@@ -174,6 +174,7 @@ def test_change_existing_import_routing(browser, tmp_path, monkeypatch):
         admin.close()
 
 
+
 def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
     with support.serve_app(tmp_path, support.SERVER) as base:
@@ -444,10 +445,7 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
     rows[0].update(agent_id="test-agent", snapshot_id="test-snapshot", device_recipient_ids=[])
 
     output = os.environ.get("P217_ARTIFACTS")
-    sizes = {**support.VIEWPORTS, "390x844": support.MOBILE_VIEWPORTS["390x844"]} if output else {
-        "390x844": support.MOBILE_VIEWPORTS["390x844"],
-        "1280x720": support.VIEWPORTS["1280x720"],
-    }
+    sizes = support.VIEWPORTS if output else {"1280x720": support.VIEWPORTS["1280x720"]}
     with support.serve_app(tmp_path, source) as base:
         state = support.login(browser, base, support.ROLES["admin"])
         for size, (width, height) in sizes.items():

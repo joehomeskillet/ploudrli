@@ -85,7 +85,6 @@ export const RecordingsView = {
             await c.refresh({ afterMutation: true });
         }
 
-        const typeLabel = kind => RECORDING_TYPES[kind];
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
         // The V8 shell scrolls its content area (or the document), not the list: find the element that really scrolls.
         let host = null;
@@ -251,7 +250,7 @@ export const RecordingsView = {
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
         return { c, rowContext, captureReturn, rememberClickedAction, locateWorklist, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, typeLabel, formatDay };
+            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
     },
     template: `
 <section ref="root" class="clinic-recordings-view cl-view content-inner v8-page" data-testid="clinic-recordings-view"
@@ -259,7 +258,7 @@ export const RecordingsView = {
   <div class="page-head recordings-head">
     <div class="hline">
       <h1 id="crv-title" class="cl-title" tabindex="-1">{{ t.title }}</h1>
-      <span role="status" class="count-pill" data-testid="total-count">{{ c.countLabel() }}</span>
+      <span role="status" class="count-pill" data-testid="total-count">{{ c.state.loaded && !c.state.loading && !c.state.error && !c.state.denied ? c.countLabel() : '' }}</span>
     </div>
     <a href="/#/neu" data-testid="start-recording" class="button primary">
       <i class="fa-solid fa-microphone" aria-hidden="true"></i>{{ t.startRecording }}
@@ -286,7 +285,7 @@ export const RecordingsView = {
   <!-- The server filters by author, pool, status and period; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
         @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
-    <div class="record-filter-grid">
+    <div id="crv-role-filters" class="record-filter-grid">
       <label><span>{{ t.searchLabel }}</span>
         <input type="search" class="record-select" data-testid="filter-search" :placeholder="t.searchPlaceholder"
                autocomplete="off" v-model="c.state.query">
@@ -405,7 +404,6 @@ export const RecordingsView = {
                 <span v-if="r.processing || r.processingDetail" :id="'crv-processing-' + r.key" class="cl-processing">
                   <span class="cl-sr-only">Spracherkennung: </span>
                   <span v-if="r.processing" data-testid="recording-text-state">{{ r.processing }}</span>
-                  <span v-if="r.processing && r.processingDetail" aria-hidden="true"> · </span>
                   <span v-if="r.processingDetail" data-testid="recording-text-detail">{{ r.processingDetail }}</span>
                 </span>
                 <span v-if="r.originalStored" :id="'crv-stored-' + r.key" class="record-subtitle" data-testid="original-stored">{{ t.recordingSaved }} <span aria-hidden="true">✓</span></span>
@@ -441,14 +439,6 @@ export const RecordingsView = {
                  :aria-label="t.showInWorklist + ': ' + r.ariaLabel"
                  @click="locateWorklist($event, r)">{{ t.showInWorklist }}</a>
               <span v-else class="record-subtitle" data-testid="worklist-reason">{{ r.worklistReason }}</span>
-              <details class="cl-id-disclosure" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
-                <summary class="btn btn--quiet btn--icon" style="min-width: var(--ui-touch-min)"
-                         :aria-label="'Kennung anzeigen: ' + r.heading + ' ' + r.reference"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></summary>
-                <label class="cl-id-value" style="display: grid; gap: var(--ui-space-1)">Vollständige Diktatkennung
-                  <textarea readonly rows="2" :value="r.dictationId" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung" style="width: 100%; min-width: 0"></textarea>
-                  <span>Zum Kopieren markieren.</span>
-                </label>
-              </details>
             </div>
           </div>
         </div>

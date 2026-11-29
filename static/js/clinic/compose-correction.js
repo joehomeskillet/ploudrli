@@ -347,9 +347,9 @@ export function createCorrectionViewController(options) {
     let active = opts.active !== false;
     let opening = null;
     let closing = false;
-    let closed = false;
     const switchingUser = ref(false);
     let leaseOperation = null;
+    let closed = false;
     const stops = [];
     const audioListeners = [];
     let activeRange = null;
@@ -1146,7 +1146,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false, reviewVocabulary = true } = {}) {
+    async function endSession(navigate, { action = 'save', notify = true, review = notify, allowSuspended = false } = {}) {
         if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value || reloadBusy.value) return false;
         closing = true;
         try {
@@ -1166,16 +1166,16 @@ export function createCorrectionViewController(options) {
             }
             if (action === 'leave' && hasDraft()) return false;
             if (action === 'save' && !(await saveBeforeClose(allowSuspended))) return false;
-            const confirmRelease = reviewOnClose || !notify;
-            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
-                const result = await editor.release({ confirm: confirmRelease }).catch(() => null);
+            if ((!navigate || reviewOnClose || !notify) &&
+                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
+                const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
                 if (disposed) return false;
-                if ((!navigate || confirmRelease) && !result?.released) {
+                if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose && !allowSuspended && reviewVocabulary) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             }
             if (!navigate || !notify) return true;
@@ -1187,7 +1187,7 @@ export function createCorrectionViewController(options) {
         }
     }
 
-    const close = (reviewVocabulary = true) => endSession(true, { reviewVocabulary });
+    const close = () => endSession(true);
     async function saveBeforeClose(allowSuspended) {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
         // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
@@ -1211,11 +1211,11 @@ export function createCorrectionViewController(options) {
 
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
 
-    async function depart(action, allowSuspended = false) {
+    async function depart(action, allowSuspended = false, review = false) {
         if (switchingUser.value || closing) return false;
         switchingUser.value = true;
         try {
-            return await endSession(true, { action, notify: false, allowSuspended });
+            return await endSession(true, { action, notify: false, review, allowSuspended });
         } finally {
             switchingUser.value = false;
         }
@@ -1253,7 +1253,7 @@ export function createCorrectionViewController(options) {
         unbindAudio();
         audioEl.value = null;
         const released = holdsLease ? editor.release() : null; // writes stop first, then the server is told
-        const releases = Promise.allSettled([released, ...releaseState(base).pending]);
+        const releases = Promise.allSettled([released, handmicClosed, ...releaseState(base).pending]);
         modes.dispose();
         saver.dispose();
         alignment.dispose();
@@ -1264,7 +1264,7 @@ export function createCorrectionViewController(options) {
             doc.reset({ text: '' });
             doc.available.value = false;
         }
-        return Promise.all([releases, handmicClosed]);
+        return releases;
     }
 
     return {
@@ -1496,10 +1496,13 @@ export const CorrectionBody = {
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
         V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
+        ctx?.expose?.({ close: c.close });
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             unregisterDeparture = props.registerDeparture?.({
-                hasDraft: c.hasDraft, depart: c.depart, pauseAutosave: c.saver.pauseAutosave,
+                hasDraft: c.hasDraft,
+                depart: (action, { allowSuspended = false, review = false } = {}) => c.depart(action, allowSuspended, review),
+                pauseAutosave: c.saver.pauseAutosave,
             });
             c.start();
         });
@@ -1688,7 +1691,7 @@ export const CorrectionBody = {
         const editorField = () => documentMode.value
             ? runField(currentRun.value?.run.id) || runRoot.value?.querySelector('[data-run-id]')
             : textEl.value;
-        const canAddPhrase = V.computed(() => props.active !== false && canEdit.value && props.openMode !== 'player');
+        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
         const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
             ? vocabulary.saveEntry(draft)
             : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => editorField()?.focus());
@@ -2714,7 +2717,10 @@ export const CorrectionView = {
     components: { CorrectionBody },
     props: BODY_PROPS,
     emits: ['close'],
-    template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+    methods: {
+        close(reviewVocabulary) { return this.$refs.body?.close(reviewVocabulary); },
+    },
+    template: `<CorrectionBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :should-review-on-close="shouldReviewOnClose"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active"

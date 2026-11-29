@@ -10,7 +10,7 @@
  * The primary label uses the current authorized case reference when available (W16).
  * The dictation-properties-ui panel is not mounted: it is a validate-only form with
  * title and recipient inputs and is not bound to the selected dictation.
- * Role separation (V8 P02): "Diktiert von", "Schreibkräfte-Pool" and "Übernommen
+ * Role separation (V8 P02): "Diktiert von", "Schreibdienst" and "Übernommen
  * von" are three separate columns fed by the additive row fields dictated_by,
  * staff_pools and lease_holder (staff display names only). The detail panel is
  * rendered only while a row is selected; without a selection no column is reserved.

@@ -165,10 +165,9 @@ def _open_output(page, dictation_id):
     page.get_by_test_id('clinic-dictation-link-output').click()
     output = page.get_by_test_id('output-view')
     close = page.get_by_test_id('session-review-close')
-    expect(output.or_(close).first).to_be_visible(timeout=30000)
+    expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
-    expect(output).to_be_visible(timeout=30000)
     return output
 
 

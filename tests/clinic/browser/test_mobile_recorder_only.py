@@ -30,13 +30,6 @@ def context_options(size, theme="light"):
     return {**support.recorder_context_options(size), **support.theme_context_options(theme)}
 
 
-@pytest.fixture(scope="module")
-def app_base(tmp_path_factory):
-    # These tests submit synthetic recordings. Keep them out of the shared browser seed.
-    with support.serve_app(tmp_path_factory.mktemp("recorder-only"), support.SERVER) as base:
-        yield base
-
-
 @pytest.mark.parametrize("path", DESKTOP_ROUTES)
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 def test_desktop_only_path(browser, app_base, role_states, path, size):
@@ -86,7 +79,7 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_test_id("rec-start")).to_be_visible()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
@@ -116,7 +109,6 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(start).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             start.click()
-            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -153,7 +145,6 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
-            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -199,17 +190,25 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/#/arbeitsliste", "arbeitsliste", '[data-testid="clinic-worklist-view"]'),
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
-            ("/group-management", "group-management", "pre"),
-            ("/inquire", "inquire", "pre"),
+            ("/group-management", "group-management", '[data-error-view="page"]'),
+            ("/inquire", "inquire", '[data-error-view="page"]'),
         ):
-            page.goto(app_base + path)
+            response = page.goto(app_base + path)
+            refused = name in ("group-management", "inquire")
+            if refused:
+                assert response.status == 403
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
-                if name == "admin":
+                if refused:
+                    expect(page.get_by_role("heading", name="Kein Zugriff")).to_be_visible()
+                    expect(page.get_by_role("link", name="Zur Startseite")).to_be_visible()
+                elif name == "admin":
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
-            assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
+            dark_query = "matchMedia('(prefers-color-scheme: dark)').matches" if refused else (
+                "document.documentElement.classList.contains('dark')")
+            assert page.evaluate(dark_query) == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
 
     if not mobile:

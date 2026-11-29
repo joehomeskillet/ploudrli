@@ -600,6 +600,7 @@ export function createLiveViewController(options) {
 
         /** Resolves when the last resume request has answered (a late resume would reclaim a released holder). */
         settled: () => adopting,
+
         dispose, hasDraft, prepare,
     };
 
@@ -645,6 +646,8 @@ const LiveBody = {
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
+        const registerSwitch = V.inject?.('clinicUserSwitch', null);
+        let unregisterSwitch;
         const LiveHandoff = V.defineAsyncComponent?.(() => import('./live-handoff-ui.js').then((mod) => mod.LiveHandoff));
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
@@ -671,8 +674,6 @@ const LiveBody = {
             };
             pending.value = false;
         }) : null;
-        const registerSwitch = V.inject?.('clinicUserSwitch', null);
-        let unregisterSwitch;
         const c = createLiveViewController({
             client,
             dictationId: props.dictationId,
@@ -707,6 +708,7 @@ const LiveBody = {
             });
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
+            unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             if (loading) void loading.then(() => c.restore());
             else void c.restore();
             if (props.onReady) props.onReady(c);

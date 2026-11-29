@@ -30,6 +30,7 @@ describe('Neue Aufnahme', () => {
         expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
         expect((await controller.start()).ok).toBe(false);
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
         expect(controller.model()).toMatchObject({ recordingType: 'notiz', isPrivate: true });
@@ -77,8 +78,8 @@ describe('Neue Aufnahme', () => {
         await controller.checkRouting();
         const start = controller.start('bericht');
         expect(controller.model()).toMatchObject({ starting: true, recordingType: 'bericht' });
-        expect((await controller.start('bericht')).ok).toBe(false);
         expect((await controller.start('notiz')).ok).toBe(false);
+        expect((await controller.start('bericht')).ok).toBe(false);
         deny(new DOMException('Permission denied', 'NotAllowedError'));
         expect((await start).code).toBe('microphone_denied');
         expect(controller.model()).toMatchObject({ starting: false, recordingType: null, isPrivate: false });
