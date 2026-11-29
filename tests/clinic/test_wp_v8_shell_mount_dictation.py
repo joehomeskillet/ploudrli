@@ -86,7 +86,7 @@ def test_dictation_views_switch_among_each_other_and_back_into_the_editor(live_s
             # "Korrigieren" of the review reopens the editor; the origin tab is kept.
             page.locator("[data-testid=clinic-review-view] [data-testid=correct]").click()
             page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
-            assert page.evaluate("window.location.hash") == "#/diktat"
+            assert page.evaluate("window.location.hash") == f"#/diktat/{dictation}"
             assert page.locator("[data-testid=clinic-correction-back]").inner_text().strip() == "Zurück zur Arbeitsliste"
             assert not page.js_errors, page.js_errors
         finally:
@@ -116,6 +116,7 @@ def test_leaving_the_editor_with_unsaved_text_saves_first(live_server):
             assert not writes
 
             page.locator("[data-testid=clinic-dictation-link-detail]").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
             page.locator("[data-testid=clinic-detail-view]").wait_for(state="visible", timeout=30000)
             assert page.get_by_test_id('session-vocabulary-review').count() == 0
             shown = time.monotonic()

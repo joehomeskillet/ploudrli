@@ -276,9 +276,7 @@ server.serve_forever()
 def _open_from_worklist(page, base):
     page.goto(base + "/")
     page.get_by_test_id("nav-clinic-worklist").click()
-    page.get_by_test_id("clinic-worklist-view").locator("[data-row]").first.dblclick()
-    details = page.get_by_test_id("clinic-detail-view")
-    details.get_by_role("button", name="Im Schreibplatz öffnen", exact=True).click()
+    page.get_by_test_id("clinic-worklist-view").get_by_test_id("open-row-title").first.click()
     page.get_by_test_id("clinic-correction-view").wait_for(state="visible", timeout=30000)
 
 

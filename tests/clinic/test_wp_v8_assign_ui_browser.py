@@ -81,7 +81,7 @@ def test_assignment_browser(tmp_path):
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     base = f'http://127.0.0.1:{port}'
                     page.goto(base + '/assignment-proof/lead')
-                    page.locator('[data-row]').first.click()
+                    page.get_by_test_id('preview-row').first.click()
                     history = page.get_by_test_id('history-panel')
                     page.keyboard.press('Control+i')
                     expect(history.get_by_text('Keine Ereignisse vorhanden.', exact=True)).to_be_visible()
@@ -123,7 +123,7 @@ def test_assignment_browser(tmp_path):
                     expect(page.locator('[data-testid=detail-panel]')).to_have_count(0)
                     expect(page.get_by_text('Zugewiesen an: Qa-visual', exact=True)).to_be_visible()
                     page.goto(base + '/assignment-proof/typist')
-                    page.locator('[data-row]').first.click()
+                    page.get_by_test_id('preview-row').first.click()
                     expect(page.get_by_text('Zugewiesen an: Qa-visual', exact=True)).to_be_visible()
                     expect(page.get_by_role('button', name='Zuweisen', exact=True)).to_have_count(0)
                     expect(page.get_by_role('button', name='Für mich übernehmen')).to_have_count(0)

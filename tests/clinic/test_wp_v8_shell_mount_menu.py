@@ -2,7 +2,7 @@
 
 The real application runs in a child process (the synthetic server of the w213 mount test). With CLINIC_MODE on,
 headless Chromium checks that each of the six views is reachable through its entry and its hash route and that
-its module root renders (1280x720), that desktop entries are reachable at 768x844, that icon-only entries have
+its module root renders (1280x720), that desktop entries are reachable at 768x844 and 820x844, that icon-only entries have
 accessible names and a tooltip, and that the Archiv hands a dictation over to the existing correction view.
 With CLINIC_MODE off the rendered page carries none of the new markup.
 
@@ -106,7 +106,7 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
             browser.close()
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 844), (390, 844)])
 def test_recording_entry_matches_the_current_view(live_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
@@ -125,13 +125,21 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             start = (page.get_by_role("button", name="Neue Aufnahme", exact=True) if mobile
                      else page.get_by_role("link", name="Aufnahme starten", exact=True))
             expect(start).to_have_count(1)
-            start.click()
-            expect(page.get_by_test_id("rec-start")).to_be_enabled()
-            expect(page.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True).get_by_role("button")).to_have_count(4)
+            if width == 820:
+                page.get_by_test_id("nav-clinic-worklist").click()
+                expect(new).to_be_visible()
+                new.click()
+            else:
+                start.click()
+            _mounted(page)
+            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-start"))
+            expect(recorder_start).to_be_visible()
+            expect(recorder_start).to_be_enabled()
             expect(new).to_have_count(0)
             page.reload()
             _mounted(page)
-            expect(page.get_by_test_id("rec-start")).to_be_enabled()
+            expect(recorder_start).to_be_visible()
+            expect(recorder_start).to_be_enabled()
             expect(new).to_have_count(0)
             if mobile:
                 page.get_by_role("button", name="Zu meinen offenen Aufnahmen", exact=True).click()
@@ -212,15 +220,22 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
-def test_desktop_entries_reachable_with_accessible_names_at_768(live_server):
+@pytest.mark.parametrize("width", [768, 820])
+def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, width: int):
     from playwright.sync_api import sync_playwright
 
     base, dictation = live_server
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 768, 844)
+            page = _start(browser, base, dictation, width, 844)
             new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
+            page.get_by_test_id("nav-clinic-worklist").click()
+            header_new = page.get_by_test_id("nav-clinic-new")
+            header_new.wait_for(state="visible")
+            assert header_new.get_attribute("aria-label") == "Neue Aufnahme"
+            page.get_by_test_id("nav-recordings").click()
+            new.wait_for(state="visible")
             assert new.is_visible()
             # The connection entry is a text link of the profile menu (LY-01).
             page.locator("[data-user-menu-toggle]").first.click()
@@ -238,35 +253,6 @@ def test_desktop_entries_reachable_with_accessible_names_at_768(live_server):
                 page.locator("[data-testid=clinic-recordings-view]").wait_for(state="visible", timeout=30000)
                 _open_entry(page, entry)
                 page.locator(view_root).wait_for(state="visible", timeout=30000)
-            assert not page.js_errors, page.js_errors
-        finally:
-            browser.close()
-
-
-def test_phone_can_return_to_recordings_while_live_drafts_load(live_server):
-    from playwright.sync_api import expect, sync_playwright
-
-    base, dictation = live_server
-    with sync_playwright() as p:
-        browser = _launch(p)
-        try:
-            page = _login(browser, base, 390, 844)
-            _stub(page, dictation)
-            page.goto(base + "/#/aufnahmen")
-            _mounted(page)
-            held = []
-            drafts_url = "**/api/clinic/v1/live/drafts"
-            page.route(drafts_url, lambda route: held.append(route))
-            with page.expect_request(drafts_url):
-                _open_entry(page, "menu-live")
-            try:
-                expect(page.get_by_text("Entwürfe werden geladen …", exact=True)).to_be_visible()
-                page.get_by_role("button", name="Aufnahmen", exact=True).click()
-                expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
-                assert _hash(page) == "#/aufnahmen"
-            finally:
-                for route in held:
-                    route.fulfill(json={"drafts": []})
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

@@ -456,7 +456,7 @@ def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, bro
     assert not errors, errors
 
 
-def test_jobs_filter_matches_the_refresh_button(live_server, browser):
+def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.goto(base + "/#/verwaltung/verarbeitung")

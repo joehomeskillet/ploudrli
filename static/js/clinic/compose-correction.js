@@ -70,8 +70,8 @@ function downloadSession(blob, format) {
 
 /**
  * Where a list open event lands.
- * An own author case opened from the worklist goes to the case details.
- * The Aufnahmen row body keeps its existing behavior and the arrow opens details.
+ * An own author case opened from either list goes to the existing editor.
+ * An explicit details action (including the Aufnahmen arrow) still opens details.
  * A permitted typist reaches the player for audio still to write, and the correction editor
  * for a recognised case or a document. A denied row stays closed (null).
  */
@@ -90,7 +90,7 @@ export function resolveClinicOpenTarget(payload, context) {
     const hasAuthor = authorId != null && user.id != null && String(user.id) !== '';
     const isAuthor = hasAuthor && String(authorId) === String(user.id);
     if (mode === 'author_case' && !isAuthor && (hasAuthor || role === 'typist' || role === 'staff')) return null;
-    if (mode === 'author_case' && ctx.view !== 'clinic-recordings') {
+    if (mode === 'author_case' && ctx.view !== 'clinic-recordings' && ctx.view !== 'clinic-worklist') {
         return { surface: 'details', dictationId: id, openMode: null };
     }
     return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
@@ -1044,7 +1044,7 @@ export function createCorrectionViewController(options) {
 
     // --- lifecycle ------------------------------------------------------------
     const runLease = (fn) => async () => {
-        if (disposed || switchingUser.value || leaseOperation) return;
+        if (disposed || closing || switchingUser.value || leaseOperation) return;
         leaseOperation = fn();
         try {
             return await leaseOperation;
@@ -1052,7 +1052,7 @@ export function createCorrectionViewController(options) {
             leaseOperation = null;
         }
     };
-    const leaseRun = { acquire: runLease(editor.acquire), release: runLease(() => endSession(false)), takeOver: runLease(editor.takeOver) };
+    const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
     const leaseButtons = () => editor.availableLeaseActions()
         .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
@@ -1139,43 +1139,31 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, reviewVocabulary = true) {
-        if (disposed || !active || closing || closed || fileAction.value) return false;
+    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false, reviewVocabulary = true } = {}) {
+        if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value) return false;
         closing = true;
         try {
             if (opening) await opening;
+            if (leaseOperation) await leaseOperation;
             if (disposed) return false;
             const reviewOnClose = typeof opts.onSessionEnd === 'function';
             // A manual save can still be in flight even when the text is clean.
-            if (reviewOnClose && !editor.dirty.value && saver.state.value === 'saving') {
+            if ((!notify || reviewOnClose) && saver.state.value === 'saving'
+                && (action !== 'save' || !editor.dirty.value)) {
                 await saver.whenSettled();
                 if (disposed) return false;
-                if (!editor.dirty.value && saver.state.value !== 'saved') {
+                if (action === 'save' && !editor.dirty.value && saver.state.value !== 'saved') {
                     closeMessage.value = TEXT.closeFailed;
                     return false;
                 }
             }
-            // A save can settle an older pending operation and leave newer text dirty (reconcile first),
-            // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
-            // A save already in flight (autosave follow-up) is awaited, not counted as a failure or a pass.
-            for (let pass = 0; editor.dirty.value;) {
-                const res = pass > CLOSE_EXTRA_SAVES ? null : await save().catch(() => null);
+            if (action === 'leave' && hasDraft()) return false;
+            if (action === 'save' && !(await saveBeforeClose())) return false;
+            if ((!navigate || reviewOnClose || !notify) &&
+                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
+                const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
                 if (disposed) return false;
-                if (res && res.state === 'saving') {
-                    await saver.whenSettled();
-                    if (disposed) return false;
-                    continue;
-                }
-                pass += 1;
-                if (!res || !res.ok) {
-                    closeMessage.value = TEXT.closeFailed;
-                    return false;
-                }
-            }
-            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
-                const result = await editor.release({ confirm: reviewOnClose }).catch(() => null);
-                if (disposed) return false;
-                if ((!navigate || reviewOnClose) && !result?.released) {
+                if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
                     return false;
                 }
@@ -1183,7 +1171,7 @@ export function createCorrectionViewController(options) {
                 if (reviewOnClose && reviewVocabulary) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             }
-            if (!navigate) return true;
+            if (!navigate || !notify) return true;
             closed = true;
             if (typeof opts.onClose === 'function') opts.onClose({ dictationId });
             return true;
@@ -1192,12 +1180,13 @@ export function createCorrectionViewController(options) {
         }
     }
 
+    const close = () => endSession(true);
     async function saveBeforeClose() {
         // A save can settle an older pending operation and leave newer text dirty (reconcile first),
         // or the text can change while the save is awaited: save again, bounded, until nothing is dirty.
         // A save already in flight (autosave follow-up) is awaited, not counted as a failure or a pass.
         for (let pass = 0; editor.dirty.value;) {
-            const res = pass > CLOSE_EXTRA_SAVES ? null : await saveRevision();
+            const res = pass > CLOSE_EXTRA_SAVES ? null : await saveRevision().catch(() => null);
             if (disposed) return false;
             if (res && res.state === 'saving') {
                 await saver.whenSettled();
@@ -1213,32 +1202,30 @@ export function createCorrectionViewController(options) {
         return true;
     }
 
-    const close = (reviewVocabulary = true) => endSession(true, reviewVocabulary);
-
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
+
+    async function depart(action, allowSuspended = false, reviewVocabulary = false) {
+        if (switchingUser.value || closing) return false;
+        switchingUser.value = true;
+        try {
+            return await endSession(true, { action, notify: false, allowSuspended, reviewVocabulary });
+        } finally {
+            switchingUser.value = false;
+        }
+    }
 
     async function prepare(action) {
         if (disposed || closing || fileAction.value || !['save', 'discard', 'leave'].includes(action)) return false;
         if (action === 'leave' && hasDraft()) return false;
-        closing = switchingUser.value = true;
         const resumeAutosave = saver.pauseAutosave();
         try {
-            await opening;
-            await leaseOperation;
-            await saver.whenSettled();
-            if (disposed || (action === 'leave' && hasDraft())) return false;
-            if (action === 'save' && !(await saveBeforeClose())) return false;
-            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
-                const result = await editor.release({ confirm: true });
-                if (disposed || !result?.released) return false;
-            }
+            if (!(await depart(action, true))) return false;
             await dispose();
             return true;
         } catch {
             return false;
         } finally {
             if (!disposed) resumeAutosave();
-            closing = switchingUser.value = false;
         }
     }
 
@@ -1284,7 +1271,7 @@ export function createCorrectionViewController(options) {
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, dispose, syncRevision,
-        hasDraft, prepare, switchingUser,
+        hasDraft, depart, prepare, switchingUser,
         fileAction, fileMessage, fileError, saveSession, openSession,
         client: scoped, adoptAudioRevision, bindAudio, bindAlignmentRoot, alignmentRootEl: () => alignmentRoot, alignmentNotice, onSync, onShortcut, onKeydown, onInput, onSelect, onTemplate, seekToResume, getPositionMs, seek,
         handmic, handmicModel,
@@ -1368,6 +1355,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .document-passage{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;color:var(--v8-text);border-color:var(--line)}
 .v8-ui .editor-page .alignment-panel .panel-header{flex-wrap:wrap}
 .v8-ui .editor-page .alignment-panel .panel-header>button{white-space:nowrap}
+.v8-ui #ccv-title:focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
 .v8-ui .editor-page .review-hits button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 .v8-ui .editor-page .review-hits button[aria-disabled=true]{cursor:default}
 .v8-ui .editor-page .editor-status{flex-wrap:wrap}
@@ -1445,6 +1433,7 @@ const BODY_PROPS = {
     openAudioEdits: { type: Boolean, default: false },
     shouldReviewOnClose: { type: Function, default: () => true },
     active: { type: Boolean, default: true },
+    registerDeparture: { type: Function, default: null },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1457,8 +1446,6 @@ export const CorrectionBody = {
     setup(props, ctx) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the correction view');
-        const registerSwitch = V.inject?.('clinicUserSwitch', null);
-        let unregisterSwitch;
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const leaseBar = V.ref(null);
@@ -1473,6 +1460,8 @@ export const CorrectionBody = {
             finish();
             if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
+        const registerSwitch = V.inject?.('clinicUserSwitch', null);
+        let unregisterSwitch, unregisterDeparture;
         const c = createCorrectionViewController({
             client: props.client || undefined,
             dictationId: props.dictationId,
@@ -1502,10 +1491,14 @@ export const CorrectionBody = {
         ctx?.expose?.({ close: c.close });
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
+            unregisterDeparture = props.registerDeparture?.({
+                hasDraft: c.hasDraft, depart: c.depart, pauseAutosave: c.saver.pauseAutosave,
+            });
             c.start();
         });
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
+            unregisterDeparture?.();
             dismissSessionReview();
             return c.dispose();
         });
@@ -2683,7 +2676,8 @@ export const CorrectionView = {
     template: `<CorrectionBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :should-review-on-close="shouldReviewOnClose"
-        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active" @close="$emit('close')">
+        :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active"
+        :register-departure="registerDeparture" @close="$emit('close')">
           <template v-if="$slots['back-action']" #back-action="scope"><slot name="back-action" v-bind="scope"></slot></template>
         </CorrectionBody>`,
 };

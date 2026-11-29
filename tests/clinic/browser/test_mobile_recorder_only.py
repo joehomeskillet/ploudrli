@@ -12,6 +12,7 @@ HINT = "Diese Seite ist nur am Computer verfügbar."
 HOME = "Meine offenen Aufnahmen"
 DESKTOP_ROUTES = (
     "/#/aufnahmen", "/#/arbeitsliste", "/#/ressourcen", "/#/diktat", "/#/diktat/details",
+    "/#/diktat/00000000-0000-4000-8000-000000000001",
     "/#/diktat/pruefen", "/#/diktat/ausgabe", "/#/diktat/verarbeitung", "/#/diktat/verlauf",
     "/#/live", "/#/archiv", "/#/import", "/#/einstellungen", "/#/offline", "/#/unbekannt",
     "/#/verwaltung/schreibkraefte-pools", "/#/verwaltung/diktierende", "/#/verwaltung/benutzer",
@@ -128,8 +129,10 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
                 page.get_by_test_id("save-draft").click()
             expect(send).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
+            send.click()
+            expect(page.get_by_test_id("send-default")).to_be_visible()
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                send.click()
+                page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
 
