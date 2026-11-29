@@ -180,66 +180,6 @@ POST /api/v1/recordings/batch/transcribe
 
 **Scope:** `process`
 
-```http
-GET /api/v1/webhooks
-```
-
-**Scope:** `webhooks`
-
-```http
-POST /api/v1/webhooks
-```
-
-**Scope:** `webhooks`
-
-```http
-GET /api/v1/webhooks/{id}
-```
-
-**Scope:** `webhooks`
-
-```http
-PATCH /api/v1/webhooks/{id}
-```
-
-**Scope:** `webhooks`
-
-```http
-DELETE /api/v1/webhooks/{id}
-```
-
-**Scope:** `webhooks`
-
-```http
-POST /api/v1/webhooks/{id}/rotate-secret
-```
-
-**Scope:** `webhooks`
-
-```http
-POST /api/v1/webhooks/{id}/test
-```
-
-**Scope:** `webhooks`
-
-```http
-GET /api/v1/webhooks/{id}/deliveries
-```
-
-**Scope:** `webhooks`
-
-```http
-GET /api/v1/webhooks/{id}/deliveries/{delivery_id}
-```
-
-**Scope:** `webhooks`
-
-```http
-POST /api/v1/webhooks/{id}/deliveries/{delivery_id}/replay
-```
-
-**Scope:** `webhooks`
-
 </details>
 
 [Handbuch der Originalversion](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/user-guide/api-reference.md)
