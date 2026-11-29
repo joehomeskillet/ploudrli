@@ -3,6 +3,9 @@
 
 Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
 
+## SA-43 – Klinikressourcen und ASR-Administration
+Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherigen Modusschalter. Die Freigabe für echtes ASR-Training und die Prüfung auf Staging bleiben offen.
+
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
 Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
 

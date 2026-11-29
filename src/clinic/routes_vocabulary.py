@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 from sqlite3 import SQLITE_CONSTRAINT_UNIQUE
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy.exc import IntegrityError
@@ -32,7 +32,6 @@ from wtforms.validators import ValidationError
 
 from src.clinic import caution_rules, caution_words, pool_policy, vocabulary
 from src.clinic.app_wiring import choose_author_pool
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.pools import ClinicAuthorPool
 from src.database import db
@@ -157,8 +156,6 @@ class VocabularyApi:
 
     @staticmethod
     def _guard():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             return _problem("unauthenticated")
