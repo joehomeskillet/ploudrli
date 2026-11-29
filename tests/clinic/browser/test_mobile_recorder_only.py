@@ -105,7 +105,7 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
-            start = page.get_by_test_id("rec-start")
+            start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
             start.click()
@@ -131,10 +131,14 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
             send.click()
             expect(page.get_by_test_id("send-default")).to_be_visible()
+            support.capture_recorder_only(page, f"recorder-send-preview-{size}-{theme}")
             with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
                 page.get_by_role("button", name="Jetzt einreichen").click()
             assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("status")).to_have_text(
+                "Eingereicht. Ziel: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+            )
+            support.capture_recorder_only(page, f"recorder-send-receipt-{size}-{theme}")
 
 
 @pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
@@ -145,6 +149,7 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -156,7 +161,7 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             expect(pause).to_be_visible()
             page.get_by_test_id("rec-stop").click()
             page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
-            expect(page.get_by_text("Aufnahme gespeichert.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()

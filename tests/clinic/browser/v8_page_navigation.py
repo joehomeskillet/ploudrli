@@ -113,7 +113,7 @@ def show_recording(page, base, *, recorder_only=False):
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
     expect(view.get_by_test_id("author")).to_have_count(0)
-    upload = view.get_by_role("link", name="oder Datei hochladen", exact=True)
+    upload = view.get_by_role("link", name="Datei hochladen", exact=True)
     if recorder_only:
         expect(upload).to_be_hidden()
     else:

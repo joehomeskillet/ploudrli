@@ -1,12 +1,12 @@
 export function watchRecorderOnly(matchMedia, update) {
     // Match the lower side of Tailwind's md breakpoint, including fractional widths.
     const narrow = matchMedia('(width < 768px)');
-    const shortTouch = matchMedia('(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)');
-    const sync = () => update(narrow.matches || shortTouch.matches);
-    for (const query of [narrow, shortTouch]) query.addEventListener('change', sync);
+    const coarsePointer = matchMedia('(pointer: coarse)');
+    const sync = () => update(narrow.matches || coarsePointer.matches);
+    for (const query of [narrow, coarsePointer]) query.addEventListener('change', sync);
     sync();
     return () => {
-        for (const query of [narrow, shortTouch]) query.removeEventListener('change', sync);
+        for (const query of [narrow, coarsePointer]) query.removeEventListener('change', sync);
     };
 }
 
