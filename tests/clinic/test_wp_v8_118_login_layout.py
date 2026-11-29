@@ -8,18 +8,18 @@ from lxml import html
 from src.app import app
 
 
-def login_html(monkeypatch, clinic: bool) -> str:
-    if clinic:
-        monkeypatch.setenv("CLINIC_MODE", "1")
-    else:
+def login_html(monkeypatch, clinic: str | None) -> str:
+    if clinic is None:
         monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", clinic)
     monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
     response = app.test_client().get("/login")
     assert response.status_code == 200
     return response.get_data(as_text=True)
 
 
-@pytest.mark.parametrize("clinic", [False, True])
+@pytest.mark.parametrize("clinic", [None, "0", "1"])
 def test_clinic_login_uses_the_shared_header_and_v8_page_structure(monkeypatch, clinic):
     html = login_html(monkeypatch, clinic)
     assert "css/clinic-v8.css" in html
@@ -35,11 +35,14 @@ def test_clinic_login_uses_the_shared_header_and_v8_page_structure(monkeypatch, 
 
 
 def test_clinic_login_keeps_the_form_contract(monkeypatch):
-    html = login_html(monkeypatch, True)
+    html = login_html(monkeypatch, "1")
     assert 'name="csrf_token"' in html
     assert 'name="email"' in html
     assert 'name="password"' in html
     assert 'method="POST"' in html
+    assert 'data-clinic-start=' in html
+    assert 'data-last-login=' in html
+    assert 'id="clinic-login-hint"' in html
 
 
 @pytest.mark.parametrize(("category", "variant", "role"), [("danger", "burgundy", "alert"), ("warning", "warning", "status")])
