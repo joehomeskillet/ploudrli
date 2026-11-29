@@ -184,6 +184,8 @@ export function useCorrectionSave(options) {
     let resave = false; // a save was asked for while another one was in flight
     let terminal = null; // 'conflict' | 'lost' until the user resolves it
     let disposed = false;
+    let active = opts.active !== false;
+    let automatic = active;
 
     function set(next, text) {
         state.value = next;
@@ -193,6 +195,15 @@ export function useCorrectionSave(options) {
     function stop() {
         if (timer !== null) clearTimer(timer);
         timer = null;
+    }
+
+    function setActive(next) {
+        active = next;
+        if (!active) {
+            // Only a new edit or save can rearm writes, even if an old reply arrives after return.
+            automatic = false;
+            stop();
+        }
     }
 
     function generation() {
@@ -245,7 +256,11 @@ export function useCorrectionSave(options) {
             return { ok: false, message: LABELS.precondition };
         }
         if (document && !editor.dirty.value) document.reset(res.data);
-        const st = res.data.state;
+        return adoptResume(res.data);
+    }
+
+    function adoptResume(data) {
+        const st = data.state;
         if (st && Number.isInteger(st.audio_position_ms)) {
             resumePosition.value = st.audio_position_ms;
             stateVersion.value = Number.isInteger(st.version) ? st.version : null;
@@ -258,20 +273,22 @@ export function useCorrectionSave(options) {
 
     function schedule(ms) {
         stop();
-        if (disposed || autosavePaused || autosaveMs === null || autosaveMs === 0) return;
+        if (disposed || !automatic || autosavePaused || autosaveMs === null || autosaveMs === 0) return;
         timer = setTimer(() => { timer = null; save(); }, ms);
     }
 
     /** Run the next save right after the answer of the previous one (batched newer text). */
     function followUp() {
         stop();
-        if (disposed || autosavePaused) return;
+        if (disposed || !automatic || autosavePaused) return;
         timer = setTimer(() => { timer = null; save(); }, 0);
     }
 
     /** Call after every edit: debounced autosave. */
     function touch() {
         refresh();
+        if (!active) return;
+        automatic = true;
         if (state.value === 'unsaved') schedule(autosaveMs);
     }
 
@@ -402,8 +419,9 @@ export function useCorrectionSave(options) {
         return { ok: false, state: 'unsaved', message: message.value };
     }
 
-    async function save() {
-        if (disposed || opts.canSave?.() === false) return { ok: false, state: state.value, message: '' };
+    async function save({ allowSuspended = false } = {}) {
+        if (disposed || (!active && !allowSuspended) || opts.canSave?.() === false) return { ok: false, state: state.value, message: '' };
+        automatic = true;
         if (inflight) {
             resave = true;
             return { ok: false, state: 'saving', message: LABELS.saving };
@@ -427,7 +445,7 @@ export function useCorrectionSave(options) {
                 }
                 const req = pending;
                 const result = await settle(await transmit(req), req);
-                if (!req.bootstrap || !result.ok || result.state !== 'unsaved' || disposed) return result;
+                if (!req.bootstrap || !result.ok || result.state !== 'unsaved' || disposed || !automatic) return result;
             }
         })();
         running = operation;
@@ -446,9 +464,9 @@ export function useCorrectionSave(options) {
     function pauseAutosave() {
         autosavePaused = true;
         stop();
-        return () => {
+        return (rearm = true) => {
             autosavePaused = false;
-            touch();
+            if (rearm) touch();
         };
     }
 
@@ -499,24 +517,24 @@ export function useCorrectionSave(options) {
     /** Stale tab: drop local edits, load the server text and the committed position. */
     async function reloadLatest() {
         stop();
-        terminal = null;
-        pending = null;
-        conflict.value = null;
-        retries.value = 0;
-        const res = await editor.load({ discard: true });
-        if (res && res.ok) {
+        await whenSettled();
+        if (disposed) return { ok: false, code: 'cancelled' };
+        const res = await editor.load({ discard: true, preserveOnFailure: !document });
+        if (disposed) return { ok: false, code: 'cancelled' };
+        if (res?.ok) {
+            terminal = null;
+            pending = null;
+            conflict.value = null;
+            retries.value = 0;
             if (lease) lease.setUnsaved(null);
             if (document) document.available.value = false;
-            const loaded = await loadResume();
+            const loaded = res.correction ? adoptResume(res.correction) : await loadResume();
             if (document && !loaded.ok) {
                 terminal = 'conflict';
                 set('conflict', loaded.message);
                 return loaded;
             }
             set('saved');
-        } else {
-            terminal = 'conflict';
-            set('conflict');
         }
         return res;
     }
@@ -531,7 +549,7 @@ export function useCorrectionSave(options) {
 
     return {
         state, message, resumePosition, stateVersion, retries, conflict,
-        save, whenSettled, pauseAutosave, touch, loadResume, reloadLatest, refresh, setPosition, dispose,
+        save, whenSettled, pauseAutosave, touch, loadResume, reloadLatest, refresh, setPosition, setActive, dispose,
         keepMine, takeServer, compare, ...(document ? { document } : {}),
     };
 }

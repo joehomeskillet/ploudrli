@@ -9,7 +9,7 @@ export const RECORD_LEVEL_TEMPLATE = `
             style="display: block; width: 100%; height: 100%; background: var(--brand-accent); transform-origin: left center"
             :style="{ transform: 'scaleX(' + level + ')' }"></span>
     </div>
-    <small id="record-level-caption" data-testid="record-level-caption" style="color: var(--ui-text-muted); font-size: .875rem">Browser-Aufnahmepegel · nicht der Windows-Mixer</small>
+    <small id="record-level-caption" data-testid="record-level-caption" style="color: var(--ui-text-muted); font-size: .875rem">{{ recorderOnly ? 'Aufnahmepegel' : 'Browser-Aufnahmepegel · nicht der Windows-Mixer' }}</small>
   </div>`;
 
 export function createRecordLevelController({
