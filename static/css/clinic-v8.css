@@ -679,6 +679,7 @@
 .v8-ui .page-actions{gap:5px}
 .v8-ui .top-action{font-size:11px;padding:7px}
 .v8-ui .searchwrap{max-width:none;min-width:100%}
+.v8-ui .wf-panel .searchwrap{min-height:48px}
 .v8-ui .toolbar{gap:6px}
 .v8-ui .filter-pill{font-size:11px;padding:0 8px}
 .v8-ui .tablefooter{font-size:var(--ui-label-min)}
