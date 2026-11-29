@@ -16,7 +16,6 @@ from werkzeug.exceptions import HTTPException
 
 from src.clinic import recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
 from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
@@ -139,8 +138,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
