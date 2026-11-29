@@ -2,7 +2,7 @@
 Test suite for the VIDEO_PASSTHROUGH_ASR feature.
 
 Tests configuration, code path correctness, and interaction with VIDEO_RETENTION
-across all entry points (processing pipeline, upload handler, file monitor).
+in the processing pipeline and shared upload ingestion.
 Uses static analysis — no running server or real video files required.
 
 Run with: python tests/test_video_passthrough.py
@@ -29,7 +29,6 @@ PROCESSING = read_file('src/tasks/processing.py')
 RECORDINGS = read_file('src/api/recordings.py')
 # The upload handler and the ingestion steps it calls.
 INGESTION = RECORDINGS + read_file('src/services/recording_ingestion.py')
-FILE_MONITOR = read_file('src/file_monitor.py')
 APP_CONFIG = read_file('src/config/app_config.py')
 ENV_EXAMPLE = read_file('config/env.transcription.example')
 
@@ -267,16 +266,11 @@ class TestUploadHandlerPassthrough(unittest.TestCase):
 
 
 # ===========================================================================
-# 6. File monitor
+# 6. Shared ingestion
 # ===========================================================================
 
-class TestFileMonitorPassthrough(unittest.TestCase):
-    """The file monitor delegates video passthrough to the shared ingestion path."""
-
-    def test_monitor_delegates_to_shared_ingestion(self):
-        """The monitor no longer owns probe/convert decisions."""
-        self.assertIn('ingest_uploaded_recording(', FILE_MONITOR)
-        self.assertIn('processing_source=\'auto_process\'', FILE_MONITOR)
+class TestSharedIngestionPassthrough(unittest.TestCase):
+    """The shared ingestion path handles video passthrough."""
 
     def test_passthrough_defined(self):
         """VIDEO_PASSTHROUGH_ASR is handled by the shared ingestion path."""
@@ -294,7 +288,6 @@ class TestFileMonitorPassthrough(unittest.TestCase):
         self.assertIn('keep_video_for_this_upload = (', INGESTION)
         self.assertIn('elif can_defer_conversion:', INGESTION)
         self.assertIn('convert_if_needed(', INGESTION)
-        self.assertNotIn('convert_if_needed', FILE_MONITOR)
 
     def test_log_distinguishes_passthrough_from_retention(self):
         """Log message indicates whether passthrough or retention caused the skip."""
@@ -316,12 +309,6 @@ class TestAudioUnaffected(unittest.TestCase):
 
     def test_upload_handler_gated_on_has_video(self):
         """Upload handler skip is gated on `has_video`."""
-        self.assertIn('and has_video', INGESTION)
-
-    def test_file_monitor_gated_on_has_video(self):
-        """The file monitor delegates to the shared path, whose skip is gated
-        on `has_video`."""
-        self.assertIn('ingest_uploaded_recording(', FILE_MONITOR)
         self.assertIn('and has_video', INGESTION)
 
 

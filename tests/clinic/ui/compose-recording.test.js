@@ -982,7 +982,7 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('role="group" aria-labelledby="crv-microphone-label"');
         expect(RECORDING_TEMPLATE).toContain('<span id="crv-microphone-label">Mikrofon</span>');
         expect(RECORDING_TEMPLATE).toContain(':aria-pressed="device.deviceId === m.selectedMicrophoneId"');
-        expect(RECORDING_TEMPLATE).toContain('@click="microphone.select(device.deviceId)"');
+        expect(RECORDING_TEMPLATE).toContain('@click="selectMicrophone(device.deviceId, $event)"');
         expect(RECORDING_TEMPLATE).toContain('v-if="m.needsMicrophoneAccess"');
         expect(RECORDING_TEMPLATE).toContain('role="status"');
         expect(RECORDING_TEMPLATE).toContain('aria-live="polite"');
@@ -998,15 +998,21 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('{{ m.submittedVisibility }}');
     });
 
-    it.each(recordingTypes)('starts the %s tile and keeps its type while recording', async (type) => {
+    it.each(recordingTypes)('prepares the %s tile and keeps its type when the recorder starts', async (type) => {
         const rec = recorder();
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
         expect(view.m.value.recordingType).toBeNull();
         expect(view.selectedType.value).toBeFalsy();
-        view.startType(type);
+        view.chooseType(type);
+        expect(view.selectedType.value.id).toBe(type);
+        expect(view.recorderTitle.value).toBe('Bereit zur Aufnahme');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        const start = view.beginRecording();
         expect(view.m.value.starting).toBe(true);
         expect(view.selectedType.value.id).toBe(type);
         await vi.waitFor(() => expect(view.m.value.phase).toBe('recording'));
+        await start;
+        expect(view.m.value.recordingType).toBe(type);
         expect(rec.startRecording).toHaveBeenCalledOnce();
     });
 
@@ -1243,6 +1249,7 @@ describe('view registration and setup', () => {
         const preventDefault = vi.fn();
         const press = (key, extra) => dispatch({ key, target: doc.body, preventDefault, ...extra });
         expect(view.shortcuts.value.privateStart).toBe('Control+K');
+        expect(view.shortcuts.value.reportType).toBeNull();
         expect(view.shortcuts.value.start).toBeNull();
         await press('k', { ctrlKey: true, target: note });
         doc.hasFocus.mockReturnValue(true);
@@ -1254,6 +1261,10 @@ describe('view registration and setup', () => {
         expect(rec.startRecording).not.toHaveBeenCalled();
         await press('k', { ctrlKey: true, target: note });
         expect(preventDefault).toHaveBeenCalledOnce();
+        expect(view.selectedType.value.id).toBe('notiz');
+        expect(view.shortcuts.value.start).toBe('Control+K');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('k', { ctrlKey: true });
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(view.m.value.phase).toBe('recording');
         expect(view.m.value.recordingType).toBe('notiz');

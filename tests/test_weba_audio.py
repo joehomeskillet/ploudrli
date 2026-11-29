@@ -1,19 +1,15 @@
 """A .weba file (WebM audio, as browsers save an audio-only WebM) is handled as a .webm is.
 
-The watch folder's extension list had no .weba, so such a file stayed in the
-folder for good without a log line. Uploads took it, but kept the browser's
-WebM as it was, without the conversion a .webm gets for seeking. A file the
-watch folder skips for its extension is now logged once, at INFO.
+Uploads used to accept .weba without applying the conversion that makes
+.webm seekable.
 """
 import json
 import logging
 import mimetypes
 import os
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,7 +19,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import Recording
-from src.file_monitor import FileMonitor
 from src.utils.audio_conversion import convert_if_needed
 from src.utils.mime import guess_media_type
 
@@ -101,81 +96,3 @@ def test_an_uploaded_weba_is_stored_and_converted(user, tmp_path):  # noqa: F811
         assert rec.mime_type.startswith("audio/") and rec.mime_type != "audio/webm"
         assert os.path.exists(_local_path(rec.audio_path))
         assert _jobs(rid) == [("convert", "completed"), ("transcribe", "queued")]
-
-
-# --- watch folder ---------------------------------------------------------------
-
-@pytest.fixture
-def watch(tmp_path):
-    monitor = FileMonitor(str(tmp_path), check_interval=30, mode="admin_only")
-    monitor._is_file_stable = lambda *a, **kw: True
-    processed = []
-    monitor._process_file = lambda path, uid, tag_id=None: processed.append(str(path))
-
-    def scan():
-        monitor._scan_directory_for_user(monitor.base_watch_directory, 1)
-        return processed
-
-    return tmp_path, monitor, scan
-
-
-def test_the_watch_folder_takes_a_weba(watch):
-    folder, _, scan = watch
-    (folder / "voice-note.weba").write_bytes(b"x" * 16)
-    (folder / "LOUD.WEBA").write_bytes(b"x" * 16)
-    assert sorted(Path(p).name for p in scan()) == ["LOUD.WEBA.processing", "voice-note.weba.processing"]
-
-
-def _skip_lines(caplog):
-    return [r for r in caplog.records if r.name == "file_monitor" and "Skipping" in r.getMessage()]
-
-
-def test_a_skipped_extension_is_logged_once_at_info(watch, caplog):
-    caplog.set_level(logging.INFO, logger="file_monitor")
-    folder, _, scan = watch
-    (folder / "meeting.xyz").write_bytes(b"x")
-    (folder / "noextension").write_bytes(b"x")
-    for _ in range(3):
-        assert scan() == []
-    lines = _skip_lines(caplog)
-    from src.utils.log_filters import loggable_path
-    assert sorted(r.getMessage() for r in lines) == sorted([
-        # The file is named by a keyed digest at INFO, by its path at DEBUG (privacy review B2, #620).
-        f"Skipping {loggable_path('meeting.xyz')} in the watch folder: the extension '.xyz' is not a supported audio or video type",
-        f"Skipping {loggable_path('noextension')} in the watch folder: the extension '(none)' is not a supported audio or video type",
-    ])
-    text = " ".join(r.getMessage() for r in lines)
-    assert "meeting" not in text and "noextension" not in text
-    assert re.search(r"<file [0-9a-f]{10}\.xyz>", text) and re.search(r"<file [0-9a-f]{10}>", text)
-    assert all(r.levelno == logging.INFO for r in lines)
-
-
-def test_a_skipped_file_that_returns_is_logged_again(watch, caplog):
-    caplog.set_level(logging.INFO, logger="file_monitor")
-    folder, _, scan = watch
-    path = folder / "meeting.xyz"
-    path.write_bytes(b"x")
-    scan()
-    path.unlink()
-    scan()
-    path.write_bytes(b"x")
-    scan()
-    scan()
-    assert len(_skip_lines(caplog)) == 2
-
-
-def test_hidden_set_aside_and_locked_files_are_not_logged(watch, caplog):
-    caplog.set_level(logging.INFO, logger="file_monitor")
-    folder, _, scan = watch
-    for name in (".hidden.txt", "broken.mp3.failed", "busy.mp3.processing"):
-        (folder / name).write_bytes(b"x")
-    assert scan() == []
-    assert _skip_lines(caplog) == []
-
-
-def test_the_documented_watch_folder_extensions_are_the_ones_taken(tmp_path):
-    import re
-    doc = (Path(__file__).parent.parent / "docs" / "getting-started" / "installation.md").read_text()
-    line = next(l for l in doc.splitlines() if l.startswith("Only files with one of these extensions"))
-    documented = {f".{ext}" for ext in re.findall(r"`([a-z0-9]+)`", line)}
-    assert documented == FileMonitor(str(tmp_path)).potential_audio_extensions
