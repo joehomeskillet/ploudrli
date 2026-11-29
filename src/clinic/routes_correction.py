@@ -41,7 +41,6 @@ from src.clinic import caution_rules, caution_words, lease, live_session, revisi
 from src.clinic.alignment import ClinicAlignmentRevision
 from src.clinic.audio_invalidation import get_compatible_links
 from src.clinic.audio_revisions import current_audio_revision
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.correction_document_links import carry_document_links, plan_document_links
 from src.clinic.correction_recognition_marks import MARK_KINDS, current_marks
 from src.clinic.correction_transaction import CorrectionOriginalError, save_correction_transaction
@@ -242,8 +241,6 @@ def create_blueprint(*, authorize: Callable[[User, str, ClinicDictation], bool],
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -330,25 +327,24 @@ def create_blueprint(*, authorize: Callable[[User, str, ClinicDictation], bool],
         if payload is not None:
             out['document'] = _api_document(payload)
             out['document_version'] = _version
-        if clinic_mode_enabled():
-            from src.clinic.bundle_store import ClinicBundleDocument, audio_synced
+        from src.clinic.bundle_store import ClinicBundleDocument, audio_synced
 
-            out['bundle_version'] = bundle_version
-            saved = db.session.get(ClinicBundleDocument, head.id) if head else None
-            if saved is not None:
-                out['audio_synced'] = audio_synced(saved, audio)
-            evidence = current_marks(dictation.id, audio.id, head.id) if head and audio else []
-            evidence = [row for row in evidence if row.kind in MARK_KINDS and row.source]
-            out['recognition_evidence'] = [
-                dict(id=row.id, kind=row.kind, start_ms=row.start_ms, end_ms=row.end_ms,
-                     source=row.source, run_id=row.run_id, confidence=row.confidence,
-                     text_revision_id=row.transcript_revision_id, audio_revision_id=row.audio_revision_id)
-                for row in evidence
-            ]
-            out['recognition_spans'] = [
-                dict(id=row.id, kind=row.kind, start_ms=row.start_ms, end_ms=row.end_ms)
-                for row in evidence if row.kind in ('uncertain', 'unrecognized')
-            ]
+        out['bundle_version'] = bundle_version
+        saved = db.session.get(ClinicBundleDocument, head.id) if head else None
+        if saved is not None:
+            out['audio_synced'] = audio_synced(saved, audio)
+        evidence = current_marks(dictation.id, audio.id, head.id) if head and audio else []
+        evidence = [row for row in evidence if row.kind in MARK_KINDS and row.source]
+        out['recognition_evidence'] = [
+            dict(id=row.id, kind=row.kind, start_ms=row.start_ms, end_ms=row.end_ms,
+                 source=row.source, run_id=row.run_id, confidence=row.confidence,
+                 text_revision_id=row.transcript_revision_id, audio_revision_id=row.audio_revision_id)
+            for row in evidence
+        ]
+        out['recognition_spans'] = [
+            dict(id=row.id, kind=row.kind, start_ms=row.start_ms, end_ms=row.end_ms)
+            for row in evidence if row.kind in ('uncertain', 'unrecognized')
+        ]
         if 'offset' in request.args:
             try:
                 cp = to_codepoint_offset(body, int(request.args['offset']))

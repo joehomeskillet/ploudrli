@@ -21,7 +21,6 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 
 from src.clinic import notification_preferences, notification_rules, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.parity_receipts import ClinicParityReceipt
 from src.database import db
@@ -87,8 +86,6 @@ def emit(
     require_receipt: bool = False,
 ) -> EmitResult:
     """Notify the current recipients once. Raises ``WorkflowError`` with a stable code."""
-    if not clinic_mode_enabled():
-        raise workflow.WorkflowError("clinic_disabled")
     if event not in notification_rules.EVENTS:
         raise workflow.WorkflowError("unknown_event")
     if (not isinstance(dictation_id, str) or not dictation_id

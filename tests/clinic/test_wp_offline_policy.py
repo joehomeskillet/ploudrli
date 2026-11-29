@@ -74,7 +74,12 @@ def test_account_and_browser_changes_invalidate_existing_authorization(approval)
         assert not offline_capability(changed, new_approval, previous=reference).available
 
 
-def test_incomplete_policy_or_disabled_gate_denies(approval, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", [None, "0", "1"])
+def test_incomplete_policy_or_disabled_gate_denies(approval, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     reference = approval.reference
     browser = reference.browser
     for invalid in (replace(approval, quota_bytes=0), replace(approval, quota_bytes=True),
@@ -84,5 +89,4 @@ def test_incomplete_policy_or_disabled_gate_denies(approval, monkeypatch):
     with monkeypatch.context() as disabled:
         disabled.setitem(config.dev_defaults()['web_client'], 'managed_offline_enabled', False)
         assert not offline_capability(browser, approval, previous=None).available
-    monkeypatch.delenv('CLINIC_MODE')
-    assert not offline_capability(browser, approval, previous=None).available
+    assert offline_capability(browser, approval, previous=None).available

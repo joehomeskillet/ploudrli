@@ -35,6 +35,8 @@ def _call(client, path, *, body=None, key="synthetic-send-1", csrf=True):
 def scene(env, monkeypatch):
     admin, author, other = (env[k] for k in ("admin", "author", "other"))
     admin.is_admin = True
+    # The shared import fixture makes author and other site admins; these routes need plain accounts.
+    author.is_admin = other.is_admin = False
     db.session.add_all(ClinicAccountPolicy(user_id=u.id, status="active") for u in (admin, author, other))
     db.session.commit()
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/synthetic-imports")

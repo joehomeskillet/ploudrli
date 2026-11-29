@@ -15,7 +15,6 @@ from datetime import datetime
 from src.clinic import agent_channel, import_centre, pools, workflow
 from src.clinic.agent_channel import AgentChannelError
 from src.clinic.author_suggestion import suggest_author
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicOriginal
 from src.clinic.voice_consent import has_active_consent
@@ -46,17 +45,11 @@ class ClarificationPolicy:
     may_target: Callable[[int, ImportScope, int, import_centre.ClinicImportIntent | None], bool] | None = None
 
 
-def _require_clinic() -> None:
-    if not clinic_mode_enabled():
-        raise AgentChannelError("not_found", "import clarification")
-
-
 def _allows(policy: ClarificationPolicy, actor: int, action: str, scope: ImportScope) -> bool:
     return policy.may_access is not None and policy.may_access(actor, action, scope) is True
 
 
 def list_unassigned(policy: ClarificationPolicy, *, actor_user_id: int) -> dict:
-    _require_clinic()
     items = []
     if policy.may_access is not None:
         for row in import_centre.list_unassigned():
@@ -74,7 +67,6 @@ def list_inventory(
     policy: ClarificationPolicy, channel_policy: agent_channel.ChannelPolicy, *,
     actor_user_id: int, agent_id: str,
 ) -> dict:
-    _require_clinic()
     items = []
     if policy.may_access is not None:
         for row in agent_channel.list_inventory(channel_policy, actor_user_id=actor_user_id, agent_id=agent_id):
@@ -105,7 +97,6 @@ def author_suggestions(
     policy: ClarificationPolicy, *, actor_user_id: int, delivery_id: str,
     load_evidence: Callable[[str], tuple[Sequence[float], Iterable[tuple[int, Sequence[float]]], float]],
 ) -> dict:
-    _require_clinic()
     delivery, scope = _require_delivery(policy, actor_user_id, "suggest_author", delivery_id)
     if delivery.status != "UNASSIGNED":
         raise AgentChannelError("not_found", "delivery")
@@ -127,7 +118,6 @@ def _targets():
 
 
 def assignment_candidates(policy: ClarificationPolicy, *, actor_user_id: int, delivery_id: str) -> list[dict]:
-    _require_clinic()
     delivery, _ = _require_delivery(policy, actor_user_id, "assign_unassigned", delivery_id)
     if delivery.status != "UNASSIGNED":
         raise AgentChannelError("not_found", "delivery")
@@ -152,7 +142,6 @@ def assign_target(
     target_author_user_id: int | None = None, target_pool_id: str | None = None, intent_id: str | None = None,
 ) -> str:
     """Resolve a durable delivery and publish its worklist row in the same transaction."""
-    _require_clinic()
     delivery, scope = _require_delivery(policy, actor_user_id, "assign_unassigned", delivery_id, lock=True)
     if scope.snapshot_version != expected_snapshot_version or delivery.status != "UNASSIGNED":
         raise AgentChannelError("conflict", "delivery changed")
@@ -201,7 +190,6 @@ def assign_unassigned(
     policy: ClarificationPolicy, *, actor_user_id: int, delivery_id: str, intent_id: str,
     expected_snapshot_version: str, now: datetime | None = None,
 ) -> str:
-    _require_clinic()
     delivery, scope = _require_delivery(policy, actor_user_id, "assign_unassigned", delivery_id, lock=True)
     intent = db.session.get(import_centre.ClinicImportIntent, intent_id, populate_existing=True, with_for_update=True)
     if intent is None or intent.created_by_user_id != actor_user_id:

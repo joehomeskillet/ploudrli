@@ -136,8 +136,29 @@ def test_auth_csrf_and_mode(api, monkeypatch):
     anonymous = client.application.test_client()
     client.application.config['WTF_CSRF_CHECK_DEFAULT'] = False
     assert code(anonymous.post(SPEAK, json=body)) == (401, 'UNAUTHORIZED')
-    monkeypatch.setenv('CLINIC_MODE', '0')
-    assert client.post(SPEAK, headers=headers, json=body).status_code == 404
+
+
+@pytest.mark.parametrize('mode', [None, '0', '1'])
+def test_speech_ignores_the_retired_switch(api, monkeypatch, mode):
+    client, headers, state, engine = api
+    if mode is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', mode)
+    body = {'dictation_id': 'd1', 'version': 3}
+    assert client.post(SPEAK, json=body).status_code == 403
+    assert code(client.application.test_client().get(STATUS)) == (401, 'UNAUTHORIZED')
+    assert client.get(STATUS).json == {'available': True}
+    spoken = client.post(SPEAK, headers=headers, json=body)
+    assert spoken.status_code == 200 and spoken.data == b'RIFFsynthetic'
+    state['version'] = 4
+    assert code(client.post(SPEAK, headers=headers, json=body)) == (409, 'REVISION_CONFLICT')
+    state['version'], state['denied'] = 3, True
+    assert code(client.post(SPEAK, headers=headers, json=body)) == (403, 'POLICY_DENIED')
+    state['denied'], state['cap'] = False, None
+    assert client.get(STATUS).json == {'available': False}
+    assert code(client.post(SPEAK, headers=headers, json=body)) == (422, 'CAPABILITY_UNAVAILABLE')
+    assert len(engine.calls) == 1
 
 
 def test_transient_retry_and_failure(api):

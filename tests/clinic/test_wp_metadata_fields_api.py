@@ -193,9 +193,13 @@ def test_archive_keeps_row_and_audits(env):
     assert field_version(row) == archived.json["version"]
 
 
-def test_clinic_mode_off_is_404(env, monkeypatch):
+def test_metadata_fields_keep_admin_write_policy_without_mode_flag(env, monkeypatch):
     client_for, _, _, _ = env
     admin, headers = client_for(ADMIN)
     monkeypatch.delenv("CLINIC_MODE")
-    assert admin.get(PREFIX).status_code == 404
-    assert create(admin, headers).status_code == 404
+    assert admin.get(PREFIX).json == {"fields": []}
+    assert create(admin, headers).status_code == 201
+    user, user_headers = client_for(USER)
+    assert [field["name"] for field in user.get(PREFIX).json["fields"]] == ["station"]
+    denied = create(user, user_headers, "other")
+    assert denied.status_code == 403 and denied.json["code"] == "POLICY_DENIED"

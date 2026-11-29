@@ -21,13 +21,12 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import voice_consent as vc
-from src.clinic.config import clinic_mode_enabled
 
 PREFIX = "/api/clinic/v1/voice-consent"
 _MAX_STATEMENT = 20000
@@ -61,8 +60,6 @@ def _problem(code: str, status: int | None = None):
 
 @blueprint.before_request
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("unauthenticated")

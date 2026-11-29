@@ -301,10 +301,17 @@ def test_revoked_admin_is_refused(world):
     assert r.status_code == 403
 
 
-def test_clinic_mode_off_hides_the_blueprint(world, monkeypatch):
+def test_mounted_pool_inventory_requires_admin_without_legacy_flag(world, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     c, _ = world["client"](world["admin"])
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX + "/pools").status_code == 404
+    response = c.get(PREFIX + "/pools")
+    assert response.status_code == 200
+    assert world["author"].id in {pool["id"] for pool in response.json["author_pools"]}
+    plain, headers = world["client"](world["plain"])
+    assert plain.get(PREFIX + "/pools").status_code == 403
+    assert plain.post(PREFIX + "/pools", headers=headers, json={
+        "kind": "author", "name": "Z-" + _suffix(),
+    }).status_code == 403
 
 
 def test_migration_is_additive_and_reversible(tmp_path):

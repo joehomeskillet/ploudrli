@@ -93,11 +93,24 @@ def test_unauthenticated_missing_csrf_and_missing_idempotency_key(world):
         assert (got.status_code, got.json["code"]) == (401, "unauthenticated")
 
 
-def test_clinic_mode_off_hides_routes(world, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+@pytest.mark.parametrize("mode", [None, "0", "1"])
+def test_routes_serve_own_consent_regardless_of_the_retired_switch(world, monkeypatch, mode):
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
     c, h = world["client"](world["user"])
-    assert c.get(PREFIX).status_code == 404
-    assert c.post(GRANT, headers=h, json={"expected_consent_id": 0, "statement_text": STATEMENT}).status_code == 404
+    body = {"expected_consent_id": 0, "statement_text": STATEMENT}
+    assert c.get(PREFIX).json["state"] == "none"
+    no_csrf = c.post(GRANT, headers={"Idempotency-Key": h["Idempotency-Key"]}, json=body)
+    assert (no_csrf.status_code, no_csrf.json["code"]) == (403, "unauthorized")
+    injected = c.post(GRANT, headers=h, json=dict(body, user_id=world["other"].id))
+    assert (injected.status_code, injected.json["code"]) == (403, "forbidden_field")
+    anonymous = world["flask"].test_client().get(PREFIX)
+    assert (anonymous.status_code, anonymous.json["code"]) == (401, "unauthenticated")
+    granted = c.post(GRANT, headers=h, json=body)
+    assert (granted.status_code, granted.json["state"]) == (201, "granted")
+    assert vc.consent_state(world["other"].id).state == "none"
 
 
 def test_stale_version_duplicate_and_validation(world):

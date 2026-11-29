@@ -37,7 +37,6 @@ from wtforms.validators import ValidationError
 
 from src.clinic import job_health, policy, pool_policy
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.recording_type import is_private_source
 from src.clinic.web_ingest import dictations_for_recordings
 from src.clinic.parity_dispatch import CommandProblem
@@ -198,8 +197,6 @@ def create_blueprint(*, run_once, queue=None) -> Blueprint:
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             abort(401)

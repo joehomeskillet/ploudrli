@@ -156,7 +156,11 @@ def test_session_csrf_and_clinic_mode(world, monkeypatch):
     c, _h = world["client"](world["one"])
     assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
     assert c.delete(URL + "?action=stop").status_code == 403
+    # The retired mode flag no longer switches the route off; CSRF and sign-in still apply.
     monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(URL).status_code == 404
+    assert c.get(URL).status_code == 200
+    assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
+    assert anon.get(URL).status_code == 401
+    # The stock app process mounts the clinic preferences only from SA-29 on.
     rules = {rule.rule for rule in real_app.url_map.iter_rules()}
     assert URL not in rules

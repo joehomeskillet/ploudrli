@@ -29,7 +29,6 @@ from pathlib import Path
 
 from src.clinic import batch_import_plan, decoder, pools, recipient_defaults, workflow
 from src.clinic.audio_revisions import init_audio_revision
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.migration_import_intent_metadata import IntentMetadataError, _title
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.database import db
@@ -306,19 +305,18 @@ class IngestService:
             raise IngestError('invalid', 'author_user_id does not exist')
         duration_ms = None
         import_path = None
-        if clinic_mode_enabled():
-            try:
-                duration_ms = probe_original_duration_ms(dest, digest)
-            except IngestError as error:
-                # Keep the immutable receipt even when the media cannot yet be decoded.
-                logger.warning('clinic ingest: initial audio revision deferred (%s)', error.code)
-            if origin in ('agent', 'batch'):
-                import_path = dest
-            else:
-                # Decoding can take time. Recheck for a receipt published meanwhile.
-                existing = _existing(storage_key)
-                if existing is not None:
-                    return _reuse(existing, digest, size, author_user_id)
+        try:
+            duration_ms = probe_original_duration_ms(dest, digest)
+        except IngestError as error:
+            # Keep the immutable receipt even when the media cannot yet be decoded.
+            logger.warning('clinic ingest: initial audio revision deferred (%s)', error.code)
+        if origin in ('agent', 'batch'):
+            import_path = dest
+        else:
+            # Decoding can take time. Recheck for a receipt published meanwhile.
+            existing = _existing(storage_key)
+            if existing is not None:
+                return _reuse(existing, digest, size, author_user_id)
         metadata = None
         if import_path is not None and intent_metadata is not None:
             defaults = _file_defaults(import_path, import_defaults or ImportDefaults())

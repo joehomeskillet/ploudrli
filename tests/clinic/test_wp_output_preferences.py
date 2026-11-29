@@ -133,8 +133,10 @@ def test_missing_if_match_bad_format_auth_and_clinic_mode(world, monkeypatch):
     assert db.session.get(output_preferences.ClinicOutputPreference, world["one"].id) is None
     assert world["flask"].test_client().get(URL).status_code == 401
     assert one.put(URL, headers={"If-Match": '"0"'}, json={"formats": FORMATS}).status_code == 403
+    # The retired mode flag no longer switches the route off.
     monkeypatch.delenv("CLINIC_MODE")
-    assert one.get(URL).status_code == 404
+    assert one.get(URL).status_code == 200
+    assert world["flask"].test_client().get(URL).status_code == 401
 
 
 @pytest.mark.parametrize(
