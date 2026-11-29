@@ -124,7 +124,7 @@ def test_cancel_save_reopen_and_separate_disable_confirmation(browser, tmp_path)
             with page.expect_response(
                 lambda response: response.request.method == "PUT" and "/admin/users/" in response.url
             ) as saved:
-                view.get_by_role("button", name="Speichern und schließen", exact=True).click()
+                view.get_by_role("button", name="Speichern und schliessen", exact=True).click()
             assert saved.value.ok
             assert saved.value.request.post_data_json["account_note"] == SAVED_NOTE
             assert "status" not in saved.value.request.post_data_json

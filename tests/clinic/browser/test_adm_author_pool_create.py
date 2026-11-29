@@ -164,7 +164,7 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
         # A duplicate name shows the server conflict and creates nothing.
         assert _create(view, POOL_A).status == 409
         message = view.get_by_test_id("author-pool-create-message")
-        expect(message).to_contain_text("Konflikt (Server)")
+        expect(message).to_contain_text("Dieser Name ist bereits vergeben.")
         expect(message).to_have_attribute("role", "alert")
         expect(cards.get_by_role("region", name=POOL_A, exact=True)).to_have_count(1)
 
