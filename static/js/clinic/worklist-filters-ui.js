@@ -373,35 +373,31 @@ export const WorklistFiltersPanel = {
     template: `
 <section aria-labelledby="wf-title" class="wf-panel workspace-top" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
   <h2 id="wf-title" class="cl-sr-only">{{ labels.title }}</h2>
-  <div class="viewline" data-testid="filter-toolbar">
-    <div data-testid="refresh-bar">
-      <slot name="start"></slot>
-    </div>
-    <div class="viewcontrols">
-      <slot name="end"></slot>
-      <label for="wf-select" class="cl-sr-only">{{ labels.select }}</label>
-      <select id="wf-select" class="select" style="width: auto; height: auto; margin: 0; min-height: 34px; appearance: auto" :value="s.selectedId || ''" @change="controller.select($event.target.value || null)">
+  <div class="record-filter-grid worklist-filter-grid" data-testid="filter-toolbar">
+    <label for="wf-search"><span>Suche</span>
+      <span class="record-search-field">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input id="wf-search" type="search" maxlength="200" autocomplete="off" class="record-select"
+               :placeholder="labels.search" :value="s.query"
+               @keydown.enter.prevent="controller.setQuery($event.target.value)"
+               @change="controller.setQuery($event.target.value)">
+      </span>
+    </label>
+    <slot name="status"></slot>
+    <label for="wf-select"><span>Gespeicherte Filter</span>
+      <select id="wf-select" class="record-select" :value="s.selectedId || ''" @change="controller.select($event.target.value || null)">
         <option value="">{{ labels.none }}</option>
         <option v-for="f in s.filters" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
-      <button type="button" class="icon-btn" data-testid="filter-toggle" aria-controls="wf-editor"
+    </label>
+    <div class="record-filter-field">
+      <span>Filterregeln</span>
+      <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
               :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>{{ labels.filter }}
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ labels.filter }}
         <span v-if="activeCount" class="num-circle" data-testid="filter-count"><span class="cl-sr-only">{{ labels.activeCount }}: </span>{{ activeCount }}</span>
       </button>
     </div>
-  </div>
-  <div class="toolbar">
-    <label for="wf-search" class="searchwrap">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-      <span class="cl-sr-only">{{ labels.search }}</span>
-      <input id="wf-search" type="search" maxlength="200" autocomplete="off" :placeholder="labels.search" v-model.lazy="s.query"
-             class="placeholder:text-ui-text-muted max-sm:placeholder:text-xs"
-             style="min-height: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent"
-             @keydown.enter.prevent="controller.setQuery($event.target.value)"
-             @change="controller.setQuery($event.target.value)">
-    </label>
-    <slot name="toolbar"></slot>
   </div>
   <div role="status" aria-live="polite">
     <p v-if="s.message && !s.error" class="note" style="margin: 12px 0 0">{{ s.message }}</p>

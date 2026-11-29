@@ -94,6 +94,10 @@ Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahme
 Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle prüfen nach dem Zurücksetzen der Transkriptionsumgebung die Übereinstimmung von HTTP-Aufrufen, Job und Sprachprofil-API für GPU-Erfolg und CPU-Ausweichlösung.
 ## FX-f7da61 – Browserregression bei der Live-Übergabe
 Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium-Tests zum leeren Live-Entwurf und zur Übergabe mit korrigiertem Text und Audio bestehen mit synthetischen Daten und unveränderten Assertions.
+
+## RX-152 – Aufnahmeansicht nach Ploudrli 1.5.2
+
+Bericht ist in der Aufnahmeansicht vorausgewählt. Vier Radiofelder mit Piktogrammen wählen den Aufnahmezweck. Die Aufnahme beginnt mit einer ausdrücklichen Startaktion. Die Mikrofonwahl und die weiteren Einstellungen stehen am Desktop neben dem Aufnahmebereich und auf dem Handy darunter. Die Prüfprotokolle stehen im Arbeitspaketbericht.
 ## LY-10 – Arbeitsliste und Schreibplatz
 Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
 
