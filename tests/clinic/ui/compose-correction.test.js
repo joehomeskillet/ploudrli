@@ -313,6 +313,7 @@ describe('compose-correction contract', () => {
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
+            defineAsyncComponent: (loader) => loader,
         };
         // Exercise the retained document handler without enabling it in the mounted editor.
         const useSave = correctionSave.useCorrectionSave;

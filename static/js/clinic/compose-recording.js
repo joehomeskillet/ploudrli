@@ -211,7 +211,8 @@ function displayName(user) {
 /**
  * Framework-free controller. Subscribers are called after every state change.
  * @param {{client?: object, currentUser: {id: *}, recorder: object, uploadFile: Function,
- *   player?: object, hid?: object, authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
+ *   player?: object, hid?: object, focusedRecordingType?: () => string,
+ *   authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
  */
 export function createRecordingViewController(options) {
     const opts = options || {};
@@ -789,8 +790,8 @@ export function createRecordingViewController(options) {
         }
     }
 
-    const localReady = () => allowed() && !state.disposed && state.mode === 'record' && !created() && !privateTake() && !starting
-        && opts.recorder.canUseLocalFiles?.() === true;
+    const localReady = () => desktopFile() && allowed() && !state.disposed && state.mode === 'record' && !created()
+        && !privateTake() && !starting && opts.recorder.canUseLocalFiles?.() === true;
     const canOpenLocal = () => localReady() && ['title', 'ready', 'review', 'failed'].includes(phase());
     const canSaveLocal = () => localReady() && ['review', 'failed'].includes(phase());
     function localResult(result, text) {
@@ -946,7 +947,7 @@ export function createRecordingViewController(options) {
         return state.mode === 'file' ? state.filePhase : machine.getState().phase;
     }
 
-    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && (!routing || privateTake()) && allowed()
+    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && allowed()
         && !(opts.draftMetadata && created());
     // The mounted compose view requires an explicit template; direct controllers can start a report.
     const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
@@ -954,7 +955,7 @@ export function createRecordingViewController(options) {
     const { pause, resume, play, skip, stopPlayback } = machine;
 
     function handmicFeedback() {
-        if (!canUseRecorder()) return { message: 'Handmikrofon inaktiv.', led: 'off' };
+        if (!canUseRecorder() || (routing && !privateTake())) return { message: 'Handmikrofon inaktiv.', led: 'off' };
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
@@ -965,6 +966,12 @@ export function createRecordingViewController(options) {
 
     function onHandmicCommand(command, fromSlide) {
         if (!canUseRecorder()) return;
+        if (command === 'record' && canStart()) {
+            // Like the keyboard shortcut, the hand microphone can start the focused recording type.
+            const kind = opts.focusedRecordingType?.() ?? null;
+            if (kind) return start(kind);
+        }
+        if (routing && !privateTake()) return;
         const p = phase();
         switch (command) {
             case 'record':
@@ -1563,14 +1570,14 @@ export const RECORDING_TEMPLATE = `
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
         </div>
-        <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+        <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
                   aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
           <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
                   @click="chooseLocal">Aufnahmedatei öffnen</button>
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
-        <p v-if="!recorderOnly && m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
+        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
         <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary>Mikrofon wechseln</summary>
@@ -1652,7 +1659,7 @@ export const RECORDING_TEMPLATE = `
         </div>
         <div v-if="m.file" class="actions">
           <button type="button" class="button primary" style="${TOUCH}" data-testid="file-upload"
-                  :disabled="!m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
+                  :disabled="!selectedType || !m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
                   :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
         </div>
@@ -1769,8 +1776,9 @@ export const RecordingView = {
             player: props.player,
             authorized,
             hid: globalThis.navigator?.hid,
+            focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
-            recorderOnly: () => recorderMedia?.matches === true,
+            recorderOnly: () => recorderOnly.value,
             oneButton: true,
             draftMetadata: true,
             draftId: props.target ? (props.target.append ? null : props.target.id) : history?.state?.recordingDraftId,

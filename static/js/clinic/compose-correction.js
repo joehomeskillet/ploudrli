@@ -1138,7 +1138,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate) {
+    async function endSession(navigate, reviewVocabulary = true) {
         if (disposed || !active || closing || closed || fileAction.value) return false;
         closing = true;
         try {
@@ -1179,7 +1179,7 @@ export function createCorrectionViewController(options) {
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && reviewVocabulary) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             }
             if (!navigate) return true;
@@ -1212,7 +1212,7 @@ export function createCorrectionViewController(options) {
         return true;
     }
 
-    const close = () => endSession(true);
+    const close = (reviewVocabulary = true) => endSession(true, reviewVocabulary);
 
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
 
@@ -1469,7 +1469,8 @@ export const CorrectionBody = {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            finish?.();
+            if (!finish) return;
+            finish();
             if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
         }
         const c = createCorrectionViewController({
@@ -1498,6 +1499,7 @@ export const CorrectionBody = {
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
         V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
+        ctx?.expose?.({ close: c.close });
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             c.start();
@@ -2224,7 +2226,7 @@ export const CorrectionBody = {
         <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)" :active="active"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
-                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close()" />
+                       :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close(false)" />
       </div>
       <p class="subline">{{ openMode === 'player' ? TEXT.playerSubline : TEXT.subline }}</p>
     </div>
@@ -2675,7 +2677,10 @@ export const CorrectionView = {
     components: { CorrectionBody },
     props: BODY_PROPS,
     emits: ['close'],
-    template: `<CorrectionBody :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
+    methods: {
+        close(reviewVocabulary) { return this.$refs.body?.close(reviewVocabulary); },
+    },
+    template: `<CorrectionBody ref="body" :key="JSON.stringify([currentUser?.id, dictationId, openMode])" :client="client" :dictation-id="dictationId" :current-user="currentUser"
                               :vue="vue" :recording-id="recordingId" :create-audio-context="createAudioContext"
         :should-review-on-close="shouldReviewOnClose"
         :dictator="dictator" :pool="pool" :open-mode="openMode" :open-audio-edits="openAudioEdits" :active="active" @close="$emit('close')">
