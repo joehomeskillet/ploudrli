@@ -105,7 +105,7 @@ def show_activity(page, base):
     show_dictation_tab(page, "activity", "history")
     history = page.get_by_test_id("history-section").locator(".clinic-history")
     expect(history.locator(".clinic-history-item").first).to_be_visible()
-    expect(history).to_contain_text("Automatische Transkription")
+    expect(history).to_contain_text("Text automatisch erstellt")
 
 
 def show_recording(page, base, *, recorder_only=False):

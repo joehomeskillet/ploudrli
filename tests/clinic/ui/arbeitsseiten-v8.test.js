@@ -28,7 +28,8 @@ describe('V8 work pages: prototype structure', () => {
                 expect(template).toContain('class="breadcrumb"');
                 expect(template).toContain('class="pagehead"');
                 expect(template).not.toContain('class="eyebrow"');
-                expect(template).toContain('class="subline"');
+                if (name === 'review') expect(template).not.toContain('class="subline"');
+                else expect(template).toContain('class="subline"');
                 expect(template).toContain('class="head-actions"');
                 expect(template).toMatch(/class="(panel|editor-workspace)"/);
             }

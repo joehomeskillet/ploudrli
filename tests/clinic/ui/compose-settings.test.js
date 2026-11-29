@@ -76,7 +76,7 @@ describe('settings view composition', () => {
             '/preferences/recipient-default', '/preferences/workstations/ws-1',
         ]);
         expect(view.rows()).toEqual([
-            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich (Arbeitsplatz)', locked: false },
+            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich', locked: false },
             { key: 'language', origin: 'central', label: 'Zentral festgelegt', locked: true },
             { key: 'theme', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
         ]);
@@ -210,9 +210,9 @@ describe('settings view composition', () => {
 
     it('labels every known origin in german and flags unknown ones', () => {
         expect(Object.values(ORIGIN_LABELS)).toEqual([
-            'Persönlich (Arbeitsplatz)', 'Zentral festgelegt', 'Zentral begrenzt',
+            'Persönlich', 'Zentral festgelegt', 'Zentral begrenzt',
         ]);
-        expect(originLabel('workstation')).toBe('Persönlich (Arbeitsplatz)');
+        expect(originLabel('workstation')).toBe('Persönlich');
         expect(originLabel('workstation')).not.toBe('Unbekannte Herkunft');
         expect(originLabel('pool')).toBe('Unbekannte Herkunft');
         expect(originLabel('bogus')).toBe('Unbekannte Herkunft');
