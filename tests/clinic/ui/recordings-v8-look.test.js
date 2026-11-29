@@ -84,7 +84,7 @@ describe('recordings prototype look (V8 P01)', () => {
         c.state.query = 'amrein';
         expect(c.visibleRows().map((r) => r.key)).toEqual(['2']);
         expect(c.countLabel()).toBe('1 von 2 Aufnahmen');
-        expect(c.totalLabel()).toBe('2');
+        expect(c.state.rows).toHaveLength(2);
         expect(client.request).toHaveBeenCalledTimes(1); // the search never goes to the server
         await c.resetFilters();
         expect(c.state.query).toBe('');
@@ -141,7 +141,7 @@ describe('recordings review fixes (V8 P01)', () => {
         c.state.query = 'kein-treffer';
         expect(c.visibleRows()).toEqual([]);
         expect(c.searchPartial()).toBe(true);
-        expect(c.countLabel()).toBe('0 von 2+ Aufnahmen');
+        expect(c.countLabel()).toBe('0 von 2 geladenen Aufnahmen');
         expect(tpl).toContain('t.noMatchLoaded');
         expect(tpl).toContain('data-testid="search-hint"');
         c.state.nextCursor = null;
@@ -156,7 +156,7 @@ describe('recordings review fixes (V8 P01)', () => {
         const c = createRecordingsController({ client, currentUser: user, memory: createRecordingsMemory() });
         await c.start();
         c.state.query = 'zeller späterer';
-        expect(c.countLabel()).toBe('0 von 2+ Aufnahmen');
+        expect(c.countLabel()).toBe('0 von 2 geladenen Aufnahmen');
         await c.loadMore();
         expect(c.visibleRows().map((r) => r.key)).toEqual(['3']);
         expect(c.countLabel()).toBe('1 von 3 Aufnahmen');

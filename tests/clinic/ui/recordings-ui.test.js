@@ -241,6 +241,74 @@ describe('recordings controller', () => {
         expect(client.request).toHaveBeenCalledTimes(2);
     });
 
+    it('does not remember a failed or malformed first response as an empty result', async () => {
+        const memory = createRecordingsMemory();
+        const client = fakeClient([{ outcome: 'network' }, { outcome: 'ok', data: {} }, ok([])]);
+        const first = make(client, { memory });
+        await first.start();
+        expect(first.state.loaded).toBe(false);
+        expect(first.state.error).toBeTruthy();
+        expect(first.countLabel()).toBe('');
+        first.dispose();
+        expect(memory.snapshot).toBeNull();
+
+        const reopened = make(client, { memory });
+        await reopened.start();
+        expect(reopened.state.loaded).toBe(false);
+        expect(reopened.countLabel()).toBe('');
+        await reopened.retry();
+        expect(reopened.state.loaded).toBe(true);
+        expect(reopened.state.error).toBeNull();
+        expect(reopened.countLabel()).toBe('0 Aufnahmen');
+    });
+
+    it('refreshes both loaded pages atomically and retries with fresh cursors and applied filters', async () => {
+        const client = fakeClient([ok([item('1')], 'old'), ok([item('2')], 'third'),
+            ok([item('3', { dictated_by: { id: 99, display_name: 'Extra' } })], 'fresh'), { outcome: 'network' },
+            ok([item('3')], 'retry'), ok([item('3'), item('2')])]);
+        const c = make(client);
+        c.state.draft.pool_id = '4';
+        await c.applyFilters();
+        await c.loadMore();
+        c.state.query = 'muster';
+        expect(c.countLabel()).toBe('2 von 2 geladenen Aufnahmen');
+
+        const refreshing = c.refresh();
+        expect(c.state.loading).toBe(true);
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        await refreshing;
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        expect(c.state.nextCursor).toBe('third');
+        expect(c.options.authors.some(author => author.value === '99')).toBe(false);
+        await c.retry();
+        expect(c.state.error).toBeNull();
+        expect(c.state.query).toBe('muster');
+        expect(c.visibleRows().map(row => row.key)).toEqual(['3', '2']);
+        expect(c.countLabel()).toBe('2 Aufnahmen');
+        expect(client.request.mock.calls.slice(2).map(([url]) => url)).toEqual([
+            '/recordings?limit=50&pool_id=4', '/recordings?limit=50&cursor=fresh&pool_id=4',
+            '/recordings?limit=50&pool_id=4', '/recordings?limit=50&cursor=retry&pool_id=4',
+        ]);
+    });
+
+    it('retries a failed next page without restarting the list and clears the snapshot on permission loss', async () => {
+        const memory = createRecordingsMemory();
+        const client = fakeClient([ok([item('1')], 'next'), { outcome: 'network' }, ok([item('2'), item('1')]),
+            { outcome: 'permission' }]);
+        const c = make(client, { memory });
+        await c.start();
+        await c.loadMore();
+        await c.retry();
+        expect(client.request.mock.calls.at(-1)[0]).toBe('/recordings?limit=50&cursor=next');
+        expect(c.visibleRows().map(row => row.key)).toEqual(['1', '2']);
+        await c.refresh();
+        expect(c.state.denied).toBe(true);
+        expect(c.countLabel()).toBe('');
+        expect(c.visibleRows()).toEqual([]);
+        expect(c.options.authors).toEqual([]);
+        expect(memory.snapshot).toBeNull();
+    });
+
     it('a filter change resets the cursor and rows', async () => {
         const client = fakeClient([ok([item('1')], 'c1'), ok([item('9')], null)]);
         const c = make(client);

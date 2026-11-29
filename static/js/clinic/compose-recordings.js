@@ -40,6 +40,7 @@ export const RecordingsView = {
             vue: props.vue || undefined,
             memory: props.memory || undefined,
             pendingFirst: true,
+            captureWindow: () => captureWindow(),
             onOpen: (payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit('open', payload); },
         });
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
@@ -77,7 +78,7 @@ export const RecordingsView = {
                 return;
             }
             trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
-            await c.load();
+            await c.refresh();
         }
 
         const onScroll = (event) => c.setScroll(event && event.target ? event.target.scrollTop : 0);
@@ -102,6 +103,36 @@ export const RecordingsView = {
             if (isWindow(host)) window.scrollTo(0, c.scrollTop());
             else host.scrollTop = c.scrollTop();
         };
+        function captureWindow() {
+            const list = root.value;
+            if (!list || !host) return;
+            const focus = document.activeElement;
+            const focusRow = focus?.closest('[data-recording-id]');
+            const action = focusRow && list.contains(focusRow) ? focus.dataset.rowAction : null;
+            const rows = () => Array.from(list.querySelectorAll('[data-recording-id]'));
+            const findRow = (id) => id && rows().find(row => row.dataset.recordingId === id);
+            const bounds = isWindow(host) ? { top: 0, bottom: window.innerHeight } : host.getBoundingClientRect();
+            const inView = (row) => {
+                const box = row.getBoundingClientRect();
+                return box.bottom > bounds.top && box.top < bounds.bottom;
+            };
+            const anchor = action && inView(focusRow) ? focusRow : rows().find(inView);
+            const top = anchor?.getBoundingClientRect().top;
+            const offset = hostScrollTop();
+            const listControlFocused = focus?.matches('[data-recordings-retry], [data-testid="load-more"]');
+            return async () => {
+                await V.nextTick();
+                if (root.value !== list) return;
+                const replacement = findRow(anchor?.dataset.recordingId);
+                c.setScroll(replacement ? hostScrollTop() + replacement.getBoundingClientRect().top - top : offset);
+                restoreScroll();
+                c.setScroll(hostScrollTop());
+                if (document.activeElement !== document.body || (!action && !listControlFocused)) return;
+                const button = Array.from(findRow(focusRow?.dataset.recordingId)?.querySelectorAll('[data-row-action]') || [])
+                    .find(sibling => sibling.dataset.rowAction === action);
+                (button || list.querySelector('[data-recordings-refresh]'))?.focus({ preventScroll: true });
+            };
+        }
         const active = V.ref(false);
         const pageVisible = V.ref(typeof document !== 'undefined' && !document.hidden);
         const visibilityChanged = () => { pageVisible.value = !document.hidden; };
@@ -132,12 +163,9 @@ export const RecordingsView = {
             });
         }
         if (typeof V.onActivated === 'function' && props.autoStart) {
-            V.onActivated(async () => {
+            V.onActivated(() => {
                 active.value = true;
-                if (await c.refreshIfChanged()) {
-                    await V.nextTick();
-                    restoreScroll();
-                }
+                void c.refreshIfChanged();
             });
         }
         if (typeof V.onDeactivated === 'function') V.onDeactivated(() => { active.value = false; });
@@ -245,24 +273,26 @@ export const RecordingsView = {
     <button type="button" class="btn btn--ghost btn--icon" data-testid="trash-toggle" aria-controls="crv-trash"
             aria-label="Papierkorb" title="Papierkorb" :aria-expanded="trashOpen" :disabled="trashBusy"
             @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-    <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
-            :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
+    <span v-if="c.state.loading && c.state.loaded" class="self-center" role="status">{{ t.refreshing }}</span>
+    <button type="button" class="btn btn--ghost btn--icon" data-recordings-refresh :aria-label="t.refresh" :title="t.refresh"
+            :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.refresh()"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
   </div>
   <div v-if="c.state.denied" role="alert" class="cl-alert" data-testid="denied-state">{{ t.denied }}</div>
   <template v-else>
     <div v-if="c.state.error" role="alert" class="cl-alert" :style="c.errorStyle" data-testid="load-error">
       <span><span v-if="c.state.stale">{{ t.stale }} </span>{{ c.state.error }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" @click="c.load()">{{ t.retry }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" data-recordings-retry
+              :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.retry()">{{ t.retry }}</button>
     </div>
-    <p v-if="c.searchPartial()" class="sort-label" role="status" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
-    <div v-if="c.state.loading" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
+    <p v-if="c.searchPartial() && c.visibleRows().length" class="sort-label" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
+    <div v-if="c.state.loading && !c.state.loaded" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
       <i class="fa-solid fa-spinner cl-spin" aria-hidden="true"></i>
       <p>{{ t.loading }}</p>
     </div>
     <div v-else-if="c.state.loaded && !c.visibleRows().length && !c.state.error" class="record-empty" data-testid="empty-state">
       <div class="empty-icon" aria-hidden="true">◉</div>
       <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
-      <p>{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
+      <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
     </div>
     <!-- One responsive list: the grid of .recording-row changes at the prototype breakpoints.
          The row and its secondary actions are separate native buttons. -->
@@ -287,8 +317,8 @@ export const RecordingsView = {
           <span v-if="g.countText" class="group-count">{{ g.countText }}</span>
         </div>
         <div class="record-group-list" data-testid="cards">
-          <div v-for="r in g.rows" :key="r.key" class="cl-reference-row record-row-frame">
-            <button type="button" class="recording-row record-row-grid" data-row data-card :data-id="r.dictationId" data-testid="open-link"
+          <div v-for="r in g.rows" :key="r.key" class="cl-reference-row record-row-frame" :data-recording-id="r.dictationId">
+            <button type="button" class="recording-row record-row-grid" data-row data-card data-row-action="open" :data-id="r.dictationId" data-testid="open-link"
                     :disabled="!r.dictationId" :aria-label="r.ariaLabel"
                     :aria-describedby="[
                       'crv-workflow-' + r.key, r.typeLabel && 'crv-type-' + r.key,
@@ -332,9 +362,9 @@ export const RecordingsView = {
               <span class="record-duration">{{ r.duration }}</span>
             </button>
             <div v-if="r.dictationId" class="record-actions">
-              <button v-if="r.canCorrect" type="button" class="btn btn--primary" :aria-describedby="'crv-title-' + r.key"
+              <button v-if="r.canCorrect" type="button" class="btn btn--primary" data-row-action="correction" :aria-describedby="'crv-title-' + r.key"
                       @click="c.open(r, 'correction')">{{ t.checkText }}</button>
-              <button type="button" class="btn btn--quiet btn--icon record-chevron" :aria-label="t.openDetails" :title="t.openDetails"
+              <button type="button" class="btn btn--quiet btn--icon record-chevron" data-row-action="details" :aria-label="t.openDetails" :title="t.openDetails"
                       :aria-describedby="'crv-title-' + r.key" @click="c.open(r, 'details')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </button>
@@ -344,7 +374,7 @@ export const RecordingsView = {
       </section>
     </div>
     <div v-if="c.state.loaded && c.state.nextCursor" class="cl-more">
-      <button type="button" class="btn btn--ghost" data-testid="load-more" :disabled="c.state.loadingMore" @click="c.loadMore()">
+      <button type="button" class="btn btn--ghost" data-testid="load-more" style="min-height: 48px" :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.loadMore()">
         {{ c.state.loadingMore ? t.loadingMore : t.loadMore }}
       </button>
     </div>

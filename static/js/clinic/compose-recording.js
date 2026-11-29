@@ -1002,7 +1002,7 @@ export function createRecordingViewController(options) {
         return state.mode === 'file' ? state.filePhase : machine.getState().phase;
     }
 
-    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && allowed()
+    const canUseRecorder = () => opts.active?.() !== false && !state.disposed && !switchingUser && state.mode === 'record' && allowed()
         && !(opts.draftMetadata && created());
     // The mounted compose view requires an explicit template; direct controllers can start a report.
     const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
@@ -1872,6 +1872,7 @@ export const RecordingView = {
             focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
             recorderOnly: () => recorderOnly.value,
+            active: () => props.active,
             oneButton: true,
             draftMetadata: true,
             draftId: props.target ? (props.target.append ? null : props.target.id) : history?.state?.recordingDraftId,
@@ -1904,6 +1905,7 @@ export const RecordingView = {
         });
         V.watch?.(() => props.active, (active) => {
             if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
+            c.handmic.sync();
         });
         ctx?.expose?.({
             resumeTake: (send) => {
