@@ -87,7 +87,7 @@ describe('P04 draft submission', () => {
         expect(request).not.toHaveBeenCalled();
         expect(controller.model()).toMatchObject({ canSubmit: true, created: { dictationId: id } });
         expect(RECORDING_TEMPLATE).toContain(':dictation-id="m.created.dictationId"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview && !m.retryingTake" class="draft-protection"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview" class="draft-protection"');
 
         let confirmSend;
         request.mockResolvedValueOnce(preview)
