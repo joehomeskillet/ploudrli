@@ -117,16 +117,20 @@ it('inserts an eligible text block at the selection as one undoable edit', async
         expect(view.canEdit.value).toBe(true);
         const editor = { selectionStart: 6, selectionEnd: 10, setSelectionRange: vi.fn(), focus: vi.fn() };
         view.setTextEl(editor);
-        await view.toggleTemplates();
+        await view.toggleChoice({});
         expect(view.blocks.value.items).toEqual([{ id: 'block-1', title: 'Testbaustein' }]);
         await view.pickBlock('block-1');
+        expect(view.choice.value.preview).toBe('Praxis');
+        expect(view.text.value).toBe('Hallo Welt heute');
+        view.insertChoice();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(view.text.value).toBe('Hallo Praxis heute');
         expect(editor.setSelectionRange).toHaveBeenCalledWith(12, 12);
         expect(editor.focus).toHaveBeenCalled();
         expect(view.tb.undo()).toBe(true);
         expect(view.text.value).toBe('Hallo Welt heute');
         eligible = false;
-        await view.toggleTemplates();
+        await view.toggleChoice({});
         await view.pickBlock('block-1');
         expect(view.text.value).toBe('Hallo Welt heute');
         expect(view.blocksError.value).toBe(TEXT.blocksFailed);
@@ -517,6 +521,48 @@ describe('loading and shared state', () => {
         expect(bare.recordingId()).toBeNull();
         c.dispose();
         bare.dispose();
+    });
+});
+
+describe('document preview', () => {
+    it('ignores a cancelled response after another source opens and rejects a changed revision', async () => {
+        let finishOld;
+        const old = new Promise((resolve) => { finishOld = resolve; });
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({ links: [] })),
+            'GET /templates/old/preview': () => old,
+            'GET /templates/current/preview': ok({ text: 'Aktuelle Vorlage', text_revision_id: 'r1' }),
+            'GET /templates/stale/preview': ok({ text: 'Veraltete Vorlage', text_revision_id: 'r2' }),
+        }));
+        const vue = {
+            ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
+            computed: (fn) => ({ get value() { return fn(); } }),
+        };
+        const view = CorrectionView.components.CorrectionBody.setup(
+            { client, dictationId: 'd1', currentUser: user, vue }, { emit() {} },
+        );
+        const field = { value: 'Hallo Welt heute', selectionStart: 0, selectionEnd: 0, selectionDirection: 'none' };
+        const opener = {};
+        try {
+            view.setTextEl(field);
+            await view.c.start();
+            await view.c.editor.acquire();
+            await view.toggleChoice(opener);
+            const pending = view.pickTemplate('old');
+            view.closeChoice();
+            await view.toggleChoice(opener);
+            await view.pickTemplate('current');
+            finishOld(ok({ text: 'Überholte Antwort', text_revision_id: 'r1' }));
+            await pending;
+            expect(view.choice.value.preview).toBe('Aktuelle Vorlage');
+
+            await view.pickTemplate('stale');
+            expect(view.choice.value).toBeNull();
+            expect(view.text.value).toBe('Hallo Welt heute');
+            expect(view.dirty.value).toBe(false);
+        } finally {
+            view.c.dispose();
+        }
     });
 });
 
