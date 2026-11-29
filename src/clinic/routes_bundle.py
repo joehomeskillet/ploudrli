@@ -28,7 +28,6 @@ from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import richtext_formats as formats, startup
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.parity_dispatch import _PROBLEMS, JSON, CommandProblem, RunOnce
 from src.clinic.rich_text_doc import RichTextError
 from src.clinic.richtext import SCHEMA_VERSION, CanonicalDocument, Node, Segment
@@ -101,8 +100,6 @@ def create_blueprint(
 
     @blueprint.before_request
     def authenticate():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

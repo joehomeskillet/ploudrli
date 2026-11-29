@@ -39,7 +39,6 @@ from wtforms.validators import ValidationError
 
 from src.clinic import statistics_retention as retention
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import _problem
 from src.clinic.pools import ClinicAuthorPool
@@ -61,7 +60,7 @@ _ARGS = frozenset({
     "time_basis", "from", "to", "grain", "group_by", "expected_version", "report",
     "author_user_id", "typist_user_id",
 })
-_REFUSED = frozenset({"not_statistics", "no_grant", "capability_denied", "clinic_mode_off"})
+_REFUSED = frozenset({"not_statistics", "no_grant", "capability_denied"})
 _GRANT_KEYS = frozenset({"expected_version", "scope", "author_ids", "pool_ids"})
 _SAMPLE_ACTIONS = {
     ("GET", "clinic_recordings.list_recordings", 200): retention.USAGE,
@@ -92,19 +91,13 @@ def _versioned(response, version, status=200):
     return _reply(response, status)
 
 
-def _browser_session():
-    if not clinic_mode_enabled():
-        abort(404)
-    return _signed_in()
-
-
 def _signed_in():
     return (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id())
 
 
 def _synthetic_staging():
-    return clinic_mode_enabled() and os.environ.get("CLINIC_PROFILE", "").strip().lower() == "staging"
+    return os.environ.get("CLINIC_PROFILE", "").strip().lower() == "staging"
 
 
 def _now():
@@ -147,7 +140,7 @@ def _query(args, *, allow_reports: bool) -> tuple[StatisticsQuery, int | None]:
 
 
 def _aggregate_response(build_response, *, allow_reports=False):
-    if not _browser_session():
+    if not _signed_in():
         return _fail("UNAUTHORIZED")
     account = db.session.get(ClinicAccountPolicy, current_user.id)
     if account is None or account.status != "active":
@@ -187,7 +180,7 @@ def export_csv():
 
 
 def _grant_admin_refusal():
-    if not _browser_session():
+    if not _signed_in():
         return _fail("UNAUTHORIZED")
     if not _is_active_site_admin(db.session, current_user):
         return _fail("FORBIDDEN")
