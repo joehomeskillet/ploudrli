@@ -130,7 +130,7 @@ def _capture(page, focus, dest, state, *, modal=False):
                 page.locator('button.v8-theme').click()
                 avatar.click()
         expect(page.locator('html.dark')).to_have_count(int(theme == 'dark'))
-        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+        for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({'width': width, 'height': height})
             focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             if dest is not None:
@@ -364,9 +364,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.set_viewport_size({"width": 1440, "height": 900})
             if artifacts is not None:
                 page.screenshot(path=artifacts / "p07-confirm-1440.png")
-            page.set_viewport_size({"width": 390, "height": 844})
-            if artifacts is not None:
-                page.screenshot(path=artifacts / "p07-confirm-390.png")
             with Session(engine) as session:
                 recording_id = session.get(ClinicDictation, did).recording_id
                 prior_audit = {item.id: item.to_dict() for item in
@@ -414,15 +411,6 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
-            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
-            for fmt in ('docx', 'odt'):
-                with output_page.expect_response(
-                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
-                ) as file_export:
-                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
-                job = file_export.value.json()
-                assert (file_export.value.status, job['status']) == (201, 'ready')
-                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)

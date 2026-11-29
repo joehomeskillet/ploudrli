@@ -106,13 +106,13 @@ def show_activity(page, base):
     expect(history).to_contain_text("Automatische Transkription")
 
 
-def show_recording(page, base):
+def show_recording(page, base, *, recorder_only=False):
     support._open_shell_view(page, base, "#/neu")
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
     expect(view.get_by_test_id("author")).to_have_count(0)
     file_link = view.get_by_role("link", name="oder Datei hochladen", exact=True)
-    if page.evaluate("matchMedia('(width < 768px), (pointer: coarse)').matches"):
+    if recorder_only or page.evaluate("matchMedia('(width < 768px), (pointer: coarse)').matches"):
         expect(file_link).to_have_count(0)
     else:
         expect(file_link).to_be_visible()

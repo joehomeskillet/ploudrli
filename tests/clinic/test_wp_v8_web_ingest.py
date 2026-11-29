@@ -57,8 +57,7 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
         s.update(browser_session(uid))
         s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         return client.post('/upload', data={'file': (io.BytesIO(content), filename), **fields},
                            content_type='multipart/form-data')
 

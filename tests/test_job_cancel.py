@@ -26,7 +26,7 @@ from sqlalchemy import event, text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
 from src.services.job_queue import FairJobQueue, job_queue
@@ -40,6 +40,10 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
+# Outbound notices (email, webhook) are retired: the queue has none of
+# these senders left, so a cancel cannot send one.
+RETIRED_NOTICES = ('_emit_failure_email', '_emit_completion_email', '_emit_failure_webhook',
+                   '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -71,12 +75,13 @@ def _queue_app():
 
 @pytest.fixture
 def notices():
-    with patch('src.services.webhook_dispatch.emit_webhook_event') as raw:
-        yield {'raw': raw}
+    """The queue sends no outbound notice; nothing is left to mock."""
+    yield {}
 
 
 def _assert_no_notice(notices):
-    notices['raw'].assert_not_called()
+    for name in RETIRED_NOTICES:
+        assert not hasattr(job_queue, name), name
 
 
 def _user(admin=False):
@@ -691,6 +696,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
         db.session.commit()
         _mark(job.id)
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_summarization', side_effect=finish_then_cancel):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job.id)
@@ -698,7 +704,7 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    notices['raw'].assert_not_called()
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
@@ -726,11 +732,12 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     class Permanent(Exception):
         permanent = True
 
+    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_audio_job', side_effect=Permanent('audio_too_long')):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    notices['raw'].assert_not_called()
+    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):

@@ -264,17 +264,12 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         state = "rows" if visible else "empty"
                         if not visible:
                             expect(view.get_by_test_id("empty-state")).to_contain_text("Keine Diktate")
-                        for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                        for width, height in ((1440, 900), (1280, 720)):
                             page.set_viewport_size({"width": width, "height": height})
                             assert_columns()
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                             stem = f"p068-{width}x{height}-{theme}-{state}"
-                            if width == 390:
-                                page.screenshot(path=Path(output) / f"{stem}-top.png", animations="disabled")
-                                target = rows.first if visible else view.get_by_test_id("empty-state")
-                                target.evaluate("element => element.scrollIntoView({block: 'center'})")
-                                expect(target).to_be_in_viewport()
-                            elif width == 1280 and visible:
+                            if width == 1280 and visible:
                                 rows.last.scroll_into_view_if_needed()
                             page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
                             (Path(output) / f"{stem}.html").write_text(page.content(), encoding="utf-8")

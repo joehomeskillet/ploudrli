@@ -506,7 +506,7 @@ export function useAudio(state, utils) {
     const startRecording = async (mode = 'microphone', resumeContext = null) => {
         if (isPreparingRecording.value || isRecording.value) return false;
         isPreparingRecording.value = true;
-        const clinicTake = isClinicRecordingView();
+        const clinicTake = isClinicRecordingView() && !resumeContext?.sessionId;
 
         try {
             if (clinicTake && mode === 'microphone') {
@@ -1029,7 +1029,7 @@ export function useAudio(state, utils) {
             // straight to the server. A failure here logs and falls back to
             // local-only recording — the user's audio is never blocked on
             // a network round-trip.
-            if (!clinicTake && _serverRecordingChunksEnabled()) {
+            if (!clinicTake && (_serverRecordingChunksEnabled() || (resumeContext?.sessionId && isClinicRecordingView()))) {
                 try {
                     let startIndex = 1;
                     if (resumeContext && resumeContext.sessionId) {
@@ -1235,7 +1235,7 @@ export function useAudio(state, utils) {
             cancelAnimationFrame(animationFrameId.value);
             animationFrameId.value = null;
         }
-        showToast(
+        if (!state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingPaused')) || 'Recording paused',
             'fa-circle-pause',
             3000
@@ -1256,7 +1256,7 @@ export function useAudio(state, utils) {
         }
         if (isPaused) isPaused.value = false;
         drawVisualizers();  // restart the level meter
-        showToast(
+        if (!state.recorderOnly?.value) showToast(
             (utils.t && utils.t('toasts.recordingResumed')) || 'Recording resumed',
             'fa-circle-play',
             3000

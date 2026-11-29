@@ -112,9 +112,6 @@ def test_stale_queue_outcomes_leave_replacement_untouched(prepared, monkeypatch,
     _, source, _ = prepared
     job = _repeat(source)
     claimed = _claim(job.id)
-    from src.services import webhook_dispatch
-    emit = Mock()
-    monkeypatch.setattr(webhook_dispatch, 'emit_webhook_event', emit)
     release_remote_task = Mock()
     monkeypatch.setattr(job_queue, '_release_remote_task', release_remote_task)
     expected = {}

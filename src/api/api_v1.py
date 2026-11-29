@@ -1187,7 +1187,6 @@ CAPABILITY_FEATURES = {
     'storage_quota': True,
     'changes_feed': True,
     'etags': True,
-    'webhook_signature_v2': True,
     'external_refs': True,
     'upload_idempotency': True,
     'chat_sources': True,

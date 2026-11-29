@@ -12,8 +12,11 @@ from typing import Iterator
 import pytest
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from test_audit_live_session_browser import ART, VIEWPORTS, _theme
+from test_audit_live_session_browser import ART, _theme
 from test_wp_mount_correction import PASSWORD, ROOT, SERVER, _env, _launch, _login
+
+# Phones show only the recorder; #/live there is covered by test_mobile_recorder_only.py (MB-01).
+VIEWPORTS = ((1440, 900), (1280, 720))
 
 AUTHOR = "author215@local.test"
 API = "/api/clinic/v1/live/drafts"

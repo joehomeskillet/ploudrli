@@ -193,12 +193,10 @@ def test_a_summary_for_a_reused_id_is_not_stored_on_the_new_upload(rec_id):
         return MagicMock(choices=[MagicMock(message=MagicMock(content="Old summary", reasoning=None))])
 
     with patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", side_effect=llm), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
+         patch.object(proc, "call_llm_completion", side_effect=llm):
         with app.app_context():
             with pytest.raises(proc.RecordingDeletedDuringJob):
                 proc.generate_summary_only_task(app.app_context(), rec_id)
-    emit.assert_not_called()
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert (rec.status, rec.summary, rec.error_message) == ("QUEUED", None, None)

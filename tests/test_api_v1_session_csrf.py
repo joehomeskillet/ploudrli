@@ -1,8 +1,10 @@
 """Browser sessions on the CSRF-exempt API blueprints (#478).
 
-api_v1_bp and webhooks_bp are exempt from CSRF so that token clients need
-no CSRF token. A request signed in by the browser session or the remember-me
-cookie must still present one; token clients keep working unchanged.
+api_v1_bp is exempt from CSRF so that token clients need no CSRF token.
+A request signed in by the browser session or the remember-me cookie must
+still present one; token clients keep working unchanged. The retired webhook
+routes are unmatched. CSRF does not run when the request has no endpoint, so
+the answer is 404 rather than a CSRF rejection.
 """
 
 import os
@@ -96,12 +98,13 @@ def test_session_delete_without_csrf_token_is_rejected(csrf_on):
     assert db.session.get(Tag, tag.id) is not None
 
 
-def test_session_post_to_webhooks_without_csrf_token_is_rejected(csrf_on):
+def test_session_post_to_removed_webhooks_is_json_not_found(csrf_on):
     user = _make_user()
     client = _session_client(user)
     resp = client.post('/api/v1/webhooks', json={
         'name': 'x', 'url': 'https://example.invalid/hook', 'events': ['recording.created']})
-    assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
+    assert resp.status_code == 404, (resp.status_code, resp.data)
+    assert b'csrf_reason' not in resp.data
 
 
 def test_remember_cookie_without_csrf_token_is_rejected(csrf_on):
