@@ -22,9 +22,8 @@ export const MAX_FILTERS = 20;
 export const MAX_NAME_LENGTH = 60;
 export const MAX_CONDITIONS = 20;
 export const MAX_QUERY_LENGTH = 200;
-// V8 P02: staff_pool and lease_holder filter by ID; author is "Diktiert von". The server-side
-// field list (src/clinic/saved_filters.py) must accept staff_pool and lease_holder before use.
-export const FIELDS = ['status', 'priority', 'author', 'staff_pool', 'lease_holder', 'pool', 'title', 'created', 'deadline', 'assignee', 'audio_seconds'];
+// staff_pool and lease_holder are not offered: src/clinic/saved_filters.py does not support them. 'author' is "Diktiert von".
+export const FIELDS = ['status', 'priority', 'author', 'pool', 'title', 'created', 'deadline', 'assignee', 'audio_seconds'];
 export const OPERATORS = ['eq', 'ne', 'contains', 'startswith', 'lt', 'le', 'gt', 'ge', 'in', 'is_null'];
 
 const META_KEY = /^[a-z0-9_]{1,40}$/;
@@ -39,7 +38,7 @@ export const LABELS = Object.freeze({
     field: 'Feld',
     op: 'Operator',
     value: 'Wert',
-    search: 'Metadatensuche',
+    search: 'Suchen nach Name, Team oder Fallnummer',
     filter: 'Erweiterte Filter',
     editor: 'Filter bearbeiten',
     activeCount: 'Aktive Bedingungen',
@@ -58,7 +57,7 @@ export const LABELS = Object.freeze({
     },
     fields: {
         status: 'Status', priority: 'Priorität', author: 'Diktiert von (ID)', staff_pool: 'Schreibkräfte-Pool (ID)',
-        lease_holder: 'Übernommen von (ID)', pool: 'Autorenpool', title: 'Titel',
+        lease_holder: 'Übernommen von (ID)', pool: 'Gruppe der Diktierenden', title: 'Titel',
         created: 'Erstellt', deadline: 'Frist', assignee: 'Zugewiesen an', audio_seconds: 'Audiodauer',
     },
     errors: {
@@ -392,7 +391,8 @@ export const WorklistFiltersPanel = {
     <label for="wf-search" class="searchwrap">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
       <span class="cl-sr-only">{{ labels.search }}</span>
-      <input id="wf-search" type="search" maxlength="200" autocomplete="off" :placeholder="labels.search" :value="s.query"
+      <input id="wf-search" type="search" maxlength="200" autocomplete="off" :placeholder="labels.search" v-model.lazy="s.query"
+             class="placeholder:text-ui-text-muted max-sm:placeholder:text-xs"
              style="min-height: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent"
              @keydown.enter.prevent="controller.setQuery($event.target.value)"
              @change="controller.setQuery($event.target.value)">

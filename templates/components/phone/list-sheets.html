@@ -7,7 +7,7 @@
 {% call phone_sheet('menu', "t('phone.menu')", drawer=true) %}
     <div class="ph-acct">
         <span class="ph-acct__avatar" aria-hidden="true"><i class="fas fa-user"></i></span>
-        <span class="ph-acct__name" dir="auto">{% if current_user.is_authenticated %}{{ current_user.name or current_user.username }}{% else %}Speakr{% endif %}</span>
+        <span class="ph-acct__name" dir="auto">{% if current_user.is_authenticated %}{{ current_user.name or current_user.username }}{% else %}Ploudrli{% endif %}</span>
         <button type="button" class="ph-ib" data-phone-sheet-close @click="closePhoneSheet()" :aria-label="t('buttons.close')" :title="t('buttons.close')">
             <i class="fas fa-times" aria-hidden="true"></i>
         </button>
@@ -31,7 +31,7 @@
                :class="n.level === 'error' ? 'fa-circle-exclamation text-red-500' : (n.level === 'warning' ? 'fa-triangle-exclamation text-amber-500' : 'fa-circle-info text-[var(--text-accent)]')"></i>
             <div class="flex-1 min-w-0">
                 <p class="break-words" v-text="notificationText(n)"></p>
-                <a v-if="n.link" :href="n.link" class="text-[var(--text-accent)]" v-text="t('notifications.view')"></a>
+                <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open class="text-[var(--text-accent)]" v-text="t('notifications.view')"></a>
             </div>
             <button type="button" class="ph-ib" @click.stop="dismissNotification(n.id)" :aria-label="t('notifications.dismiss')" :title="t('notifications.dismiss')">
                 <i class="fas fa-xmark" aria-hidden="true"></i>

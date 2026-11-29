@@ -1,5 +1,6 @@
 {#- The account view does not pass clinic_mode (src/api/auth.py); derive it from the app: the clinic blueprints exist only in CLINIC_MODE. -#}
 {%- set clinic_mode = clinic_mode if clinic_mode is defined else ('clinic_worklist' in url_for.__self__.blueprints) -%}
+{% from 'components/brand-lockup.html' import brand_lockup -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'en' }}" class="h-full">
 <head>
@@ -8,8 +9,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <title>{{ title }} - Speakr</title>
-    <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" type="image/svg+xml">
+    <title>{{ title }} - Ploudrli</title>
+    {% include 'includes/brand-head.html' %}
         <!-- All dependencies bundled locally for offline support -->
         <!-- All dependencies bundled locally for offline support -->
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/css/fontawesome.min.css', v=app_version) }}">
@@ -461,6 +462,78 @@
         }
 
         /* Custom themed audio player for speaker snippets */
+        .tab-content-wrapper :is(h1, h2, h3, h4),
+        .modal-overlay .modal-title {
+            min-width: 0;
+            overflow-wrap: break-word;
+            text-wrap: balance;
+        }
+
+        .v8-focus .ui-theme-picker__head .t-label {
+            text-transform: none;
+            letter-spacing: normal;
+        }
+
+        {% if clinic_mode %}
+        .text-\[10px\]:not(i,svg) { font-size: var(--ui-label-min); }
+        @media (max-width: 530px) {
+            #tabs-container > .tab { flex: 0 0 auto; }
+            :is(main,.modal-overlay) :is(.tab,.tabs-scroller__nav,button,.btn,select),
+            :is(main,.modal-overlay) input:not([type=hidden],[type=checkbox],[type=radio]) {
+                min-width: var(--ui-touch-min);
+                min-height: var(--ui-touch-min);
+            }
+        }
+        {% endif %}
+
+        :is(.tab-content-wrapper, .modal-overlay) :is(input, select, textarea):not([type="hidden"], [type="range"], .sr-only, [disabled]) {
+            border-color: var(--text-muted);
+            min-width: 0;
+        }
+
+        :is(.tab-content-wrapper, .modal-overlay) :is(input, select, textarea, button, a):focus-visible,
+        .snippet-audio-progress:focus-within, #copyTokenBtn:focus-visible {
+            outline: 2px solid var(--text-accent);
+            outline-offset: 2px;
+        }
+
+        :is(#tagProtectFromDeletion, #folderProtectFromDeletion):focus-visible {
+            outline-color: var(--border-focus);
+        }
+
+        #folderModalTabs, #folderModal .modal-footer {
+            flex-wrap: wrap;
+        }
+
+        #folderModal .modal-footer .btn, #tokenSecretModal .modal-footer .btn {
+            min-height: 48px;
+        }
+
+        #folderModalTabs button, #createFolderBtn, #createNamingTemplateBtn,
+        #testNamingTemplateBtn, #cancelNamingTemplateBtn, #deleteNamingTemplateBtn,
+        .view-snippets-btn, #newTokenValue, #copyTokenBtn {
+            min-height: 48px;
+        }
+
+        #copyTokenBtn {
+            transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+
+        #copyTokenBtn[data-copied] {
+            background: var(--bg-success-light);
+            border-color: var(--border-success);
+            color: var(--text-success-strong);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .snippet-audio-container .snippet-audio-btn,
+            .snippet-audio-container .snippet-audio-progress-bar, #copyTokenBtn {
+                transition: none;
+            }
+        }
+
         .snippet-audio-container {
             display: flex;
             align-items: center;
@@ -469,12 +542,13 @@
             background: var(--bg-tertiary);
             border: 1px solid var(--border-secondary);
             border-radius: 6px;
-            width: 100%;
+            flex: 1;
+            min-width: 0;
         }
 
         .snippet-audio-btn {
-            width: 24px;
-            height: 24px;
+            width: 48px;
+            height: 48px;
             border-radius: 50%;
             background: var(--bg-accent);
             color: var(--text-accent);
@@ -494,26 +568,43 @@
 
         .snippet-audio-progress {
             flex: 1;
+            min-width: 0;
+            height: 48px;
+            position: relative;
+            display: grid;
+            align-items: center;
+        }
+
+        .snippet-audio-progress input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .snippet-audio-track {
+            display: block;
             height: 4px;
             background: var(--bg-secondary);
+            border: 1px solid var(--text-muted);
             border-radius: 2px;
-            position: relative;
-            cursor: pointer;
             overflow: hidden;
         }
 
         .snippet-audio-progress-bar {
-            position: absolute;
-            left: 0;
-            top: 0;
+            display: block;
             height: 100%;
-            background: var(--bg-accent);
-            border-radius: 2px;
-            transition: width 0.1s linear;
+            background: var(--text-accent);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.1s linear;
         }
 
         .snippet-audio-time {
-            font-size: 10px;
+            font-size: {% if clinic_mode %}var(--ui-label-min){% else %}10px{% endif %};
             color: var(--text-muted);
             font-variant-numeric: tabular-nums;
             flex-shrink: 0;
@@ -531,7 +622,7 @@
     {% include 'includes/ui_theme.html' %}
     <script src="{{ url_for('static', filename='js/timezone-sync.js', v=app_version) }}" defer></script>
 </head>
-<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] h-full flex flex-col overflow-hidden">
+<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] h-full flex flex-col overflow-hidden{% if clinic_mode %} v8-focus{% endif %}">
     {% set page_label = 'Account' %}
     {% set page_label_key = 'nav.account' %}
     {% include 'components/page-header.html' %}
@@ -731,7 +822,7 @@
                              set) flow into one section since they're both
                              ways the user authenticates into the account.
                              "Go to Recordings" link removed; the
-                             page-header Speakr logo is the natural exit. -->
+                             page-header logo is the natural exit. -->
                         <div>
                             <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.signInSecurity">Sign-in &amp; security</h3>
                             <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4">
@@ -809,7 +900,7 @@
                             <span id="autoSummarizationToggleLabel" class="text-sm text-[var(--text-secondary)]" data-i18n="account.autoSummarize">Auto-summarize</span>
                             <label class="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" id="autoSummarizationToggle" aria-labelledby="autoSummarizationToggleLabel" class="sr-only peer" {% if auto_summarization %}checked{% endif %}>
-                                <div class="w-11 h-6 bg-[var(--bg-tertiary)] peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[var(--border-focus)] rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-[var(--text-muted)] after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--bg-accent)] peer-checked:after:bg-white"></div>
+                                <div class="w-11 h-6 bg-[var(--bg-tertiary)] peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[var(--border-focus)] rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-[var(--text-muted)] after:rounded-full after:h-5 after:w-5 after:transition-transform motion-reduce:after:transition-none peer-checked:bg-[var(--bg-accent)] peer-checked:after:bg-white"></div>
                             </label>
                         </div>
                         {% else %}
@@ -1051,7 +1142,7 @@
                                         <input type="text" name="transcription_hotwords" id="transcription_hotwords"
                                                value="{{ current_user.transcription_hotwords or '' }}"
                                                data-i18n-placeholder="account.defaultHotwordsPlaceholder"
-                                               placeholder="e.g., Speakr, CTranslate2, PyAnnote, SDRs"
+                                               placeholder="e.g., Ploudrli, CTranslate2, PyAnnote, SDRs"
                                                class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
                                         <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="help.defaultHotwordsHelp">
                                             Comma-separated words or phrases to recognize more reliably, such as brand names, acronyms and technical terms.
@@ -1096,8 +1187,8 @@
                              applied at once and saved with the account. The colour
                              scheme and light/dark mode stay in the appearance
                              dialog of the main page. -->
-                        <section id="account-appearance" class="mb-6 space-y-3">
-                            <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide">{{ ui_theme_labels.appearance }}</h3>
+                        <section id="account-appearance" class="mb-6 space-y-3" aria-labelledby="account-appearance-title">
+                            <header><h3 id="account-appearance-title" class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %}">{{ ui_theme_labels.appearance }}</h3></header>
                             {% include 'includes/ui_theme_picker.html' %}
                             <a href="{{ url_for('recordings.index') }}?open=appearance" class="btn btn--ghost btn--sm">
                                 <i class="fas fa-palette" aria-hidden="true"></i><span>{{ ui_theme_labels.colorSchemeLink }}</span>
@@ -1111,7 +1202,7 @@
 
                             <!-- Left column: Language Preferences -->
                             <div class="space-y-4">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide" data-i18n="account.languagePreferences">Language preferences</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %}" data-i18n="account.languagePreferences">Language preferences</h3>
                                 <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
                                     <div>
                                         <label for="ui_language" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.interfaceLanguage">Interface language</label>
@@ -1169,7 +1260,7 @@
                                 <!-- The assistant's name (src/utils/assistant_name.py),
                                      shown in the recording chat and on the Ask
                                      page; empty means Ambrose. -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.assistantSection">Assistant</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.assistantSection">Assistant</h3>
                                 <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
                                     <div>
                                         <label for="assistant_name" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="preferences.assistantName">Assistant's name</label>
@@ -1180,7 +1271,7 @@
                                     </div>
                                 </div>
 
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.filenameDatesSection">Meeting date from filename</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.filenameDatesSection">Meeting date from filename</h3>
                                 <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
                                     <label class="flex items-start gap-3 cursor-pointer">
                                         <input type="checkbox" id="prefParseFilenameDates" name="parse_filename_dates" {% if current_user.parse_filename_dates %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
@@ -1216,7 +1307,7 @@
 
                             <!-- Right column: Display + Editor toggles -->
                             <div class="space-y-4">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide" data-i18n="preferences.transcriptDisplay">Transcript display</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %}" data-i18n="preferences.transcriptDisplay">Transcript display</h3>
                                 <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
                                     <input type="checkbox" id="prefShowTimestampsSimpleView" name="show_timestamps_simple_view" {% if current_user.show_timestamps_simple_view %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
                                     <span class="flex-1">
@@ -1226,7 +1317,7 @@
                                 </label>
 
                                 {% if email_notifications_available %}
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.notifications">Notifications</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.notifications">Notifications</h3>
                                 <input type="hidden" name="email_notifications_shown" value="1">
                                 <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
                                     <input type="checkbox" id="prefNotifyEmailOnCompletion" name="notify_email_on_completion" {% if current_user.notify_email_on_completion %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
@@ -1237,7 +1328,7 @@
                                 </label>
                                 {% endif %}
 
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.transcriptEditor">Transcript editor</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.transcriptEditor">Transcript editor</h3>
                                 <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
                                     <input type="checkbox" id="prefEditorAutosave" name="editor_autosave" {% if current_user.editor_autosave %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
                                     <span class="flex-1">
@@ -1246,7 +1337,7 @@
                                     </span>
                                 </label>
 
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.keyboard">Keyboard</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.keyboard">Keyboard</h3>
                                 <input type="hidden" name="keyboard_shortcuts_shown" value="1">
                                 <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
                                     <input type="checkbox" id="prefKeyboardShortcuts" name="keyboard_shortcuts" {% if current_user.keyboard_shortcuts is not sameas false %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
@@ -1256,7 +1347,7 @@
                                     </span>
                                 </label>
 
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="preferences.translation">Translation</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="preferences.translation">Translation</h3>
                                 {% if auto_translation_available %}
                                 <input type="hidden" name="auto_translation_shown" value="1">
                                 <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
@@ -1275,7 +1366,7 @@
                                      it controlled was a display preference
                                      and the dedicated tab was hard to find
                                      for one setting). -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="display.audioPlayerSection">Audio player</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="display.audioPlayerSection">Audio player</h3>
                                 <p class="text-xs text-[var(--text-muted)]" data-i18n="display.audioPlayerPositionHelp">Where the player sits on a recording's page</p>
                                 {% set apos = current_user.audio_player_position or 'bottom' %}
                                 <div class="grid grid-cols-2 gap-2">
@@ -1298,7 +1389,7 @@
                                 <!-- Which sort the recordings list opens with in a browser
                                      that has not saved its own choice. The Sort menu in the
                                      list still overrides it per browser. -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide pt-4" data-i18n="display.recordingsListSection">Recordings list</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} pt-4" data-i18n="display.recordingsListSection">Recordings list</h3>
                                 <p class="text-xs text-[var(--text-muted)]" data-i18n="display.defaultSortHelp">Order of the list in a browser where you haven't picked a sort. A sort picked from the list's Sort menu takes priority there.</p>
                                 {% set dsort = current_user.default_recording_sort or 'created_at' %}
                                 <div class="grid grid-cols-2 gap-2">
@@ -1347,7 +1438,7 @@
                             <span id="autoSpeakerLabellingToggleLabel" class="text-sm text-[var(--text-secondary)] hidden sm:inline" data-i18n="account.autoLabel">Auto-label</span>
                             <label class="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" id="autoSpeakerLabellingToggle" aria-labelledby="autoSpeakerLabellingToggleLabel" class="sr-only peer" {% if auto_speaker_labelling %}checked{% endif %}>
-                                <div class="w-11 h-6 bg-[var(--bg-tertiary)] peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[var(--border-focus)] rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-[var(--text-muted)] after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--bg-accent)] peer-checked:after:bg-white"></div>
+                                <div class="w-11 h-6 bg-[var(--bg-tertiary)] peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[var(--border-focus)] rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-[var(--text-muted)] after:rounded-full after:h-5 after:w-5 after:transition-transform motion-reduce:after:transition-none peer-checked:bg-[var(--bg-accent)] peer-checked:after:bg-white"></div>
                             </label>
                             {# Confidence threshold only tunes embedding (voice) matching; the contextual LLM path has no similarity score, so it is hidden there. #}
                             {% if speaker_embeddings_enabled %}
@@ -1478,8 +1569,8 @@
                     <h2 class="text-2xl font-semibold text-[var(--text-primary)] mb-6" data-i18n="folderManagement.title">Folder management</h2>
 
                     <div class="mb-6">
-                        <div class="flex justify-between items-center mb-4">
-                            <p class="text-[var(--text-secondary)]" data-i18n="folderManagement.description">A recording can be in one folder but have many tags. Tag prompts take priority over folder prompts, and folder prompts over your own.</p>
+                        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                            <p class="flex-1 basis-64 text-[var(--text-secondary)]" data-i18n="folderManagement.description">A recording can be in one folder but have many tags. Tag prompts take priority over folder prompts, and folder prompts over your own.</p>
                             <button id="createFolderBtn" class="inline-flex items-center px-4 py-2 bg-[var(--bg-button)] text-[var(--text-button)] rounded-md hover:bg-[var(--bg-button-hover)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--border-focus)] transition-colors duration-200">
                                 <i class="fas fa-plus mr-2"></i> <span data-i18n="folderManagement.createFolder">Create folder</span>
                             </button>
@@ -1936,7 +2027,7 @@
                                                 </div>
                                             </div>
 
-                                            <div class="flex gap-3">
+                                            <div class="flex flex-wrap gap-3">
                                                 <button type="submit" class="btn btn--primary">
                                                     <i class="fas fa-save mr-2"></i>
                                                     <span data-i18n="namingTemplates.save">Save</span>
@@ -1944,7 +2035,7 @@
                                                 <button type="button" id="cancelNamingTemplateBtn" class="px-4 py-2 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-md hover:bg-[var(--bg-secondary)]">
                                                     <span data-i18n="namingTemplates.cancel">Cancel</span>
                                                 </button>
-                                                <button type="button" id="deleteNamingTemplateBtn" class="px-4 py-2 bg-[var(--bg-danger)] text-white rounded-md hover:bg-[var(--bg-danger-hover)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-200 hidden">
+                                                <button type="button" id="deleteNamingTemplateBtn" class="btn btn--danger hidden">
                                                     <i class="fas fa-trash mr-2"></i>
                                                     <span data-i18n="namingTemplates.delete">Delete</span>
                                                 </button>
@@ -2011,7 +2102,7 @@
 
                                             <div>
                                                 <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="initialPromptTemplates.hotwords">Hotwords</label>
-                                                <input type="text" id="ipTemplateHotwords" class="w-full px-3 py-2 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ring-focus)] text-sm" data-i18n-placeholder="form.hotwordsPlaceholder" placeholder="e.g., Speakr, CTranslate2, PyAnnote">
+                                                <input type="text" id="ipTemplateHotwords" class="w-full px-3 py-2 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ring-focus)] text-sm" data-i18n-placeholder="form.hotwordsPlaceholder" placeholder="e.g., Ploudrli, CTranslate2, PyAnnote">
                                                 <p class="text-xs text-[var(--text-muted)] mt-2" data-i18n="initialPromptTemplates.hotwordsHelp">Optional comma-separated words to bias recognition of domain-specific terms.</p>
                                             </div>
 
@@ -2071,14 +2162,14 @@
                             </div>
 
                             <!-- Security Notice -->
-                            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                            <div class="bg-[var(--bg-warn-light)] border border-[var(--text-warn-strong)] rounded-lg p-4">
                                 <div class="flex">
                                     <div class="flex-shrink-0">
-                                        <i class="fas fa-exclamation-triangle text-amber-400"></i>
+                                        <i class="fas fa-exclamation-triangle text-[var(--text-warn-strong)]"></i>
                                     </div>
                                     <div class="ml-3">
-                                        <h3 class="text-sm font-medium text-amber-800" data-i18n="apiTokens.securityNotice">Security notice</h3>
-                                        <div class="mt-2 text-sm text-amber-700">
+                                        <h3 class="text-sm font-medium text-[var(--text-warn-strong)]" data-i18n="apiTokens.securityNotice">Security notice</h3>
+                                        <div class="mt-2 text-sm text-[var(--text-warn-strong)]">
                                             <p data-i18n="apiTokens.securityWarning">
                                                 Treat tokens like passwords. Anyone who holds one can use your account. Keep them out of GitHub, client-side code and logs..
                                             </p>
@@ -2236,12 +2327,8 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                              a landing page. -->
                         <div class="max-w-4xl mx-auto space-y-6">
                             <!-- Identity strip -->
-                            <div class="flex items-center gap-4">
-                                <img src="{{ url_for('static', filename='img/icon-192x192.png') }}" alt="Speakr Logo" class="app-logo h-12 w-12 flex-shrink-0">
-                                <div class="flex-1">
-                                    <h2 class="text-2xl font-semibold text-[var(--text-primary)]">Speakr</h2>
-                                    <p class="text-sm text-[var(--text-muted)]" data-i18n="aboutPage.tagline">Audio transcription and notes</p>
-                                </div>
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <h2 class="min-w-0">{{ brand_lockup('full') }}</h2>
                                 <span class="inline-flex items-center px-2.5 py-1 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-md text-xs font-mono border border-[var(--border-primary)]">
                                     <i class="fas fa-tag mr-1.5 text-[var(--text-muted)]"></i>
                                     <span id="system-version" data-i18n="common.loading">Loading…</span>
@@ -2249,8 +2336,8 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                             </div>
 
                             <!-- System Configuration -->
-                            <div class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-4" data-i18n="aboutPage.systemConfiguration">System configuration</h3>
+                            <section class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5" aria-labelledby="account-system-title">
+                                <header><h3 id="account-system-title" class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} mb-4" data-i18n="aboutPage.systemConfiguration">System configuration</h3></header>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div>
                                         <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.largeLanguageModel">Large language model</h4>
@@ -2279,11 +2366,11 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                                         </dl>
                                     </div>
                                 </div>
-                            </div>
+                            </section>
 
                             <!-- Project Links -->
                             <div class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-4" data-i18n="aboutPage.projectLinks">Project links</h3>
+                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]{% if not clinic_mode %} uppercase tracking-wide{% endif %} mb-4" data-i18n="aboutPage.projectLinks">Project links</h3>
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     <a href="https://github.com/murtaza-nasir/speakr" target="_blank" rel="noopener noreferrer"
                                        class="flex items-center gap-2 px-3 py-2 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
@@ -2459,7 +2546,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
     <div id="clearVoiceProfilesModal" class="modal-overlay hidden">
         <div class="modal-panel modal-panel--sm">
             <div class="modal-header">
-                <i class="fas fa-eraser text-2xl" style="color: #f97316;"></i>
+                <i class="fas fa-eraser text-2xl text-[var(--text-warn-strong)]"></i>
                 <div class="flex-1">
                     <h3 class="modal-title" data-i18n="account.speakersTab.clearVoiceProfiles">Clear voice profiles</h3>
                     <div class="modal-subtitle" data-i18n="account.speakersTab.clearSubtitle">Delete saved voice data</div>
@@ -2484,7 +2571,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             </div>
             <div class="modal-footer">
                 <button id="cancelClearVoiceProfilesBtn" class="btn btn--ghost" data-i18n="common.cancel">Cancel</button>
-                <button id="confirmClearVoiceProfilesBtn" class="btn btn--primary" style="background: #f97316; border-color: #f97316;">
+                <button id="confirmClearVoiceProfilesBtn" class="btn btn--primary bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)] border-[var(--text-warn-strong)]">
                     <i class="fas fa-eraser"></i><span data-i18n="account.speakersTab.clearProfiles">Clear profiles</span>
                 </button>
             </div>
@@ -2594,10 +2681,10 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                         <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.tokensTab.scopeHelp">Give an integration only the access it needs, and an expiry date. Scoped tokens work only in the Authorization header, and only on the API.</p>
                     </div>
 
-                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                    <div class="bg-[var(--bg-warn-light)] border border-[var(--text-warn-strong)] rounded-lg p-3">
                         <div class="flex">
-                            <i class="fas fa-info-circle text-amber-500 mr-2 mt-0.5"></i>
-                            <p class="text-xs text-amber-700" data-i18n="account.tokensTab.shownOnce">
+                            <i class="fas fa-info-circle text-[var(--text-warn-strong)] mr-2 mt-0.5"></i>
+                            <p class="text-xs text-[var(--text-warn-strong)]" data-i18n="account.tokensTab.shownOnce">
                                 You'll see the token only once. Copy it somewhere safe.
                             </p>
                         </div>
@@ -2618,13 +2705,13 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
     <div id="tokenSecretModal" class="modal-overlay hidden">
         <div class="modal-panel modal-panel--sm">
             <div class="modal-header">
-                <i class="fas fa-check-circle text-green-500"></i>
+                <i class="fas fa-check-circle text-[var(--text-success-strong)]" aria-hidden="true"></i>
                 <h3 class="modal-title" data-i18n="account.tokensTab.createdTitle">Token created</h3>
             </div>
 
             <div class="modal-body">
                 <div class="space-y-4">
-                    <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+                    <div class="bg-[var(--bg-danger-light)] border border-[var(--border-danger)] rounded-lg p-3">
                         <div class="flex">
                             <i class="fas fa-exclamation-triangle text-[var(--text-danger)] mr-2 mt-0.5"></i>
                             <p class="text-xs text-[var(--text-danger-strong)]">
@@ -2634,14 +2721,13 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="account.tokensTab.yourToken">Your API token</label>
-                        <div class="relative">
-                            <input type="text" id="newTokenValue" readonly class="w-full px-3 py-2 pr-12 border border-[var(--border-secondary)] rounded-md bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-mono text-sm">
-                            <button type="button" id="copyTokenBtn" class="absolute right-2 top-1/2 transform -translate-y-1/2 px-3 py-1.5 hover:bg-[var(--bg-tertiary)] rounded-md transition-all duration-200 flex items-center gap-1.5 border border-transparent hover:border-[var(--border-secondary)]" title="Copy to clipboard" data-i18n-title="buttons.copyToClipboard">
-                                <i id="copyTokenIcon" class="fas fa-copy text-[var(--text-muted)]"></i>
-                                <span id="copyTokenText" class="text-xs text-[var(--text-muted)] hidden" data-i18n="webhooks.copied">Copied</span>
-                            </button>
-                        </div>
+                        <label for="newTokenValue" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="account.tokensTab.yourToken">Your API token</label>
+                        <input type="text" id="newTokenValue" readonly class="w-full px-3 py-2 border rounded-md bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-mono text-sm">
+                        <button type="button" id="copyTokenBtn" class="btn btn--ghost mt-2">
+                            <i id="copyTokenIcon" class="fas fa-copy" aria-hidden="true"></i>
+                            <span data-i18n="buttons.copyToClipboard">Copy to clipboard</span>
+                            <span id="copyTokenText" class="text-xs hidden" data-i18n="webhooks.copied">Copied</span>
+                        </button>
                     </div>
 
                     <div id="newTokenInfo" class="space-y-2 text-sm">
@@ -3671,11 +3757,12 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                                                 ${idx + 1}
                                             </div>
                                             <div class="snippet-audio-container">
-                                                <button class="snippet-audio-btn snippet-play-btn" data-audio-id="snippet-${speakerId}-${idx}">
-                                                    <i class="fas fa-play"></i>
+                                                <button type="button" class="snippet-audio-btn snippet-play-btn" data-audio-id="snippet-${speakerId}-${idx}" aria-label="${escapeHtml(tf('speakerModal.play', 'Play'))}">
+                                                    <i class="fas fa-play" aria-hidden="true"></i>
                                                 </button>
                                                 <div class="snippet-audio-progress" data-audio-id="snippet-${speakerId}-${idx}">
-                                                    <div class="snippet-audio-progress-bar"></div>
+                                                    <span class="snippet-audio-track" aria-hidden="true"><span class="snippet-audio-progress-bar"></span></span>
+                                                    <input type="range" min="0" max="100" value="0" aria-label="${escapeHtml(tf('speakerModal.seek', 'Playback position'))}" disabled>
                                                 </div>
                                                 <div class="snippet-audio-time">
                                                     <span class="snippet-current-time">0:00</span>
@@ -3713,6 +3800,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                     const playBtn = container.querySelector(`.snippet-play-btn[data-audio-id="${audioId}"]`);
                     const progressBar = container.querySelector(`.snippet-audio-progress[data-audio-id="${audioId}"]`);
                     const progressFill = progressBar.querySelector('.snippet-audio-progress-bar');
+                    const seek = progressBar.querySelector('input');
                     const timeDisplay = playBtn.closest('.snippet-audio-container').querySelector('.snippet-current-time');
                     const icon = playBtn.querySelector('i');
 
@@ -3738,35 +3826,41 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                     audio.addEventListener('play', () => {
                         icon.classList.remove('fa-play');
                         icon.classList.add('fa-pause');
+                        playBtn.setAttribute('aria-label', tf('speakerModal.pause', 'Pause'));
                     });
 
                     audio.addEventListener('pause', () => {
                         icon.classList.remove('fa-pause');
                         icon.classList.add('fa-play');
+                        playBtn.setAttribute('aria-label', tf('speakerModal.play', 'Play'));
                     });
 
                     // Update progress and time
                     audio.addEventListener('timeupdate', () => {
                         if (audio.duration) {
                             const percent = (audio.currentTime / audio.duration) * 100;
-                            progressFill.style.width = percent + '%';
+                            progressFill.style.transform = `scaleX(${percent / 100})`;
+                            seek.value = percent;
                             timeDisplay.textContent = formatTime(audio.currentTime);
+                            seek.setAttribute('aria-valuetext', timeDisplay.textContent);
                         }
                     });
 
                     // Reset on end
                     audio.addEventListener('ended', () => {
-                        progressFill.style.width = '0%';
+                        progressFill.style.transform = 'scaleX(0)';
+                        seek.value = 0;
+                        seek.setAttribute('aria-valuetext', '0:00');
                         timeDisplay.textContent = '0:00';
                         icon.classList.remove('fa-pause');
                         icon.classList.add('fa-play');
                     });
 
-                    // Seek by clicking progress bar
-                    progressBar.addEventListener('click', (e) => {
-                        const rect = progressBar.getBoundingClientRect();
-                        const percent = (e.clientX - rect.left) / rect.width;
-                        audio.currentTime = percent * audio.duration;
+                    audio.addEventListener('loadedmetadata', () => {
+                        seek.disabled = !Number.isFinite(audio.duration) || audio.duration <= 0;
+                    });
+                    seek.addEventListener('input', () => {
+                        audio.currentTime = (seek.valueAsNumber / 100) * audio.duration;
                     });
                 });
 
@@ -3920,7 +4014,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
 
                 // Populate list with clickable cards
                 list.innerHTML = selectedSpeakers.map(s => `
-                    <div class="merge-speaker-card flex items-center justify-between px-4 py-3 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-primary)] border-2 border-transparent rounded-lg cursor-pointer transition-all"
+                    <div class="merge-speaker-card flex items-center justify-between px-4 py-3 bg-[var(--bg-tertiary)] hover:bg-[var(--bg-primary)] border-2 border-transparent rounded-lg cursor-pointer transition-colors motion-reduce:transition-none"
                          data-speaker-id="${s.id}">
                         <div class="flex items-center">
                             <i class="fas fa-user text-[var(--text-accent)] mr-3"></i>
@@ -4614,7 +4708,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
         function showToast(message, type = 'success') {
             // Create toast element
             const toast = document.createElement('div');
-            toast.className = `fixed top-4 right-4 z-50 px-4 py-2 rounded-lg shadow-lg transition-all duration-300 transform translate-x-full ${
+            toast.className = `fixed top-4 right-4 z-50 px-4 py-2 rounded-lg shadow-lg transition-transform duration-300 motion-reduce:transition-none transform translate-x-full ${
                 type === 'error'
                     ? 'bg-[var(--bg-danger)] text-[var(--text-button)]'
                     : 'bg-[var(--bg-success-light)] text-[var(--text-success-strong)]'
@@ -6214,13 +6308,13 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
 
             switch (status) {
                 case 'active':
-                    return `${baseClasses} bg-green-100 text-green-800`;
+                    return `${baseClasses} bg-[var(--bg-success-light)] text-[var(--text-success-strong)]`;
                 case 'expired':
-                    return `${baseClasses} bg-yellow-100 text-yellow-800`;
+                    return `${baseClasses} bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)]`;
                 case 'revoked':
-                    return `${baseClasses} bg-red-100 text-red-800`;
+                    return `${baseClasses} bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]`;
                 default:
-                    return `${baseClasses} bg-gray-100 text-gray-800`;
+                    return `${baseClasses} bg-[var(--bg-tertiary)] text-[var(--text-secondary)]`;
             }
         }
 
@@ -6289,6 +6383,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             }
         });
 
+        let copyFeedbackTimer;
         // Copy token button
         document.getElementById('copyTokenBtn')?.addEventListener('click', async () => {
             const tokenValue = document.getElementById('newTokenValue').value;
@@ -6299,20 +6394,14 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
             try {
                 await navigator.clipboard.writeText(tokenValue);
 
-                // Visual feedback - change to success state
-                copyIcon.classList.remove('fa-copy', 'text-[var(--text-muted)]');
-                copyIcon.classList.add('fa-check', 'text-green-500');
-                copyText.classList.remove('hidden', 'text-[var(--text-muted)]');
-                copyText.classList.add('text-green-500');
-                copyBtn.classList.add('bg-green-50', 'border-green-200');
-
-                // Reset after 2 seconds
-                setTimeout(() => {
-                    copyIcon.classList.remove('fa-check', 'text-green-500');
-                    copyIcon.classList.add('fa-copy', 'text-[var(--text-muted)]');
-                    copyText.classList.add('hidden', 'text-[var(--text-muted)]');
-                    copyText.classList.remove('text-green-500');
-                    copyBtn.classList.remove('bg-green-50', 'border-green-200');
+                copyIcon.classList.replace('fa-copy', 'fa-check');
+                copyText.classList.remove('hidden');
+                copyBtn.dataset.copied = '';
+                clearTimeout(copyFeedbackTimer);
+                copyFeedbackTimer = setTimeout(() => {
+                    copyIcon.classList.replace('fa-check', 'fa-copy');
+                    copyText.classList.add('hidden');
+                    delete copyBtn.dataset.copied;
                 }, 2000);
 
                 showToast(tf('account.tokensTab.copied', 'Token copied to clipboard'), 'success');
@@ -7449,7 +7538,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
                 const wrapper = document.createElement('div');
                 wrapper.className = 'flex items-start justify-between';
                 const inner = document.createElement('div');
-                inner.className = 'flex-1';
+                inner.className = 'flex-1 min-w-0 break-words';
                 inner.appendChild(nameEl);
                 inner.appendChild(templateEl);
 
@@ -7559,7 +7648,7 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
         function addRegexPatternRow(varName = '', pattern = '') {
             const container = document.getElementById('regexPatternsContainer');
             const row = document.createElement('div');
-            row.className = 'flex gap-2 items-center';
+            row.className = 'flex flex-wrap gap-2 items-center';
 
             const varInput = document.createElement('input');
             varInput.type = 'text';
@@ -7763,11 +7852,12 @@ curl "https://your-speakr-instance.com/api/recordings?token=YOUR_TOKEN_HERE"</co
         function showToast(message, type = 'info') {
             // Simple toast notification
             const toast = document.createElement('div');
-            toast.className = `fixed top-4 right-4 px-4 py-2 rounded-md text-white z-50 ${
-                type === 'success' ? 'bg-green-600' :
-                type === 'error' ? 'bg-red-600' :
-                'bg-blue-600'
+            toast.className = `fixed top-4 right-4 px-4 py-2 rounded-md z-50 ${
+                type === 'success' ? 'bg-[var(--bg-success-light)] text-[var(--text-success-strong)]' :
+                type === 'error' ? 'bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]' :
+                'bg-[var(--bg-info-light)] text-[var(--text-info-strong)]'
             }`;
+            toast.setAttribute('role', 'status');
             toast.style.cursor = 'pointer';
             toast.textContent = message;
             document.body.appendChild(toast);

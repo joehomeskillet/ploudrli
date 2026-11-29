@@ -8,16 +8,22 @@ from uuid import UUID, uuid4
 from flask import Blueprint, Response, abort, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import lease, live_session, revisions, workflow
+from src.clinic import lease, live_session, policy, pool_policy, revisions, vocabulary, workflow
 from src.clinic.config import clinic_mode_enabled
-from src.clinic.models import ClinicArchiveEvent, ClinicDictation, ClinicRelease
+from src.clinic.models import (
+    ClinicArchiveEvent, ClinicDelivery, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
+)
+from src.clinic.output import list_outputs
 from src.clinic.parity_dispatch import JSON, CommandProblem, RunOnce
+from src.clinic.parity_receipts import ClinicParityReceipt, scope_key
 from src.clinic.release import ClinicReleaseSupersession, ClinicWorkStateTransfer
 from src.database import db
-from src.models import Recording, User
+from src.models import AuditEvent, Recording, User
 from src.services import audit
 
 PATH = '/api/clinic/v1/dictations/<uuid:dictation_id>'
@@ -76,6 +82,13 @@ def _history(dictation: ClinicDictation) -> list[JSON]:
         dict(kind='routing', id=row.id, action='work_state_transferred', at=_utc(row.transferred_at))
         for row in ClinicWorkStateTransfer.query.filter_by(dictation_id=dictation.id)
     ]
+    # Bind the audit event to the dictation UUID because recording IDs can be reused.
+    fields = AuditEvent.details['fields']
+    assignments = db.session.query(AuditEvent.id, AuditEvent.created_at).filter_by(
+        recording_id=dictation.recording_id, event='recording.edited', outcome='success',
+    ).filter(fields[0].as_string() == 'assignee', fields[1].as_string() == f'dictation:{dictation.id}')
+    timed.extend(dict(kind='routing', id=str(row.id), action='assignment_changed', at=_utc(row.created_at))
+                 for row in assignments)
     recording = db.session.get(Recording, dictation.recording_id)
     if recording is not None:
         archive = ClinicArchiveEvent.query.filter_by(
@@ -93,6 +106,12 @@ def _history(dictation: ClinicDictation) -> list[JSON]:
     )
     timed.extend(dict(kind='release', id=row.id, action='superseded', at=_utc(row.superseded_at),
                       release_id=row.release_id) for row in supersessions)
+    # Channel, target and delivery state only. Output text and hashes are not history.
+    timed.extend(dict(kind='output', id=row.id, action='output', at=_utc(row.output_at),
+                      channel=row.channel, target=row.target) for row in list_outputs(dictation))
+    deliveries = ClinicDelivery.query.join(ClinicRelease).filter(ClinicRelease.dictation_id == dictation.id)
+    timed.extend(dict(kind='delivery', id=row.id, action='delivery', at=_utc(row.created_at),
+                      state=row.state) for row in deliveries)
     return events + sorted(timed, key=lambda row: (row['at'], row['action'] == 'superseded', row['id']))
 
 
@@ -101,6 +120,8 @@ def may_take_over(user: User, dictation: ClinicDictation) -> bool:
     from src.clinic import worklist_entries
     from src.clinic.admin_dictation_access import _is_active_site_admin
 
+    if not dictation.is_report:
+        return False
     if _is_active_site_admin(db.session, db.session.get(User, user.id)):
         return True
     return dictation.pool_id is not None and dictation.pool_id in worklist_entries._led_author_pools(user.id)
@@ -113,6 +134,61 @@ def _transition_workflow(dictation_id: str, trigger: str) -> None:
         workflow.transition(db.session, dictation_id, trigger)
 
 
+def _can_correct(actor: int, dictation: ClinicDictation) -> bool:
+    # The shared lease's 'review' gate also allows metadata-only users and acceptors.
+    return pool_policy.decide(policy.build_subject(actor), 'edit', dictation).allowed
+
+
+def _correction_grant_key(row: lease.ClinicReviewLease) -> str:
+    # A private receipt namespace: no request key or dependency on optional/prunable audit logs.
+    return scope_key((row.holder_user_id, 'correction-lease-grant', row.dictation_id, row.id, row.generation))
+
+
+def _capture_correction_review(dictation: ClinicDictation, row: lease.ClinicReviewLease,
+                               ended_at: datetime) -> None:
+    grant = db.session.get(ClinicParityReceipt, _correction_grant_key(row))
+    if grant is None:
+        return  # No proven edit-authorized start; never guess from expiry or renewals.
+    started_at = grant.created_at if grant.created_at.tzinfo else grant.created_at.replace(tzinfo=timezone.utc)
+    actor, generation = row.holder_user_id, row.generation
+    if started_at > ended_at:
+        return
+
+    # A human revision alone may come from another workflow (e.g. draft save).
+    # Correction save receipts carry a generation-bound ETag, even when wrapped for notification.
+    receipt, rev = ClinicParityReceipt, ClinicTranscriptRevision
+    wrapped = receipt.result['result']
+    saved_etag = func.coalesce(wrapped['etag'].as_string(), receipt.result['etag'].as_string())
+    state_version = func.coalesce(wrapped['state_version'].as_integer(), receipt.result['state_version'].as_integer())
+    saved = (db.session.query(rev.id, rev.parent_revision_id)
+             .filter(rev.dictation_id == dictation.id, rev.kind == revisions.KIND_HUMAN,
+                     rev.revision_author_user_id == actor, rev.created_at.between(started_at, ended_at),
+                     db.session.query(receipt.scope_key).filter(
+                         receipt.created_at.between(rev.created_at, ended_at),
+                         state_version.is_not(None),
+                         saved_etag == ('"' + rev.id + f'.g{generation}"'),
+                     ).exists())
+             .order_by(rev.created_at, rev.id).all())
+
+    def capture(before: str = '', after: str = '') -> None:
+        # Pool is a destination, not evidence that another member's changes were this actor's.
+        for item in vocabulary.capture_session_changes(actor, dictation.id, started_at, ended_at,
+                                                       before_text=before, after_text=after):
+            item.pool_id = dictation.pool_id
+
+    # Diff each uninterrupted chain; a foreign or non-correction write is a new baseline.
+    runs: dict[str, str | None] = {}
+    for revision_id, parent_id in saved:
+        runs[revision_id] = runs.pop(parent_id, parent_id) if parent_id is not None else None
+    for last_id, parent_id in runs.items():
+        last = db.session.get(rev, last_id)
+        if last is not None:
+            parent = db.session.get(rev, parent_id) if parent_id is not None else None
+            capture(parent.body if parent is not None else '', last.body)
+    if not runs:
+        capture()
+
+
 def create_blueprint(
     *, authorize: Callable[[User, str, ClinicDictation], bool], run_once: RunOnce,
     dictation_snapshot: Callable[[ClinicDictation], JSON],
@@ -121,6 +197,8 @@ def create_blueprint(
     """Mount with trusted channel and current object policy (`history`/`review`).
 
     `review` requires explicit review authority in addition to edit scope.
+    An acceptor on the current rule may acquire the same lease only while the
+    case is Abzunehmen, and may release it after a decision. A deny still cannot.
     Lease takeover is decided by `takeover_allowed` (default: admin or pool lead)
     and answers 403 without it (404 when the object policy hides the dictation); it also needs an explicit `{"confirm": true}`.
     `run_once` uses the parity dispatcher transaction/receipt protocol and must
@@ -133,6 +211,40 @@ def create_blueprint(
         dictation = db.session.get(ClinicDictation, str(dictation_id),
                                    populate_existing=lock, with_for_update=lock)
         if dictation is None or not authorize(current_user, action, dictation):
+            abort(404)
+        return dictation
+
+    def on_acceptance_rule(dictation: ClinicDictation) -> bool:
+        """True when this actor may decide the current rule and holds release."""
+        if not authorize(current_user, 'clinic.accept', dictation):
+            return False
+        from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, PolicyError
+        from src.clinic.acceptance_rules import can_decide
+        from src.clinic.pool_policy import author_pool_ids
+
+        try:
+            rule = AcceptanceLedger().current(SCOPE_DICTATION, dictation.id).as_rule()
+        except PolicyError:
+            return False
+        return can_decide(rule, current_user.id, author_pool_ids(current_user.id))
+
+    def may_hold(dictation: ClinicDictation, operation: str) -> bool:
+        """Edit holds the lease. An acceptor may acquire it only while the case is Abzunehmen."""
+        if authorize(current_user, 'review', dictation):
+            return True
+        if not on_acceptance_rule(dictation):
+            return False
+        if operation in ('release', 'renew'):
+            return True
+        if operation != 'acquire':
+            return False
+        flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
+        return flow is not None and flow.status == workflow.TO_ACCEPT
+
+    def lease_target(dictation_id: UUID, operation: str, *, lock: bool = False) -> ClinicDictation:
+        dictation = db.session.get(ClinicDictation, str(dictation_id),
+                                   populate_existing=lock, with_for_update=lock)
+        if dictation is None or not may_hold(dictation, operation):
             abort(404)
         return dictation
 
@@ -202,10 +314,10 @@ def create_blueprint(
             dictation = object_for(dictation_id, 'history')
             now = datetime.now(timezone.utc)
             return jsonify(dictation_id=dictation.id, may_take_over=takeover_allowed(current_user, dictation),
-                           may_acquire=authorize(current_user, 'review', dictation),
+                           may_acquire=may_hold(dictation, 'acquire'),
                            may_listen=authorize(current_user, 'listen', dictation),
                            **holder_fields(lease.current(dictation.id), now))
-        dictation = takeover_target(dictation_id) if operation == 'takeover' else object_for(dictation_id, 'review')
+        dictation = takeover_target(dictation_id) if operation == 'takeover' else lease_target(dictation_id, operation)
         actor, target = current_user.id, dictation.id
         request.max_content_length = min(4096, request.max_content_length or 4096)
         try:
@@ -236,13 +348,16 @@ def create_blueprint(
                     abort(404)
                 require_takeover(locked)
             else:
-                locked = object_for(dictation_id, 'review', lock=True)
+                locked = lease_target(dictation_id, operation, lock=True)
             now = datetime.now(timezone.utc)
             if operation != 'release':
                 live_session.assert_edit_allowed(target, actor, now)
             previous = None
+            prior_generation = 0
             if operation in ('acquire', 'takeover'):
                 lease.audit_lapse(locked, now)
+                prior = lease.current(target)
+                prior_generation = prior.generation if prior is not None else 0
             if operation == 'acquire':
                 row = lease.acquire(target, actor, now)
             elif operation == 'takeover':
@@ -254,11 +369,19 @@ def create_blueprint(
                     abort(409)
                 if operation == 'release':
                     lease.release(row, generation, now, user_id=actor)
+                    if _can_correct(actor, locked):
+                        try:
+                            _capture_correction_review(locked, row, now)
+                        except SQLAlchemyError:
+                            raise CommandProblem('DEPENDENCY_UNAVAILABLE') from None
                     _transition_workflow(target, 'close')
                     lease.audit_operation('release', row, actor, locked)
                     return dict(dictation_snapshot(locked), etag=dictation_etag(locked))
                 row = lease.heartbeat(row, generation, now, user_id=actor)
             if operation in ('acquire', 'takeover'):
+                if row.generation != prior_generation and _can_correct(actor, locked):
+                    db.session.add(ClinicParityReceipt(scope_key=_correction_grant_key(row),
+                                                       digest='correction-lease-grant', result={}, created_at=now))
                 _transition_workflow(target, 'open')
             lease.audit_operation(operation, row, actor, locked, previous_holder=previous)
             result = dict(dictation_id=target, lease_id=row.id, generation=row.generation,

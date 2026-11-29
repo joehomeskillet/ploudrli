@@ -27,7 +27,7 @@ def _sec(n):
 
 @pytest.fixture
 def live_db():
-    """App context, SQLite foreign keys on, live table created and dropped for this test."""
+    """Use the session-owned clinic schema and enforce foreign keys on SQLite."""
     with app.app_context():
         hook = None
         if db.engine.dialect.name == "sqlite":
@@ -40,11 +40,9 @@ def live_db():
             db.session.remove()
             db.engine.dispose()
         db.session.rollback()
-        ClinicLiveSession.__table__.create(db.engine, checkfirst=True)
         yield
         db.session.rollback()
         db.session.remove()
-        ClinicLiveSession.__table__.drop(db.engine, checkfirst=True)
         if hook is not None:
             event.remove(db.engine, "connect", hook)
             db.engine.dispose()
@@ -88,12 +86,18 @@ def test_only_one_open_session_per_dictation(live_db):
 
     # a second dictation is independent
     other = _dictation(a)
-    assert ls.start(other.id, b.id, _sec(5)).state == ls.RECORDING
+    second = ls.start(other.id, b.id, _sec(5))
+    assert second.state == ls.RECORDING
 
     ended = ls.end(first.id, a.id, _sec(10))
     assert ended.state == ls.ENDED and ended.active_key is None
     assert ended.end_reason == ls.END_FINISHED
-    again = ls.start(dictation.id, b.id, _sec(11))
+    # SA-24: one live session per author is unconditional; b still holds the other one.
+    with pytest.raises(LiveSessionError) as info:
+        ls.start(dictation.id, b.id, _sec(11))
+    assert info.value.reason == ls.ACTIVE_SESSION
+    ls.end(second.id, b.id, _sec(11))
+    again = ls.start(dictation.id, b.id, _sec(12))
     assert again.id != first.id
 
 

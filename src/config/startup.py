@@ -7,7 +7,6 @@ import time
 import threading
 from datetime import datetime, timedelta
 from flask import current_app
-from src.utils.localization import api_error
 
 
 # Cross-process elections for work that must run in exactly one process.
@@ -15,8 +14,7 @@ from src.utils.localization import api_error
 # src/app.py calls run_startup_tasks() at module scope, so EVERY process that
 # imports it runs this file: the entrypoint's schema check, the admin-user
 # script, and each gunicorn worker (three by default). Anything here that
-# starts a thread, watches a directory or sweeps a table therefore ran that
-# many times over.
+# starts a thread or sweeps a table therefore ran that many times over.
 #
 # That is not a hypothetical. It is #384: orphan recovery in every booting
 # process un-claimed jobs a sibling was mid-way through transcribing, and the
@@ -29,7 +27,6 @@ from src.utils.localization import api_error
 # adding a new one forces the question "which process should run this?" to be
 # answered rather than skipped.
 JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
-FILE_MONITOR_OWNER_LOCK = 'speakr.file_monitor_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
 WEBHOOK_DISPATCHER_OWNER_LOCK = 'speakr.webhook_dispatcher_owner'
@@ -39,7 +36,6 @@ VOICE_EMBEDDING_CHECK_OWNER_LOCK = 'speakr.voice_embedding_check_owner'
 # background starter in run_startup_tasks() goes through one of these.
 SINGLE_INSTANCE_LOCKS = (
     JOB_QUEUE_OWNER_LOCK,
-    FILE_MONITOR_OWNER_LOCK,
     AUTO_DELETION_OWNER_LOCK,
     SESSION_CLEANUP_OWNER_LOCK,
     WEBHOOK_DISPATCHER_OWNER_LOCK,
@@ -86,35 +82,6 @@ def background_tasks_skipped():
     return os.environ.get('SPEAKR_SKIP_BACKGROUND_TASKS', '').strip().lower() in ('1', 'true', 'yes')
 
 
-def initialize_file_monitor(app):
-    """Initialize file monitor after app is fully loaded to avoid circular imports."""
-    try:
-        # Import here to avoid circular imports
-        import src.file_monitor as file_monitor
-        file_monitor.start_file_monitor()
-        app.logger.info("File monitor initialization completed")
-    except Exception as e:
-        app.logger.warning(f"File monitor initialization failed: {e}")
-
-def get_file_monitor_functions(app):
-    """Get file monitor functions, handling import errors gracefully."""
-    try:
-        import src.file_monitor as file_monitor
-        return file_monitor.start_file_monitor, file_monitor.stop_file_monitor, file_monitor.get_file_monitor_status
-    except ImportError as e:
-        app.logger.warning(f"File monitor not available: {e}")
-
-        # Create stub functions if file_monitor is not available
-        def start_file_monitor():
-            pass
-        def stop_file_monitor():
-            pass
-        def get_file_monitor_status():
-            return {'running': False, **api_error('file_monitor_unavailable')}
-
-        return start_file_monitor, stop_file_monitor, get_file_monitor_status
-
-# --- Auto-Processing API Endpoints ---
 def scheduled_deletion_due():
     """Run enabled archival, including policies configured only on tags."""
     return bool(_self.ENABLE_AUTO_DELETION)
@@ -145,6 +112,15 @@ def run_daily_maintenance(app):
     with app.app_context():
         from src.services.ownerless_cleanup import run_ownerless_cleanup
         run_ownerless_cleanup()
+
+    try:
+        with app.app_context():
+            from src.clinic.config import clinic_mode_enabled
+            if clinic_mode_enabled():
+                from src.clinic.private_recording_trash import purge_expired
+                purge_expired()
+    except Exception as error:
+        app.logger.error("Private recording trash maintenance failed: %s", type(error).__name__)
 
     # Audit log rows past audit_log_retention_days. Here and not in the hourly
     # cleanup loop, because that loop can be turned off and this thread
@@ -404,12 +380,6 @@ def run_startup_tasks(app):
             # Clinic: take over when the owner dies (src/clinic/queue_owner.py).
             from src.clinic.queue_owner import start_reelection_watch
             start_reelection_watch(app)
-
-        # Watches one directory. Several watchers racing over the same
-        # dropped file is how one upload becomes several recordings.
-        start_single_instance(
-            app, FILE_MONITOR_OWNER_LOCK,
-            lambda: initialize_file_monitor(app), 'automated file processing')
 
         # Elect one scheduler for archival and the independent daily maintenance.
         start_single_instance(

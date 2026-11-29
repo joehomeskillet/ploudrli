@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 WORKER = r'''
 from datetime import datetime, timezone
@@ -74,7 +76,8 @@ denied = client_for(outside).get(url)
 assert denied.status_code == 404 and denied.mimetype == 'application/problem+json'
 assert denied.json['code'] == 'NOT_FOUND'
 
-allowed = client_for(author).get(url)
+exporter = client_for(author)
+allowed = exporter.get(url)
 assert allowed.status_code == 200, (allowed.status_code, allowed.json)
 assert allowed.headers['Cache-Control'] == 'no-store'
 assert allowed.json == {
@@ -83,7 +86,6 @@ assert allowed.json == {
     'targets': [
         {'id': 'txt', 'channel': 'file', 'available': True, 'reason': None},
         {'id': 'docx', 'channel': 'file', 'available': True, 'reason': None},
-        {'id': 'kis', 'channel': 'kis', 'available': False, 'reason': 'kis_unavailable'},
         {'id': 'clipboard', 'channel': 'clipboard', 'available': True, 'reason': None},
     ],
 }
@@ -106,14 +108,21 @@ csrf = reader.get('/api/csrf-token').json['csrf_token']
 write = reader.post(base + '/exports', json=payload, headers={**key, 'X-CSRF-Token': csrf})
 assert write.status_code == 404 and write.mimetype == 'application/problem+json'
 assert reader.get(f'{base}/exports/{uuid4()}').status_code == 404
+
+csrf = exporter.get('/api/csrf-token').json['csrf_token']
+retired = exporter.post(base + '/exports', json={**payload, 'format': 'kis'},
+                       headers={**key, 'X-CSRF-Token': csrf})
+assert (retired.status_code, retired.json.get('code')) == (400, 'INVALID_PAYLOAD')
 '''
 
 
-def test_output_targets_use_view_and_export_rights_separately(tmp_path):
+@pytest.mark.parametrize('profile', ['production', 'staging'])
+def test_output_targets_use_view_and_export_rights_separately(tmp_path, profile):
     env = {
         **os.environ,
         'CLINIC_MODE': '1',
-        'CLINIC_PROFILE': 'production',
+        'CLINIC_PROFILE': profile,
+        'CLINIC_KIS_DELIVERY_ENABLED': '1',
         'SQLALCHEMY_DATABASE_URI': f'sqlite:///{tmp_path / "output.db"}',
         'UPLOAD_FOLDER': str(tmp_path / 'uploads'),
         'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1',

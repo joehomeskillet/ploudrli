@@ -15,6 +15,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 PRIORITY_RANK = {128: 0, 1: 1, 0: 2}
+MAX_COLUMNS = 30
 
 
 class LayoutError(ValueError):
@@ -53,7 +54,7 @@ def sort_rows(rows: Sequence[Mapping], keys: Sequence[tuple[str, str]]) -> list[
         present = []
         missing = []
         for row in result:
-            value = _row_value(row, key)
+            value = _row_value(row, key, for_sort=True)
             if value is None:
                 missing.append(row)
             else:
@@ -91,7 +92,8 @@ def merge_layout(default: Mapping, saved: Mapping | None, allowed_columns: Seque
     result = _validate_layout(saved, None)
     columns = [column for column in result["columns"] if column["key"] in allowed]
     saved_keys = {column["key"] for column in columns}
-    columns.extend(dict(column, visible=True) for column in base["columns"] if column["key"] not in saved_keys)
+    missing_defaults = [dict(column, visible=True) for column in base["columns"] if column["key"] not in saved_keys]
+    columns.extend(missing_defaults[:MAX_COLUMNS - len(columns)])
     result["columns"] = columns
     result["sort"] = [entry for entry in result["sort"] if entry[0] in allowed]
     result["group_by"] = [key for key in result["group_by"] if key in allowed]
@@ -157,10 +159,23 @@ def _group_keys(group_by: Sequence[str]) -> list[str]:
     return [_name(key, "bad_key") for key in fields]
 
 
-def _row_value(row: Mapping, key: str) -> Any:
+def _row_value(row: Mapping, key: str, *, for_sort: bool = False) -> Any:
     value = row.get(key)
     if value is None:
         return None
+    # Role DTOs group by stable identity and sort by the displayed staff names.
+    if key in ("dictated_by", "lease_holder") and isinstance(value, Mapping):
+        identity = _name(str(value.get("id", "")), "bad_value")
+        value = (value.get("display_name") or identity) if for_sort else identity
+    if key == "staff_pools" and isinstance(value, list):
+        if any(not isinstance(pool, Mapping) for pool in value):
+            raise LayoutError("bad_value")
+        identities = [_name(str(pool.get("id", "")), "bad_value") for pool in value]
+        if not for_sort:
+            return tuple(sorted(identities))
+        if not value:
+            return ""
+        value = ", ".join(sorted(pool.get("name") or identity for pool, identity in zip(value, identities)))
     if key == "priority" and (type(value) is not int or value not in PRIORITY_RANK):
         raise LayoutError("bad_priority")
     if isinstance(value, str):
@@ -211,7 +226,7 @@ def _validate_layout(spec: object, allowed: set[str] | None) -> dict:
         raise LayoutError("bad_version")
 
     columns = _sequence(spec["columns"], "bad_columns")
-    if len(columns) > 30:
+    if len(columns) > MAX_COLUMNS:
         raise LayoutError("too_many_columns")
     result = []
     seen = set()

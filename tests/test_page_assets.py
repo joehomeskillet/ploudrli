@@ -38,9 +38,17 @@ BOOTSTRAP_INCLUDE = "{% include 'includes/i18n_bootstrap.html' %}"
 
 
 def _page_templates():
-    """Full pages: templates with their own <head>."""
+    """Full pages: templates with their own <head>.
+
+    templates/errors/ is excluded: the clinic error pages are deliberately
+    script-free and style-free inline (tests/clinic/test_error_pages.py) and
+    follow prefers-color-scheme in their own stylesheet, so they have no
+    theme script, no Tailwind bundle and no i18n bootstrap.
+    """
     pages = []
     for dirpath, _, files in os.walk(TEMPLATES):
+        if os.path.relpath(dirpath, TEMPLATES).split(os.sep)[0] == "errors":
+            continue
         for name in files:
             if name.endswith(".html"):
                 path = os.path.join(dirpath, name)

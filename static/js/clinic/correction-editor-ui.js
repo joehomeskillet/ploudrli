@@ -35,7 +35,17 @@
 import { createClinicApiClient } from './api-client.js';
 import { createLeaseController, leaseActions } from './lease-ui.js';
 import { createTemplatesManager } from './templates-ui.js';
+import { sanitizePaste } from './richtext-editor-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
+
+export function insertDocumentChoiceRun(documentEditor, draft, text, caret) {
+    if (sanitizePaste(text).text !== text) return false;
+    const { nodeId, runId, start, end, direction } = draft;
+    return documentEditor.editRun(nodeId, runId, text, {
+        before: { runId, start, end, direction },
+        after: { runId, start: caret, end: caret },
+    });
+}
 
 export const LABELS = Object.freeze({
     title: 'Korrektur',
@@ -116,6 +126,7 @@ export function useCorrectionEditor(options) {
     const loading = refs.ref(false);
     const error = refs.shallow(null);
     const audio = refs.shallow({ status: 'idle', revisionId: null, etag: null, src: null, message: '' });
+    const audioSynced = refs.ref(null);
     const template = refs.shallow(null);
     const templatesError = refs.ref('');
     const canEdit = refs.ref(false);
@@ -123,7 +134,7 @@ export function useCorrectionEditor(options) {
 
     client.switchContext({ accountId: user.id != null ? user.id : null, dictationId });
 
-    const manager = createTemplatesManager({ client, reactive: refs.reactive });
+    const manager = createTemplatesManager({ client, dictationId, reactive: refs.reactive });
     const lease = createLeaseController({ client, dictationId, mayTakeOver: user.mayTakeOver === true });
     const leaseState = refs.shallow(lease.getState());
 
@@ -145,8 +156,10 @@ export function useCorrectionEditor(options) {
     }
 
     async function loadTemplates() {
+        templatesError.value = '';
+        template.value = null;
         const res = await manager.load();
-        templatesError.value = res.ok ? '' : res.message;
+        if (res.code !== 'cancelled') templatesError.value = res.ok ? '' : LABELS.templateFailed;
         return res;
     }
 
@@ -157,6 +170,7 @@ export function useCorrectionEditor(options) {
         const mine = ++seq;
         loading.value = true;
         error.value = null;
+        audioSynced.value = null;
         audio.value = { ...audio.value, status: 'loading', message: '' };
         recompute();
         say(LABELS.loading);
@@ -178,6 +192,7 @@ export function useCorrectionEditor(options) {
             return problem;
         }
         text.value = data.text;
+        audioSynced.value = typeof data.audio_synced === 'boolean' ? data.audio_synced : null;
         recordingId.value = Number.isSafeInteger(data.recording_id) && data.recording_id > 0 ? data.recording_id : null;
         textRevisionId.value = data.text_revision_id;
         // The server issues the validator (revision + lease generation); an older server only names the revision.
@@ -191,6 +206,10 @@ export function useCorrectionEditor(options) {
         await loadTemplates();
         say(manual.value ? LABELS.manual : LABELS.loaded);
         return { ok: true };
+    }
+
+    async function previewTemplate(templateId) {
+        return client.request(base + '/templates/' + encodeURIComponent(templateId) + '/preview');
     }
 
     /** Select a versioned template for this view; the server keeps the append-only history. */
@@ -231,9 +250,9 @@ export function useCorrectionEditor(options) {
     }
 
     return {
-        text, recordingId, textRevisionId, etag, dirty, manual, loading, error, audio, template,
+        text, recordingId, textRevisionId, etag, dirty, manual, loading, error, audio, audioSynced, template,
         templates: manager.state, templatesError, lease: leaseState, canEdit, announcement,
-        load, applyTemplate, setText, dispose, audioSource,
+        load, loadTemplates, applyTemplate, previewTemplate, setText, dispose, audioSource,
         availableLeaseActions: () => leaseActions(leaseState.value),
         ...(opts.exposeLeaseController === true ? { leaseController: lease } : {}),
         acquire: lease.acquire, release: lease.release, takeOver: lease.takeOver,

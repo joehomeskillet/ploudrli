@@ -61,7 +61,7 @@
     </button>
 
     <!-- New Recording Button -->
-    <a href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="currentView !== 'clinic-recording'" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
     {#- Connection indicator (icon only): opens Verbindungsstatus / Entwürfe. -#}
     <a href="/#/offline" data-testid="nav-clinic-offline" data-clinic-connection data-clinic-tooltip data-online="true"
        aria-label="Verbindungsstatus / Entwürfe" class="top-icon">
@@ -99,9 +99,9 @@
                     <i class="fas" :class="n.level === 'error' ? 'fa-circle-exclamation' : (n.level === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-info')" aria-hidden="true"></i>
                     <div style="flex: 1; min-width: 0">
                         <p style="margin: 0; overflow-wrap: anywhere" v-text="notificationText(n)"></p>
-                        <a v-if="n.link" :href="n.link" style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
+                        <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
                     </div>
-                    <button type="button" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
+                    <button type="button" class="v8-notification-dismiss" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
                             style="border: 0; background: transparent; cursor: pointer; padding: 0">
                         <i class="fas fa-xmark" aria-hidden="true"></i>
                     </button>
@@ -135,19 +135,39 @@
             <hr>
             <div @click="openColorSchemeModal" class="v8-item" role="menuitem" tabindex="0" @keydown.enter="openColorSchemeModal">
                 <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
-                <button type="button" @click.stop="toggleDarkMode" class="v8-theme" style="min-height: 0; padding: 2px"
+                <button type="button" @click.stop="toggleDarkMode" class="v8-theme"
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')" :aria-label="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
                     <span :class="{ on: !isDarkMode }"><i class="fas fa-sun" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                     <span :class="{ on: isDarkMode }"><i class="fas fa-moon" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                 </button>
             </div>
             <hr>
+            {% if request.endpoint == 'recordings.index' or clinic_case_marker %}
+            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem" style="min-height:48px"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Benutzer wechseln</span></button>
+            {% else %}
             <form method="POST" action="/logout" style="margin: 0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="v8-item" role="menuitem"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
             </form>
+            {% endif %}
         </div>
     </div>
+    {% endif %}
+    {% if current_user.is_authenticated and (request.endpoint == 'recordings.index' or clinic_case_marker) %}
+    <form id="clinic-sign-out" method="POST" action="/logout" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    <dialog id="clinic-user-switch" class="v8-page" aria-labelledby="clinic-user-switch-title" aria-describedby="clinic-user-switch-message" style="background:var(--surface)">
+        <h2 id="clinic-user-switch-title" class="mb-2 font-semibold text-lg">Benutzer wechseln</h2>
+        <p id="clinic-user-switch-message" data-switch-message></p>
+        <p role="alert" class="mt-2" hidden></p>
+        <form method="dialog" class="mt-4 flex flex-wrap gap-2">
+            <button type="submit" value="cancel" class="focus-visible:!outline-ui-text" autofocus style="min-height:48px">Abbrechen</button>
+            <button type="submit" value="save" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Speichern und abmelden</button>
+            <button type="submit" value="discard" class="focus-visible:!outline-ui-text" style="min-height:48px" hidden>Verwerfen und abmelden</button>
+            <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
+        </form>
+    </dialog>
     {% endif %}
 </div>
 {% else %}
@@ -232,7 +252,7 @@
                        :class="n.level === 'error' ? 'fa-circle-exclamation text-red-500' : (n.level === 'warning' ? 'fa-triangle-exclamation text-amber-500' : 'fa-circle-info text-[var(--text-accent)]')"></i>
                     <div class="flex-1 min-w-0">
                         <p class="text-xs text-[var(--text-primary)] break-words" v-text="notificationText(n)"></p>
-                        <a v-if="n.link" :href="n.link"
+                        <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open
                            class="text-[11px] text-[var(--text-accent)] hover:underline"
                            v-text="t('notifications.view')"></a>
                     </div>

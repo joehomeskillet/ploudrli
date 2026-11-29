@@ -43,6 +43,14 @@ SPEAKER_PROFILES_SUPPORTED = False
 _MODES = ("live", "batch")
 
 
+def negative_lexicon_run_metadata() -> dict[str, Any]:
+    """Record Q-18 independently of any generic registry entry."""
+    return {
+        "negative_lexicon": {"status": CAPABILITY_UNAVAILABLE},
+        "negative_lexicon_audio_pair": None,
+    }
+
+
 class AsrJobProfileError(Exception):
     """The job profile could not be resolved or stored."""
 
@@ -102,6 +110,7 @@ class AsrJobProfile:
                 {"id": set_id, "revision": revision}
                 for set_id, revision in self.hotword_set_revisions
             ],
+            **negative_lexicon_run_metadata(),
             "prompt": None,
             "prompts_enabled": PROMPTS_ENABLED,
             "speaker_profiles_supported": SPEAKER_PROFILES_SUPPORTED,
@@ -166,13 +175,16 @@ def resolve_asr_job_profile(
     *,
     pool_id: str | None = None,
     lossless_preferred: bool = False,
+    expected_profile_id: str | None = None,
     expected_profile_version: int | None = None,
+    language_override: str | None = None,
     workstation: Mapping[str, Any] | None = None,
 ) -> AsrJobProfile:
     """Resolve the versioned server profile for one live or batch job.
 
     ``workstation`` is the local claim from another workplace. Its model,
     language, source and prompt are ignored. The stored profile is the run.
+    A trusted caller can require a specific profile and select the run language.
 
     Raises:
         AsrJobProfileError: missing, stale, incomplete or unproven configuration.
@@ -184,7 +196,7 @@ def resolve_asr_job_profile(
         raise AsrJobProfileError("workstation_invalid")
 
     profile = ClinicAsrProfile.query.filter_by(user_id=user_id).first()
-    if profile is None:
+    if profile is None or (expected_profile_id is not None and profile.id != expected_profile_id):
         raise AsrJobProfileError("profile_missing", {"user_id": user_id})
     if expected_profile_version is not None and profile.version != expected_profile_version:
         raise AsrJobProfileError(
@@ -197,18 +209,23 @@ def resolve_asr_job_profile(
             {"language": profile.language, "model": profile.model},
         )
 
-    source = profile.options.get("source")
+    options = profile.options
+    separate = options.get("separate_offline_profile") is True
+    source = options.get("source")
     if source not in SOURCES:
         code = "source_missing" if source is None else "source_invalid"
         raise AsrJobProfileError(code, {"source": source})
-    if profile.options.get("separate_offline_profile") is True:
-        # One stored body cannot honestly be two profiles.
+    if separate and options.get("batch_source") not in SOURCES:
         raise AsrJobProfileError(
             "separate_profile_incomplete",
             {"profile_id": profile.id, "profile_version": profile.version},
         )
 
-    target = asr_capability_target(profile.language, profile.model)
+    if separate and mode == "batch":
+        source = options["batch_source"]
+
+    language = language_override or profile.language
+    target = asr_capability_target(language, profile.model)
     capability = AsrCapability.BATCH if mode == "batch" else AsrCapability.LIVE
     evidence = _require_evidence(registry, capability, target)
 
@@ -228,15 +245,15 @@ def resolve_asr_job_profile(
         profile_id=profile.id,
         profile_version=profile.version,
         mode=mode,
-        shared=True,
+        shared=not separate,
         source=source,
-        language=profile.language,
+        language=language,
         model=profile.model,
         model_revision=target.model_revision,
         decoder=target.engine,
         engine_revision=target.engine_revision,
         audio_format=audio_format,
-        parameters=dict(profile.options),
+        parameters={**options, "source": source},
         parameter_version=profile.version,
         hotwords=hotwords,
         hotword_set_revisions=_bound_revisions(profile),

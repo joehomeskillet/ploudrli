@@ -42,6 +42,33 @@ _QUEUE_DB_MODULES = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _dispose_test_app_engines():
+    """Close pools of per-test Flask apps without depending on garbage collection.
+
+    Patches ``db.init_app`` by hand instead of through ``monkeypatch``: an autouse fixture that
+    requests ``monkeypatch`` makes its undo run after every other fixture's teardown, so a test that
+    monkeypatches ``db.session.commit`` would still see its patch while ``clinic_db`` cleans up.
+    """
+    test_apps = []
+    init_app = db.init_app
+
+    def track_app(test_app):
+        init_app(test_app)
+        test_apps.append(test_app)
+
+    db.init_app = track_app
+    try:
+        yield
+    finally:
+        db.init_app = init_app
+    for test_app in reversed(test_apps):
+        with test_app.app_context():
+            db.session.remove()
+            for engine in db.engines.values():
+                engine.dispose()
+
+
 def _retire_foreign_jobs():
     with app.app_context():
         ProcessingJob.query.filter(
@@ -70,6 +97,14 @@ def clinic_on(monkeypatch):
 def clinic_off(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', False)
+
+
+@pytest.fixture
+def legacy_kis_delivery(monkeypatch):
+    """Opt into the retired path only for synthetic compatibility tests."""
+    monkeypatch.setenv('CLINIC_MODE', '1')
+    monkeypatch.setenv('CLINIC_PROFILE', 'staging')
+    monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', '1')
 
 
 @pytest.fixture(autouse=True)
@@ -129,8 +164,7 @@ def world(_queue_table_quiet):
                 db.session.delete(obj)
         SystemSetting.query.filter(SystemSetting.key.in_(
             ['enable_internal_sharing'])).delete(synchronize_session=False)
-        User.query.filter(User.id.in_([w['user_a'], w['user_b'], w['user_admin']])).delete(
-            synchronize_session=False)
+        # clinic_isolation removes these accounts after the test's other recordings and tags.
         db.session.commit()
 
 
@@ -246,19 +280,6 @@ def _purge_new_accounts(user_ids, recording_ids):
     _purge_orphan_jobs()
 
 
-def _ensure_issuer_user():
-    """PostgreSQL enforces foreign keys: tests name user id 1 as the issuer of
-    recovery tokens. Keep one such account for the session (SQLite does not check)."""
-    if db.engine.dialect.name != "postgresql" or db.session.get(User, 1) is not None:
-        return
-    db.session.add(User(id=1, username="clinic_issuer", email="clinic_issuer@local.test",
-                        password="x", is_admin=True))
-    db.session.commit()
-    db.session.execute(text(
-        "SELECT setval(pg_get_serial_sequence('\"user\"', 'id'), (SELECT MAX(id) FROM \"user\"))"))
-    db.session.commit()
-
-
 @pytest.fixture(scope="session", autouse=True)
 def _clinic_tables_exist():
     """Every clinic table exists before the first test of the process. Several test
@@ -275,7 +296,6 @@ def clinic_isolation():
         _purge_clinic_rows()
         _purge_audit_rows()
         _purge_orphan_jobs()
-        _ensure_issuer_user()
         users = [row[0] for row in db.session.query(User.id).all()]
         recordings = [row[0] for row in db.session.query(Recording.id).all()]
     yield

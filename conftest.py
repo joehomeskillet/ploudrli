@@ -35,8 +35,8 @@ os.environ["UPLOAD_FOLDER"] = os.path.join(_TEST_DIR, "uploads")
 
 # --- No real external services ----------------------------------------------
 # A developer's container or .env points at real services (an LLM, an
-# embeddings API, an ASR server, a mail server). The suite must not call them:
-# they bill, send mail, and make results depend on the host (with an
+# embeddings API, an ASR server). The suite must not call them:
+# they bill and make results depend on the host (with an
 # embeddings API configured, the tests expecting embeddings to be unavailable
 # fail). Every such setting is forced to what a clean CI checkout has. An
 # empty value, not a removed one, because load_dotenv() never overrides a
@@ -45,16 +45,16 @@ for _var in (
     "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
     "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
     "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
-    "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD",
+    "CLINIC_GPU_ASR_BASE_URL", "CLINIC_LIVE_ASR_BASE_URL", "CLINIC_ASR_PROMPTS_ENABLED",
     "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
 ):
     os.environ[_var] = ""
 os.environ["USE_ASR_ENDPOINT"] = "false"
-# initialize_config() hard-exits at import if no text or transcription
-# service is set; these are harmless placeholders that are never reached.
+# App startup requires a local transcription URL. Use the loopback discard
+# port so tests cannot use a developer's real transcription service.
 os.environ["TEXT_MODEL_API_KEY"] = "test-key"
 os.environ["TRANSCRIPTION_API_KEY"] = "test-key"
-os.environ["TRANSCRIPTION_BASE_URL"] = "https://api.openai.com/v1"
+os.environ["TRANSCRIPTION_BASE_URL"] = "http://127.0.0.1:9/v1"
 
 # --- Quiet, deterministic defaults for tests --------------------------------
 # Only set if the caller hasn't already chosen a value.

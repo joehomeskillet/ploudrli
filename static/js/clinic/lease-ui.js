@@ -10,11 +10,12 @@
 
 import { surfaceFor } from './tokens.js';
 
-export const LEASE_STATUSES = Object.freeze(['idle', 'acquiring', 'held', 'foreign', 'lost', 'error']);
+export const LEASE_STATUSES = Object.freeze(['idle', 'acquiring', 'held', 'releasing', 'foreign', 'lost', 'error']);
 
 const MESSAGES = Object.freeze({
     idle: 'Nicht zur Bearbeitung geöffnet.',
     acquiring: 'Bearbeitung wird angefordert …',
+    releasing: 'Bearbeitung wird freigegeben …',
     foreign: 'Dieses Diktat wird von einer anderen Person bearbeitet.',
     lost: 'Die Bearbeitung wurde entzogen. Das Diktat ist schreibgeschützt.',
     error: 'Die Bearbeitung konnte nicht angefordert werden.',
@@ -23,7 +24,7 @@ const MESSAGES = Object.freeze({
 });
 
 const SURFACE = Object.freeze({
-    idle: 'normal', acquiring: 'processing', held: 'success',
+    idle: 'normal', acquiring: 'processing', held: 'success', releasing: 'processing',
     foreign: 'warning', lost: 'error', error: 'error',
 });
 
@@ -60,6 +61,7 @@ export function createLeaseController(options) {
     let timer = null;
     let note = '';
     const pendingKeys = { acquire: null, takeover: null };
+    let unconfirmedRelease = null;
     let mayTakeOver = options.mayTakeOver === true;
     let mayListen = false;
     let mayAcquire = null;
@@ -91,6 +93,7 @@ export function createLeaseController(options) {
             generation: proof ? proof.generation : null,
             hasUnsaved: unsaved !== null,
             canTakeOver: status === 'foreign' && mayTakeOver,
+            releaseUnconfirmed: unconfirmedRelease !== null,
             conflict: unsaved !== null && status !== 'held' && status !== 'acquiring',
         };
     }
@@ -143,7 +146,7 @@ export function createLeaseController(options) {
     }
 
     async function requestLease(operation) {
-        if (disposed || status === 'acquiring') return snapshot();
+        if (disposed || status === 'acquiring' || status === 'releasing' || unconfirmedRelease) return snapshot();
         const was = status;
         inspection += 1;
         status = 'acquiring';
@@ -209,17 +212,27 @@ export function createLeaseController(options) {
         }
     }
 
-    async function release() {
-        if (status !== 'held' || !proof) return snapshot();
-        const current = proof;
+    async function release({ confirm = false } = {}) {
+        const retry = confirm && status === 'idle' ? unconfirmedRelease : null;
+        if (disposed || (!retry && (status !== 'held' || !proof))) return snapshot();
+        const attempt = retry || { proof, key: newKey() };
+        const current = attempt.proof;
+        unconfirmedRelease = null;
         // Writes stop first; the release call follows.
-        drop('idle');
-        await client.request(base + '/release', {
-            method: 'POST',
-            idempotencyKey: newKey(),
-            body: { lease_id: current.leaseId, generation: current.generation },
-        });
-        return snapshot();
+        drop('releasing');
+        let released = false;
+        try {
+            const res = await client.request(base + '/release', {
+                method: 'POST',
+                idempotencyKey: attempt.key,
+                body: { lease_id: current.leaseId, generation: current.generation },
+            });
+            released = res?.outcome === 'ok';
+            if (!disposed && confirm && ['network', 'UNKNOWN'].includes(res?.outcome)) unconfirmedRelease = attempt;
+        } finally {
+            if (!disposed) drop('idle');
+        }
+        return { ...snapshot(), released: !disposed && released };
     }
 
     async function takeOver() {
@@ -272,19 +285,20 @@ export function createLeaseController(options) {
             }
             return null;
         },
-        dispose() { disposed = true; stopTimer(); listeners.clear(); proof = null; unsaved = null; },
+        dispose() { disposed = true; stopTimer(); listeners.clear(); proof = null; unsaved = null; unconfirmedRelease = null; },
     };
 }
 
 /** Buttons the banner offers, with labels and disabled state. */
 export function leaseActions(state) {
+    if (state.releaseUnconfirmed) return [{ id: 'release', label: 'Erneut freigeben', disabled: false }];
     const actions = [];
     if (state.mayAcquire !== false && (state.status === 'idle' || state.status === 'error')) actions.push({ id: 'acquire', label: 'Bearbeiten', disabled: false });
-    if (state.status === 'acquiring') actions.push({ id: 'acquire', label: 'Bearbeiten', disabled: true });
+    if (state.status === 'acquiring' || state.status === 'releasing') actions.push({ id: 'acquire', label: 'Bearbeiten', disabled: true });
     if (state.status === 'held') actions.push({ id: 'release', label: 'Freigeben', disabled: false });
     if (state.canTakeOver) actions.push({ id: 'takeOver', label: 'Übernehmen', disabled: false });
     if (state.conflict) {
-        actions.push({ id: 'reapply', label: 'Änderungen erneut anwenden', disabled: false });
+        actions.push({ id: 'reapply', label: 'Änderungen erneut anwenden', disabled: state.status === 'releasing' });
         actions.push({ id: 'discard', label: 'Änderungen verwerfen', disabled: false });
     }
     return actions;

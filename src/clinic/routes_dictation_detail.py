@@ -7,17 +7,20 @@ display name, which is staff data. Reading is audit-logged like the history.
 """
 
 from collections.abc import Callable
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from flask import Blueprint, Response, abort, jsonify, session
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 
-from src.clinic import release, revisions, workflow
+from src.clinic import recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
+from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
+from src.clinic.web_ingest import recognition_disabled
 from src.clinic.worklist_entries import stamp
 from src.database import db
 from src.models import Recording, User
@@ -64,7 +67,8 @@ def _capabilities(user: User, dictation: ClinicDictation, flow, snap: dict,
     if flow is None:
         return dict(allowed_actions=[], transitions={}, binding={})
     allowed, transitions = [], {}
-    if (flow.status == workflow.DRAFT and user.id == dictation.author_user_id
+    if (dictation.is_report and flow.status == workflow.DRAFT
+            and user.id == dictation.author_user_id
             and authorize(user, 'clinic.dictate', dictation) is True):
         allowed.append('send')
         transitions['send'] = workflow.PREP_ONLINE
@@ -125,6 +129,8 @@ def create_blueprint(
     header exactly when the history is readable. A dictation the caller may not
     see answers 404 like an unknown one.
     """
+    from src.clinic.routes_dictation_properties import content_unlocked
+
     bp = Blueprint('clinic_dictation_detail', __name__)
 
     @bp.before_request
@@ -145,38 +151,84 @@ def create_blueprint(
         return response
 
     @bp.get(PATH)
-    def get_detail(dictation_id: UUID) -> Response:
+    @bp.get(f'{PATH}/metadata', defaults={'metadata': True})
+    def get_detail(dictation_id: UUID, metadata: bool = False) -> Response:
         dictation = db.session.get(ClinicDictation, str(dictation_id))
         if dictation is None or not authorize(current_user, 'history', dictation):
             abort(404)
         snap = dictation_snapshot(dictation)
         flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
+        if not content_unlocked(current_user.id, dictation.id):
+            if metadata or not authorize(current_user, 'listen', dictation):
+                abort(404)
+            return jsonify(dictation_id=dictation.id, etag=snap['etag'], protection_required=True)
+        wait = None
+        if (flow is not None and flow.status in (workflow.PREP_ONLINE, workflow.PREP_OFFLINE)
+                and authorize(current_user, PERM_SKIP_ASR, dictation) is True):
+            running = recognition_state.running_wait(db.session(), dictation, datetime.now(timezone.utc))
+            if running is not None:
+                _, wait = running
         recording = db.session.get(Recording, dictation.recording_id)
+        may_rename = flow is not None and recording is not None and authorize(current_user, 'rename', dictation) is True
+        may_prioritize = flow is not None and recording is not None and authorize(current_user, 'priority', dictation) is True
+        can_edit_metadata = may_rename or may_prioritize
+        if metadata and not can_edit_metadata:
+            abort(404)
+        audit.record('recording.content.read', recording_id=dictation.recording_id,
+                     actor_kind='session', actor_user_id=current_user.id, details={'part': 'detail'})
+        if metadata:
+            fields = {}
+            if may_rename:
+                fields.update(title=recording.title or '', notes=recording.notes or '')
+            if may_prioritize:
+                fields.update(priority=flow.priority,
+                              deadline_date=flow.deadline_date.isoformat() if flow.deadline_date else None,
+                              deadline_time=flow.deadline_time.isoformat() if flow.deadline_time else None)
+            return jsonify(dictation_id=dictation.id, etag=snap['etag'], fields=fields)
         recorded = None if recording is None else recording.meeting_date
         fallback = recorded is None
         at = stamp(recorded if recorded is not None else (recording.created_at if recording else dictation.created_at))
         pool = None if dictation.pool_id is None else db.session.get(ClinicAuthorPool, dictation.pool_id)
-        audit.record('recording.content.read', recording_id=dictation.recording_id,
-                     actor_kind='session', actor_user_id=current_user.id, details={'part': 'detail'})
+        draft_fields = {}
+        audience_fields = (dict(audience=recipient_audience(dictation, flow))
+                           if current_user.id == dictation.author_user_id else {})
+        if (recording is not None and flow is not None and flow.status == workflow.DRAFT
+                and current_user.id == dictation.author_user_id and authorize(current_user, 'review', dictation)):
+            draft_fields = dict(
+                use_speech_recognition=not recognition_disabled(dictation.recording_id),
+                draft_metadata=dict(
+                    title=recording.title, notes=recording.notes or '', priority=flow.priority,
+                    deadline_date=flow.deadline_date.isoformat() if flow.deadline_date else '',
+                ),
+                draft_edit_actions=[action for action in ('rename', 'priority')
+                                    if authorize(current_user, action, dictation) is True],
+            )
         return jsonify(
             dictation_id=dictation.id,
+            recording_type=dictation.recording_type,
             etag=snap['etag'],
+            can_edit_metadata=can_edit_metadata,
             revision=dictation.version_counter,
             author=_person(dictation.author_user_id),
             author_pool=None if pool is None else dict(id=pool.id, name=pool.name),
             staff_pools=_staff_pools(dictation.pool_id),
             takeover=_person(None if flow is None else flow.assignee_user_id),
+            routing_target=workflow.routing_public(flow, named=dictation.author_user_id == current_user.id),
             recording_time=dict(at=at, source='fallback' if fallback else 'recorded'),
             duration_seconds=None if flow is None else flow.audio_seconds,
             priority=None if flow is None else flow.priority,
             deadline_at=None if flow is None else stamp(flow.deadline_at),
             case_display=snap['case_display'],
+            can_start_manual=wait is not None and wait.can_start_manual,
+            asr_wait_message=None if wait is None else wait.message,
             status_axes=dict(
                 processing=snap['asr_state'],
                 workflow=None if flow is None else flow.status,
                 acceptance=snap['review_state'],
                 output='RELEASED' if snap['active_release_id'] else 'NOT_RELEASED',
             ),
+            **audience_fields,
+            **draft_fields,
             **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy),
         )
 

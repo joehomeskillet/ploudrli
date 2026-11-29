@@ -40,13 +40,24 @@ export async function acquireMicrophoneStream(mediaDevices, options = {}) {
         });
         return { stream, requestedDeviceId: deviceId, usedFallback: false, originalError: null };
     } catch (error) {
-        if (!deviceId || !isUnavailableAudioInputError(error)) throw error;
+        if (!deviceId || options.requireDevice || !isUnavailableAudioInputError(error)) throw error;
 
         const stream = await mediaDevices.getUserMedia({
             audio: buildMicrophoneConstraints('', disableAudioProcessing)
         });
         return { stream, requestedDeviceId: deviceId, usedFallback: true, originalError: error };
     }
+}
+
+export function clinicRecordingFormats() {
+    const supports = (mimeType) => globalThis.MediaRecorder?.isTypeSupported?.(mimeType);
+    const mp4Aac = 'audio/mp4;codecs=mp4a.40.2';
+    return [
+        { mimeType: 'audio/wav', extension: 'wav', label: 'WAV' },
+        { mimeType: 'audio/webm;codecs=opus', extension: 'webm', label: 'WebM' },
+        { mimeType: 'audio/ogg;codecs=opus', extension: 'ogg', label: 'Ogg' },
+        { mimeType: supports(mp4Aac) ? mp4Aac : 'audio/mp4;codecs=opus', extension: 'm4a', label: 'M4A' },
+    ].filter(({ mimeType }) => supports(mimeType));
 }
 
 export function useAudio(state, utils) {
@@ -57,7 +68,7 @@ export function useAudio(state, utils) {
         maxRecordingMB, fileSizeWarningShown, sizeCheckInterval, isServerStreamedRecording, isFinalizingRecording, recordingDisclaimer,
         showRecordingDisclaimerModal, pendingRecordingMode, currentView, showUploadModal, showSystemAudioHelp, disableAudioProcessing,
         recordSystemVideo, recordingVideoActive, videoRetentionEnabled,
-        inputAudioDevices, selectedMicDeviceId, selectedSecondaryDeviceId,
+        inputAudioDevices, selectedMicDeviceId, selectedSecondaryDeviceId, clinicRecordingMime,
         isDarkMode, wakeLock, animationFrameId,
         activeStreams, visualizer, micVisualizer, systemVisualizer, canRecordAudio,
         canRecordSystemAudio, systemAudioSupported, systemAudioError, globalError,
@@ -70,6 +81,7 @@ export function useAudio(state, utils) {
 
     // Local state for pending streams and chunk tracking
     let pendingDisplayStream = null;
+    let clinicInput = null;
     let currentChunkIndex = 0;
     // Carries resume info ({sessionId, mimeType, startIndex, priorSeconds,
     // priorBytes}) across the disclaimer detour when resuming an existing
@@ -157,12 +169,17 @@ export function useAudio(state, utils) {
     // upload path uses it to build the File with the right container type and
     // extension — a video capture must not be uploaded as `audio/webm`.
     let currentRecordingMimeType = 'audio/webm';
+    let settleClinicDisclaimer = null;
+
+    function isClinicRecordingView() {
+        return document.getElementById('app')?.dataset?.clinicMode === 'True' && currentView.value === 'clinic-recording';
+    }
 
     function _serverRecordingChunksEnabled() {
         const el = document.getElementById('app');
         if (!el || !el.dataset) return false;
         // Clinic recordings use one multipart upload after capture.
-        if (el.dataset.clinicMode === 'True' && currentView.value === 'clinic-recording') return false;
+        if (isClinicRecordingView()) return false;
         return (el.dataset.serverRecordingChunks || '').toLowerCase() === 'true';
     }
 
@@ -269,6 +286,8 @@ export function useAudio(state, utils) {
     // `new AudioContext()` throws, killing recording until reload. Called on
     // stop, discard, and the start-error path.
     function _releaseAudioContext() {
+        clinicInput?.destination.stream.getTracks().forEach(track => track.stop());
+        clinicInput = null;
         if (audioContext.value) {
             try { audioContext.value.close(); } catch (_) { /* already closed */ }
             audioContext.value = null;
@@ -334,7 +353,7 @@ export function useAudio(state, utils) {
     };
 
     // Acquire wake lock to prevent screen from sleeping during recording
-    const acquireWakeLock = async () => {
+    const acquireWakeLock = async (quiet = false) => {
         // iOS doesn't support Wake Lock API - use silent audio instead
         if (isiOS()) {
             return await startiOSWakeLock();
@@ -354,11 +373,12 @@ export function useAudio(state, utils) {
                 return true;
             } else {
                 console.warn('[WakeLock] Wake Lock API not supported');
-                showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Screen may sleep during recording', 'info');
+                if (!quiet) showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Screen may sleep during recording', 'info');
                 return false;
             }
         } catch (err) {
             console.warn('[WakeLock] Could not acquire:', err.message);
+            if (quiet) return false;
             if (err.name === 'NotAllowedError') {
                 showToast((utils.t && utils.t('toasts.wakeLockPermissionDenied')) || 'Screen lock permission denied', 'warning');
             } else if (err.name === 'NotSupportedError') {
@@ -407,8 +427,9 @@ export function useAudio(state, utils) {
     const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible' && isRecording.value) {
             console.log('[Visibility] Page visible, re-acquiring wake lock');
-            const acquired = await acquireWakeLock();
-            if (acquired) {
+            const quiet = isClinicRecordingView();
+            const acquired = await acquireWakeLock(quiet);
+            if (acquired && !quiet) {
                 showToast((utils.t && utils.t('toasts.recordingResumedScreenAwake')) || 'Recording resumed. The screen stays on.', 'success');
             }
         } else if (document.visibilityState === 'hidden' && isRecording.value) {
@@ -456,13 +477,42 @@ export function useAudio(state, utils) {
         }
     };
 
+    const switchClinicMicrophone = async (deviceId) => {
+        const input = clinicInput;
+        const recorder = mediaRecorder.value;
+        if (!input || !isClinicRecordingView() || !isRecording.value || recorder.state === 'inactive') return false;
+        const { stream } = await acquireMicrophoneStream(navigator.mediaDevices, {
+            deviceId, disableAudioProcessing: disableAudioProcessing?.value, requireDevice: true,
+        });
+        try {
+            // Keep the old source live through permission prompts and failed device opens.
+            if (clinicInput !== input || !isClinicRecordingView() || !isRecording.value || recorder.state === 'inactive') return false;
+            const source = audioContext.value.createMediaStreamSource(stream);
+            // A single encoder keeps the sections in one playable container.
+            recorder.requestData();
+            source.connect(analyser.value);
+            input.source.disconnect();
+            activeStreams.value.forEach(previous => previous.getTracks().forEach(track => track.stop()));
+            activeStreams.value = [stream];
+            input.source = source;
+            return true;
+        } finally {
+            if (!activeStreams.value.includes(stream)) stream.getTracks().forEach(track => track.stop());
+        }
+    };
+
     // Start recording
     // IMPORTANT: For Firefox, getDisplayMedia MUST be the first async call from user gesture
     const startRecording = async (mode = 'microphone', resumeContext = null) => {
-        if (isPreparingRecording.value || isRecording.value) return;
+        if (isPreparingRecording.value || isRecording.value) return false;
         isPreparingRecording.value = true;
+        const clinicTake = isClinicRecordingView();
 
         try {
+            if (clinicTake && mode === 'microphone') {
+                // Unlock the routing graph before awaiting permissions or disclosure.
+                audioContext.value = new (window.AudioContext || window.webkitAudioContext)();
+            }
             const needsDisplayMedia = mode === 'system' || mode === 'both';
 
             // For system audio modes, get display media FIRST before any other operations
@@ -504,17 +554,27 @@ export function useAudio(state, utils) {
                 showRecordingDisclaimerModal.value = true;
                 pendingRecordingMode.value = mode;
                 pendingResumeContext = resumeContext;
-                return;
+                if (!clinicTake) return;
+                const accepted = await new Promise(resolve => { settleClinicDisclaimer = resolve; });
+                if (!accepted || !isClinicRecordingView()) return false;
             }
 
-            await startRecordingInternal(mode, resumeContext);
+            return await startRecordingInternal(mode, resumeContext, clinicTake);
         } finally {
+            if (clinicTake && !isRecording.value) _releaseAudioContext();
             isPreparingRecording.value = false;
         }
     };
 
     // Accept recording disclaimer and start recording
     const acceptRecordingDisclaimer = async () => {
+        if (settleClinicDisclaimer) {
+            showRecordingDisclaimerModal.value = false;
+            settleClinicDisclaimer(true);
+            settleClinicDisclaimer = null;
+            pendingResumeContext = null;
+            return;
+        }
         if (isPreparingRecording.value || isRecording.value) return;
         isPreparingRecording.value = true;
         showRecordingDisclaimerModal.value = false;
@@ -530,6 +590,8 @@ export function useAudio(state, utils) {
     // Cancel recording disclaimer
     const cancelRecordingDisclaimer = () => {
         showRecordingDisclaimerModal.value = false;
+        settleClinicDisclaimer?.(false);
+        settleClinicDisclaimer = null;
         // Clean up pending display stream if user cancels
         if (pendingDisplayStream) {
             pendingDisplayStream.getTracks().forEach(track => track.stop());
@@ -562,15 +624,21 @@ export function useAudio(state, utils) {
         }
     };
 
-    const startRecordingInternal = async (mode, resumeContext = null) => {
+    const startRecordingInternal = async (mode, resumeContext = null, clinicTake = false) => {
         if (!resumeContext && !(await hasStorageRoom())) {
             if (pendingDisplayStream) {
                 pendingDisplayStream.getTracks().forEach(track => track.stop());
                 pendingDisplayStream = null;
             }
-            return;
+            return clinicTake ? false : undefined;
         }
         try {
+            let clinicMime;
+            if (clinicTake && mode === 'microphone') {
+                const formats = clinicRecordingFormats();
+                clinicMime = clinicRecordingMime?.value || formats[0]?.mimeType;
+                if (!formats.some(format => format.mimeType === clinicMime)) throw new Error('Unsupported clinic recording format');
+            }
             recordingMode.value = mode;
             recordingVideoActive.value = false;
             if (isPaused) isPaused.value = false;
@@ -620,7 +688,8 @@ export function useAudio(state, utils) {
                 // grant initiated by the user's click.
                 let primaryResult = await acquireMicrophoneStream(navigator.mediaDevices, {
                     deviceId: primaryDeviceId,
-                    disableAudioProcessing: skipProc
+                    disableAudioProcessing: skipProc,
+                    requireDevice: clinicTake
                 });
                 let micStreamA = primaryResult.stream;
                 activeStreams.value = [micStreamA];
@@ -644,7 +713,7 @@ export function useAudio(state, utils) {
                 // upload modal, which a crash-recovery resume may not have
                 // open — awaiting the selection there would hang forever
                 // with the record buttons stuck disabled.
-                if (!primaryDeviceId && !resumeContext && shouldAutoOfferExternalAudioInput()) {
+                if (!clinicTake && !primaryDeviceId && !resumeContext && shouldAutoOfferExternalAudioInput()) {
                     const candidates = findExternalAudioInputCandidates(refreshedInputs, activeDeviceId);
                     const candidateSignature = getAudioInputCandidateSignature(candidates);
                     if (candidates.length > 0
@@ -679,8 +748,8 @@ export function useAudio(state, utils) {
                 }
 
                 const secondaryDeviceId = (selectedSecondaryDeviceId && selectedSecondaryDeviceId.value) || '';
-                const wantsMix = !!secondaryDeviceId && secondaryDeviceId !== primaryDeviceId;
-                audioContext.value = new (window.AudioContext || window.webkitAudioContext)();
+                const wantsMix = !clinicTake && !!secondaryDeviceId && secondaryDeviceId !== primaryDeviceId;
+                if (!clinicTake) audioContext.value = new (window.AudioContext || window.webkitAudioContext)();
 
                 if (wantsMix) {
                     // Mix-mode: capture a second getUserMedia stream
@@ -737,6 +806,13 @@ export function useAudio(state, utils) {
                     analyser.value = audioContext.value.createAnalyser();
                     analyser.value.fftSize = 256;
                     src.connect(analyser.value);
+                    if (clinicTake) {
+                        const destination = audioContext.value.createMediaStreamDestination();
+                        destination.channelCount = 1;
+                        analyser.value.connect(destination);
+                        clinicInput = { source: src, destination };
+                        stream = destination.stream;
+                    }
                 }
 
             } else if (mode === 'system') {
@@ -896,7 +972,7 @@ export function useAudio(state, utils) {
             // Determine best mime type. A video capture needs a video
             // container; if the browser can't mux one, fall back to
             // audio-only rather than failing the recording.
-            let mimeType = _pickRecorderMime(!!capturedVideoTrack);
+            let mimeType = clinicMime || _pickRecorderMime(!!capturedVideoTrack);
             if (capturedVideoTrack && !mimeType) {
                 console.warn('[Recording] No supported video container; falling back to audio-only');
                 showToast(
@@ -923,26 +999,29 @@ export function useAudio(state, utils) {
                 _attachVideoPreview(new MediaStream([capturedVideoTrack]));
             }
 
-            // Start IndexedDB recording session - convert Vue reactive objects to plain objects
+            // Start IndexedDB recording session - convert Vue reactive objects to plain objects.
+            // Clinic microphone takes are kept in memory until submitted.
             currentRecordingSessionStartTime = null;
-            try {
-                const savedSession = await RecordingDB.startRecordingSession({
-                    mode,
-                    notes: recordingNotes.value || '',
-                    tags: selectedTagIds.value ? [...selectedTagIds.value] : [], // Convert reactive array to plain array
-                    asrOptions: {
-                        language: asrLanguage.value || '',
-                        min_speakers: asrMinSpeakers.value || '',
-                        max_speakers: asrMaxSpeakers.value || '',
-                        initial_prompt: asrInitialPrompt.value || '',
-                        hotwords: asrHotwords.value || '',
-                        transcription_model: asrTranscriptionModel.value || ''
-                    },
-                    mimeType,
-                });
-                currentRecordingSessionStartTime = savedSession ? savedSession.startTime : null;
-            } catch (dbError) {
-                console.warn('[Recording] IndexedDB persistence failed, continuing without persistence:', dbError);
+            if (!clinicTake) {
+                try {
+                    const savedSession = await RecordingDB.startRecordingSession({
+                        mode,
+                        notes: recordingNotes.value || '',
+                        tags: selectedTagIds.value ? [...selectedTagIds.value] : [], // Convert reactive array to plain array
+                        asrOptions: {
+                            language: asrLanguage.value || '',
+                            min_speakers: asrMinSpeakers.value || '',
+                            max_speakers: asrMaxSpeakers.value || '',
+                            initial_prompt: asrInitialPrompt.value || '',
+                            hotwords: asrHotwords.value || '',
+                            transcription_model: asrTranscriptionModel.value || ''
+                        },
+                        mimeType,
+                    });
+                    currentRecordingSessionStartTime = savedSession ? savedSession.startTime : null;
+                } catch (dbError) {
+                    console.warn('[Recording] IndexedDB persistence failed, continuing without persistence:', dbError);
+                }
             }
 
             // If server-side chunk streaming is enabled (#287 c/d), open the
@@ -950,7 +1029,7 @@ export function useAudio(state, utils) {
             // straight to the server. A failure here logs and falls back to
             // local-only recording — the user's audio is never blocked on
             // a network round-trip.
-            if (_serverRecordingChunksEnabled()) {
+            if (!clinicTake && _serverRecordingChunksEnabled()) {
                 try {
                     let startIndex = 1;
                     if (resumeContext && resumeContext.sessionId) {
@@ -992,16 +1071,18 @@ export function useAudio(state, utils) {
                 if (event.data.size > 0) {
                     audioChunks.value.push(event.data);
 
-                    // Save chunk to IndexedDB for crash recovery
-                    try {
-                        await RecordingDB.saveChunk(event.data, currentChunkIndex);
-                        await RecordingDB.updateRecordingMetadata({
-                            duration: recordingTime.value,
-                            notes: recordingNotes.value || ''
-                        });
-                        currentChunkIndex++;
-                    } catch (dbError) {
-                        // Don't spam console - recording continues in memory regardless
+                    // Save chunk to IndexedDB for crash recovery in the stock recorder.
+                    if (!clinicTake) {
+                        try {
+                            await RecordingDB.saveChunk(event.data, currentChunkIndex);
+                            await RecordingDB.updateRecordingMetadata({
+                                duration: recordingTime.value,
+                                notes: recordingNotes.value || ''
+                            });
+                            currentChunkIndex++;
+                        } catch (dbError) {
+                            // Don't spam console - recording continues in memory regardless
+                        }
                     }
 
                     // Server-side streaming (Phase B of #287 c/d). The
@@ -1041,7 +1122,7 @@ export function useAudio(state, utils) {
             recorder.start(_recordingChunkMs());
             isRecording.value = true;
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
-            currentView.value = 'recording';
+            if (!clinicTake) currentView.value = 'recording';
             // Dismiss the upload modal while the recording view is on
             // screen so the two don't compete for the same surface.
             showUploadModal.value = false;
@@ -1102,7 +1183,7 @@ export function useAudio(state, utils) {
             startSizeMonitoring();
 
             // Acquire wake lock
-            await acquireWakeLock();
+            await acquireWakeLock(clinicTake);
 
             // Show notification
             await showRecordingNotification();
@@ -1112,7 +1193,7 @@ export function useAudio(state, utils) {
 
         } catch (error) {
             console.error('Recording error:', error);
-            setGlobalError((utils.t && utils.t('errors.startRecordingFailed', { error: error.message })) || `Failed to start recording: ${error.message}`);
+            if (!clinicTake) setGlobalError((utils.t && utils.t('errors.startRecordingFailed', { error: error.message })) || `Failed to start recording: ${error.message}`);
 
             // Clean up any started streams
             if (activeStreams.value.length > 0) {
@@ -1127,6 +1208,7 @@ export function useAudio(state, utils) {
             _stopPendingDisplayStream();
             _clearVideoPreview();
             _releaseAudioContext();
+            if (clinicTake) throw error;
         }
     };
 
@@ -1697,6 +1779,7 @@ export function useAudio(state, utils) {
 
     return {
         startRecording,
+        switchClinicMicrophone,
         requestMicrophonePermission,
         confirmPendingMicrophoneSelection,
         cancelPendingMicrophoneSelection,

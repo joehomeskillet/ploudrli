@@ -21,10 +21,10 @@ without them they error. Rendered-page and import-graph cases need no browser.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -35,17 +35,20 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = "Synthetic-pass-213!"
 TYPIST = "typist213@local.test"
+FILE_AUTHOR = "files213@local.test"
 STRANGER = "stranger213@local.test"
 WORD = "Synthetikwort"
 
 SERVER = r'''
-import json, sys, uuid
+import hashlib, json, math, struct, sys, uuid, wave
+from pathlib import Path
 from werkzeug.serving import make_server
 from src.app import app, db
 from src.clinic import identity, pools, workflow
 from src.clinic.audio_revisions import init_audio_revision
 from src.clinic.models import ClinicDictation, ClinicOriginal
-from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
+from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember, ClinicPoolRoute, ClinicStaffPool
+from src.clinic.startup import originals_root
 from src.clinic.revisions import add_asr_revision
 from src.init_db import initialize_database
 from src.models import Group, GroupMembership, Recording, User
@@ -96,8 +99,37 @@ with app.app_context():
         status=workflow.TO_WRITE, audio_seconds=4))
     db.session.commit()
     dictation_id = dic.id
+    if len(sys.argv) > 5:
+        owner = user('files213', sys.argv[5])
+        authors = ClinicAuthorPool(name='Diktatdateien', created_by=admin.id)
+        db.session.add(authors)
+        db.session.flush()
+        db.session.add(ClinicAuthorPoolMember(pool_id=authors.id, user_id=owner.id, created_by=admin.id))
+        recording = Recording(user_id=owner.id, title='Diktatdateien Test', status='COMPLETED', original_filename='ton.wav')
+        db.session.add(recording)
+        db.session.flush()
+        draft = ClinicDictation(recording_id=recording.id, author_user_id=owner.id, pool_id=authors.id, version_counter=0)
+        db.session.add(draft)
+        db.session.flush()
+        key = 'orig/' + uuid.uuid4().hex
+        file = Path(originals_root(app), key)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(file), 'wb') as wav:
+            wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+            wav.writeframes(b''.join(struct.pack('<h', int(4000 * math.sin(i * 2 * math.pi * 440 / 16000)))
+                                     for i in range(16000)))
+        data = file.read_bytes()
+        original = ClinicOriginal(dictation_id=draft.id, content_hash=hashlib.sha256(data).hexdigest(),
+                                  size_bytes=len(data), storage_key=key, receipt='stored', origin_ref='device:synthetic')
+        db.session.add(original)
+        db.session.flush()
+        init_audio_revision(draft, original, 1000)
+        db.session.add(workflow.ClinicWorkflowDictation(
+            id=draft.id, author_user_id=owner.id, pool_id=authors.id, status=workflow.DRAFT, audio_seconds=1))
+        db.session.commit()
+        pools.allow(owner.id, 'own', actor_id=admin.id, actions=('export',))
 server = make_server("127.0.0.1", port, app, threaded=True)
-print("READY " + json.dumps({"dictation": dictation_id}), flush=True)
+print("READY " + json.dumps({"port": server.server_port, "dictation": dictation_id}), flush=True)
 server.serve_forever()
 '''
 
@@ -134,15 +166,12 @@ def _render(tmp_path: Path, clinic: bool) -> str:
     return done.stdout.split("BODY:", 1)[1]
 
 
-@pytest.fixture(scope="module")
-def live_server(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("w213")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+@contextmanager
+def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, str(port), PASSWORD, TYPIST, STRANGER], cwd=ROOT,
+        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
+        proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -151,10 +180,23 @@ def live_server(tmp_path_factory):
                 assert time.time() < deadline, "server start timed out"
                 time.sleep(0.2)
             ready = next(line for line in log.read_text().splitlines() if line.startswith("READY "))
-            yield f"http://127.0.0.1:{port}", json.loads(ready[len("READY "):])["dictation"]
+            server = json.loads(ready[len("READY "):])
+            yield f"http://127.0.0.1:{server['port']}", server["dictation"]
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def live_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def file_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("p124"), SERVER, FILE_AUTHOR) as server:
+        yield server
 
 
 def _login(browser, base, email):
@@ -189,6 +231,15 @@ def _open_from_worklist(page, base):
     return view
 
 
+def _dismiss_session_review(page, ready):
+    from playwright.sync_api import expect
+
+    close = page.get_by_test_id("session-review-close")
+    expect(close.or_(ready).filter(visible=True).first).to_be_visible()
+    if close.is_visible():
+        close.click()
+
+
 def test_typist_opens_corrects_saves_and_returns(live_server):
     from playwright.sync_api import sync_playwright
 
@@ -209,6 +260,11 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
             text.wait_for(state="visible", timeout=30000)
             assert text.input_value() == "Anamnese Husten seit drei Tagen."
             assert text.get_attribute("readonly") is not None
+            lease_url = f"{base}/api/clinic/v1/dictations/{dictation}/leases"
+            rows_url = f"{base}/api/clinic/v1/worklist/rows"
+            assert page.request.get(lease_url).json()["held"] is False
+            assert next(row for row in page.request.get(rows_url).json()["items"]
+                        if row["dictation_id"] == dictation)["status"] == "zu_schreiben"
             page.locator("[data-action=acquire]").click()
             try:
                 page.wait_for_function("!document.querySelector('[data-testid=text]').readOnly", timeout=20000)
@@ -261,6 +317,39 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
             browser.close()
 
 
+def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, _ = live_server
+    with sync_playwright() as playwright:
+        with _launch(playwright) as browser:
+            page = _login(browser, base, TYPIST)
+            editor = page.get_by_test_id("clinic-correction-view")
+            text = editor.get_by_test_id("text")
+            lease_bar = editor.get_by_test_id("lease-bar")
+            acquire = lease_bar.locator("[data-action=acquire]")
+            review = page.get_by_test_id("session-vocabulary-review")
+            proposal = review.get_by_test_id("session-review-row").filter(has_text="Prüfwortnavigation")
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            text.fill(text.input_value() + " Prüfwortnavigation")
+            editor.get_by_test_id("clinic-correction-back").click()
+            expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+            expect(review).to_have_count(0)
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            lease_bar.locator("[data-action=release]").click()
+            expect(proposal).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(review).to_have_count(0)
+            expect(acquire).to_be_focused()
+            assert not page.js_errors, page.js_errors
+
+
 def test_user_without_rights_gets_denied_state(live_server):
     from playwright.sync_api import sync_playwright
 
@@ -308,6 +397,107 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert "registerCorrectionView(app)" in src
     assert src.count("createClinicApiClient()") == 1, "one shared api-client"
     assert src.count("ref(clinicWorklist ? clinicViewFromHash() : null)") == 1
+
+
+def test_dictation_files_round_trip(file_server, tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, _ = file_server
+    artifacts = ROOT / '.wp' / 'artifacts'
+    with sync_playwright() as playwright, _launch(playwright) as browser:
+        page = _login(browser, base, FILE_AUTHOR)
+        page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
+        expect(page).to_have_url(re.compile(r'#/diktat$'))
+        editor = page.get_by_test_id('clinic-correction-view')
+        files = editor.get_by_test_id('session-files')
+        file_menu = files.get_by_text('Diktatdateien', exact=True)
+        file_menu.focus()
+        page.keyboard.press('Enter')
+        expect(files).to_have_attribute('open', '')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
+        audio = editor.locator('audio')
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
+        expect(editor.locator('[data-action=release]')).to_be_visible()
+        # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
+        expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.locator("textarea[data-testid=text]")).to_be_visible()
+        expect(text).to_be_visible()
+        expect(editor.get_by_test_id('correction-document')).to_have_count(0)
+        expect(text).to_be_editable()
+        expect(text).to_have_value('')
+        status = editor.get_by_test_id('session-file-status')
+        picker = editor.get_by_test_id('session-file-input')
+        page.on('dialog', lambda dialog: dialog.accept())
+
+        def capture(state):
+            if not artifacts.is_dir():
+                return
+            for theme in ('light', 'dark'):
+                page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
+                              "document.documentElement.dataset.theme = theme; }", theme)
+                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                    page.set_viewport_size({'width': width, 'height': height})
+                    page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
+                    files.evaluate("(element, width) => element.scrollIntoView({"
+                                   " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
+                    assert files.locator('summary, button').evaluate_all(
+                        "controls => controls.every(control => {"
+                        " const r = control.getBoundingClientRect();"
+                        " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
+                        " && r.top >= 0 && r.bottom <= innerHeight; })"
+                    )
+                    name = f'p124-{state}-{theme}-{width}x{height}'
+                    page.screenshot(path=artifacts / f'{name}.png')
+                    if width == 390:
+                        html = page.evaluate("() => { const clone = document.documentElement.cloneNode(true);"
+                                             "clone.querySelectorAll('script,meta[name=csrf-token],audio').forEach(n => n.remove());"
+                                             "clone.querySelector('[data-testid=text]').textContent = document.querySelector('[data-testid=text]').value;"
+                                             "clone.querySelectorAll('link[href]').forEach(link => {"
+                                             "if (link.getAttribute('href').startsWith('/static/css/'))"
+                                             "link.href = '../../' + link.getAttribute('href').slice(1); else link.remove(); });"
+                                             "return '<!doctype html>' + clone.outerHTML; }")
+                        (artifacts / f'{name}.html').write_text(html, encoding='utf-8')
+
+        def download(kind):
+            path = tmp_path / f'diktat.{kind}'
+            with page.expect_download() as downloaded:
+                files.locator(f'[data-session-format={kind}]').click()
+                expect(status).to_contain_text(f'Download gestartet: diktat.{kind}', timeout=10000)
+            downloaded.value.save_as(path)
+            return path
+
+        capture('empty')
+        original_src = audio.get_attribute('src')
+        assert original_src
+        text.fill('Synthetischer Befund: Übung.')
+        saved = download('sdict')
+        capture('with-text')
+        with page.expect_file_chooser() as chooser:
+            files.get_by_role('button', name='Datei ins Diktat laden …').click()
+        assert chooser.value.element.get_attribute('accept') == '.sdict,.rtf,.txt'
+        rtf = download('rtf')
+        plain = download('txt')
+        assert plain.read_text(encoding='utf-8') == 'Synthetischer Befund: Übung.'
+        assert rtf.read_bytes().startswith(b'{\\rtf1')
+        text.fill('Geänderter Text')
+        picker.set_input_files({'name': 'ungueltig.sdict', 'mimeType': 'application/zip', 'buffer': b'invalid'})
+        expect(status).to_contain_text('Die Datei wurde nicht geöffnet.')
+        expect(text).to_have_value('Geänderter Text')
+        expect(audio).to_have_attribute('src', original_src)
+        picker.set_input_files(saved)
+        expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.')
+        expect(text).to_have_value('Synthetischer Befund: Übung.')
+        assert audio.get_attribute('src') != original_src
+        audio.evaluate('audio => audio.play()')
+        page.wait_for_function("document.querySelector('[data-testid=player-bar] audio').currentTime > 0")
+        imported_src = audio.get_attribute('src')
+        for path in (rtf, plain):
+            text.fill('Erneut geändert')
+            picker.set_input_files(path)
+            expect(status).to_contain_text('Die Datei enthielt keinen Ton.')
+            expect(text).to_have_value('Synthetischer Befund: Übung.')
+            expect(audio).to_have_attribute('src', imported_src)
+        assert not page.js_errors, page.js_errors
 
 
 def test_context_drawer_returns_focus_to_each_trigger(live_server):

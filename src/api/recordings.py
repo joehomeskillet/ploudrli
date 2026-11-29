@@ -11,10 +11,9 @@ from datetime import date, datetime, timedelta
 from src.services.llm_settings import get_temperature
 from src.services.job_queue import job_queue
 from src.services import audit
-from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file, Response, current_app, make_response
+from flask import Blueprint, render_template, request, redirect, jsonify, send_file, Response, current_app, make_response
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
-from werkzeug.exceptions import RequestEntityTooLarge
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from urllib.parse import quote
@@ -1051,7 +1050,7 @@ def _text_model_configured():
 @recordings_bp.route('/recordings/<int:recording_id>')
 @recordings_bp.route('/label/<label_name>')
 @login_required
-def index(recording_id=None, label_name=None):
+def index(recording_id=None, label_name=None, case_view=False):
     # recording_id is a deep link (#301): the server just serves the SPA shell
     # here; the frontend reads it from the path and pre-selects the recording.
     # label_name works the same way for /label/<name>: the shell is served and
@@ -1147,8 +1146,14 @@ def index(recording_id=None, label_name=None):
     if clinic_mode_enabled():
         from src.clinic.pools import ui_role
         clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
-    return render_template('index.html',
+    case_marker = None
+    if case_view:
+        from src.clinic.case_handoff import private_response, view_marker
+        case_marker = view_marker()
+
+    page = render_template('index.html',
                          clinic_mode=clinic_mode_enabled(),
+                         clinic_case_marker=case_marker,
                          clinic_role=clinic_role,
                          use_asr_endpoint=USE_ASR_ENDPOINT,  # Backwards compat
                          connector_supports_diarization=connector_supports_diarization,
@@ -1166,6 +1171,7 @@ def index(recording_id=None, label_name=None):
                          recording_chunk_seconds=recording_chunk_seconds,
                          recording_video_kbps=recording_video_kbps,
                          text_model_configured=_text_model_configured())
+    return private_response(current_app.make_response(page)) if case_view else page
 
 
 
@@ -1899,99 +1905,6 @@ def delete_recording_audio(recording_id):
         return jsonify(api_error('unexpected_error')), 500
 
 
-# Shares per signed-in user (#435): a forced share from another page cannot
-# fill an account or queue paid transcriptions without bound.
-try:
-    from limits import parse as _parse_limit
-    SHARE_TARGET_LIMIT = _parse_limit(os.environ.get('SHARE_TARGET_RATE_LIMIT', '20 per hour'))
-except Exception:
-    SHARE_TARGET_LIMIT = None
-
-
-def _share_target_allowed(user_id):
-    if SHARE_TARGET_LIMIT is None or limiter is None or not getattr(limiter, 'enabled', True):
-        return True
-    return limiter.limiter.hit(SHARE_TARGET_LIMIT, 'share_target', str(user_id))
-
-
-@recordings_bp.route('/share-target', methods=['POST', 'GET'])
-@login_required
-def share_target():
-    """PWA Web Share Target receiver (issue #285).
-
-    Android Chrome / iOS Safari 16.4+ POST a multipart/form-data body to
-    this endpoint when the user picks Speakr from the native share sheet.
-    The file arrives under the field name declared in the manifest
-    (``shared_audio``). Any text/title/url params the share sheet sent
-    become the recording's notes.
-
-    CSRF is exempted at app startup (the share sheet has no way to
-    round-trip a CSRF token). Authentication still happens via the
-    session cookie carried by the browser; unauthenticated visitors hit
-    @login_required and are bounced to the login page. A POST that a
-    browser marks as sent from another site (``Sec-Fetch-Site``) is
-    refused (#435): a share from the operating system's share sheet is
-    marked ``none``, and a page elsewhere could otherwise submit a forged
-    share with the signed-in user's cookies.
-
-    Implementation: save the file to ``UPLOAD_FOLDER``, create a Recording
-    row applying the same user / folder / tag defaults as ``upload_file``
-    where they are unambiguous (no tags / folder context in a share),
-    then enqueue a transcription job through the existing job queue.
-    Redirect the browser to the SPA so the user lands on the recordings
-    list with the new row visible.
-    """
-    if request.method == 'GET':
-        # Some platforms pre-flight with GET. Just land the user on the SPA.
-        return redirect(url_for('recordings.index'))
-
-    # Browsers without Fetch Metadata send no header and are let through.
-    if request.headers.get('Sec-Fetch-Site', '').lower() in ('cross-site', 'same-site'):
-        current_app.logger.warning(
-            f"share-target POST from another site refused for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=cross_site')
-
-    if not _share_target_allowed(current_user.id):
-        current_app.logger.warning(f"share-target rate limit reached for user {current_user.id}")
-        return redirect(url_for('recordings.index') + '?share_target_error=rate_limited')
-
-    shared = request.files.get('shared_audio') or request.files.get('file')
-    if not shared or not getattr(shared, 'filename', ''):
-        return redirect(url_for('recordings.index') + '?share_target_error=missing_file')
-
-    # The file goes through the same ingestion as every upload (#412 audit
-    # P13): storage backend (local or S3), file hash and duplicate check,
-    # meeting date, MIME type, title placeholder, recording.created and the
-    # transcription job. A share sheet carries no tag or folder; its title,
-    # text and url become the title and notes.
-    from werkzeug.datastructures import MultiDict
-    form = MultiDict()
-    share_title = (request.form.get('title') or '').strip()
-    if share_title:
-        form['title'] = share_title
-    notes_parts = [(request.form.get(k) or '').strip() for k in ('title', 'text', 'url')]
-    notes_parts = [v for v in notes_parts if v]
-    if notes_parts:
-        form['notes'] = '\n\n'.join(notes_parts)
-
-    try:
-        result = ingest_uploaded_recording(owner=current_user, uploaded_file=shared, form=form,
-                                           processing_source='share_target')
-    except RequestEntityTooLarge:
-        return redirect(url_for('recordings.index') + '?share_target_error=too_large')
-    resp, status = result if isinstance(result, tuple) else (result, result.status_code)
-    data = resp.get_json(silent=True) or {}
-    if status >= 400 or not data.get('id'):
-        current_app.logger.warning(f"share-target ingest failed ({status}): {data.get('error')}")
-        if data.get('code') in ('audio_decode_failed', 'empty_file'):
-            error = 'unreadable'
-        else:
-            error = {413: 'too_large', 507: 'storage_quota'}.get(status, 'save_failed')
-        return redirect(url_for('recordings.index') + f'?share_target_error={error}')
-
-    return redirect(url_for('recordings.index') + f"?share_target=ok&recording_id={data['id']}")
-
-
 @recordings_bp.route('/upload', methods=['POST'])
 @login_required
 def upload_file():
@@ -2416,6 +2329,9 @@ def retry_failed_job(job_id):
 
         if job.status != 'failed':
             return jsonify(api_error('job_retry_failed_only')), 400
+
+        if job.job_type == 'clinic_output':
+            return jsonify(error='KIS-Ausgabe kann nicht erneut gestartet werden', code='NOT_RETRYABLE'), 422
 
         # Only one job of a type may be queued or running per recording
         # (ux_processing_job_active_type), so a newer one blocks the retry.

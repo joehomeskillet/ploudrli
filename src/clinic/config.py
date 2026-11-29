@@ -45,6 +45,13 @@ def clinic_mode_enabled() -> bool:
     return os.environ.get('CLINIC_MODE', '').strip().lower() in _TRUE
 
 
+def kis_delivery_enabled() -> bool:
+    """Read-only by default. Only synthetic staging can opt into legacy delivery."""
+    return (clinic_mode_enabled()
+            and os.environ.get('CLINIC_PROFILE', '').strip().lower() == 'staging'
+            and os.environ.get('CLINIC_KIS_DELIVERY_ENABLED') == '1')
+
+
 def web_only() -> bool:
     """A temporary HTTP worker for an already initialized clinic deployment."""
     value = os.environ.get('CLINIC_WEB_ONLY', '')
@@ -87,11 +94,15 @@ def import_agent_boundary() -> dict[str, Any]:
     return _contract(IMPORT_AGENT_BOUNDARY_FILE)
 
 
+class UnknownClientProfileError(ValueError):
+    pass
+
+
 def default_client_profile() -> str:
     """The default client profile, validated against the capability contract."""
     name = (dev_defaults().get('web_client') or {}).get('default_profile') or FALLBACK_CLIENT_PROFILE
     if name not in (client_capabilities().get('profiles') or {}):
-        raise ValueError(f'unknown default client profile {name!r}')
+        raise UnknownClientProfileError(f'unknown default client profile {name!r}')
     return name
 
 

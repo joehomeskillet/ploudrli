@@ -2,8 +2,8 @@
 
 ``init_db`` imports this module before ``create_all()``. Without the imports a
 module whose models nobody imports yet would have no table in production. The
-``create_tables`` entry points use ``checkfirst``, so a table is created exactly
-once and an existing one is left alone.
+central migration entry point creates missing tables with ``checkfirst``, then
+runs the registered modules' ``create_tables`` hooks for additive upgrades.
 """
 from __future__ import annotations
 
@@ -21,7 +21,9 @@ MODEL_MODULES = (
     "workflow",
     "presets",
     "vocabulary",
+    "caution_rules",
     "correction",
+    "correction_recognition_marks",
     "live_session",
     "asr_profiles",
     "audio_revisions",
@@ -33,18 +35,30 @@ MODEL_MODULES = (
     "richtext",
     "entra_link_intent",
     "recipient_defaults",
+    "recipient_assignment",
     "live_phrases",
     "import_source_config",
+    "author_aliases",
     "context_grants",
+    "case_handoff",
     "audio_invalidation",
     "parity_receipts",
     "acceptance_policy",
     "archive_policy",
     "worklist_layout",
     "worklist_filters",
+    "workstation_preferences",
     "correction_modes",
+    "key_bindings",
     "app_wiring",
     "alignment_tokens", "alignment",
+    "output_preferences",
+    "statistics_grants",
+    "statistics_retention",
+    "notification_preferences",
+    "draft_store",
+    "bundle_store",
+    "text_blocks",
 )
 
 

@@ -64,6 +64,14 @@ public sealed class InventoryItemWire
     [JsonPropertyName("snapshot_version")]
     public string SnapshotVersion { get; set; } = "";
 
+    [JsonPropertyName("claimed_author_code")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ClaimedAuthorCode { get; set; }
+
+    [JsonPropertyName("completion_source")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompletionSource { get; set; }
+
     [JsonPropertyName("observed_completion")]
     public string ObservedCompletion { get; set; } = "unknown";
 
@@ -80,7 +88,21 @@ public sealed class InventoryReport
 
     [JsonPropertyName("items")]
     public List<InventoryItemWire> Items { get; set; } = [];
+
+    // Included roots replace their observations. An empty Devices list reports observed zero.
+    [JsonPropertyName("device_reports")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<DeviceReportWire>? DeviceReports { get; set; }
 }
+
+public sealed record DeviceReportWire(
+    [property: JsonPropertyName("root_id")] string RootId,
+    [property: JsonPropertyName("devices")] IReadOnlyList<DeviceObservationWire> Devices);
+
+public sealed record DeviceObservationWire(
+    [property: JsonPropertyName("device_id")] string DeviceId,
+    [property: JsonPropertyName("device_type")] string DeviceType,
+    [property: JsonPropertyName("driver_status")] string DriverStatus);
 
 public sealed class WireBeginIngest
 {
@@ -133,6 +155,11 @@ public sealed class WireFinalizeIngest
     // Reading the snapshot finished. This is not a clinical end-of-letter mark.
     [JsonPropertyName("source_finished_reading")]
     public bool SourceFinishedReading { get; set; }
+
+    // The authenticated agent verified its local backup of this exact snapshot.
+    [JsonPropertyName("backup_verified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BackupVerified { get; set; }
 }
 
 public sealed class IngestReceipt

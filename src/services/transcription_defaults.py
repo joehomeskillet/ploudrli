@@ -86,7 +86,8 @@ def resolve_transcription_model(value):
     return (default or '').strip() or None
 
 
-def resolve_transcription_params(recording=None, overrides=None, *, tags=None, folder=None, owner=None):
+def resolve_transcription_params(recording=None, overrides=None, *, tags=None, folder=None, owner=None,
+                                 clinic_asr_profile_id=None):
     """Resolve the complete transcribe job params for a recording.
 
     Args:
@@ -106,6 +107,7 @@ def resolve_transcription_params(recording=None, overrides=None, *, tags=None, f
             ABSENT, the first tag's id is used.
         tags / folder / owner: explicit context, used when ``recording`` is not
             passed. Ordered ``tags`` list; ``folder`` and ``owner`` objects.
+        clinic_asr_profile_id: profile selected by trusted clinic import policy.
 
     Returns:
         dict with keys language, min_speakers, max_speakers, tag_id, hotwords,
@@ -236,15 +238,14 @@ def resolve_transcription_params(recording=None, overrides=None, *, tags=None, f
         'initial_prompt': initial_prompt,
         'transcription_model': transcription_model,
     }
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        _apply_clinic_profile(
-            result, overrides, owner, force_auto_language=force_auto_language,
-        )
+    _apply_clinic_profile(
+        result, overrides, owner, force_auto_language=force_auto_language,
+        profile_id=clinic_asr_profile_id,
+    )
     return result
 
 
-# --- Clinic mode (CLINIC_MODE on only; upstream behaviour is unchanged off) ---
+# --- Clinic ASR profile (always applied) ---
 
 CLINIC_PROMPTS_ENV = 'CLINIC_ASR_PROMPTS_ENABLED'
 # Shared by prompt and hotwords; same ceiling as the GPU ASR service.
@@ -285,22 +286,15 @@ def _engine_plan():
     return {'selected': 'cpu', 'fallback': None, 'actual': None}
 
 
-def _capability_extras(registry, user_id, target, record):
-    """Negative lexicon and checkpoint adapter, only when proven."""
+def _capability_extras(registry, target, record):
+    """Record checkpoint evidence and legacy negative-lexicon provenance."""
     from src.clinic.asr_capabilities import (
         CAPABILITY_UNAVAILABLE, AsrCapability, CapabilityEvidence,
     )
     proof = registry.check(AsrCapability.NEGATIVE_LEXICON.value, target)
     if isinstance(proof, CapabilityEvidence):
-        from src.clinic.negative_lexicon import lexicon_version, resolve_negative_terms
-        from src.database import db
-        terms = resolve_negative_terms(user_id, [], db.session)
-        record['negative_lexicon'] = {
-            'terms': list(terms), 'lexicon_version': lexicon_version(terms),
-            'evidence_ref': proof.evidence_ref,
-        }
-    else:
-        record['negative_lexicon'] = {'status': CAPABILITY_UNAVAILABLE}
+        # A registry reference is diagnostic only. No suppression terms are applied.
+        record['negative_lexicon'].update(terms=[], evidence_ref=proof.evidence_ref)
     proof = registry.check(AsrCapability.CHECKPOINT.value, target)
     if isinstance(proof, CapabilityEvidence):
         record['checkpoint'] = {'evidence_ref': proof.evidence_ref}
@@ -308,7 +302,7 @@ def _capability_extras(registry, user_id, target, record):
         record['checkpoint'] = {'status': CAPABILITY_UNAVAILABLE}
 
 
-def _apply_clinic_profile(result, overrides, owner, *, force_auto_language):
+def _apply_clinic_profile(result, overrides, owner, *, force_auto_language, profile_id=None):
     """Apply the clinic ASR defaults and the owner's server profile in place.
 
     Never raises for a missing, stale or unproven profile: core local GPU/CPU
@@ -318,19 +312,23 @@ def _apply_clinic_profile(result, overrides, owner, *, force_auto_language):
     from flask import current_app
     from src.clinic.asr_capabilities import AsrCapabilityRegistry
     from src.clinic.asr_job_profile import (
-        AsrJobProfileError, asr_capability_target, resolve_asr_job_profile,
+        AsrJobProfileError, asr_capability_target, negative_lexicon_run_metadata,
+        resolve_asr_job_profile,
     )
 
     if not result['language'] and not force_auto_language:
         result['language'] = CLINIC_DEFAULT_LANGUAGE
 
     record = {'engine': _engine_plan(), 'profile': None, 'profile_version': None,
-              'status': 'defaults'}
+              'status': 'defaults', **negative_lexicon_run_metadata()}
     owner_id = getattr(owner, 'id', None)
     if owner_id is not None:
         registry = current_app.extensions.get('clinic_capability_registry') or AsrCapabilityRegistry()
         try:
-            resolved = resolve_asr_job_profile(owner_id, 'batch', _JOB_FORMATS, registry)
+            resolved = resolve_asr_job_profile(
+                owner_id, 'batch', _JOB_FORMATS, registry, expected_profile_id=profile_id,
+                language_override=result['language'] if profile_id is not None and overrides.get('language') else None,
+            )
         except AsrJobProfileError as exc:
             record['status'] = exc.code
         else:
@@ -346,10 +344,7 @@ def _apply_clinic_profile(result, overrides, owner, *, force_auto_language):
                 result['language'] = run['language']
             if not (overrides or {}).get('transcription_model'):
                 result['transcription_model'] = run['model']
-            _capability_extras(
-                registry, owner_id,
-                asr_capability_target(run['language'], run['model']), record,
-            )
+            _capability_extras(registry, asr_capability_target(run['language'], run['model']), record)
 
     record['language'] = result['language']
     record['lang_id'] = CLINIC_LANG_ID_DE if result['language'] == CLINIC_DEFAULT_LANGUAGE else None

@@ -22,6 +22,7 @@
  */
 
 import { createPanels } from './compose-resources.js';
+import { asrCapabilityLabel } from './asr-profiles-ui.js';
 import { createVoiceConsentController } from './voice-consent-ui.js';
 import { surfaceFor } from './tokens.js';
 
@@ -29,9 +30,8 @@ export const TRAINING_BASE = '/admin/clinic/training';
 export const KINDS = Object.freeze(['language_model', 'acoustic']);
 
 export const TEXT = Object.freeze({
-    eyebrow: 'Verwaltung',
     title: 'Sprachprofile',
-    subline: 'Profilkonfiguration und tatsächliche Enginefähigkeiten getrennt betrachten. Eine Wortliste ersetzt kein Akustiktraining.',
+    subline: 'Wählen Sie das Sprachprofil für Diktate mit Headset oder Aufnahmegerät.',
     denied: 'Kein Zugriff. Bitte anmelden.',
     voiceTitle: 'Eigenes Stimmprofil (freiwillig)',
     voiceHint: 'Das Stimmprofil wird nur mit Ihrer Einwilligung erstellt und kann jederzeit widerrufen werden.',
@@ -43,6 +43,10 @@ export const TEXT = Object.freeze({
     capabilityUnknown: 'Nicht ermittelt',
     trainingTitle: 'Optimierung',
     trainingDenied: 'Keine Rechte für die Optimierung. Nur Administratoren dürfen Läufe vorbereiten und starten.',
+    capabilityHeading: 'Nachgewiesene Anpassung',
+    scheduleHeading: 'Zeitplan',
+    noAdaptation: 'Keine Anpassung nachgewiesen.',
+    wordListHint: 'Eine Wortliste ist ein Hinweis, keine Anpassung.',
     kind: 'Art',
     kindLabels: Object.freeze({ language_model: 'Sprachmodell (nur Text)', acoustic: 'Akustik (Text und Audio)' }),
     prepare: 'Material prüfen',
@@ -90,11 +94,6 @@ function userIdOf(user) {
     return user && user.id != null && String(user.id) !== '' ? String(user.id) : null;
 }
 
-function style(kind) {
-    const s = surfaceFor(kind);
-    return { background: s.background, color: s.color, borderColor: s.border };
-}
-
 // A permission outcome is its own state, never a generic failure.
 function failure(res) {
     const code = res.code || null;
@@ -118,7 +117,7 @@ export function createTrainingController(deps) {
     const listeners = new Set();
     const state = {
         loading: false, busy: false, denied: false, error: null, notice: null,
-        kind: KINDS[0], runs: [], manifest: null, disposed: false,
+        kind: KINDS[0], runs: [], manifest: null, capabilities: {}, disposed: false,
     };
 
     const emit = () => { if (!state.disposed) for (const fn of listeners) fn(state); };
@@ -127,6 +126,11 @@ export function createTrainingController(deps) {
         const f = failure(res);
         if (f.denied) { state.denied = true; state.error = null; } else state.error = f;
         return false;
+    }
+
+    function rememberCapability(kind, data) {
+        const claimed = data && data.learning_claimed === true && data.capability === 'runtime_passed';
+        state.capabilities = { ...state.capabilities, [kind]: claimed ? 'proven' : 'unavailable' };
     }
 
     async function load() {
@@ -147,8 +151,22 @@ export function createTrainingController(deps) {
         state.runs = rows.map((r) => ({
             id: r.job_id, kind: r.kind, scope: r.scope, items: r.items, state: String(r.state || 'none'),
         }));
+        await readCapabilities();
+        if (state.disposed) return false;
         emit();
         return true;
+    }
+
+    // A missing or failed probe is not proof. It never hides the schedule.
+    async function readCapabilities() {
+        const found = {};
+        for (const kind of KINDS) {
+            const res = await client.request(TRAINING_BASE + '/manifest?kind=' + encodeURIComponent(kind) + '&scope=author');
+            if (state.disposed) return;
+            const d = res.outcome === 'ok' ? (res.data || {}) : {};
+            found[kind] = d.learning_claimed === true && d.capability === 'runtime_passed' ? 'proven' : 'unavailable';
+        }
+        state.capabilities = found;
     }
 
     function setKind(kind) {
@@ -176,6 +194,7 @@ export function createTrainingController(deps) {
             return false;
         }
         const d = res.data || {};
+        rememberCapability(state.kind, d);
         state.manifest = {
             items: Array.isArray(d.items) ? d.items.length : 0,
             excluded: Array.isArray(d.exclusions) ? d.exclusions.length : 0,
@@ -252,6 +271,15 @@ export function createTrainingController(deps) {
             error: state.error,
             notice: state.notice,
             empty: !state.loading && !state.denied && !state.error && state.runs.length === 0,
+            capabilities: KINDS.map((value) => {
+                const proven = state.capabilities[value] === 'proven';
+                return {
+                    value,
+                    label: TEXT.kindLabels[value],
+                    proven,
+                    status: proven ? TEXT.proven : TEXT.unavailable,
+                };
+            }),
             kinds: KINDS.map((value) => ({ value, label: TEXT.kindLabels[value], selected: state.kind === value })),
             manifest: state.manifest,
             canStart: !state.busy && !state.denied && !state.loading,
@@ -261,6 +289,7 @@ export function createTrainingController(deps) {
                 items: r.items,
                 stateLabel: RUN_STATES[r.state] || r.state,
                 stateTag: RUN_TAGS[r.state] ?? 'neutral',
+                adaptation: state.capabilities[r.kind] === 'proven' ? '' : TEXT.noAdaptation,
                 canCancel: !state.busy && ['queued', 'running'].includes(r.state),
                 cancelLabel: TEXT.cancelRun + ' ' + r.id,
             })),
@@ -313,19 +342,19 @@ const CONSENT_TEMPLATE = `
   <h2>{{ view.title }}</h2>
   <p class="hint">{{ hint }}</p>
   <p v-if="view.loading" class="text-status" role="status">Einwilligung wird geladen …</p>
-  <p v-if="view.notice" role="status" aria-live="polite" class="note">{{ view.notice }}</p>
-  <p v-if="view.error" role="alert" class="note burgundy" :style="errorStyle">{{ view.error.message }}
+  <p v-if="view.notice" role="status" aria-live="polite">{{ view.notice }}</p>
+  <p v-if="view.error" role="alert" class="asr-feedback-error">{{ view.error.message }}
     <button type="button" class="small" :disabled="view.loading || view.busy" @click="controller.load()">{{ view.labels.reload }}</button></p>
-  <p class="tag" :style="surfaceStyle(view.statusSurface)" data-testid="voice-status">{{ view.status.label }}</p>
+  <div><span class="tag" :style="surfaceStyle(view.statusSurface)" data-testid="voice-status" role="status">{{ view.status.label }}</span></div>
   <h3>{{ view.statement.label }}</h3>
   <p class="hint">{{ view.statement.text }}</p>
   <div class="actions">
-    <button type="button" class="primary" :disabled="!view.canGrant" @click="controller.grant()">Einwilligen</button>
+    <button type="button" class="button" :disabled="!view.canGrant" @click="controller.grant()">Einwilligen</button>
     <button type="button" class="button" ref="revokeButton" v-if="!view.confirmingRevoke" :disabled="!view.canRevoke"
       @click="controller.requestRevoke(); $nextTick(() => $refs.cancelButton?.focus())">Einwilligung widerrufen</button>
     <span v-else class="actions" role="alertdialog" aria-label="Widerruf bestätigen"
       @keydown.esc.prevent="if (!view.busy) { controller.cancel(); $nextTick(() => $refs.revokeButton?.focus()); }">
-      <button type="button" class="primary" :disabled="view.busy" @click="controller.confirmRevoke()">Widerruf bestätigen</button>
+      <button type="button" class="button" :disabled="view.busy" @click="controller.confirmRevoke()">Widerruf bestätigen</button>
       <button type="button" class="button" ref="cancelButton" :disabled="view.busy"
         @click="controller.cancel(); $nextTick(() => $refs.revokeButton?.focus())">Abbrechen</button>
     </span>
@@ -335,12 +364,25 @@ const CONSENT_TEMPLATE = `
 const TRAINING_TEMPLATE = `
 <section class="panel" role="region" :aria-label="text.trainingTitle" data-testid="training">
   <h2>{{ text.trainingTitle }}</h2>
-  <p v-if="view.denied" role="alert" class="note burgundy" :style="errorStyle" data-testid="training-denied">{{ view.deniedMessage }}</p>
+  <p class="hint" data-testid="word-list-hint">{{ text.wordListHint }}</p>
+  <p v-if="view.denied" role="alert" class="asr-feedback-error" data-testid="training-denied">{{ view.deniedMessage }}</p>
   <template v-else>
-    <p v-if="view.loading" role="status" aria-live="polite" class="note">{{ text.loading }}</p>
-    <p v-if="view.error" role="alert" class="note burgundy" :style="errorStyle">{{ view.error.message }}
+    <h3>{{ text.capabilityHeading }}</h3>
+    <div class="table-wrap" style="overflow-x:auto">
+    <table :aria-label="text.capabilityHeading" data-testid="adaptation-capabilities">
+      <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
+      <tbody>
+        <tr v-for="c in view.capabilities" :key="c.value">
+          <td>{{ c.label }}</td><td><span class="tag" :class="c.proven ? '' : 'wait'">{{ c.status }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <h3>{{ text.scheduleHeading }}</h3>
+    <p v-if="view.loading" role="status" aria-live="polite">{{ text.loading }}</p>
+    <p v-if="view.error" role="alert" class="asr-feedback-error">{{ view.error.message }}
       <button type="button" class="small" v-if="view.error.retryable" @click="controller.load()">{{ text.retry }}</button></p>
-    <p v-if="view.notice" role="status" aria-live="polite" class="note warning" data-testid="training-notice">{{ view.notice }}</p>
+    <p v-if="view.notice" role="status" aria-live="polite" class="asr-feedback-warning" data-testid="training-notice">{{ view.notice }}</p>
     <div class="chiprow" role="radiogroup" :aria-label="text.kind">
       <button v-for="k in view.kinds" :key="k.value" type="button" role="radio" class="filter-pill" :class="{ active: k.selected }"
         :aria-checked="k.selected ? 'true' : 'false'" :tabindex="k.selected ? 0 : -1"
@@ -348,17 +390,22 @@ const TRAINING_TEMPLATE = `
     </div>
     <div class="actions">
       <button type="button" class="button" :disabled="view.busy" @click="controller.prepare()">{{ text.prepare }}</button>
-      <button type="button" class="primary" :disabled="!view.canStart" @click="controller.start()">{{ text.start }}</button>
+      <button type="button" class="button" :disabled="!view.canStart" @click="controller.start()">{{ text.start }}</button>
     </div>
     <p v-if="view.manifest" class="result-count" data-testid="manifest">{{ text.manifestItems }}: {{ view.manifest.items }}, {{ text.manifestExcluded }}: {{ view.manifest.excluded }}</p>
     <p v-if="view.empty" class="hint" data-testid="training-empty">{{ text.noRuns }}</p>
-    <div class="table-wrap" style="overflow-x:auto" v-else-if="view.runs.length">
-    <table :aria-label="text.runs">
-      <thead><tr><th scope="col">{{ text.columns.id }}</th><th scope="col">{{ text.columns.kind }}</th><th scope="col">{{ text.columns.items }}</th><th scope="col">{{ text.columns.state }}</th><th></th></tr></thead>
-      <tbody>
-        <tr v-for="r in view.runs" :key="r.id" :data-id="r.id">
-          <td>{{ r.id }}</td><td>{{ r.kind }}</td><td>{{ r.items }}</td><td><span class="tag" :class="r.stateTag">{{ r.stateLabel }}</span></td>
-          <td><button type="button" class="small" :disabled="!r.canCancel" :aria-label="r.cancelLabel" @click="controller.cancel(r.id)">Abbrechen</button></td>
+    <div class="table-wrap cadm-tablewrap--stack" style="overflow-x:auto" v-else-if="view.runs.length">
+    <table class="cadm-table cadm-table--stack" role="table" :aria-label="text.runs">
+      <thead role="rowgroup"><tr role="row"><th scope="col">{{ text.columns.id }}</th><th scope="col">{{ text.columns.kind }}</th><th scope="col">{{ text.columns.items }}</th><th scope="col">{{ text.columns.state }}</th><th scope="col" aria-label="Aktion"></th></tr></thead>
+      <tbody role="rowgroup">
+        <tr v-for="r in view.runs" :key="r.id" :data-id="r.id" role="row">
+          <td role="cell" :data-label="text.columns.id">{{ r.id }}</td>
+          <td role="cell" :data-label="text.columns.kind">{{ r.kind }}</td>
+          <td role="cell" :data-label="text.columns.items">{{ r.items }}</td>
+          <td role="cell" :data-label="text.columns.state">
+            <div><span class="tag" :class="r.stateTag">{{ r.stateLabel }}</span><span v-if="r.adaptation" class="hint" style="display:block" data-testid="adaptation-gap">{{ r.adaptation }}</span></div>
+          </td>
+          <td role="cell" class="cadm-col-actions"><button type="button" class="small" :disabled="!r.canCancel" :aria-label="r.cancelLabel" @click="controller.cancel(r.id)">Abbrechen</button></td>
         </tr>
       </tbody>
     </table>
@@ -367,14 +414,20 @@ const TRAINING_TEMPLATE = `
 </section>`;
 
 const CAPABILITY_TEMPLATE = `
-<section class="panel" role="region" :aria-label="text.capabilityTitle" data-testid="capabilities">
+<section class="panel" :class="{ 'asr-evidence': profile }" role="region" :aria-label="text.capabilityTitle" data-testid="capabilities">
   <h2>{{ text.capabilityTitle }}</h2>
   <div class="table-wrap" style="overflow-x:auto">
   <table :aria-label="text.capabilityTitle">
-    <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
-    <tbody><tr><td>{{ text.pronunciation }}</td><td><span class="tag" :class="row.tag" :style="[surfaceStyle(row.surface), { whiteSpace: 'normal' }]">{{ row.label === text.unavailable ? 'Nicht verfügbar' : row.label }}</span></td></tr></tbody>
+    <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ profile ? 'Nachweis / Grenze' : text.capabilityColumns.status }}</th></tr></thead>
+    <tbody>
+      <tr v-for="c in profile?.ready && !profile.error ? profile.capabilities : []" :key="c.name">
+        <td>{{ asrCapabilityLabel(c.name) }}</td><td><span class="tag" :class="c.proven ? '' : 'wait'">{{ c.label }}</span></td>
+      </tr>
+      <tr><td>{{ text.pronunciation }}</td><td><span class="tag" :class="row.tag" :style="surfaceStyle(row.surface)">{{ row.label }}</span></td></tr>
+    </tbody>
   </table>
   </div>
+  <p v-if="profile?.ready && !profile.error && !profile.capabilities.length" class="hint">Für dieses Sprachprofil fehlen Nachweise zur Spracherkennung.</p>
 </section>`;
 
 export function createSections(Vue) {
@@ -385,7 +438,7 @@ export function createSections(Vue) {
         const off = controller.subscribe(() => { view.value = controller.view(); });
         Vue.onMounted(() => controller.load());
         Vue.onBeforeUnmount(() => { off(); if (controller.dispose) controller.dispose(); });
-        return { view, controller, errorStyle: style('error'), surfaceStyle, text: TEXT, ...extra };
+        return { view, controller, surfaceStyle, text: TEXT, ...extra };
     }
 
     const consent = {
@@ -412,7 +465,7 @@ export function createSections(Vue) {
     // Aussprachetraining is reported on its own and never as success without proof.
     const capabilities = {
         name: 'ClinicCapabilityPanel',
-        props: { client: { type: Object, required: true } },
+        props: { client: { type: Object, required: true }, profile: { type: Object, default: null } },
         template: CAPABILITY_TEMPLATE,
         setup(props) {
             const row = Vue.shallowRef({ label: TEXT.capabilityUnknown, tag: 'neutral', surface: surfaceFor('normal') });
@@ -426,7 +479,7 @@ export function createSections(Vue) {
                         ? { label: TEXT.unavailable, tag: 'wait', surface: surfaceFor('warning') }
                         : { label: TEXT.capabilityUnknown, tag: 'neutral', surface: surfaceFor('normal') });
             });
-            return { row, text: TEXT, surfaceStyle };
+            return { row, text: TEXT, surfaceStyle, asrCapabilityLabel };
         },
     };
 
@@ -434,20 +487,24 @@ export function createSections(Vue) {
 }
 
 export const ASR_PROFILES_TEMPLATE = `
-<div class="v8-page clinic-asr-profiles-view">
+<div class="v8-page clinic-asr-profiles-view" :class="{ 'asr-admin-layout': adminClient }">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">${TEXT.eyebrow}</div>
       <h1>${TEXT.title}</h1>
       <p class="subline">${TEXT.subline}</p>
+      <p v-if="adminClient" class="subline">Ihr Gerät sendet Aufnahmen an Speakr. Die Erkennung ist lokal vorgesehen.</p>
     </div>
     <div class="head-actions"></div>
   </div>
   <p v-if="state.denied" role="alert" class="note burgundy" data-testid="denied">${TEXT.denied}</p>
   <template v-else>
     <div class="asr-panels">
-      <div class="panel asr-profile"><component :is="parts.Profile" :key="'p' + state.epoch" :client="client"></component></div>
-      <component :is="parts.Capabilities" :key="'c' + state.epoch" :client="client"></component>
+      <component :is="parts.Profile" :key="'p' + state.epoch" :client="client" :admin-layout="!!adminClient">
+        <template #capabilities="{ profile }">
+          <component :is="parts.Capabilities" :client="client" :profile="profile"></component>
+        </template>
+      </component>
+      <component v-if="!adminClient" :is="parts.Capabilities" :key="'c' + state.epoch" :client="client"></component>
       <component :is="parts.Consent" :key="'v' + state.epoch" :client="client"></component>
       <component v-if="adminClient" :is="parts.Training" :key="'t' + state.epoch" :client="adminClient" :profile-client="client"></component>
     </div>

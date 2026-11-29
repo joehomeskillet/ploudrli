@@ -23,7 +23,7 @@ from collections.abc import Collection, Mapping
 from contextvars import ContextVar
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Callable, Optional
+from typing import TYPE_CHECKING, BinaryIO, Callable, Optional
 
 from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -36,9 +36,10 @@ from .agent_channel import (
     AgentChannelError, ClinicAgentIngest, agent_of, aware, inventory_row, transactional, utcnow,
 )
 from .agent_channel_ingest import finalize_ingest, get_receipt
-from .author_resolution import AuthorResolutionError, resolve_author
+from .author_resolution import AuthorResolutionError, Resolution, resolve_author
 from .config import clinic_mode_enabled
-from .ingest import IngestError, IngestService, storage_key_for
+from .ingest import ImportDefaults, IngestError, IngestService, storage_key_for
+from .migration_import_intent_metadata import IntentMetadataError, encode_metadata, interpret, upgrade
 from .models import ClinicDictation
 
 if TYPE_CHECKING:
@@ -80,6 +81,10 @@ class ClinicImportIntent(db.Model):
     target_author_user_id = db.Column(db.Integer, ForeignKey("user.id"), nullable=False)
     target_pool_id = db.Column(db.String(36), nullable=True)
     language_id = db.Column(db.Integer, nullable=False, default=DEFAULT_LANG_ID)
+    asr_profile_id = db.Column(db.String(36), nullable=True)
+    # NULL version: intent created before explicit keep/set metadata. See migration_import_intent_metadata.
+    metadata_version = db.Column(db.Integer, nullable=True)
+    metadata_json = db.Column(db.Text, nullable=True)
     status = db.Column(db.String(16), nullable=False, default="OPEN")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -89,6 +94,15 @@ class ClinicImportIntent(db.Model):
             "status IN ('OPEN','FULFILLED','EXPIRED','CANCELLED')", name="ck_clinic_import_intent_status",
         ),
     )
+
+
+class ClinicAutosendIntent(db.Model):
+    """One automatic intent pair for the lifetime of a uniquely identified inventory snapshot."""
+
+    __tablename__ = "clinic_autosend_intent"
+    inventory_id = db.Column(db.String(36), ForeignKey("clinic_agent_inventory.id"), primary_key=True)
+    agent_intent_id = db.Column(db.String(36), ForeignKey("clinic_agent_intent.id"), nullable=False, unique=True)
+    import_intent_id = db.Column(db.String(36), ForeignKey("clinic_import_intent.id"), nullable=False, unique=True)
 
 
 class ClinicImportDelivery(db.Model):
@@ -131,11 +145,13 @@ class ClinicImportOriginal(db.Model):
     )
 
 
-IMPORT_TABLES = (ClinicImportIntent, ClinicImportDelivery, ClinicImportOriginal)
+IMPORT_TABLES = (ClinicImportIntent, ClinicAutosendIntent, ClinicImportDelivery, ClinicImportOriginal)
 
 
 def create_tables(bind=None):
-    db.metadata.create_all(bind=bind or db.engine, tables=[m.__table__ for m in IMPORT_TABLES], checkfirst=True)
+    bind = bind or db.engine
+    db.metadata.create_all(bind=bind, tables=[m.__table__ for m in IMPORT_TABLES], checkfirst=True)
+    upgrade(bind)
 
 
 def resolve_language(value=None):
@@ -172,7 +188,7 @@ def _view(intent):
         "source_ref": intent.source_ref, "expected_files": json.loads(intent.expected_files),
         "target_author_user_id": intent.target_author_user_id, "target_pool_id": intent.target_pool_id,
         "language_id": intent.language_id, "created_at": aware(intent.created_at).isoformat(),
-        "expires_at": aware(intent.expires_at).isoformat(),
+        "expires_at": aware(intent.expires_at).isoformat(), "metadata": interpret(intent),
     }
 
 
@@ -211,7 +227,7 @@ def _may_import(actor_user_id):
 def create_import_intent(
     *, actor_user_id, source_kind, source_ref, expected_files=(), target_author_user_id=None,
     target_pool_id=None, language_id=None, may_assign_author: Optional[Callable[[int, int], bool]] = None,
-    now=None,
+    overrides=None, approved_recipients=(), now=None,
 ):
     """A signed-in user announces an import. The author is the user unless ``may_assign_author`` allows another."""
     now = aware(now) or utcnow()
@@ -220,21 +236,47 @@ def create_import_intent(
         raise AgentChannelError("invalid", "source_kind")
     if not isinstance(source_ref, str) or not _REF.match(source_ref):
         raise AgentChannelError("invalid", "source_ref")
+    metadata = _stored_metadata(overrides, approved_recipients)
     author = actor_user_id if target_author_user_id is None else target_author_user_id
     if author != actor_user_id:
         if may_assign_author is None or not may_assign_author(actor_user_id, author):
             raise AgentChannelError("forbidden", "user may not import for this author")
         if db.session.get(User, author) is None:
             raise AgentChannelError("invalid", "target author")
+    intent = _stage_import_intent(
+        actor_user_id=actor_user_id, source_kind=source_kind, source_ref=source_ref, expected_files=expected_files,
+        author=author, target_pool_id=target_pool_id, language_id=language_id, metadata=metadata, now=now,
+    )
+    db.session.commit()
+    return _view(intent)
+
+
+def _stage_import_intent(*, actor_user_id, source_kind, source_ref, expected_files, author,
+                         target_pool_id, language_id, metadata, now, asr_profile_id=None):
+    """Stage an already-authorized import in the caller's transaction."""
+    metadata_version, metadata_json = metadata
     intent = ClinicImportIntent(
         created_by_user_id=actor_user_id, source_kind=source_kind, source_ref=source_ref,
         expected_files=json.dumps(_clean_files(expected_files)), target_author_user_id=author,
         target_pool_id=target_pool_id, language_id=resolve_language(language_id),
+        asr_profile_id=asr_profile_id,
+        metadata_version=metadata_version, metadata_json=metadata_json,
         created_at=now, expires_at=now + INTENT_TTL,
     )
     db.session.add(intent)
-    db.session.commit()
-    return _view(intent)
+    return intent
+
+
+def _stored_metadata(overrides, approved_recipients) -> tuple[int | None, str | None]:
+    """``None`` keeps the legacy interpretation. An explicit document is version 1."""
+    if overrides is None:
+        return None, None
+    try:
+        return encode_metadata(overrides, approved_recipients=approved_recipients)
+    except IntentMetadataError as exc:
+        if exc.code == "unapproved_recipient":
+            raise AgentChannelError("forbidden", "unapproved recipient") from exc
+        raise AgentChannelError("invalid", exc.code) from exc
 
 
 def _own_intent(actor_user_id, intent_id):
@@ -327,7 +369,11 @@ def _find_intent(item, now, author_user_id=None, *, target_pool_id=None, source_
     """Oldest open, unexpired intent that fits the reported file; ``None`` if there is none."""
     if item is None:
         return None
-    query = ClinicImportIntent.query.filter_by(status="OPEN")
+    query = ClinicImportIntent.query.filter_by(status="OPEN").filter(
+        ~ClinicImportIntent.id.in_(db.select(ClinicAutosendIntent.import_intent_id)),
+    )
+    if clinic_mode_enabled():
+        query = query.filter(~agent_channel.ClinicAgentIntent.query.filter_by(id=ClinicImportIntent.id).exists())
     if author_user_id is not None:
         query = query.filter_by(target_author_user_id=author_user_id)
     if target_pool_id is not None:
@@ -393,7 +439,8 @@ def assign_unassigned(
     return _claim_unassigned(actor_user_id=actor_user_id, delivery_id=delivery_id, intent_id=intent_id, now=now)
 
 
-def _claim_unassigned(*, actor_user_id: int, delivery_id: str, intent_id: str, now: datetime | None) -> str:
+def _claim_unassigned(*, actor_user_id: int, delivery_id: str, intent_id: str, now: datetime | None,
+                      commit: bool = True) -> str:
     now = aware(now) or utcnow()
     intent = _own_intent(actor_user_id, intent_id)
     delivery = db.session.get(ClinicImportDelivery, delivery_id)
@@ -403,6 +450,10 @@ def _claim_unassigned(*, actor_user_id: int, delivery_id: str, intent_id: str, n
         raise AgentChannelError("conflict", "delivery is already assigned")
     if intent.status != "OPEN" or aware(intent.expires_at) <= now:
         raise AgentChannelError("conflict", "intent is not open")
+    if clinic_mode_enabled() and db.session.get(agent_channel.ClinicAgentIntent, intent.id) is not None:
+        ingest = db.session.get(ClinicAgentIngest, delivery.ingest_id)
+        if ingest is None or ingest.intent_id != intent.id:
+            raise AgentChannelError("forbidden", "intent does not match the snapshot")
     claimed = ClinicImportDelivery.query.filter_by(id=delivery_id, status="UNASSIGNED").update({
         "intent_id": intent.id, "status": "MATCHED", "assigned_at": now,
         "language_id": intent.language_id,
@@ -413,7 +464,8 @@ def _claim_unassigned(*, actor_user_id: int, delivery_id: str, intent_id: str, n
     original = db.session.get(ClinicImportOriginal, delivery.id)
     if original is not None:
         _heal_original(original, intent)
-    db.session.commit()
+    if commit:
+        db.session.commit()
     return delivery.id
 
 
@@ -436,7 +488,38 @@ def _resolved_author(item, session_row, device_map, alias_map, embedded_author_f
         return None
 
 
-def _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for):
+def _verified_author(item, session_row, stream, read_header, lookup, configured_author):
+    if (item.sha256, item.size) != (session_row.declared_sha256, session_row.declared_size):
+        return None
+    try:
+        embedded = read_header(stream)
+    except AuthorResolutionError:
+        return None
+    finally:
+        stream.seek(0)
+    device = lookup(device_id=item.root_id)
+    if configured_author is not None or device.reason != "no_input":
+        owners = agent_channel.unique_root_owners({
+            agent_id: (enabled, {root.upper() for root in roots})
+            for agent_id, (enabled, roots) in agent_channel.registered_agent_roots().items()
+        })
+        if owners.get(item.root_id.upper()) != session_row.agent_id:
+            return None
+    if device.reason != "no_input" and device.author_user_id is None:
+        return None
+    device_author = device.author_user_id
+    if configured_author is not None:
+        if device_author is not None and device_author != configured_author:
+            return None
+        device_author = configured_author
+    if embedded is None:
+        return device_author
+    header_author = lookup(embedded_author=embedded).author_user_id
+    return header_author if device_author in (None, header_author) else None
+
+
+def _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for,
+                            resolve_verified=None):
     from . import import_source_config
 
     if item is None:
@@ -449,26 +532,59 @@ def _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embed
         owners = agent_channel.unique_root_owners(agent_channel.registered_agent_roots())
         if owners.get(item.root_id) != session_row.agent_id:
             return None
-    if config.get("source_kind") == "device":
-        device = item.root_id.strip().upper()
+    automatic = ClinicAutosendIntent.query.filter_by(agent_intent_id=session_row.intent_id).first()
+    configured_author = config.get("target_author_user_id") if config.get("source_kind") == "device" else None
+    if automatic is not None and config.get("source_kind") == "folder":
+        from .identity import ClinicAccountPolicy
+
         configured_author = config["target_author_user_id"]
-        if device_map.get(device, configured_author) != configured_author:
+        account = db.session.get(ClinicAccountPolicy, configured_author, populate_existing=True)
+        if account is not None and account.status != "active":
             return None
-        device_map = {**device_map, device: configured_author}
-    author = _resolved_author(item, session_row, device_map, alias_map, embedded_author_for)
+    if resolve_verified is not None:
+        author = resolve_verified(item, configured_author)
+    else:
+        if configured_author is not None:
+            device = item.root_id.strip().upper()
+            if device_map.get(device, configured_author) != configured_author:
+                return None
+            device_map = {**device_map, device: configured_author}
+        author = _resolved_author(item, session_row, device_map, alias_map, embedded_author_for)
     if author is None or (config and author != config["target_author_user_id"]):
+        return None
+    if automatic is not None:
+        if not config or resolve_verified is None or automatic.inventory_id != item.id:
+            return None
+        intent = db.session.get(ClinicImportIntent, automatic.import_intent_id)
+        if (intent is not None and intent.status == "OPEN" and aware(intent.expires_at) > now
+                and (intent.target_author_user_id, intent.target_pool_id, intent.source_kind)
+                == (author, config["target_pool_id"], config["source_kind"])):
+            return intent
+        return None
+    paired = db.session.get(ClinicImportIntent, session_row.intent_id)
+    if paired is not None:
+        from .identity import ClinicAccountPolicy
+
+        account = db.session.get(ClinicAccountPolicy, author)
+        if (config and account is not None and account.status == "active" and paired.status == "OPEN" and aware(paired.expires_at) > now
+                and paired.target_author_user_id == author and paired.target_pool_id == config["target_pool_id"]
+                and paired.source_kind == config["source_kind"] and paired.source_ref == item.source_id
+                and _fits(paired, item.root_id, item.source_id, item.relative_path)):
+            return paired
         return None
     return _find_intent(item, now, author, target_pool_id=config.get("target_pool_id"),
                         source_kind=config.get("source_kind"))
 
 
-def _record_delivery(agent, session_row, now, *, device_map, alias_map, embedded_author_for):
+def _record_delivery(agent, session_row, now, *, device_map, alias_map, embedded_author_for,
+                     resolve_verified=None):
     delivery = ClinicImportDelivery.query.filter_by(ingest_id=session_row.id).first()
     if delivery is not None:
         return delivery
     item = inventory_row(agent.id, session_row.source_id, session_row.snapshot_version)
     if clinic_mode_enabled():
-        intent = _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for)
+        intent = _clinic_delivery_intent(item, session_row, now, device_map, alias_map, embedded_author_for,
+                                         resolve_verified)
     else:
         intent = _find_intent(item, now)
     delivery = ClinicImportDelivery(
@@ -510,11 +626,33 @@ def _remember_original(delivery, ingest_service, fields):
     return original
 
 
-def _author_injecting(ingest_service, author_user_id, delivery):
+def _ingest_metadata(intent: ClinicImportIntent | None, delivery: ClinicImportDelivery) -> dict:
+    if not clinic_mode_enabled() or intent is None or intent.metadata_version is None:
+        return {}
+    from . import import_source_config
+
+    path = delivery.relative_path or ""
+    source: dict = {}
+    if delivery.root_id:
+        try:
+            source = import_source_config.resolve_source_config(intent.source_kind, delivery.root_id, path) or {}
+        except AgentChannelError as exc:
+            if exc.code != 'invalid':
+                raise
+    filename = re.split(r"[\\/]", path)[-1]
+    title = filename.rsplit(".", 1)[0].strip()[:200] or None
+    return {"intent_metadata": interpret(intent), "import_defaults": ImportDefaults(
+        title=title, priority=source.get("priority", ImportDefaults.priority), pool_id=intent.target_pool_id,
+        asr_profile_id=intent.asr_profile_id,
+    )}
+
+
+def _author_injecting(ingest_service, author_user_id, delivery, intent):
     def store(stream, **kwargs):
         try:
             return ingest_service.store_original(stream, **{**kwargs, "author_user_id": author_user_id},
-                                                 language_id=delivery.language_id)
+                                                 language_id=delivery.language_id,
+                                                 **_ingest_metadata(intent, delivery))
         except IngestError as exc:
             if exc.code == "author_required":
                 _remember_original(delivery, ingest_service, kwargs)
@@ -557,14 +695,16 @@ def _heal_original(original, intent):
     )
     if path is None:
         raise IngestError("storage_failed", "stored import original is missing")
+    delivery = db.session.get(ClinicImportDelivery, original.delivery_id)
+    metadata = _ingest_metadata(intent, delivery)
     with path.open("rb") as stream:
         receipt = service.store_original(
             stream, idempotency_key=original.idempotency_key, declared_sha256=original.content_hash,
             declared_size=original.size_bytes, origin=original.origin, origin_ref=original.origin_ref,
             author_user_id=intent.target_author_user_id, now=aware(original.created_at), commit=False,
-            language_id=intent.language_id,
+            language_id=intent.language_id, **metadata,
         )
-    if intent.target_pool_id:
+    if intent.target_pool_id and not metadata:
         db.session.get(ClinicDictation, receipt.dictation_id).pool_id = intent.target_pool_id
     return receipt
 
@@ -573,7 +713,9 @@ def _complete(delivery, intent, receipt):
     """After a STORED receipt: put the dictation into the target pool and settle the intent."""
     if receipt.get("state") != "STORED":
         return
-    if intent.target_pool_id and receipt.get("dictation_id"):
+    if intent.target_pool_id and receipt.get("dictation_id") and (
+        not clinic_mode_enabled() or intent.metadata_version is None
+    ):
         dictation = db.session.get(ClinicDictation, receipt["dictation_id"])
         if dictation is not None and dictation.pool_id != intent.target_pool_id:
             dictation.pool_id = intent.target_pool_id
@@ -587,6 +729,7 @@ def finalize_delivery(
     now: datetime | None = None, device_map: Mapping[str, int] | None = None,
     alias_map: Mapping[str, Collection[int]] | None = None,
     embedded_author_for: Callable[[str, str, str, str], str | None] | None = None,
+    verified_author: tuple[Callable[[BinaryIO], str | None], Callable[..., Resolution]] | None = None,
 ) -> dict:
     """Finalize one agent upload through the import centre.
 
@@ -594,6 +737,8 @@ def finalize_delivery(
     header aliases (normalized as in ``resolve_author``). ``embedded_author_for`` looks
     up validated header evidence by (agent id, source id, snapshot version, sha256).
     None of these inputs should be taken from the agent's finalize body.
+    When supplied, ``verified_author`` reads and resolves the header only after
+    channel verification and before the first delivery decision is persisted.
 
     A matching intent must target the resolved author. Otherwise, keep the permanent
     original and leave the session UNKNOWN until an explicit assignment. A retry
@@ -604,14 +749,31 @@ def finalize_delivery(
     session_row = db.session.get(ClinicAgentIngest, ingest_id)
     if session_row is None or session_row.agent_id != agent.id:
         raise AgentChannelError("not_found", "ingest session")
-    delivery = None
-    if session_row.state in ("RECEIVING", "UNKNOWN", "STORED"):
+    can_record = session_row.state in ("RECEIVING", "UNKNOWN", "STORED")
+    delivery = ClinicImportDelivery.query.filter_by(ingest_id=ingest_id).first() if can_record else None
+    intent = db.session.get(ClinicImportIntent, delivery.intent_id) if delivery and delivery.intent_id else None
+    use_verified = verified_author is not None and clinic_mode_enabled()
+
+    def record_delivery(resolve_verified=None):
+        nonlocal delivery, intent
         delivery = _record_delivery(
             agent, session_row, now, device_map=device_map or {}, alias_map=alias_map or {},
-            embedded_author_for=embedded_author_for,
+            embedded_author_for=embedded_author_for, resolve_verified=resolve_verified,
         )
-    intent = db.session.get(ClinicImportIntent, delivery.intent_id) if delivery and delivery.intent_id else None
-    author = intent.target_author_user_id if intent else None
+        intent = db.session.get(ClinicImportIntent, delivery.intent_id) if delivery.intent_id else None
+
+    if can_record and not use_verified and delivery is None:
+        record_delivery()
+
+    def store_original(stream, **fields):
+        if delivery is None and verified_author is not None and use_verified:
+            read_header, lookup = verified_author
+            record_delivery(lambda item, configured: _verified_author(
+                item, session_row, stream, read_header, lookup, configured,
+            ))
+        author = intent.target_author_user_id if intent else None
+        return _author_injecting(ingest_service, author, delivery, intent)(stream, **fields)
+
     original = None
     if delivery is not None and session_row.state == "UNKNOWN":
         original = _recover_original(delivery, session_row, ingest_service, now)
@@ -620,7 +782,7 @@ def finalize_delivery(
     else:
         receipt = finalize_ingest(
             principal, policy, ingest_id=ingest_id, body=body, now=now,
-            store_original=_author_injecting(ingest_service, author, delivery),
+            store_original=store_original,
             recover_original=(lambda: _heal_original(original, intent)) if original and intent else None,
         )
     if delivery is not None and intent is not None:

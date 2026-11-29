@@ -118,15 +118,18 @@ function browserFetch() {
 }
 
 function headersFor(method, token, options) {
-    const headers = { Accept: 'application/json, application/problem+json' };
+    const headers = { Accept: (options.wav ? 'audio/wav, ' : '') + 'application/json, application/problem+json' };
     if (token) {
         headers['X-CSRFToken'] = token;
         headers['X-CSRF-Token'] = token;
     }
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
-    if (options.body !== undefined && method !== 'GET' && method !== 'HEAD') {
-        headers['Content-Type'] = 'application/json';
+    if (options.caseView) headers['X-Clinic-Case-View'] = options.caseView;
+    if (options.liveClientId) headers['X-Live-Client-Id'] = options.liveClientId;
+    if (method !== 'GET' && method !== 'HEAD') {
+        if (options.png !== undefined) headers['Content-Type'] = 'image/png';
+        else if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     }
     return headers;
 }
@@ -143,6 +146,7 @@ export function createClinicApiClient() {
     let dictationChanges = 0;
     let context = { accountId: null, dictationId: null };
     const inflight = new Set();
+    function markDictationChanged() { dictationChanges += 1; }
 
     function switchContext(next) {
         const accountId = next && next.accountId != null ? String(next.accountId) : null;
@@ -187,10 +191,29 @@ export function createClinicApiClient() {
         const controller = new AbortController();
         inflight.add(controller);
         const unsafe = method !== 'GET' && method !== 'HEAD';
+        const dictationRequest = url.startsWith(ROOT + '/dictations/');
+        const changesDictations = dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/')
+            || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url));
+        const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
+        const finish = (response) => {
+            if ((unsafe && response.outcome === 'ok' && changesDictations)
+                || (sending && ['network', 'UNKNOWN'].includes(response.outcome))) markDictationChanged();
+            return response;
+        };
+        let timedOut = false;
+        const timeout = opts.timeoutMs > 0 ? setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, opts.timeoutMs) : null;
         try {
             const token = unsafe ? await getUploadCsrfToken() : null;
             if (seen !== generation || controller.signal.aborted) return result('cancelled', { code: 'CANCELLED' });
-            let body = unsafe ? opts.formData : undefined;
+            if (opts.png !== undefined && (!unsafe || !(opts.png instanceof Blob)
+                || opts.png.type !== 'image/png' || opts.body !== undefined
+                || opts.rawBody !== undefined || opts.formData !== undefined)) {
+                return result('validation', { code: 'INVALID_PAYLOAD' });
+            }
+            let body = unsafe ? (opts.png ?? opts.rawBody ?? opts.formData) : undefined;
             if (unsafe && opts.body !== undefined) {
                 try {
                     body = JSON.stringify(opts.body);
@@ -205,11 +228,38 @@ export function createClinicApiClient() {
                 headers: headersFor(method, token, opts),
                 signal: controller.signal,
             };
+            if (opts.wav) init.redirect = 'error';
             if (body !== undefined) init.body = body;
             let sent = await exchange(url, init, !unsafe, seen);
+            if (timedOut) return finish(result('network', { code: 'NETWORK' }));
             if (sent.cancelled) return result('cancelled', { code: 'CANCELLED' });
-            if (sent.network) return result('network', { code: 'NETWORK' });
+            if (sent.network) return finish(result('network', { code: 'NETWORK' }));
             if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+            async function readWav(response) {
+                if (!opts.wav || !response.ok || response.headers?.get('content-type')?.split(';')[0] !== 'audio/wav') return null;
+                try {
+                    const blob = await response.blob();
+                    if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+                    return blob.size ? result('ok', { status: response.status, data: blob })
+                        : result('UNKNOWN', { status: response.status, code: 'UNKNOWN' });
+                } catch {
+                    return seen !== generation ? result('cancelled', { code: 'CANCELLED' })
+                        : result('UNKNOWN', { status: response.status, code: 'UNKNOWN' });
+                }
+            }
+            const audio = opts.wav && await readWav(sent.response);
+            if (audio) return audio;
+            if (!unsafe && opts.responseType === 'blob' && sent.response.ok) {
+                try {
+                    const blob = await sent.response.blob();
+                    if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+                    if (timedOut) return result('network', { code: 'NETWORK' });
+                    return result('ok', { status: sent.response.status, data: blob });
+                } catch (e) {
+                    return seen !== generation ? result('cancelled', { code: 'CANCELLED' })
+                        : result('network', { code: 'NETWORK' });
+                }
+            }
             let text = await readText(sent.response);
             if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
             if (unsafe && text !== null && isCsrfRejection(sent.response.status, text)) {
@@ -222,20 +272,26 @@ export function createClinicApiClient() {
                     headers: headersFor(method, refreshed, opts),
                     signal: init.signal,
                 };
+                if (opts.wav) retryInit.redirect = init.redirect;
                 if (init.body !== undefined) retryInit.body = init.body;
                 sent = await exchange(url, retryInit, false, seen);
                 if (sent.cancelled) return result('cancelled', { code: 'CANCELLED' });
-                if (sent.network) return result('network', { code: 'NETWORK' });
+                if (sent.network) return finish(result('network', { code: 'NETWORK' }));
                 if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+                const retryAudio = opts.wav && await readWav(sent.response);
+                if (retryAudio) return retryAudio;
                 text = await readText(sent.response);
                 if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
             }
+            if (timedOut) return finish(result('network', { code: 'NETWORK' }));
             const response = classify(sent.response, text);
-            if (unsafe && response.outcome === 'ok' && (url.startsWith(ROOT + '/dictations/') || url === PARITY_COMMANDS)) {
-                dictationChanges += 1;
+            if (url === ROOT + '/offline-web/capability' && response.outcome === 'ok') {
+                const expiresAt = sent.response.headers?.get('X-Offline-Grant-Expires-At');
+                if (expiresAt) response.grantExpiresAt = Number(expiresAt);
             }
-            return response;
+            return finish(response);
         } finally {
+            clearTimeout(timeout);
             inflight.delete(controller);
         }
     }
@@ -251,6 +307,7 @@ export function createClinicApiClient() {
             body: body,
             idempotencyKey: key,
             ifMatch: opts.ifMatch,
+            liveClientId: opts.liveClientId,
         });
     }
 
@@ -258,6 +315,8 @@ export function createClinicApiClient() {
         request: request,
         command: command,
         switchContext: switchContext,
+        markDictationChanged,
+        supportsLiveCapture: true,
         get dictationChanges() { return dictationChanges; },
     };
 }

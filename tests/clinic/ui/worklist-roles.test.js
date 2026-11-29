@@ -52,7 +52,7 @@ describe('role columns (V8 P02)', () => {
     it('lists three separate role columns and no "Zuständig"/"Autor" label for a person', () => {
         const labels = Object.fromEntries(LIST_COLUMNS.map((c) => [c.key, c.label]));
         expect(labels.dictated_by).toBe('Diktiert von');
-        expect(labels.staff_pools).toBe('Schreibkräfte-Pool');
+        expect(labels.staff_pools).toBe('Schreibdienst');
         expect(labels.lease_holder).toBe('Übernommen von');
         expect(Object.values(labels)).not.toContain('Zuständig');
         expect(Object.values(labels)).not.toContain('Autor');
@@ -96,8 +96,10 @@ describe('role columns (V8 P02)', () => {
         expect(items[0].label).toBe('Diktiert von: Dr. Muster');
     });
 
-    it('filters by ID: dictated_by (author), staff pool and lease holder', () => {
-        expect(FIELDS).toEqual(expect.arrayContaining(['author', 'staff_pool', 'lease_holder']));
+    it('filters by ID: dictated_by (author); staff pool and lease holder are not supported filter fields (PAR-WF-003)', () => {
+        expect(FIELDS).toEqual(expect.arrayContaining(['author']));
+        expect(FIELDS).not.toContain('staff_pool');
+        expect(FIELDS).not.toContain('lease_holder');
         expect(LABELS.fields.author).toBe('Diktiert von (ID)');
         expect(LABELS.fields.staff_pool).toBe('Schreibkräfte-Pool (ID)');
         expect(LABELS.fields.lease_holder).toBe('Übernommen von (ID)');

@@ -52,6 +52,8 @@ Enqueue:
 
 * :func:`enqueue_ingestion_jobs` queues the convert job of a deferred
   conversion or the transcribe job, then emits recording.created.
+  A clinic dictation that opted out of speech recognition skips both jobs
+  and still emits the event.
 
 Assembly:
 
@@ -178,11 +180,12 @@ def lookup_duplicate(*, owner, filepath, form, processing_source, original_filen
     return DuplicateLookup(file_hash, existing, duplicate_warning)
 
 
-def handle_duplicate_replay(existing, *, owner, filepath, file_hash, success_status):
+def handle_duplicate_replay(existing, *, owner, filepath, file_hash, success_status, form=None):
     """Answer a retried upload with the recording it already created.
 
     Removes the retry's staging copy and queues the transcription again if
-    the recording is still waiting without a job. Returns the response.
+    the recording is still waiting without a job. A clinic opt-out does not
+    queue one. Returns the response.
     """
     # The existing recording already owns the durable media object, so
     # the retry's staging copy is never needed for job recovery. Remove
@@ -195,7 +198,12 @@ def handle_duplicate_replay(existing, *, owner, filepath, file_hash, success_sta
         ProcessingJob.recording_id == existing.id,
         ProcessingJob.job_type.in_(('transcribe', 'convert')),
     ).first()
-    if existing.status in ('PENDING', 'QUEUED') and existing_job is None:
+    from src.clinic.config import clinic_mode_enabled
+    skip = False
+    if clinic_mode_enabled():
+        from src.clinic.web_ingest import skip_transcript_job
+        skip = skip_transcript_job(form, existing.id)
+    if existing.status in ('PENDING', 'QUEUED') and existing_job is None and not skip:
         # Resolve from the existing recording (tags/folder aware), not
         # just the owner: equivalent for ASR-sourced recordings today,
         # but robust if another caller ever reuses this recovery path.
@@ -730,14 +738,15 @@ class StoredRecording(NamedTuple):
 def store_recording(*, owner, storage, filepath, now, recorded_in_app, original_filename,
                     user_title, final_file_size, meeting_date, mime_type, audio_duration_seconds,
                     notes, selected_folder, selected_tags, processing_source, file_hash,
-                    prompt_variables, effective_audio_only, prepare):
+                    prompt_variables, effective_audio_only, prepare, finalize=None):
     """Create the recording, store the staged file and commit both.
 
     Unless the upload was recorded in this browser, the owner's quota is
     reserved first; a refusal rolls back, removes the staging copy and is
     returned in error_response. The recording is flushed, then prepare runs,
     then the file moves to storage (the staging copy is gone after that) and
-    the tags and folder are added before the one commit. An
+    the tags and folder are added before the one commit. The optional
+    finalize hook runs in that transaction after the file has moved. An
     IntegrityError from the commit propagates to the caller's handler
     (:func:`handle_unique_conflict`).
     """
@@ -810,6 +819,8 @@ def store_recording(*, owner, storage, filepath, now, recorded_in_app, original_
             )
             db.session.add(new_association)
 
+        if finalize is not None:
+            finalize(recording)
         db.session.commit()
     except Exception:
         # The caller rolls the recording back, so the stored file would
@@ -853,11 +864,17 @@ def handle_unique_conflict(error, *, filepath, on_conflict):
 
 
 def build_ingestion_response(recording, *, owner, duplicate_warning, reuse_duplicate,
-                             success_status, dictation_id=None):
+                             success_status, dictation_id=None, use_speech_recognition=None,
+                             recording_type=None):
     """The success answer for a stored recording: its dict, the duplicate warning, the replay flag."""
     response_data = recording.to_dict(viewer_user=owner)
     if dictation_id is not None:
         response_data['dictation_id'] = dictation_id
+        response_data['recording_type'] = recording_type
+        # Visible on the upload receipt, which the Einreichen step already holds.
+        # None means the caller did not choose; the owner default is on.
+        response_data['use_speech_recognition'] = (
+            True if use_speech_recognition is None else bool(use_speech_recognition))
     if duplicate_warning:
         response_data['duplicate_warning'] = duplicate_warning
     if reuse_duplicate:
@@ -866,12 +883,13 @@ def build_ingestion_response(recording, *, owner, duplicate_warning, reuse_dupli
 
 
 def enqueue_ingestion_jobs(recording, *, owner, resolved_params, conversion_deferred,
-                           extracted_audio_limit_mb):
+                           extracted_audio_limit_mb, skip_transcription=False):
     """Queue the committed recording's first job and emit its recording.created event.
 
     A deferred conversion queues the convert job, which carries the
     transcribe params and extracted_audio_limit_mb and queues the
-    transcription itself; otherwise the transcribe job is queued. Returns
+    transcription itself; otherwise the transcribe job is queued.
+    ``skip_transcription`` emits the event and queues neither job. Returns
     nothing.
     """
     # Read from src.api.recordings at call time: its routes use it too, and
@@ -899,7 +917,12 @@ def enqueue_ingestion_jobs(recording, *, owner, resolved_params, conversion_defe
     finally:
         session.expire_on_commit = expire_on_commit
 
-    if conversion_deferred:
+    if skip_transcription:
+        # shortcut: opt-out also skips a deferred convert, because that worker
+        # always queues transcription. Upgrade when convert can finish without one.
+        current_app.logger.info(
+            f"Skipping transcription for recording {recording_id}: recognition disabled")
+    elif conversion_deferred:
         # The convert job queues the transcription with these params.
         job_queue.enqueue(
             user_id=owner_id,
@@ -958,9 +981,22 @@ def ingest(
     from src.api.recordings import (
         USE_ASR_ENDPOINT, _ingest_join_part, chunking_service, get_storage_service,
     )
+    from src.clinic import web_ingest
+    from src.clinic.config import clinic_mode_enabled
 
     filepath = None
     try:
+        clinic_mode = clinic_mode_enabled()
+        requested_type = None
+        if clinic_mode:
+            from src.clinic import recording_type
+
+            if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
+                requested_type = form.get('recording_type')
+                if (not isinstance(requested_type, str) or requested_type not in recording_type.SPEAKER_RANGES
+                        or (hasattr(form, 'getlist') and len(form.getlist('recording_type')) != 1)):
+                    return jsonify(error='Ungültige Aufnahmeart.', code='invalid_recording_type'), 400
+
         from src.services.recording_source import coerce_source
         file = coerce_source(uploaded_file=uploaded_file, source=source)
         if file is None:
@@ -977,6 +1013,9 @@ def ingest(
             join = parse_join_fields(form)
         except JoinError as e:
             return jsonify({'error': str(e)}), 400
+        if join and requested_type is not None:
+            return jsonify(error='Zusammengefügte Aufnahmen unterstützen keine Aufnahmeart.',
+                           code='recording_type_not_supported'), 400
         if join:
             already = joined_recording(owner.id, join[0])
             if already is not None:
@@ -1015,6 +1054,9 @@ def ingest(
         from src.utils.token_auth import current_api_token
         recorded_in_app = (str(form.get('from_recorder', '')).lower() == 'true'
                            and current_api_token() is None)
+        take_id = None
+        if clinic_mode and not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE:
+            take_id = web_ingest.take_id_from(form)
         if not recorded_in_app:
             try:
                 check_room(owner, original_file_size)
@@ -1063,6 +1105,7 @@ def ingest(
                 filepath=filepath,
                 file_hash=file_hash,
                 success_status=success_status,
+                form=form,
             )
 
         # Dictation containers (.ds2/.dss): the extension must match the magic
@@ -1074,6 +1117,21 @@ def ingest(
             current_app.logger.info(f"Upload refused for user {owner.id}: dictation header mismatch")
             _discard_staging(filepath)
             return jsonify({'error': dictation.error, 'code': 'dictation_invalid_header'}), 400
+
+        # Clinic intake: a declared WAV or Opus MIME must match the container
+        # bytes. The codec is confirmed after the probe below. A match is
+        # stored as uploaded; a renamed file is refused.
+        from src.clinic.config import clinic_mode_enabled
+        keep_declared_original = False
+        declared = None
+        if clinic_mode_enabled() and not dictation.is_dictation:
+            declared = form.get('audio_mime') or form.get('mime_type')
+            matched, mismatch = dictation_upload.container_matches_declared(filepath, declared)
+            if mismatch:
+                current_app.logger.info(f"Upload refused for user {owner.id}: declared audio format mismatch")
+                _discard_staging(filepath)
+                return jsonify({'error': mismatch, 'code': dictation_upload.FORMAT_MISMATCH}), 400
+            keep_declared_original = matched
 
         # --- Convert files only when chunking is needed ---
 
@@ -1090,6 +1148,17 @@ def ingest(
         codec_info = upload_probe.codec_info
         probe_error = upload_probe.probe_error
         has_video = upload_probe.has_video
+
+        if keep_declared_original and codec_info is not None:
+            probed_codec = codec_info.get('audio_codec')
+            if not dictation_upload.codec_matches_declared(declared, probed_codec):
+                current_app.logger.info(
+                    f"Upload refused for user {owner.id}: declared audio codec mismatch ({probed_codec})")
+                _discard_staging(filepath)
+                return jsonify({
+                    'error': dictation_upload.MSG_FORMAT_MISMATCH,
+                    'code': dictation_upload.FORMAT_MISMATCH,
+                }), 400
 
         size_recheck = recheck_size_after_probe(
             codec_info=codec_info,
@@ -1112,8 +1181,9 @@ def ingest(
             has_video=has_video,
             original_filename=original_filename,
         )
-        if dictation.is_dictation:
-            # Kept as uploaded; the transcription job decodes it.
+        if dictation.is_dictation or keep_declared_original:
+            # Kept as uploaded. A dictation is decoded by the transcription job;
+            # a matching negotiated format is already the container it claims.
             conversion = ConversionDecision(
                 keep_video_for_this_upload=False, skip_conversion_for_join=False,
                 chunking_will_handle_large_audio=False, extracted_audio_limit_mb=None,
@@ -1164,8 +1234,12 @@ def ingest(
         # (file_hash and duplicate_warning already computed above, before conversion)
 
         # Determine MIME type of the final file
-        mime_type = (dictation_upload.mime_for(dictation.container) if dictation.is_dictation
-                     else guess_media_type(filepath))
+        if dictation.is_dictation:
+            mime_type = dictation_upload.mime_for(dictation.container)
+        elif keep_declared_original:
+            mime_type = dictation_upload.negotiated_intake_mime(declared)
+        else:
+            mime_type = guess_media_type(filepath)
 
         # For a retained-video file, derive the MIME from the file's ACTUAL
         # container via the shared probe-driven resolver (the same one the
@@ -1355,6 +1429,32 @@ def ingest(
                 duplicate_warning=duplicate_warning, success_status=success_status,
             )
 
+        if take_id:
+            if not file_hash:
+                raise web_ingest.TakeUploadError('clinic_ingest_failed', 500)
+            web_ingest.lock_take(owner.id, take_id)
+            existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
+            if existing is not None:
+                _discard_staging(filepath)
+                return jsonify(web_ingest.take_receipt(
+                    existing, take_id, file_hash=file_hash, requested_type=requested_type)), 200
+
+        recognize_take = False
+
+        def finalize_take(recording):
+            nonlocal recognize_take
+            registered = web_ingest.register_upload(
+                owner=owner, recording=recording, storage=storage, form=form, now=now,
+                meeting_date=meeting_date, processing_source=processing_source,
+                requested_type=requested_type, take_id=take_id)
+            stored_type = registered.recording_type
+            recognize_take = web_ingest.speech_recognition_requested(form, stored_type)
+            if recognize_take:
+                resolved_params.update(recording_type.transcription_params(stored_type))
+                web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
+                                      extracted_audio_limit_mb=extracted_audio_limit_mb)
+
+        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
         stored = store_recording(
             owner=owner,
             storage=storage,
@@ -1370,15 +1470,23 @@ def ingest(
             notes=notes,
             selected_folder=selected_folder,
             selected_tags=selected_tags,
-            processing_source=processing_source,
+            processing_source=recording_type.PRIVATE_WEB_SOURCE if private_upload else processing_source,
             file_hash=file_hash,
             prompt_variables=prompt_variables,
             effective_audio_only=effective_audio_only,
             prepare=prepare,
+            finalize=finalize_take if take_id else None,
         )
         if stored.error_response is not None:
             return stored.error_response
         recording = stored.recording
+
+        if take_id:
+            from src.services.webhook_dispatch import emit_recording_created
+            if recognize_take:
+                job_queue.start()
+            emit_recording_created(recording)
+            return jsonify(web_ingest.take_receipt(web_ingest.find_take(owner.id, take_id), take_id)), success_status
 
         # A cancel that arrived while the file was converted and stored: the
         # recording goes before a job is queued or a webhook is sent.
@@ -1387,15 +1495,20 @@ def ingest(
             discard_unannounced_recording(recording, storage)
             return jsonify(api_error('upload_canceled')), 409
 
-        from src.clinic.config import clinic_mode_enabled
         dictation_id = None
-        if clinic_mode_enabled():
-            from src.clinic import web_ingest
-            dictation_id = web_ingest.register_upload(
+        stored_type = None
+        use_speech_recognition = None
+        if clinic_mode:
+            registered = web_ingest.register_upload(
                 owner=owner, recording=recording, storage=storage, form=form, now=now,
-                meeting_date=meeting_date, processing_source=processing_source)
-            if isinstance(dictation_id, tuple):
-                return dictation_id
+                meeting_date=meeting_date, processing_source=processing_source, requested_type=requested_type)
+            if isinstance(registered, tuple):
+                return registered
+            if registered is not None:
+                dictation_id, stored_type = registered.id, registered.recording_type
+                use_speech_recognition = web_ingest.speech_recognition_requested(form, stored_type)
+                if registered.configured_recording_type is not None:
+                    resolved_params.update(recording_type.transcription_params(stored_type))
 
         enqueue_ingestion_jobs(
             recording,
@@ -1403,6 +1516,7 @@ def ingest(
             resolved_params=resolved_params,
             conversion_deferred=conversion_deferred,
             extracted_audio_limit_mb=extracted_audio_limit_mb,
+            skip_transcription=use_speech_recognition is False,
         )
 
         return build_ingestion_response(
@@ -1412,8 +1526,14 @@ def ingest(
             reuse_duplicate=reuse_duplicate,
             success_status=success_status,
             dictation_id=dictation_id,
+            use_speech_recognition=use_speech_recognition,
+            recording_type=stored_type,
         )
 
+    except web_ingest.TakeUploadError as error:
+        db.session.rollback()
+        _discard_staging(filepath)
+        return jsonify({'error': error.message, 'code': error.code}), error.status
     except RequestEntityTooLarge:
         _discard_staging(filepath)
         # Report the effective limit that fired (regular vs audio-only)

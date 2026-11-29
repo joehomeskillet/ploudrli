@@ -1,438 +1,101 @@
----
-layout: default
-title: WhisperX ASR Setup
-parent: Admin Guide
-nav_order: 8
----
+# Operate local speech recognition
 
-# WhisperX ASR Service Setup
+[Deutsch](../de/admin-guide/whisperx-setup.md)
 
-WhisperX is an advanced ASR (Automatic Speech Recognition) service that provides superior speaker diarization and word-level timestamps compared to standard Whisper implementations. This guide covers setting up WhisperX as an alternative ASR backend for Speakr.
+The clinic fork uses local speech-recognition services. Cloud ASR connectors and cloud fallback are not offered. Run the clinic application with `CLINIC_MODE=1`; the local-address checks described here depend on clinic mode.
 
-## Overview
+The registered connectors are `openai_whisper` for an OpenAI-compatible local service such as Speaches, `asr_endpoint` for a self-hosted `/asr` service, and `clinic_stub` for synthetic tests. `TRANSCRIPTION_CONNECTOR` selects one explicitly. Otherwise `ASR_BASE_URL` selects `asr_endpoint`; without it, the default is `openai_whisper`. The legacy `USE_ASR_ENDPOINT=true` also selects `asr_endpoint`, with a deprecation warning.
 
-**WhisperX Benefits:**
+## Local CPU connector
 
-- ✅ Better speaker diarization accuracy (Pyannote.audio 4.0)
-- ✅ More precise word-level timestamps
-- ✅ Improved multi-speaker handling
-- ✅ **Voice profile support** with 256-dimensional speaker embeddings
-- ✅ Automatic speaker recognition across recordings
-- ✅ Active development and updates
-- ✅ Production-ready Docker deployment
-
-**vs. Standard Whisper ASR:**
-
-- Standard: Simple, lightweight, good for single speakers, no voice profiles
-- WhisperX: Advanced diarization, voice profiles, better for meetings/conversations
-
-## Prerequisites
-
-### Hardware Requirements
-
-**Minimum:**
-
-- NVIDIA GPU with 8GB+ VRAM (RTX 3060, RTX 2080, etc.)
-- 16GB RAM
-- 50GB free disk space
-
-**Recommended:**
-
-- NVIDIA GPU with 16GB+ VRAM (RTX 3080, RTX 4080, A100)
-- 32GB RAM
-- 100GB SSD storage
-
-### Software Requirements
-
-- Docker and Docker Compose
-- NVIDIA Container Toolkit
-- Hugging Face account with model access
-
-## Quick Start
-
-### 1. Get the WhisperX Service
-
-The WhisperX ASR service is maintained in a separate repository:
+Use a locally operated OpenAI-compatible endpoint. For example:
 
 ```bash
-# Clone the WhisperX ASR service
-git clone https://github.com/murtaza-nasir/whisperx-asr-service.git
-cd whisperx-asr-service
+CLINIC_MODE=1
+TRANSCRIPTION_CONNECTOR=openai_whisper
+TRANSCRIPTION_BASE_URL=http://speaches:8000/v1
+TRANSCRIPTION_API_KEY=not-needed-for-local
+TRANSCRIPTION_MODEL=your-local-model
 ```
 
-### 2. Configure Hugging Face Access
+Replace the model identifier with one the service actually serves. The non-empty key is required by the connector; a placeholder is suitable only for a local service that does not require authentication. This example does not install or start Speaches.
 
-**Complete ALL steps below to enable speaker diarization:**
+In clinic mode, an empty or non-local `TRANSCRIPTION_BASE_URL` is refused. The validator accepts loopback, private and link-local addresses, single-label service names, and names ending in `.local`, `.internal`, `.lan` or `.localhost`. Use an approved local target and verify its actual routing. The text-model locality rule is stricter; see [Model configuration](model-configuration.md).
 
-#### Step 1: Create Account
-- Visit: [https://huggingface.co/join](https://huggingface.co/join)
-- Sign up with your email
+The connector's advertised file limit is 25 MiB. App-level chunking handles larger audio when enabled. `ENABLE_CHUNKING` defaults to `true`; `CHUNK_LIMIT` and `CHUNK_OVERLAP_SECONDS` govern the application's chunks. These are processing chunks, not browser upload sessions.
 
-#### Step 2: Accept Model Agreements (CRITICAL - ALL THREE REQUIRED)
+## Optional GPU target with CPU fallback
 
-You must accept agreements for **all three models** used by the diarization pipeline:
-
-1. **Main diarization model:**
-    - [https://huggingface.co/pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-
-2. **Segmentation model:**
-    - [https://huggingface.co/pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
-
-3. **Speaker diarization 3.1:**
-    - [https://huggingface.co/pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
-
-For each model:
-
-- Click the **"Agree and access repository"** button
-- Fill out form (Company/university: your organization, Use case: "Meeting note taker")
-- Submit (approval is instant)
-
-#### Step 3: Generate Access Token
-- Visit: [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-- Click **"New token"**
-- Name: `whisperx-diarization`
-- Permission: **Read**
-- Click **"Generate token"**
-- Copy the token (starts with `hf_...`)
-
-**⚠️ Important:** You MUST accept the model agreement in Step 2. Without this, you'll get "403 Access Denied" errors even with a valid token.
-
-### 3. Set Up Environment
+Setting `CLINIC_GPU_ASR_BASE_URL` in clinic mode wraps the configured CPU connector. The synthetic connector is excluded. The GPU target must be a local OpenAI-compatible service:
 
 ```bash
-# Copy example configuration
-cp .env.example .env
-
-# Edit and add your Hugging Face token
-nano .env
+CLINIC_GPU_ASR_BASE_URL=http://gpu-asr:8000/v1
+CLINIC_GPU_ASR_TIMEOUT=300
 ```
 
-Update `.env`:
-```bash
-HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-DEVICE=cuda
-COMPUTE_TYPE=float16
-BATCH_SIZE=16
-```
+`CLINIC_GPU_ASR_API_KEY` falls back to the CPU key, then to `local`. For each request or audio chunk:
 
-### 4. Deploy the Service
+1. Speakr checks the GPU service's root `/healthz`, with a 5-second timeout.
+2. A healthy target gets one GPU attempt, with no SDK retry.
+3. An unhealthy or unreachable health endpoint, a GPU connection error, timeout or HTTP 5xx triggers one CPU attempt.
+4. A CPU failure ends that attempt. Other GPU errors, including HTTP 4xx such as `model_not_found`, do not trigger CPU fallback.
 
-```bash
-# Build Docker image
-docker compose build
+The job queue can retry a transiently failed job; each new attempt starts at the GPU check again. A fallback does not mean that the whole job can run only once.
 
-# Start service
-docker compose up -d
+The bundled optional service is under `deployment/gpu-asr-service`. Its Compose snippet exposes port 8000, passes `/dev/dri`, and selects `GPU.0`. It is not the default ASR deployment. Its `/healthz` identifies the loaded model; the fallback can use that name when no explicit GPU model is set. The bundled service accepts its served model name and `whisper-1`.
 
-# Check logs
-docker compose logs -f
-```
+Use **Verwaltung → System → Modellwahl** to set **GPU-Modell** and **CPU-Modell**. These controls are present in this build. A valid saved GPU override takes precedence over `CLINIC_GPU_ASR_MODEL` and the service-reported model. Selecting a name does not load a different model into the service. See [Model configuration](model-configuration.md) for catalog checks, inactive services and saved overrides.
 
-### 5. Test the Service
+## Timeouts and retries
 
-```bash
-# Health check
-curl http://localhost:9000/health
+| Path | Setting | Clinic default |
+|---|---|---|
+| OpenAI-compatible CPU connector | `TRANSCRIPTION_TIMEOUT` | `3600` seconds; must be positive |
+| OpenAI-compatible CPU connector | `TRANSCRIPTION_MAX_RETRIES` | `0`; non-negative SDK retry count |
+| GPU target | `CLINIC_GPU_ASR_TIMEOUT` | `300` seconds; no SDK retries |
+| GPU health check | Fixed | `5` seconds |
+| `asr_endpoint` | `ASR_TIMEOUT`, legacy `asr_timeout_seconds`, then system setting `asr_timeout_seconds` | `1800` seconds |
+| Processing queue | `JOB_MAX_RETRIES` | `3` total attempts for transient failures |
 
-# Should return:
-{
-  "status": "healthy",
-  "device": "cuda",
-  "loaded_models": []
-}
-```
+The system setting `asr_timeout_seconds` does not control Speaches through `openai_whisper` or the GPU target. `TRANSCRIPTION_MAX_RETRIES=0` prevents SDK retries, not processing-queue retries. Account for the whole retry budget when sizing processing capacity.
 
-## Integration with Speakr
+Deployment addresses, keys and connector configuration are loaded when the connector is constructed. Apply such changes through the deployment's restart procedure. The `asr_endpoint` timeout is read again for requests. Model identifiers can be changed through **Modellwahl** without changing service addresses.
 
-### Same Machine Deployment
+## Local WhisperX or whisper-asr-webservice
 
-If WhisperX is running on the same machine as Speakr:
+`asr_endpoint` uses `ASR_BASE_URL` and optional `ASR_API_KEY`. **The connector does not enforce locality of `ASR_BASE_URL`.** Point it only at an approved local service; the lack of this check is not permission to use cloud ASR.
 
-Update Speakr's `.env` file:
+- With `ASR_ASYNC_JOBS=true` (default), or the corresponding system setting `asr_async_jobs`, a service advertising the jobs API can receive an asynchronous job that Speakr polls. Otherwise the connector uses synchronous `/asr`.
+- `ASR_ENABLE_CHUNKING` defaults to `false`; `ASR_MAX_DURATION_SECONDS` defaults to `7200` for that connector's app-level chunking.
+- `ASR_DIARIZE` defaults to `true`; set it to `false` if diarization is not intended. The clinic contract's `asr.diarization` field does not control this connector.
+- Clinic mode does not retain diarized speakers' voice embeddings as upstream speaker profiles. Speaker identification is outside the default clinic workflow.
 
-```bash
-# Enable ASR endpoint
-USE_ASR_ENDPOINT=true
+## Recognition hints, timestamps and training limits
 
-# Point to WhisperX service
-ASR_BASE_URL=http://whisperx-asr-api:9000
+Clinic transcription hints are off by default. `CLINIC_ASR_PROMPTS_ENABLED` allows initial prompts and hotwords through with a shared limit of 55 words. The bundled GPU service has its own `ASR_PROMPTS_ENABLED` switch, also off by default; both switches must allow hints for that GPU engine to receive them. See [Prompts](prompts.md).
 
-# Enable voice profile features (speaker embeddings)
-ASR_RETURN_SPEAKER_EMBEDDINGS=true
-```
+Hotwords, vocabulary and profile settings are decoder hints, not acoustic training. Per-author profile application depends on matching runtime capability evidence. Creating an optimization run does not prove adaptation: the processing queue currently refuses `asr_training` with `CAPABILITY_UNAVAILABLE`. Do not describe word-list storage or synthetic tests as improved clinical recognition.
 
-> **Important:** The `ASR_RETURN_SPEAKER_EMBEDDINGS=true` setting is required to enable voice profile features. This setting is supported by WhisperX, and should not be enabled when using the basic OpenAI Whisper ASR Webservice.
+`TRANSCRIPTION_WORD_TIMESTAMPS` requests word timestamps when enabled in clinic mode. Confirm that the chosen local service returns actual word timing, then compare several highlighted words with playback. Segment start times alone cannot supply word-level alignment.
 
-Restart Speakr:
+**Erneut transkribieren** (Repeat transcription) in **Schreibplatz** needs the edit right and current edit lease. The result is checked against its source revisions; later human corrections must not be overwritten by an outdated ASR result. See the [user workflow](../user-guide/recording.md).
 
-```bash
-docker compose restart
-```
+The separate local speaker service is optional for consented own-voice enrollment. It is configured with `CLINIC_SPEAKER_SERVICE_URL`; the client does not check that URL for locality, so operations must keep it local. Its diarization helper is not connected to the processing pipeline. See [Privacy](privacy.md) for consent and revocation. The live-ASR adapter is also not connected to the shipped live page; see [Recording sessions](recording-sessions.md).
 
-### Separate GPU Machine Deployment
+## Verify operation and diagnose failures
 
-If WhisperX is on a dedicated GPU server:
+1. Upload a short neutral speech sample and wait for its processing result.
+2. Listen to the audio and compare the transcript. Check word timing separately if required.
+3. When GPU fallback is configured, inspect `/healthz` and application log lines beginning `ASR fallback:`. Keep the CPU target functional.
+4. Inspect **Verwaltung → Betrieb → Verarbeitung** for failed or stuck jobs. An active site administrator can retry failed jobs; do not infer recognition quality from a green job status.
 
-**On GPU Machine:**
+| Symptom | Check |
+|---|---|
+| Local-address configuration error | `TRANSCRIPTION_BASE_URL` and `CLINIC_GPU_ASR_BASE_URL` |
+| Unknown connector | Only the three registered connectors above are supported |
+| GPU `model_not_found` | Saved GPU override, `CLINIC_GPU_ASR_MODEL` and the served model name; this error does not fall back |
+| Frequent CPU fallbacks | GPU health, connectivity, timeout and service log |
+| Hints have no effect | Both hint switches and actual engine support; a saved word list is not training |
+| `.ds2` or `.dss` decode failure | `CLINIC_DSS_CODEC_BIN`; the Docker image uses `/usr/local/bin/dss-decode` |
 
-1. Expose service to network in `docker-compose.yml`:
-    ```yaml
-    ports:
-     - "0.0.0.0:9000:9000"
-    ```
-
-2. Configure firewall:
-    ```bash
-    sudo ufw allow 9000/tcp
-    ```
-
-**On Speakr Machine:**
-
-Update Speakr's `.env`:
-
-```bash
-USE_ASR_ENDPOINT=true
-ASR_BASE_URL=http://GPU_MACHINE_IP:9000
-ASR_RETURN_SPEAKER_EMBEDDINGS=true
-```
-
-Replace `GPU_MACHINE_IP` with actual IP address.
-
-### Asynchronous Jobs
-
-From version 0.5.0, the WhisperX ASR service has an asynchronous jobs API, which is advertised in `/health`. The API is used automatically: the audio is submitted as a job, the job is polled until it is done, and the transcript is deleted from the service once it has been fetched. After a dropped connection or a restart of Speakr, the saved job is polled again, and the transcription is not lost. For older versions of the service, the synchronous `/asr` request is used as before.
-
-To keep the synchronous request with a current service, set `ASR_ASYNC_JOBS=false` in `.env` or turn off `asr_async_jobs` in System Settings. See [Asynchronous WhisperX Jobs](system-settings.md#asynchronous-whisperx-jobs) for the details.
-
-## Configuration
-
-### Performance Tuning
-
-Edit WhisperX service `.env`:
-
-**High-End GPU (RTX 3080+, A100):**
-```bash
-BATCH_SIZE=32
-COMPUTE_TYPE=float16
-```
-
-**Mid-Range GPU (RTX 3060, RTX 2080):**
-```bash
-BATCH_SIZE=16
-COMPUTE_TYPE=float16
-```
-
-**Low-End GPU (GTX 1660, RTX 2060):**
-```bash
-BATCH_SIZE=8
-COMPUTE_TYPE=int8
-```
-
-### Model Selection
-
-Speakr sends a model with each request when one is configured: the model chosen at upload, a tag's or folder's default transcription model, or the default transcription model set by an administrator. When none of these is set, the request names no model and the service uses its own default.
-
-On whisperx-asr-service, that default is `PRELOAD_MODEL`, the model it also loads at startup. If `PRELOAD_MODEL` is empty, including when the service's `.env` omits it under Docker Compose, requests that name no model fail with `Invalid model size ''` on service versions before 0.4.2. Either set `PRELOAD_MODEL` (for example `large-v3`) in the service's `.env`, or choose a default transcription model in Speakr's admin settings. From 0.4.2 the service also accepts `DEFAULT_MODEL`, which sets the default without preloading anything, for a GPU shared with other applications.
-
-Available options:
-
-| Model | Quality | Speed | VRAM Required |
-|-------|---------|-------|---------------|
-| tiny | Low | Fastest | 1GB |
-| base | Low | Very Fast | 1GB |
-| small | Medium | Fast | 2GB |
-| medium | Good | Moderate | 5GB |
-| large-v2 | Excellent | Slow | 10GB |
-| large-v3 | Best | Slow | 10GB |
-
-**Recommendation:** Use `large-v3` for best quality, `small` for speed.
-
-## Custom Vocabulary & Transcription Hints
-
-WhisperX supports both **hotwords** and **initial_prompt** parameters to improve transcription accuracy for domain-specific content.
-
-- **Hotwords** - Comma-separated terms the model should prioritize (brand names, acronyms, jargon). Passed as the `hotwords` query parameter to the ASR endpoint.
-- **Initial Prompt** - Context text that guides the model's word choices. Passed as the `initial_prompt` query parameter.
-
-Set these at any level in Speakr: per-user defaults, per-tag, per-folder, or per-upload in the Advanced ASR options. See the [Custom Vocabulary feature docs](../features.md#custom-vocabulary--transcription-hints) for details on the precedence hierarchy.
-
-!!! note "ASR Service Compatibility"
-    The WhisperX ASR service (`learnedmachine/whisperx-asr-service`) fully supports both `hotwords` and `initial_prompt` parameters. The community `whisper-asr-webservice` by ahmetoner supports `initial_prompt` but does not currently expose a `hotwords` parameter through its API.
-
-## Speaker Diarization
-
-WhisperX provides superior speaker diarization compared to standard implementations.
-
-### Settings in Speakr
-
-When uploading or processing recordings:
-
-- **Min speakers:** Minimum expected number of speakers
-- **Max speakers:** Maximum expected number of speakers
-- Leave blank for automatic detection
-
-**Tips:**
-
-- Set `min_speakers=2` and `max_speakers=6` for typical meetings
-- For interviews: `min_speakers=2`, `max_speakers=2`
-- For panels: `min_speakers=3`, `max_speakers=8`
-
-### After Transcription
-
-Use Speakr's speaker identification feature to assign real names to detected speakers. WhisperX's improved diarization makes this more accurate.
-
-## Monitoring
-
-### Check Service Health
-
-```bash
-# Container status
-cd /path/to/whisperx-asr-service
-docker compose ps
-
-# View logs
-docker compose logs -f
-
-# Check GPU usage
-nvidia-smi -l 1
-```
-
-### Performance Metrics
-
-Monitor in Speakr's admin interface:
-
-- Transcription times
-- Error rates
-- Model usage statistics
-
-## Troubleshooting
-
-### WhisperX Service Won't Start
-
-**Check logs:**
-```bash
-docker compose logs whisperx-asr
-```
-
-**Common issues:**
-
-- GPU not accessible: Verify `nvidia-smi` works
-- Invalid HF_TOKEN: Check token and model agreements
-- Port conflict: Change port in `docker-compose.yml`
-
-### Speakr Can't Connect
-
-**Test connectivity:**
-```bash
-curl http://ASR_BASE_URL/health
-```
-
-**Solutions:**
-
-- Verify firewall rules
-- Check network connectivity
-- Ensure service is running
-- Try IP address instead of hostname
-
-### Slow Processing
-
-**Solutions:**
-
-- Increase `BATCH_SIZE` (if GPU has memory)
-- Use smaller model (`small` instead of `large-v3`)
-- Disable diarization for faster processing
-- Check GPU usage with `nvidia-smi`
-
-### Out of Memory
-
-**Error:** `CUDA out of memory`
-
-**Solutions:**
-
-1. Reduce `BATCH_SIZE`: Set to `8` or `4`
-2. Use smaller model
-3. Use `COMPUTE_TYPE=int8`
-4. Close other GPU applications
-
-### Speaker Diarization Fails
-
-**Check:**
-
-1. HF_TOKEN is set correctly in `.env`
-2. Accepted pyannote model agreements
-3. Service has internet access (for first-time model download)
-
-**Solutions:**
-
-- Regenerate HF token
-- Accept model agreements again
-- Check logs for specific errors
-
-If diarization breaks specifically after enabling `HF_HUB_OFFLINE=1`, the container is missing `HF_HOME=/.cache` and the diarization model was never stored in the cache volume. See [Diarization Fails After Enabling Offline Mode](../troubleshooting.md#diarization-fails-after-enabling-offline-mode-whisperx-asr-service).
-
-## Upgrading
-
-### Update WhisperX Service
-
-```bash
-cd /path/to/whisperx-asr-service
-
-# Pull latest changes (if using Git)
-git pull
-
-# Rebuild image
-docker compose build --no-cache
-
-# Restart service
-docker compose up -d
-```
-
-### Update Models
-
-Models are cached automatically. To use newer models:
-
-```bash
-# Remove cache volume
-docker compose down -v
-
-# Restart (models will re-download)
-docker compose up -d
-```
-
-## Performance Benchmarks
-
-Tested on RTX 3080 (10GB VRAM):
-
-| Model | 10min Audio | Processing Time | Real-time Factor |
-|-------|-------------|-----------------|------------------|
-| small | 10 min | 45 sec | 13x |
-| medium | 10 min | 90 sec | 6.7x |
-| large-v3 | 10 min | 180 sec | 3.3x |
-
-*With diarization: add ~30% processing time*
-
-## Comparison: WhisperX vs Standard Whisper
-
-| Feature | Standard Whisper | WhisperX |
-|---------|-----------------|----------|
-| Transcription Quality | Excellent | Excellent |
-| Word Timestamps | Good | Excellent |
-| Speaker Diarization | Good | Excellent |
-| Voice Profiles | ❌ Not supported | ✅ 256-dim embeddings |
-| Speaker Recognition | ❌ Manual only | ✅ Automatic matching |
-| Setup Complexity | Low | Medium |
-| Resource Usage | Lower | Higher |
-| Active Development | Moderate | High |
-| Production Ready | Yes | Yes |
-
-> **Note:** To enable voice profile features with WhisperX, you must set `ASR_RETURN_SPEAKER_EMBEDDINGS=true` in Speakr's `.env` file. This setting is disabled by default for compatibility with the basic ASR webservice.
-
-## Getting Help
-
-- **Service Documentation:** See WhisperX service README
-- **WhisperX Issues:** [GitHub](https://github.com/m-bain/whisperX/issues)
-- **Speakr Integration:** Check Speakr logs and admin dashboard
-
----
-
-For detailed setup instructions, see the [WhisperX Service Setup Guide](https://github.com/murtaza-nasir/whisperx-asr-service/blob/main/SETUP_GUIDE.md).
+`clinic_stub` is an offline synthetic test double, not speech recognition. It returns fixed text and refuses `CLINIC_PROFILE=production`. No simulator, health response or synthetic test establishes German clinical recognition quality or Philips-device compatibility.

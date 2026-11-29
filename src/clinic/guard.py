@@ -20,16 +20,31 @@ from flask_login import current_user
 from src.clinic import lease, live_session, policy
 from src.clinic.config import clinic_mode_enabled, feature_locked, setting_ceiling
 from src.clinic.request_ids import as_id, body_flag, request_ids
+from src.services.session_policy import enforce_clinic_session
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY, RouteRule
+from src.clinic.route_policy_admin import TEXT_BLOCK_WRITES
 
 logger = logging.getLogger(__name__)
 
 SETTINGS_WRITE_ENDPOINT = 'admin.admin_update_setting'
+_LOCK_CONTROL_ENDPOINTS = {
+    'clinic_dictation_detail.get_detail', 'clinic_workflow.send',
+    'clinic_dictation_properties.protection_state', 'clinic_dictation_properties.set_protection',
+    'clinic_dictation_properties.unlock',
+    'clinic_live.resume',  # The live blueprint checks CSRF before object access.
+}
+_ADMIN_CONTENT_ENDPOINTS = {'clinic_admin_dictations.audio', 'clinic_admin_dictations.transcript'}
 
 
 def _refuse(status: int, code: str, **extra: Any):
     response = jsonify({'error': code.replace('_', ' '), 'code': code, **extra})
     response.status_code = status
+    return response
+
+
+def _protected_not_found():
+    response = _refuse(404, 'not_found')
+    response.headers['Cache-Control'] = 'no-store'
     return response
 
 
@@ -97,6 +112,7 @@ def _targets(rule: RouteRule) -> tuple[list[int], str]:
 def assert_dictation_edit_allowed(
     dictation_id: str, user_id: int, lease_generation: int, now: datetime,
     *, live_session_id: str | None = None,
+    live_client_id: str | None = None, live_generation: int | None = None,
 ) -> None:
     """Fence an authorized edit in the same transaction as its write.
 
@@ -110,8 +126,9 @@ def assert_dictation_edit_allowed(
     live_session.assert_edit_allowed(dictation_id, user_id, now)
     if live_session_id is not None:
         active = live_session.active_session(dictation_id, now)
-        if active is None or active.id != live_session_id:
+        if active is None or active.id != live_session_id or active.author_user_id != user_id:
             raise live_session.LiveSessionError('stale_live_session')
+        live_session.check_fence(active, live_client_id, live_generation)
 
 
 def _check_edit_locks(recording_ids: list[int], user_id: int):
@@ -135,11 +152,19 @@ def _check_edit_locks(recording_ids: list[int], user_id: int):
     except (TypeError, ValueError):
         return _refuse(400, 'invalid_lease_generation', error='Eine gültige Sperrversion ist erforderlich.')
 
+    try:
+        live_generation = payload.get('live_generation')
+        if live_generation is not None:
+            live_generation = as_id(live_generation)
+    except (TypeError, ValueError):
+        return _refuse(400, 'invalid_live_generation')
+
     now = datetime.now(timezone.utc)
     try:
         for (dictation_id,) in targets:
             assert_dictation_edit_allowed(
                 dictation_id, user_id, generation, now, live_session_id=payload.get('live_session_id'),
+                live_client_id=payload.get('live_client_id'), live_generation=live_generation,
             )
     except lease.LeaseConflict as exc:
         return _refuse(409, exc.reason, error='Die Bearbeitungssperre ist nicht mehr gültig.')
@@ -169,13 +194,28 @@ def _check_recordings(rule: RouteRule):
         owner_id = _owner_of_recording(recording_id)
         if owner_id is None:
             return _refuse(404, 'not_found')
-        decision = policy.decide(subject, action, policy.build_facts(recording_id, owner_id))
+        decision = None
+        if request.endpoint == 'recordings.merge_recordings_endpoint':
+            from src.clinic.web_ingest import dictation_for_recording
+            from src.database import db
+            from src.models import Recording
+
+            # Merging can turn private audio or notes into an untyped recording.
+            decision = policy.recording_type_denial(
+                dictation_for_recording(recording_id), subject.user_id, 'export',
+                source=db.session.get(Recording, recording_id))
+        if decision is None:
+            decision = policy.decide(subject, action, policy.build_facts(recording_id, owner_id))
         if not decision.allowed:
             logger.warning('clinic policy denied %s %s on recording %s for user %s: %s',
                            action, request.endpoint, recording_id, current_user.id, decision.reason)
             if decision.visible:
                 return _refuse(403, 'forbidden')
             return _refuse(404, 'not_found')
+    from src.clinic.routes_dictation_properties import recording_content_unlocked
+
+    if any(not recording_content_unlocked(subject.user_id, rid) for rid in ids):
+        return _protected_not_found()
     if action in ('edit', 'delete') and request.method != 'OPTIONS':
         return _check_edit_locks(ids, subject.user_id)
     return None
@@ -209,6 +249,13 @@ def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
     if not clinic_mode_enabled():
         return None
+    expired = enforce_clinic_session()
+    if expired is not None:
+        return expired
+    if request.endpoint == 'recordings.index':
+        from .case_handoff import is_handoff_request
+        if is_handoff_request():
+            return None  # The handoff hook redirects after the idle-session check.
     if request.endpoint is None:
         return None  # no route matched: Flask answers 404, nothing is served
     rule = ROUTE_POLICY.get(request.endpoint)
@@ -228,9 +275,28 @@ def clinic_guard():
 
     if not current_user.is_authenticated:
         return _unauthenticated()
+    args = request.view_args or {}
+    target = args.get('dictation_id')
+    if target is not None and request.endpoint not in _LOCK_CONTROL_ENDPOINTS:
+        from src.clinic.routes_dictation_properties import content_unlocked
+
+        if not content_unlocked(current_user.id, str(target)):
+            return _protected_not_found()
+    if rule.kind == AUTH and request.endpoint in TEXT_BLOCK_WRITES:
+        # These strict resource payloads never address recordings. Leave their
+        # body unread and cap it before the app's CSRF hook can read any form.
+        from src.clinic.text_blocks import MAX_BODY_BYTES
+
+        request.max_content_length = min(MAX_BODY_BYTES, request.max_content_length or MAX_BODY_BYTES)
+        return None
     if rule.kind == ADMIN:
         if not current_user.is_admin:
             return _refuse(403, 'forbidden')
+        if request.endpoint in _ADMIN_CONTENT_ENDPOINTS:
+            from src.clinic.routes_dictation_properties import recording_content_unlocked
+
+            if not recording_content_unlocked(current_user.id, args['dictation_ref']):
+                return _protected_not_found()
         if request.endpoint == SETTINGS_WRITE_ENDPOINT:
             refusal = _check_setting_write()
             if refusal is not None:

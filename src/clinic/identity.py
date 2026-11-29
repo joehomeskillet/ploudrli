@@ -16,6 +16,7 @@ Call ``create_tables`` (or import this module before ``db.create_all()``).
 
 import contextlib
 import hashlib
+import json
 import logging
 import os
 import re
@@ -33,6 +34,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.database import db
 from src.models import User
+from src.models.user import USERNAME_MAX_LENGTH
 from src.services import audit, login_lock
 
 logger = logging.getLogger(__name__)
@@ -46,6 +48,8 @@ MAX_CONCURRENT_HASHES = 2
 HASH_WAIT_SECONDS = 5.0
 BLOCKLIST_FILE_ENV = "CLINIC_PASSWORD_BLOCKLIST_FILE"
 LOCAL_POLICIES = ("local_only", "local_and_entra")
+DIRECTORY_SOURCE = "synthetic"
+DIRECTORY_ISSUER = "urn:speakr:directory:synthetic"
 
 # Common passwords of >= 15 characters (shorter ones fail the length rule),
 # normalised with NFKC/casefold. A site list can be added through
@@ -82,6 +86,14 @@ class AuthenticationFailed(IdentityError):
 
     def __init__(self):
         super().__init__("authentication_failed")
+
+
+class PasswordChangeDenied(AuthenticationFailed):
+    """Reason for a signed-in user's password change rejection."""
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
 
 
 class InvalidRecoveryCode(IdentityError):
@@ -311,7 +323,8 @@ def _hash_code(code):
 
 def _checked_email(username, email, *, user_id=None):
     """Normalised email; IdentityConflict for invalid or taken username/email."""
-    if not isinstance(username, str) or len(username) > 20 or len(username.strip()) < 2 or '\x00' in username:
+    if (not isinstance(username, str) or len(username) > USERNAME_MAX_LENGTH
+            or len(username.strip()) < 2 or '\x00' in username):
         raise IdentityConflict("invalid_username")
     email = User.normalize_email(email) if isinstance(email, str) else None
     if not email or len(email) > 120 or '\x00' in email or not _EMAIL_RE.fullmatch(email):
@@ -336,6 +349,17 @@ def _new_user(username, email, name, password_hash, is_admin):
 
 # --- user lifecycle ---
 
+def _stage_local_user(username, email, name, *, actor_id, now):
+    user = _new_user(username, _checked_email(username, email), name, None, False)
+    db.session.add(ClinicAccountPolicy(
+        user_id=user.id, status="pending_activation", login_policy="local_only",
+        created_at=now, updated_at=now,
+    ))
+    audit.record_in_tx('admin.user.created', actor_user_id=actor_id, target_user_id=user.id,
+                       details={'username': user.username, 'is_admin': False})
+    return user
+
+
 def create_local_user(username, email, *, name=None, actor_id=None, now=None, profile=None,
                       actor_security_version=None):
     """Administrator creates a user: pending_activation, local_only, no password.
@@ -347,23 +371,44 @@ def create_local_user(username, email, *, name=None, actor_id=None, now=None, pr
     if actor_security_version is not None:
         _locked_account(actor_id)
         _authorize_admin(actor_id, actor_security_version)
-    email = _checked_email(username, email)
     try:
-        user = _new_user(username, email, name, None, False)
+        user = _stage_local_user(username, email, name, actor_id=actor_id, now=now)
         for field, value in (profile or {}).items():
             if field in _PROFILE_FIELDS:
                 setattr(user, field, value)
-        db.session.add(ClinicAccountPolicy(
-            user_id=user.id, status="pending_activation", login_policy="local_only",
-            created_at=now, updated_at=now,
-        ))
-        audit.record_in_tx('admin.user.created', actor_user_id=actor_id, target_user_id=user.id,
-                           details={'username': user.username, 'is_admin': False})
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         raise IdentityConflict("duplicate") from None
     logger.info("clinic identity: user %s created by %s", user.id, actor_id)
+    return user
+
+
+def create_directory_user(subject, name, *, actor_id, actor_security_version):
+    """Create one pending local account and its synthetic directory binding atomically."""
+    from src.clinic.entra import ClinicExternalIdentity
+
+    _locked_account(actor_id)
+    _authorize_admin(actor_id, actor_security_version)
+    if (not 1 <= len(subject) <= 255 or subject != subject.strip()
+            or not subject.isprintable() or "@" in subject):
+        raise IdentityConflict("invalid_directory_subject")
+    if not name.strip() or len(name) > 100:
+        raise IdentityConflict("invalid_directory_name")
+    binding = {"issuer": DIRECTORY_ISSUER, "tenant_id": DIRECTORY_SOURCE, "subject": subject}
+    if ClinicExternalIdentity.query.filter_by(**binding).first() is not None:
+        raise IdentityConflict("directory_already_linked")
+
+    # Local accounts require a unique username and address even without directory e-mail.
+    digest = hashlib.sha256(subject.encode()).hexdigest()
+    try:
+        user = _stage_local_user(f"dir-{digest[:16]}", f"{digest}@directory.invalid", name,
+                                 actor_id=actor_id, now=_utcnow())
+        db.session.add(ClinicExternalIdentity(user_id=user.id, created_by=actor_id, **binding))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise IdentityConflict("directory_link_conflict") from None
     return user
 
 
@@ -473,6 +518,15 @@ _PROFILE_FIELDS = frozenset({'name', 'storage_quota_mb', 'monthly_token_budget',
                              'monthly_transcription_budget'})
 
 
+def account_notes(user_ids):
+    """Read only user-scoped account notes, never inherited dictation defaults."""
+    from src.clinic.presets import ClinicPreset
+
+    rows = ClinicPreset.query.filter_by(scope='user', key='account_note').filter(
+        ClinicPreset.scope_id.in_([str(uid) for uid in user_ids])).all()
+    return {int(row.scope_id): json.loads(row.value_json) for row in rows}
+
+
 def update_local_account(user_id, *, actor_id, expected_version, changes, actor_security_version=None):
     """Apply one validated edit, including role changes and verified Entra conversion."""
     if type(expected_version) is not int:
@@ -483,7 +537,7 @@ def update_local_account(user_id, *, actor_id, expected_version, changes, actor_
             _authorize_admin(actor_id, actor_security_version)
         _check_version(policy, expected_version)
         _save_account(user, policy, actor_id=actor_id, now=_utcnow(), **changes)
-    except IdentityError:
+    except (IdentityError, ValueError):
         db.session.rollback()
         raise
     except IntegrityError:
@@ -494,6 +548,10 @@ def update_local_account(user_id, *, actor_id, expected_version, changes, actor_
 
 def _save_account(user, policy, *, actor_id, now, status=None, is_admin=None, is_identity_admin=None,
                   login_policy=None, profile=None, unlock_login=False, create_groups_granted=None):
+    if profile and 'account_note' in profile:
+        note = profile['account_note']
+        if not isinstance(note, str) or len(note) > 4000 or '\x00' in note:
+            raise ValueError('invalid_account_note')
     changed = []
     revoke = False
     if status == 'disabled' or is_identity_admin is False or is_admin is False \
@@ -531,12 +589,20 @@ def _save_account(user, policy, *, actor_id, now, status=None, is_admin=None, is
         changed.append('is_identity_admin')
         revoke = True
     if profile:
-        username = profile.get('username', user.username)
-        email = _checked_email(username, profile.get('email', user.email), user_id=user.id)
-        for field, value in (profile | {'username': username, 'email': email}).items():
+        if 'username' in profile or 'email' in profile:
+            email = _checked_email(profile.get('username', user.username), profile.get('email', user.email),
+                                   user_id=user.id)
+            if 'email' in profile:
+                profile = profile | {'email': email}
+        for field, value in profile.items():
             if field in _PROFILE_FIELDS | {'username', 'email'} and value != getattr(user, field):
                 setattr(user, field, value)
                 changed.append(field)
+        if 'account_note' in profile and profile['account_note'] != account_notes([user.id]).get(user.id, ''):
+            from src.clinic.presets import set_preset
+
+            set_preset('account_note', profile['account_note'], scope='user', scope_id=user.id)
+            changed.append('account_note')
     if create_groups_granted is not None:
         from src.auth.permissions import CREATE_GROUPS, set_user_grant, user_has_grant
 
@@ -722,17 +788,19 @@ def change_password(user_id, current_password, new_password, *, now=None, expect
         user, policy = _locked_account(user_id)
     except IdentityDenied:
         raise AuthenticationFailed() from None
-    if (not _local_eligible(policy, user) or (expected_security_version is not None
-            and (policy.must_change_password or policy.security_version != expected_security_version))):
+    if not _local_eligible(policy, user):
         raise AuthenticationFailed()
+    if expected_security_version is not None and (
+            policy.must_change_password or policy.security_version != expected_security_version):
+        raise PasswordChangeDenied('session_expired')
     if account_locked(user.id):
-        raise AuthenticationFailed()
+        raise PasswordChangeDenied('locked')
     if not verify_password(user.password, current_password)[0]:
         audit.record_in_tx('auth.login.failed', actor_user_id=user.id, target_user_id=user.id, outcome='failed',
                            details={'reason': 'bad_current_password', 'method': 'password_change'})
         db.session.commit()
         record_account_failure(user.id)
-        raise AuthenticationFailed()
+        raise PasswordChangeDenied('bad_current_password')
     _apply_new_password(user, policy, new_password, now)
     audit.record_in_tx('auth.password.changed', target_user_id=user.id)
     security_version = policy.security_version

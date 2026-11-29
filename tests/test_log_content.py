@@ -209,7 +209,7 @@ def _asr_connector(jobs):
         return httpx.Response(200, json={"language": "en", "segments": [
             {"start": 0.0, "end": 1.0, "text": "hello", "speaker": "SPEAKER_00"}]})
 
-    connector = ASREndpointConnector({"base_url": "http://asr.test:9000"})
+    connector = ASREndpointConnector({"base_url": "http://asr.internal:9000"})
     real = httpx.Client
     connector._http_client = lambda **kw: real(transport=httpx.MockTransport(handle), **kw)
     return connector
@@ -231,7 +231,7 @@ def test_initial_prompt_and_hotwords_are_not_logged_at_info(log, jobs):
     assert f"'initial_prompt': '<{len(INITIAL_PROMPT)} characters>'" in default_log
     # httpx names each request at INFO: the URL is there, its query string is not.
     requests_logged = [r.getMessage() for r in log.records if r.name == "httpx"]
-    assert any("http://asr.test:9000/" in m for m in requests_logged)
+    assert any("http://asr.internal:9000/" in m for m in requests_logged)
     assert not any("?" in m for m in requests_logged)
 
 
@@ -249,7 +249,7 @@ def test_loggable_params_keeps_everything_but_user_text():
 # The error body of a transcription service or an LLM provider can quote what
 # was sent to it. At INFO and above the log has the class, the status and the
 # length; the text is at DEBUG. The text stored on the job and the recording,
-# and sent by webhook and email, has the provider's short message without
+# and sent by webhook, has the provider's short message without
 # what it repeats of the request.
 
 ECHO_PROMPT = "Minutes of the heliotrope-prompt committee."
@@ -272,7 +272,7 @@ def _failing_asr_connector():
             return httpx.Response(200, json={"status": "ok"})
         return httpx.Response(400, json=ASR_BODY)
 
-    connector = ASREndpointConnector({"base_url": "http://asr.test:9000"})
+    connector = ASREndpointConnector({"base_url": "http://asr.internal:9000"})
     real = httpx.Client
     connector._http_client = lambda **kw: real(transport=httpx.MockTransport(handle), **kw)
     return connector
@@ -358,7 +358,7 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
 
 
 def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
-    """processing_job.error_message, the recording, the webhook and the email."""
+    """Check processing_job.error_message, the recording and the webhook."""
     from src.services.job_queue import job_queue
     from src.services.transcription.exceptions import ProviderError
     job_queue.init_app(app)
@@ -380,19 +380,14 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         def webhook(user_id, event_type, data):
             sent["webhook"] = (event_type, dict(data))
 
-        def email(owner, recording, error_text):
-            sent["email"] = error_text
-            return True
-
         with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=webhook), \
-             patch("src.services.email.send_transcription_failed_email", side_effect=email):
+             patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=webhook):
             job_queue._process_job(job)
         db.session.expire_all()
         job = db.session.get(ProcessingJob, job_id)
         rec = db.session.get(Recording, world.rec)
         texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
-                 "webhook": sent["webhook"][1]["error"], "email": sent["email"]}
+                 "webhook": sent["webhook"][1]["error"]}
         assert job.status == "failed" and rec.status == "FAILED"
     assert sent["webhook"][0] == "recording.transcription.failed"
     for name, text in texts.items():
@@ -434,7 +429,7 @@ def test_user_error_text_keeps_the_message_and_removes_echoes():
 #
 # At INFO and above: user, group, tag, speaker and recording ids, and the
 # extension of a file. Usernames, group names, speaker names, the original
-# filename and the email recipient are logged at DEBUG.
+# filename are logged at DEBUG.
 
 GROUP_NAME = "Gyrfalcon-group-marker"
 GROUP_NEW_NAME = "Gyrfalcon-renamed-marker"
@@ -521,21 +516,6 @@ def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
             db.session.commit()
     _assert_only_at_debug(log, "Pipistrelle-speaker-marker", "Noctule-speaker-marker")
     assert f"Renamed speaker {speaker_id} of user {world.user}:" in _default_log(log)
-
-
-def test_email_recipient_is_not_logged_at_info(log):
-    import src.services.email as email
-    address = "condor-recipient-marker@example.org"
-    config = {"from_name": "Speakr", "from_address": "speakr@example.org", "smtp_host": "smtp.test",
-              "smtp_port": 587, "smtp_use_ssl": False, "smtp_use_tls": False, "smtp_username": "u",
-              "smtp_password": "p"}
-    with app.app_context(), patch.object(email, "get_email_config", return_value=config), \
-         patch.object(email, "is_smtp_configured", return_value=True), \
-         patch.object(email, "_load_logo_bytes", return_value=None), \
-         patch.object(email.smtplib, "SMTP", MagicMock()):
-        assert email._send_email(address, "Subject", "<p>body</p>", "body") is True
-    _assert_only_at_debug(log, "condor-recipient-marker")
-    assert "Email sent successfully" in _default_log(log)
 
 
 def test_conversion_and_probe_log_the_extension_and_no_filename_at_info(log, tmp_path):

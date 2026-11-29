@@ -16,6 +16,7 @@ from src.clinic import identity
 from src.clinic.config import clinic_mode_enabled, feature_locked
 from src.database import db
 from src.models import *
+from src.models.user import USERNAME_MAX_LENGTH
 from src.utils import *
 from src.utils.localization import translate, api_error, default_language
 from src.utils.search import contains_pattern, LIKE_ESCAPE
@@ -27,7 +28,6 @@ from src.services.transcription_tracking import transcription_tracker
 from src.services.storage_quota import default_quota_mb
 from src.services import audit, login_lock
 from src.auth.permissions import CREATE_GROUPS, set_user_grant, user_has_grant
-from src.config.startup import get_file_monitor_functions
 from src.utils.error_text import describe_error
 
 # Create blueprint
@@ -85,6 +85,7 @@ def admin():
                          global_retention_days=_self.GLOBAL_RETENTION_DAYS,
                          is_group_admin_only=False,
                          clinic_mode=clinic_mode_enabled(),
+                         clinic_username_max_length=USERNAME_MAX_LENGTH,
                          user_language=user_language)
 
 
@@ -367,12 +368,20 @@ def admin_get_users():
     if clinic_mode_enabled() and current_user.is_admin and page_ids:
         policies = {p.user_id: p for p in identity.ClinicAccountPolicy.query
                     .filter(identity.ClinicAccountPolicy.user_id.in_(page_ids)).all()}
+        try:
+            _clinic_admin_actor()
+        except identity.IdentityDenied:
+            notes = None
+        else:
+            notes = identity.account_notes(page_ids)
         group_grants_available = not feature_locked('internal_sharing')
         for user, row in zip(users, user_data):
             row['name'] = user.name
             row['group_grants_available'] = group_grants_available
             if policy := policies.get(row['id']):
                 row.update(_clinic_account_fields(policy))
+                if notes is not None:
+                    row['account_note'] = notes.get(row['id'], '')
 
     has_next = page < total_pages
     has_prev = page > 1
@@ -439,7 +448,7 @@ def _clinic_admin_actor():
 
 
 def _clinic_profile(data):
-    profile = {key: data[key] for key in ('username', 'email', 'name') if key in data}
+    profile = {key: data[key] for key in ('username', 'email', 'name', 'account_note') if key in data}
     if 'name' in profile and profile['name'] is not None and (
             not isinstance(profile['name'], str) or len(profile['name']) > 100 or '\x00' in profile['name']):
         raise ValueError('invalid_name')
@@ -474,6 +483,8 @@ def _clinic_user_command(user_id=None, *, toggle=False):
         return _clinic_identity_error('explicit_grant_required', 'Fachrechte müssen separat erteilt werden.', 403)
     if data.get('password'):
         return _clinic_identity_error('use_recovery_code', 'Bitte einen lokalen Einmalcode ausstellen.', 400)
+    if 'account_note' in data and (user_id is None or toggle or data.get('issue_recovery') is True):
+        return _clinic_identity_error('invalid_request', 'Anmerkungen über die Kontobearbeitung speichern.', 400)
     try:
         profile = _clinic_profile(data)
         from src.api.auth import clinic_recent_auth
@@ -530,6 +541,7 @@ def _clinic_user_command(user_id=None, *, toggle=False):
     except ValueError:
         return _clinic_identity_error('invalid_profile', 'Bitte die angegebenen Profilwerte prüfen.', 400)
     return jsonify(id=user.id, username=user.username, email=user.email, name=user.name,
+                   account_note=identity.account_notes([user.id]).get(user.id, ''),
                    is_admin=user.is_admin, **_clinic_account_fields(policy)), 201 if user_id is None else 200
 
 
@@ -552,8 +564,7 @@ def admin_add_user():
         if field not in data:
             return jsonify(api_error('missing_required_field', field=field)), 400
     
-    # The username column holds 20 characters; PostgreSQL refuses a longer
-    # value, which gave a 500 instead of this message
+    # The upstream admin flow retains its original 20-character limit.
     if not 2 <= len(str(data['username']).strip()) <= 20:
         return jsonify(api_error('invalid_username_length')), 400
 
@@ -1473,6 +1484,8 @@ def admin_get_settings():
     settings = SystemSetting.query.order_by(func.lower(SystemSetting.key)).all()
     result = []
     for setting in settings:
+        if setting.key == 'clinic_task_models':
+            continue
         data = setting.to_dict()
         if setting.key in ENV_BACKED_SETTINGS:
             data['env_backed'] = True
@@ -1497,6 +1510,8 @@ def admin_update_setting():
         return jsonify(api_error('no_data_provided')), 400
     
     key = data.get('key')
+    if key == 'clinic_task_models':
+        return jsonify(error='use_task_models_api'), 400
     value = data.get('value')
     description = data.get('description')
     setting_type = data.get('setting_type', 'string')
@@ -1760,136 +1775,6 @@ def migrate_existing_recordings_api():
     except Exception as e:
         current_app.logger.error(f"Error in migration API: {e}")
         return jsonify({'error': str(e)}), 500
-
-
-# --- Auto-Processing File Monitor Integration ---
-
-
-@admin_bp.route('/admin/auto-process/status', methods=['GET'])
-@login_required
-def admin_get_auto_process_status():
-    """Get the status of the automated file processing system."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    try:
-        _, _, get_file_monitor_status = get_file_monitor_functions()
-        status = get_file_monitor_status()
-        
-        # Add configuration info
-        config = {
-            'enabled': os.environ.get('ENABLE_AUTO_PROCESSING', 'false').lower() == 'true',
-            'watch_directory': os.environ.get('AUTO_PROCESS_WATCH_DIR', '/data/auto-process'),
-            'check_interval': int(os.environ.get('AUTO_PROCESS_CHECK_INTERVAL', '30')),
-            'mode': os.environ.get('AUTO_PROCESS_MODE', 'admin_only'),
-            'default_username': os.environ.get('AUTO_PROCESS_DEFAULT_USERNAME')
-        }
-        
-        return jsonify({
-            'status': status,
-            'config': config
-        })
-        
-    except Exception as e:
-        current_app.logger.error(f"Error getting auto-process status: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/auto-process/start', methods=['POST'])
-@login_required
-def admin_start_auto_process():
-    """Start the automated file processing system."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    try:
-        start_file_monitor, _, _ = get_file_monitor_functions()
-        start_file_monitor()
-        return jsonify({'success': True, 'message': translate('server.apiMessage.autoProcessingStarted')})
-    except Exception as e:
-        current_app.logger.error(f"Error starting auto-process: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/auto-process/stop', methods=['POST'])
-@login_required
-def admin_stop_auto_process():
-    """Stop the automated file processing system."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    try:
-        _, stop_file_monitor, _ = get_file_monitor_functions()
-        stop_file_monitor()
-        return jsonify({'success': True, 'message': translate('server.apiMessage.autoProcessingStopped')})
-    except Exception as e:
-        current_app.logger.error(f"Error stopping auto-process: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/auto-process/config', methods=['POST'])
-@login_required
-def admin_update_auto_process_config():
-    """Update auto-processing configuration (requires restart)."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-    
-    try:
-        data = request.json
-        if not data:
-            return jsonify(api_error('no_configuration_data')), 400
-        
-        # This endpoint would typically update environment variables or config files
-        # For now, we'll just return the current config and note that restart is required
-        return jsonify({
-            'success': True, 
-            'message': translate('server.apiMessage.configUpdatedRestartRequired'),
-            'note': 'Environment variables need to be updated manually and application restarted.'
-        })
-        
-    except Exception as e:
-        current_app.logger.error(f"Error updating auto-process config: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/auto-process/trigger', methods=['POST'])
-@login_required
-def admin_trigger_auto_process():
-    """Trigger an immediate auto-process scan cycle."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        from src.file_monitor import file_monitor
-        if not file_monitor or not file_monitor.running:
-            return jsonify(api_error('auto_processing_not_running')), 400
-
-        import threading
-        def run_scan():
-            try:
-                file_monitor._update_user_cache()
-                if file_monitor.mode == 'admin_only':
-                    file_monitor._scan_admin_directory()
-                elif file_monitor.mode == 'user_directories':
-                    file_monitor._scan_user_directories()
-                elif file_monitor.mode == 'single_user':
-                    file_monitor._scan_single_user_directory()
-            except Exception as e:
-                file_monitor.logger.error(f"Error during triggered scan: {e}", exc_info=True)
-
-        thread = threading.Thread(target=run_scan, daemon=True)
-        thread.start()
-
-        return jsonify({'success': True, 'message': translate('server.apiMessage.scanTriggered')})
-
-    except Exception as e:
-        current_app.logger.error(f"Error triggering auto-process scan: {e}")
-        return jsonify({'error': str(e)}), 500
-
 
 
 @admin_bp.route('/admin/transcription/discover-models', methods=['GET'])

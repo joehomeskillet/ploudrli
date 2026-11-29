@@ -1,346 +1,114 @@
-# Migration Guide
+# Migrate an existing Speakr installation
 
-This guide helps you migrate from the legacy transcription configuration to the new connector-based architecture introduced in Speakr v0.8.
+[Deutsch](../de/admin-guide/migration-guide.md)
 
-## Overview
+Rehearse migration on a restored copy before an upgrade. Record the database engine, application revision, volume mappings, account IDs, recording counts and ownership. Use synthetic material for functional checks. This procedure does not provide production or clinical acceptance.
 
-Speakr now uses a **connector-based architecture** for transcription services. This provides:
+The clinic fork publishes releases on `main`; `dev` is the development and integration branch. Select the intended clinic revision explicitly. Upstream Speakr configuration and behavior are not sufficient to operate the clinic build.
 
-- **Simplified configuration** - Fewer environment variables needed
-- **Auto-detection** - Speakr can attempt to automatically select the right connector
-- **Better feature support** - Data-driven UI that adapts to connector capabilities
-- **Extensibility** - Possibility to add custom connectors for new providers
+## 1. Back up and verify restoration
 
-## Backwards Compatibility
+Back up a consistent database, uploads, the separate `CLINIC_ORIGINALS_ROOT`, the instance directory, any separately configured signing-key file and protected deployment configuration. Include the ordinary recording backend if it is an object store. Database rows and clinic originals must be restored together. See [File storage](storage.md).
 
-**Your existing configuration will continue to work.** The new architecture maintains full backwards compatibility with legacy environment variables. However, you may see deprecation warnings in the logs for certain settings.
+Verify the restore before applying changes. Retain the pre-upgrade set until acceptance. Changing the application image alone cannot undo schema or accepted data changes.
 
-## What's Changed
+## 2. Configure the clinic application
 
-### Deprecated Environment Variables
+Build the selected clinic revision as described in [Installation](../getting-started/installation.md). Preserve database, storage and signing-key mappings. Set `CLINIC_MODE=1` and configure approved local transcription services. If a text model is configured, use an approved local endpoint; do not set only a text-model API key and rely on a default address. See [Model configuration](model-configuration.md).
 
-| Deprecated Variable | Status | Migration |
-|---------------------|--------|-----------|
-| `USE_ASR_ENDPOINT=true` | Still works, logs warning | Just set `ASR_BASE_URL` instead |
-| `WHISPER_MODEL` | Still works, logs warning | Use `TRANSCRIPTION_MODEL` instead |
+Use the normal web sign-in with local accounts. Keep Entra and LDAP as prepared, disabled integrations; Windows single sign-on is not offered. Upstream `ENABLE_SSO` settings do not activate the clinic identity adapters. Keep `ENABLE_INQUIRE_MODE=false` for the clinic workspace. See [Sign-in and identity providers](sso-setup.md) and [Vector store](vector-store.md).
 
-### New Environment Variables
+## 3. Initialize the schema
 
-| Variable | Description |
-|----------|-------------|
-| `TRANSCRIPTION_CONNECTOR` | Explicit connector selection (optional, auto-detected) |
-| `TRANSCRIPTION_MODEL` | Model name for OpenAI connectors |
+Start one normal application process against the restored database. Normal startup initializes the clinic tables and migrations. A `CLINIC_WEB_ONLY=1` process assumes that schema and storage already exist; it does not perform this initialization. Check startup errors before proceeding or adding web-only workers.
 
-### Auto-Detection Priority
+The account and recording takeover steps below are explicit; enabling clinic mode does not automatically adopt existing users or turn every recording into a clinic dictation.
 
-Speakr automatically selects a connector based on your configuration:
+## 4. Establish identity administration
 
-1. **Explicit selection** - If `TRANSCRIPTION_CONNECTOR` is set, use that connector
-2. **ASR mode** - If `ASR_BASE_URL` is set, use the ASR Endpoint connector
-3. **OpenAI Transcribe** - If `TRANSCRIPTION_MODEL` contains `gpt-4o`, use OpenAI Transcribe connector
-4. **Default** - Use OpenAI Whisper connector with `TRANSCRIPTION_MODEL` or `whisper-1`
-
-## Migration Examples
-
-### From Legacy ASR Configuration
-
-**Before (Legacy):**
-```bash
-USE_ASR_ENDPOINT=true
-ASR_BASE_URL=http://whisperx-asr:9000
-ASR_DIARIZE=true
-ASR_RETURN_SPEAKER_EMBEDDINGS=true
-```
-
-**After (New - Minimal):**
-```bash
-ASR_BASE_URL=http://whisperx-asr:9000
-ASR_RETURN_SPEAKER_EMBEDDINGS=true
-```
-
-The `USE_ASR_ENDPOINT=true` is no longer needed—setting `ASR_BASE_URL` automatically enables ASR mode. Diarization is enabled by default for ASR endpoints.
-
-### From Legacy Whisper Configuration
-
-**Before (Legacy):**
-```bash
-TRANSCRIPTION_BASE_URL=https://api.openai.com/v1
-TRANSCRIPTION_API_KEY=sk-xxx
-WHISPER_MODEL=whisper-1
-```
-
-**After (New):**
-```bash
-TRANSCRIPTION_API_KEY=sk-xxx
-TRANSCRIPTION_MODEL=whisper-1
-```
-
-The base URL defaults to OpenAI's API, and `TRANSCRIPTION_MODEL` replaces the deprecated `WHISPER_MODEL`.
-
-## Chunking Behavior Changes
-
-The new architecture makes chunking **connector-aware**:
-
-| Connector | Chunking Behavior |
-|-----------|-------------------|
-| **ASR Endpoint** | Handled internally—your `CHUNK_*` settings are ignored |
-| **OpenAI Whisper** | Uses your `CHUNK_LIMIT` and `CHUNK_OVERLAP_SECONDS` settings |
-
-If you were manually configuring chunking for ASR endpoints, you can remove those settings as they no longer have any effect.
-
-## UI Feature Changes
-
-Some UI features are now **data-driven** rather than configuration-driven:
-
-| Feature | Old Behavior | New Behavior |
-|---------|--------------|--------------|
-| Speaker identification button | Shown when `USE_ASR_ENDPOINT=true` | Shown when transcription has diarization data |
-| Min/Max speakers in reprocess | Always shown for ASR | Only shown when connector supports it |
-| Bubble view toggle | Based on config | Based on whether transcription has dialogue |
-
-This means features automatically appear when available, regardless of which connector produced the transcription.
-
-## Verifying Your Migration
-
-After updating your configuration:
-
-1. **Check the logs** - Look for deprecation warnings:
-   ```bash
-   docker compose logs app | grep -i deprecat
-   ```
-
-2. **Test transcription** - Upload a test file and verify it transcribes correctly
-
-3. **Check system info** - Signed in, visit `/api/system/info` to see the active connector (the service addresses appear only for an administrator):
-   ```json
-   {
-     "transcription": {
-       "connector": "asr_endpoint",
-       "supports_diarization": true,
-       "supports_speaker_embeddings": true
-     }
-   }
-   ```
-
-## Recommended Configuration
-
-### For Self-Hosted (Best Quality)
-
-Using WhisperX ASR Service for superior transcription and diarization:
+Create the first clinic administrator with the application environment and database:
 
 ```bash
-# Transcription
-ASR_BASE_URL=http://whisperx-asr:9000
-ASR_RETURN_SPEAKER_EMBEDDINGS=true
-
-# Text generation
-TEXT_MODEL_BASE_URL=https://openrouter.ai/api/v1
-TEXT_MODEL_API_KEY=sk-or-v1-xxx
-TEXT_MODEL_NAME=openai/gpt-4o-mini
+python scripts/clinic_bootstrap_admin.py --username <username> --email <email-address>
 ```
 
-## Troubleshooting
+The script reads its password securely from a hidden prompt, standard input or the configured password environment variable. It creates both **Administrationsrolle** and **Identitätsadministration**. It does not add clinical permissions. Do not use the original Docker `ADMIN_*` variables as a replacement; their account lacks clinic policy.
 
-### "Connector not found" Error
+An existing local account without policy can be adopted by a freshly authenticated identity administrator through `PUT /admin/users/<id>` with CSRF protection and exactly:
 
-Ensure you have the correct environment variables set. Check the auto-detection priority above.
+```json
+{"adopt_existing_local":true,"expected_version":0}
+```
 
-### Features Missing After Migration
+Adoption preserves the internal ID, password, recording ownership and existing site-admin flag. It requires a supported local password hash and no external identity or link request. Review existing administrative flags before activation. Do not merge accounts based on matching email addresses. There is no adoption control in the UI; [User management](user-management.md) describes restrictions, activation codes and recovery gaps.
 
-If UI features like speaker identification are missing:
+## 5. Set author pools and routing
 
-- Verify the transcription actually contains diarization data
-- Check that your connector supports the feature (e.g., voice profiles require ASR endpoint)
+Create author pools, add the intended authors and link them to staffed, currently valid writing teams. An owner without a routable author pool is skipped during takeover. Existing upstream groups do not automatically become clinic pools. Keep author resources and writing-team responsibility separate. See [Pools and permissions](group-management.md), including the API-only author-pool and routing operations.
 
-### Deprecation Warnings in Logs
+## 6. Preview and take over recordings
 
-These are informational only—your configuration still works. Update your `.env` file at your convenience to use the new variable names.
-
-## Getting Help
-
-If you encounter issues during migration:
-
-1. Check the [troubleshooting guide](../troubleshooting.md)
-2. Review the [installation guide](../getting-started/installation.md) for complete configuration examples
-3. Open an issue on [GitHub](https://github.com/murtaza-nasir/speakr/issues)
-
----
-
-# Migrating Audio Files to S3
-
-Speakr supports storing recording audio files in S3-compatible object storage (AWS S3, MinIO, etc.) alongside or instead of the local filesystem. This section covers how to transition an existing instance from local storage to S3.
-
-## Prerequisites
-
-- Speakr updated to a version that includes the storage abstraction layer
-- S3 bucket created and accessible from your Speakr server
-- S3 credentials configured in `.env` (see [installation guide](../getting-started/installation.md#file-storage-backend-local-s3-compatible))
-- `boto3>=1.34.0` installed (included in the default Docker image)
-- **S3 bucket CORS configured** for browser playback/download via presigned URLs (required when your app domain differs from the S3/MinIO endpoint)
-
-## Migration Phases
-
-The migration is designed to be **gradual and zero-downtime**. Each phase is independent and can be performed separately.
-
-### Phase 1: Deploy Storage Abstraction (No Behavior Change)
-
-Update Speakr to the version with the storage layer while keeping `FILE_STORAGE_BACKEND=local` (the default). The application continues to work exactly as before — all reads, writes, and deletions now go through the unified storage service but still operate on local files.
+Run inside the application environment:
 
 ```bash
-FILE_STORAGE_BACKEND=local
+python scripts/clinic_backfill_dictations.py --dry-run
 ```
 
-### Phase 2: Normalize Legacy Paths
+Review every candidate and skip reason. The planner considers recordings with a stored audio locator and checks final processing state, an existing media file, ownership, an author pool and existing takeover receipts. Missing media, unfinished jobs or missing author pools require investigation, not forced acceptance.
 
-Existing recordings may have inconsistent `audio_path` values (absolute paths, relative paths). The normalization script converts them all to the `local://` locator format without moving any files:
+The normal backfill command imports the application. Although the takeover dry run creates no dictations, normal startup initialization still applies; use the restored rehearsal instance first.
+
+After approving the preview:
 
 ```bash
-# Preview changes without writing
-docker compose exec app python scripts/migrate_local_paths_to_local_locator.py --dry-run
-
-# Run the actual normalization
-docker compose exec app python scripts/migrate_local_paths_to_local_locator.py
+python scripts/clinic_backfill_dictations.py --apply
 ```
 
-**Available options:**
+The script stores a clinic original, creates an anchor and a draft workflow entry, and imports a completed transcript as the first ASR revision. It preserves the source recording and file. The anchor receives the source meeting date, processing status and cached audio duration. The takeover does not copy the old title, notes or tags into the new dictation. It uses the original owner and a stable takeover key; repeated runs do not create duplicate anchors.
 
-| Flag | Description |
-|------|-------------|
-| `--dry-run` | Preview changes without writing to DB |
-| `--limit N` | Process only the first N records |
-| `--recording-id ID` | Process a single recording |
-| `--only-user ID` | Process recordings for a specific user |
-| `--allow-missing-file` | Normalize even if the local file is missing |
-| `--report-jsonl <path>` | Write a JSONL report of all actions |
+A source summary is not a current, revision-bound clinic summary. Where it is displayed as legacy material, it remains outdated. Existing dictations do not receive a new automatic summary merely because the application was upgraded.
 
-The script is **idempotent** — running it multiple times is safe.
+## 7. Repair missing initial audio revisions
 
-### Phase 3: Switch New Uploads to S3
-
-Configure S3 credentials and switch the storage backend:
+Some existing dictations need an initial audio revision for playback. Preview this separately:
 
 ```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_ENDPOINT_URL=http://minio:9000     # For MinIO
-S3_ACCESS_KEY_ID=minioadmin
-S3_SECRET_ACCESS_KEY=minioadmin
-S3_USE_PATH_STYLE=true                # Required for MinIO
+python scripts/clinic_backfill_dictations.py --init-audio --dry-run
 ```
 
-After restarting, **new uploads** go to S3, while existing `local://` recordings continue to be served from the local filesystem. The application supports both backends simultaneously.
-
-> **Important (CORS):** Because Speakr serves S3 audio using browser redirects to presigned URLs, your S3/MinIO bucket must allow cross-origin requests from your Speakr web origin.
->
-> At minimum, allow:
-> - methods: `GET`, `HEAD`
-> - headers: `Range` (recommended for audio seeking/streaming)
-> - your Speakr origin (for example `https://speakr.example.com`)
->
-> Example AWS S3 CORS (adjust origin):
->
-> ```json
-> [
->   {
->     "AllowedHeaders": ["*"],
->     "AllowedMethods": ["GET", "HEAD"],
->     "AllowedOrigins": ["https://speakr.example.com"],
->     "ExposeHeaders": ["Accept-Ranges", "Content-Length", "Content-Range", "Content-Type", "ETag"],
->     "MaxAgeSeconds": 3000
->   }
-> ]
-> ```
->
-> For MinIO, configure equivalent CORS rules for the bucket (via Console, `mc`, or your provisioning tool).
-
-### Phase 4: Migrate Historical Files to S3
-
-Move existing local files to S3 using the migration script:
+Then apply the reviewed repair:
 
 ```bash
-# Preview what would be migrated
-docker compose exec app python scripts/migrate_local_recordings_to_s3.py --dry-run
-
-# Run the migration (verifies upload size by default)
-docker compose exec app python scripts/migrate_local_recordings_to_s3.py --limit 100
+python scripts/clinic_backfill_dictations.py --init-audio --apply
 ```
 
-**Available options:**
+This path checks the original file and hash, probes real audio duration and creates a revision only where one is missing. It needs the actual stored media and decoder support. A missing, empty or unreadable original is not a successful repair. Retain the per-dictation result, including skip and error reasons.
 
-| Flag | Description |
-|------|-------------|
-| `--dry-run` | Preview without uploading or modifying DB |
-| `--limit N` | Migrate only N records per run |
-| `--recording-id ID` | Migrate a specific recording |
-| `--only-user ID` | Migrate recordings for a specific user |
-| `--verify-size` | Verify uploaded size matches local (enabled by default) |
+## 8. Verify operation and counts
 
-The script is **idempotent**:
+1. Run `python scripts/clinic_roles_report.py` for a read-only snapshot of IDs, roles, policies, pools, grants, dictation state and jobs.
+2. Sign in as an authorized synthetic user. Verify worklist and recording visibility within the intended scope.
+3. Open audio, play and seek; correct text, save and reopen it. Check authorized document output and a denied scope.
+4. Reconcile counts by owner and takeover receipt. System recording totals include clinic anchors and are not dictation counts.
+5. Repeat the takeover dry run and check that already imported material does not create duplicates.
+6. Inspect startup logs and the relevant system audit entries. Account adoption uses `admin.user.changed`; takeover uses `recording.edited`.
 
-- Recordings already on `s3://` are skipped
-- If the S3 object already exists with matching size, only the DB is updated
-- Recordings in `PROCESSING` or `QUEUED` status are skipped to avoid race conditions
+The report and a healthy endpoint do not replace actual playback, correction or output checks.
 
-Run in batches and monitor progress. Repeat until all local files are migrated.
+## Integrated model selection and summaries
 
-### Optional: Backfill Cached Audio Durations (`audio_duration_seconds`)
+The current code includes **Verwaltung → System → Modellwahl** and revision-bound **KI-Zusammenfassung**. They are not pending handbook features. An active site administrator can save per-task model identifiers in `clinic_task_models`; service endpoints and credentials remain deployment configuration.
 
-If your instance already had recordings before the `audio_duration_seconds` cache field was introduced, older rows may still have `NULL` values. You can backfill them with the dedicated script:
+Automatic summaries are tied to the first ASR revision of eligible new dictations and require a ready local text model, enabled automatic summaries and the author's view/edit rights. An upgrade does not backfill summaries for existing dictations. Authorized users can request a summary for usable current text; stored summaries become stale when their source revision no longer matches. See [Model configuration](model-configuration.md) and [Prompts](prompts.md).
 
-```bash
-# Preview only (no DB writes)
-docker compose exec app python scripts/backfill_audio_duration_seconds.py --dry-run
+## Removed upstream functions
 
-# Run backfill for all eligible recordings
-docker compose exec app python scripts/backfill_audio_duration_seconds.py
-```
+The clinic fork does not offer event/calendar extraction, public share links, internal shares, webhooks, general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification mail, no EML download), password reset by email, Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA, the What's-New popup or hard automatic deletion. API tokens remain only for the import agent. Historical database rows do not restore these functions. Retention archives instead of deleting; see [Retention](retention.md).
 
-The script:
+## Connector and storage compatibility
 
-- updates **only** recordings where `audio_duration_seconds IS NULL`
-- skips recordings with `audio_deleted_at` set
-- skips active jobs (`PROCESSING`, `QUEUED`)
-- calculates duration using the storage abstraction + `ffprobe`, so it works for both `local://` and `s3://` recordings
+Supported transcription connectors are `openai_whisper` against a local compatible endpoint, the self-hosted `asr_endpoint`, and the synthetic `clinic_stub`. `TRANSCRIPTION_CONNECTOR` selects explicitly; otherwise `ASR_BASE_URL` selects `asr_endpoint`, with the legacy `USE_ASR_ENDPOINT` path still recognized. Use `TRANSCRIPTION_MODEL` instead of the older `WHISPER_MODEL`. Test the configured model and supported diarization with neutral speech. Do not use cloud URLs from old examples.
 
-**Useful options:**
+The legacy tools `migrate_local_paths_to_local_locator.py`, `migrate_local_recordings_to_s3.py` and `backfill_audio_duration_seconds.py` act on ordinary recording media, not the clinic originals store. New clinic storage uses persistent local originals. A migration of the ordinary backend is a separate reviewed operation and does not complete clinic-original migration.
 
-| Flag | Description |
-|------|-------------|
-| `--dry-run` | Preview without updating DB |
-| `--limit N` | Process only the first N recordings |
-| `--recording-id ID` | Backfill one recording |
-| `--only-user ID` | Backfill recordings for one user |
-| `--report-jsonl <path>` | Write a JSONL report |
-| `--ffprobe-timeout SECONDS` | Override ffprobe timeout (default: 30) |
-
-Example with report:
-
-```bash
-docker compose exec app python scripts/backfill_audio_duration_seconds.py --report-jsonl /tmp/audio-duration-backfill.jsonl
-```
-
-### Phase 5: Cleanup Local Files
-
-After confirming all recordings are served from S3, you can reclaim local disk space. The migration script does not delete local source files after successful upload by default. You can set --delete-local-after-success parameter to the migration script to auto-delete migrated local files.
-
-## Verifying the Migration
-
-After migration, verify that:
-
-1. **Audio playback** works for migrated recordings (they should redirect to presigned S3 URLs)
-2. **New uploads** are stored in S3 (check `recording.audio_path` starts with `s3://`)
-3. **Reprocessing** works — the worker materializes audio from S3 to a temporary local file for transcription
-4. **Deletion** and **retention** properly remove S3 objects
-5. **Shared links** generate working presigned URLs with appropriate TTL
-6. **Cached durations** are backfilled for older rows (check `recording.audio_duration_seconds` is no longer `NULL` for historical recordings)
-
-## Rollback
-
-If you need to revert to local storage:
-
-1. Set `FILE_STORAGE_BACKEND=local` in `.env`
-2. Restart the container
-3. New uploads will go to local storage again
-4. Existing `s3://` recordings continue to work as long as S3 credentials remain configured
-
-The system is designed so that both backends can coexist indefinitely.
+For rollback, restore the matching database, files, keys and application version. A successful clinic login can replace a legacy bcrypt hash with scrypt; do not assume the original application can authenticate the changed database. Keep the pre-upgrade restore set until the whole acceptance sequence succeeds.

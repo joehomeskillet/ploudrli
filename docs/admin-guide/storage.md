@@ -1,132 +1,96 @@
-# File Storage
+# File storage and recovery
 
-Speakr stores recording audio on one of two backends, selected with a single environment variable:
+[Deutsch](../de/admin-guide/storage.md)
 
-- **`local`** (default): audio is written to the filesystem under the upload directory, exactly as in earlier releases.
-- **`s3`**: audio is stored as objects in S3-compatible object storage (AWS S3, MinIO, Backblaze B2, Cloudflare R2, Wasabi, or any service that speaks the S3 API).
+A clinic dictation has an immutable original and receipt, working media and versioned text and audio edits. These are separate stores. Backing up only the ordinary upload directory or an S3 bucket is insufficient when the original store is elsewhere.
 
-The backend is set with `FILE_STORAGE_BACKEND`. Local remains the default, so an existing deployment is unaffected until it opts in.
+## Storage locations
 
-## When to use object storage
+| Data | Location |
+|---|---|
+| Accepted clinic originals | Local files under `CLINIC_ORIGINALS_ROOT/clinic/originals/v1/`; the receipt, size and content hash are in `clinic_original_version`. |
+| Audio recorded into an edit | `CLINIC_ORIGINALS_ROOT/audio-segments/<dictation id>/` |
+| Upload recordings, legacy recording media and import ASR working copies | The inherited recording storage backend, selected by `FILE_STORAGE_BACKEND` |
+| Transcripts, revisions, edit decisions, context, releases, summaries, import and output receipts, audit evidence | Database tables |
+| Server-side recording-session chunks | `UPLOAD_FOLDER/_sessions/` |
+| Upload and conversion staging | `FILE_STORAGE_STAGING_DIR`, normally `UPLOAD_FOLDER/_staging` |
+| Ordinary recording waveform cache | `UPLOAD_FOLDER/_peaks` |
 
-Object storage is worth adopting when one or more of the following applies:
+The original store is always local to the application filesystem, even when ordinary recording media uses S3. A browser upload can therefore exist as both a recording file and an original; an imported file can exist as both an original and an ASR working copy. Plan capacity for both.
 
-- You want recording audio in durable offsite or cloud storage (Backblaze B2, Cloudflare R2, Wasabi, AWS S3) rather than only on local disk.
-- You run more than one application replica and want to avoid a shared writable filesystem.
-- You want audio served directly from the object store instead of streamed through the application, to keep playback and download bandwidth off the app server.
-- You have found a network filesystem mount (NFS or SMB) operationally fragile and prefer access over HTTP with retries.
+The clinic original is the exact byte stream accepted by the clinic ingest step. A browser upload may already have passed through upstream conversion before that step, depending on the upload path and worker configuration. Do not infer that every stored original equals the file originally selected in the browser without checking the receipt.
 
-If your goal is simply to keep audio on a local NAS, a mounted share used as the upload directory is simpler and gives most of the same capacity and redundancy. Running a self-hosted object store backed by the same disks adds an access layer without adding durability.
+## Deployment configuration
 
-## Configuration
+The server operator configures storage through environment variables. The web administration does not move storage roots or switch backends. Account storage limits are separate; see [User management](user-management.md).
 
-All settings are read from the environment. Only `FILE_STORAGE_BACKEND` is required for local; the `S3_*` values are required when the backend is `s3`.
+| Variable | Default | Purpose |
+|---|---|---|
+| `UPLOAD_FOLDER` | `/data/uploads` | Local upload root |
+| `CLINIC_ORIGINALS_ROOT` | `UPLOAD_FOLDER` | Durable clinic originals and recorded audio segments |
+| `FILE_STORAGE_BACKEND` | `local` | Ordinary recording media backend: `local` or `s3` |
+| `FILE_STORAGE_KEY_PREFIX` | `recordings` | Prefix for ordinary recording objects; import working copies use their own keys |
+| `FILE_STORAGE_STAGING_DIR` | `<UPLOAD_FOLDER>/_staging` | Local staging, also needed with S3 |
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `FILE_STORAGE_BACKEND` | `local` | Storage backend: `local` or `s3`. |
-| `FILE_STORAGE_KEY_PREFIX` | `recordings` | Key prefix (path) for stored objects within the backend. |
-| `FILE_STORAGE_STAGING_DIR` | `<uploads>/_staging` | Local directory for staging uploads and conversion before the final store. |
-| `S3_BUCKET_NAME` | (none) | Target bucket. Required when the backend is `s3`. |
-| `S3_REGION` | (none) | Region for the bucket. Required by most providers. |
-| `S3_ENDPOINT_URL` | (none) | Service endpoint. Leave unset for AWS S3; set it for MinIO and other S3-compatible providers. |
-| `S3_ACCESS_KEY_ID` | (none) | Access key. |
-| `S3_SECRET_ACCESS_KEY` | (none) | Secret key. |
-| `S3_SESSION_TOKEN` | (none) | Optional session token for temporary credentials. |
-| `S3_USE_PATH_STYLE` | `false` | Use path-style addressing. Required for MinIO; leave `false` for providers that use virtual-hosted-style. |
-| `S3_VERIFY_SSL` | `true` | Verify TLS certificates. Set `false` only for a local MinIO without TLS. |
-| `S3_PRESIGN_TTL_SECONDS` | `900` | Lifetime of presigned URLs for owner playback and download (15 minutes). |
-| `S3_PRESIGN_PUBLIC_TTL_SECONDS` | `300` | Shorter presign lifetime read by the storage factory (5 minutes). The audio routes in this build pass `is_public=False` and use `S3_PRESIGN_TTL_SECONDS`. |
+Keep the original root stable: clinic receipts keep relative keys, while import originals waiting for assignment also retain their storage root. The filesystem must support hard links and directory `fsync`. Check mounts, ownership and write permissions before ingesting data.
 
-S3 support requires the `boto3` package, which is included in the default Docker image. If you build from source, install `boto3>=1.34.0`.
+Do not overlap the original store with the ordinary recording-prefix tree. Inherited unreferenced-file cleanup understands recording references, not every clinic original, live phrase or audio segment. Setting the recording prefix to `clinic`, `audio-segments` or a parent of the original store can expose clinic data to that cleanup.
 
-## How audio is delivered
+### S3-compatible recording storage
 
-In S3 mode, audio endpoints return a `302` redirect to a short-lived presigned URL rather than streaming the file through the application. This keeps playback and download bandwidth off the app server while remaining compatible with `<audio>` tags and direct downloads. URLs expire according to the TTL settings above.
+S3 support remains in the inherited backend. For clinic use, select an institution-controlled service and review its access and network policy. It does not move clinic originals, audio segments, session chunks or staging files to the bucket.
 
-!!! warning "The presigned URL must be reachable by the browser"
-    Because the browser is redirected to the object store, the value of `S3_ENDPOINT_URL` (or the AWS endpoint for your region) must be resolvable and reachable from the client, not only from the application container. If you place the app behind a reverse proxy, the object store endpoint must also be reachable by clients.
+| Variable | Purpose |
+|---|---|
+| `S3_BUCKET_NAME` | Bucket; required to construct the S3 backend |
+| `S3_REGION` | Provider region |
+| `S3_ENDPOINT_URL` | Endpoint for an S3-compatible service |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_SESSION_TOKEN` | Deployment credentials; session token is optional |
+| `S3_USE_PATH_STYLE` | Path-style addressing; default `false` |
+| `S3_VERIFY_SSL` | TLS certificate verification; default `true` |
+| `S3_PRESIGN_TTL_SECONDS` | Lifetime of playback/download URLs; default `900` seconds |
 
-    When the app origin and the object store origin differ, the bucket must allow cross-origin requests from your Speakr web origin. See the CORS section of the [Migration Guide](migration-guide.md#migrating-audio-files-to-s3) for example AWS S3 and MinIO rules.
+Keep certificate verification enabled. The browser must be able to reach the endpoint used in a presigned URL. Such a URL can remain usable until its expiry, so protect it as a credential. The clinic fork does not offer public share links; the inherited public-link TTL is not a way to enable them.
 
-## Provider examples
+Changing the backend does not migrate existing files. The upstream S3 migration utilities handle recording media, not the clinic original store. A bucket alone is therefore not a complete backup.
 
-The exact endpoint and region come from your provider's console. The following are representative starting points.
+## Original integrity and revisions
 
-**AWS S3**
+Ingest writes a temporary file, flushes it, checks the declared size and SHA-256, and publishes it with a hard link without overwriting an existing original. It checks the published file again before storing the receipt. Repeating the same idempotency key with identical bytes reuses the accepted delivery; conflicting content is refused.
 
-```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_REGION=us-east-1
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-# No endpoint or path-style needed for AWS S3.
-```
+If the database transaction fails after publication, the file remains available for retry. It must not be removed merely because no receipt row is yet visible. Original filenames in `clinic/originals/v1/` derive from the idempotency key; the file's content hash is a separate receipt value.
 
-**MinIO (self-hosted)**
+SQLite and PostgreSQL triggers refuse updates and deletion of `clinic_original_version` and `clinic_transcript_revision`. Audio edits are non-destructive revision data over the original. Their ORM listeners refuse changes to append-only edit records, but the separate audio database-trigger installer is not called during startup. Filesystem access as the application user or root can still alter files; database immutability does not replace host protection.
 
-```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_REGION=us-east-1
-S3_ENDPOINT_URL=https://minio.example.com
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-S3_USE_PATH_STYLE=true
-S3_VERIFY_SSL=true        # false only if MinIO has no TLS
-```
+Audio rendering checks its sources against the recorded hashes. Missing or changed sources can block playback or repeated recognition. A waveform cache cannot reconstruct missing audio samples.
 
-**Backblaze B2 (S3-compatible)**
+### Startup sweep
 
-```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_REGION=us-west-004
-S3_ENDPOINT_URL=https://s3.us-west-004.backblazeb2.com
-S3_ACCESS_KEY_ID=...      # B2 application keyID
-S3_SECRET_ACCESS_KEY=...  # B2 applicationKey
-```
+Normal clinic database initialization scans the original store. A `CLINIC_WEB_ONLY=1` process skips initialization and this sweep. The log summarizes `scanned`, `removed_leftovers`, `incomplete`, `awaiting_row` and `errors`:
 
-**Cloudflare R2**
+- `removed_leftovers`: an extra `.partial-` hard-link name was removed; its published file remains.
+- `incomplete`: an old partial file has no published counterpart. It is reported, not deleted.
+- `awaiting_row`: a published file has no `clinic_original_version` row. It is reported, not deleted; live phrases and imports waiting for assignment can also contribute to this count.
+- `errors`: inspection or cleanup of an extra name failed.
 
-```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_REGION=auto
-S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-```
+Compare counts with an earlier start. Investigate unexpected increases after a crash or restore before removing anything. A sweep failure is logged but does not stop startup, so a running application is not proof that this check passed.
 
-**Wasabi**
+## Playback and original downloads
 
-```bash
-FILE_STORAGE_BACKEND=s3
-S3_BUCKET_NAME=speakr-audio
-S3_REGION=us-east-1
-S3_ENDPOINT_URL=https://s3.us-east-1.wasabisys.com
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-```
+Playback, text export and original-audio export have separate permissions. A recording audio download requires the explicit `audio_export` right, including for the author. Site administration alone does not grant it.
 
-## Waveform cache
+The inherited recording download serves the media named by the recording's storage locator. It does not read the clinic original receipt or verify its hash; depending on the upload path, that media can be a converted working copy. Do not use successful playback or that download alone as evidence that the clinic original is recoverable.
 
-The timeline of the segment editor shows a waveform of the recording. The waveform is computed from the audio the first time the editor of a recording is opened, and it is cached as a peaks file in `UPLOAD_FOLDER/_peaks`.
+For local DS2/DSS recording media, clinic playback can create a separate MP3 derivative while retaining the DS2/DSS file. With S3, the inherited media routes redirect to the stored object; a browser may not decode a DS2/DSS object. Check both the available source and the intended playback path when diagnosing missing sound.
 
-- **Size.** About 1 MB per hour of audio, and at most about 4 MB for one recording.
-- **Location.** The folder is always on the local filesystem of the app, also with `FILE_STORAGE_BACKEND=s3`. In S3 mode, the audio is downloaded once to a temporary file for the computation.
-- **Backups.** The folder can be left out of backups. A missing peaks file is computed again the next time the editor is opened.
-- **Cleanup.** A peaks file is deleted with its recording or its audio, and it is replaced when the audio changes. The folder is skipped by `scripts/clean_unreferenced_files.py`.
-- **Read-only storage.** When `UPLOAD_FOLDER` cannot be written, no peaks are computed. The editor opens without a waveform, the speaker lanes and all editing still work, and one warning per app process is written to the log. Peaks files that already exist are still served.
+The separate hash-verified original-output module is not connected to a supported user route. A mail draft with original audio is not offered in this fork (no mail of any kind); the register entry WG-EXP-009 stays listed as open.
 
-## Operational notes
+## Backups and recovery checks
 
-- **Mixed storage.** Speakr reads from both backends at once. After switching to `s3`, existing local recordings continue to be served from local storage and only new uploads go to the bucket. This allows a gradual transition.
-- **Reprocessing and transcription.** Workers materialize an object to a temporary local file for transcription, then remove the temporary file. Large files therefore incur a download on each processing run.
-- **Retention and deletion.** Retention policies and manual deletion remove the underlying object from the bucket, the same as they remove local files.
-- **Backups.** With `local`, back up the `uploads` directory along with the database and `.env`. With `s3`, audio durability is handled by your provider and the `uploads` directory no longer holds recording audio. The database and `.env` still require backup. The `_peaks` folder inside `uploads` can be left out with either backend (see [Waveform cache](#waveform-cache)).
+1. Back up the database, ordinary media, the complete original root when separate, and the application instance directory as a consistent set. Protect deployment settings and signing-key backups separately with restricted access.
+2. Include an S3 bucket when used, plus local session and staging locations appropriate to the recovery plan. Record which files are temporary and which are durable; a filename alone does not establish that distinction.
+3. Restore into an isolated installation. Use a synthetic dictation to verify ownership, pool visibility, saved corrections and release/revision links after reload.
+4. Play, seek and reopen the working audio. Separately compare the restored original's size and SHA-256 against its receipt and the synthetic source. A derivative is not a substitute for this check.
+5. Record the backup date, restore result and any missing evidence without clinical content. Restrict access to the restored installation and backups.
 
-## Migrating existing recordings
-
-Switching the backend only affects new uploads. To move historical recordings into a bucket and update their stored locators, follow the phased process in the [Migration Guide](migration-guide.md#migrating-audio-files-to-s3), which covers path normalization, the migration script with its `--dry-run` and verification options, duration backfill, and rollback.
+Recovery values and restore evidence in the production template remain unset. Define them with the responsible operator. Automatic recording retention archives data; any file or object cleanup requires its own reviewed scope and recovery plan. See [Retention](retention.md) and [Privacy](privacy.md).

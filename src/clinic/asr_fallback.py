@@ -31,8 +31,6 @@ from src.services.transcription.base import (
 )
 from src.services.transcription.exceptions import TranscriptionError
 
-from .config import clinic_mode_enabled
-
 logger = logging.getLogger(__name__)
 
 GPU_URL_ENV = 'CLINIC_GPU_ASR_BASE_URL'
@@ -58,7 +56,7 @@ def gpu_timeout() -> float:
 
 
 def fallback_enabled() -> bool:
-    return clinic_mode_enabled() and bool(gpu_base_url())
+    return bool(gpu_base_url())
 
 
 def health_url(base_url: str) -> str:
@@ -76,6 +74,16 @@ def _fallback_reason(error: BaseException) -> Optional[str]:
         return 'connection error'
     if isinstance(cause, openai.APIStatusError) and cause.status_code >= 500:
         return f'HTTP {cause.status_code}'
+    return None
+
+
+def served_gpu_model(health):
+    """Recognize the bundled OpenVINO service's single loaded model."""
+    if (isinstance(health, dict) and health.get('model_loaded') is True
+            and isinstance(health.get('versions'), dict) and 'openvino_genai' in health['versions']):
+        name = health.get('model')
+        if isinstance(name, str) and name.strip():
+            return name.strip()
     return None
 
 
@@ -107,7 +115,8 @@ class FallbackTranscriptionConnector(BaseTranscriptionConnector):
     def _gpu_healthy(self) -> Optional[str]:
         """None when /healthz answers 2xx, else the reason it does not."""
         try:
-            response = httpx.get(health_url(self._gpu_url), timeout=HEALTH_TIMEOUT)
+            response = httpx.get(health_url(self._gpu_url), timeout=HEALTH_TIMEOUT,
+                                 trust_env=False, follow_redirects=False)
         except httpx.TimeoutException:
             return 'unhealthy: /healthz timeout'
         except httpx.HTTPError as exc:
@@ -119,11 +128,7 @@ class FallbackTranscriptionConnector(BaseTranscriptionConnector):
             health = response.json()
         except ValueError:
             return None
-        if (isinstance(health, dict) and health.get('model_loaded') is True
-                and isinstance(health.get('versions'), dict) and 'openvino_genai' in health['versions']):
-            served = health.get('model')
-            if isinstance(served, str) and served.strip():
-                self._local.served_model = served.strip()
+        self._local.served_model = served_gpu_model(health)
         return None
 
     def _log_fallback(self, reason: str) -> None:
@@ -138,10 +143,12 @@ class FallbackTranscriptionConnector(BaseTranscriptionConnector):
             pass
 
     @staticmethod
-    def _gpu_request(request: TranscriptionRequest, served_model: str | None = None) -> TranscriptionRequest:
+    def _gpu_request(request: TranscriptionRequest, served_model: str | None = None, saved=None) -> TranscriptionRequest:
         """A per-request model override (reprocess) names a CPU model; the GPU
         target honors an explicit name or alias. For the bundled single-model
         service an absent pin uses the name advertised by healthz."""
+        if saved:
+            return dataclasses.replace(request, model=saved)
         model = os.environ.get(GPU_MODEL_ENV, '').strip()
         if served_model and not model:
             # CPU profile/model overrides do not name the bundled GPU model.
@@ -173,7 +180,10 @@ class FallbackTranscriptionConnector(BaseTranscriptionConnector):
         if reason is None:
             logger.info('ASR: sending job to GPU target %s', self._gpu_url)
             try:
-                return self._set_engine(self._gpu.transcribe(self._gpu_request(request, self._local.served_model)), 'gpu')
+                from src.clinic.task_models import asr_is_local, override
+                saved = override('asr_gpu') if asr_is_local(self._gpu_url) else None
+                gpu_request = self._gpu_request(request, self._local.served_model, saved)
+                return self._set_engine(self._gpu.transcribe(gpu_request), 'gpu')
             except TranscriptionError as exc:
                 reason = _fallback_reason(exc)
                 if reason is None:
@@ -198,7 +208,8 @@ def wrap_with_gpu_fallback(cpu: BaseTranscriptionConnector) -> BaseTranscription
 
     Every connector type is wrapped (openai_whisper and asr_endpoint), except
     the clinic_stub test double and an already wrapped connector. Without
-    clinic mode or without CLINIC_GPU_ASR_BASE_URL it is returned unchanged.
+    CLINIC_GPU_ASR_BASE_URL it is returned unchanged. The GPU connector
+    validates its URL as local before any health or audio traffic.
     """
     from src.services.transcription.connectors.clinic_stub import ClinicStubTranscriptionConnector
     from src.services.transcription.connectors.openai_whisper import OpenAIWhisperConnector
@@ -211,6 +222,7 @@ def wrap_with_gpu_fallback(cpu: BaseTranscriptionConnector) -> BaseTranscription
         'api_key': os.environ.get(GPU_KEY_ENV, '').strip() or cpu.config.get('api_key') or 'local',
         'base_url': url,
         'word_timestamps': cpu.config.get('word_timestamps', False),
+        'clinic_gpu_target': True,
         'model': os.environ.get(GPU_MODEL_ENV, '').strip() or cpu.config.get('model', 'whisper-1'),
     })
     # One attempt only: the fallback is the retry.

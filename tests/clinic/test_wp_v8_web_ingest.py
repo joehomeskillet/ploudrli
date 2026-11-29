@@ -11,8 +11,9 @@ from unittest.mock import patch
 
 import pytest
 
+from clinic_support import browser_session
 from src.app import app, db
-from src.clinic import worklist_entries, workflow
+from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
 from src.models import ProcessingJob, Recording, User
@@ -53,7 +54,7 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
         g.pop('_login_user', None)
     client = app.test_client()
     with client.session_transaction() as s:
-        s['_user_id'] = str(uid)
+        s.update(browser_session(uid))
         s['_fresh'] = True
     with patch('src.services.recording_ingestion.get_duration', return_value=None), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
@@ -81,6 +82,27 @@ def test_upload_creates_one_dictation_for_author_and_pool(clinic_on, originals, 
         assert original.origin_ref.startswith('upload:recording:%d:' % response.get_json()['id'])
 
 
+@pytest.mark.parametrize(('kind', 'asr'), [('sitzung', True), ('patientengespraech', True), ('notiz', False)])
+def test_private_upload_without_author_pool_preserves_type_and_asr(clinic_on, originals, author, kind, asr):
+    client_upload_id = str(uuid.uuid4())
+    response = _post(author['nopool'], from_recorder='true', recording_type=kind,
+                     use_speech_recognition='false', client_upload_id=client_upload_id)
+    assert response.status_code == 202, response.get_data(as_text=True)
+    assert response.json['recording_type'] == kind
+    assert response.json['use_speech_recognition'] is asr
+    [row] = _dictations(author['nopool'])
+    assert row.recording_type == kind and row.pool_id is None
+    with app.app_context():
+        assert worklist_entries.load_entries(author['nopool']) == []
+        entries = worklist_entries.load_entries(author['nopool'], include_own_private=True)
+        listing = recordings_list.list_recordings(entries, policy.build_subject(author['nopool']))
+        assert [entry['dictation_id'] for entry in listing['items']] == [row.id]
+    other = 'sitzung' if kind == 'notiz' else 'notiz'
+    conflict = _post(author['nopool'], from_recorder='true', recording_type=other, client_upload_id=client_upload_id)
+    assert conflict.status_code == 409
+    assert _dictations(author['nopool'])[0].recording_type == kind
+
+
 def test_same_import_key_creates_no_second_dictation(clinic_on, originals, author):
     cid = 'cu-' + uuid.uuid4().hex[:8]
     assert _post(author['id'], client_upload_id=cid).status_code == 202
@@ -90,6 +112,30 @@ def test_same_import_key_creates_no_second_dictation(clinic_on, originals, autho
     with app.app_context():
         assert ClinicOriginal.query.filter_by(dictation_id=rows[0].id).count() == 1
         assert len(worklist_entries.load_entries(author['id'])) == 1
+
+
+def test_microphone_title_reaches_the_recordings_list_without_exposing_renames(clinic_on, originals, author):
+    label = 'Diktat 27.11.2026 09:03'
+    response = _post(author['id'], title=label, from_recorder='true')
+    assert response.status_code == 202, response.get_data(as_text=True)
+    dictation_id = response.json['dictation_id']
+    with app.app_context():
+        def list_own() -> dict:
+            projection = recordings_list.list_recordings(worklist_entries.load_entries(author['id']),
+                                                         policy.build_subject(author['id']))
+            [row] = [item for item in projection['items'] if item['dictation_id'] == dictation_id]
+            return row
+
+        assert list_own()['capture_label'] == label
+        dictation = db.session.get(ClinicDictation, dictation_id)
+        anchor = db.session.get(Recording, dictation.recording_id)
+        assert anchor.title == label
+        anchor.title = 'Private Freitextbezeichnung'
+        db.session.commit()
+        listed = list_own()
+        assert 'capture_label' not in listed
+        # Q-01: the renamed title is projected only as the viewer's own ``own_title``, nowhere else.
+        assert [key for key, value in listed.items() if value == 'Private Freitextbezeichnung'] == ['own_title']
 
 
 def test_same_bytes_without_client_id_reuse_the_dictation(clinic_on, originals, author):

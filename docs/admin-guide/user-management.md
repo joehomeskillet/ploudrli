@@ -1,122 +1,96 @@
-# User Management
+# User management
 
-The User Management tab is command central for controlling who has access to your Speakr instance and what they can do with it. Every user account flows through here, from initial creation to eventual removal, with all the monitoring and adjustments needed along the way. For system-wide usage patterns, check [system statistics](statistics.md).
+[Deutsch](../de/admin-guide/user-management.md)
 
-![User Management](../assets/images/screenshots/admin-user-management.png)
+With `CLINIC_MODE` enabled, open **Verwaltung → Konten und Pools → Benutzer und Rollen** (`/admin#/benutzer`). This replaces upstream user administration. The page combines **Konten** (accounts), read-only **Poolbezüge** (pool memberships) and **Fachrechte** (clinical permissions). The German labels below match the clinic interface.
 
-## Understanding the User Table
+## Roles and access
 
-When you open User Management, you're greeted with a comprehensive table showing every user in your system. Each row tells a story - the email address identifies the user, the admin badge shows their privilege level, the recording count reveals their activity level, and the storage measurement demonstrates their resource consumption.
+| Task | Required access |
+| --- | --- |
+| Open administration and read the account list | **Administrationsrolle** (site administration) |
+| Create or change accounts, issue one-time codes, lift login locks or adopt an existing account | **Administrationsrolle** and **Identitätsadministration**, an active clinic account, no pending password change, a valid local session and a login within the last 300 seconds |
+| Change clinical permissions or manage pools | Active site administrator; identity administration alone does not grant this authority |
+| Coordinate assignment within a writing pool | **Leitung** (pool lead); this does not open `/admin` |
 
-The search bar at the top responds instantly as you type, filtering the table to help you find specific users quickly. This becomes invaluable as your user base grows beyond what fits on a single screen. The table updates in real-time when you make changes, so you always see the current state of your system.
+An active site administrator can view and play clinic dictations and read their corrections. This access does not grant editing, document export, final release, archiving or original-audio export on other people's dictations. **Identitätsadministration** adds no dictation access. See [Pools and permissions](group-management.md) for scoped grants and the administrator read-access exception to deny entries.
 
-Each column header except **Actions** is a button. The list is sorted by a column with a click on its header, and the order is reversed with a second click. The sorted column and its direction are marked with an arrow. The list is sorted on the server before it is divided into pages, so the order is that of all users, with or without a search, and a change of the sort returns the list to the first page. Text columns are sorted in ascending order first, without regard to case. Counts, permissions and **Last active** are sorted first with the largest, the enabled or the most recent value at the top. Without a sort the list is in ascending order of ID, and users with equal values are always listed in ascending order of ID. **Recordings** is sorted by the number of recordings and **Storage used** by the bytes in use, the size shown before the quota. The selected sort is remembered in the browser. On a narrow screen, where the table is scrolled sideways, the same choice is offered in a **Sort by** list above the table.
+For a refused sensitive account change, sign out, sign in again and repeat it. A missing role returns `403 unauthorized`; an expired fresh-login window returns `403 reauth_required`. Reload after a version conflict and review the current account before saving again.
 
-## Adding New Users
+## Creating the first administrator
 
-Creating a user account starts with clicking the Add User button in the top right corner. The modal that appears asks for the essentials - username, email address, and password. You'll also decide immediately whether this person needs admin privileges, though you can always change this later.
+Run the bootstrap script once in the application environment, using the same database and deployment configuration as the application:
 
-The username becomes their identity within Speakr, appearing in the interface and organizing their recordings. It is 2 to 20 characters long. The email address serves dual purposes - it's their login credential and their contact point for any system communications. The password you set is temporary; users should change it immediately after their first login through their [account settings](../user-guide/settings.md). Configure initial [language preferences](../user-guide/settings.md#language-preferences) and [custom prompts](../user-guide/settings.md#custom-prompts-tab).
+```bash
+python scripts/clinic_bootstrap_admin.py --username <username> --email <email-address>
+```
 
-Admin privileges are powerful and should be granted sparingly. Admin users can see and modify all [system settings](system-settings.md), manage other users including other admins, configure [default prompts](prompts.md), and monitor the [vector store](vector-store.md). Most users will never need these capabilities.
+The password comes from `--password-stdin`, the environment variable named by `--password-env` (default `CLINIC_BOOTSTRAP_PASSWORD`), or a hidden terminal prompt. Do not place a password in a command-line argument. The script creates an active, local-only account with both administration flags. It grants no additional clinical permissions. A bootstrap marker or an existing identity administrator makes a repeated run leave the accounts unchanged.
 
-### User Permissions
+Do not use upstream `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` as clinic bootstrap. The upstream Docker script creates an account without clinic account policy, so it cannot sign in until explicitly adopted. Its username and email are already occupied; use different values for the first clinic identity administrator.
 
-Beyond the admin role, Speakr offers granular per-user permissions that control specific capabilities:
+The code also defines `flask clinic-identity` console commands, but application startup does not register them. Do not assume that those commands are available in the deployed application.
 
-Use this permission to control external information sharing on a per-user basis. You might grant public sharing to executives, sales groups, or marketing staff who regularly communicate with external stakeholders, while restricting it for users handling sensitive internal data.
+## Accounts and one-time codes
 
-**Group Creation Permission**: The **Can create groups** checkbox in the user edit dialog allows the user to create groups. It takes effect only while the **permission_create_groups** system setting is `selected`. The checkbox is hidden for site admins, who can always create groups. See [Who Can Create Groups](group-management.md#who-can-create-groups).
+1. Choose **Konto anlegen**. Enter a unique username, email and optional display name. The account starts as **Aktivierung ausstehend**, with **Nur lokal**, no password and no administration role.
+2. Choose **Einmalcode ausstellen**. A pending account receives an activation code; an active local account receives a password-reset code.
+3. Deliver the code through the site's approved confidential channel. It is shown once, expires after 30 minutes and can be used once. The server stores its hash. A new code invalidates older open codes.
+4. The account holder redeems the code, sets and confirms a password, then signs in normally. Check that the account now shows **Aktiv**.
 
-### Token Budget Management
+**Current interface gap:** the sign-in page has no code-redemption form. The signed-out, CSRF-protected `POST /login` endpoint accepts `purpose` (`activate_local` or `reset_local`), `code`, `new_password` and `confirmation`. It returns `204` on success and leaves the browser signed out. Use the site's approved activation procedure; creating the account alone does not make it usable.
 
-Control LLM costs by setting monthly token budgets for individual users. When creating or editing a user, you can specify a monthly token limit that restricts their AI usage.
+Issuing a reset code ends existing sessions and prevents sign-in with the old password until redemption. Confirm that the holder can complete the activation procedure before issuing it. Disabled accounts and accounts without a local sign-in policy cannot receive a local code.
 
-![User Token Budget](../assets/images/screenshots/admin-token-budgets.png)
+The web interface refuses recovery codes for administrator accounts; the server specifically prevents recovery of another account holding either administration flag. The defined console recovery command is not registered at application startup. Treat administrator password recovery as an operator procedure requiring a verified recovery path; the web UI does not supply one. An identity administrator can still lift an administrator account's login lock. Keep another usable local identity administrator.
 
-**How Token Budgets Work**:
+## Passwords and login locks
 
-- **Warning at 80%**: Users see a yellow warning indicator when they reach 80% of their monthly budget
-- **Blocked at 100%**: Once the budget is exhausted, AI operations (chat, summarization, etc.) are blocked until the next month
-- **Budget Reset**: Token counts reset automatically at the start of each calendar month
-- **No Limit**: Leave the budget field empty for unlimited usage
+Passwords must have 15–128 Unicode code points and must not match the blocklist. No composition rule applies, and passwords are not trimmed. `CLINIC_PASSWORD_BLOCKLIST_FILE` can add site-specific entries. New hashes use `scrypt:131072:8:1`; a valid legacy bcrypt hash is upgraded after successful sign-in.
 
-Token budgets are set in increments of 10,000 tokens with a minimum of 100,000. The budget covers all AI operations including summarization, chat and title generation. View detailed token usage statistics in the [System Statistics](statistics.md#users) users table.
+Administrators do not set other users' passwords. Users can change their own password on the account page with the current password. The server's 15-character minimum applies even where an upstream hint still says eight. Changing a password invalidates open codes and other sessions.
 
-### Transcription Budget Management
+`login_max_failed_attempts` defaults to 5 and `login_lockout_minutes` to 15. An account is locked per client address at the configured threshold and account-wide at four times that threshold. Setting the attempts value to 0 disables the lock. Failed sign-ins use the same generic message. In the account editor, **Anmeldesperre aufheben** lifts an existing lock after identity verification.
 
-Control transcription costs by setting monthly transcription budgets for individual users. When creating or editing a user, you can specify a monthly limit (in minutes) that restricts their speech-to-text usage.
+## Editing, deactivation and limits
 
-**How Transcription Budgets Work**:
+Search or filter the account list, then choose **Bearbeiten**. The editor shows profile fields, limits, **Zuletzt aktiv**, usage, sign-in policy and administration flags. **Übernehmen** saves and keeps it open; **Speichern und schließen** saves and closes it. **Systemaktivität dieses Kontos** opens the system audit log filtered to the account.
 
-- **Warning at 80%**: Users see a yellow warning indicator when they reach 80% of their monthly transcription budget
-- **Blocked at 100%**: Once the budget is exhausted, new transcriptions are blocked until the next month. A blocked recording is marked failed with the budget message, and the `recording.transcription.failed` webhook and, for users who turned on processing emails, the failure email are sent once
-- **Budget Reset**: Transcription minutes reset automatically at the start of each calendar month
-- **No Limit**: Leave the budget field empty for unlimited transcription usage
+Removing **Administrationsrolle** also removes **Identitätsadministration**. Changing either flag ends the target account's sessions. The last active, locally usable identity administrator is protected from deactivation, role removal and a transition to Entra-only.
 
-Transcription budgets are set in minutes with a minimum of 10 minutes. The budget covers all transcription operations regardless of which connector is used (OpenAI Whisper, OpenAI Transcribe, or self-hosted ASR). View detailed transcription usage statistics in the [System Statistics](statistics.md#users) users table.
+Use **Deaktivieren** to withdraw access. It ends sessions and invalidates open codes while retaining dictations, history and audit rows. **Reaktivieren** restores **Aktiv**, or **Aktivierung ausstehend** when no password exists. The clinic build does not offer account deletion.
 
-**Cost Tracking**: The system tracks estimated costs based on the transcription connector used:
+| Field | Unit and clearing behavior |
+| --- | --- |
+| **Speicherlimit (MB)** | Megabytes; blank on creation uses `default_storage_quota_mb`, blank when editing removes the individual limit |
+| **Tokenlimit pro Monat** | Monthly text-model tokens; blank removes the limit |
+| **Transkriptionslimit pro Monat (Sekunden)** | Monthly transcription seconds, not minutes; blank removes the limit |
 
-- **OpenAI Whisper**: $0.006 per minute
-- **OpenAI Transcribe**: $0.003-$0.006 per minute depending on model
-- **Self-hosted ASR**: $0 (no external API costs)
+The form accepts positive whole numbers up to 2147483647. Zero is not a valid form entry; the account API also accepts zero to clear an individual limit. Review actual consumption in [System statistics](statistics.md). A budget refusal is not proof of missing processing capacity.
 
-### Storage Quotas
+## Sign-in policy and existing accounts
 
-Limit how much audio and video each user keeps on the server. Set **Storage quota (MB)** when creating or editing a user; leave it empty for no limit. The Edit User dialog and the users table show the storage in use against the quota, and so does the users table in [System Statistics](statistics.md#users).
+**Nur lokal** is the supported new-account policy. **Lokal und Entra** and **Nur Entra** describe prepared identity policies; Entra is disabled. **Nur Gerät** does not allow local password sign-in. **Keine Anmelderichtlinie** means no clinic account policy exists, not that a directory provider has been detected. There is no email-based account linking. See [Sign-in and identity providers](sso-setup.md).
 
-**What counts**: the size of the user's own recordings whose audio is kept, including archived recordings and recordings protected from auto-deletion. Recordings with their audio removed do not count, and a recording shared with someone counts for its owner only.
+For an existing local account without clinic policy, a freshly authenticated identity administrator can submit this CSRF-protected request:
 
-**When the quota is reached**:
+```http
+PUT /admin/users/<id>
+Content-Type: application/json
 
-- **Uploads** from the browser, the API, the share target, the ASR Voice Recorder app and sliced uploads are refused when the file would exceed the quota. The user sees how much is used and how large the file is. The API response is `507` with the code `storage_quota_exceeded`.
-- **Recordings made in the app** cannot be started once the quota is reached. A recording already in progress is always kept, even if the quota is exceeded.
-- **The watch folder**: a file that does not fit is left in place, and the user is told once, in their notifications. The file is added on a later scan once there is room.
-- **Merging**: to keep the originals with their audio, there must be room for the merged copy. A merge in which the originals are deleted, or kept without their audio, is always allowed.
+{"adopt_existing_local":true,"expected_version":0}
+```
 
-Users see their storage, and the quota when there is one, under **Account → Usage and Limits** and in the header. They free space by deleting recordings or by removing their audio.
+The body must contain exactly these two keys. Adoption requires a supported local password hash and no external identity or link request. It retains the internal ID, password, ownership and existing site-administration flag, creates an active local-only policy and does not add identity-administration rights. Inspect existing administrative flags first: activating a site administrator enables its cross-dictation reads. Ask the holder to change the legacy password after sign-in. There is no adoption button.
 
-**Default for new accounts**: with the System Setting `default_storage_quota_mb`, every account created afterwards is given a quota (0 means no limit). This default is used for accounts created by an administrator, by registration and by SSO; the quota of an existing account does not change.
+## Pool memberships and clinical permissions
 
-**Theme for new accounts**: every new account starts with the interface theme and color scheme from the System Settings `default_ui_theme` and `default_color_scheme`, by default Cards with Forest Emerald. See [Default look for new accounts](system-settings.md#default-look-for-new-accounts). Existing accounts keep their look.
+**Poolbezüge** shows the selected account's author and writing pools; memberships are edited on the pool pages. In **Fachrechte**, choose the user, **Geltungsbereich** (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**), **Wirkung** (**Erlauben** or **Verweigern**) and explicit actions, then save. **Entziehen** revokes an entry. Reload on a stale revision.
 
-**Audio player for new accounts**: every new account starts with the audio player position from the System Setting `default_audio_player_position`, by default at the top of a recording's page. See [Audio player position for new accounts](system-settings.md#audio-player-position-for-new-accounts). Existing accounts keep their position.
+Authors can view, play and edit their own dictations unless a matching deny applies. Other actions need explicit permissions, including document export, final release, archiving and **Originalaudio exportieren** (`audio_export`). Original-audio export is separate from text export and is not included in administrator playback access. Pool membership or assignment alone does not grant editing. See [Pools and permissions](group-management.md) before granting additional scope.
 
-## Managing Existing Users
+## Audit and removed features
 
-Each user row includes action buttons that give you complete control over that account. The edit button opens a modal where you can update their username or email address. This is useful when people change names, switch email providers, or when you need to correct initial entry mistakes.
+Account creation, changes, role changes, login unlocks, one-time-code issuance and password changes have audit event types. Account changes record field names, not password or code values. Pool and clinical-permission changes use the separate append-only pool history. The bootstrap writes an application log line. See [Audit log](audit-log.md) for configuration and coverage limits.
 
-The admin toggle is perhaps the most powerful single click in the interface. Promoting a user to admin grants them access to everything you can see and do. Demoting an admin back to regular user immediately revokes all their administrative capabilities. The system prevents you from removing admin rights from your own account, ensuring you can't accidentally lock yourself out.
-
-The delete button requires careful consideration. Removing a user is permanent and cannot be undone through the interface. All their recordings, notes, and settings will be deleted along with their account. The system asks for confirmation, but once confirmed, the removal is immediate and complete.
-
-On instances that ran an earlier release, the recordings of a deleted user could remain in the database without an owner. These recordings are removed by a daily cleanup; see [Recordings Without an Owner](retention.md#recordings-without-an-owner).
-
-## Monitoring Usage Patterns
-
-The recording count and storage columns reveal how users interact with your Speakr instance. High recording counts might indicate power users who rely heavily on the system, while low counts could suggest users who need training or might not need accounts at all.
-
-In the **Last active** column, the time since the last use of each account is shown, for example "3 hours ago". The full date and time are shown on hover. **Never** is shown for an account that has not been used since the column was introduced. The list can be sorted by this column with a click on the column header. With the first click, the most recently used accounts are listed first. In ascending order, the accounts that were never used are listed first, followed by the accounts with the oldest use, so accounts unused for months are found at the top.
-
-A request from a signed-in browser session or with an API token is counted as use. Requests that are sent on a timer from an open tab are not counted: the notification count, the status of the job queue and of recordings in processing, the renewal of the CSRF token, and the files of the interface. An account with a tab left open is therefore not shown as active. Only the time of the last request is stored, updated at most once every five minutes per account, so the time shown can be up to five minutes behind. No history of requests is kept. The column is visible to site administrators only.
-
-The **View activity** button in the actions of a row opens the [Audit log](audit-log.md) tab with the events of that account: its sign-ins, the recordings it opened, changed, shared or deleted, and the administrative actions that concern it.
-
-Storage consumption tells another important story. Users with disproportionately high storage might be uploading very long recordings, keeping everything indefinitely, or possibly misusing the system. You can adjust [file size limits](system-settings.md#maximum-file-size) and review [chunking settings](../troubleshooting.md#files-over-25mb-fail-with-openai) if needed. This information helps you have informed conversations about resource usage and establish appropriate policies.
-
-Patterns often emerge when you regularly review this data. You might notice seasonal variations in academic settings, project-based spikes in corporate environments, or gradual growth that signals the need for infrastructure expansion.
-
-## Security Implications
-
-Every user account is a potential security vector. Strong passwords are your first defense, but they're not enough alone. Encourage users to use unique passwords, change them regularly, and never share them with others.
-
-Admin accounts require extra vigilance. Each admin can do everything you can do, including creating more admins or deleting all users. Limit admin access to the absolute minimum needed for operations. When someone no longer needs admin privileges, revoke them immediately.
-
-After repeated wrong passwords from one address, password sign-in for that account from that address is refused for a set number of minutes; see [Login Lock](system-settings.md#login-lock). A locked account is shown with a lock icon beside its username, and the lock is ended with **Unlock login** in the Edit User dialog.
-
-Inactive accounts pose particular risks. They might have weak or compromised passwords that no one is monitoring. Regular audits help you identify and remove these vulnerabilities before they become problems.
-
----
-
-Next: [System Statistics](statistics.md) →
+The clinic fork does not offer self-registration, email verification, password reset by email, public share links or internal shares. General API v1 access is removed; tokens are reserved for the import agent. These upstream functions cannot be enabled by account permissions.

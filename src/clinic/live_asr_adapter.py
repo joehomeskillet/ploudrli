@@ -37,8 +37,8 @@ from src.services.transcription.base import (
 )
 from src.services.transcription.exceptions import TranscriptionError, ConfigurationError
 from src.services.transcription.local_only import is_local_base_url
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.asr_profiles import effective_hotwords as get_hotwords_for_user
+from src.clinic.live_asr_transport import iter_speaches_events
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +162,7 @@ class LiveAsrResult:
 
 
 class LiveAsrAdapter(BaseTranscriptionConnector):
-    """Connector for local Speaches realtime transcription in clinic mode.
+    """Connector for local Speaches realtime transcription.
 
     Implements a pull-based interface to a push/streaming realtime endpoint.
     Returns partial and final recognition events as TranscriptionResponse objects.
@@ -183,7 +183,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
     )
 
     def __init__(self, config: Dict[str, Any]):
-        self._base_url = config.get('base_url', '').rstrip('/')
+        self._base_url = (config.get('base_url') or '').strip().rstrip('/')
         self._api_key = config.get('api_key', '')
         self._model = config.get('model', 'tts')
         self._timeout = config.get('timeout', DEFAULT_LIVE_TIMEOUT)
@@ -193,11 +193,9 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         super().__init__(config)
 
     def _validate_config(self) -> None:
-        if not clinic_mode_enabled():
-            raise ConfigurationError("Live ASR adapter requires clinic mode")
         if not self._base_url or not is_local_base_url(self._base_url):
             raise ConfigurationError(
-                f"CLINIC_LIVE_ASR_BASE_URL must be a local/private URL (got {self._base_url!r})"
+                "CLINIC_LIVE_ASR_BASE_URL must be a local/private URL"
             )
         if not validate_live_asr_url(self._base_url):
             raise ConfigurationError(
@@ -211,7 +209,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
     def health_check(self) -> bool:
         """Check if the live ASR endpoint is reachable and configured."""
         try:
-            with httpx.Client(timeout=5.0) as client:
+            with httpx.Client(timeout=5.0, trust_env=False, follow_redirects=False) as client:
                 resp = client.get(f"{self._base_url}/health")
                 if resp.status_code < 500:
                     return True
@@ -285,6 +283,13 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
             last_end_ms = start_ms
 
             for event in events:
+                if event.get('event') == 'partial' and on_partial:
+                    on_partial(TranscriptionResponse(
+                        text=event.get('text', ''),
+                        language=language,
+                        provider=self.PROVIDER_NAME,
+                        model=self._model,
+                    ))
                 if event.get('event') == 'final':
                     text = event.get('text', '')
                     end_ms = event.get('end_ms', 0)
@@ -328,55 +333,24 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         language: str,
         hotwords: List[str],
         timeout: float,
-    ) -> List[LiveTranscriptionEvent]:
-        """Fetch events from the realtime endpoint."""
-        url = f"{self._base_url}/streaming/transcribe"
+    ):
+        """Stream local Speaches /v1/realtime. Partials yield before the socket closes.
 
-        headers = {
-            'Authorization': f'Bearer {self._api_key}' if self._api_key else '',
-            'Content-Type': 'application/json',
-        }
-
-        payload = {
-            'language': language,
-            'model': self._model,
-            'hotwords': hotwords,
-            'initial_prompt': request.prompt or '',
-        }
-
-        events: List[LiveTranscriptionEvent] = []
-        last_seq = 0
-
-        try:
-            with httpx.Client(timeout=timeout) as client:
-                with client.stream('POST', url, json=payload, headers=headers) as response:
-                    for line in response.iter_lines():
-                        if not line or not line.startswith('data: '):
-                            continue
-                        try:
-                            data = json.loads(line[6:])
-                            event_data: LiveTranscriptionEvent = {
-                                'event': data.get('event', 'final'),
-                                'seq': data.get('seq', 0),
-                                'text': data.get('text', ''),
-                                'start_ms': data.get('start_ms', 0),
-                                'end_ms': data.get('end_ms', 0),
-                                'language': data.get('language', language),
-                                'timestamp': time.time(),
-                            }
-                            if 'words' in data:
-                                event_data['words'] = data['words']
-                            if event_data['seq'] > last_seq:
-                                events.append(event_data)
-                                last_seq = event_data['seq']
-                        except json.JSONDecodeError:
-                            continue
-        except httpx.TimeoutException:
-            raise TranscriptionError("Live ASR streaming timed out")
-        except httpx.ConnectError:
-            raise TranscriptionError("Live ASR endpoint unreachable")
-
-        return events
+        A placeholder or English API-default model is refused before any audio
+        is read. Batch HTTP is not a fallback for this path.
+        """
+        model = (getattr(request, 'model', None) or self._model or '').strip()
+        return iter_speaches_events(
+            base_url=self._base_url,
+            api_key=self._api_key,
+            model=model,
+            language=language or 'de',
+            audio=request.audio_file,
+            timeout=timeout,
+            hotwords=hotwords,
+            should_cancel=getattr(request, 'should_cancel', None),
+            manual_turn=request.extra_options.get('manual_turn', False),
+        )
 
     def _request_recognition(
         self,
@@ -404,7 +378,7 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         if self._api_key:
             headers['Authorization'] = f'Bearer {self._api_key}'
 
-        with httpx.Client(timeout=self._timeout) as client:
+        with httpx.Client(timeout=self._timeout, trust_env=False, follow_redirects=False) as client:
             response = client.post(url, files=files, data=data, headers=headers)
             response.raise_for_status()
             return response.json()
@@ -496,17 +470,16 @@ def get_live_asr_config() -> Dict[str, Any]:
 
 def live_asr_available() -> bool:
     """Check if live ASR is configured and available."""
-    if not clinic_mode_enabled():
-        return False
     if not os.environ.get(LIVE_ASR_URL_ENV, '').strip():
         return False
     config = get_live_asr_config()
     if not config:
         return False
-    if not is_local_base_url(config.get('base_url', '')):
-        logger.warning(f"Live ASR base_url is not local: {config.get('base_url')}")
+    try:
+        adapter = LiveAsrAdapter(config)
+    except ConfigurationError as exc:
+        logger.warning("Live ASR unavailable: %s", exc)
         return False
-    adapter = LiveAsrAdapter(config)
     return adapter.health_check()
 
 
@@ -515,7 +488,7 @@ def get_capability_status() -> Dict[str, str]:
     if not live_asr_available():
         return {
             'live_asr': 'CAPABILITY_UNAVAILABLE',
-            'reason': 'Not configured or not in clinic mode',
+            'reason': 'Not configured',
         }
     return {
         'live_asr': 'AVAILABLE',

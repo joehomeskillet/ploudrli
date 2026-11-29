@@ -1168,12 +1168,16 @@ def merge_diarized_chunks(chunk_results):
                 start_time = seg.start_time
                 end_time = seg.end_time
                 words = getattr(seg, 'words', None)
+                avg_logprob = getattr(seg, 'avg_logprob', None)
+                no_speech_prob = getattr(seg, 'no_speech_prob', None)
             else:
                 speaker = seg.get('speaker')
                 text = seg.get('text', '')
-                start_time = seg.get('start_time') or seg.get('start')
-                end_time = seg.get('end_time') or seg.get('end')
+                start_time = seg.get('start_time', seg.get('start'))
+                end_time = seg.get('end_time', seg.get('end'))
                 words = seg.get('words')
+                avg_logprob = seg.get('avg_logprob')
+                no_speech_prob = seg.get('no_speech_prob')
 
             # Skip empty segments
             if not text or not text.strip():
@@ -1218,13 +1222,15 @@ def merge_diarized_chunks(chunk_results):
                 start_time=adjusted_start,
                 end_time=adjusted_end,
                 words=adjusted_words,
+                avg_logprob=avg_logprob if start_time is not None and end_time is not None else None,
+                no_speech_prob=no_speech_prob if start_time is not None and end_time is not None else None,
             ))
 
     merged_text = '\n'.join(merged_parts)
     return merged_text, merged_segments, sorted(list(all_speakers))
 
 
-def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, language, diarize=False, hotwords=None, initial_prompt=None, transcription_model=None, task_scope=None, engines=None):
+def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, language, diarize=False, hotwords=None, initial_prompt=None, transcription_model=None, task_scope=None, engines=None, model_refs=None, *, min_speakers=None, max_speakers=None):
     """
     Transcribe a large audio file using chunking with the connector architecture.
 
@@ -1321,6 +1327,8 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                                     mime_type='audio/mpeg',  # Chunks are always MP3
                                     language=language,
                                     diarize=True,
+                                    min_speakers=min_speakers,
+                                    max_speakers=max_speakers,
                                     known_speaker_names=known_speaker_names,
                                     known_speaker_references=known_speaker_refs,
                                     prompt=initial_prompt,
@@ -1336,6 +1344,8 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                                     mime_type='audio/mpeg',
                                     language=language,
                                     diarize=False,
+                                    min_speakers=min_speakers,
+                                    max_speakers=max_speakers,
                                     prompt=initial_prompt,
                                     hotwords=hotwords,
                                     model=transcription_model,
@@ -1397,6 +1407,8 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                             'speakers': response.speakers if use_diarization else None
                         }
                         chunk_results.append(chunk_result)
+                        if model_refs is not None:
+                            model_refs.add(_response_model_ref(response))
                         current_app.logger.info(f"Chunk {i+1} transcribed successfully: {len(response.text)} characters")
                         success = True
 
@@ -1532,12 +1544,27 @@ def _actual_engine(connector, record, ran=None):
     return None
 
 
-def _record_actual_engine(connector, record, ran=None):
-    """Write ``engine.actual`` into the job's ``clinic_asr`` record (display only)."""
+def _record_actual_engine(connector, record, ran, attempt):
+    """Persist the successful request's engine and observation status for display."""
+    from src.clinic.asr_fallback import FallbackTranscriptionConnector
+    from src.clinic.task_models import asr_is_local
+
     job_id = job_control.current().job_id
-    actual = _actual_engine(connector, record, ran)
-    if job_id is None or actual is None:
+    if job_id is None or attempt is None:
         return
+    actual = _actual_engine(connector, record, ran)
+    observation = 'unavailable'
+    if connector.PROVIDER_NAME == 'clinic_stub':
+        actual, observation = None, 'synthetic'
+    elif connector.PROVIDER_NAME in ('openai_whisper', 'asr_endpoint'):
+        # Wrapped requests must report one engine across all chunks. A saved
+        # thread-local last_engine may only describe the final chunk.
+        if isinstance(connector, FallbackTranscriptionConnector):
+            actual = ran
+        if actual == 'gpu' or (actual == 'cpu' and asr_is_local(connector.config.get('base_url'))):
+            observation = 'runtime'
+        else:
+            actual = None
     try:
         from sqlalchemy import update
         from src.clinic.asr_job_profile import CLINIC_ASR_PARAM
@@ -1547,19 +1574,34 @@ def _record_actual_engine(connector, record, ran=None):
         if not isinstance(stored, dict):
             return
         engine = stored.get('engine') if isinstance(stored.get('engine'), dict) else {}
-        engine['actual'] = actual
+        engine.update(actual=actual, observation=observation)
         stored['engine'] = engine
+        retry_count, started_at = attempt
         with db.engine.begin() as conn:
-            conn.execute(update(ProcessingJob).where(ProcessingJob.id == job_id).values(
+            conn.execute(update(ProcessingJob).where(
+                ProcessingJob.id == job_id, ProcessingJob.status == 'processing',
+                ProcessingJob.retry_count == retry_count, ProcessingJob.started_at == started_at,
+            ).values(
                 params=json.dumps(params, sort_keys=True, ensure_ascii=False)))
     except Exception as err:
         current_app.logger.warning(f"Could not record the ASR engine of job {job_id}: {type(err).__name__}")
 
 
+def _response_model_ref(response):
+    # Only concrete local connector metadata can identify a completed request.
+    provider = getattr(response, 'provider', None)
+    model = getattr(response, 'model', None)
+    if provider not in ('openai_whisper', 'asr_endpoint') or not isinstance(model, str) or not model.strip():
+        return None
+    if provider == "asr_endpoint" and model == "asr-endpoint":
+        model = "unspecified"
+    return f"{provider}:{model}"
+
+
 def _single_engine(engines):
     """The one engine all calls of a run reported; None when none or mixed."""
-    found = {engine for engine in engines if engine in ('gpu', 'cpu')}
-    return next(iter(found)) if len(found) == 1 else None
+    found = set(engines)
+    return next(iter(found)) if found in ({'gpu'}, {'cpu'}) else None
 
 
 def _plain_transcript_text(stored):
@@ -1585,7 +1627,7 @@ _TRANSCRIPT_STATE_FIELDS = (
 )
 
 
-def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, *, expected_asr_revision_id=None):
+def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, **binding):
     """CLINIC_MODE: store the ASR revision and its timed segment links; never fails the ASR run.
 
     Returns True when stored, False when the step failed (logged without transcript text).
@@ -1593,8 +1635,7 @@ def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, *, expe
     from src.clinic.correction import ingest_asr_result
     try:
         with db.session.begin_nested():
-            ingest_asr_result(dictation, asr_text, stored, model_ref,
-                              expected_asr_revision_id=expected_asr_revision_id)
+            ingest_asr_result(dictation, asr_text, stored, model_ref, **binding)
     except Exception as link_err:
         log_failure(current_app.logger, logging.WARNING,
                     f"ASR segment links of dictation {dictation.id} not stored", link_err)
@@ -1602,7 +1643,7 @@ def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, *, expe
     return True
 
 
-def _handle_late_asr(recording, prior, model_ref, *, attempt=None):
+def _handle_late_asr(recording, prior, model_ref, *, attempt=None, recognition_segments=None):
     """CLINIC_MODE: an ASR result that arrives after a human revision is a side revision.
 
     With a human head the visible transcript fields go back to what they were
@@ -1635,9 +1676,15 @@ def _handle_late_asr(recording, prior, model_ref, *, attempt=None):
             recording.transcription = head.body
     stored_ok = False
     if not rejected and asr_text.strip():
+        run_id = None
+        if (job and job.status == 'processing' and job.cancel_requested_at is None
+                and attempt == (job.retry_count, job.started_at)):
+            run_id = f"job:{job.id}:{job.retry_count}:{job.started_at}"
         stored_ok = _link_asr_segments_at_ingest(
             dictation, asr_text, stored, model_ref,
-            expected_asr_revision_id=head.id if head and status == 'eligible' else None)
+            expected_asr_revision_id=head.id if head and status == 'eligible' else None,
+            recognition_segments=recognition_segments, recognition_run_id=run_id,
+            verified_repeat_audio=status == 'eligible')
     if stored_ok:
         if head is None and status == 'unbound':
             from src.clinic.dictation_summary import queue_first_asr_summary
@@ -1726,7 +1773,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # (off by default, one 55-word cap). Its values stay as they are,
             # None included; the admin defaults are not added back.
             clinic_asr = _clinic_asr_record()
-            ran_engines = []
 
             from src.clinic.config import clinic_mode_enabled as _clinic_on
             if clinic_asr is None and _clinic_on():
@@ -2018,6 +2064,8 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                 clinic_attempt = attempt_identity(job.job_id)
                 clinic_prior = {field: getattr(recording, field) for field in _TRANSCRIPT_STATE_FIELDS}
             for attempt in range(max_attempts):
+                ran_engines = []
+                model_refs = set() if clinic_prior is not None else None
                 try:
                     # A safe point: nothing was sent to the service yet.
                     job.check_cancel()
@@ -2029,12 +2077,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         chunk_result = transcribe_chunks_with_connector(
                             connector, actual_filepath, actual_filename, actual_content_type, language,
                             diarize=should_diarize,  # Pass diarization setting for speaker reference tracking
+                            min_speakers=min_speakers if diarize is not None else None,
+                            max_speakers=max_speakers if diarize is not None else None,
                             hotwords=hotwords,
                             initial_prompt=initial_prompt,
                             transcription_model=transcription_model,
                             task_scope=f"speakr-{recording.id}" if recording else None,
-                            engines=ran_engines,
+                            engines=ran_engines, model_refs=model_refs,
                         )
+                        recognition_result = chunk_result
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
@@ -2092,7 +2143,10 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                             )
                             _end_transaction_before_external_call(recording)
                             response = connector.transcribe(request)
+                            recognition_result = response
                             ran_engines.append(getattr(response, 'engine_actual', None))
+                            if model_refs is not None:
+                                model_refs.add(_response_model_ref(response))
 
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
@@ -2267,10 +2321,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
 
             dictation = None
             if clinic_prior is not None:
+                if len(model_refs) > 1:
+                    model_ref = f"{connector_name}:mixed"
+                else:
+                    model_ref = next(iter(model_refs), None)
+                if not model_ref:
+                    model_ref = f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}"
                 dictation = _handle_late_asr(
-                    recording, clinic_prior,
-                    f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}",
-                    attempt=clinic_attempt)
+                    recording, clinic_prior, model_ref, attempt=clinic_attempt,
+                    recognition_segments=getattr(recognition_result, 'segments', None))
             if not has_asr_text:
                 current_app.logger.warning(
                     f"Transcription for recording {recording_id} returned no text; marking it failed")
@@ -2286,7 +2345,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # A run that reached this point succeeded: record the engine that ran
             # (after the commit above, so the short write does not wait on this session).
             if clinic_asr is not None:
-                _record_actual_engine(connector, clinic_asr, _single_engine(ran_engines))
+                _record_actual_engine(connector, clinic_asr, _single_engine(ran_engines), clinic_attempt)
 
             # Record transcription usage for billing/budgeting
             try:
@@ -2517,7 +2576,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             raise
 
 
-def transcribe_audio_task(app_context, recording_id, filepath, filename_for_asr, start_time, language=None, min_speakers=None, max_speakers=None, tag_id=None, hotwords=None, initial_prompt=None, transcription_model=None):
+def transcribe_audio_task(app_context, recording_id, filepath, filename_for_asr, start_time, language=None, min_speakers=None, max_speakers=None, tag_id=None, hotwords=None, initial_prompt=None, transcription_model=None, *, diarize=None):
     """Runs the transcription and summarization in a background thread.
 
     Uses the connector-based architecture which supports:
@@ -2533,6 +2592,7 @@ def transcribe_audio_task(app_context, recording_id, filepath, filename_for_asr,
         language: Optional language code override (from upload form)
         min_speakers: Optional minimum speakers override (from upload form)
         max_speakers: Optional maximum speakers override (from upload form)
+        diarize: Optional diarization override. None uses the connector default.
         tag_id: Optional tag ID to apply custom prompt from
         hotwords: Optional comma-separated hotwords to bias recognition
         initial_prompt: Optional initial prompt to steer transcription
@@ -2543,9 +2603,6 @@ def transcribe_audio_task(app_context, recording_id, filepath, filename_for_asr,
     """
     with app_context:
         recording = db.session.get(Recording, recording_id)
-        # Determine diarization setting based on connector capabilities
-        # The connector will handle this, but we pass the user's preference
-        diarize_setting = None  # Let connector decide based on its capabilities
 
         # Use language from upload form if provided, otherwise use user's default
         # language='' (empty string) means auto-detect, language=None means use default
@@ -2569,7 +2626,7 @@ def transcribe_audio_task(app_context, recording_id, filepath, filename_for_asr,
                     app_context, recording_id, input_path, input_name, start_time,
                     mime_type=input_mime,
                     language=user_transcription_language,
-                    diarize=diarize_setting,
+                    diarize=diarize,
                     min_speakers=min_speakers,
                     max_speakers=max_speakers,
                     tag_id=tag_id,

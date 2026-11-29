@@ -17,6 +17,7 @@ import tempfile
 import uuid
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -158,6 +159,42 @@ def test_protected_and_hidden_files_are_never_listed(layout):
     for key in ('session_chunk', 'staging', 'debug', 'prefix_tmp', 'dotfile'):
         assert f[key] not in found
     assert set(result.not_scanned) >= {'_sessions', '_staging', 'debug'}
+
+
+def test_retired_watch_directory_is_excluded_from_cleanup(env, monkeypatch) -> None:
+    root, storage, _ = env
+    inbox = Path(root) / 'former-inbox'
+    monkeypatch.setenv('AUTO_PROCESS_WATCH_DIR', str(inbox))
+    originals = {
+        inbox / 'pending.mp3': b'pending dictation',
+        inbox / '.processing' / 'interrupted.mp3': b'interrupted dictation',
+        inbox / '.failed' / 'rejected.mp3': b'rejected dictation',
+    }
+    for path, data in originals.items():
+        _touch(path, data)
+    stray = _touch(os.path.join(root, 'unreferenced.mp3'))
+
+    result = uf.scan(storage, now=datetime.utcnow() + LATER)
+
+    assert {c.path for c in result.candidates} == {stray}
+    assert 'former-inbox' in result.not_scanned
+    assert {path: path.read_bytes() for path in originals} == originals
+
+
+def test_historical_auto_process_recording_is_downloadable_by_owner(env, monkeypatch) -> None:
+    root, storage, _ = env
+    data = b'ID3synthetic historical recording'
+    path = _touch(os.path.join(root, 'historical.mp3'), data)
+    user = _user()
+    recording_id = _rec(user, path, processing_source='auto_process')
+    monkeypatch.setattr('src.api.recordings.get_storage_service', lambda: storage)
+    with app.test_client() as client:
+        with client.session_transaction() as session:
+            session['_user_id'] = str(user.id)
+            session['_fresh'] = True
+        response = client.get(f'/audio/{recording_id}?download=true')
+        assert response.status_code == 200
+        assert response.data == data
 
 
 def test_dry_run_changes_nothing(layout):
@@ -422,7 +459,7 @@ def test_command_import_takes_no_lock_and_starts_no_thread():
     env = dict(os.environ)
     env.pop('SPEAKR_SKIP_BACKGROUND_TASKS', None)
     # Other tests change these in os.environ; the app refuses to start without them.
-    env.update(TRANSCRIPTION_API_KEY='test-key', TRANSCRIPTION_BASE_URL='https://api.openai.com/v1',
+    env.update(TRANSCRIPTION_API_KEY='test-key', TRANSCRIPTION_BASE_URL='http://127.0.0.1:9/v1',
                USE_ASR_ENDPOINT='false', SECRET_KEY='pytest-secret-key')
     with tempfile.TemporaryDirectory() as tmp:
         env.update(SQLALCHEMY_DATABASE_URI=f"sqlite:///{os.path.join(tmp, 'cli.db')}",

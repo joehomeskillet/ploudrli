@@ -15,12 +15,15 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, Response, abort, current_app, jsonify, request, session, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm.exc import StaleDataError
 from wtforms.validators import ValidationError
 
-from src.clinic import policy, vocabulary, voice_command_runtime
+from src.clinic import policy, pool_policy, text_blocks, vocabulary
+from src.clinic.app_wiring import choose_author_pool
 from src.clinic.asr_capabilities import (
     AsrCapability,
     AsrCapabilityRegistry,
@@ -28,7 +31,10 @@ from src.clinic.asr_capabilities import (
     CAPABILITY_UNAVAILABLE,
 )
 from src.clinic.config import clinic_mode_enabled
+from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch, _problem
+from src.clinic.rich_text_doc import RichTextError
+from src.clinic.startup import originals_root
 from src.clinic.voice_command_runtime import (
     APP_RIGHTS,
     Confirmation,
@@ -65,20 +71,172 @@ def _require_actor() -> int | None:
 
 def _require_csrf() -> bool:
     try:
-        validate_csrf(request.headers.get("X-CSRF-Token"))
+        validate_csrf(request.headers.get("X-CSRF-Token") or request.headers.get("X-CSRFToken"))
         return True
     except (CSRFError, ValidationError):
         return False
 
 
-def _resolve_actor_pools(actor_id: int, requested_pools: list[str] | None = None) -> list[str]:
-    from src.clinic.pools import ClinicAuthorPoolMember
+_TEXT_BLOCKS = "/api/clinic/v1/resources/text-blocks"
 
+
+def _text_block_actor() -> int | None:
+    actor_id = _require_actor()
+    if actor_id is None:
+        return None
+    account = db.session.get(ClinicAccountPolicy, actor_id)
+    return actor_id if account is None or account.status == "active" else None
+
+
+def _private(response: Response) -> Response:
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@commands_blueprint.get(_TEXT_BLOCKS)
+def list_text_blocks():
+    actor_id = _text_block_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    cursor = request.args.get("cursor")
     try:
-        member_pools = {m.pool_id for m in ClinicAuthorPoolMember.query.filter_by(user_id=actor_id).all()}
-    except Exception:
-        member_pools = set()
-    return [p for p in requested_pools if p in member_pools] if requested_pools else sorted(member_pools)
+        limit = int(request.args.get("limit", text_blocks.MAX_PAGE))
+        if not 1 <= limit <= text_blocks.MAX_PAGE or (cursor is not None and str(uuid.UUID(cursor)) != cursor):
+            return _problem("INVALID_PAYLOAD")
+    except ValueError:
+        return _problem("INVALID_PAYLOAD")
+
+    block = text_blocks.ClinicTextBlock
+    query = text_blocks.eligible_blocks(actor_id)
+    if cursor is not None:
+        query = query.filter(block.id > cursor)
+    rows = query.order_by(block.id).limit(limit + 1).all()
+    next_cursor = rows[limit - 1].id if len(rows) > limit else None
+    return _private(jsonify(items=[row.as_item() for row in rows[:limit]], next_cursor=next_cursor))
+
+
+@commands_blueprint.get(_TEXT_BLOCKS + "/<uuid:block_id>")
+def get_text_block(block_id: uuid.UUID):
+    actor_id = _text_block_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    block = text_blocks.eligible_blocks(actor_id).filter_by(id=str(block_id)).first()
+    if block is None:
+        return _make_problem("not_found", "Textbaustein nicht gefunden", 404)
+    return _private(jsonify(block.as_detail()))
+
+
+@commands_blueprint.get(_TEXT_BLOCKS + "/<uuid:block_id>/graphics/<object_id>")
+def get_text_block_graphic(block_id: uuid.UUID, object_id: str):
+    actor_id = _text_block_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    block = text_blocks.eligible_blocks(actor_id).filter_by(id=str(block_id)).first()
+    if block is None or not any(ref["object_id"] == object_id for ref in block.graphics):
+        return _make_problem("not_found", "Grafik nicht gefunden", 404)
+    try:
+        data = text_blocks.read_graphic(originals_root(current_app), block, object_id)
+    except (RichTextError, OSError, RuntimeError):
+        return _make_problem("not_found", "Grafik nicht gefunden", 404)
+    response = _private(Response(data, mimetype="image/png"))
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    return response
+
+
+@commands_blueprint.post(_TEXT_BLOCKS)
+def create_text_block():
+    return _save_text_block()
+
+
+@commands_blueprint.put(_TEXT_BLOCKS + "/<uuid:block_id>")
+def update_text_block(block_id: uuid.UUID):
+    return _save_text_block(str(block_id))
+
+
+def _save_text_block(block_id: str | None = None):
+    actor_id = _text_block_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    if not _require_csrf():
+        return _problem("FORBIDDEN")
+    request.max_content_length = min(text_blocks.MAX_BODY_BYTES, request.max_content_length or text_blocks.MAX_BODY_BYTES)
+    try:
+        body = request.get_json(silent=True)
+    except RecursionError:
+        return _problem("INVALID_PAYLOAD")
+    if not isinstance(body, dict):
+        return _problem("INVALID_PAYLOAD")
+
+    fields = {"title", "text", "graphics"}
+    if block_id is None:
+        scope, pool_id = body.get("scope"), body.get("pool_id")
+        if body.keys() - (fields | {"scope", "pool_id"}) or scope not in ("personal", "pool", "global"):
+            return _problem("INVALID_PAYLOAD")
+        if scope == "pool":
+            if not isinstance(pool_id, str) or not text_blocks.POOL_ID.fullmatch(pool_id):
+                return _problem("INVALID_PAYLOAD")
+        elif "pool_id" in body:
+            return _problem("INVALID_PAYLOAD")
+        block = text_blocks.ClinicTextBlock(
+            scope=scope, user_id=actor_id if scope == "personal" else None, pool_id=pool_id,
+        )
+    else:
+        block = text_blocks.eligible_blocks(actor_id).filter_by(id=block_id).first()
+        if block is None:
+            return _make_problem("not_found", "Textbaustein nicht gefunden", 404)
+    if not text_blocks.can_write(current_user, block):
+        return _problem("FORBIDDEN")
+    if block_id is not None:
+        if body.keys() - (fields | {"revision"}) or type(body.get("revision")) is not int:
+            return _problem("INVALID_PAYLOAD")
+        if body["revision"] != block.revision:
+            return _problem("REVISION_CONFLICT")
+    try:
+        content = text_blocks.content_fields(body, originals_root(current_app), block)
+    except (ValueError, OSError, RuntimeError):
+        return _problem("INVALID_PAYLOAD")
+    for name, value in content.items():
+        setattr(block, name, value)
+    if block_id is None:
+        db.session.add(block)
+    else:
+        block.revision += 1
+    try:
+        db.session.flush()
+        detail = block.as_detail()
+        db.session.commit()
+    except StaleDataError:
+        db.session.rollback()
+        return _problem("REVISION_CONFLICT")
+    response = _private(jsonify(detail))
+    if block_id is None:
+        response.status_code = 201
+        response.headers["Location"] = url_for(".get_text_block", block_id=block.id)
+    return response
+
+
+def _resolve_actor_pools(actor_id: int, requested_pools: list[str] | None = None) -> list[str]:
+    try:
+        if requested_pools is None:
+            pool_id = choose_author_pool(actor_id)
+            return [pool_id] if pool_id is not None else []
+        member_pools = pool_policy.author_pool_ids(actor_id)
+        return [pool_id for pool_id in requested_pools if pool_id in member_pools]
+    except OperationalError as error:
+        # Standalone SQLite vocabulary databases may lack the pool schema.
+        if db.engine.dialect.name == "sqlite" and str(error.orig) in {
+            "no such table: clinic_author_pool", "no such table: clinic_author_pool_member",
+        }:
+            return []
+        raise
+
+
+def _active_command_pools(actor_id: int, requested_pools: list[str] | None) -> list[str]:
+    active_pools = _resolve_actor_pools(actor_id)
+    if requested_pools:
+        return [pool_id for pool_id in active_pools if pool_id in requested_pools]
+    return active_pools
 
 
 @commands_blueprint.route("/resources/commands", methods=["GET"])
@@ -88,10 +246,10 @@ def list_commands():
     if actor_id is None:
         return _problem("UNAUTHORIZED")
 
-    pool_ids = _resolve_actor_pools(actor_id, request.args.getlist("pool_id"))
+    pool_ids = _active_command_pools(actor_id, request.args.getlist("pool_id"))
     etag = catalog_version(actor_id, pool_ids)
     if request.headers.get("If-None-Match") == etag:
-        return "", 304
+        return "", 304, {"Cache-Control": "no-store"}
 
     commands = vocabulary.get_effective_voice_commands(actor_id, pool_ids)
     limit = min(max(int(request.args.get("limit", 50)), 1), 100)
@@ -101,6 +259,7 @@ def list_commands():
     ]
     resp = jsonify({"revision": 1, "next_cursor": None, "items": items})
     resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -115,7 +274,7 @@ def list_pronunciations(target_user_id: int | None = None):
     if target_user_id is not None and target_user_id != actor_id:
         return _problem("FORBIDDEN")
 
-    pool_ids = _resolve_actor_pools(actor_id, request.args.getlist("pool_id"))
+    pool_ids = _resolve_actor_pools(actor_id, request.args.getlist("pool_id") or None)
     hints = vocabulary.get_effective_pronunciation_hints(actor_id, pool_ids)
     items = [
         {"id": h["id"], "written_form": h["written_form"], "phonetic_hint": h["phonetic_hint"],
@@ -199,7 +358,12 @@ def execute_command_endpoint():
     if not phrase or not isinstance(recording_id, int) or recording_id <= 0 or not expected_version:
         return _problem("INVALID_PAYLOAD")
 
-    pool_ids = _resolve_actor_pools(actor_id, data.get("pool_ids"))
+    requested_pools = data.get("pool_ids")
+    if requested_pools is not None and (
+        not isinstance(requested_pools, list) or not all(isinstance(pid, str) for pid in requested_pools)
+    ):
+        return _problem("INVALID_PAYLOAD")
+    pool_ids = _active_command_pools(actor_id, requested_pools)
     subject = policy.build_subject(actor_id)
     recording = policy.build_facts(recording_id, data.get("owner_id", actor_id))
 
@@ -237,6 +401,108 @@ def execute_command_endpoint():
         }
         status, code, title = err_map.get(err.code, (400, err.code, f"Unzulässiges Makro: {err.code}"))
         return _make_problem(code, title, status)
+
+
+BUNDLE_FORMAT, BUNDLE_VERSION = "clinic-commands", 1
+IMPORT_ACTION_TYPES = ("insert_text", "template", "app_command", "macro")
+
+
+def _command_scope(actor_id: int, st: Any, sid: Any) -> tuple[str, int | None, str | None] | None:
+    """Return (scope, user_id, pool_id) when the actor may manage that scope."""
+    if st == "user" and str(sid) == str(actor_id):
+        return "user", actor_id, None
+    if st == "author_pool" and isinstance(sid, str) and sid in _resolve_actor_pools(actor_id, [sid]):
+        return "pool", None, sid
+    return None
+
+
+def _scoped_commands(scope: str, user_id: int | None, pool_id: str | None) -> list[Any]:
+    cls = vocabulary.ClinicVoiceCommand
+    q = cls.query.filter_by(scope=scope, user_id=user_id, pool_id=pool_id)
+    return q.order_by(cls.trigger_phrase.asc()).all()
+
+
+@commands_blueprint.route("/api/clinic/v1/commands/export", methods=["GET"])
+@commands_blueprint.route("/commands/export", methods=["GET"])
+def export_commands():
+    actor_id = _require_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    st, sid = request.args.get("scope_type", "user"), request.args.get("scope_id", str(actor_id))
+    scope = _command_scope(actor_id, st, sid)
+    if scope is None:
+        return _problem("FORBIDDEN")
+    items = [
+        {"trigger_phrase": c.trigger_phrase, "description": c.description, "action_type": c.action_type,
+         "action_payload": c.action_payload, "before_hook": c.before_hook, "after_hook": c.after_hook, "status": c.status}
+        for c in _scoped_commands(*scope)
+    ]
+    return jsonify({"format": BUNDLE_FORMAT, "version": BUNDLE_VERSION, "scope_type": st, "scope_id": sid, "commands": items}), 200
+
+
+@commands_blueprint.route("/api/clinic/v1/commands/import", methods=["POST"])
+@commands_blueprint.route("/commands/import", methods=["POST"])
+def import_commands():
+    """Import a versioned command bundle. Collisions need overwrite=true; otherwise nothing is written."""
+    actor_id = _require_actor()
+    if actor_id is None:
+        return _problem("UNAUTHORIZED")
+    if not _require_csrf():
+        return _problem("FORBIDDEN")
+
+    body = request.get_json(silent=True) or {}
+    bundle, overwrite = body.get("bundle"), body.get("overwrite", False)
+    scope = _command_scope(actor_id, body.get("scope_type"), body.get("scope_id"))
+    if scope is None:
+        return _problem("FORBIDDEN")
+    if not isinstance(bundle, dict) or not isinstance(overwrite, bool):
+        return _problem("INVALID_PAYLOAD")
+    if bundle.get("format") != BUNDLE_FORMAT or bundle.get("version") != BUNDLE_VERSION:
+        return _make_problem("unsupported_bundle", "Befehlspaket-Version nicht unterstützt", 422)
+    entries = bundle.get("commands")
+    if not isinstance(entries, list) or not entries or len(entries) > 200:
+        return _problem("INVALID_PAYLOAD")
+
+    existing = {c.trigger_phrase: c for c in _scoped_commands(*scope)}
+    triggers = {e.get("trigger_phrase", "").strip() for e in entries if isinstance(e, dict) and isinstance(e.get("trigger_phrase"), str)}
+    known = set(APP_RIGHTS) | triggers | set(existing)
+    clean: list[dict[str, Any]] = []
+    for e in entries:
+        if not isinstance(e, dict):
+            return _problem("INVALID_PAYLOAD")
+        phrase, atype, payload = e.get("trigger_phrase"), e.get("action_type"), e.get("action_payload")
+        if not isinstance(phrase, str) or not phrase.strip() or len(phrase.strip()) > 255 or atype not in IMPORT_ACTION_TYPES:
+            return _make_problem("invalid_command", "Ungültiger Befehl im Paket", 422)
+        if not isinstance(payload, str) or not payload or (atype == "app_command" and payload not in APP_RIGHTS):
+            return _make_problem("invalid_command", f"Ungültige Aktion für '{phrase}'", 422)
+        hooks = {}
+        for key in ("before_hook", "after_hook"):
+            hook = e.get(key)
+            if hook is not None and (not isinstance(hook, str) or hook not in known or len(hook) > 64):
+                return _make_problem("hook_not_allowed", f"Hook '{hook}' nicht erlaubt (nur App-Befehle oder Befehle des Pakets)", 422)
+            hooks[key] = hook or None
+        desc = e.get("description")
+        clean.append({"phrase": phrase.strip(), "atype": atype, "payload": payload,
+                      "description": desc if isinstance(desc, str) else None, **hooks})
+
+    conflicts = sorted(c["phrase"] for c in clean if c["phrase"] in existing)
+    if conflicts and not overwrite:
+        resp = _make_problem("import_conflict", "Befehle existieren bereits; Überschreiben bestätigen", 409)
+        body_out = resp[0].get_json()
+        body_out["conflicts"] = conflicts
+        out = jsonify(body_out)
+        out.mimetype = "application/problem+json"
+        return out, 409
+
+    scope_name, user_id, pool_id = scope
+    for c in clean:
+        vocabulary.add_voice_command(
+            scope=scope_name, trigger_phrase=c["phrase"], action_type=c["atype"], action_payload=c["payload"],
+            user_id=user_id, pool_id=pool_id, description=c["description"],
+            before_hook=c["before_hook"], after_hook=c["after_hook"],
+        )
+    db.session.commit()
+    return jsonify({"status": "imported", "imported": len(clean), "overwritten": conflicts}), 200
 
 
 def register_commands_adapters(dispatch: ParityDispatch, registry: AsrCapabilityRegistry | None = None) -> None:

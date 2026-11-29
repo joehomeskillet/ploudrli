@@ -21,7 +21,7 @@ from contextlib import contextmanager
 logger = logging.getLogger(__name__)
 
 from src.clinic.asr_capabilities import CAPABILITY_UNAVAILABLE
-from src.clinic.config import clinic_mode_enabled
+from src.clinic.config import clinic_mode_enabled, kis_delivery_enabled
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
 
@@ -83,7 +83,7 @@ JOB_RUNNERS = {
 }
 
 # Jobs that run beside a recording's processing: they leave recording.status
-# alone and send no webhooks or emails.
+# alone and send no webhooks.
 BACKGROUND_JOBS = ('translate_transcription', 'index_chunks', *CLINIC_JOBS, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
@@ -139,17 +139,14 @@ def clinic_notify_handler(can_see):
         if not transition_id:
             raise ClinicJobRefused(f"[{correlation_id}] notify job has no transition_id")
         try:
-            acceptor_ids = params.get('acceptor_ids') or ()
-            if params['event'] == 'acceptance_requested' and _notify_transition_id(params):
-                from src.clinic.notify_enqueue import acceptors
-                acceptor_ids = set(acceptor_ids).intersection(acceptors(params['dictation_id']))
             result = workflow_notifications.emit(
                 params['event'], params['dictation_id'],
                 transition_id=transition_id,
                 actor_user_id=params['actor_user_id'],
                 expected_version=params['expected_version'],
-                acceptor_ids=acceptor_ids,
-                can_see=can_see, context=params.get('context'))
+                acceptor_ids=params.get('acceptor_ids') or (),
+                can_see=can_see, context=params.get('context'),
+                require_receipt=bool(_notify_transition_id(params)))
         except workflow.WorkflowError as error:
             raise ClinicJobRefused(f"[{correlation_id}] {error}") from error
         if result.failed:
@@ -208,7 +205,7 @@ def is_background(job_type: str) -> bool:
     """Whether ``job_type`` runs beside a recording's processing.
 
     Background jobs (translation, Inquire chunks) leave the recording's
-    status untouched and send no webhooks or emails. Centralising this
+    status untouched and send no webhooks. Centralising this
     predicate keeps the "is this a background job" decision in one place
     instead of scattered ``in``/``not in`` membership checks.
     """
@@ -638,36 +635,26 @@ class FairJobQueue:
                 # subscribers map these to user-visible lifecycle events.
                 # Best-effort: if the webhook subsystem throws, the job is
                 # still marked completed. Background jobs (translation,
-                # Inquire chunks) send no webhooks or emails.
+                # Inquire chunks) send no webhooks.
 
                 if terminal_error:
                     # The transcription ended FAILED without raising: it
                     # returned no text (#406) or the transcription budget
-                    # was used up. The job ran to its end, so the notices
-                    # are those of a failed transcription, sent once (#595
-                    # left both silent).
+                    # was used up. The job ran to its end, so send one
+                    # failed-transcription webhook (#595).
                     try:
                         self._emit_failure_webhook(job_type, recording_id, terminal_error)
                     except Exception as e:
                         logger.warning(f"Webhook emit on job {job_id} terminal failure failed: {e}")
-                    try:
-                        self._emit_failure_email(job_type, recording_id, terminal_error)
-                    except Exception as e:
-                        logger.warning(f"Failure email for job {job_id} failed: {e}")
                 elif not is_background(job_type):
                     try:
                         self._emit_completion_webhook(job_type, recording_id)
                     except Exception as e:
                         logger.warning(f"Webhook emit on job {job_id} completion failed: {e}")
 
-                    try:
-                        self._emit_completion_email(job_type, recording_id)
-                    except Exception as e:
-                        logger.warning(f"Completion email for job {job_id} failed: {e}")
-
             except job_control.JobCanceled:
                 # The owner canceled the job and its code stopped at a safe
-                # point. Not a failure: no retry, no webhook, no email.
+                # point. Not a failure: no retry, no webhook.
                 self._finish_canceled(job_id, recording_id, loaded_created_at)
 
             except Exception as e:
@@ -729,7 +716,7 @@ class FairJobQueue:
                 is_permanent_error = getattr(e, 'permanent', False) or self._is_permanent_error(error_str)
 
                 # From here on error_str is what is stored, shown, and sent by
-                # webhook and email: the provider's short message, without
+                # webhook: the provider's short message, without
                 # what it repeats of the request (src/utils/error_text.py).
                 try:
                     _params = params if isinstance(locals().get('params'), dict) else {}
@@ -810,18 +797,12 @@ class FairJobQueue:
                         # retryable-failure case does not emit because the
                         # subscriber will see the eventual success or
                         # permanent failure that follows the retry loop.
-                        # Background jobs send no webhooks or emails.
+                        # Background jobs send no webhooks.
                         if not is_background(job_type):
                             try:
                                 self._emit_failure_webhook(job_type, recording_id, error_str)
                             except Exception as e:
                                 logger.warning(f"Webhook emit on job {job_id} failure failed: {e}")
-
-                        if not is_background(job_type):
-                            try:
-                                self._emit_failure_email(job_type, recording_id, error_str)
-                            except Exception as e:
-                                logger.warning(f"Failure email for job {job_id} failed: {e}")
 
                     db.session.commit()
 
@@ -922,6 +903,7 @@ class FairJobQueue:
                 language=params.get('language'),
                 min_speakers=params.get('min_speakers'),
                 max_speakers=params.get('max_speakers'),
+                diarize=params.get('diarize'),
                 tag_id=params.get('tag_id'),
                 hotwords=params.get('hotwords'),
                 initial_prompt=params.get('initial_prompt'),
@@ -1092,6 +1074,8 @@ class FairJobQueue:
         if output:
             if params.get(CLINIC_DELIVERY_STARTED):
                 raise ClinicDeliveryUnknown(f"[{correlation_id}] delivery state is UNKNOWN; reconcile, do not resend")
+            if not kis_delivery_enabled():
+                raise ClinicJobRefused(f"[{correlation_id}] KIS delivery is disabled; nothing was sent")
             job.params = json.dumps({**params, CLINIC_DELIVERY_STARTED: True})
             db.session.commit()
         try:
@@ -1212,6 +1196,14 @@ class FairJobQueue:
                 if existing:
                     logger.warning(f"Job of type {job_type} already exists for recording {recording_id}: {existing.id}")
                     return existing.id
+
+                if (job_type in ('transcribe', 'reprocess_transcription') and clinic_mode_enabled()
+                        and (params or {}).get('diarize') is None):
+                    from src.clinic import recording_type, web_ingest
+
+                    dictation = web_ingest.dictation_for_recording(recording_id)
+                    if dictation is not None and dictation.configured_recording_type is not None:
+                        params = {**(params or {}), **recording_type.transcription_params(dictation.recording_type)}
 
                 # Create new job
                 job = ProcessingJob(
@@ -1581,46 +1573,6 @@ class FairJobQueue:
                 event_type=event_type,
                 data={k: v for k, v in data.items() if v is not None},
             )
-
-    # Only transcription reaches the inbox. A summary finishing is not an
-    # event a user waits on the way they wait on a transcript, and mailing
-    # both would double the volume for no extra signal.
-    _EMAIL_JOB_TYPES = ('transcribe', 'reprocess_transcription')
-
-    def _load_recording_and_owner(self, recording_id: int):
-        from src.database import db
-        from src.models import Recording, User
-        recording = db.session.get(Recording, recording_id)
-        if not recording:
-            return None, None
-        return recording, db.session.get(User, recording.user_id)
-
-    def _emit_completion_email(self, job_type: str, recording_id: int):
-        if job_type not in self._EMAIL_JOB_TYPES:
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_complete_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if getattr(recording, 'status', None) == 'FAILED':
-                # "Transcription ready" would contradict the library (#595).
-                return
-            if send_transcription_complete_email(owner, recording):
-                logger.info(f"Sent completion email for recording {recording_id} to user {owner.id}")
-
-    def _emit_failure_email(self, job_type: str, recording_id: int, error: str):
-        # A failed conversion (#543) or merge (#592) means the transcript
-        # will never come.
-        if job_type not in self._EMAIL_JOB_TYPES + ('convert', 'merge'):
-            return
-        with self._app_context():
-            from src.services.email import send_transcription_failed_email
-            recording, owner = self._load_recording_and_owner(recording_id)
-            if not recording or not owner:
-                return
-            if send_transcription_failed_email(owner, recording, error):
-                logger.info(f"Sent failure email for recording {recording_id} to user {owner.id}")
 
     def _emit_failure_webhook(self, job_type: str, recording_id: int, error: str):
         event_type = self._FAILURE_EVENT_MAP.get(job_type)

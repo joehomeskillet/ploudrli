@@ -1,310 +1,105 @@
----
-layout: default
-title: Group Management
-parent: Admin Guide
-nav_order: 6
----
+# Author pools and writing teams
 
-# Group Management
+[Deutsch](../de/admin-guide/group-management.md)
 
-Groups group users in a multi-user Speakr instance. Group tags and group folders belong to a group and are managed by its admins.
+The clinic fork uses separate **Autorenpools** (author pools) and **Schreibkräfte-Pools** (writing teams). Public and internal shares, folders and the upstream sharing-oriented group interface are not offered. An existing upstream group does not automatically become a clinic pool.
 
-## Creating and Managing Groups
+## Pool types and routing
 
-Site admins create and manage groups in the admin dashboard. By default only site admins can create groups; the **Who can create groups** setting extends this to selected users and groups or to everyone.
+| Pool | Members | Purpose |
+| --- | --- | --- |
+| **Autorenpool** | Dictating authors | Shared author resources and the author-pool scope attached to a dictation |
+| **Schreibkräfte-Pool** | Writing staff | Responsibility for processing dictations from linked author pools |
 
-### Who Can Create Groups
+The two kinds remain separate even when their names match. A staff pool reuses an upstream group and its memberships; an author pool has its own membership table. A link routes an author pool to a staff pool. Current members of linked, active staff pools become assignment candidates.
 
-The **permission_create_groups** setting on the System Settings tab decides who can create groups:
+An author needs an active author pool within its validity window to create a clinic dictation through recording or upload. Otherwise the upload is refused with `clinic_no_author_pool`. Keep each author in exactly one author pool. The UI states that rule, but the membership service does not reject multiple memberships; there is no author-pool picker when creating a dictation.
 
-| Value | Who can create groups |
-|-------|-----------------------|
-| `admins` | Site admins only. This is the default. |
-| `selected` | Site admins, users with **Can create groups**, and the members of groups with **Members can create groups**. |
-| `everyone` | Every signed-in user. |
+Staff-pool membership plus a routing link grants **Ansehen** (view) on that author pool's dictations. It does not grant playback, editing or release. A right to view an object also does not imply that every such object appears in the worklist: ordinary staff see their own and assigned dictations; leads additionally see unassigned, sent dictations of the author pools routed to their teams.
 
-**Can create groups** is a checkbox in the user edit dialog on the Users tab. **Members can create groups** is a checkbox in the group edit dialog on the Groups tab; it applies to every member of that group, whatever their role. Both checkboxes take effect only while the setting is `selected`. They are kept when the setting changes, so they can be prepared before the setting is switched to `selected`.
+## Administration pages
 
-A user who is allowed to create groups sees **Group Management** in the account menu and the **Create group** button on that page. Groups need internal sharing, so nobody can create a group while internal sharing is off. The server checks the permission on every request, whatever the interface shows.
+An active site administrator manages pools under **Verwaltung → Konten und Pools**. Identity-administration rights alone and pool leadership do not grant pool administration.
 
-A user who is not a site admin and creates a group becomes its group admin. The user can then rename the group, manage its members, tags and folders, and delete it. Each group records its creator.
+### Schreibkräfte-Pools
 
-### Creating a Group
+Open `/admin#/schreibkraefte-pools`.
 
-Navigate to the Admin Dashboard and select the Groups tab. Click "Create group" to open the creation modal. Provide a group name that clearly identifies the group's purpose - "Engineering", "Sales EMEA", "Project Phoenix", etc. Descriptive names help users understand each group's scope and purpose.
+1. Choose **Pool hinzufügen** to create a writing team with a unique name.
+2. Open **Schreibkräfte-Pool bearbeiten**. Add active accounts through **Benutzer nach Name suchen** and **Hinzufügen**.
+3. Set **Leitung** next to a member who should coordinate assignments. Removing a membership requires confirmation.
+4. Use **Umbenennen**, **Gültigkeit** and **Gültigkeit speichern** for the team's name and validity window.
+5. Review **Verwendung** before **Deaktivieren**: open dictations, members and linked author pools. **Reaktivieren** makes the team active again.
 
-The description field is optional but recommended. Use it to explain the group's purpose, which projects or departments it serves, or who should be members. Good descriptions help future administrators understand group organization and make membership decisions.
+A team with no members is shown as unstaffed. A pool outside its validity window is shown as **Aktiv, aktuell ausserhalb der Gültigkeit**.
 
-Click "Create group" to finalize creation. The group appears in your groups list immediately. A site admin who creates a group does not join it; membership must be granted explicitly. A user who is not a site admin joins the new group as its group admin.
+### Diktierende und Autorenpools
 
-Group names are unique across the instance, ignoring case. A name that is already in use, such as "sales" when "Sales" exists, is refused with a message saying that a group with this name already exists.
+Open `/admin#/diktierende`. The table lists authors, their author pools, their own writing-team memberships, dictation role and account status. The writing-team column describes personal memberships, not routing links.
 
-### Managing Group Membership
+Expand **Autorenpools und Schreibkräfte-Pools** to use **Pools verwalten**. Add author-pool members by user ID or remove a membership after confirmation. Each save sends the complete member list and its last-read revision. Reload after a conflict. Membership changes are committed one at a time; if a save fails midway, inspect the current membership list before repeating it.
 
-Click the users-cog icon next to any group to open the group management modal. This interface shows current members, their roles, and provides tools for adding or removing members.
+Author-pool creation, renaming, deactivation, validity and routing links currently have API endpoints but no corresponding author-pool controls here. **Benutzer und Rollen → Poolbezüge** is read-only.
 
-To add a member, search for a user and choose their role. A site admin searches all users by username or email address. A group admin who is not a site admin enters the exact username or the exact email address of the person to add; no list of users and no partial search is available to them on this page, so the user directory is not exposed to group admins. The email address is compared without regard to case.
+## API-only pool operations
 
-The roles are:
+These are clinic browser-session endpoints, not the removed general API v1. All writes require an authorized session and its CSRF token in `X-CSRF-Token`. Do not supply an actor or role in the request body; the server derives authority from the session.
 
-- **Member**: Can use the group's tags and folders on their own recordings.
-- **Admin**: All member capabilities plus the ability to manage group membership, create and delete group tags, and open group management. Useful for group leads or managers.
+| Method and path, after `/api/clinic/v1` | Body or purpose |
+| --- | --- |
+| `POST /pool-admin/pools` | `{"kind":"author","name":"<name>"}`; `staff` creates a writing team |
+| `PUT /pool-admin/pools/<kind>/<pool_id>/name` | `{"name":"<name>"}` |
+| `PUT /pool-admin/pools/<kind>/<pool_id>/active` | `{"active":false}` to deactivate, `true` to reactivate |
+| `PUT /pool-admin/pools/<kind>/<pool_id>/validity` | `valid_from` and `valid_to`: ISO 8601 timestamps with offsets or `null` |
+| `POST /pool-admin/pools/author/<pool_id>/links` | `{"staff_pool_id":"<id>"}` |
+| `GET /pool-admin/pools/<kind>/<pool_id>/usage` | Counts of members, open dictations and links |
+| `GET /pools` | Membership lists and their current revision |
+| `PUT /pools/<kind>/<pool_id>` | `expected_revision`, `name`, complete `member_user_ids` list |
 
-Click "Add member". The user can then use this group's tags on their own recordings. Membership does not open other members' recordings.
+`<kind>` is `author` or `staff`. Pool names contain 1–100 characters, must have no leading or trailing spaces and must be unique in their namespace; staff names must also be free among upstream groups. The validity start must precede the end. A future pool cannot be linked before it becomes routable. There is no link-removal route.
 
-### Changing Member Roles
+## Deactivation and leadership
 
-Group roles can change as responsibilities evolve. Click the role dropdown next to any member to toggle them between Member and Admin. Role changes take effect immediately.
+Pools are deactivated, never deleted. Deactivation and expired validity prevent new routing through the pool. They retain dictations and history, do not redistribute open work and do not change the author. Existing read access from a staff-pool link remains; deactivation is not a substitute for revoking access or membership.
 
-Promoting members to admin grants them access to group management capabilities. They'll see a "Groups" link in their interface and can add/remove members, create tags, and manage the group independently. This distributes administrative workload and empowers group leads.
+A lead can assign or reassign sent dictations of linked author pools while the writing team is routable. The lead needs view access and must have no matching **Neu zuordnen** deny. An active site administrator may assign without the lead role or a view grant, but the same reassignment deny still applies. Recipients must belong to linked, routable writing teams. Assignment grants no additional content permissions.
 
-Demoting admins to members removes their management capabilities but preserves their group membership. They can still use the group's tags on their own recordings.
+The lead role does not allow pool creation, renaming, membership changes, role changes, clinical-permission administration or access to `/admin`. Usage counts for the led pool are available through the pool API. Assignment changes require a mandatory audit record; an audit-storage failure refuses the change.
 
-### Removing Group Members
+## Clinical permissions
 
-Click the red user-times icon next to any member to remove them from the group. Removal is immediate and has several effects:
+Manage **Fachrechte** under **Benutzer und Rollen**. Choose a user, effect (**Erlauben** or **Verweigern**), scope (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**) and explicit actions. Only an active site administrator can change these entries. **Entziehen** revokes an entry. A stale revision returns a conflict; reload before repeating the change.
 
-- The user loses the group's tags in their tag selectors
-- A recording they own stays theirs
-- A tag or folder of another group is unchanged
+| Account or relationship | Default dictation access |
+| --- | --- |
+| Author on own dictation | View, play and edit |
+| Member of a writing team linked to the author pool | View only |
+| Pool lead | Same content access as a member, plus assignment authority |
+| Active site administrator | View, play and read corrections for clinic dictations |
+| Identity-administration flag alone | No additional dictation access |
 
-### Deleting Groups
+Matching denies override ownership, staff links and explicit allows. **Exception:** the active site administrator's view, play and correction-read access is checked before deny entries. That exception does not grant editing, export, release or original-audio download.
 
-A group can be deleted by a site admin, and by the user who created it while that user is still a group admin of it. Other group admins cannot delete the group. A group created before group creators were recorded has no recorded creator, so only a site admin can delete it. When the creator's account is deleted, the group stays and only site admins can delete it.
+The preview **Wirksames Ergebnis nach dem Speichern** compares action entries without object scope, ownership, staff links or administrator access. It is not a complete permission decision for a particular dictation. Test the intended action and an excluded scope with synthetic material.
 
-Click the red trash icon next to a group to delete it entirely. A confirmation dialog prevents accidental deletion. Deleting a group:
+Pool-resource permissions also differ from dictation permissions. An edit or release allow for an author pool can authorize decisions on that pool's vocabulary proposals; editing its word list additionally requires author-pool membership. Pool commands and templates use membership checks. Do not treat a dictation grant as a complete inventory of resource authority.
 
-- Removes all group memberships
-- Deletes all group tags (via database cascade)
-- Preserves all recordings (including previously group-tagged ones)
+## Release, acceptance and original audio
 
-Group deletion is irreversible. Once deleted, the group structure is gone. Recordings stay.
+**Freigeben** is an explicit permission, including for authors and site administrators. Submission for acceptance needs editing and release rights; acceptance, rejection and reopening need release rights. Assignment through **Zuweisen** follows the separate lead/administrator rules above.
 
-## Group Tags
+The **Abnahme** page sets an acceptance policy for a selected dictation: whether acceptance is required and which active users may accept. Only an active site administrator can publish the policy. Without a published policy, acceptance is not required. A listed approver still needs the release permission. Final release is distinct from acceptance and requires the current revisions. The KIS integration is read-only: the KIS opens Speakr with a case (Fall) ID as URL context, and Speakr shows only dictations linked to that case that the user may already see. Nothing is delivered or written back to the KIS (no document delivery, no receipts, no reissue or addendum). A simulation is not evidence of a working clinical integration.
 
-Group tags belong to a group. Unlike personal tags, they are managed by the group's admins.
+**Originalaudio exportieren** (`audio_export`) is separate from document **Exportieren**. Neither own defaults nor administrator playback access include original-audio download. No mail handoff or mail attachment is offered in this fork. See [Privacy](privacy.md) and [Retention](retention.md) for data handling.
 
-### Creating Group Tags
+## History and common problems
 
-From the Groups tab, click the purple tags icon next to the relevant group. This opens the group tags modal showing existing tags and a creation form.
+Pool, membership, routing, lead and grant changes are recorded in `clinic_pool_history`, separately from the system audit log. The application treats this history as append-only. The administration has no history viewer for it. Assignment and workflow actions use audit events; see [Audit log](audit-log.md).
 
-Provide a tag name that describes the content type or purpose. Good names are specific and clear: "Sprint Reviews", "Customer Calls", "Legal Contracts". Avoid generic names like "Important" or "Group" that don't convey useful information.
-
-Select a color to visually distinguish the tag. Colors help users quickly identify content categories in the interface. Consider establishing color conventions - blue for technical content, green for sales, red for legal, etc.
-
-### Tag Retention Policies
-
-Group tags can override global retention settings with tag-specific retention periods. This powerful feature lets different content types have different lifecycles within the same instance.
-
-Leave the retention field empty to use global retention settings. The tag won't affect how long recordings are kept - they'll follow the instance-wide `GLOBAL_RETENTION_DAYS` setting.
-
-Enter a number of days to set custom retention for this tag. Recordings with this tag will be auto-deleted after the specified period, regardless of global settings. For example:
-
-- Legal group: 2555 days (7 years) for contracts and compliance recordings
-- Operations group: 14 days for daily stand-ups
-- Marketing group: 180 days for campaign planning sessions
-
-When a recording has multiple tags with different retention periods, the shortest period applies. This ensures content is never kept longer than its most restrictive tag allows.
-
-### Protection from Deletion
-
-Enable "Protect from deletion" to make recordings with this tag immune to automatic deletion. Protected recordings are never auto-deleted regardless of age, global retention settings, or other tag retention periods.
-
-Use protection for recordings that must be permanently preserved:
-
-- Legal and compliance records
-- Critical business decisions
-- Training and onboarding materials
-- Reference documentation
-- Historical archives
-
-Protection can be removed by editing the tag later if preservation requirements change. Removing protection doesn't immediately delete recordings - they'll be evaluated for deletion on the next retention check based on their age and other applicable retention policies.
-
-## Group Admin Role
-## Group Admin Role
-
-Group admins are group members with elevated permissions within their group's scope. Unlike full instance administrators who can manage all groups and system settings, group admins can only manage groups where they have the admin role.
-
-### Granting Group Admin Access
-
-When adding a member to a group, select "Admin" from the role dropdown. The user immediately gains group admin capabilities for that group only. They cannot manage other groups or access system-wide administrative features.
-
-Group admins see a "Groups" link in their user menu instead of the full admin link. Clicking this takes them to a focused admin interface showing only groups they administer. The interface is identical to the Groups tab regular admins see, but scoped to their groups.
-
-### Group Admin Capabilities
-
-Group admins can perform these actions within their groups:
-
-- Add new members from the instance's user base
-- Remove existing members (excluding themselves)
-- Change member roles between admin and member
-- Create new group tags with full configuration options
-- Edit existing group tags including retention and protection
-- Delete group tags
-
-Group admins cannot:
-
-- Create new groups
-- Delete groups
-- Manage groups they're not admins of
-- Access system-wide admin features (users, settings, statistics)
-- Grant themselves admin access to other groups
-
-This scoped access lets you distribute group management responsibility to group admins without granting full administrative access. Group admins can manage their groups independently while you maintain control over instance-wide settings and group creation.
-
-### Security Boundaries
-
-Group admins have powerful capabilities within their groups but cannot escalate their privileges. They cannot:
-
-- Make themselves full instance administrators
-- Grant themselves admin roles in other groups
-- Access or modify system settings
-- View statistics for other groups or the entire instance
-- Delete recordings owned by other users (even within their group)
-
-The database enforces these boundaries at the API level. Even if a group admin could somehow call instance-wide admin APIs, the backend verifies permissions and rejects unauthorized requests. The UI simply hides controls group admins can't use, but security doesn't rely on UI hiding.
-
-## Configuration Reference
-
-### Environment Variables
-
-```bash
-# Retention Settings (Groups can override)
-ENABLE_AUTO_DELETION=true|false
-GLOBAL_RETENTION_DAYS=90
-DELETION_MODE=audio_only|full_recording
-```
-
-### Database Schema
-
-Groups use several database tables that work together:
-
-**Group Table**:
-
-- `id`: Primary key
-- `name`: Group name (max 100 chars)
-- `description`: Optional group description
-- `created_by`: User ID of creator (full admin)
-- `created_at`: Creation timestamp
-
-**TeamMembership Table**:
-
-- `id`: Primary key
-- `team_id`: References Group
-- `user_id`: References User
-- `role`: "admin" or "member"
-- `joined_at`: Membership timestamp
-
-**Tag Table** (Extended):
-
-- `team_id`: References Group (null for personal tags)
-- `retention_days`: Custom retention override (null uses global)
-- `protect_from_deletion`: Boolean protection flag
-
-Cascade deletion is configured so deleting a group deletes its tags and memberships, but preserves recordings.
-
-## Troubleshooting
-
-### Users Can't See Group Tags
-
-**Cause**: User not added to the group.
-
-**Solution**:
-
-1. Verify user is listed in group membership
-2. Check user is logged in (group tags hidden for anonymous users)
-3. Refresh the page to load updated tag lists
-
-### Group Admin Can't Access Admin Interface
-
-**Cause**: User doesn't have admin role in any group, or routing issue.
-
-**Solution**:
-
-1. Verify user role is "admin" not "member" in group membership
-2. Have user log out and back in to refresh session
-3. Check "Groups" link appears in user menu (not "Admin")
-4. Review application logs for permission errors
-
-### Recordings Not Deleted Per Retention Policy
-
-**Cause**: Protected tags, misconfigured retention, or auto-deletion disabled.
-
-**Solution**:
-
-1. Check if recording has protected group tags
-2. Verify `ENABLE_AUTO_DELETION=true` in `.env`
-3. Confirm `GLOBAL_RETENTION_DAYS` is set if no tag retention applies
-4. Review cron scheduler logs for deletion errors
-5. Check tag retention_days is set correctly (null = use global)
-
-## Best Practices
-## Best Practices
-
-### Group Structure
-
-**Small Organizations (<10 users)**:
-Create groups per department (Engineering, Sales, HR). Use group tags for project names or content types. Liberal use of groups promotes collaboration since everyone knows everyone.
-
-**Large Organizations (>10 users)**:
-Create groups per product, division, or major project. Use nested organizational patterns if needed (separate groups for Product A Engineering and Product A Sales). More selective group membership prevents information overload.
-
-### Tag Naming Conventions
-
-Establish conventions early and document them for consistency:
-
-```
-Project-Based: "Project-Phoenix", "Initiative-Q3-2024"
-Content-Type: "Sprint-Reviews", "Customer-Calls", "Legal-Contracts"
-Department: "Eng-Architecture", "Sales-Training", "HR-Interviews"
-```
-
-Avoid generic names that don't communicate purpose:
-❌ "Important", "Misc", "Other", "Temp", "Group"
-✓ "Executive-Briefings", "Tech-Specs", "Client-Demos"
-
-### Retention Strategy
-
-Set thoughtful defaults that balance storage costs with compliance needs:
-
-```
-Global Default: 90 days (captures most content)
-Legal Group Tags: 2555 days (7 years for legal records)
-Compliance Tags: Protected (permanent retention)
-Meeting Tags: 180 days (reasonable collaboration window)
-Stand-up Tags: 14 days (ephemeral daily content)
-```
-
-Review retention policies quarterly to ensure they remain appropriate as business needs change.
-
-### Group Admin Distribution
-
-Grant group admin roles to natural group leaders - project managers, department heads, tech leads. This distributes administrative workload and empowers groups to self-manage.
-
-Avoid granting group admin too liberally. While it's scoped to individual groups, group admins can add members and create tags. Limit the role to trusted individuals.
-
-Document each group's admins in the group description or external documentation. Future administrators will appreciate knowing who to contact about group-specific questions.
-
-## Integration with Other Features
-
-### Inquire Mode
-
-Group tags automatically appear in Inquire Mode's available filters, enabling group-scoped semantic search. Users can search for "budget discussions" and filter to just their project group, finding relevant conversations without noise from other groups.
-
-### Retention and Auto-Deletion
-
-Tag-level retention policies integrate with Speakr's auto-deletion system. The nightly retention check evaluates each recording's tags to determine applicable retention periods:
-
-1. If recording has protected tags → Never deleted
-2. If recording has tags with `retention_days` → Use shortest tag retention
-3. Otherwise → Use global `GLOBAL_RETENTION_DAYS`
-
-This cascading system lets groups set specific policies while maintaining instance-wide defaults for untagged content.
-
----
-
-Groups group users and give their admins group tags and group folders.
-
-For user-focused group documentation, see the [Group Collaboration](../user-guide/groups.md) guide.
-
-Return to [Admin Guide](index.md) →
+- **Recording cannot become a dictation:** check the author's active, currently valid author-pool membership.
+- **Assigned dictation cannot be played or edited:** grant the required action within the appropriate author-pool scope; assignment alone is insufficient.
+- **Assignment offers nobody:** check routing links, writing-team validity and active members.
+- **Lead cannot assign:** check leadership, view access and reassignment denies.
+- **Administration page missing:** inspect **Für dieses Konto nicht freigegeben** and the account's role.
+
+See [User management](user-management.md) for accounts and [System statistics](statistics.md) for the separate statistics-grant limitation.

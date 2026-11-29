@@ -20,7 +20,7 @@ if __name__ == '__main__':
 
 import os
 import sys
-from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, Response, make_response, session
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, g, Response, make_response, session
 from urllib.parse import urlparse, urljoin, quote
 from email.utils import encode_rfc2231
 from markupsafe import Markup
@@ -470,6 +470,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
+from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
 # Initialize Flask-Login and other extensions
@@ -597,6 +598,32 @@ install_clinic_guard(app)
 
 
 @app.before_request
+def serve_clinic_manifest() -> Response | None:
+    if (request.endpoint != 'static' or request.view_args != {'filename': 'manifest.json'}
+            or request.method not in ('GET', 'HEAD') or not _clinic_mode_enabled()):
+        return None
+
+    with app.open_resource('../static/manifest.json', 'r', encoding='utf-8') as source:
+        manifest = json.load(source)
+    manifest['lang'] = 'de'
+    manifest['description'] = 'Aufnahmen und Diktate erfassen, verschriftlichen und wiederfinden.'
+    manifest.pop('screenshots', None)
+    shortcut_icons = manifest['shortcuts'][0]['icons']
+    manifest['shortcuts'] = [
+        {'name': label, 'url': url, 'icons': shortcut_icons}
+        for label, url in (
+            ('Neue Aufnahme', '/#/neu'),
+            ('Aufnahmen', '/#/aufnahmen'),
+            ('Arbeitsliste', '/#/arbeitsliste'),
+        )
+    ]
+    response = jsonify(manifest)
+    response.mimetype = 'application/manifest+json'
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.before_request
 def record_last_active():
     """Note the time of this use of the signed-in account (admin user list).
 
@@ -679,7 +706,7 @@ def csrf_token_aware_check():
         if not session.get('_user_id') and remember_cookie not in request.cookies:
             return
 
-    # View-level registration-time exemptions (e.g. share_target).
+    # View-level registration-time exemptions.
     # Flask-WTF identifies exempt views by f"{__module__}.{__name__}";
     # match that exactly so any view registered via csrf.exempt() at
     # import time is honoured here.
@@ -776,7 +803,6 @@ def handle_csrf_error(error):
     logs nothing. Browser form posts still get the HTML page.
     """
     reason = error.description or ''
-    retryable, message = _csrf_rejection_message(reason.lower())
     app.logger.warning(
         'CSRF validation failed for %s %s: %s (Referer host: %s, request host: %s, scheme: %s)',
         request.method, request.path, reason,
@@ -786,7 +812,9 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    if is_form_navigation:
+    clinic_mode = _clinic_mode_enabled()
+    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if html_error and is_form_navigation:
         same_origin = _same_origin_request()
         # Sign out from a page whose token has expired. Only a request from
         # Speakr's own pages is accepted, so a cross-site form still cannot
@@ -796,6 +824,11 @@ def handle_csrf_error(error):
             from src.api.auth import signed_out_redirect
             logout_user()
             return signed_out_redirect()
+    if clinic_mode and html_error:
+        g.clinic_csrf_error = True
+        return error
+    retryable, message = _csrf_rejection_message(reason.lower())
+    if not clinic_mode and is_form_navigation:
         # Any other form with an expired or missing token: back to the page
         # it was sent from, with a message, in place of a bare 400 page.
         if retryable and same_origin and request.referrer:
@@ -1012,9 +1045,12 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    A request is API-shaped when it targets an /api/ path, presented an
+    API token in any of the forms token_auth accepts, or explicitly asks
+    for JSON (JSON body, XMLHttpRequest, or an Accept header preferring
+    JSON). The data path prefixes of the clinic error pages (e.g. /admin/)
+    are not used here: a browser page load of such a path keeps the login
+    redirect.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1022,7 +1058,14 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    if request.path.startswith('/api/') or presented_token:
+    asks_for_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes.best_match(
+            ('text/html', 'application/json', 'application/problem+json')
+        ) in {'application/json', 'application/problem+json'}
+    )
+    if request.path.startswith('/api/') or presented_token or asks_for_json:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1053,7 +1096,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1106,7 +1148,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1145,7 +1186,10 @@ def register_clinic_resources(flask_app):
         lambda user_id, pool_id: routes_vocabulary_review.can_review_pool(user_id, pool_id)).blueprint)
     flask_app.register_blueprint(routes_vocabulary_review.vocabulary_review_bp)
     flask_app.register_blueprint(routes_commands.commands_blueprint)
-    flask_app.register_blueprint(routes_asr_profiles.create_asr_profiles_blueprint())
+    flask_app.register_blueprint(routes_asr_profiles.create_asr_profiles_blueprint(
+        lambda: flask_app.extensions.get('clinic_capability_registry'),
+        observe_engine=routes_asr_profiles.local_engine_receipt,
+    ))
     flask_app.extensions['clinic_parity_dispatch'] = dispatch
     flask_app.extensions['clinic_run_once'] = run_once
 
@@ -1158,11 +1202,11 @@ def register_clinic_worklist(flask_app):
     Stores are process-local; release stays fail-closed until a trusted-context source and
     the review-flag count (W11) exist, and the acceptance ledger starts as "not required, no approver".
     """
-    from datetime import datetime, timezone
+    from datetime import date, datetime, timezone
 
     from sqlalchemy import or_
 
-    from src.clinic import (policy, pool_policy, routes_categories, routes_columns, routes_dictation_detail,
+    from src.clinic import (lease, policy, pool_policy, routes_categories, routes_columns, routes_dictation_detail,
                             routes_history, routes_regex, routes_templates, routes_workflow, routes_worklist,
                             workflow, workflow_metadata, worklist_entries)
     from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, PolicyError
@@ -1179,22 +1223,38 @@ def register_clinic_worklist(flask_app):
     dispatch = flask_app.extensions['clinic_parity_dispatch']
     run_once = flask_app.extensions['clinic_run_once']
     # Permission or action name -> central policy actions that must all be allowed.
+    # rename, priority, reassign and reopen are not implied by edit or release.
     needs = {
-        'clinic.metadata': ('edit',), 'clinic.archive': ('archive',), 'clinic.delete': ('edit', 'delete'),
+        'clinic.archive': ('archive',), 'clinic.delete': ('edit', 'delete'),
         'clinic.release': ('release',),
         'clinic.review': ('edit', 'release'), 'clinic.accept': ('release',),
-        'clinic.reopen': ('release',), 'clinic.dictate': ('edit',), 'history': ('view',),
-        'review': ('edit',), 'listen': ('play',), 'regex_preview': ('edit',), 'regex_apply': ('edit',),
-        'rename': ('edit',), 'priority': ('edit',), 'reassign': ('edit', 'release'),
+        'clinic.reopen': ('reopen',), 'clinic.dictate': ('edit',), 'history': ('view',),
+        'listen': ('play',), 'regex_preview': ('edit',), 'regex_apply': ('edit',),
+        'rename': ('rename',), 'priority': ('priority',), 'reassign': ('reassign',),
+    }
+    # One door, any listed grant. Field writes still use the exact name in ``needs``.
+    # ``edit`` keeps a denied field as a refusal and still holds the write lease.
+    # ``reopen`` holds that lease only on a finished dictation, which is when reopen needs it.
+    any_of = {
+        'clinic.metadata': ('edit', 'rename', 'priority', 'reassign'),
+        'review': ('edit', 'rename', 'priority', 'reassign'),
     }
 
     def may(user_id, name, dictation):
-        actions = needs.get(name)
-        if not actions or dictation is None:
+        if dictation is None:
             return False
         subject = policy.build_subject(user_id)
-        return (all(pool_policy.decide(subject, action, dictation).allowed for action in actions)
-                and (name != 'clinic.archive' or archive_available(dictation)))
+        choices = any_of.get(name)
+        if name == 'review':
+            item = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
+            if item is not None and item.status == workflow.DONE:
+                choices = choices + ('reopen',)
+        actions = choices if choices is not None else needs.get(name)
+        if not actions:
+            return False
+        combine = any if choices is not None else all
+        allowed = combine(pool_policy.decide(subject, action, dictation).allowed for action in actions)
+        return allowed and (name != 'clinic.archive' or archive_available(dictation))
 
     def allowed_actions(user_id, dictation):
         return {name for name in ('rename', 'priority', 'reassign') if may(user_id, name, dictation)}
@@ -1226,19 +1286,39 @@ def register_clinic_worklist(flask_app):
     def load_entries(actor):
         return worklist_entries.load_entries(actor)
 
+    def layout_policy(_actor):
+        return routes_worklist._DEFAULT_LAYOUT, routes_worklist.layout_columns(worklist_entries.active_metadata_fields())
+
     def assign_regex(actor, dictation_id, fields):
-        dictation = db.session.query(ClinicDictation).filter_by(id=dictation_id).with_for_update().first()
+        targets = {
+            'title': 'title', 'dictation_name': 'title',
+            'notes': 'notes', 'remarks': 'notes',
+            'priority': 'priority', 'urgency': 'priority',
+            'deadline': 'deadline_date', 'due_date': 'deadline_date',
+        }
+        requested = {targets[key]: value for key, value in fields.items()}
+        if 'deadline_date' in requested:
+            try:
+                requested['deadline_date'] = date.fromisoformat(requested['deadline_date'])
+            except ValueError as error:
+                raise CommandProblem('INVALID_PAYLOAD') from error
         try:
+            dictation = db.session.query(ClinicDictation).filter_by(id=dictation_id).with_for_update().first()
+            if dictation is None:
+                raise CommandProblem('POLICY_DENIED')
             applied = workflow_metadata.apply_metadata(
                 dictation_id=dictation.id, workflow_id=dictation.id, actor_user_id=actor,
                 expected_version=dictation.version_counter,
-                lease_generation=routes_workflow._generation(dictation.id), requested=fields,
+                lease_generation=routes_workflow._generation(dictation.id), requested=requested,
                 allowed_actions=allowed_actions(actor, dictation), now=datetime.now(timezone.utc))
             record_audit(applied.audit_rows)
             db.session.commit()
+        except lease.LeaseConflict as error:
+            db.session.rollback()
+            raise CommandProblem('REVISION_CONFLICT') from error
         except ChangeError as error:
             db.session.rollback()
-            code = str(error)
+            code = error.code
             raise CommandProblem('POLICY_DENIED' if code == 'forbidden'
                                  else 'REVISION_CONFLICT' if code == 'stale_version' or code.startswith('lease_')
                                  else 'INVALID_PAYLOAD') from error
@@ -1269,9 +1349,10 @@ def register_clinic_worklist(flask_app):
     routes_workflow.register_commands(dispatch, workflow_authorize, acceptance_policy, ledger)
     routes_worklist.register_save_filter(dispatch, filters.create)
     flask_app.register_blueprint(routes_worklist.create_blueprint(
-        load_entries, filters, layouts, load_case_displays=worklist_entries.case_displays))
+        load_entries, filters, layouts, load_case_displays=worklist_entries.case_displays,
+        load_metadata_fields=worklist_entries.active_metadata_fields))
     flask_app.register_blueprint(routes_columns.create_columns_blueprint(
-        layouts, lambda _actor: (routes_worklist._DEFAULT_LAYOUT, routes_worklist.COLUMNS), run_once))
+        layouts, layout_policy, run_once))
     flask_app.register_blueprint(routes_workflow.create_blueprint(
         authorize=workflow_authorize, run_once=run_once, allowed_actions=allowed_actions,
         record_audit=record_audit, trusted_context=context_is_trusted,
@@ -1339,12 +1420,14 @@ def register_clinic_identity(flask_app):
     these modules registers a parity command, so the stored ParityDispatch is only checked
     to be present (one dispatcher, mounted once). Identity providers stay disabled (default
     EntraConfig, IWA off): their routes answer the inert 422 and the exchange never runs.
-    The directory has no provider, so it answers its capability-unavailable problem.
-    Preference stores are process-local; a durable store is a later package.
+    Directory comparison is disabled unless an approved provider is configured.
+    The last selection persists in a clinic user-preset row per user. Workstation
+    preferences, central locks and workflow presets use the shared clinic database.
     """
+    from src.clinic import directory_provider
     from src.clinic import (app_wiring, entra, pool_policy, routes_admin_dictations, routes_directory, routes_grants,
                             routes_identity_providers, routes_pool_admin, routes_pools, routes_preferences)
-    from src.clinic.last_selection import Allowed, SelectionStore
+    from src.clinic.last_selection import Allowed, PresetUserPreferences, SelectionStore
     from src.clinic.routes_metadata_fields import create_metadata_fields_blueprint
     from src.clinic.workstation_preferences import WorkstationPreferences
 
@@ -1353,55 +1436,74 @@ def register_clinic_identity(flask_app):
     def disabled_exchange(_pending, _code):
         raise entra.EntraDisabled()
 
-    def author_pool_for(user_id):
-        # One author pool per user is the clinic rule; a user in none has no author recipient default.
-        # The model has no active-pool flag: first pool by name, then id (app_wiring.choose_author_pool).
-        return app_wiring.choose_author_pool(user_id)
-
     def allowed_for(user_id):
-        pool_ids = pool_policy.author_pool_ids(user_id)
-        return Allowed(roles=frozenset({'author'}) if pool_ids else frozenset(),
-                       author_ids=frozenset({user_id}) if pool_ids else frozenset(),
-                       pool_ids=pool_ids, own_author_id=user_id if pool_ids else None)
+        # Current roles only: author = member of an author pool; typist = member of a staff pool linked
+        # to an author pool. A typist gets no own author (no author context by default).
+        from src.clinic import pools as clinic_pools
+        author_pools = pool_policy.author_pool_ids(user_id)
+        linked = {pool_id for (pool_id,) in db.session.query(clinic_pools.ClinicPoolRoute.author_pool_id)
+                  .join(clinic_pools.ClinicStaffPool, clinic_pools.ClinicStaffPool.id
+                        == clinic_pools.ClinicPoolRoute.staff_pool_id)
+                  .join(GroupMembership, GroupMembership.group_id == clinic_pools.ClinicStaffPool.group_id)
+                  .filter(GroupMembership.user_id == user_id)}
+        roles = frozenset({'author'} if author_pools else set()) | frozenset({'typist'} if linked else set())
+        member = clinic_pools.ClinicAuthorPoolMember
+        typist_authors = {uid for (uid,) in db.session.query(member.user_id).filter(member.pool_id.in_(linked))} \
+            if linked else set()
+        author_ids = frozenset(typist_authors | ({user_id} if author_pools else set()))
+        return Allowed(roles=roles, author_ids=author_ids, pool_ids=frozenset(author_pools | linked),
+                       own_author_id=user_id if author_pools else None)
 
     flask_app.register_blueprint(
         routes_identity_providers.IdentityProvidersApi(entra.EntraConfig(), disabled_exchange).blueprint)
+    flask_app.extensions[directory_provider.PROVIDER_EXTENSION] = directory_provider.select_provider(
+        os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"))
     flask_app.register_blueprint(routes_directory.blueprint)
     flask_app.register_blueprint(routes_admin_dictations.blueprint)
     flask_app.register_blueprint(routes_pools.blueprint)
     flask_app.register_blueprint(routes_pool_admin.blueprint)
+    from src.clinic import routes_task_models
+    flask_app.register_blueprint(routes_task_models.blueprint)
     flask_app.register_blueprint(routes_grants.GrantsApi().blueprint)
     flask_app.register_blueprint(create_metadata_fields_blueprint())
     flask_app.register_blueprint(routes_preferences.PreferenceRoutes(
-        allowed_for=allowed_for, author_pool_for=author_pool_for,
-        selections=SelectionStore(), workstations=WorkstationPreferences()).blueprint)
+        allowed_for=allowed_for, author_pool_for=app_wiring.choose_author_pool,
+        selections=SelectionStore(preferences=PresetUserPreferences()), workstations=WorkstationPreferences()).blueprint)
 
 
 def register_clinic_audio(flask_app):
     """Mount the audio, dictation-property, bundle, live, correction and TTS handlers.
 
+    Live draft switching and the draft API share one durable store.
+
     Called at startup only in clinic mode, after register_clinic_worklist, and reuses the one
     ParityDispatch (start/stop live session are registered on it). Object decisions go through
     pool_policy.decide; an active site admin may open audio of any user (W12, audited by the
-    audio handler). Capabilities that do not exist yet answer "unavailable" and are never faked:
-    no bundle persistence (503), no local TTS engine or declared capability
-    (CAPABILITY_UNAVAILABLE), no live-draft coordinator (CAPABILITY_UNAVAILABLE). The derived
-    rendering reads the stored originals (app_wiring.make_source_loader); the protection store is
-    durable (clinic_dictation_protection).
+    audio handler). TTS without a verified local capability answers CAPABILITY_UNAVAILABLE.
+    Derived rendering reads the stored originals (app_wiring.make_source_loader); the protection store is
+    durable (clinic_dictation_protection). The mounted sdict export uses that same current
+    revision. A source that cannot be read stays empty and is never replaced by synthetic audio.
     """
-    from src.clinic import (app_wiring, config, local_tts, policy, pool_policy, revisions, routes_audio,
-                            routes_bundle, routes_clipboard, routes_correction, routes_dictation_properties,
-                            routes_live, routes_output, routes_tts, startup)
+    from src.clinic import (app_wiring, bundle_store, config, local_tts, policy, pool_policy,
+                            revisions, routes_audio, routes_bundle, routes_clipboard, routes_correction,
+                            routes_correction_documents, routes_dictation_properties, routes_live,
+                            routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
+    from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
-    from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
+    from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
+    from src.clinic.models import ClinicDictation
+    from src.clinic.richtext_graphics import GraphicStore
+    from src.clinic.routes_richtext_graphics import create_blueprint as create_graphics_blueprint
 
     dispatch = flask_app.extensions['clinic_parity_dispatch']
     run_once = flask_app.extensions['clinic_run_once']
     # Handler action name -> central policy actions that must all be allowed.
     needs = {
-        'play': ('play',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
+        'play': ('play',), 'view': ('view',), 'edit': ('edit',), 'export': ('export',), 'import': ('edit',),
         'correction_read': ('view',), 'correction_edit': ('edit',), 'clipboard': ('export',),
+        'audio_export': ('audio_export',),
     }
 
     def may(user_id, name, dictation):
@@ -1417,67 +1519,83 @@ def register_clinic_audio(flask_app):
             return True
         return may(user.id, name, dictation)
 
-    def text_version(dictation):
-        return db.session.query(ClinicTranscriptRevision).filter_by(dictation_id=dictation.id).count()
-
-    load_sources = app_wiring.make_source_loader(startup.originals_root(flask_app))
+    originals_root = startup.originals_root(flask_app)
+    graphic_store = GraphicStore(originals_root)
+    load_sources = app_wiring.make_source_loader(originals_root)
     protection_store = app_wiring.DurableProtectionStore(
         lambda user_id, dictation_id: may(user_id, 'play', db.session.get(ClinicDictation, dictation_id)),
         lambda user_id, dictation_id: may(user_id, 'edit', db.session.get(ClinicDictation, dictation_id)),
         lambda dictation_id: db.session.get(ClinicDictation, dictation_id) is not None)
 
-    def bundle_load(actor, dictation_id):
+    def bundle_load(_actor, dictation_id, include_audio):
         dictation = db.session.get(ClinicDictation, dictation_id)
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None:
-            return None
-        return routes_bundle.BundleSession(
-            doc=routes_bundle.text_to_document(head.body.encode('utf-8')), audio=b'',
-            version=text_version(dictation))
+        return None if dictation is None else bundle_store.load(
+            dictation, originals_root, load_sources, include_audio=include_audio)
 
-    def bundle_persist(_actor, _dictation_id, _doc, _audio, _expected):
-        raise OSError('no durable bundle store is wired yet')
+    def bundle_graphic(actor, dictation_id, object_id):
+        _, data = graphic_store.get(dictation_id, object_id, actor_user_id=actor)
+        return data
+
+    def bundle_persist(actor, dictation_id, doc, audio, expected):
+        return bundle_store.persist(db.session.get(ClinicDictation, dictation_id), actor, doc, audio,
+                                    expected, originals_root, load_sources)
 
     def managed_client():
         return config.client_capabilities()['profiles'][config.client_profile()].get('document_export') is not False
 
+    def may_edit_live(actor, dictation_id):
+        return (may(actor, 'edit', db.session.get(ClinicDictation, dictation_id))
+                and routes_dictation_properties.content_unlocked(actor, dictation_id))
+
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        head = None if dictation is None else revisions.current_revision(dictation)
-        if head is None or not may(actor, 'play', dictation):
+        if dictation is None or not may(actor, 'play', dictation):
+            return None
+        head = revisions.current_revision(dictation)
+        if head is None:
             return None
         return routes_tts.Loaded(
-            document=local_tts.CanonicalText(text=head.body, version=text_version(dictation)),
+            document=local_tts.CanonicalText(text=head.body, version=bundle_store.text_version(dictation)),
             subject=policy.build_subject(actor),
-            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id))
+            recording=policy.build_facts(dictation.recording_id, dictation.author_user_id),
+            text_revision_id=head.id)
 
-    routes_live.register_live_commands(
-        dispatch, lambda actor, dictation_id: may(actor, 'edit', db.session.get(ClinicDictation, dictation_id)))
+    drafts = DraftStore()
+    routes_live.register_live_commands(dispatch, may_edit_live, stream_enabled=True)
     flask_app.register_blueprint(routes_audio.create_blueprint(
         authorize=authorize, run_once=run_once, load_sources=load_sources))
-    flask_app.register_blueprint(routes_dictation_properties.DictationPropertyRoutes(protection_store).blueprint())
+    protection = routes_dictation_properties.DictationPropertyRoutes(protection_store)
+    flask_app.extensions['clinic_dictation_protection'] = protection
+    flask_app.register_blueprint(protection.blueprint())
     flask_app.register_blueprint(routes_bundle.create_blueprint(
         bundle_load, lambda actor, dictation_id, action: may(actor, action, db.session.get(ClinicDictation, dictation_id)),
-        bundle_persist, run_once, managed_client))
+        bundle_persist, lambda scope, digest, operation: bundle_store.run_locked(scope, digest, operation, run_once, may),
+        managed_client, bundle_graphic))
     flask_app.register_blueprint(routes_live.create_blueprint(
-        lambda actor, dictation_id: may(actor, 'edit', db.session.get(ClinicDictation, dictation_id)),
-        IngestService(startup.originals_root(flask_app))))
+        may_edit_live, IngestService(originals_root), drafts=drafts,
+        stream_adapter=lambda: LiveAsrAdapter(get_live_asr_config()),
+        authorize_view=routes_live.recovery_authorizer(may, 'view'),
+        authorize_play=routes_live.recovery_authorizer(may, 'play')))
+    flask_app.register_blueprint(routes_live_drafts.create_blueprint(drafts, may_edit_live))
     flask_app.register_blueprint(routes_correction.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         run_once=run_once, require_if_match=True))
+    flask_app.register_blueprint(routes_correction_documents.create_blueprint(
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
+    flask_app.register_blueprint(create_graphics_blueprint(graphic_store))
     # V8 alignment (v8-86)
     from src.clinic import alignment_job, routes_alignment
     from src.services.job_queue import register_clinic_handler
     flask_app.register_blueprint(routes_alignment.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation), run_once=run_once))
     register_clinic_handler('clinic_alignment', alignment_job.handle)
-    flask_app.register_blueprint(routes_tts.TtsApi(tts_load, lambda: None, None).blueprint)
+    flask_app.register_blueprint(routes_tts.TtsApi.for_local_speaches(
+        tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
-        authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        adapter_for=lambda: routes_output.configured_adapter(flask_app)))
+        authorize=lambda user, name, dictation: may(user.id, name, dictation)))
 
 
 def register_clinic_operations(flask_app):
@@ -1486,36 +1604,49 @@ def register_clinic_operations(flask_app):
     Called at startup only in clinic mode, after register_clinic_audio, and reuses the one
     receipt runner. The import agent authenticates with a machine credential (proxy secret
     plus certificate fingerprint) and never with a session, so its blueprint is CSRF-exempt.
-    Its secrets come from CLINIC_AGENT_PROXY_SECRET and CLINIC_AGENT_MASTER_SECRET (at least
-    32 bytes each); when one is missing or too short a random per-process value is used, so
-    every agent request answers 401 until the secrets are configured (fail closed).
+    CLINIC_AGENT_PROXY_SECRET and CLINIC_AGENT_MASTER_SECRET need at least 32 bytes each.
+    The machine channel uses random per-process values for missing or invalid secrets.
+    Browser enrollment and rotation require the configured master secret.
     """
     import secrets
 
-    from src.clinic import routes_agent, routes_jobs, routes_recordings, routes_statistics, routes_training, startup
+    from src.clinic import (
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
+    )
     from src.clinic.agent_channel import ChannelPolicy
+    from src.clinic.author_aliases import resolve_stored_author
     from src.clinic.ingest import IngestService
     from src.clinic.worklist_entries import load_entries
 
     def secret_from_env(name):
         value = os.environ.get(name, '').strip().encode('utf-8')
         if len(value) < routes_agent.MIN_PROXY_SECRET_BYTES:
-            flask_app.logger.warning('Clinic import agent: %s is not set or shorter than %d bytes; '
-                                     'agent requests are refused until it is configured',
+            flask_app.logger.warning('Clinic import agent: %s is not set or shorter than %d bytes',
                                      name, routes_agent.MIN_PROXY_SECRET_BYTES)
-            return secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)
+            return b''
         return value
 
     run_once = flask_app.extensions['clinic_run_once']
+    master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
+    proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=secret_from_env('CLINIC_AGENT_MASTER_SECRET')),
-        IngestService(startup.originals_root(flask_app)), secret_from_env('CLINIC_AGENT_PROXY_SECRET'))
-    flask_app.register_blueprint(routes_recordings.create_blueprint(load_entries))
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
+        IngestService(startup.originals_root(flask_app)),
+        proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+        author_lookup=resolve_stored_author)
+    flask_app.register_blueprint(routes_recordings.create_blueprint(
+        lambda actor: load_entries(actor, include_own_private=True)))
     flask_app.register_blueprint(routes_jobs.create_blueprint(run_once=run_once))
     flask_app.register_blueprint(routes_statistics.blueprint)
     flask_app.register_blueprint(routes_training.blueprint)
     flask_app.register_blueprint(agent_bp)
     csrf.exempt(agent_bp)
+    flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
 
     # --- v8-120: browser import reads ---
     from src.clinic import routes_imports_web
@@ -1525,15 +1656,16 @@ def register_clinic_operations(flask_app):
 
 # --- v8-75: voice consent and voice enrollment routes ---
 def register_clinic_voice_consent(flask_app):
-    """Mount the own-user voice consent and voice enrollment blueprints.
+    """Mount own-user voice consent, enrollment and the admin voice purge.
 
     Called at startup only in clinic mode. Voice profiles are opt-in: enrollment is refused
     without active consent and again after revocation (enforced in voice_consent).
-    Both modules authenticate the browser session and check CSRF themselves.
+    The blueprints authenticate the browser session and check CSRF themselves.
     """
-    from src.clinic import routes_consent, routes_voice_enrollment
+    from src.clinic import routes_consent, routes_voice_enrollment, routes_voice_purge
     flask_app.register_blueprint(routes_consent.blueprint)
     flask_app.register_blueprint(routes_voice_enrollment.blueprint)
+    flask_app.register_blueprint(routes_voice_purge.blueprint)
 # --- end v8-75 ---
 
 
@@ -1550,20 +1682,12 @@ if _clinic_mode_enabled():
     register_clinic_voice_consent(app)  # v8-75
     # --- v8-152: managed offline capability ---
     from src.clinic import routes_offline
+    app.extensions[routes_offline.GRANT_PROVIDER] = routes_offline.staging_grant
     app.register_blueprint(routes_offline.blueprint)
     # --- end v8-152 ---
 
-# PWA Web Share Target (issue #285): the native share sheet cannot round-trip
-# a CSRF token, so the share-target endpoint is exempted. Authentication still
-# happens via the session cookie carried by the browser; @login_required
-# bounces unauthenticated visitors to /login.
-from src.api.recordings import share_target as _share_target_view
-csrf.exempt(_share_target_view)
-
-# File monitor and scheduler initialization functions below
-
 # Startup functions (extracted to src/config/startup.py)
-from src.config.startup import initialize_file_monitor, get_file_monitor_functions, initialize_auto_deletion_scheduler, run_startup_tasks
+from src.config.startup import initialize_auto_deletion_scheduler, run_startup_tasks
 
 # Run startup tasks
 run_startup_tasks(app)
@@ -1574,6 +1698,14 @@ _session_policy.init_app(app)
 # init_app puts its idle hook at index 0: put the clinic guard back in front.
 from src.clinic.guard import ensure_guard_first as _ensure_guard_first
 _ensure_guard_first(app)
+if _clinic_mode_enabled():
+    from src.clinic import case_handoff
+
+    app.register_blueprint(case_handoff.create_blueprint(app.view_functions['recordings.index']))
+    # The guard and idle-session checks occupy the first two positions.
+    app.before_request_funcs[None].insert(2, case_handoff.capture)
+    for _access_logger in ('werkzeug', 'gunicorn.access'):
+        logging.getLogger(_access_logger).addFilter(case_handoff.CaseAccessLogFilter())
 from src.config.outbound_warnings import log_plain_http_warnings as _log_plain_http_warnings
 _log_plain_http_warnings(app)
 
@@ -1639,6 +1771,10 @@ def service_worker():
     response = send_file(os.path.join(app.static_folder, 'sw.js'), mimetype='text/javascript', max_age=0)
     response.headers['Cache-Control'] = 'no-cache'
     return response
+
+
+if _clinic_mode_enabled():
+    _clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):

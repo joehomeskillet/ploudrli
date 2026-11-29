@@ -9,10 +9,11 @@ from datetime import datetime
 from sqlalchemy import event, select
 
 from src.clinic import lease, policy, revisions
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.correction import effective_links
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
-from src.clinic.rich_text_doc import Document, Node, RichTextError, Run, to_plain_text
+from src.clinic.rich_text_doc import (
+    Document, Node, RichTextError, Run, graphic_plain_text, to_plain_text,
+)
 from src.database import db
 from src.models import Recording, User
 
@@ -63,6 +64,8 @@ class CanonicalDocument(Document):
             _check_id(node.id)
             if type(node.level) is not int:
                 raise RichTextError("invalid_level")
+            if node.kind == "graphic":
+                chars += len(graphic_plain_text(node.alt_text))
             for segment in node.runs:
                 if not isinstance(segment, Segment):
                     raise RichTextError("invalid_segment")
@@ -135,14 +138,17 @@ class CanonicalDocument(Document):
         raise RichTextError("unknown_node")
 
     def project(self) -> tuple[str, dict[str, tuple[int, int]]]:
-        """Return raw Unicode text and half-open code-point spans for the offset mapper."""
+        """Return producer plain text and run spans; graphics occupy their full projected line."""
         spans = {}
         offset = 0
         for node in self.nodes:
-            for run in node.runs:
-                end = offset + len(run.text)
-                spans[run.id] = (offset, end)
-                offset = end
+            if node.kind == "graphic":
+                offset += len(graphic_plain_text(node.alt_text))
+            else:
+                for run in node.runs:
+                    end = offset + len(run.text)
+                    spans[run.id] = (offset, end)
+                    offset = end
             offset += 1  # Paragraph separator in to_plain_text.
         return to_plain_text(self), spans
 
@@ -174,13 +180,17 @@ def load_document(revision_id: str, version: int) -> CanonicalDocument | None:
     return None if row is None else CanonicalDocument.from_payload(row.payload)
 
 
+def load_latest_document(revision_id: str) -> tuple[int, CanonicalDocument | None]:
+    """Read the latest version and document together for an already authorized revision."""
+    row = _latest_snapshot(revision_id)
+    return (0, None) if row is None else (row.version, CanonicalDocument.from_payload(row.payload))
+
+
 def save_document(
     dictation: ClinicDictation, revision: ClinicTranscriptRevision, document: CanonicalDocument,
     *, expected_version: int, actor_user_id: int, lease_generation: int, now: datetime,
 ) -> int:
     """Save against the current revision under its edit lease. The caller commits."""
-    if not clinic_mode_enabled():
-        raise RichTextError("clinic_mode_disabled")
     actor = db.session.get(User, actor_user_id) if type(actor_user_id) is int else None
     recording = db.session.get(Recording, dictation.recording_id)
     if actor is None or recording is None or not policy.decide(

@@ -411,7 +411,9 @@ def test_upload_other_users_folder_ignored():
         _cleanup(rec, foreign_folder, owner, other)
 
 
-def test_upload_per_request_transcription_params_passed_to_job():
+def test_upload_per_request_transcription_params_passed_to_job(monkeypatch):
+    # SA-24: the clinic ASR profile always applies; hotwords pass only with the prompt opt-in.
+    monkeypatch.setenv('CLINIC_ASR_PROMPTS_ENABLED', '1')
     with app.app_context():
         user = _mk_user("up_params")
         client = app.test_client()
@@ -453,7 +455,9 @@ def test_upload_invalid_speaker_counts_become_none():
         _cleanup(rec, user)
 
 
-def test_upload_tag_defaults_applied_when_not_user_provided():
+def test_upload_tag_defaults_applied_when_not_user_provided(monkeypatch):
+    # SA-24: the clinic ASR profile always applies; hotwords pass only with the prompt opt-in.
+    monkeypatch.setenv('CLINIC_ASR_PROMPTS_ENABLED', '1')
     with app.app_context():
         user = _mk_user("up_tagdef")
         client = app.test_client()
