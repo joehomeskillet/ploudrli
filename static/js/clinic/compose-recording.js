@@ -1069,7 +1069,7 @@ export function createRecordingViewController(options) {
             canStart: canStart(),
             privateSaved: isPrivate() && Boolean(created()),
             canSubmit: canSubmit(),
-            retryingTake: retryingTake(),
+            retryingTake: retry,
             directSend: Boolean(saved && !draft && !separateSubmit()),
             canOpenLocal: canOpenLocal(),
             canSaveLocal: canSaveLocal(),
@@ -1083,7 +1083,7 @@ export function createRecordingViewController(options) {
             authorId: String(user.id),
             title: s.title,
             plannedDestination: oneButtonRecording && !routing && destination
-                && (directReview || retry || (saved && !submission && !submitError))
+                && (directReview && !savingTakeAsDraft || retry || (saved && !submission && !submitError))
                 ? (retry || saved || plannedDirectDestination ? 'Vorgesehen: ' : 'Wird gesendet an: ') + destination : '',
             localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
@@ -1467,7 +1467,7 @@ export const RECORDING_TEMPLATE = `
         <a href="#/neu" data-testid="another" style="${LINK}" @click.prevent="c.another()">{{ c.text.another }}</a>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
-        <p v-if="m.draft && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
+        <p v-if="!m.directSend && !m.retryingTake && m.phase === 'sent' && m.plannedDestination" data-testid="send-destination"
            style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
         <draft-send-fields v-if="m.draft && !m.retryingTake && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
         <required-categories v-if="!m.retryingTake && !['retryPending', 'submitting'].includes(m.phase) && m.categories.length && m.canSubmit"
