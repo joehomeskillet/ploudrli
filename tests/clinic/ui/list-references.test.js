@@ -52,11 +52,8 @@ describe('display-only list references', () => {
         c.toggleChecked(items[0]);
         expect(c.isChecked(items[1])).toBe(false);
         for (const row of items) {
-            c.select(row);
-            expect(c.selectedId.value).toBe(row.dictation_id);
-            c.select(null);
             expect(c.open(row)).toBe(true);
-            expect(c.selectedId.value).toBeNull();
+            expect(c.selectedId.value).toBe(row.dictation_id);
         }
         expect(onOpen.mock.calls.map(([payload]) => payload.dictationId)).toEqual(ids);
         c.select(null);

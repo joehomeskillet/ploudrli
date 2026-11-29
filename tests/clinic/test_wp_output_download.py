@@ -20,7 +20,6 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 from src.app import app as real_app
 from src.clinic import routes_output as ro
 from src.clinic.export import render_docx, render_odt, render_rtf, render_text
-from src.clinic.kis import DisabledAdapter
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
@@ -60,7 +59,7 @@ def case(world, monkeypatch):
         yield dict(
             dictation=dictation, audio=audio, context=context, text=text,
             original=original, actor=actor, other=world['user_b'],
-            recording_id=world['rec_a'], adapter=DisabledAdapter(), jobs={},
+            recording_id=world['rec_a'], jobs={},
         )
         db.session.rollback()
 
@@ -93,7 +92,7 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == 'export' and user.id == d.author_user_id,
-        adapter_for=lambda: case['adapter'], jobs=case['jobs'],
+        jobs=case['jobs'],
     ))
 
     def client(uid):

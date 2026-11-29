@@ -307,17 +307,14 @@ def test_case_worklist_visual_matrix(case_scene, tmp_path):
                     if state == 'rows':
                         _handoff(page, base)
                     else:
-                        login_width = 390 if width == 768 else width
-                        page.set_viewport_size({'width': login_width, 'height': height})
                         page.goto(base + HANDOFF)
                         assert urlsplit(page.url).query == 'next=/fall'
                         expect(page.locator('input[name=password]')).to_be_visible()
                         page.locator('.app-loading-overlay').first.wait_for(state='detached')
                         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-                        page.screenshot(path=tmp_path / f'kis-login-{login_width}x{height}-{theme}.png',
+                        page.screenshot(path=tmp_path / f'kis-login-{width}x{height}-{theme}.png',
                                         animations='disabled')
-                        page.set_viewport_size({'width': width, 'height': height})
                         _submitted(page, email)
                     page.locator('.app-loading-overlay').first.wait_for(state='detached')
                     expect(page.get_by_role('heading', name='Diktate zum Fall')).to_be_visible()
@@ -335,11 +332,36 @@ def test_case_worklist_visual_matrix(case_scene, tmp_path):
                     assert not js_errors, js_errors
                     page.screenshot(path=tmp_path / f'kis-case-{state}-{width}x{height}-{theme}.png',
                                     animations='disabled')
-                    if width == 768:
-                        page.set_viewport_size({'width': 390, 'height': height})
-                        expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
-                        expect(page.locator('[data-row]')).to_have_count(0)
                 finally:
                     page.context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (820, 1180)])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_mobile_case_handoff_keeps_login_and_shows_recorder_hint(case_scene, width, height, theme, tmp_path):
+    base, _, _ = case_scene
+    with sync_playwright() as playwright, mount._launch(playwright) as browser:
+        with browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
+                                 has_touch=True, color_scheme=theme, reduced_motion="reduce") as context:
+            page = context.new_page()
+            js_errors = []
+            page.on("pageerror", lambda error: js_errors.append(str(error)))
+            page.add_init_script(f"localStorage.setItem('darkMode', '{str(theme == 'dark').lower()}')")
+            page.goto(base + HANDOFF)
+            assert urlsplit(page.url).query == "next=/fall"
+            expect(page.locator("input[name=password]")).to_be_visible()
+            page.locator(".app-loading-overlay").first.wait_for(state="detached")
+            assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            page.screenshot(path=tmp_path / f"kis-login-{width}x{height}-{theme}.png", animations="disabled")
+            _submitted(page, mount.STRANGER)
+            expect(page).to_have_url(base + "/fall")
+            expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            expect(page.get_by_role("heading", name="Diktate zum Fall")).to_have_count(0)
+            back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
+            expect(back).to_be_visible()
+            back.click()
+            expect(page.get_by_role("heading", name="Meine offenen Aufnahmen", exact=True)).to_be_visible()
+            assert not js_errors, js_errors

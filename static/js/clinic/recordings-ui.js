@@ -32,10 +32,11 @@ export const TEXT = Object.freeze({
     title: 'Aufnahmen',
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
-    searchPlaceholder: 'Titel, Name, Fall-ID',
-    pending: 'Noch nicht beim Schreibdienst',
-    checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
+    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
     periodAny: 'Gesamter Zeitraum',
+    pending: 'Noch nicht beim Schreibdienst',
+    pendingSaved: 'Diese Aufnahmen sind gespeichert.',
+    checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
@@ -47,6 +48,11 @@ export const TEXT = Object.freeze({
     privateRecording: 'Nur für Sie',
     checkText: 'Text prüfen',
     openDetails: 'Details öffnen',
+    showInWorklist: 'In Arbeitsliste anzeigen',
+    privateWorklistReason: 'Private Aufnahme. Sie erscheint nicht in der Arbeitsliste.',
+    archiveWorklistReason: 'Zur Archivierung. Das Diktat erscheint nicht in der Arbeitsliste.',
+    unknownWorklistReason: 'Nicht in der Arbeitsliste. Grund unbekannt.',
+    unconfirmedWorklistReason: 'Ob das Diktat in der Arbeitsliste steht, ist unbekannt.',
     recording: 'Aufnahme',
     recordingNumber: 'Aufnahmenummer',
     recordingSaved: 'Aufnahme gespeichert',
@@ -55,12 +61,16 @@ export const TEXT = Object.freeze({
     noMatchLoaded: 'Keine Treffer in den geladenen Aufnahmen.',
     searchLoadedHint: 'Die Suche durchsucht nur die bereits geladenen Aufnahmen. Lade weitere Aufnahmen, um mehr zu finden.',
     resultOf: '{n} von {m} Aufnahmen',
+    loadedResultOf: '{n} von {m} geladenen Aufnahmen',
+    loadedOne: '1 Aufnahme geladen',
+    loadedMany: '{n} Aufnahmen geladen',
     dictation: 'Diktat',
     today: 'Heute',
     yesterday: 'Gestern',
     emptyHint: 'Neue Aufnahmen erscheinen hier, nach Aufnahmezeit geordnet.',
     noMatchHint: 'Passe die Suche oder die Filter an, um Aufnahmen anzuzeigen.',
-    loading: 'Laden …',
+    loading: 'Aufnahmen werden geladen …',
+    refreshing: 'Aufnahmen werden aktualisiert …',
     loadMore: 'Mehr laden',
     loadingMore: 'Lädt weitere Aufnahmen …',
     refresh: 'Aktualisieren',
@@ -212,7 +222,6 @@ function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
     const act = (step) => ({ label: 'Sie sind dran: ' + step, needsAction: true });
-    if (item.recording_type && item.recording_type !== 'bericht') return wait('Privat gespeichert');
     const writer = (step) => {
         if (item.lease_holder) {
             return mine(item.lease_holder) ? act(step) : wait('In Bearbeitung durch ' + (nameOf(item.lease_holder) || 'eine andere Person'));
@@ -273,14 +282,14 @@ export function toViewRow(item, userId) {
     if (!isReport) next = { label: typeLabel ? TEXT.privateRecording : 'Der nächste Schritt ist nicht bekannt', needsAction: false };
     else if (sendAttention === 'unconfirmed') next = { label: TEXT.checkReceipt, needsAction: true };
     else next = nextStep(item, pools, userId);
-    const processingState = String(item.processing_status || '').toUpperCase();
-    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
+    const processingStatus = String(item.processing_status || '').toUpperCase();
+    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingStatus);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
-    else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    else if (processingStatus === 'FAILED') processing = 'Text konnte nicht erstellt werden';
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
-    const processingDetail = preparing || item.text_created === true ? null : (PROCESSING_DETAIL[processingState] || '');
+    const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const datetime = item.sort_time || item.recorded_at || '';
     const time = formatTime(datetime);
@@ -291,10 +300,16 @@ export function toViewRow(item, userId) {
     const reference = formatDictationReference(item.dictation_id);
     const authorName = nameOf(item.dictated_by) || TEXT.noAuthor;
     const poolText = pools.length ? pools.join(', ') : TEXT.noPool;
+    const inWorklist = typeof item.in_worklist === 'boolean' ? item.in_worklist : null;
+    const worklistReason = inWorklist === true ? null : inWorklist === null ? TEXT.unconfirmedWorklistReason
+        : !isReport && typeLabel ? TEXT.privateWorklistReason
+            : item.workflow_status === ARCHIVE_STATUS ? TEXT.archiveWorklistReason : TEXT.unknownWorklistReason;
     return {
         key: String(item.dictation_id),
         dictationId: item.dictation_id == null ? '' : String(item.dictation_id),
         canCorrect: item.viewer_can_correct === true,
+        inWorklist,
+        worklistReason,
         reference,
         day: item.day || null,
         time,
@@ -485,37 +500,44 @@ export function createRecordingsController(options) {
         || picker.pool || picker.author || picker.period !== 'all');
 
     function persist() {
-        memory.snapshot = {
+        memory.snapshot = state.loaded ? {
             rows: state.rows.slice(), nextCursor: state.nextCursor, loadedRevision, loadedPages,
             filters: { ...state.filters }, draft: { ...state.draft }, query: state.query, period: picker.period, scrollTop,
             options: { authors: [...registry.authors], pools: [...registry.pools] },
             accountId, pendingCount: state.pendingCount, unsentCount: state.unsentCount,
-            denied: state.denied, error: state.error,
-        };
+            error: state.error,
+        } : null;
     }
 
-    function fail(res) {
-        if (res && res.outcome === 'permission') {
-            Object.assign(state, { denied: true, rows: [], nextCursor: null, error: null, pendingCount: 0, unsentCount: 0 });
+    let retryOperation = load;
+
+    function fail(res, operation) {
+        if (res?.outcome === 'permission') {
+            Object.assign(state, { denied: true, loaded: false, rows: [], nextCursor: null, error: null,
+                stale: false, pendingCount: 0, unsentCount: 0 });
+            registry.authors.clear();
+            registry.pools.clear();
+            refreshOptions();
+            refreshPickers(picker.period === 'custom');
+            loadedPages = 0;
+            scrollTop = 0;
         } else {
-            state.error = (res && res.message) || TEXT.failed;
+            retryOperation = operation;
+            state.error = res?.message || TEXT.failed;
             state.stale = state.rows.length > 0;
         }
     }
 
-    async function fetchPage(cursor) {
-        const mine = ++sequence;
-        const res = await client.request(buildPath(state.filters, cursor, pageSize, pendingFirst),
-            { method: 'GET', timeoutMs: 12000 });
-        if (disposed || mine !== sequence) return null; // superseded by a newer request
-        return res;
-    }
+    const fetchPage = (cursor) => client.request(buildPath(state.filters, cursor, pageSize, pendingFirst),
+        { method: 'GET', timeoutMs: 12000 });
+    const isCurrent = (mine) => !disposed && mine === sequence;
+    const isPage = (res) => res?.outcome === 'ok' && Array.isArray(res.data?.items);
 
     const sendCounts = (data) => ({ pendingCount: data.pending_count || 0, unsentCount: data.unsent_count || 0 });
 
     function pendingLabel() {
-        const { pendingCount: count, unsentCount, loading, error, denied } = state;
-        if (!count || loading || error || denied) return '';
+        const { pendingCount: count, unsentCount, error, denied } = state;
+        if (!count || error || denied) return '';
         if (count === unsentCount) return count === 1 ? 'Sie haben 1 Diktat, das noch nicht gesendet ist.'
             : 'Sie haben ' + count + ' Diktate, die noch nicht gesendet sind.';
         if (!unsentCount) return 'Für ' + count + (count === 1 ? ' Diktat fehlt' : ' Diktate fehlt')
@@ -525,25 +547,27 @@ export function createRecordingsController(options) {
 
     /** Loads the first page for the applied filters; replaces rows and cursor. */
     async function load() {
-        Object.assign(state, { loading: true, error: null, denied: false });
+        Object.assign(state, { loading: true, loadingMore: false, denied: false });
         const revision = client.dictationChanges;
+        const mine = ++sequence;
         const res = await fetchPage(null);
-        if (!res) return null;
+        if (!isCurrent(mine)) return null;
+        const restore = state.error && options.captureWindow?.();
         state.loading = false;
-        state.loaded = true;
-        state.loadingMore = false;
-        if (res.outcome === 'ok') {
-            const data = res.data || {};
+        if (isPage(res)) {
+            const data = res.data;
+            state.loaded = true;
             collectOptions(registry, data.items);
             refreshOptions();
             loadedRevision = revision;
             loadedPages = 1;
-            state.rows = mergePage([], Array.isArray(data.items) ? data.items : [], user.id);
+            state.rows = mergePage([], data.items, user.id);
             state.nextCursor = data.next_cursor || null;
-            Object.assign(state, sendCounts(data), { stale: false });
-        } else fail(res);
+            Object.assign(state, sendCounts(data), { stale: false, error: null });
+        } else fail(res, load);
         scrollTop = 0;
         persist();
+        if (restore) void restore();
         return res;
     }
 
@@ -551,19 +575,23 @@ export function createRecordingsController(options) {
     async function loadMore() {
         if (!state.nextCursor || state.loadingMore || state.loading) return null;
         state.loadingMore = true;
-        state.error = null;
+        const mine = ++sequence;
         const res = await fetchPage(state.nextCursor);
-        if (!res) return null;
+        if (!isCurrent(mine)) return null;
+        const restore = (state.error || res?.outcome === 'permission' || (isPage(res) && !res.data.next_cursor))
+            && options.captureWindow?.();
         state.loadingMore = false;
-        if (res.outcome === 'ok') {
-            const data = res.data || {};
+        if (isPage(res)) {
+            const data = res.data;
+            Object.assign(state, { stale: false, error: null });
             collectOptions(registry, data.items);
             refreshOptions();
             loadedPages += 1;
-            state.rows = mergePage(state.rows, Array.isArray(data.items) ? data.items : [], user.id);
+            state.rows = mergePage(state.rows, data.items, user.id);
             state.nextCursor = data.next_cursor || null;
-        } else fail(res);
+        } else fail(res, loadMore);
         persist();
+        if (restore) void restore();
         return res;
     }
 
@@ -571,8 +599,7 @@ export function createRecordingsController(options) {
         state.startNotice = '';
         state.filters = { ...state.draft };
         refreshPickers(picker.period === 'custom');
-        state.nextCursor = null;
-        state.rows = [];
+        Object.assign(state, { loaded: false, nextCursor: null, rows: [], stale: false, error: null });
         return load();
     }
 
@@ -583,13 +610,25 @@ export function createRecordingsController(options) {
         return applyFilters();
     }
 
-    async function refreshIfChanged(whileProcessing = null) {
+    function refreshIfChanged(whileProcessing = null) {
+        if (!state.loaded || state.loading || state.loadingMore || disposed) return null;
+        if (whileProcessing ? state.error || !whileProcessing() : loadedRevision === client.dictationChanges) return null;
+        return refreshWindow(whileProcessing);
+    }
+
+    function refresh({ afterMutation = false } = {}) {
+        if (disposed || (!afterMutation && (state.loading || state.loadingMore))) return null;
+        if (afterMutation) state.loadingMore = false;
+        return state.loaded ? refreshWindow() : load();
+    }
+
+    async function refreshWindow(whileProcessing = null) {
         const revision = client.dictationChanges;
-        if (!state.loaded || state.loading || disposed) return null;
-        if (whileProcessing ? state.loadingMore || !whileProcessing() : loadedRevision === revision) return null;
+        const mine = ++sequence;
+        const targetPages = loadedPages;
         // Rebuild the visible window with fresh cursors. Keep the old rows/scroll until all needed pages arrive.
-        if (!whileProcessing) state.loading = true; // A background check keeps the list mounted and focused.
-        state.loadingMore = false;
+        if (!whileProcessing) state.loading = true;
+        const windowItems = [];
         let rows = [];
         let cursor = null;
         let response;
@@ -597,24 +636,28 @@ export function createRecordingsController(options) {
         let pages = 0;
         do {
             response = await fetchPage(cursor);
-            if (!response) return null;
-            if (whileProcessing && !whileProcessing() && response.outcome !== 'permission') return null;
-            if (response.outcome !== 'ok') {
+            if (!isCurrent(mine)) return null;
+            if (whileProcessing && !whileProcessing() && response?.outcome !== 'permission') return null;
+            if (!isPage(response)) {
+                const restore = options.captureWindow?.();
                 state.loading = false;
-                fail(response);
+                fail(response, refresh);
+                void restore?.();
                 persist();
                 return response;
             }
-            const data = response.data || {};
+            const data = response.data;
             if (pages === 0) counts = sendCounts(data);
-            const items = Array.isArray(data.items) ? data.items : [];
-            collectOptions(registry, items);
-            rows = mergePage(rows, items, user.id);
+            windowItems.push(data.items);
+            rows = mergePage(rows, data.items, user.id);
             cursor = data.next_cursor || null;
             pages += 1;
-        } while (cursor && pages < loadedPages);
+        } while (cursor && pages < targetPages);
+        windowItems.forEach(items => collectOptions(registry, items));
         refreshOptions();
+        const restore = options.captureWindow?.();
         Object.assign(state, counts, { rows, nextCursor: cursor, loading: false, denied: false, stale: false, error: null });
+        void restore?.();
         loadedRevision = revision;
         loadedPages = pages;
         persist();
@@ -625,7 +668,7 @@ export function createRecordingsController(options) {
     async function start() {
         if (disposed) return null;
         const snap = memory.snapshot;
-        if (snap?.accountId === accountId && !snap.denied && !snap.error) {
+        if (snap?.accountId === accountId && !snap.error) {
             Object.assign(state, {
                 rows: snap.rows.slice(), nextCursor: snap.nextCursor, loaded: true,
                 filters: { ...snap.filters }, draft: { ...snap.draft }, query: snap.query || '',
@@ -643,6 +686,7 @@ export function createRecordingsController(options) {
             return refreshIfChanged();
         }
         if (options.startSelection) {
+            state.loading = true;
             const selection = await options.startSelection;
             if (disposed || sequence) return null;
             if (selection && !hasDraftChanges()) {
@@ -689,15 +733,21 @@ export function createRecordingsController(options) {
     }
 
     return {
-        state, start, refreshIfChanged, load, loadMore, applyFilters, resetFilters, setScroll, open, dispose, options: optionState, picker, pick, setPeriod, visibleRows,
+        state, start, refreshIfChanged, refresh,
+        retry: () => state.error && !state.loading && !state.loadingMore && retryOperation(), load, loadMore,
+        applyFilters, resetFilters, setScroll, open, dispose, options: optionState, picker, pick, setPeriod, visibleRows,
         hasDraftChanges, canReset,
         activeFilterCount: () => FILTER_KEYS.filter((k) => String(state.filters[k] || '').trim() !== '').length,
         countLabel: () => {
+            if (!state.loaded || (state.error && !state.rows.length)) return '';
             const n = visibleRows().length;
-            if (n !== state.rows.length) return TEXT.resultOf.replace('{n}', String(n)).replace('{m}', state.rows.length + (state.nextCursor ? '+' : ''));
-            return (n === 1 ? TEXT.countOne : TEXT.countMany.replace('{n}', String(n))) + (state.nextCursor ? '+' : '');
+            if (state.nextCursor) {
+                if (!String(state.query || '').trim()) return n === 1 ? TEXT.loadedOne : TEXT.loadedMany.replace('{n}', String(n));
+                return TEXT.loadedResultOf.replace('{n}', String(n)).replace('{m}', String(state.rows.length));
+            }
+            if (n !== state.rows.length) return TEXT.resultOf.replace('{n}', String(n)).replace('{m}', String(state.rows.length));
+            return n === 1 ? TEXT.countOne : TEXT.countMany.replace('{n}', String(n));
         },
-        totalLabel: () => String(state.rows.length) + (state.nextCursor ? '+' : ''),
         hasQuery: () => String(state.query || '').trim() !== '',
         /** A search is active while more pages exist: the search only covers the loaded rows. */
         searchPartial: () => String(state.query || '').trim() !== '' && Boolean(state.nextCursor),

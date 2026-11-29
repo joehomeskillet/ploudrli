@@ -6,8 +6,8 @@ import { RecordingsView, registerRecordingsView } from '../../../static/js/clini
 describe('recordings view component', () => {
     const tpl = RecordingsView.template;
 
-    it('declares the open emit and German labelled controls', () => {
-        expect(RecordingsView.emits).toEqual(['open']);
+    it('declares the open and worklist emits and German labelled controls', () => {
+        expect(RecordingsView.emits).toEqual(['open', 'locate-worklist']);
         for (const text of ['t.author', 't.pool', 't.lease', 't.loadMore', 't.apply', 't.reset', 't.authorId', 't.poolId', 't.from', 't.to']) {
             expect(tpl).toContain(text);
         }

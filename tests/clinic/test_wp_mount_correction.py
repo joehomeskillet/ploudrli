@@ -21,10 +21,10 @@ without them they error. Rendered-page and import-graph cases need no browser.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -129,7 +129,7 @@ with app.app_context():
         db.session.commit()
         pools.allow(owner.id, 'own', actor_id=admin.id, actions=('export',))
 server = make_server("127.0.0.1", port, app, threaded=True)
-print("READY " + json.dumps({"dictation": dictation_id}), flush=True)
+print("READY " + json.dumps({"port": server.server_port, "dictation": dictation_id}), flush=True)
 server.serve_forever()
 '''
 
@@ -166,23 +166,12 @@ def _render(tmp_path: Path, clinic: bool) -> str:
     return done.stdout.split("BODY:", 1)[1]
 
 
-@pytest.fixture(scope="module")
-def live_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("w213"))
-
-
-@pytest.fixture(scope="module")
-def file_server(tmp_path_factory):
-    yield from _serve(tmp_path_factory.mktemp("p124"), FILE_AUTHOR)
-
-
-def _serve(tmp, *extra):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+@contextmanager
+def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
-        proc = subprocess.Popen([sys.executable, "-c", SERVER, str(port), PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
+        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
+        proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180
@@ -191,10 +180,23 @@ def _serve(tmp, *extra):
                 assert time.time() < deadline, "server start timed out"
                 time.sleep(0.2)
             ready = next(line for line in log.read_text().splitlines() if line.startswith("READY "))
-            yield f"http://127.0.0.1:{port}", json.loads(ready[len("READY "):])["dictation"]
+            server = json.loads(ready[len("READY "):])
+            yield f"http://127.0.0.1:{server['port']}", server["dictation"]
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def live_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def file_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("p124"), SERVER, FILE_AUTHOR) as server:
+        yield server
 
 
 def _login(browser, base, email):
@@ -226,6 +228,15 @@ def _open_from_worklist(page, base):
     row.get_by_test_id("open-row-title").click()
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=30000)
     return view
+
+
+def _dismiss_session_review(page, ready):
+    from playwright.sync_api import expect
+
+    close = page.get_by_test_id("session-review-close")
+    expect(close.or_(ready).filter(visible=True).first).to_be_visible()
+    if close.is_visible():
+        close.click()
 
 
 def test_typist_opens_corrects_saves_and_returns(live_server):
@@ -305,6 +316,40 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
             browser.close()
 
 
+def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, _ = live_server
+    with sync_playwright() as playwright:
+        with _launch(playwright) as browser:
+            page = _login(browser, base, TYPIST)
+            editor = page.get_by_test_id("clinic-correction-view")
+            text = editor.get_by_test_id("text")
+            lease_bar = editor.get_by_test_id("lease-bar")
+            acquire = lease_bar.locator("[data-action=acquire]")
+            review = page.get_by_test_id("session-vocabulary-review")
+            proposal = review.get_by_test_id("session-review-row").filter(has_text="Prüfwortnavigation")
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            text.fill(text.input_value() + " Prüfwortnavigation")
+            editor.get_by_test_id("clinic-correction-back").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
+            expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+            expect(review).to_have_count(0)
+
+            _open_from_worklist(page, base)
+            acquire.click()
+            expect(text).to_be_editable()
+            lease_bar.locator("[data-action=release]").click()
+            expect(proposal).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(review).to_have_count(0)
+            expect(acquire).to_be_focused()
+            assert not page.js_errors, page.js_errors
+
+
 def test_user_without_rights_gets_denied_state(live_server):
     from playwright.sync_api import sync_playwright
 
@@ -350,15 +395,13 @@ def test_clinic_mode_off_page_is_unchanged(tmp_path):
 
 def test_import_graph_is_clinic_gated_and_dynamic():
     src = (ROOT / "static/js/app.modular.js").read_text(encoding="utf-8")
-    recorder = (ROOT / "static/js/clinic/recorder-only.js").read_text(encoding="utf-8")
     assert not re.search(r"^import .*clinic/", src, re.M), "clinic code must not be a static import"
     assert "import('./clinic/compose-correction.js')" in src
     assert "registerCorrectionView(app)" in src
     assert src.count("const client = createClinicApiClient();") == 1, "one shared api-client for desktop views"
-    assert src.count("loadOpenRecordings: createOpenRecordingsLoader(),") == 1
-    assert recorder.count("const client = createClinicApiClient();") == 1, "phone recovery has its own request context"
-    assert src.count("createClinicApiClient()") + recorder.count("createClinicApiClient()") == 2
-    assert src.count("ref(clinicWorklist ? (mobileView() || clinicViewFromHash()) : null)") == 1
+    assert src.count("openRecordingsClient: createClinicApiClient(),") == 1, "phone recovery has its own request context"
+    assert src.count("createClinicApiClient()") == 2
+    assert src.count("ref(clinicWorklist ? initialMobileView || initialClinicRoute.view : null)") == 1
 
 
 def test_dictation_files_round_trip(file_server, tmp_path):
@@ -368,19 +411,25 @@ def test_dictation_files_round_trip(file_server, tmp_path):
     artifacts = ROOT / '.wp' / 'artifacts'
     with sync_playwright() as playwright, _launch(playwright) as browser:
         page = _login(browser, base, FILE_AUTHOR)
-        page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
-        expect(page).to_have_url(re.compile(r'#/diktat$'))
+        row = page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first
+        dictation = row.get_attribute("data-id")
+        assert dictation
+        row.click()
+        expect(page).to_have_url(f"{base}/#/diktat/{dictation}")
         editor = page.get_by_test_id('clinic-correction-view')
         files = editor.get_by_test_id('session-files')
         file_menu = files.get_by_text('Diktatdateien', exact=True)
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease before loading the document.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
+        # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
+        expect(editor.locator("textarea[data-testid=text]")).to_be_visible()
+        expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)
         expect(text).to_be_editable()
         expect(text).to_have_value('')
@@ -403,12 +452,15 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                         page.evaluate("() => document.querySelector('[data-testid=clinic-correction-mount]').scrollTop = 0")
                         files.evaluate("(element, width) => element.scrollIntoView({"
                                        " block: width < 1440 ? 'start' : 'nearest', behavior: 'instant' })", width)
-                        assert files.locator('summary, button').evaluate_all(
+                        controls_fit = (
                             "controls => controls.every(control => {"
                             " const r = control.getBoundingClientRect();"
                             " return r.height >= 48 && r.left >= 0 && r.right <= innerWidth"
                             " && r.top >= 0 && r.bottom <= innerHeight; })"
                         )
+                        controls = files.locator('summary, button')
+                        page.wait_for_function(controls_fit, arg=controls.element_handles())
+                        assert controls.evaluate_all(controls_fit)
                     name = f'p124-{state}-{theme}-{width}x{height}'
                     page.screenshot(path=artifacts / f'{name}.png')
                     if width == 390:

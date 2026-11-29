@@ -505,6 +505,7 @@ describe('V8 controller wiring', () => {
         const V = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }),
+            defineAsyncComponent: (loader) => loader,
             onMounted: () => {}, onBeforeUnmount: () => {},
         };
         const out = CorrectionBody.setup({ client: makeServer().client, dictationId: D, currentUser: user, vue: V }, { emit: () => {} });

@@ -19,7 +19,7 @@ from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DI
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
-from src.clinic.routes_workflow import PERM_SKIP_ASR
+from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
 from src.clinic.web_ingest import recognition_disabled
 from src.clinic.worklist_entries import stamp
 from src.database import db
@@ -190,6 +190,8 @@ def create_blueprint(
         at = stamp(recorded if recorded is not None else (recording.created_at if recording else dictation.created_at))
         pool = None if dictation.pool_id is None else db.session.get(ClinicAuthorPool, dictation.pool_id)
         draft_fields = {}
+        audience_fields = (dict(audience=recipient_audience(dictation, flow))
+                           if current_user.id == dictation.author_user_id else {})
         if (recording is not None and flow is not None and flow.status == workflow.DRAFT
                 and current_user.id == dictation.author_user_id and authorize(current_user, 'review', dictation)):
             draft_fields = dict(
@@ -211,7 +213,7 @@ def create_blueprint(
             author_pool=None if pool is None else dict(id=pool.id, name=pool.name),
             staff_pools=_staff_pools(dictation.pool_id),
             takeover=_person(None if flow is None else flow.assignee_user_id),
-            routing_target=workflow.routing_public(flow),
+            routing_target=workflow.routing_public(flow, named=dictation.author_user_id == current_user.id),
             recording_time=dict(at=at, source='fallback' if fallback else 'recorded'),
             duration_seconds=None if flow is None else flow.audio_seconds,
             priority=None if flow is None else flow.priority,
@@ -225,6 +227,7 @@ def create_blueprint(
                 acceptance=snap['review_state'],
                 output='RELEASED' if snap['active_release_id'] else 'NOT_RELEASED',
             ),
+            **audience_fields,
             **draft_fields,
             **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy),
         )

@@ -206,6 +206,7 @@ def test_membership_matches_worklist_across_pages_and_roles(scene):
         assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
         assert did not in miss.get_data(as_text=True)
 
+
 def test_pending_first_is_owned_filter_independent_and_pageable(scene):
     with app.app_context():
         author = db.session.get(User, scene.a)
@@ -260,11 +261,14 @@ def test_recording_type_filters_before_pending_and_paging(scene):
                              meeting=datetime(2026, 1, 2)).id
     client = client_for(scene, scene.a)
     listed = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
-    assert unknown not in listed
     assert listed == {
         report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
-        **{did: kind for kind, did in private_ids.items()},
+        unknown: "future-type", **{did: kind for kind, did in private_ids.items()},
     }
+    admin_rows = get(client_for(scene, scene.admin), f"?author_id={scene.a}").json["items"]
+    admin_ids = {row["dictation_id"] for row in admin_rows}
+    assert sent_report in admin_ids
+    assert unknown not in admin_ids
     query = "?pending_first=1&limit=1&from=2026-11-01"
     unfiltered = get(client, query).json
     assert (unfiltered["pending_count"], unfiltered["unsent_count"]) == (1, 1)
@@ -561,17 +565,21 @@ def test_admin_list_equals_the_worklist_and_foreign_loads_are_audited(scene):
         rows = AuditEvent.query.filter(AuditEvent.id > baseline, AuditEvent.actor_user_id == scene.admin,
                                        AuditEvent.event == "recording.content.read").all()
         assert [row.recording_id for row in rows] == [foreign_recording]
-    response = get(client_for(scene, scene.admin), f"?recording_type={recording_type.REPORT}")
-    listed = {row["dictation_id"] for row in response.json["items"]}
+    client = client_for(scene, scene.admin)
+    listed = {row["dictation_id"] for row in get(client).json["items"]}
+    filtered = get(client, f"?recording_type={recording_type.REPORT}")
+    assert filtered.status_code == 200
+    report_ids = {row["dictation_id"] for row in filtered.json["items"]}
     assert own_id in listed
     audit.flush()
     with app.app_context():
         snapshot = routes_worklist.get_worklist(
             worklist_entries.load_entries(scene.admin), policy.build_subject(scene.admin), LayoutStore(),
             page_size=100)
-        assert listed == {row["dictation_id"] for row in snapshot.page.items
-                          if db.session.get(ClinicDictation, row["dictation_id"]).recording_type
-                          == recording_type.REPORT}
+        assert listed == {row["dictation_id"] for row in snapshot.page.items}
+        assert report_ids == {row["dictation_id"] for row in snapshot.page.items
+                              if db.session.get(ClinicDictation, row["dictation_id"]).recording_type
+                              == recording_type.REPORT}
         rows = AuditEvent.query.filter(AuditEvent.id > baseline, AuditEvent.actor_user_id == scene.admin,
                                        AuditEvent.event == "recording.content.read").all()
         assert foreign_recording in {row.recording_id for row in rows}  # W12 audit of the foreign load

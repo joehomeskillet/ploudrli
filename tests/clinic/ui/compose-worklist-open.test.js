@@ -65,11 +65,11 @@ const enter = (extra = {}) => ({ key: 'Enter', preventDefault: vi.fn(), ...extra
 
 describe('worklist open event', () => {
     it('declares the open emit and a German, labelled open button in the detail panel', () => {
-        expect(WorklistView.emits).toEqual(['open']);
-        expect(WorklistView.template).toContain('@click="c.open(item.row)"');
-        expect(WorklistView.template).toContain('@click.stop="c.open(item.row)"');
+        expect(WorklistView.emits).toEqual(['open', 'show-recordings', 'show-worklist']);
+        expect(WorklistView.template).toContain('@click="openRow(item.row)"');
+        expect(WorklistView.template).toContain('@click.stop="openTitle(item.row)"');
         expect(WorklistView.template).not.toContain('@dblclick');
-        expect(WorklistView.template).toMatch(/data-testid="open-dictation"[^>]*:disabled="!c\.canOpen\.value"[^>]*@click="c\.open\(\)"/);
+        expect(WorklistView.template).toMatch(/data-testid="open-dictation"[^>]*:disabled="!c\.canOpen\.value"[^>]*@click="openPreview\(\)"/);
         expect(WorklistView.template).toContain('c.text.open');
         expect(createWorklistViewController({
             client: fakeClient(), currentUser: { id: 7 },

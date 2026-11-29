@@ -541,23 +541,32 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(nextActorText(row('1', { status: 'abgenommen' }), 7)).toBe('Nichts mehr offen');
     });
 
-    it('uses scoped names and shows empty states for unavailable assignee and site', () => {
+    it('uses scoped names and shows empty states for unavailable assignee and site', async () => {
         const c = controllerFor(fakeClient(base([])));
         const responsible = c.scopedMetadataColumns.find((col) => col.label === 'Zuständig');
-        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(c.scopedMetadataColumns.map((col) => col.label)).not.toContain('Standort');
         expect(responsible.text(row('1', { recipient: null, lease_holder: { display_name: 'B. Muster' } }))).toBe('Nicht zugewiesen');
         expect(responsible.text(row('1', { assignee_user_id: 9, recipient: null }))).toBe('Nicht angegeben');
         expect(responsible.text(row('1', { assignee: { id: '9', display_name: 'A. Muster' } }))).toBe('A. Muster');
         expect(responsible.text(row('1'))).toBe('Empfaenger');
-        expect(site.text(row('1', { staff_pools: [{ name: 'Bern' }] }))).toBe('Nicht angegeben');
         c.dispose();
+
+        const withSite = controllerFor(fakeClient(base([row('1', { site_label: 'Bern' })])));
+        await withSite.start();
+        const site = withSite.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(site.text(row('1', { staff_pools: [{ name: 'Bern' }] }))).toBe('Nicht angegeben');
+        expect(site.text(row('1', { site_label: 'Bern', site: { name: 'Thun' } }))).toBe('Bern');
+        expect(site.text(row('1', { site: { name: 'Thun' } }))).toBe('Thun');
+        withSite.dispose();
     });
 
     it('labels the due date column and the effective sort', async () => {
         expect(LIST_COLUMNS.find((c) => c.key === 'deadline_at').label).toBe('Fällig bis');
         const c = controllerFor(fakeClient(base([row('1')])));
         await c.start();
-        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Zuständig');
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Standort');
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
         expect(WorklistView.template.match(/data-testid="sort-note"/g)).toHaveLength(1);
         const due = [...c.scopedMetadataColumns, ...c.columns()].filter((x) => x.label === 'Fällig bis');
         expect(due).toHaveLength(1);
@@ -567,6 +576,23 @@ describe('LY-04 next actor, scoped columns and sort label', () => {
         expect(c.sortNote()).toBe('Sortiert nach Fälligkeit');
         c.setSort('priority:asc');
         expect(c.sortNote()).toBe('Sortiert nach: Priorität');
+        c.dispose();
+    });
+
+    it('shows the site column only when the server returns a site for a row', async () => {
+        const withoutSite = row('1', { staff_pools: [{ name: 'Bern' }] });
+        const withSite = row('2', { status: 'abgenommen', site_label: 'Bern' });
+        const c = controllerFor(fakeClient(base([withoutSite, withSite])));
+        await c.start();
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toEqual(expect.arrayContaining(['Zuständig', 'Standort']));
+        expect(c.scopedMetadataColumns.map((x) => x.label)).not.toContain('Wartet auf');
+        const site = c.scopedMetadataColumns.find((col) => col.label === 'Standort');
+        expect(site.text(c.worklist.rows.value[1])).toBe('Bern');
+        expect(site.text(withSite)).toBe('Bern');
+        expect(site.text(withoutSite)).toBe('Nicht angegeben');
+        c.setChip('open');
+        expect(c.chipRows.value.map((entry) => entry.dictation_id)).toEqual(['1']);
+        expect(c.scopedMetadataColumns.map((x) => x.label)).toContain('Standort');
         c.dispose();
     });
 });
