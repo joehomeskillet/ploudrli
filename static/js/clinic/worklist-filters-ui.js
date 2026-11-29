@@ -211,7 +211,7 @@ export function createWorklistFilters(options) {
         return res.outcome;
     }
 
-    async function load() {
+    async function load({ restorePreference = true } = {}) {
         state.loading = true;
         clearMessage();
         try {
@@ -221,6 +221,7 @@ export function createWorklistFilters(options) {
             state.filters = items.map((f) => ({ id: f.id, name: f.name, version: f.version, spec: f.spec || null }));
             state.loaded = true;
             refreshLimit();
+            if (!restorePreference) return true;
             if (!selected()) {
                 const last = readLast(storage, userId);
                 const known = last && state.filters.some((f) => f.id === last);
@@ -240,14 +241,14 @@ export function createWorklistFilters(options) {
 
     // The list may omit specs. The spec and version used for editing always come
     // from GET /filters/<id>; until it arrives writes stay blocked (specLoaded).
-    async function select(id, silent) {
+    async function select(id, silent, { persist = true, apply = true } = {}) {
         const found = id ? state.filters.find((f) => f.id === id) : null;
         state.selectedId = found ? found.id : null;
-        writeLast(storage, userId, state.selectedId);
+        if (persist) writeLast(storage, userId, state.selectedId);
         state.draft = { name: found ? found.name : '', conditions: [] };
         state.specLoaded = !found;
         if (!silent) clearMessage();
-        onApply({ filterId: state.selectedId, query: state.query });
+        if (apply) onApply({ filterId: state.selectedId, query: state.query });
         if (!found) return true;
         const res = await client.request(BASE + '/' + encodeURIComponent(found.id));
         if (state.selectedId !== found.id) return false; // a newer selection won
@@ -353,7 +354,10 @@ const FOCUS_NOTE = FOCUS_INDICATOR.applies; // keyboard ring comes from the glob
  */
 export const WorklistFiltersPanel = {
     name: 'WorklistFiltersPanel',
-    props: { controller: { type: Object, required: true } },
+    props: {
+        controller: { type: Object, required: true },
+        autoLoad: { type: Boolean, default: true },
+    },
     data() {
         return { open: false, labels: LABELS, fields: FIELDS, operators: OPERATORS, max: MAX_FILTERS, focusNote: FOCUS_NOTE, boxStyle: BOX, errorStyle: `background:${ERROR_SURFACE.background};color:${ERROR_SURFACE.color};border:1px solid ${ERROR_SURFACE.border};` };
     },
@@ -365,39 +369,35 @@ export const WorklistFiltersPanel = {
         },
         countLabel() { return this.labels.count.replace('{n}', this.s.filters.length).replace('{max}', this.max); },
     },
-    mounted() { if (!this.s.loaded) this.controller.load(); },
+    mounted() { if (this.autoLoad && !this.s.loaded) this.controller.load(); },
     template: `
 <section aria-labelledby="wf-title" class="wf-panel workspace-top" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
   <h2 id="wf-title" class="cl-sr-only">{{ labels.title }}</h2>
-  <div class="viewline" data-testid="filter-toolbar">
-    <div data-testid="refresh-bar">
-      <slot name="start"></slot>
-    </div>
-    <div class="viewcontrols">
-      <slot name="end"></slot>
-      <label for="wf-select" class="cl-sr-only">{{ labels.select }}</label>
-      <select id="wf-select" class="select" style="width: auto; height: auto; margin: 0; min-height: 34px; appearance: auto" :value="s.selectedId || ''" @change="controller.select($event.target.value || null)">
+  <div class="record-filter-grid worklist-filter-grid" data-testid="filter-toolbar">
+    <label for="wf-search"><span>Suche</span>
+      <span class="record-search-field">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input id="wf-search" type="search" maxlength="200" autocomplete="off" class="record-select"
+               :placeholder="labels.search" :value="s.query"
+               @keydown.enter.prevent="controller.setQuery($event.target.value)"
+               @change="controller.setQuery($event.target.value)">
+      </span>
+    </label>
+    <slot name="status"></slot>
+    <label for="wf-select"><span>Gespeicherte Filter</span>
+      <select id="wf-select" class="record-select" :value="s.selectedId || ''" @change="controller.select($event.target.value || null)">
         <option value="">{{ labels.none }}</option>
         <option v-for="f in s.filters" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
-      <button type="button" class="icon-btn" data-testid="filter-toggle" aria-controls="wf-editor"
+    </label>
+    <div class="record-filter-field">
+      <span>Filterregeln</span>
+      <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
               :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>{{ labels.filter }}
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ labels.filter }}
         <span v-if="activeCount" class="num-circle" data-testid="filter-count"><span class="cl-sr-only">{{ labels.activeCount }}: </span>{{ activeCount }}</span>
       </button>
     </div>
-  </div>
-  <div class="toolbar">
-    <label for="wf-search" class="searchwrap">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-      <span class="cl-sr-only">{{ labels.search }}</span>
-      <input id="wf-search" type="search" maxlength="200" autocomplete="off" :placeholder="labels.search" v-model.lazy="s.query"
-             class="placeholder:text-ui-text-muted max-sm:placeholder:text-xs"
-             style="min-height: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent"
-             @keydown.enter.prevent="controller.setQuery($event.target.value)"
-             @change="controller.setQuery($event.target.value)">
-    </label>
-    <slot name="toolbar"></slot>
   </div>
   <div role="status" aria-live="polite">
     <p v-if="s.message && !s.error" class="note" style="margin: 12px 0 0">{{ s.message }}</p>

@@ -109,7 +109,7 @@ def main():
                                 expect(history).to_have_count(0)
                             else:
                                 if view == 'worklist':
-                                    page.locator('[data-row]').first.click()
+                                    page.get_by_test_id('preview-row').first.click()
                                 expect(history).to_be_visible()
                                 page.keyboard.press('Control+i')
                                 expect(history.locator('summary')).to_be_focused()

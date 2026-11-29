@@ -231,12 +231,14 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
 
     it('requires a template selection before hardware can control the take', async () => {
         const { hid, report } = fixture({ model: 3700 });
-        const { c, recorder } = recordingFixture(hid, { oneButton: true, preflightOnMount: true });
+        let active = false;
+        const { c, recorder } = recordingFixture(hid, { oneButton: true, preflightOnMount: true, active: () => active });
         try {
             await c.handmic.pair();
             report(0x80, 0x0100);
             expect(c.model().recordingType).toBeNull();
             expect(recorder.startRecording).not.toHaveBeenCalled();
+            active = true;
             expect((await c.start('bericht')).ok).toBe(true);
             expect(c.model().phase).toBe('recording');
             expect(c.model().recordingType).toBe('bericht');

@@ -58,6 +58,8 @@ def sign_in(page, user):
     page.locator('input[name=email]').fill(support.ROLES[user])
     page.locator('input[name=password]').fill(support.PASSWORD)
     page.locator('input[name=submit]').click()
+    page.wait_for_url(lambda url: '/login' not in url)
+    support._wait_loading_overlay_gone(page)
     expect(page.locator('#app')).to_have_attribute('data-v-app', '')
 
 

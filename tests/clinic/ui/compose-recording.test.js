@@ -57,7 +57,7 @@ it('requires one of four templates and saves private recordings without sending 
     expect(RECORDING_TYPES.map(type => type.label)).toEqual([
         'Sitzung', 'Patientengespräch', 'Bericht', 'Persönliche Notizen',
     ]);
-    expect(RECORDING_TYPES[1].hint).toContain('Einverständnis');
+    expect(RECORDING_TYPES[1].hint).toContain('Einwilligung');
     expect(RECORDING_TYPES[3].hint).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
     const request = vi.fn();
     const fetchPreflight = async () => ({ ok: true, json: async () => ({
@@ -96,7 +96,30 @@ it('requires one of four templates and saves private recordings without sending 
     expect(request).not.toHaveBeenCalled();
 });
 
+it('keeps the recording type fixed when appending to a saved draft', async () => {
+    const { c, rec } = make({
+        options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
+    });
+    expect(c.start('notiz')).toMatchObject({ ok: false });
+    expect(rec.startRecording).not.toHaveBeenCalled();
+    expect((await c.start('bericht')).ok).toBe(true);
+});
+
 describe('recording view controller', () => {
+    it('saves a recovered report as a report without starting capture again', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'recovered' }));
+        rec.restoreRecoveredFile = vi.fn();
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
+        const take = { title: 'Synthetischer Entwurf', file: audio() };
+        expect(c.restoreTake(take)).toEqual({ ok: true });
+        expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);
+        expect(c.model()).toMatchObject({ phase: 'review', recordingType: 'bericht' });
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(rec.startRecording).not.toHaveBeenCalled();
+    });
+
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make({ options: { oneButton: true, preflightOnMount: true } });
         c.setTitle('Bericht');
@@ -444,7 +467,10 @@ describe('recording view controller', () => {
         const sendTarget = /<select id="crv-send-target"[^>]*>[\s\S]*?<\/select>/;
         const draftForm = RECORDING_TEMPLATE.match(/<form\b[^>]*data-testid="draft-metadata"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
         const recordingControls = RECORDING_TEMPLATE.replace(draftForm, '').replace(sendTarget, '');
-        expect(recordingControls).not.toMatch(/<select\b|author-picker|pool/i);
+        expect(Array.from(recordingControls.matchAll(/<select id="([^"]+)"/g), ([, id]) => id)).toEqual([
+            'crv-microphone', 'crv-capture-format', 'crv-active-microphone',
+        ]);
+        expect(recordingControls).not.toMatch(/author-picker|pool/i);
         expect(draftForm.match(/<select\b[^>]*>/gi) || []).toEqual(draftForm ? [
             expect.stringContaining(':value="m.draft.fields.priority"'),
         ] : []);
@@ -1165,16 +1191,19 @@ describe('view registration and setup', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
-        expect(Object.keys(RecordingView.props)).toEqual(['client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone']);
-        expect(RecordingView.emits).toEqual(['open', 'worklist']);
+        expect(Object.keys(RecordingView.props)).toEqual([
+            'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
+            'recorderOnly', 'active', 'target',
+        ]);
+        expect(RecordingView.emits).toEqual(['open', 'worklist', 'take']);
     });
 
     it('has german labels, status live region and touch targets', () => {
-        expect(RECORDING_TEMPLATE).toContain('role="group" aria-labelledby="crv-microphone-label"');
-        expect(RECORDING_TEMPLATE).toContain('<span id="crv-microphone-label">Mikrofon</span>');
-        expect(RECORDING_TEMPLATE).toContain(':aria-pressed="device.deviceId === m.selectedMicrophoneId"');
-        expect(RECORDING_TEMPLATE).toContain('@click="selectMicrophone(device.deviceId, $event)"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.needsMicrophoneAccess"');
+        expect(RECORDING_TEMPLATE).toContain('<label for="crv-microphone">Mikrofon</label>');
+        expect(RECORDING_TEMPLATE).toContain('<select id="crv-microphone" :value="m.selectedMicrophoneId"');
+        expect(RECORDING_TEMPLATE).toContain('<option value="">Standardmikrofon</option>');
+        expect(RECORDING_TEMPLATE).toContain('@change="c.chooseMicrophone($event.target.value)"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="microphone && m.needsMicrophoneAccess"');
         expect(RECORDING_TEMPLATE).toContain('role="status"');
         expect(RECORDING_TEMPLATE).toContain('aria-live="polite"');
         expect(RECORDING_TEMPLATE).toContain('min-height: 2.75rem');
@@ -1257,10 +1286,11 @@ describe('view registration and setup', () => {
         const rec = recorder();
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
         expect(view.m.value.recordingType).toBeNull();
-        expect(view.selectedType.value).toBeFalsy();
+        expect(view.selectedType.value.id).toBe('bericht');
+        expect(view.purposeTypes.map(({ id }) => id)).toEqual(['bericht', 'sitzung', 'patientengespraech', 'notiz']);
         view.chooseType(type);
         expect(view.selectedType.value.id).toBe(type);
-        expect(view.recorderTitle.value).toBe('Bereit zur Aufnahme');
+        expect(view.recorderTitle.value).toBe('Neue Aufnahme');
         expect(rec.startRecording).not.toHaveBeenCalled();
         const start = view.beginRecording();
         expect(view.m.value.starting).toBe(true);
@@ -1271,16 +1301,28 @@ describe('view registration and setup', () => {
         expect(rec.startRecording).toHaveBeenCalledOnce();
     });
 
-    it('shows consent and privacy hints on the tiles and on the selected recording', () => {
+    it('shows consent and privacy hints for the selected recording purpose and the file tiles', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
         const hints = Object.fromEntries(view.recordingTypes.map(({ id, hint }) => [id, hint]));
-        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie das Einverständnis ein.');
+        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.');
         expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
         expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
         expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
         expect(RECORDING_TEMPLATE).toContain(':aria-pressed="m.recordingType === type.id"');
         expect(RECORDING_TEMPLATE).toContain('@click="c.selectFileType(type.id)"');
         expect(RECORDING_TEMPLATE).toMatch(/<input [^>]*id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);
+    });
+
+    it('starts the default report only after an explicit start', async () => {
+        const rec = recorder();
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
+        expect(view.m.value.recordingType).toBeNull();
+        expect(view.selectedType.value.id).toBe('bericht');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await view.beginRecording();
+        expect(view.m.value.phase).toBe('recording');
+        expect(view.m.value.recordingType).toBe('bericht');
+        expect(rec.startRecording).toHaveBeenCalledOnce();
     });
 
     it('emits open and worklist and disposes on unmount', async () => {
@@ -1397,10 +1439,9 @@ describe('view registration and setup', () => {
         await press('R', { target: { tagName: 'TEXTAREA' } });
         await press('R', { ctrlKey: true });
         await press('R', { repeat: true });
-        await press('R', { target: doc.body });
         expect(rec.startRecording).not.toHaveBeenCalled();
         expect(view.m.value.phase).toBe('ready');
-        await view.c.start('bericht');
+        await press('R', { target: doc.body });
         expect(view.m.value.phase).toBe('recording');
         await press('R', { target: doc.body });
         expect(view.m.value.phase).toBe('paused');
@@ -1436,8 +1477,8 @@ describe('view registration and setup', () => {
         } })) };
         const view = RecordingView.setup({ client, currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue }, {});
         const doc = { body: {}, hasFocus: vi.fn(() => false), addEventListener: vi.fn(), removeEventListener: vi.fn() };
-        const report = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'bericht' } }) };
-        const note = { tagName: 'BUTTON', closest: () => ({ dataset: { recordingType: 'notiz' } }) };
+        const report = { tagName: 'INPUT', type: 'radio' };
+        const note = { tagName: 'INPUT', type: 'radio' };
         view.root.value = { ownerDocument: doc, contains: (target) => target === report || target === note };
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{"routable":false}')));
         for (const mount of vue.hooks.mount) await mount();
@@ -1445,8 +1486,6 @@ describe('view registration and setup', () => {
         const [, dispatch] = doc.addEventListener.mock.calls[0];
         const preventDefault = vi.fn();
         const press = (key, extra) => dispatch({ key, target: doc.body, preventDefault, ...extra });
-        expect(view.shortcuts.value.privateStart).toBe('Control+K');
-        expect(view.shortcuts.value.reportType).toBeNull();
         expect(view.shortcuts.value.start).toBeNull();
         await press('k', { ctrlKey: true, target: note });
         doc.hasFocus.mockReturnValue(true);
@@ -1456,12 +1495,12 @@ describe('view registration and setup', () => {
         await press(' ', { code: 'Space' });
         expect(preventDefault).not.toHaveBeenCalled();
         expect(rec.startRecording).not.toHaveBeenCalled();
-        await press('k', { ctrlKey: true, target: note });
-        expect(preventDefault).toHaveBeenCalledOnce();
+        view.chooseType('notiz');
         expect(view.selectedType.value.id).toBe('notiz');
         expect(view.shortcuts.value.start).toBe('Control+K');
         expect(rec.startRecording).not.toHaveBeenCalled();
         await press('k', { ctrlKey: true });
+        expect(preventDefault).toHaveBeenCalledOnce();
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(view.m.value.phase).toBe('recording');
         expect(view.m.value.recordingType).toBe('notiz');

@@ -132,16 +132,6 @@
 .v8-ui :where(:is(.v8-page,.v8-chrome) td strong){display:block;color:var(--v8-text);font-weight:650}
 .v8-ui :where(:is(.v8-page,.v8-chrome) td small){display:block;font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:3px}
 .v8-ui .wrap{white-space:normal;min-width:200px;max-width:380px}
-@media(max-width:760px){
-  .v8-ui .clinic-output-view table{table-layout:fixed}
-  .v8-ui .clinic-output-view :is(th,td){padding:var(--sp-2) var(--sp-1)}
-  .v8-ui .clinic-output-view th:first-child{width:34%}
-  .v8-ui .clinic-output-view th:nth-child(2){width:30%}
-  .v8-ui .clinic-output-view .tag{overflow-wrap:anywhere}
-  .v8-ui .vocabulary-ui .wrap{min-width:0;overflow-wrap:anywhere}
-  .v8-ui .vocabulary-ui :is(th,td){padding-inline:var(--sp-1);white-space:normal;overflow-wrap:anywhere}
-  .v8-ui .vocabulary-ui td button{white-space:nowrap;padding-inline:var(--sp-1)}
-}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow:auto}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tabs button{white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--v8-text-2)}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tabs button[aria-selected=true]{color:var(--v8-text);border-bottom-color:var(--burgundy)}
@@ -162,6 +152,7 @@
 .v8-ui .clinic-recording-body>.recorder-status{margin:0 0 var(--ui-space-3)}
 .v8-ui .ploudrli-recorder{align-items:start;padding:clamp(10px,5.5vh,54px) 10px var(--ui-space-6);background:var(--canvas)}
 .v8-ui .ploudrli-recorder .clinic-recording-body{display:grid;justify-items:stretch;max-width:420px}
+.v8-ui .recorder-preparation .clinic-recording-body{max-width:80rem;text-align:start}
 .v8-ui .ploudrli-recorder h1{font-size:clamp(25px,4vw,34px);font-weight:600;margin:0 0 var(--ui-space-3)}
 .v8-ui .ploudrli-recorder .recorder-status{font-size:.9375rem;color:var(--ui-text-muted)}
 .v8-ui .ploudrli-recorder .recorder-status-live{color:var(--brand-accent)}
@@ -172,19 +163,33 @@
 .v8-ui .ploudrli-recorder .button{border-color:var(--v8-input-line);font-size:1rem}
 .v8-ui .ploudrli-recorder .recorder-primary{background:var(--brand-accent);border-color:var(--brand-accent);color:var(--ui-surface);min-block-size:60px}
 .v8-ui .ploudrli-recorder .recorder-primary:hover:not(:disabled){background:color-mix(in srgb,var(--brand-accent) 90%,var(--ui-text))}
-.v8-ui .ploudrli-recorder .recorder-start{inline-size:156px;block-size:156px;justify-self:center;flex-direction:column;gap:var(--ui-space-2);border-radius:50%;padding-inline:28px;margin-block:var(--ui-space-2) var(--ui-space-4)}
-.v8-ui .recorder-start .ui-icon{inline-size:34px;block-size:34px}
-.v8-ui .recorder-primary>span,.v8-ui .recorder-devices>button>span{display:block;min-inline-size:0}
-.v8-ui .recorder-device,.v8-ui .recorder-device-in-use,.v8-ui .recorder-location{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
-.v8-ui .recorder-device{display:grid;gap:4px;font-size:.875rem;margin-block-end:var(--ui-space-3)}
-.v8-ui .recorder-devices summary,.v8-ui .recorder-devices>button{width:100%;min-block-size:54px;justify-content:flex-start;text-align:start;overflow-wrap:anywhere;white-space:normal}
-.v8-ui .recorder-devices summary>span{min-inline-size:0;flex:1}
-.v8-ui .recorder-devices summary::after,.v8-ui .recorder-settings summary::after{content:"";display:inline-block;inline-size:.45em;block-size:.45em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .3em .2em .45em;flex:none}
-.v8-ui .recorder-devices[open] summary::after,.v8-ui .recorder-settings[open] summary::after{transform:rotate(225deg);margin-block-end:-.2em}
-.v8-ui .recorder-devices>button{margin-block-start:4px}
-.v8-ui .recorder-devices>button[aria-pressed=true]{background:var(--ui-hover)}
-.v8-ui .recorder-devices .ui-icon,.v8-ui .recorder-device-in-use .ui-icon,.v8-ui .recorder-upload .ui-icon,.v8-ui .recorder-mic-error .ui-icon{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.v8-ui .recorder-actions .ui-icon,.v8-ui .recorder-start .ui-icon{fill:currentColor}
+.v8-ui .recorder-setup{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(16rem,1fr);align-items:start;gap:var(--ui-space-6);margin-block-start:var(--ui-space-4)}
+.v8-ui .recorder-setup-main,.v8-ui .recorder-setup-settings,.v8-ui .recorder-purposes{min-inline-size:0}
+.v8-ui .recorder-purposes{margin:0;padding:0;border:0}
+.v8-ui .recorder-purposes legend{padding:0;margin-block-end:var(--ui-space-2);font-weight:650}
+.v8-ui .recorder-purpose-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ui-space-2)}
+.v8-ui .recorder-purpose{position:relative;min-inline-size:0;cursor:pointer}
+.v8-ui .recorder-purpose input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
+.v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose svg{flex:none}
+.v8-ui .recorder-purpose:hover>span{background:var(--v8-s1)}
+.v8-ui .recorder-purpose input:checked+span{border-color:var(--v8-text);box-shadow:inset 0 0 0 1px var(--v8-text);background:var(--v8-s2);font-weight:650}
+.v8-ui .recorder-purpose input:focus-visible+span{outline:3px solid var(--border-focus);outline-offset:3px}
+.v8-ui .recorder-purpose input:disabled+span{cursor:default;opacity:.65}
+.v8-ui .recorder-purpose-note{margin:var(--ui-space-3) 0 var(--ui-space-4);font-size:.875rem;line-height:1.5;color:var(--ui-text-muted)}
+.v8-ui .ploudrli-recorder .recorder-start{display:flex;inline-size:min(100%,22.5rem);min-block-size:56px;margin:0 auto var(--ui-space-2)}
+.v8-ui .recorder-setup-settings{border-inline-start:1px solid var(--line);padding-inline-start:var(--ui-space-6)}
+.v8-ui .recorder-setup-settings .recorder-settings{border-block-start:1px solid var(--line)}
+.v8-ui .recorder-setup-settings .recorder-settings>summary{display:list-item;padding:var(--ui-space-3) 0;color:var(--v8-text);font-weight:650}
+.v8-ui .recorder-settings-summary{display:block;font-size:.875rem;font-weight:400;color:var(--ui-text-muted)}
+.v8-ui .recorder-setup-settings .recorder-settings-fields{justify-items:stretch}
+.v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{min-block-size:48px}
+.v8-ui .recorder-device-in-use,.v8-ui .recorder-location{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
+.v8-ui .recorder-settings summary::after{content:"";display:inline-block;inline-size:.45em;block-size:.45em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .3em .2em .45em;flex:none}
+.v8-ui .recorder-settings[open] summary::after{transform:rotate(225deg);margin-block-end:-.2em}
+.v8-ui .recorder-setup-settings .recorder-settings>summary::after{content:none}
+.v8-ui .recorder-start .ui-icon,.v8-ui .recorder-device-in-use .ui-icon,.v8-ui .recorder-upload .ui-icon{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.v8-ui .recorder-actions .ui-icon{fill:currentColor}
 .v8-ui .recorder-signal{display:flex;flex-wrap:wrap;gap:var(--ui-space-3);align-items:center;font-size:.8125rem;color:var(--ui-text-muted)}
 .v8-ui .recorder-level-source{flex-basis:100%;display:grid;justify-items:center;min-inline-size:0}
 .v8-ui .recorder-level-source>div{justify-items:center;text-align:center}
@@ -204,14 +209,24 @@
 .v8-ui .recorder-settings summary{display:inline-flex;align-items:center;min-block-size:48px;padding-inline:var(--ui-space-2);cursor:pointer}
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .ploudrli-recorder .recorder-location{margin:var(--ui-space-6) 0 0;padding-block-start:var(--ui-space-3);border-block-start:1px solid var(--ui-border);font-size:.8125rem}
-.v8-ui .recorder-mic-error{display:grid;place-items:center;justify-self:center;inline-size:104px;block-size:104px;border-radius:50%;background:var(--bg-warn-light);color:var(--text-warn-strong);margin-block:var(--ui-space-2) var(--ui-space-4)}
-.v8-ui .recorder-mic-error .ui-icon{inline-size:42px;block-size:42px}
-.v8-ui .ploudrli-recorder .recorder-mic-help{margin:0 0 var(--ui-space-6);overflow-wrap:anywhere}
-.v8-ui .recorder-mic-help~.recorder-device{margin-block-start:var(--ui-space-3)}
-@media(max-width:480px){
-  .v8-ui .ploudrli-recorder{padding-block-start:10px}
-  .v8-ui .ploudrli-recorder .recorder-start{inline-size:130px;block-size:130px;padding-inline:20px}
+@media(width < 1100px){
+  .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(width < 768px){
+  .v8-ui .ploudrli-recorder{padding:var(--ui-space-4) var(--ui-space-4) var(--ui-space-6)}
+  .v8-ui .recorder-setup{grid-template-columns:minmax(0,1fr);margin-block-start:var(--ui-space-2)}
+  .v8-ui .recorder-ready-hint{display:none}
+  .v8-ui .recorder-purposes legend{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .v8-ui .recorder-purpose>span{block-size:96px;gap:var(--ui-space-1);font-size:.875rem}
+  .v8-ui .ploudrli-recorder .recorder-start{inline-size:100%}
+  .v8-ui .recorder-setup-settings{border-inline-start:0;border-block-start:1px solid var(--line);padding:var(--ui-space-4) 0 0}
+  .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{font-size:1rem}
+  .v8-ui .ploudrli-recorder .recorder-actions>.button{min-block-size:56px}
+  .v8-ui .recorder-signal-active{margin-block-end:var(--ui-space-4)}
   .v8-ui .recorder-signal-active .recorder-meter{max-inline-size:246px}
+}
+@media(forced-colors:active){
+  .v8-ui .recorder-purpose input:checked+span{border:2px solid Highlight}
 }
 .v8-ui .wave{height:48px;margin:15px 0;display:flex;align-items:center;justify-content:center;gap:3px;overflow:hidden}
 .v8-ui .wave i{width:3px;flex:0 0 3px;background:#a8c2b7;border-radius:2px}
@@ -290,21 +305,11 @@
 @media(max-width:760px){.v8-ui .pagehead{display:block}
 .v8-ui :where(:is(.v8-page,.v8-chrome) h1){font-size:26px}
 .v8-ui .head-actions{margin-top:14px}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid.equal,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid.three,.v8-ui .compare{grid-template-columns:minmax(0,1fr)}
+:where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid.equal{grid-template-columns:minmax(0,1fr)}
 .v8-ui .panel{padding:17px}
 .v8-ui .field-grid{grid-template-columns:minmax(0,1fr)}
-.v8-ui .metadata{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px}
-.v8-ui .preview-strip{align-items:flex-start;flex-direction:column;gap:3px}
-.v8-ui .stats{gap:9px}
-.v8-ui .stat{padding:13px}
-.v8-ui .stat strong{font-size:22px}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).filterbar .field{flex:1 1 150px}
 .v8-ui .footerline{flex-direction:column;gap:5px}
-.v8-ui .editor{min-height:300px}
-.v8-ui .paper{padding:20px}
 .v8-ui .breadcrumb{font-size:11px}
-.v8-ui .player .row{flex-wrap:wrap}
-.v8-ui .player .row input[type=range]{min-width:120px}
 .v8-ui .keyvalues>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media print{.v8-ui .breadcrumb,.v8-ui .preview-strip,.v8-ui .head-actions,.v8-ui .filterbar,.v8-ui .actions,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).tabs,.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .toast{display:none!important}
 .v8-ui{background:var(--surface)}
@@ -443,49 +448,6 @@
 .v8-ui .editor-workspace .editor{padding:25px 28px!important}
 .v8-ui .symbol-toolbar{gap:3px;padding-left:10px;padding-right:10px}
 .v8-ui .toolbar-group+.toolbar-group{padding-left:4px}}
-@media(max-width:700px){.v8-ui .editor-page .pagehead{gap:6px}
-.v8-ui .editor-page .pagehead h1{font-size:22px}
-.v8-ui .editor-page .subline{display:none}
-.v8-ui .editor-page .preview-strip>span:last-child{display:none}
-.v8-ui .document-title h2{font-size:14px}
-.v8-ui .editor-heading{padding:9px 12px}
-.v8-ui .document-context{padding:9px 12px;gap:5px;display:grid;grid-template-columns:minmax(0,1fr)}
-.v8-ui .document-context>div+div{border:0;padding:0}
-.v8-ui .document-context dt{min-width:105px}
-.v8-ui .document-context dd{font-size:11px}
-.v8-ui .compact-player{flex-wrap:wrap;gap:5px;padding:7px 9px}
-.v8-ui .compact-player .player-controls{order:0}
-.v8-ui .compact-player input[type=range]{order:4;flex-basis:100%;width:100%;min-width:0}
-.v8-ui .compact-player .time{margin-left:auto}
-.v8-ui .compact-player select{width:70px}
-.v8-ui .player-divider{display:none}
-.v8-ui .compact-player .icon-button,.v8-ui .symbol-toolbar .icon-button{width:38px;height:38px;min-height:38px}
-.v8-ui .symbol-toolbar{row-gap:7px}
-.v8-ui .toolbar-group+.toolbar-group{padding-left:3px}
-.v8-ui .font-group{margin-left:auto}
-.v8-ui .toolbar-spacer{display:none}
-.v8-ui .symbol-toolbar>.toolbar-group:last-child{margin-left:auto}
-.v8-ui .editor-workspace .editor{padding:20px 18px!important;min-height:330px;height:50vh;font-size:16px}
-.v8-ui .editor-status{padding:7px 12px!important}
-.v8-ui .editor-status-right{gap:8px}
-.v8-ui .editor-workflow{align-items:flex-start;gap:8px;padding:10px 12px;flex-wrap:wrap}
-.v8-ui .editor-workflow>.actions{margin-left:auto}
-.v8-ui .compact-recorder{flex-wrap:wrap;gap:10px;padding:9px 12px}
-.v8-ui .recorder-caption{flex-basis:100%;display:flex;justify-content:space-between;flex-wrap:wrap}
-.v8-ui .compact-recorder .timer{margin-left:auto}
-.v8-ui .find-row>input,.v8-ui .replace-row>input{max-width:none;flex-basis:calc(100% - 100px)}
-.v8-ui .case-option{order:5}
-.v8-ui .find-count{order:6;margin-left:auto}
-.v8-ui .replace-row .hint{display:none}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip{max-width:180px}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).toolbar-group:first-child .tool-wrap:first-child .tooltip,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).player-controls>.tool-wrap:first-child .tooltip{left:0;transform:none}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).toolbar-group:last-child>.tool-wrap:last-child .tooltip{left:auto;right:0;transform:none}
-.v8-ui .shortcut-list>div{align-items:flex-start}
-.v8-ui .shortcut-list dd{white-space:normal}
-.v8-ui .context-drawer{width:min(420px,100%);padding:20px}
-.v8-ui .is-focus .editor{height:100%;min-height:0!important}
-.v8-ui .is-focus .editor-workflow>.hint{display:none}}
-@media(pointer:coarse){.v8-ui .symbol-toolbar .icon-button,.v8-ui .compact-player .icon-button,.v8-ui .recorder-controls .icon-button{width:var(--ui-touch-min);height:var(--ui-touch-min);min-height:var(--ui-touch-min)}}
 @media print{.v8-ui .symbol-toolbar,.v8-ui .compact-player,.v8-ui .compact-recorder,.v8-ui .context-tools,.v8-ui .editor-workflow,.v8-ui .editor-popover,.v8-ui .editor-find,:where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip{display:none!important}
 .v8-ui .editor-workspace{box-shadow:none;border:1px solid var(--line)}
 .v8-ui .editor-workspace .editor{height:auto;min-height:500px;padding:20px!important}
@@ -503,11 +465,6 @@
 .v8-ui .word-sync-info{margin:0;padding:6px 18px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--v8-muted);font-size:var(--ui-label-min);line-height:1.5;min-height:28px}
 .v8-ui .word-sync-info.error{color:#8a3651;background:var(--v8-s1)}
 @media(max-width:1000px){.v8-ui .word-backdrop-content{padding:25px 28px}}
-@media(max-width:700px){.v8-ui .word-backdrop-content{padding:20px 18px}
-.v8-ui .word-sync-controls{margin-left:auto;padding-left:4px}
-.v8-ui .compact-player .time{margin-left:0}
-.v8-ui .word-sync-info{padding:6px 12px}
-:where(.v8-ui) :where(.v8-page *,.v8-chrome *).word-sync-controls>.tool-wrap:last-child .tooltip{left:auto;right:0;transform:none}}
 @media print{.v8-ui .word-backdrop,.v8-ui .word-sync-info,.v8-ui .word-sync-controls{display:none!important}
 .v8-ui .editor-workspace .has-word-sync>.editor{background:var(--surface)}}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px}
@@ -669,22 +626,7 @@
 .v8-ui .topnote{display:none}}
 @media(max-width:520px){.v8-ui .topbar{padding:0 12px}
 .v8-ui .brand{font-size:15px}
-.v8-ui .metrics{gap:7px}
-.v8-ui .metric{min-height:65px}
-.v8-ui .metric-icon{width:29px;height:29px;font-size:15px}
-.v8-ui .metric-number{font-size:19px}
-.v8-ui .content{padding:10px}
-.v8-ui .workspace-top{padding:12px}
-.v8-ui .viewline{align-items:flex-start;flex-wrap:wrap}
-.v8-ui .page-actions{gap:5px}
-.v8-ui .top-action{font-size:11px;padding:7px}
-.v8-ui .searchwrap{max-width:none;min-width:100%}
-.v8-ui .wf-panel .searchwrap{min-height:48px}
-.v8-ui .toolbar{gap:6px}
-.v8-ui .filter-pill{font-size:11px;padding:0 8px}
-.v8-ui .tablefooter{font-size:var(--ui-label-min)}
-.v8-ui .hline h1{font-size:21px}
-.v8-ui .subtitle{font-size:11px}}
+.v8-ui .content{padding:10px}}
 .v8-ui .skip-link{position:fixed;left:16px;top:-100px;background:var(--surface);color:var(--v8-text);padding:12px;z-index:20;border-radius:8px}
 .v8-ui .skip-link:focus{top:12px}
 .v8-ui .topbar{gap:20px;padding:0 30px;box-shadow:none}
@@ -824,10 +766,6 @@
 }
 .v8-ui .clinic-correction-view .head-actions:has(.dictation-chrome) { order: -1; display: block; margin: 0; }
 .v8-ui [data-testid="clinic-dictation-mount"] .clinic-review-view .head-actions > [data-testid="close"] { display: none; }
-@media (max-width: 700px) {
-  .v8-ui .dictation-chrome { flex-direction: column; align-items: flex-start; gap: .25rem; }
-  .v8-ui .dictation-chrome .record-tabs { width: 100%; }
-}
 .v8-ui .record-tabs button{border:0;background:none;color:var(--v8-muted);border-bottom:3px solid transparent;padding:16px 10px 13px;font-weight:650;font-size:12px;min-height:48px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).record-tabs button.active{color:var(--v8-text);border-color:#3f7168}
 .v8-ui .recording-content{padding:27px 30px;min-height:290px}
@@ -870,64 +808,12 @@
 .v8-ui .record-detail-grid{grid-template-columns:minmax(0,1fr) 260px}
 .v8-ui .recording-content{padding:22px}
 .v8-ui .record-player{gap:15px}}
-@media(max-width:700px){.v8-ui .recordings-head{align-items:flex-start;flex-wrap:wrap;gap:13px;margin-bottom:var(--ui-space-2)}
-.v8-ui .recordings-head .page-actions{gap:8px}
-.v8-ui .recordings-head [data-testid="filters-toggle"]{padding-inline:var(--ui-space-2)}
-.v8-ui .recording-row{grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px;padding:14px;min-height:97px}
-.v8-ui .record-icon{grid-column:1;grid-row:1 / span 2}
-.v8-ui .record-text{grid-column:2 / 4;grid-row:1}
-.v8-ui .record-time{grid-column:2;grid-row:2;align-self:end;font-size:11px}
-.v8-ui .recording-row .status{grid-column:2;grid-row:2;margin-left:44px;font-size:var(--ui-label-min);padding:3px 6px;align-self:end}
-.v8-ui .record-duration{grid-column:3;grid-row:2;font-size:11px;align-self:end}
-.v8-ui .record-chevron{display:none}
-.v8-ui .record-source{display:none}
-.v8-ui .record-title{font-size:12px}
-.v8-ui .record-detail-grid{grid-template-columns:minmax(0,1fr)}
-.v8-ui .record-metadata{width:100%}
-.v8-ui .record-detail-heading h1{font-size:24px}
-.v8-ui .record-detail-heading{display:block}
-.v8-ui .record-detail-heading>.status{margin-top:12px}
-.v8-ui .player-demo{display:none}
-.v8-ui .record-backbar{margin-bottom:18px}
-.v8-ui .record-stepper span{display:none}
-.v8-ui .record-tabs{padding:0 9px;gap:0}
-.v8-ui .record-tabs button{font-size:11px;padding-left:10px;padding-right:10px}
-.v8-ui .recording-content{padding:20px}
-.v8-ui .transcript-paragraph{gap:12px}
-.v8-ui .transcript-paragraph p{font-size:13px}
+@media(max-width:700px){
 .v8-ui .topbar{padding:10px 14px;gap:8px;flex-wrap:wrap;align-content:center}
-.v8-ui .topnav{order:5;width:100%;margin:5px 0 0;height:39px;gap:7px}
-.v8-ui .topnav a{flex:1;justify-content:center;min-height:37px;font-size:12px}
 .v8-ui .brand{font-size:17px}
 .v8-ui .brand-link{gap:8px}
-.v8-ui .top-action{font-size:11px;min-height:35px;padding:6px 11px}
-.v8-ui .topavatar{width:28px;height:28px;font-size:10px}
 .v8-ui .content{padding:20px 14px}
-.v8-ui .hline h1{font-size:27px}
-.v8-ui .subtitle{font-size:12px}
-.v8-ui .record-list-meta{align-items:center;gap:5px;margin-top:14px}
-.v8-ui .record-order{gap:0}
-.v8-ui .sort-label{display:none}
-.v8-ui .sort-select{font-size:var(--ui-label-min);min-height:34px;padding-left:8px;padding-right:25px}
-.v8-ui .record-list-meta p{font-size:var(--ui-label-min)}
-.v8-ui .record-toolbar{padding:10px;gap:8px}
-.v8-ui .clinic-recordings-view .record-toolbar{padding-block:var(--ui-space-1);row-gap:var(--ui-space-1)}
-.v8-ui .record-toolbar .record-select{font-size:11px;flex-basis:calc(50% - 8px);min-width:0}
-.v8-ui .record-toolbar > .record-select:last-child,.v8-ui .record-period-and-type{flex-basis:100%}
-.v8-ui .record-period-and-type .record-select{flex:1 1 auto}
-.v8-ui .record-period-and-type [data-testid="filter-period"]{flex:1 0 calc(40% - var(--ui-space-3));padding-inline-start:var(--ui-space-2)}
-.v8-ui .record-period-and-type [data-testid="filter-type"]{padding-inline-start:var(--ui-space-2)}
-.v8-ui .record-search{min-width:100%}
-.v8-ui .date-heading{gap:8px}
-.v8-ui .date-heading .date-caption{font-size:var(--ui-label-min)}
-.v8-ui .group-count{margin-left:auto;font-size:var(--ui-label-min)}
-.v8-ui .date-heading h2{font-size:12px}
-.v8-ui .date-group{margin-bottom:18px}
-.v8-ui .record-footer{flex-wrap:wrap;gap:5px}
-.v8-ui .step-btn{min-width:40px;min-height:40px}
-.v8-ui .record-empty{padding:45px 20px}
-.v8-ui .record-empty h2{font-size:18px}
-.v8-ui .record-empty p{font-size:12px}}
+}
 @media(prefers-reduced-motion:reduce){:where(.v8-ui) :where(.v8-page *,.v8-chrome *){transition:none!important;scroll-behavior:auto!important}}
 .v8-ui .record-role-filters{display:flex;align-items:flex-end;gap:12px;margin:12px 1px 0;flex-wrap:wrap}
 .v8-ui .record-role-filters>label{display:flex;flex-direction:column;gap:5px;min-width:220px;max-width:345px;flex:1}
@@ -967,16 +853,6 @@
 .v8-ui .pool-dialog-hint{font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:9px}
 .v8-ui .pool-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:25px}
 .v8-ui .pool-dialog-actions button{min-height:40px}
-@media(max-width:700px){.v8-ui .recording-row{min-height:128px}
-.v8-ui .record-role-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.v8-ui .record-role-filters>label{min-width:0;max-width:none}
-.v8-ui .record-role-filters input{width:100%;min-width:0}
-.v8-ui .record-role-filters .page-actions{grid-column:1 / -1}
-.v8-ui .record-roles{font-size:var(--ui-label-min);gap:2px;margin-top:6px;flex-direction:column}
-.v8-ui .record-role{column-gap:4px}
-.v8-ui .record-role-label{white-space:normal}
-.v8-ui .pool-dialog{padding:21px}
-.v8-ui .pool-dialog h2{font-size:19px}}
 .v8-ui .v6-admin{position:relative;flex:none}
 .v8-ui .v6-admin summary{cursor:pointer;list-style:none;padding:8px 11px;border:1px solid #b2c7c55b;border-radius:8px;background:#31575a;font-size:12px;font-weight:650;white-space:nowrap}
 .v8-ui .v6-admin summary::-webkit-details-marker{display:none}
@@ -995,25 +871,12 @@
 .v8-ui .v6-preview-note{margin:0 0 16px;font-size:11px;color:var(--v8-text-2);padding:8px 11px;border:1px solid var(--line);background:var(--v8-s1);border-radius:7px}
 .v8-ui .v6-preview-note strong{color:var(--v8-text)}
 @media(max-width:760px){.v8-ui .v6-admin summary{font-size:11px;padding:7px}
-.v8-ui .topbar{gap:8px;padding:0 12px}
-.v8-ui .topavatar{display:none}
-.v8-ui .top-action{padding:7px 9px;font-size:11px}}
-@media(max-width:530px){.v8-ui #topNew{display:none}
-.v8-ui .v6-admin summary{max-width:142px}}
+.v8-ui .topbar{gap:8px;padding:0 12px}}
 @media(max-width:340px){
   .v8-ui .v6-menu{grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);padding:var(--ui-space-3)}
   .v8-ui .v6-admin summary{gap:var(--ui-space-1);padding-inline:var(--ui-space-1)}
   .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
   .v8-ui .topbar .topspacer{min-width:0}
-  .v8-ui .record-toolbar .record-select{flex-basis:100%}
-  .v8-ui .record-period-and-type{flex-direction:column;align-items:stretch}
-  .v8-ui .clinic-recordings-view .cl-reference-row .record-title-line{flex-wrap:wrap}
-  .v8-ui .editor-page .editor-find .find-row{grid-template-columns:repeat(3,var(--ui-touch-min)) minmax(0,1fr)}
-  .v8-ui .editor-page .find-row>:is(input,.case-option){grid-column:1/-1}
-  .v8-ui .clinic-live-view .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto}
-  .v8-ui .clinic-live-view .document-title{display:block}
-  .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}
-  .v8-ui .clinic-worklist-view .cl-popover{max-height:65dvh}
 }
 .v8-ui .ui-icon{width:20px;height:20px;display:block;flex:none;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;flex:none}
@@ -1071,9 +934,6 @@
 .v8-ui .v8-quick{position:fixed;left:0;bottom:0;width:0;height:0;margin:0;padding:0;border:0;z-index:2147483000}
 .v8-ui .v8-quick>button{position:fixed;bottom:0;width:6px;height:6px;min-height:0;margin:0;padding:0;border:0;opacity:0;font-size:0;overflow:hidden;background:transparent}
 .v8-ui .v8-quick>button:nth-child(1){left:0}.v8-ui .v8-quick>button:nth-child(2){left:8px}.v8-ui .v8-quick>button:nth-child(3){left:16px}.v8-ui .v8-quick>button:nth-child(4){left:24px}
-@media(max-width:700px){.v8-ui .topnav button{flex:1;justify-content:center;min-height:37px;font-size:12px}}
-@media(max-width:760px){.v8-ui button.topavatar{display:grid}}
-@media(max-width:530px){.v8-ui .v6-admin .v8-menu-label{display:none}.v8-ui .top-action{display:inline-flex;font-size:11px;padding:7px}.v8-ui .top-action>span{display:none}.v8-ui .v6-admin summary{max-width:none}}
 /* Review fixes (v8-110). */
 /* The avatar keeps its fill on hover (the base button hover would turn it near-white). */
 .v8-ui button.topavatar:hover:not(:disabled){background:#4a7276;border-color:#7a9a9d;color:#fff}
@@ -1187,7 +1047,6 @@
 .v8-ui :is(.clinic-jobs-panel,.clinic-dictation-protection) [role=status]:empty{padding:0;border:0;margin:0}
 .v8-ui .clinic-jobs-panel .table-wrap:focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
 
-.v8-ui .clinic-admin-pools-view .cap-phone-label{display:none}
 .v8-ui .clinic-admin-pools-view .cap-list :is(td, .tag){white-space:normal;overflow-wrap:anywhere}
 .v8-ui .clinic-admin-pools-view .cap-list .tag.wait{background:var(--bg-warn-light);color:var(--text-warn-strong)}
 .v8-ui .clinic-admin-pools-view .cap-list .tag.dot::before{flex:none}
@@ -1196,22 +1055,19 @@
 .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v8-ui .clinic-admin-pools-view button.danger{color:var(--text-danger-strong)}
 .v8-ui .clinic-admin-pools-view :is(button, a, input, #cap-detail-title):focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
-
-@media(max-width:767px){
-  .v8-ui .clinic-admin-pools-view .cap-list{overflow:visible}
-  .v8-ui .clinic-admin-pools-view .cap-list :is(table, tbody, td){display:block;min-width:0;max-width:none}
-  .v8-ui .clinic-admin-pools-view .cap-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .v8-ui .clinic-admin-pools-view .cap-list tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-2);padding:var(--sp-3);font-size:14px}
-  .v8-ui .clinic-admin-pools-view .cap-list tbody tr + tr{border-top:1px solid var(--v8-line-2)}
-  .v8-ui .clinic-admin-pools-view .cap-list td{padding:0;border:0}
-  .v8-ui .clinic-admin-pools-view .cap-list :is(.cap-identity,.cap-members){grid-column:1/-1}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-action{justify-self:end}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-desktop-label{display:none}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-phone-label{display:inline}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-members .cap-phone-label{color:var(--v8-text-2)}
-  .v8-ui .clinic-admin-pools-view .cap-list .cap-open{width:auto;height:auto;padding-inline:var(--sp-2);gap:var(--sp-1);background:var(--v8-s1);border-color:var(--line);color:var(--v8-text)}
-  .v8-ui .clinic-admin-pools-view.v8-admin-page :is(button, .button, .field input, .inline-label){min-width:48px;min-height:48px}
-  .v8-ui .clinic-admin-pools-view .filterbar input{min-height:48px!important}
-  .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:minmax(0,1fr)}
-  .v8-ui .clinic-admin-pools-view #cap-detail-title{overflow-wrap:anywhere}
-}
+/* ---- LY-01: flat light desktop header, active-tab underline, profile menu with the page destinations ---- */
+.v8-ui [data-testid=clinic-header]{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
+.v8-ui [data-testid=clinic-header] .topnav{align-self:stretch;height:auto}
+.v8-ui [data-testid=clinic-header] .topnav button{align-self:stretch;height:auto;min-height:48px;border-radius:0;color:var(--v8-text-2);box-shadow:inset 0 -3px 0 transparent}
+.v8-ui [data-testid=clinic-header] .topnav button:hover{background:var(--v8-s2);color:var(--v8-text)}
+.v8-ui [data-testid=clinic-header] .topnav button[aria-current=page]{background:transparent;color:var(--v8-text);box-shadow:inset 0 -3px 0 var(--burgundy)}
+.v8-ui [data-testid=clinic-header] :is(a,button,[tabindex]):focus-visible{outline-color:var(--v8-text)}
+.v8-ui [data-testid=clinic-header] .topnav button:focus-visible{outline-offset:-3px}
+.v8-ui [data-testid=clinic-header] :is(.tool-icon,.top-icon),.v8-ui [data-testid=clinic-header] button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
+.v8-ui [data-testid=clinic-header] .top-icon:hover,.v8-ui [data-testid=clinic-header] button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
+.v8-ui .topbar.recorder-header{flex-wrap:nowrap;gap:var(--ui-space-2);block-size:56px;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
+.v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
+.v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
+.v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
+.v8-ui .v8-usermenu a[hidden]{display:none}
+.v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}
