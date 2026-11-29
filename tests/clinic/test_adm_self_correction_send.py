@@ -44,6 +44,7 @@ def _exercise() -> None:
     client, csrf = _client(app, author)
     path = f'{API}/dictations/{default}'
     preflight = '/api/config?recording_preflight=1'
+    take_preflight = f'{API}/recording-takes/preflight'
 
     def send(target: str, body: dict, key: str | None = None):
         return client.post(f'{API}/dictations/{target}/send', json=body, headers={
@@ -51,6 +52,7 @@ def _exercise() -> None:
         })
 
     assert client.get(preflight).json == {'routable': False}
+    assert client.get(take_preflight).json == {'routable': False}
     assert send(ordinary, {}).json['code'] == 'NO_STAFF_POOL'
     assert send(override, {'override': SELF}).status_code == 200
     preference = client.put(f'{API}/preferences/recipient-default',
@@ -58,6 +60,7 @@ def _exercise() -> None:
                             json={**SELF, 'choice': 'default_only', 'expected_version': 0})
     assert preference.status_code == 200, preference.json
     assert client.get(preflight).json == {'routable': True}
+    assert client.get(take_preflight).json == {'routable': True, 'direct_destination': 'Eigene Korrektur'}
     assert send(default, {'override': SELF}).json['code'] == 'CHOICE_DISABLED'
     assert send(default, {'expected_version': 0}).json['code'] == 'STALE_VERSION'
     with app.app_context():

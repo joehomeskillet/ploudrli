@@ -7,9 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from src.clinic import pools, recipient_defaults as defaults, workflow
-from src.clinic.models import ClinicDictation
+from src.clinic import pools, recipient_defaults as defaults, revisions, web_ingest, workflow
+from src.clinic.ingest import storage_key_for
+from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.parity_receipts import ClinicParityReceipt, scope_key
+from src.clinic.release import current_audio_id
 from src.database import db
 from src.models import AuditEvent
 from src.services import audit
@@ -41,7 +43,20 @@ def _exercise_submit_defaults():
         staff = _staff_pool(admin, 'Schreibdienst', [(lead, 'admin'), (typist, 'member')])
         pools.link_staff_pool(author_pool, staff, actor_id=admin)
         pools.allow(lead, 'pool', pool_id=author_pool, actions=['view'], actor_id=admin)
-        person, pool, all_staff, chosen, pending = [_draft(alpha, author_pool) for _ in range(5)]
+        person, pool, all_staff, pending = [_draft(alpha, author_pool) for _ in range(4)]
+        chosen = _draft(alpha, author_pool, recognition='done')
+        take, take_id = _draft(alpha, author_pool), str(uuid4())
+        db.session.add(ClinicOriginal(
+            dictation_id=take, content_hash='c' * 64, size_bytes=1, receipt='stored',
+            storage_key=storage_key_for(web_ingest._take_key(alpha, take_id)), origin_ref='web:synthetic',
+        ))
+        db.session.flush()
+        revision = {
+            'text_revision_id': revisions.current_revision(db.session.get(ClinicDictation, chosen)).id,
+            'document_version': 0,
+            'audio_revision_id': current_audio_id(chosen),
+            'lease_generation': None,
+        }
         db.session.commit()
 
     browser, token = _client(app, alpha)
@@ -94,9 +109,18 @@ def _exercise_submit_defaults():
     with patch.object(audit, 'record_in_tx', return_value=None):
         assert_rejected(str(uuid4()), 503, 'AUDIT_UNAVAILABLE', json=chosen_body)
     chosen_key = str(uuid4())
-    submitted = send(chosen, chosen_key, json=chosen_body)
+    assert_rejected(str(uuid4()), 409, 'STALE_REVISION', json={**chosen_body, 'live_revision': revision})
+    live_body = {**chosen_body, 'live_revision': revision}
+    submitted = send(chosen, chosen_key, json=live_body)
     assert submitted.status_code == 200, submitted.json
+    assert submitted.json['staff_service_names'] == ['Schreibdienst']
     assert send(chosen, chosen_key, json={'expected_version': 3}).json['code'] == 'IDEMPOTENCY_CONFLICT'
+    take_body = {**chosen_body, 'take_id': take_id}
+    assert_rejected(take_id, 403, 'ERROR', json=take_body)
+    sent_take = send(take, take_id, json=take_body)
+    assert sent_take.status_code == 200, sent_take.json
+    assert sent_take.json['direct_destination'] == 'Schreibdienst (typist)'
+    assert send(take, take_id, json=take_body).json == sent_take.json
 
     with app.app_context():
         db.session.add(defaults.ClinicRecipientChoiceGrant(user_id=alpha, choice=defaults.CHOICE_DEFAULT_ONLY))
@@ -112,7 +136,7 @@ def _exercise_submit_defaults():
         db.session.commit()
     assert_rejected(str(uuid4()), 403, 'RECIPIENT_NOT_ELIGIBLE', json={'override': override})
 
-    replay = send(chosen, chosen_key, json=chosen_body)
+    replay = send(chosen, chosen_key, json=live_body)
     assert (replay.status_code, replay.json) == (200, submitted.json)
     assert send(person, person_key).status_code == 200
     with app.app_context():
@@ -122,8 +146,8 @@ def _exercise_submit_defaults():
         pools.remove_author_member(author_pool, alpha, actor_id=admin)
     assert_rejected(str(uuid4()), 403, 'FORBIDDEN', json={'override': {'mode': 'all_eligible'}})
 
-    expected = (*cases, (chosen, 'person', [str(typist)], [typist]))
-    for version, (dictation, mode, targets, recipients) in zip((1, 2, 3, 3), expected):
+    expected = (*cases, (chosen, 'person', [str(typist)], [typist]), (take, 'person', [str(typist)], [typist]))
+    for version, (dictation, mode, targets, recipients) in zip((1, 2, 3, 3, 3), expected):
         response = lead_browser.get(base + dictation + '/detail')
         assert response.status_code == 200, response.json
         target = response.json['routing_target']
