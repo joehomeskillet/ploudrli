@@ -43,8 +43,8 @@ describe('clinic recorder-only mode', () => {
         expect(recorderOnlyView(true, '', true)).toBe('clinic-desktop-only');
     });
 
-    it('shows the current author’s private takes and unsent reports across pages', async () => {
-        const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type = 'bericht') => ({
+    it('shows only the current author’s open recordings and allows sending reports only', async () => {
+        const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type) => ({
             dictation_id, dictated_by: { id: userId }, workflow_status, recording_type,
         });
         const response = (items, next_cursor) => ({ outcome: 'ok', data: { items, next_cursor } });
@@ -56,9 +56,9 @@ describe('clinic recorder-only mode', () => {
             .mockResolvedValueOnce({ outcome: 'permission' });
         const drafts = await loadOpenRecordings({ request }, '12', () => true);
         expect(drafts.map(({ id, canSend, recordingType }) => ({ id, canSend, recordingType }))).toEqual([
-            { id: 'ours', canSend: true, recordingType: undefined },
+            { id: 'ours', canSend: true, recordingType: 'bericht' },
             { id: 'private', canSend: false, recordingType: 'notiz' },
-            { id: 'next', canSend: false, recordingType: undefined },
+            { id: 'next', canSend: false, recordingType: 'bericht' },
         ]);
         expect(request).toHaveBeenNthCalledWith(3, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
     });

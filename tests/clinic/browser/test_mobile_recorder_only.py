@@ -179,8 +179,8 @@ def test_pause_leave_resume_and_send(browser, mobile_delivery_base, mobile_deliv
             assert sent["routing_target"]["label"] == "Schreibdienst V860"
             assert receipt.value.request.post_data_json["expected_version"] == 1
             assert receipt.value.request.post_data_json["take_id"] == saved["take_id"]
-            expect(page.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
-            expect(page.get_by_test_id("saved-routing")).to_have_text("Ans Sekretariat gesendet")
+            expect(page.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
+            expect(page.get_by_test_id("saved-routing")).to_have_text("Beim Sekretariat eingegangen")
             expect(page.get_by_test_id("receipt-arrived")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
             support.capture_recorder_only(page, f"recorder-sent-{size}-{theme}")
@@ -213,13 +213,18 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
                 page.get_by_test_id("rec-stop").click()
             assert saved.value.status == 202, saved.value.text()
             assert saved.value.json()["recording_type"] == "notiz"
-            expect(page.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
-            expect(page.get_by_test_id("saved-routing")).to_have_text("Nur für Sie sichtbar")
+            expect(page.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
+            expect(page.get_by_test_id("saved-routing")).to_have_text("Nur für mich sichtbar · nicht gesendet")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
             expect(page.get_by_test_id("rec-begin")).to_be_enabled()
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
-            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+            recordings = page.get_by_role("region", name="Meine Aufnahmen")
+            note = recordings.locator(f'[data-draft-id="{saved.value.json()["dictation_id"]}"]')
+            expect(note).to_contain_text("Persönliche Notizen Nur für mich")
+            expect(note.get_by_role("button", name="Aufnahme öffnen")).to_be_visible()
+            expect(recordings.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
+            expect(recordings.get_by_text("Aufnahme auf diesem Gerät", exact=True)).to_have_count(0)
             assert sends == []
 
 

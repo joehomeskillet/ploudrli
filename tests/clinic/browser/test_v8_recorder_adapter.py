@@ -380,8 +380,8 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
-        expect(view.get_by_test_id("send-receipt")).to_have_text("Gespeichert")
-        expect(view.get_by_test_id("saved-routing")).to_have_text("Nur für Sie sichtbar")
+        expect(view.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
+        expect(view.get_by_test_id("saved-routing")).to_have_text("Nur für mich sichtbar · nicht gesendet")
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
         expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
         expect(view.get_by_test_id("submit-draft")).to_have_count(0)
@@ -926,9 +926,24 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         admin.close()
 
 
+@pytest.fixture(scope='module')
+def lost_confirmation_base(tmp_path_factory):
+    seed = support.SERVER.replace(
+        'server = make_server',
+        '    from src.clinic import recipient_defaults\n'
+        '    recipient_defaults.set_default(author.id, "staff_pool", actor_id=author.id,\n'
+        '                                   expected_version=0, target_ids=[staff.id])\n'
+        'server = make_server',
+        1,
+    )
+    with support.serve_app(tmp_path_factory.mktemp('lost-confirmation'), seed) as base:
+        yield base
+
+
 @pytest.mark.parametrize('theme', support.THEMES)
 @pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
-def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_base, size, theme):
+def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, lost_confirmation_base, size, theme):
+    app_base = lost_confirmation_base
     mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
                                   **support.recorder_context_options(size), **support.theme_context_options(theme))
@@ -965,18 +980,15 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
 
         capture('empty')
         view.get_by_test_id('rec-start').click()
-        view.get_by_text('Weitere Einstellungen', exact=True).click()
-        recognition = view.get_by_role('switch', name='Spracherkennung')
-        recognition.click()
-        expect(recognition).to_have_attribute('aria-checked', 'false')
+        recognition = view.get_by_role('group', name='Automatisch in Text umwandeln?').get_by_role('radio', name='Nein')
+        recognition.check()
+        expect(recognition).to_be_checked()
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
-        view.get_by_test_id('rec-stop').click()
         send = view.get_by_test_id('rec-send')
-        send.scroll_into_view_if_needed()
-        expect(send).to_be_in_viewport(ratio=1)
         uploads = []
         sends = []
+        send_keys = []
 
         def lose_upload(route):
             response = route.fetch()
@@ -986,6 +998,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
 
         def lose_send(route):
             sends.append(route.request.post_data_json)
+            send_keys.append(route.request.headers['idempotency-key'])
             if len(sends) == 1:
                 response = route.fetch()
                 assert response.status == 200, response.text()
@@ -994,58 +1007,68 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
                 route.fulfill(status=503)
 
         page.route('**/upload', lose_upload)
-        page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2)
-        send.click()
+        page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2 if mobile else 1)
+        view.get_by_test_id('rec-stop').click()
         expect(view.get_by_test_id('status')).to_contain_text('Speichern nicht bestätigt')
-        expect(send).to_have_text('Erneut sichern')
+        expect(send).to_have_text('Erneut speichern')
+        send.scroll_into_view_if_needed()
+        expect(send).to_be_in_viewport(ratio=1)
         capture('unconfirmed-upload')
         detail_path = app_base + f'/api/clinic/v1/dictations/{uploads[0]["dictation_id"]}/detail'
-        with (
-            page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup,
-            page.expect_response(detail_path) as draft_detail,
-        ):
+        with page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup:
             send.click()
         assert lookup.value.json() == uploads[0]
-        expect(view.get_by_test_id('created-id')).to_have_text(uploads[0]['dictation_id'])
-        assert sends == []
-        view.get_by_test_id('save-draft').click()
-        view.get_by_test_id('submit-draft').click()
-        preview = view.get_by_test_id('send-preview')
-        expect(preview.get_by_test_id('send-default')).to_have_text(
-            'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)')
-        preview.get_by_role('button', name='Jetzt einreichen').click()
-        expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
-        expect(send).to_have_count(0)
-        expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Einreichung nicht bestätigt.')
-        retry = preview.get_by_role('button', name='Erneut einreichen', exact=True)
+        assert page.request.get(detail_path).json()['use_speech_recognition'] is False
+        if mobile:
+            expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
+            expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Einreichung nicht bestätigt.')
+            expect(send).to_have_count(0)
+            panel = view
+        else:
+            panel = page.get_by_role('region', name='Versand ans Sekretariat')
+            expect(panel.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
+            assert sends == []
+            panel.get_by_role('button', name='Ans Sekretariat senden').click()
+            expect(panel.get_by_role('status').filter(has_text='Einreichung nicht bestätigt')).to_be_visible()
+        retry = panel.get_by_role('button', name='Erneut senden', exact=True)
         expect(retry).to_have_count(1)
-        expect(preview.get_by_test_id('send-default')).to_have_text(
-            'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)')
+        expect(retry).to_be_enabled()
         assert retry.bounding_box()['height'] >= 48
-        expect(view.get_by_text('Diktat-Schutz (optional)', exact=True)).to_have_count(0)
-        assert draft_detail.value.json()['use_speech_recognition'] is False
+        expect(panel.get_by_text('Diktat-Schutz (optional)', exact=True)).not_to_be_visible()
         capture('failure')
+        submitted = []
+        page.on('request', lambda request: submitted.append(request) if request.url.endswith('/send') else None)
 
-        page.evaluate('document.activeElement.blur()')
-        for _ in range(32):
-            page.keyboard.press('Tab')
-            if retry.evaluate('node => node === document.activeElement'):
-                break
+        if mobile:
+            page.evaluate('document.activeElement.blur()')
+            for _ in range(32):
+                page.keyboard.press('Tab')
+                if retry.evaluate('node => node === document.activeElement'):
+                    break
         expect(retry).to_be_focused()
         page.keyboard.press('Enter')
-        expect(view.get_by_test_id('status')).to_contain_text('Eingereicht.')
-        expect(view.get_by_test_id('send-receipt')).not_to_be_empty()
+        expect(panel.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
         assert len(uploads) == 1
-        assert sends == [{'expected_version': 0, 'take_id': uploads[0]['take_id']}] * 2
+        assert len(sends) == (2 if mobile else 1)
+        assert len(submitted) == 1
+        expected = {'expected_version': 1}
+        if mobile:
+            expected['take_id'] = uploads[0]['take_id']
+            assert all(key == expected['take_id'] for key in send_keys)
+        assert sends == [expected] * len(sends)
+        assert submitted[0].post_data_json == expected
+        assert submitted[0].headers['idempotency-key'] == send_keys[0]
         if mobile:
             expect(view.get_by_test_id('open-created')).to_have_count(0)
             page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
-            expect(page.get_by_role('heading', name='Meine offenen Aufnahmen')).to_be_visible()
-            expect(page.get_by_text('Offene Aufnahmen werden geladen …')).to_have_count(0)
-            expect(page.locator(f'[data-draft-id="{uploads[0]["dictation_id"]}"]')).to_have_count(0)
+            recordings = page.get_by_role('region', name='Meine Aufnahmen')
+            expect(recordings.get_by_role('heading', name='Meine Aufnahmen')).to_be_visible()
+            expect(recordings.get_by_text('Keine offenen Aufnahmen.', exact=True)).to_be_visible()
+            expect(recordings.locator(f'[data-draft-id="{uploads[0]["dictation_id"]}"]')).to_have_count(0)
         else:
-            page.get_by_test_id('nav-recordings').click()
-            expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+            panel.get_by_role('button', name='Zur Übersicht', exact=True).click()
+            listing = page.get_by_test_id('clinic-recordings-view')
+            expect(listing.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
     finally:
         context.close()
 

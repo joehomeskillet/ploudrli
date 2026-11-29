@@ -185,7 +185,9 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
                 purpose = purposes.get_by_role("radio", name=name, exact=True)
                 expect(purpose).to_be_enabled()
-                expect(purpose).to_have_accessible_description("Geht ans Sekretariat" if name == "Bericht" else "Nur für Sie")
+                expect(purpose).to_have_accessible_description(
+                    "Ans Sekretariat" if name == "Bericht" else "Nur für mich · wird nicht gesendet"
+                )
             expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
             expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)

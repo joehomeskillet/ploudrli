@@ -157,7 +157,6 @@
 .v8-ui .ploudrli-recorder .recorder-status{font-size:.9375rem;color:var(--ui-text-muted)}
 .v8-ui .ploudrli-recorder .recorder-status-live{color:var(--brand-accent)}
 .v8-ui .ploudrli-recorder .recorder-status::before{content:"";display:inline-block;inline-size:.5rem;block-size:.5rem;border-radius:50%;background:currentColor;margin-inline-end:var(--ui-space-2);vertical-align:.1em}
-.v8-ui .ploudrli-recorder .recorder-template{font-size:.875rem;color:var(--ui-text-muted);overflow-wrap:anywhere}
 .v8-ui .ploudrli-recorder :is(.button,summary){min-block-size:48px}
 .v8-ui .ploudrli-recorder :is(.button,summary):focus-visible{outline:3px solid var(--border-focus);outline-offset:3px}
 .v8-ui .ploudrli-recorder .button{border-color:var(--v8-input-line);font-size:1rem}
@@ -170,13 +169,22 @@
 .v8-ui .recorder-purpose-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ui-space-2)}
 .v8-ui .recorder-purpose{position:relative;min-inline-size:0;cursor:pointer}
 .v8-ui .recorder-purpose input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
-.v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);height:100%;min-block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
 .v8-ui .recorder-purpose svg{flex:none}
 .v8-ui .recorder-purpose:hover>span{background:var(--v8-s1)}
-.v8-ui .recorder-purpose input:checked+span{border-color:var(--v8-text);box-shadow:inset 0 0 0 1px var(--v8-text);background:var(--v8-s2);font-weight:650}
-.v8-ui .recorder-purpose input:focus-visible+span{outline:3px solid var(--border-focus);outline-offset:3px}
-.v8-ui .recorder-purpose input:disabled+span{cursor:default;opacity:.65}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline:2px solid var(--v8-text);outline-offset:-2px;background:var(--v8-s2);font-weight:650}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:focus-visible+span{box-shadow:0 0 0 3px var(--border-focus)}
+.v8-ui :is(.recorder-purpose,.recorder-recognition) input:disabled+span{cursor:default;opacity:.65}
 .v8-ui .recorder-purpose-note{margin:var(--ui-space-3) 0 var(--ui-space-4);font-size:.875rem;line-height:1.5;color:var(--ui-text-muted)}
+.v8-ui .recorder-recognition{min-inline-size:0;margin:0;padding:0;border:0}
+.v8-ui .recorder-recognition legend{padding:0;margin-block-end:var(--ui-space-2);font-weight:650}
+.v8-ui .recorder-recognition-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-space-2);max-inline-size:22.5rem}
+.v8-ui .recorder-recognition-options label{position:relative;cursor:pointer}
+.v8-ui .recorder-recognition-options input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
+.v8-ui .recorder-recognition-options span{display:grid;place-items:center;min-block-size:48px;border:1px solid var(--v8-input-line);border-radius:var(--radius-sm);background:var(--surface);color:var(--v8-text);font-size:1rem}
+.v8-ui .recorder-recognition p{margin:var(--ui-space-2) 0 var(--ui-space-4);font-size:.875rem;color:var(--ui-text-muted)}
+.v8-ui .recorder-start-destination{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-2);margin:0 0 var(--ui-space-2);text-align:center}
+.v8-ui .recorder-start-destination svg{flex:none}
 .v8-ui .ploudrli-recorder .recorder-start{display:flex;inline-size:min(100%,22.5rem);min-block-size:56px;margin:0 auto var(--ui-space-2)}
 .v8-ui .recorder-setup-settings{border-inline-start:1px solid var(--line);padding-inline-start:var(--ui-space-6)}
 .v8-ui .recorder-setup-settings .recorder-settings{border-block-start:1px solid var(--line)}
@@ -202,6 +210,12 @@
 .v8-ui .recorder-signal-active .recorder-meter{max-inline-size:306px;block-size:52px}
 .v8-ui .recorder-signal-active .recorder-meter>span{block-size:4px}
 .v8-ui .recorder-elapsed{font-size:clamp(48px,8vw,60px);font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:.02em}
+.v8-ui .recorder-capture-summary{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-4)}
+.v8-ui .recorder-capture-choices{font-size:.875rem;text-align:start;color:var(--ui-text-muted)}
+.v8-ui .recorder-capture-choices p{margin:0}
+.v8-ui .recorder-list-type{color:var(--ui-text-muted)}
+.v8-ui .recorder-list-type .record-subtitle-item{display:inline-block;margin-inline-end:var(--ui-space-2)}
+.v8-ui .recorder-list-type svg{display:inline-block;inline-size:1em;block-size:1em;vertical-align:-.12em}
 .v8-ui .recorder-actions{display:grid;gap:var(--ui-space-3)}
 .v8-ui .recorder-actions>.button,.v8-ui .ploudrli-recorder .recorder-upload{min-block-size:56px}
 .v8-ui .ploudrli-recorder .recorder-upload{margin-block-start:var(--ui-space-4)}
@@ -241,7 +255,7 @@
   .v8-ui .recorder-setup{grid-template-columns:minmax(0,1fr);margin-block-start:var(--ui-space-2)}
   .v8-ui .recorder-ready-hint{display:none}
   .v8-ui .recorder-purposes legend{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .v8-ui .recorder-purpose>span{min-block-size:96px;block-size:auto;gap:var(--ui-space-1);font-size:.875rem}
+  .v8-ui .recorder-purpose>span{min-block-size:96px;gap:var(--ui-space-1);font-size:.875rem}
   .v8-ui .ploudrli-recorder .recorder-start{inline-size:100%}
   .v8-ui .recorder-setup-settings{border-inline-start:0;border-block-start:1px solid var(--line);padding:var(--ui-space-4) 0 0}
   .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{font-size:1rem}
@@ -249,8 +263,11 @@
   .v8-ui .recorder-signal-active{margin-block-end:var(--ui-space-4)}
   .v8-ui .recorder-signal-active .recorder-meter{max-inline-size:246px}
 }
+.v8-ui .recorder-only-capture .recorder-capture-summary{flex-direction:column;gap:var(--ui-space-2)}
+.v8-ui .recorder-only-capture .recorder-capture-choices{text-align:center}
 @media(forced-colors:active){
-  .v8-ui .recorder-purpose input:checked+span{border:2px solid Highlight}
+  .v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline-color:Highlight;border-color:Highlight}
+  .v8-ui :is(.recorder-purpose,.recorder-recognition) input:focus-visible+span{outline:2px solid Highlight;outline-offset:2px}
 }
 .v8-ui .wave{height:48px;margin:15px 0;display:flex;align-items:center;justify-content:center;gap:3px;overflow:hidden}
 .v8-ui .wave i{width:3px;flex:0 0 3px;background:#a8c2b7;border-radius:2px}

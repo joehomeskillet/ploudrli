@@ -136,9 +136,9 @@ _ASR_OFF = frozenset({'0', 'false', 'no', 'nein', 'off'})
 _ASR_MARK = ':asr=off:'
 
 
-def speech_recognition_requested(form, kind=recording_type.REPORT) -> bool:
+def speech_recognition_requested(form, kind=recording_type.REPORT, *, browser_take=False) -> bool:
     """Whether this upload wants a transcript job. Default is on."""
-    if recording_type.requires_diarization(kind):
+    if not browser_take and recording_type.requires_diarization(kind):
         return True
     raw = None if form is None else form.get('use_speech_recognition')
     if isinstance(raw, bool):
@@ -277,7 +277,7 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     origin = 'web-recorder' if str(form.get('from_recorder', '')).lower() == 'true' else 'web-upload'
     # Keep the default ref unchanged. The mark sits before ``time=`` so existing
     # parsers that split off the recording id still match.
-    asr_mark = '' if speech_recognition_requested(form, kind) else ':asr=off'
+    asr_mark = '' if speech_recognition_requested(form, kind, browser_take=bool(take_id)) else ':asr=off'
     try:
         selection = app_wiring.active_author_pool(owner_id)
         pool_id = selection.pool_id
