@@ -285,7 +285,7 @@ def update_source(config_id):
     if target_fields and target_fields != _TARGET_FIELDS:
         return _problem("INVALID_PAYLOAD")
     routing = bool(target_fields or folder_changes)
-    flags = [name for name in ("autosend_enabled", "eol_filter_enabled", "allow_source_delete") if name in body]
+    flags = (_FLAGS | {"allow_source_delete"}) & body.keys()
     backup = {key: body[field] for field, key in _BACKUP_FIELDS.items() if field in body}
     if not routing and not flags and not backup:
         return _problem("INVALID_PAYLOAD")

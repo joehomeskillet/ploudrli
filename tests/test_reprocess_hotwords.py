@@ -19,6 +19,8 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.app import app, db
@@ -27,6 +29,14 @@ from src.models.organization import Tag, Folder, RecordingTag
 
 # CSRF tokens are scoped to interactive sessions. Disable for the test client.
 app.config["WTF_CSRF_ENABLED"] = False
+
+
+@pytest.fixture(autouse=True)
+def _clinic_prompts_opt_in(monkeypatch):
+    """SA-24: the clinic ASR profile always applies and drops hotwords and
+    the initial prompt unless the prompt opt-in is on. These tests pin the
+    precedence chain, so they run with the opt-in."""
+    monkeypatch.setenv("CLINIC_ASR_PROMPTS_ENABLED", "1")
 
 
 PASSED = 0

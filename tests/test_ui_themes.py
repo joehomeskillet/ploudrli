@@ -169,13 +169,20 @@ def test_a_stored_theme_that_is_not_available_is_shown_as_the_default(user, clas
 # ---------------------------------------------------------------- before the first paint
 
 
+# The clinic error fallback is deliberately script-free and style-free
+# (tests/clinic/test_error_pages.py asserts no <script>/<style> in any error page),
+# so it cannot carry the pre-paint theme include. It replaces the Speakr error pages.
+_NO_THEME_PAGES = {os.path.join("errors", "minimal.html")}
+
+
 def _pages():
     pages = []
     for dirpath, _, files in os.walk(TEMPLATES):
         for name in files:
             if name.endswith(".html"):
                 text = open(os.path.join(dirpath, name), encoding="utf-8").read()
-                if "</head>" in text:
+                rel = os.path.relpath(os.path.join(dirpath, name), TEMPLATES)
+                if "</head>" in text and rel not in _NO_THEME_PAGES:
                     pages.append((os.path.relpath(os.path.join(dirpath, name), TEMPLATES), text))
     return pages
 
