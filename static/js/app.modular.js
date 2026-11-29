@@ -550,7 +550,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             const clinicViewMount = ref(null);
             const clinicLiveMount = ref(null);
-            const shouldReviewOnClose = () => clinicOrigin.value === 'clinic-live';
             const clinicOrigin = ref(initialClinicRoute.origin || defaultClinicView);
             const clinicActiveTab = computed(() => (currentView.value === 'clinic-correction' || isClinicDictationView(currentView.value)
                 ? clinicOrigin.value : currentView.value));
@@ -561,6 +560,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicCorrectionAdapter = adapter;
                 return () => { if (clinicCorrectionAdapter === adapter) clinicCorrectionAdapter = null; };
             };
+            const shouldReviewOnClose = () => clinicOrigin.value === 'clinic-live';
             // The correction view gets the user's permissions from the server.
             let clinicOpenAttempt = 0;
             watch([currentView, recorderOnly], () => { clinicOpenAttempt += 1; }, { flush: 'sync' });
@@ -738,7 +738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                     const action = editor?.hasDraft() ? await chooseClinicDeparture() : 'save';
                     attempt.result = !recorderOnly.value && action !== 'cancel'
-                        && Boolean(await editor?.depart(action, false, action === 'save' && attempt.route.reviewVocabulary === true));
+                        && Boolean(await editor?.depart(action, { review: action === 'save' && attempt.review }));
                 } catch {
                     attempt.result = false;
                 } finally {
@@ -747,12 +747,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     else resolveClinicNavigation(attempt);
                 }
             };
-            const beginClinicDeparture = (route, entry = null) => {
-                const attempt = { route, entry, focus: document.activeElement, result: null, restoringFrom: entry };
+            const beginClinicDeparture = (route, entry = null, review = false) => {
+                const attempt = { route, entry, review, focus: document.activeElement, result: null, restoringFrom: entry };
                 pendingClinicNavigation = attempt;
                 return attempt;
             };
-            const navigateClinic = (route, alreadyClosed = false) => {
+            const navigateClinic = (route, alreadyClosed = false, review = false) => {
                 if (pendingClinicNavigation) return;
                 if (!alreadyClosed && currentView.value === 'clinic-live' && route.view !== 'clinic-live'
                     && clinicLiveMount.value?.needsLeave()) {
@@ -760,10 +760,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     return;
                 }
                 if (!alreadyClosed && needsClinicDeparture(route)) {
-                    void checkClinicDeparture(beginClinicDeparture(route));
+                    void checkClinicDeparture(beginClinicDeparture(route, null, review));
                 } else pushClinicRoute(route);
             };
-            const requestClinicCorrectionClose = () => navigateClinic({ view: clinicOrigin.value, reviewVocabulary: shouldReviewOnClose() });
+            const requestClinicCorrectionClose = () => navigateClinic({ view: clinicOrigin.value }, false, shouldReviewOnClose());
             const closeClinicCorrection = () => navigateClinic({ view: clinicOrigin.value }, true);
             const goClinicView = (view) => navigateClinic({ view });
             const guardClinicHeaderLink = (event) => {
@@ -838,7 +838,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 applyClinicRoute(route, previousEntry, true);
             };
             if (clinicWorklist) {
-                if (!window.location.hash && !initialMobileView) {
+                if (initialEditorId && window.location.search) {
+                    history.replaceState(history.state, '', window.location.pathname + window.location.hash);
+                } else if (!window.location.hash && !initialMobileView) {
                     history.replaceState(history.state, '', CLINIC_VIEW_HASH[initialClinicRoute.view]);
                 }
                 clinicEntry = observeClinicEntry();

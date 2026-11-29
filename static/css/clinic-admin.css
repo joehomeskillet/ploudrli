@@ -689,6 +689,24 @@
 }
 .v8-ui .voc-entry-table { white-space: normal; }
 .v8-ui .voc-entry-table .wrap { min-width: 0; overflow-wrap: anywhere; }
+.v8-ui .vocabulary-ui .voc-entry-table .voc-select-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 48px;
+    min-height: 48px;
+    margin: 0;
+    cursor: pointer;
+}
+.v8-ui .voc-select-entry input { flex: none; }
+.v8-ui .voc-delete-entries {
+    max-height: min(30vh, 16rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    margin: 0;
+    padding-inline-start: var(--sp-5);
+    list-style: disc;
+}
 .v8-ui .voc-editor {
     border: 1px solid var(--line);
     border-radius: var(--radius);

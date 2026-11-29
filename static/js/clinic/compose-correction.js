@@ -1139,7 +1139,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false, reviewVocabulary = true } = {}) {
+    async function endSession(navigate, { action = 'save', notify = true, review = notify, allowSuspended = false } = {}) {
         if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value) return false;
         closing = true;
         try {
@@ -1168,7 +1168,8 @@ export function createCorrectionViewController(options) {
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose && reviewVocabulary) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && review) await opts.onSessionEnd(navigate);
+                if (disposed) return false;
                 if (disposed) return false;
             }
             if (!navigate || !notify) return true;
@@ -1204,11 +1205,11 @@ export function createCorrectionViewController(options) {
 
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
 
-    async function depart(action, allowSuspended = false, reviewVocabulary = false) {
+    async function depart(action, allowSuspended = false, review = false) {
         if (switchingUser.value || closing) return false;
         switchingUser.value = true;
         try {
-            return await endSession(true, { action, notify: false, allowSuspended, reviewVocabulary });
+            return await endSession(true, { action, notify: false, review, allowSuspended });
         } finally {
             switchingUser.value = false;
         }
@@ -1431,9 +1432,9 @@ const BODY_PROPS = {
     pool: { type: String, default: null },
     openMode: { type: String, default: '' },
     openAudioEdits: { type: Boolean, default: false },
-    shouldReviewOnClose: { type: Function, default: () => true },
     active: { type: Boolean, default: true },
     registerDeparture: { type: Function, default: null },
+    shouldReviewOnClose: { type: Function, default: () => true },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
@@ -1492,7 +1493,9 @@ export const CorrectionBody = {
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             unregisterDeparture = props.registerDeparture?.({
-                hasDraft: c.hasDraft, depart: c.depart, pauseAutosave: c.saver.pauseAutosave,
+                hasDraft: c.hasDraft,
+                depart: (action, { review = false } = {}) => c.depart(action, false, review),
+                pauseAutosave: c.saver.pauseAutosave,
             });
             c.start();
         });

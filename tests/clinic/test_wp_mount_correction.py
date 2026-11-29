@@ -335,6 +335,7 @@ def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
             expect(text).to_be_editable()
             text.fill(text.input_value() + " Prüfwortnavigation")
             editor.get_by_test_id("clinic-correction-back").click()
+            page.get_by_role("button", name="Speichern und verlassen").click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
             expect(review).to_have_count(0)
 
