@@ -17,8 +17,10 @@ import stat
 import tempfile
 import time
 from contextlib import contextmanager
+from urllib.parse import unquote, urlsplit
 
 from sqlalchemy import inspect, text
+from sqlalchemy.util import asbool
 
 # Arbitrary but fixed key for PostgreSQL advisory locking, derived from a name so
 # it cannot collide with an application lock chosen the same way.
@@ -64,13 +66,16 @@ def migration_lock(engine, logger=None, timeout=120):
             # run and a hardened server's timeout could kill it mid-hold.
             connection.commit()
         else:
-            # One lock file per database URL so unrelated databases on the same
-            # host do not serialise against each other.
-            digest = hashlib.sha256(str(engine.url).encode()).hexdigest()[:16]
-            lock_path = os.path.join(tempfile.gettempdir(), f'speakr_migration_{digest}.lock')
-            # O_NOFOLLOW: the path is predictable and under a shared temp dir, so a
-            # symlink planted there must not be followed and truncated. 0o600 keeps
-            # other local users from pre-creating or reading it.
+            database = engine.url.database if engine.name == 'sqlite' else None
+            if database and database.startswith('file:') and asbool(engine.url.query.get('uri', False)):
+                database = None if engine.url.query.get('mode') == 'memory' else unquote(urlsplit(database).path)
+            if database and database != ':memory:':
+                lock_path = f'{database}.migration.lock'
+            else:
+                digest = hashlib.sha256(str(engine.url).encode()).hexdigest()[:16]
+                lock_path = os.path.join(tempfile.gettempdir(), f'speakr_migration_{digest}.lock')
+            # Refuse symlinks and create owner-only files. Keep the inode so
+            # current and future waiters always contend on the same lock file.
             handle = os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+')
             deadline = time.monotonic() + timeout
             while True:
