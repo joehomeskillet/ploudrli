@@ -64,10 +64,12 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
             recorder_url = app_base + "/#/neu"
             page.goto(recorder_url)
             view = page.get_by_test_id("clinic-recording-view")
-            start = view.get_by_test_id("rec-start")
+            start = view.get_by_test_id("rec-begin")
             edit = view.get_by_test_id("edit-created-audio")
             expect(start).to_be_enabled()
             expect(edit).to_be_hidden()
+            recognition = view.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True)
+            recognition.get_by_role("radio", name="Nein", exact=True).check()
             capture("empty")
 
             posts = []
@@ -78,33 +80,20 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
 
             page.on("request", track_post)
             start.click()
-            view.get_by_test_id("rec-begin").click()
             page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-            view.get_by_test_id("rec-stop").click()
-            expect(view.get_by_test_id("rec-send")).to_be_enabled()
-            save = view.get_by_role("button", name="Entwurf sichern", exact=True)
-            expect(save).to_be_enabled()
-            if _CAPTURE:
-                page.wait_for_function("""() => {
-                    const audio = document.querySelector('[data-testid="clinic-recording-view"] audio');
-                    return audio && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-                        && Number.isFinite(audio.duration) && !audio.seeking && audio.currentTime === 0;
-                }""")
-            capture("review")
             with page.expect_response(app_base + "/upload") as upload:
-                save.click()
+                view.get_by_test_id("rec-stop").click()
             assert upload.value.status == 202, upload.value.text()
             dictation_id = upload.value.json()["dictation_id"]
             dictation_url = f"{app_base}/api/clinic/v1/dictations/{dictation_id}"
-            created_id = view.get_by_test_id("created-id")
-            expect(created_id).to_have_text(dictation_id)
-            expect(page).to_have_url(recorder_url)
             detail = page.request.get(dictation_url + "/detail")
             assert detail.ok, detail.text()
             assert detail.json()["status_axes"]["workflow"] == "neu_angelegt"
-            capture("saved-draft")
-
             if size in MOBILE_VIEWPORTS:
+                expect(page).to_have_url(recorder_url)
+                expect(view.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+                expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+                capture("saved-draft")
                 expect(edit).to_be_hidden()
                 current = dictation_url + "/audio-revisions/current"
                 before = page.request.get(current).json()
@@ -113,13 +102,13 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                 row.get_by_role("button", name="Weiter aufnehmen").click()
                 expect(start).to_be_enabled()
                 start.click()
-                view.get_by_test_id("rec-begin").click()
                 page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
-                view.get_by_test_id("rec-stop").click()
                 with page.expect_response(lambda res: res.url.endswith("/audio-edits")) as added:
-                    save.click()
+                    view.get_by_test_id("rec-stop").click()
                 assert added.value.ok, added.value.text()
-                expect(created_id).to_have_text(dictation_id)
+                assert added.value.url == dictation_url + "/audio-edits"
+                expect(view.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+                expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
                 after = page.request.get(current).json()
                 assert before["revision_id"] != after["revision_id"]
                 assert len(after["segments"]) > len(before["segments"])
@@ -128,20 +117,27 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                 capture("continued-draft")
                 return
 
-            expect(edit).to_be_enabled()
+            editor_url = f"{app_base}/#/diktat/{dictation_id}"
+            expect(page).to_have_url(editor_url)
+            expect(view).to_be_hidden()
+            editor = page.get_by_test_id("clinic-correction-view")
+            expect(editor.get_by_role("heading", name="Schreibplatz", exact=True)).to_be_visible()
+            expect(editor.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+            capture("saved-draft")
+            row = page.locator(f'[data-row][data-id="{dictation_id}"]')
             for attempt in range(2):
-                edit.click()
-                editor = page.get_by_test_id("clinic-correction-view")
                 expect(editor).to_be_visible()
-                expect(page).to_have_url(recorder_url)
-                with page.expect_response(
-                    lambda response: response.url == dictation_url + "/leases" and response.request.method == "POST"
-                ) as lease:
-                    editor.locator('[data-action="acquire"]').click()
-                assert lease.value.ok, lease.value.text()
-                assert lease.value.json()["dictation_id"] == dictation_id
+                expect(page).to_have_url(editor_url)
+                expect(editor).to_have_attribute("aria-busy", "false")
+                expect(editor.get_by_role("button", name="Bearbeitung beenden", exact=True)).to_be_visible()
+                lease = page.request.get(dictation_url + "/leases")
+                assert lease.ok and lease.json()["held"]
+                generation = lease.json()["generation"]
+                options = editor.get_by_role("button", name="Diktatdetails und Wiedergabeoptionen", exact=True)
+                options.click()
                 drawer = editor.get_by_test_id("context-drawer")
                 expect(drawer).to_have_attribute("data-open", "true")
+                drawer.get_by_role("button", name="Audio bearbeiten", exact=True).click()
                 panel = drawer.get_by_test_id("audio-edit-panel")
                 expect(panel).to_be_visible()
                 start_field = panel.get_by_label("Start (s)", exact=True)
@@ -186,9 +182,9 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                             apply("Rückgängig")
                         expect(panel.get_by_role("button", name="Rückgängig", exact=True)).to_be_disabled()
                         assert audio_digest() == original
-                    first_generation = lease.value.json()["generation"]
+                    first_generation = generation
                 elif not _CAPTURE:
-                    assert lease.value.json()["generation"] > first_generation
+                    assert generation > first_generation
                     current_url = dictation_url + "/audio-revisions/current"
                     before = page.request.get(current_url).json()
                     token = page.request.get(app_base + "/api/csrf-token").json()["csrf_token"]
@@ -201,12 +197,17 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                     assert stale.status in (409, 423), stale.text()
                     assert page.request.get(current_url).json() == before
                 drawer.get_by_test_id("drawer-close").click()
-                editor.get_by_test_id("close").click()
+                expect(options).to_be_focused()
+                with page.expect_response(dictation_url + "/leases/release") as released:
+                    page.get_by_test_id("clinic-correction-back").click()
+                assert released.value.ok, released.value.text()
                 expect(editor).to_be_hidden()
-                expect(created_id).to_have_text(dictation_id)
-                expect(edit).to_be_enabled()
-                expect(edit).to_be_focused()
-                expect(page).to_have_url(recorder_url)
+                expect(page.get_by_role("heading", name="Aufnahmen", exact=True)).to_be_visible()
+                expect(row).to_be_visible()
+                if attempt == 0:
+                    row.click()
+                else:
+                    expect(row).to_be_focused()
 
             assert posts.count(app_base + "/upload") == 1
             assert not any(url.endswith("/send") for url in posts), posts

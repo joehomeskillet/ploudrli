@@ -336,7 +336,7 @@ describe('statistics CSV export', () => {
         });
         expect(downloadCsv).toHaveBeenCalledTimes(1);
         expect(downloadCsv).toHaveBeenCalledWith(csv);
-        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: '', exportStatus: 'Download gestartet: statistics.csv' });
+        expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: '', exportStatus: 'Datei wird heruntergeladen.' });
         expect(ACTIVITY_TEMPLATE).toContain('aria-label="CSV exportieren" @click="exportCsv()"');
     });
 
@@ -358,10 +358,10 @@ describe('statistics CSV export', () => {
 
     it.each([
         ['400', { outcome: 'validation', status: 400 }, 'Bitte prüfen Sie die Statistikfilter.'],
-        ['400 with report', { outcome: 'validation', status: 400 }, 'CSV ist nur für «Diktate: Anzahl und Dauer» ohne Benutzer-ID-Filter verfügbar. Wählen Sie diesen Bericht und lassen Sie beide Benutzer-ID-Felder leer.', 'turnaround'],
+        ['400 with report', { outcome: 'validation', status: 400 }, 'Wählen Sie «Diktate: Anzahl und Dauer» und lassen Sie die Personenfilter leer.', 'turnaround'],
         ['403', { outcome: 'permission', status: 403 }, 'Keine Berechtigung für diese Statistik.'],
         ['409', { outcome: 'conflict', status: 409 }, 'Die Berechtigungen haben sich geändert. Bitte neu laden.'],
-        ['HTML', ok(new Blob(['<html></html>'], { type: 'text/html' })), 'Der Server hat keine gültige CSV-Datei geliefert.'],
+        ['HTML', ok(new Blob(['<html></html>'], { type: 'text/html' })), 'Die Datei konnte nicht erstellt werden.'],
         ['network failure', { outcome: 'network' }, 'Die CSV-Datei konnte nicht heruntergeladen werden. Bitte erneut versuchen.'],
     ])('shows a German alert and does not download on %s', async (_label, response, message, report = '') => {
         const downloadCsv = vi.fn();
@@ -516,7 +516,7 @@ describe('history section', () => {
         const client = fakeClient();
         const ctrl = createActivityController({ client, currentUser: { id: 7 } });
         expect(ctrl.openHistory('nicht-gueltig')).toBe(false);
-        expect(ctrl.state.historyMessage).toBe('Bitte eine gültige Diktat-ID eingeben.');
+        expect(ctrl.state.historyMessage).toBe('Wählen Sie ein Diktat aus der Liste oder geben Sie seine Nummer ein.');
         expect(ctrl.state.dictationId).toBeNull();
         expect(ctrl.openHistory(' ' + D.toUpperCase() + ' ')).toBe(true);
         expect(ctrl.state.dictationId).toBe(D);

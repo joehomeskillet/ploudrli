@@ -207,8 +207,13 @@ def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, 
             page.locator("[data-user-menu-toggle]").first.click()
             page.get_by_test_id("nav-clinic-offline").click()
             offline = page.locator(".clinic-offline")
-            expect(offline.get_by_test_id("notice")).to_contain_text("nicht freigegeben")
-            expect(offline.get_by_role("heading", name="Lokale Entwürfe")).to_have_count(0)
+            expect(offline.get_by_test_id("notice")).to_have_text(
+                "Für dieses Gerät sind lokale Entwürfe gesperrt. Gespeicherte Diktate finden Sie in der Arbeitsliste."
+            )
+            drafts = offline.get_by_role("region", name="Lokale Entwürfe", exact=True)
+            expect(drafts.get_by_test_id("drafts-unavailable")).to_be_visible()
+            expect(drafts.get_by_role("table")).to_have_count(0)
+            expect(offline.get_by_test_id("unlock")).to_have_count(0)
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

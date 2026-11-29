@@ -410,24 +410,22 @@
                         </div>
                     </div>
                     <p class="text-xs text-[var(--text-muted)] mb-4" v-if="overview"
-                       v-text="t('adminDashboard.statsPage.rangeNote', { start: formatDay(overview.start), end: formatDay(overview.end), count: overview.days })"></p>
+                       v-text="formatDay(overview.start) + ' – ' + formatDay(overview.end)"></p>
 
                     <!-- Overview: the range against the range before it -->
                     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
                         <div v-for="card in overviewCards" :key="card.key"
-                             class="bg-[var(--bg-tertiary)] p-3 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <p class="text-xs font-medium text-[var(--text-muted)] flex items-center gap-1.5 truncate">
-                                <i :class="card.icon" class="text-[var(--text-accent)]"></i><span v-text="card.label"></span>
-                            </p>
+                             class="border-t border-[var(--border-primary)] pt-3 min-w-0">
+                            <p class="text-xs font-medium text-[var(--text-muted)]" v-text="card.label"></p>
                             <p class="text-2xl font-semibold text-[var(--text-primary)] mt-1 truncate" v-text="card.value"></p>
-                            <p class="text-xs mt-0.5 leading-snug sm:truncate text-[var(--text-muted)]" v-text="card.note || ' '"></p>
+                            <p v-if="card.note" class="text-xs mt-0.5 leading-snug text-[var(--text-muted)]" v-text="card.note"></p>
                         </div>
                     </div>
 
                     <!-- Activity and health -->
                     <div class="grid grid-cols-1 lg:grid-cols-3 lg:items-start gap-6 mb-6">
-                        <div class="lg:col-span-2 bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h4 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.recordingsPerDay')}</h4>
+                        <div class="lg:col-span-2 border-t border-[var(--border-primary)] pt-4 min-w-0">
+                            <h2 class="text-base font-semibold mb-3">${t('adminDashboard.statsPage.recordingsPerDay')}</h2>
                             <div class="h-56"><canvas id="statsRecordingsChart"></canvas></div>
                             <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                                 <div>
@@ -448,13 +446,12 @@
 
                         <div class="flex flex-col gap-6 min-w-0">
                             <!-- Health: states now, the job queue, the latest failures -->
-                            <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm">
-                                <h4 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.health')}</h4>
+                            <div class="border-t border-[var(--border-primary)] pt-4">
+                                <h2 class="text-base font-semibold mb-3">{% if clinic_mode %}Verarbeitung{% else %}${t('adminDashboard.statsPage.health')}{% endif %}</h2>
                                 <dl class="grid gap-y-1.5 text-sm">
                                     <template v-for="s in statusRows" :key="s.key">
                                         <div class="flex items-center justify-between gap-2 min-w-0">
-                                            <dt class="flex items-center gap-1.5 min-w-0 text-[var(--text-secondary)]">
-                                                <span class="inline-block w-2 h-2 rounded-full flex-shrink-0" aria-hidden="true" :style="{ backgroundColor: s.color }"></span>
+                                            <dt class="min-w-0 text-[var(--text-secondary)]">
                                                 <span class="min-w-0 break-words" v-text="s.label"></span>
                                             </dt>
                                             <dd class="font-semibold text-[var(--text-primary)]" v-text="(s.value || 0).toLocaleString(uiLocale())"></dd>
@@ -462,45 +459,43 @@
                                     </template>
                                 </dl>
                                 <p class="mt-3 text-sm text-[var(--text-secondary)]">
-                                    <i class="fas fa-layer-group mr-1 text-[var(--text-muted)]"></i>
                                     <span v-text="t('adminDashboard.jobQueue', { queued: stats.jobs.queued, running: stats.jobs.running })"></span>
                                     <span v-if="stats.jobs.failed_7d" class="ml-2 text-[var(--text-danger-strong)]"
                                           v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
                                 </p>
-                                <div v-if="overview && overview.failed_recent.length" class="mt-3 border-t border-[var(--border-primary)] pt-3">
-                                    <p class="text-xs font-medium text-[var(--text-muted)] mb-1.5">${t('adminDashboard.statsPage.latestFailures')}</p>
-                                    <ul class="space-y-1.5">
-                                        <li v-for="f in overview.failed_recent" :key="f.id" class="text-xs min-w-0" :title="f.error">
-                                            <p class="text-[var(--text-primary)] truncate" v-text="'#' + f.id"></p>
+                                <details v-if="overview && overview.failed_recent.length" class="mt-3 border-t border-[var(--border-primary)] pt-3">
+                                    <summary class="cursor-pointer text-sm">${t('adminDashboard.statsPage.latestFailures')}</summary>
+                                    <ul class="space-y-1.5 mt-2">
+                                        <li v-for="f in overview.failed_recent" :key="f.id" class="text-xs min-w-0">
                                             <p class="flex flex-wrap gap-x-2 text-[var(--text-muted)]">
+                                                <span>{% if clinic_mode %}Vorgang ${ f.id }{% else %}#${ f.id }{% endif %}</span>
                                                 <span class="min-w-0 break-words" v-text="f.username"></span>
                                                 <span v-text="formatDate(f.created_at)"></span>
                                             </p>
                                             <p v-if="f.error" class="break-words text-[var(--text-muted)]" v-text="f.error"></p>
                                         </li>
                                     </ul>
-                                </div>
+                                </details>
                             </div>
 
                             <!-- Voice embedding compatibility (#380). The admin
                                  notification's link lands on this anchor. -->
                             <div id="voice-embeddings" v-if="voiceEmbedding.supported !== false"
-                                 class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                                 class="border-t border-[var(--border-primary)] pt-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                    <h4 class="text-md font-medium text-[var(--text-secondary)]">${t('adminDashboard.voiceEmbedding.title')}</h4>
-                                    <span class="px-2 py-0.5 rounded text-xs font-semibold"
-                                          :class="voiceEmbedding.status === 'ok' ? 'bg-[var(--bg-success)] text-[var(--text-success-strong)]' : (voiceEmbedding.status === 'changed' ? 'bg-[var(--bg-danger)] text-[var(--text-danger-strong)]' : 'bg-[var(--bg-secondary)] text-[var(--text-muted)]')"
+                                    <h2 class="text-base font-semibold">{% if clinic_mode %}Stimmprofile{% else %}${t('adminDashboard.voiceEmbedding.title')}{% endif %}</h2>
+                                    <span class="text-xs font-semibold"
+                                          :class="voiceEmbedding.status === 'changed' ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-muted)]'"
                                           v-text="voiceEmbedding.status === 'ok' ? t('adminDashboard.voiceEmbedding.statusOk') : (voiceEmbedding.status === 'changed' ? t('adminDashboard.voiceEmbedding.statusChanged') : t('adminDashboard.voiceEmbedding.statusUnknown'))"></span>
                                 </div>
-                                <p class="text-xs text-[var(--text-muted)] mb-2">${t('adminDashboard.voiceEmbedding.help')}</p>
                                 <p class="text-xs text-[var(--text-secondary)] mb-2 flex flex-wrap gap-x-3">
-                                    <span v-if="voiceEmbedding.dimension">${t('adminDashboard.voiceEmbedding.dimension')}: <span class="font-medium" v-text="voiceEmbedding.dimension"></span></span>
                                     <span v-if="voiceEmbedding.checked_at" class="text-[var(--text-muted)]">${t('adminDashboard.voiceEmbedding.lastChecked')}: <span v-text="formatDate(voiceEmbedding.checked_at)"></span></span>
                                 </p>
                                 <!-- Diagnostic string and voice spaces, one per embedding model
                                      seen. Profiles are only compared within their space. -->
-                                <details v-if="voiceEmbedding.detail || (voiceEmbedding.spaces && voiceEmbedding.spaces.length)" class="mb-3 text-xs">
-                                    <summary class="cursor-pointer text-[var(--text-secondary)]" v-text="t('adminDashboard.voiceEmbedding.spacesTitle')"></summary>
+                                <details v-if="voiceEmbedding.dimension || voiceEmbedding.detail || (voiceEmbedding.spaces && voiceEmbedding.spaces.length)" class="mb-3 text-xs">
+                                    <summary class="cursor-pointer text-[var(--text-secondary)]">{% if clinic_mode %}Technische Details{% else %}${t('adminDashboard.voiceEmbedding.spacesTitle')}{% endif %}</summary>
+                                    <p v-if="voiceEmbedding.dimension" class="mt-2">${t('adminDashboard.voiceEmbedding.dimension')}: <span class="font-medium" v-text="voiceEmbedding.dimension"></span></p>
                                     <p v-if="voiceEmbedding.detail" class="mt-2 text-[var(--text-muted)] font-mono break-words" v-text="voiceEmbedding.detail"></p>
                                     <div class="overflow-x-auto">
                                     <table v-if="voiceEmbedding.spaces && voiceEmbedding.spaces.length" class="w-full mt-2">
@@ -530,10 +525,10 @@
                                 </details>
                                 <div class="flex flex-wrap gap-2">
                                     <button @click="checkVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--ghost">
-                                        <i class="fas fa-sync-alt mr-1" :class="{ 'fa-spin': voiceEmbeddingBusy }"></i>${t('adminDashboard.voiceEmbedding.checkNow')}
+                                        ${t('adminDashboard.voiceEmbedding.checkNow')}
                                     </button>
                                     <button @click="rebaselineVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--danger">
-                                        <i class="fas fa-redo mr-1"></i>${t('adminDashboard.voiceEmbedding.rebaseline')}
+                                        ${t('adminDashboard.voiceEmbedding.rebaseline')}
                                     </button>
                                 </div>
                             </div>
@@ -541,15 +536,14 @@
                     </div>
 
                     <!-- Usage and cost -->
-                    <h4 class="text-lg font-medium text-[var(--text-secondary)] mb-4">
-                        <i class="fas fa-coins mr-2"></i>${t('adminDashboard.statsPage.usageAndCost')}
-                    </h4>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <details class="border-t border-[var(--border-primary)] pt-4 mb-6"{% if not clinic_mode %} open{% endif %}>
+                    <summary class="cursor-pointer text-base font-semibold">${t('adminDashboard.statsPage.usageAndCost')}</summary>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
                         <div class="lg:col-span-2 bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.llmTokensPerDay')}</h5>
+                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">{% if clinic_mode %}Sprachmodell: Tokens pro Tag{% else %}${t('adminDashboard.statsPage.llmTokensPerDay')}{% endif %}</h5>
                             <div class="h-64"><canvas id="statsOperationsChart"></canvas></div>
                             <p v-if="overview && overview.usage.cache_reads" class="text-xs text-[var(--text-muted)] mt-2">
-                                <i class="fas fa-bolt mr-1 text-[var(--text-accent)]"></i><span v-text="t('adminDashboard.statsPage.cacheLine', { reads: formatCompact(overview.usage.cache_reads), writes: formatCompact(overview.usage.cache_writes) })"></span>
+                                <span v-text="t('adminDashboard.statsPage.cacheLine', { reads: formatCompact(overview.usage.cache_reads), writes: formatCompact(overview.usage.cache_writes) })"></span>
                             </p>
                         </div>
                         <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
@@ -557,7 +551,7 @@
                             <div class="h-48"><canvas id="statsMinutesChart"></canvas></div>
                         </div>
                         <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.embeddingTokensPerDay')}</h5>
+                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">{% if clinic_mode %}Textsuche: Tokens pro Tag{% else %}${t('adminDashboard.statsPage.embeddingTokensPerDay')}{% endif %}</h5>
                             <div class="h-48"><canvas id="statsEmbeddingChart"></canvas></div>
                         </div>
                         <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
@@ -594,11 +588,11 @@
                         </div>
                     </div>
 
+                    </details>
+
                     <!-- Users: one sortable table, budgets are monthly -->
-                    <h4 class="text-lg font-medium text-[var(--text-secondary)] mb-4">
-                        <i class="fas fa-users mr-2"></i>${t('adminDashboard.statsPage.users')}
-                    </h4>
-                    <div class="bg-[var(--bg-tertiary)] rounded-lg border border-[var(--border-primary)] shadow-sm overflow-x-auto mb-2">
+                    <h2 class="text-base font-semibold mb-4">${t('adminDashboard.statsPage.users')}</h2>
+                    <div class="overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="text-left text-xs text-[var(--text-muted)] border-b border-[var(--border-primary)]">
@@ -644,23 +638,60 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.usersNote')}</p>
                   </div><!-- /.tab-scroll -->
-                  <div class="tab-footer"></div>
+                  {% if not clinic_mode %}<div class="tab-footer"></div>{% endif %}
                 </div>
 
                 {% if clinic_mode %}
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
                 {% endif %}
                 <!-- System Settings Tab -->
+                {% set clinic_setting_labels = {
+                    'asr_async_jobs': 'Transkription im Hintergrund',
+                    'asr_timeout_seconds': 'Zeitlimit für die Transkription',
+                    'audit_log_enabled': 'Protokollierung',
+                    'audit_log_record_views': 'Aufrufe und Wiedergaben protokollieren',
+                    'audit_log_retention_days': 'Aufbewahrung des Protokolls (Tage)',
+                    'audit_log_store_ip': 'IP-Adressen im Protokoll',
+                    'auto_export_delete_with_recording': 'Automatisch exportierte Datei mitlöschen',
+                    'custom_banner': 'Hinweis auf der Startseite',
+                    'default_audio_player_position': 'Position des Audioplayers',
+                    'default_color_scheme': 'Standard-Farbschema',
+                    'default_storage_quota_mb': 'Speicherlimit für neue Konten (MB)',
+                    'default_timezone': 'Standard-Zeitzone',
+                    'default_ui_theme': 'Standard-Ansicht',
+                    'disable_auto_summarization': 'Automatische Zusammenfassung ausschalten',
+                    'disable_auto_translation': 'Automatische Übersetzung ausschalten',
+                    'help_center_label': 'Name des Hilfelinks',
+                    'help_center_url': 'Adresse des Hilfelinks',
+                    'login_lockout_minutes': 'Dauer der Anmeldesperre (Min.)',
+                    'login_max_failed_attempts': 'Fehlversuche bis zur Anmeldesperre',
+                    'max_audio_only_video_size_mb': 'Dateilimit für Videos ohne Bildspeicherung (MB)',
+                    'max_concurrent_uploads': 'Gleichzeitige Uploads',
+                    'max_file_size_mb': 'Dateilimit für Audio',
+                    'permission_create_groups': 'Wer Gruppen anlegen darf',
+                    'recording_disclaimer': 'Hinweis vor der Aufnahme',
+                    'recording_tombstone_days': 'Aufbewahrung der Löschvermerke (Tage)',
+                    'session_idle_timeout_minutes': 'Automatisch abmelden nach (Min.)',
+                    'transcript_length_limit': 'Maximale Textlänge für das Sprachmodell',
+                    'upload_disclaimer': 'Hinweis vor dem Upload',
+                    'user_search_scope': 'Wer bei der Benutzersuche angezeigt wird',
+                    'users_can_delete': 'Benutzer dürfen eigene Aufnahmen löschen',
+                    'video_passthrough_asr': 'Video an den Transkriptionsdienst senden',
+                    'video_retention': 'Originalvideo behalten',
+                } %}
+                {% set clinic_hidden_settings = [
+                    'api_query_tokens_enabled', 'audit_log_notice_dismissed', 'embedding_identifier',
+                    'embedding_model_name', 'enable_folders', 'sso_api_allowed_clients',
+                    'sso_api_client_names', 'sso_api_client_scopes', 'sso_api_exchange_clients',
+                    'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles',
+                ] %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
                   <div class="tab-scroll">
                     <div class="flex justify-between items-center mb-4">
                         {% if clinic_mode %}<header class="pagehead"><h1>Systemeinstellungen</h1></header>
                         {% else %}<h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('adminDashboard.systemSettings')}</h3>{% endif %}
-                        <button @click="loadSettings" class="btn btn--primary">
-                            <i class="fas fa-sync-alt mr-2"></i> ${t('buttons.refresh')}
-                        </button>
+                        <button @click="loadSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
                     </div>
 
                     <!-- Transcription Models curation. Single bordered
@@ -672,78 +703,67 @@
                          (transcription_models_visible_json,
                          transcription_default_model) are filtered out
                          of the settings list below — managed here. -->
-                    <div class="mb-6 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+                    <div class="mb-6 border-t border-[var(--border-primary)]">
                         <!-- Section header -->
-                        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-primary)]">
+                        <div class="flex flex-wrap items-center justify-between gap-3 py-3">
                             <div class="min-w-0">
-                                <h4 class="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                                    <i class="fas fa-microphone-lines text-[var(--text-accent)]"></i>
-                                    {% if clinic_mode %}<span>Modellkatalog für die Aufnahme</span>{% else %}<span>${ t('adminDashboard.transcriptionModels') }</span>{% endif %}
-                                </h4>
-                                {% if clinic_mode %}<p class="t-meta">Sichtbare Modelle und Anzeigenamen für die Aufnahme. Der Katalogstandard gilt für die CPU-Transkription, solange in der Modellwahl keine eigene CPU-Kennung festgelegt ist.</p>{% else %}<p class="text-xs text-[var(--text-muted)] mt-0.5">${ t('adminDashboard.transcriptionModelsDesc') }</p>{% endif %}
+                                <h2 class="text-base font-semibold">{% if clinic_mode %}Modelle für die Aufnahme{% else %}${ t('adminDashboard.transcriptionModels') }{% endif %}</h2>
+                                {% if clinic_mode %}<p class="t-meta">Die Standardwahl gilt für den Prozessor, bis Sie unter «Modellwahl» ein anderes Modell festlegen.</p>{% endif %}
                             </div>
                             <button @click="discoverTranscriptionModels" :disabled="discoveringModels"
                                     class="btn btn--ghost flex-shrink-0 whitespace-nowrap">
-                                <i :class="discoveringModels ? 'fas fa-spinner fa-spin' : 'fas fa-search'"></i>
-                                <span>${ discoveringModels ? t('adminDashboard.discovering') : t('adminDashboard.discover') }</span>
+                                <span>{% if clinic_mode %}${ discoveringModels ? 'Modelle werden gesucht …' : 'Modelle suchen' }{% else %}${ discoveringModels ? t('adminDashboard.discovering') : t('adminDashboard.discover') }{% endif %}</span>
                             </button>
                         </div>
 
                         <!-- Connector info / error banners -->
                         <div v-if="modelDiscoveryError" class="banner banner--danger mx-4 mt-3">
-                            <i class="fas fa-exclamation-triangle"></i>
                             <span>${ modelDiscoveryError }</span>
                         </div>
                         <div v-if="modelDiscoveryResult" class="px-4 pt-3 text-xs text-[var(--text-muted)]">
-                            ${ t('adminDashboard.activeConnector') }: <code class="bg-[var(--bg-tertiary)] px-1.5 py-0.5 rounded text-[var(--text-secondary)]">${ modelDiscoveryResult.connector }</code>
-                            <span v-if="!modelDiscoveryResult.supported"> · ${ t('adminDashboard.noDiscoveryApi') }</span>
+                            {% if clinic_mode %}Dienst{% else %}${ t('adminDashboard.activeConnector') }{% endif %}: ${ modelDiscoveryResult.connector }
+                            <span v-if="!modelDiscoveryResult.supported"> · {% if clinic_mode %}Fügen Sie Modelle von Hand hinzu.{% else %}${ t('adminDashboard.noDiscoveryApi') }{% endif %}</span>
                         </div>
 
                         <!-- Models table -->
-                        <div v-if="visibleTranscriptionModels.length > 0 || (modelDiscoveryResult && modelDiscoveryResult.models && modelDiscoveryResult.models.length > 0)"
-                             class="px-1 py-2">
+                        <div v-if="transcriptionModelRows.length"
+                             class="overflow-x-auto py-2">
                             <table class="w-full text-sm">
                                 <thead>
                                     <tr class="text-left t-label">
                                         <th class="py-2 px-3 w-16">${ t('adminDashboard.modelVisible') }</th>
                                         <th class="py-2 px-3 w-16">${ t('transcriptTemplates.default') }</th>
-                                        <th class="py-2 px-3">${ t('adminDashboard.modelId') }</th>
-                                        <th class="py-2 px-3">${ t('adminDashboard.modelLabel') }</th>
+                                        <th class="py-2 px-3">{% if clinic_mode %}Modell{% else %}${ t('adminDashboard.modelId') }{% endif %}</th>
+                                        <th class="py-2 px-3">${ t('adminDashboard.friendlyLabel') }</th>
                                         <th class="py-2 px-3 w-24">${ t('adminDashboard.modelSource') }</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-for="row in transcriptionModelRows" :key="row.value"
                                         class="border-t border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-colors">
-                                        <td class="py-2 px-3 text-center"><input type="checkbox" v-model="row.visible" class="h-4 w-4"></td>
-                                        <td class="py-2 px-3 text-center"><input type="radio" :value="row.value" v-model="transcriptionDefaultModel" :disabled="!row.visible" class="h-4 w-4"></td>
+                                        <td class="py-2 px-3 text-center"><input type="checkbox" v-model="row.visible" class="h-4 w-4" :aria-label="t('adminDashboard.modelVisible') + ': ' + row.value"></td>
+                                        <td class="py-2 px-3 text-center"><input type="radio" :value="row.value" v-model="transcriptionDefaultModel" :disabled="!row.visible" class="h-4 w-4" :aria-label="t('transcriptTemplates.default') + ': ' + row.value"></td>
                                         <td class="py-2 px-3 font-mono text-xs text-[var(--text-primary)]">${ row.value }</td>
-                                        <td class="py-2 px-3"><input type="text" v-model="row.label" class="field field--sm" :placeholder="t('adminDashboard.friendlyLabel')"></td>
-                                        <td class="py-2 px-3 text-xs text-[var(--text-muted)]">${ row.source }</td>
+                                        <td class="py-2 px-3"><input type="text" v-model="row.label" class="field field--sm" :placeholder="t('adminDashboard.friendlyLabel')" :aria-label="t('adminDashboard.friendlyLabel') + ': ' + row.value"></td>
+                                        <td class="py-2 px-3 text-xs text-[var(--text-muted)]">{% if clinic_mode %}${ row.source === 'manual' ? 'Manuell' : (row.source === 'saved' || row.source === 'saved + discovered' ? 'Gespeichert' : 'Gefunden') }{% else %}${ row.source }{% endif %}</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
-                        <div v-else class="empty">
-                            <div class="empty__icon"><i class="fas fa-microphone-lines"></i></div>
-                            <div class="empty__title">${ t('adminDashboard.noModelsConfigured') }</div>
-                            <div class="empty__body">${ t('adminDashboard.noModelsConfiguredHelp') }</div>
-                        </div>
+                        <p v-else class="py-3 text-sm text-[var(--text-muted)]">{% if clinic_mode %}Keine Modelle eingerichtet.{% else %}${ t('adminDashboard.noModelsConfigured') }{% endif %}</p>
 
                         <!-- Action row -->
-                        <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-tertiary)]">
+                        <div class="flex flex-wrap items-center gap-2 py-3 border-t border-[var(--border-primary)]">
                             <button @click="addManualTranscriptionModel" class="btn btn--ghost btn--sm">
-                                <i class="fas fa-plus"></i><span>${ t('adminDashboard.addModelId') }</span>
+                                {% if clinic_mode %}Modell hinzufügen{% else %}${ t('adminDashboard.addModelId') }{% endif %}
                             </button>
-                            <span v-if="modelSaveMessage" class="text-sm ml-2"
+                            <span v-if="modelSaveMessage" class="text-sm" role="status"
                                   :class="modelSaveError ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-success-strong)]'">
-                                <i :class="modelSaveError ? 'fas fa-exclamation-circle' : 'fas fa-check-circle'" class="mr-1"></i>
-                                ${ modelSaveMessage }
+                                {% if clinic_mode %}${ modelSaveError ? 'Die Auswahl konnte nicht gespeichert werden.' : modelSaveMessage }{% else %}${ modelSaveMessage }{% endif %}
                             </span>
                             <button @click="saveVisibleTranscriptionModels" :disabled="savingModels"
                                     class="btn btn--primary btn--sm ml-auto">
-                                <i :class="savingModels ? 'fas fa-spinner fa-spin' : 'fas fa-save'"></i>
                                 <span>${ savingModels ? t('adminDashboard.saving') : t('adminDashboard.saveSelection') }</span>
                             </button>
                         </div>
@@ -755,31 +775,32 @@
                          transcription_default_model) so the admin
                          can't accidentally edit the raw JSON / model
                          string here and put them out of sync. -->
-                    <div class="space-y-4">
-                        <div v-for="setting in displayedSettings" :key="setting.id" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm">
+                    <details class="border-t border-[var(--border-primary)] pt-4"{% if not clinic_mode %} open{% endif %}>
+                        <summary class="cursor-pointer text-base font-semibold">{% if clinic_mode %}Weitere Einstellungen{% else %}${t('adminDashboard.systemSettings')}{% endif %}</summary>
+                        <div v-for='setting in {% if clinic_mode %}displayedSettings.filter(s => !{{ clinic_hidden_settings | tojson }}.includes(s.key)){% else %}displayedSettings{% endif %}'
+                             :key="setting.id" class="py-3 border-b border-[var(--border-primary)]{% if not clinic_mode %} shadow-sm{% endif %}">
                             <div class="flex justify-between items-start gap-2">
                                 <div class="flex-grow min-w-0">
-                                    <h4 class="text-md font-medium text-[var(--text-primary)] mb-1 break-all">${ getSettingLabel(setting) }</h4>
-                                    <p class="text-sm text-[var(--text-muted)] mb-2">${ getSettingDescription(setting) }</p>
-                                    <div class="flex items-center space-x-2">
-                                        <span class="text-xs px-2 py-1 bg-[var(--bg-accent)] text-[var(--text-accent)] rounded">${ setting.setting_type }</span>
-                                        <span v-if="setting.source === 'env'" class="text-xs text-[var(--text-muted)]">${t('adminDashboard.settingFromEnv')}</span>
-                                        <span v-else class="text-xs text-[var(--text-muted)]">${t('adminDashboard.lastUpdated')}: ${ formatDate(setting.updated_at) }</span>
-                                    </div>
+                                    {% if clinic_mode %}
+                                    <h3 class="text-sm font-semibold break-words" v-text='({{ clinic_setting_labels | tojson }})[setting.key] || getSettingLabel(setting)'></h3>
+                                    {% else %}
+                                    <h4 class="text-sm font-semibold break-words">${ getSettingLabel(setting) }</h4>
+                                    {% endif %}
+                                    <p v-if="setting.source === 'env'" class="text-xs text-[var(--text-muted)]">{% if clinic_mode %}Systemvorgabe{% else %}${t('adminDashboard.settingFromEnv')}{% endif %}</p>
                                 </div>
                                 <div class="ml-4 flex items-center space-x-2 min-w-0">
                                     <div class="text-right min-w-0 break-all">
                                         <div class="text-sm font-medium text-[var(--text-primary)]">
                                             <span v-if="setting.setting_type === 'boolean'">
                                                 <span v-if="setting.value === 'true'" class="text-[var(--text-success-strong)]">
-                                                    <i class="fas fa-check-circle mr-1"></i> ${ t('webhooks.enabled') }
+                                                    ${ t('webhooks.enabled') }
                                                 </span>
                                                 <span v-else class="text-[var(--text-danger-strong)]">
-                                                    <i class="fas fa-times-circle mr-1"></i> ${ t('adminDashboard.disabled') }
+                                                    ${ t('adminDashboard.disabled') }
                                                 </span>
                                             </span>
                                             <span v-else-if="setting.key === 'transcript_length_limit' && setting.value === '-1'" class="text-[var(--text-info-strong)]">
-                                                <i class="fas fa-infinity mr-1"></i> ${t('adminDashboard.noLimit')}
+                                                ${t('adminDashboard.noLimit')}
                                             </span>
                             <span v-else-if="setting.key === 'transcript_length_limit'" class="text-[var(--text-primary)]">
                                 ${ Number(setting.value).toLocaleString(uiLocale()) } ${t('adminDashboard.characters')}
@@ -792,6 +813,11 @@
                             </span>
                                             <span v-else-if="isPermissionModeSetting(setting.key)" class="text-[var(--text-primary)]">${ permissionModeLabel(setting.value) }</span>
                                             <span v-else-if="setting.key === 'user_search_scope'" class="text-[var(--text-primary)]">${ userSearchScopeLabel(setting.value) }</span>
+                                            {% if clinic_mode %}
+                                            <span v-else-if="setting.key === 'audit_log_store_ip'">
+                                                ${ setting.value === 'off' ? 'Aus' : (setting.value === 'truncated' ? 'Gekürzt' : 'Vollständig') }
+                                            </span>
+                                            {% endif %}
                                             <span v-else-if="setting.value && setting.value.length > 80" class="text-[var(--text-muted)] italic">${ setting.value.substring(0, 80) }...</span>
                                             <span v-else>${ setting.value || t('adminDashboard.notSet') }</span>
                                         </div>
@@ -811,9 +837,9 @@
                                 ${ t('adminDashboard.noSettingsFound') }
                             </div>
                         </div>
-                    </div>
+                    </details>
                   </div><!-- /.tab-scroll -->
-                  <div class="tab-footer"></div>
+                  {% if not clinic_mode %}<div class="tab-footer"></div>{% endif %}
                 </div>
 
                 {% if not clinic_mode %}
@@ -1346,6 +1372,53 @@ Summarization Instructions:
 
                 <!-- Audit log tab: read-only, site admins only. Newest first,
                      paged by id (Older, Newer), filtered on the server. -->
+                {% set clinic_audit_events = {
+                    'auth.login.succeeded': 'Angemeldet',
+                    'auth.login.failed': 'Anmeldung fehlgeschlagen',
+                    'auth.login.locked': 'Anmeldung gesperrt',
+                    'auth.logout': 'Abgemeldet',
+                    'auth.password.changed': 'Passwort geändert',
+                    'auth.sso.linked': 'Externe Anmeldung verknüpft',
+                    'auth.sso.unlinked': 'Externe Anmeldung gelöst',
+                    'auth.sso.link_requested': 'Verknüpfung beantragt',
+                    'token.created': 'Zugangsschlüssel erstellt',
+                    'token.changed': 'Zugangsschlüssel geändert',
+                    'token.revoked': 'Zugangsschlüssel widerrufen',
+                    'token.first_used': 'Zugangsschlüssel erstmals verwendet',
+                    'recording.viewed': 'Aufnahme geöffnet',
+                    'recording.content.read': 'Aufnahmeinhalt gelesen',
+                    'clinic.kis.case_handoff': 'Fall im Kliniksystem geöffnet',
+                    'recording.media.played': 'Aufnahme abgespielt',
+                    'recording.media.downloaded': 'Audio heruntergeladen',
+                    'recording.downloaded': 'Aufnahme heruntergeladen',
+                    'recording.exported': 'Aufnahme exportiert',
+                    'recording.edited': 'Aufnahme bearbeitet',
+                    'recording.deleted': 'Aufnahme gelöscht',
+                    'recording.audio.deleted': 'Audio gelöscht',
+                    'recording.archived': 'Aufnahme archiviert',
+                    'recording.unarchived': 'Aufnahme aus Archiv geholt',
+                    'recording.reprocessed': 'Verarbeitung erneut gestartet',
+                    'recording.job.canceled': 'Verarbeitung abgebrochen',
+                    'admin.user.created': 'Konto angelegt',
+                    'admin.user.changed': 'Konto geändert',
+                    'admin.user.password_set': 'Passwort gesetzt',
+                    'admin.user.unlocked': 'Konto entsperrt',
+                    'admin.user.role_changed': 'Rolle geändert',
+                    'admin.user.deleted': 'Konto gelöscht',
+                    'admin.setting.changed': 'Einstellung geändert',
+                    'admin.retention.run': 'Archivierung ausgeführt',
+                    'admin.inquire.processed': 'Aufnahmen für die Suche verarbeitet',
+                    'group.created': 'Gruppe angelegt',
+                    'group.changed': 'Gruppe geändert',
+                    'group.deleted': 'Gruppe gelöscht',
+                    'group.member.added': 'Gruppenmitglied hinzugefügt',
+                    'group.member.role_changed': 'Gruppenrolle geändert',
+                    'group.member.removed': 'Gruppenmitglied entfernt',
+                    'audit.viewed': 'Protokoll geöffnet',
+                    'audit.exported': 'Protokoll exportiert',
+                    'audit.pruned': 'Alte Protokolleinträge entfernt',
+                    'audit.write_failed': 'Protokollierung fehlgeschlagen',
+                } %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'audit' }" v-if="!isTeamAdminOnly" data-audit-log>
                   <div class="tab-scroll">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -1353,13 +1426,13 @@ Summarization Instructions:
                         {% else %}<h3 class="text-lg font-medium text-[var(--text-secondary)]">${t('auditLog.tab')}</h3>{% endif %}
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
-                                <i class="fas fa-sync-alt mr-2" :class="{ 'fa-spin': isLoadingAudit }"></i>${t('buttons.refresh')}
+                                ${t('buttons.refresh')}
                             </button>
-                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--ghost" data-audit-export="csv">
-                                <i class="fas fa-download mr-2"></i>${t('auditLog.exportCsv')}
+                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--primary" data-audit-export="csv">
+                                ${t('auditLog.exportCsv')}
                             </a>
                             <a :href="auditExportUrl('jsonl')" class="btn btn--sm btn--ghost" data-audit-export="jsonl">
-                                <i class="fas fa-download mr-2"></i>${t('auditLog.exportJsonl')}
+                                ${t('auditLog.exportJsonl')}
                             </a>
                         </div>
                     </div>
@@ -1367,7 +1440,7 @@ Summarization Instructions:
                     <!-- Shown once per installation, until an admin dismisses it -->
                     <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex items-start justify-between gap-3 text-sm" data-audit-notice>
                         <p>${ auditNoticeText }</p>
-                        <button type="button" @click="dismissAuditNotice" class="btn btn--sm btn--ghost flex-shrink-0">${t('auditLog.dismiss')}</button>
+                        <button type="button" @click="dismissAuditNotice" class="btn btn--sm btn--ghost flex-shrink-0">{% if clinic_mode %}Schliessen{% else %}${t('auditLog.dismiss')}{% endif %}</button>
                     </div>
                     <div v-if="auditLoaded && !auditEnabled" class="bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)] p-3 rounded-lg mb-4 text-sm" data-audit-off>
                         ${t('auditLog.off')}
@@ -1385,7 +1458,7 @@ Summarization Instructions:
                         </label>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">${t('auditLog.user')}</span>
-                            <input type="text" v-model.trim="auditFilters.user" :placeholder="t('auditLog.userPlaceholder')" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-40" data-audit-filter="user">
+                            <input type="text" v-model.trim="auditFilters.user" {% if clinic_mode %}placeholder="Name oder Kontonummer"{% else %}:placeholder="t('auditLog.userPlaceholder')"{% endif %} class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-40" data-audit-filter="user">
                         </label>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">${t('auditLog.events')}</span>
@@ -1394,8 +1467,13 @@ Summarization Instructions:
                                 <option v-for="name in auditGroups" :key="name" :value="name">${ t('auditLog.groups.' + name) }</option>
                             </select>
                         </label>
+                        {% if clinic_mode %}
+                        <details class="w-full">
+                            <summary class="cursor-pointer text-sm">Weitere Filter</summary>
+                            <div class="flex flex-wrap items-end gap-3 mt-2">
+                        {% endif %}
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.recordingId')}</span>
+                            <span class="mb-1">{% if clinic_mode %}Aufnahmenummer{% else %}${t('auditLog.recordingId')}{% endif %}</span>
                             <input type="number" min="1" v-model.trim="auditFilters.recording_id" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-28" data-audit-filter="recording_id">
                         </label>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
@@ -1412,8 +1490,12 @@ Summarization Instructions:
                                 <option v-for="name in auditActorKinds" :key="name" :value="name">${ t('auditLog.actors.' + name) }</option>
                             </select>
                         </label>
+                        {% if clinic_mode %}
+                            </div>
+                        </details>
+                        {% endif %}
                         <button v-if="auditHasFilters" type="button" @click="clearAuditFilters" class="btn btn--sm btn--ghost" data-audit-clear>
-                            <i class="fas fa-times mr-2"></i>${t('auditLog.clear')}
+                            ${t('auditLog.clear')}
                         </button>
                     </div>
 
@@ -1437,23 +1519,34 @@ Summarization Instructions:
                                             <time :datetime="row.created_at" :title="formatDate(row.created_at)">${ formatRelativeTime(row.created_at) }</time>
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-[var(--text-primary)]">${ auditActor(row) }</td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]"><code class="text-xs">${ row.event }</code></td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                                            {% if clinic_mode %}
+                                            <button type="button" class="text-left underline" @click.stop="toggleAuditRow(row.id)"
+                                                    :aria-expanded="auditOpenRow === row.id"
+                                                    v-text='({{ clinic_audit_events | tojson }})[row.event] || t("auditLog.groups." + row.event_group)'></button>
+                                            {% else %}
+                                            <code class="text-xs">${ row.event }</code>
+                                            {% endif %}
+                                        </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.recording_id != null ? '#' + row.recording_id : '' }</td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.ip || '' }</td>
                                         <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">
-                                            <span class="px-2 inline-flex items-center text-xs leading-5 font-semibold rounded-full" :class="auditOutcomeClass(row.outcome)">${ t('auditLog.outcomes.' + row.outcome) }</span>
+                                            <span class="text-sm"{% if not clinic_mode %} :class="auditOutcomeClass(row.outcome)"{% endif %}>${ t('auditLog.outcomes.' + row.outcome) }</span>
                                         </td>
                                     </tr>
                                     <tr v-if="auditOpenRow === row.id" class="bg-[var(--bg-tertiary)]" data-audit-details>
                                         <td colspan="6" class="px-4 py-3 text-sm text-[var(--text-secondary)]">
                                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                                                {% if clinic_mode %}
+                                                <div class="flex gap-2"><dt class="text-[var(--text-muted)]">Ereigniscode</dt><dd><code class="text-xs">${ row.event }</code></dd></div>
+                                                {% endif %}
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.time')}</dt><dd>${ formatDate(row.created_at) }</dd></div>
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.accessBy')}</dt><dd>${ t('auditLog.actors.' + row.actor_kind) }<span v-if="row.actor_token_id != null"> #${ row.actor_token_id }</span></dd></div>
                                                 <div v-if="row.target_user_id != null" class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.target')}</dt><dd>${ auditUserName(row.target_user_id) }</dd></div>
                                                 <div v-if="row.recording_owner_id != null" class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.owner')}</dt><dd>${ auditUserName(row.recording_owner_id) }</dd></div>
                                                 <div v-if="row.group_id != null" class="flex gap-2"><dt class="text-[var(--text-muted)]">${t('auditLog.group')}</dt><dd>#${ row.group_id }</dd></div>
                                                 <div v-for="(value, key) in (row.details || {})" :key="key" class="flex gap-2"><dt class="text-[var(--text-muted)]"><code class="text-xs">${ key }</code></dt><dd>${ auditDetailValue(value) }</dd></div>
-                                                <div v-if="row.user_agent" class="flex gap-2 sm:col-span-2"><dt class="text-[var(--text-muted)] flex-shrink-0">${t('auditLog.userAgent')}</dt><dd class="break-all">${ row.user_agent }</dd></div>
+                                                <div v-if="row.user_agent" class="flex gap-2 sm:col-span-2"><dt class="text-[var(--text-muted)] flex-shrink-0">{% if clinic_mode %}Browserkennung{% else %}${t('auditLog.userAgent')}{% endif %}</dt><dd class="break-all">${ row.user_agent }</dd></div>
                                             </dl>
                                         </td>
                                     </tr>
@@ -1471,14 +1564,14 @@ Summarization Instructions:
 
                     <div class="mt-4 flex items-center justify-end gap-2">
                         <button type="button" @click="loadAuditLog('newer')" :disabled="!auditHasNewer || isLoadingAudit" class="btn btn--sm btn--ghost" :class="{ 'opacity-50 cursor-not-allowed': !auditHasNewer }" data-audit-newer>
-                            <i class="fas fa-angle-left mr-2"></i>${t('auditLog.newer')}
+                            ${t('auditLog.newer')}
                         </button>
                         <button type="button" @click="loadAuditLog('older')" :disabled="!auditHasOlder || isLoadingAudit" class="btn btn--sm btn--ghost" :class="{ 'opacity-50 cursor-not-allowed': !auditHasOlder }" data-audit-older>
-                            ${t('auditLog.older')}<i class="fas fa-angle-right ml-2"></i>
+                            ${t('auditLog.older')}
                         </button>
                     </div>
                   </div><!-- /.tab-scroll -->
-                  <div class="tab-footer"></div>
+                  {% if not clinic_mode %}<div class="tab-footer"></div>{% endif %}
                 </div>
 
                 {% if not clinic_mode %}
@@ -1727,14 +1820,26 @@ Summarization Instructions:
         </div>
         
         <!-- Edit System Setting Modal -->
+        {% set clinic_setting_help = {
+            'audit_log_retention_days': 'Bei 0 bleiben Protokolleinträge unbegrenzt gespeichert.',
+            'audit_log_store_ip': 'Geben Sie «full» für vollständige, «truncated» für gekürzte oder «off» für keine IP-Adressen ein.',
+            'default_storage_quota_mb': 'Bei 0 gilt für neue Konten kein Speicherlimit.',
+            'global_retention_days': 'Bei 0 gelten nur die Archivierungsregeln der Kategorien.',
+            'login_max_failed_attempts': 'Bei 0 wird die Anmeldung nach Fehlversuchen nicht gesperrt.',
+            'session_idle_timeout_minutes': 'Bei 0 bleibt die Sitzung auch bei Inaktivität offen.',
+        } %}
         <div v-if="showEditSettingModal" class="modal-overlay">
             <div class="modal-panel modal-panel--md">
                 <div class="modal-header">
-                    <h3 class="modal-title">${ t('adminDashboard.editSystemSetting') }</h3>
-                    <button @click="showEditSettingModal = false" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+                    <h3 class="modal-title">{% if clinic_mode %}<span v-if="editingSetting" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></span>{% else %}${ t('adminDashboard.editSystemSetting') }{% endif %}</h3>
+                    <button @click="showEditSettingModal = false" class="modal-close" {% if clinic_mode %}title="Schliessen" aria-label="Schliessen"{% else %}:title="t('buttons.close')" :aria-label="t('buttons.close')"{% endif %}><i class="fas fa-times" aria-hidden="true"></i></button>
                 </div>
 
                 <div v-if="editingSetting" class="modal-body space-y-4">
+                    {% if clinic_mode %}
+                    <p v-if='({{ clinic_setting_help | tojson }})[editingSetting.key]' class="text-sm text-[var(--text-muted)]"
+                       v-text='({{ clinic_setting_help | tojson }})[editingSetting.key]'></p>
+                    {% else %}
                     <div>
                         <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1">${ t('adminDashboard.settingKey') }</label>
                         <div class="px-3 py-2 bg-[var(--bg-tertiary)] text-[var(--text-muted)] rounded-md font-mono text-sm">
@@ -1755,6 +1860,7 @@ Summarization Instructions:
                             ${ editingSetting.setting_type }
                         </span>
                     </div>
+                    {% endif %}
                     
                     <div>
                         <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1">${ t('adminDashboard.currentValue') }</label>
@@ -1769,6 +1875,9 @@ Summarization Instructions:
                                 ${ Number(editingSetting.value).toLocaleString(uiLocale()) } ${t('adminDashboard.megabytes')}
                             </span>
                             <span v-else-if="editingSetting.key === 'user_search_scope'">${ userSearchScopeLabel(editingSetting.value) }</span>
+                            {% if clinic_mode %}
+                            <span v-else-if="editingSetting.setting_type === 'boolean'">${ editingSetting.value === 'true' ? t('webhooks.enabled') : t('adminDashboard.disabled') }</span>
+                            {% endif %}
                             <span v-else-if="editingSetting.key === 'asr_timeout_seconds'">
                                 ${ Number(editingSetting.value).toLocaleString(uiLocale()) } ${t('adminDashboard.seconds')} (${ Math.round(Number(editingSetting.value) / 60) } ${t('adminDashboard.minutes')})
                             </span>
@@ -1802,7 +1911,6 @@ Summarization Instructions:
                                 <input v-if="!settingUseNoLimit" v-model.number="settingNewValue" type="number" min="1000" step="1000" 
                                        class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                        :placeholder="t('form.placeholderCharacterLimit')">
-                                <small v-if="!settingUseNoLimit" class="text-[var(--text-muted)]">${ t('adminDashboard.transcriptLimitRecommendation') }</small>
                             </div>
                             
                             <!-- Zone picker for default_timezone (#412) -->
@@ -1811,7 +1919,6 @@ Summarization Instructions:
                                         class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]">
                                     <option v-for="z in timezoneOptions" :key="z" :value="z">${ z.replace(/_/g, ' ') }</option>
                                 </select>
-                                <small class="text-[var(--text-muted)]" v-text="t('adminDashboard.defaultTimezoneHelp')"></small>
                             </div>
 
                             <!-- Special input for max_file_size_mb -->
@@ -1819,7 +1926,6 @@ Summarization Instructions:
                                 <input v-model.number="settingNewValue" type="number" min="1" max="10000" step="50"
                                        class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                        :placeholder="t('form.placeholderSizeMB')">
-                                <small class="text-[var(--text-muted)]">${t('adminDashboard.maxFileSizeHelp')}</small>
                             </div>
                             
                             <!-- Special input for asr_timeout_seconds -->
@@ -1841,13 +1947,12 @@ Summarization Instructions:
                                 <div class="text-sm text-[var(--text-muted)]">
                                     ${t('adminDashboard.total')}: <span class="font-medium text-[var(--text-primary)]">${ (settingTimeoutMinutes * 60 + settingTimeoutSeconds).toLocaleString(uiLocale()) } ${t('adminDashboard.seconds')}</span>
                                 </div>
-                                <small class="text-[var(--text-muted)]">${t('adminDashboard.timeoutRecommendation')}</small>
                             </div>
                             
                             <!-- Default number input -->
                             <input v-else v-model.number="settingNewValue" :type="editingSetting.setting_type === 'integer' ? 'number' : 'text'" 
                                    class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
-                                   :placeholder="`Enter ${editingSetting.setting_type} value`">
+                                   :placeholder="t('adminDashboard.enterValue')">
                         </div>
                         
                         <!-- The legacy mode key always selects preservation archival. -->
@@ -1888,7 +1993,7 @@ Summarization Instructions:
                     <button v-if="editingSetting && editingSetting.env_backed && editingSetting.source !== 'env'"
                             @click="useEnvSettingValue"
                             class="btn btn--ghost mr-auto">
-                        ${ t('adminDashboard.useEnvValue') }
+                        {% if clinic_mode %}Systemvorgabe verwenden{% else %}${ t('adminDashboard.useEnvValue') }{% endif %}
                     </button>
                     <button @click="showEditSettingModal = false"
                             class="btn btn--ghost">
@@ -4842,7 +4947,7 @@ Summarization Instructions:
         .clinic-regex-host .regex-dictation-picker { min-width: 0; }
         .clinic-regex-host .regex-dictation-error { color: var(--text-danger); }
 
-        body:has(.clinic-asr-profiles-view, .tab-content:not(.hidden) #statsRecordingsChart) #global-header a:focus-visible {
+        body:has(.clinic-asr-profiles-view, .tab-content:not(.hidden) #statsRecordingsChart) #global-header:not(.clinic-header) a:focus-visible {
             outline-color: var(--brand-accent-darkmode);
         }
 

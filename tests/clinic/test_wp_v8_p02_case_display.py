@@ -20,6 +20,7 @@ def test_bound_case_in_worklist_heading(review_scene):
             assert bound.status == 201
             assert page.request.get(path + "/detail").json()["case_display"] == "SYN-0492"
             page.goto(base + "/#/arbeitsliste")
+            page.get_by_test_id("worklist-table-toggle").click()
             heading = page.locator(f'tr[data-row][data-id="{did}"] .titletext strong')
             expect(heading).to_have_text("Fallnummer SYN-0492")
             expect(heading).to_be_visible()

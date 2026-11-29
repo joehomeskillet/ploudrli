@@ -438,7 +438,7 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
 def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
     source = support.SERVER.replace("    db.session.commit()\nserver =", SOURCE + "\n    db.session.commit()\nserver =")
-    labels = {"philips_eol": "EOL", "file_stability": "EOL nicht belegt", "unknown": "EOL unbekannt"}
+    labels = {"philips_eol": "Bestätigt", "file_stability": "Nicht bestätigt", "unknown": "Unbekannt"}
     rows = [{"source_id": "test-recorder", "relative_path": f"Diktat-{i}.dss", "size": 1024,
              "snapshot_version": f"s{i}", "mtime_utc": "2026-11-20T07:00:00Z", "completion_source": provenance}
             for i, provenance in enumerate(labels, start=1)]

@@ -67,7 +67,10 @@ def show_review(page, base):
     view = page.get_by_test_id("clinic-review-view")
     expect(view.get_by_test_id("dictation-id")).to_contain_text(page.v8_dictation_id)
     expect(view.get_by_test_id("review-text")).to_contain_text("Anamnese Husten seit drei Tagen.")
-    expect(view.get_by_test_id("reviewed")).to_contain_text(data["binding"]["text_revision_id"])
+    revision = data["binding"]["text_revision_id"]
+    reviewed = view.get_by_test_id("reviewed")
+    expect(reviewed).to_have_attribute("title", revision)
+    expect(reviewed).to_have_text(f"Text {revision[:8]}…")
 
 
 def show_output(page, base):
@@ -105,22 +108,24 @@ def show_activity(page, base):
     show_dictation_tab(page, "activity", "history")
     history = page.get_by_test_id("history-section").locator(".clinic-history")
     expect(history.locator(".clinic-history-item").first).to_be_visible()
-    expect(history).to_contain_text("Automatische Transkription")
+    expect(history).to_contain_text("Text automatisch erstellt")
 
 
 def show_recording(page, base, *, recorder_only=False):
     support._open_shell_view(page, base, "#/neu")
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
+    expect(view.get_by_test_id("status")).to_have_text("Bereit zur Aufnahme")
     expect(view.get_by_test_id("author")).to_have_count(0)
-    upload = view.get_by_role("link", name="oder Datei hochladen", exact=True)
+    upload = view.get_by_role("link", name="Datei hochladen", exact=True)
     if recorder_only:
         expect(upload).to_be_hidden()
     else:
         expect(upload).to_be_visible()
-    expect(view.get_by_test_id("rec-start")).to_be_visible()
+    expect(view.get_by_test_id("rec-begin")).to_be_visible()
+    expect(view.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
     for kind in ("sitzung", "patientengespraech", "notiz"):
-        expect(view.get_by_test_id(f"rec-start-{kind}")).to_be_visible()
+        expect(view.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_visible()
 
 
 def show_live(page, base):
@@ -160,7 +165,7 @@ def show_archive(page, base):
 def show_import(page, base):
     support._open_shell_view(page, base, "#/import")
     view = page.get_by_test_id("clinic-import-view")
-    expect(view.get_by_role("heading", name="Dateien und Geräteimport", exact=False)).to_be_visible()
+    expect(view.get_by_role("heading", name="Import", exact=True)).to_be_visible()
     expect(view.get_by_test_id("intents-empty")).to_be_visible()
     expect(view.get_by_test_id("inventory-empty")).to_be_visible()
 
@@ -184,7 +189,7 @@ def show_vocabulary(page, base):
 def show_commands(page, base):
     support._open_shell_view(page, base, "#/verwaltung/befehle-vorlagen")
     view = page.get_by_test_id("clinic-commands-templates-view")
-    expect(view.get_by_role("heading", name="Befehlsübersicht", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Gespeicherte Befehle", exact=True)).to_be_visible()
     expect(view.get_by_role("status")).to_have_text("Noch keine Sprachbefehle vorhanden.")
 
 

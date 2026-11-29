@@ -81,15 +81,15 @@ def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
                 if "/firmware" in req.url else None)
         support._open_shell_view(page, base, "#/import")
         panel = page.get_by_test_id("firmware-panel")
-        expect(panel.get_by_test_id("firmware-blocked")).to_have_text("Firmware-Flash gesperrt (WG-IMP-010)")
+        expect(panel.get_by_test_id("firmware-blocked")).to_have_text("Die Gerätesoftware kann hier nicht aktualisiert werden.")
         if label == "rows":
             catalog = panel.get_by_test_id("firmware-catalog")
             expect(catalog.get_by_role("row", name="LFH9600 1.10")).to_be_visible()
             expect(catalog.get_by_role("row", name="LFH9620 2.1")).to_be_visible()
             comparison = panel.get_by_test_id("firmware-comparison")
-            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Im Katalog: 1.10 Aktuell")).to_be_visible()
-            expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Im Katalog: 2.1 Älter")).to_be_visible()
-            expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Im Katalog: 1.10 Unbekannt")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Vorgesehen: 1.10 Aktuell")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Vorgesehen: 2.1 Älter")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Vorgesehen: 1.10 Unbekannt")).to_be_visible()
         else:
             expect(panel.get_by_test_id("firmware-catalog-empty")).to_be_visible()
             expect(panel.get_by_test_id("firmware-reports-empty")).to_be_visible()
@@ -120,6 +120,7 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
+    width, _ = support.RECORDER_VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
@@ -228,11 +229,14 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         capture("_drawer")
         return
 
-    row = page.locator(".worktable tr[data-row]" if page_id == "P02" else ".recording-row").first
+    row = page.locator(".recording-row").first
     row.scroll_into_view_if_needed()
     capture("_rows")
 
     if page_id == "P02":
+        table_toggle = page.get_by_test_id("worklist-table-toggle")
+        touch_target(table_toggle)
+        table_toggle.click()
         touch_target(page.locator(".worktable th.check label"))
         touch_target(page.locator(".worktable td.check label").first)
         for name in ("filter", "view"):
@@ -267,10 +271,10 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         page.v8_notes = []
         next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
         if page_id == "P04":
-            # Q-RD: recording settings belong to the recorder after template selection.
+            # RX-152 places the settings beside the recording purpose controls.
             recorder = page.get_by_test_id("clinic-recording-view")
             recorder.get_by_test_id("rec-start-notiz").click()
-            recorder.get_by_text("Aufnahmeeinstellungen", exact=True).click()
+            recorder.get_by_text("Weitere Einstellungen", exact=True).click()
             label = recorder.get_by_test_id("vox-status")
             expect(label).to_be_visible()
         else:
@@ -429,7 +433,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             if width < 390:
                 primary.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             expect(primary).to_be_in_viewport(ratio=1)
-        expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_be_visible()
+        expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_have_count(0)
         if state == "empty":
             expect(config.get_by_text("Für Ihr Konto ist noch kein Sprachprofil gespeichert.", exact=True)).to_be_visible()
             expect(config.locator("#res-asr-live, #res-asr-batch")).to_have_count(0)
@@ -444,17 +448,17 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             expect(config.get_by_role("combobox")).to_have_count(0)
             expect(primary).to_be_enabled()
         else:
-            expect(view.get_by_label("Profil beim Diktieren (live)", exact=True)).to_have_value("p")
+            expect(view.get_by_label("Profil beim Diktieren", exact=True)).to_have_value("p")
             expect(view.get_by_label("Profil für nachträgliche Erkennung", exact=True)).to_have_value("p")
             expect(current.get_by_text("Klinik Deutsch", exact=True)).to_be_visible()
-            expect(current.get_by_text("Ausweichlösung aktiv: CPU statt GPU.", exact=True)).to_be_visible()
-            expect(evidence.get_by_role("cell", name="Batchtranskription", exact=True)).to_be_visible()
+            expect(current.get_by_text("Die Spracherkennung läuft ohne Grafikbeschleunigung.", exact=True)).to_be_visible()
+            expect(evidence.get_by_role("cell", name="Text nach der Aufnahme", exact=True)).to_be_visible()
             expect(primary).to_be_disabled()
         expect(evidence.get_by_role("cell", name="Aussprachetraining", exact=True)).to_be_visible()
 
         details = current.locator("details")
         expect(details.locator("summary")).to_have_text("Technische Details")
-        for label in ("Ausgabeformat", "Modellhash", "Checkpoint", "Cloudumleitung", "Eingabehinweise (Prompts)"):
+        for label in ("Ausgabeformat", "Modellhash", "Checkpoint", "Cloudumleitung", "Eingabehinweise"):
             expect(view.get_by_text(label, exact=True)).to_have_count(1)
             expect(details.get_by_text(label, exact=True)).to_be_hidden()
         if table["y"] + table["height"] > height:
@@ -463,7 +467,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
                             animations="disabled", caret="hide")
         details.locator("summary").focus()
         page.keyboard.press("Enter")
-        expect(details.get_by_text("Eingabehinweise (Prompts)", exact=True)).to_be_visible()
+        expect(details.get_by_text("Eingabehinweise", exact=True)).to_be_visible()
         if state == "populated":
             output = details.locator("dt").get_by_text("Ausgabeformat", exact=True).locator("..")
             values = output.locator("dd")
@@ -504,7 +508,7 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         config = page.get_by_role("region", name="Profilkonfiguration")
         settings = config.get_by_text("Quellen und Speichern einstellen", exact=True)
         mode = config.get_by_label("Quellenzuordnung", exact=True)
-        batch_source = config.get_by_label("Quelle für Hintergrund-Erkennung", exact=True)
+        batch_source = config.get_by_label("Gerät für nachträgliche Erkennung", exact=True)
         rule = config.get_by_label("Speicherregel", exact=True)
         settings.click()
         expect(mode).to_have_value("shared")

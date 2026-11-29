@@ -170,7 +170,7 @@ describe('optimisation section', () => {
         expect(await c.load()).toBe(true);
         expect(client.request).toHaveBeenCalledWith('/admin/clinic/training/schedule');
         const v = c.view();
-        expect(v.runs.map((r) => r.stateLabel)).toEqual(['In Warteschlange', 'Abgeschlossen']);
+        expect(v.runs.map((r) => r.stateLabel)).toEqual(['Wartet', 'Abgeschlossen']);
         expect(v.runs[0].canCancel).toBe(true);
         expect(v.runs[1].canCancel).toBe(false);
         expect(v.runs[0].cancelLabel).toBe('Lauf abbrechen 11');
@@ -194,7 +194,7 @@ describe('optimisation section', () => {
         const v = c.view();
         expect(v.denied).toBe(true);
         expect(v.error).toBeNull();
-        expect(v.deniedMessage).toContain('Keine Rechte');
+        expect(v.deniedMessage).toBe('Die Optimierung ist der Verwaltung vorbehalten.');
         expect(v.canStart).toBe(false);
         client.request.mockClear();
         expect(await c.start()).toBe(false);
@@ -232,11 +232,11 @@ describe('optimisation section', () => {
         const post = client.request.mock.calls.find(([, o]) => o && o.method === 'POST');
         expect(post[0]).toBe('/admin/clinic/training/runs');
         expect(post[1].body).toEqual({ kind: 'acoustic', scope: 'author', expected_profile_version: 3 });
-        expect(c.view().notice).toBe('Lauf eingeplant.');
+        expect(c.view().notice).toBe('Optimierung eingeplant.');
         client.request.mockImplementation(async (p, o) => (o && o.method === 'POST'
             ? ok({ state: 'already_scheduled', job_id: 12 }) : adminHandler()(p, o)));
         expect(await c.start()).toBe(true);
-        expect(c.view().notice).toBe('Für dieses Material läuft bereits ein Lauf.');
+        expect(c.view().notice).toBe('Für dieses Material ist bereits eine Optimierung eingeplant.');
     });
 
     it('start reports insufficient data and the time window as controlled blocks', async () => {

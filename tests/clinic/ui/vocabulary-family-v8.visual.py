@@ -94,7 +94,7 @@ def main():
                 assert page.get_by_role('button', name='Für den Pool übernehmen', exact=True).is_disabled()
                 assert page.get_by_role('button', name='Für mich übernehmen', exact=True).is_enabled()
                 page.get_by_role('button', name='Zurückstellen', exact=True).click()
-                assert 'Teamnotiz · Zurückgestellt · Zurückgestellt' in page.get_by_role('log').inner_text()
+                assert 'Teamnotiz · Zurückgestellt' in page.get_by_role('log').inner_text()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.screenshot(path=str(OUT / f'review-{width}.png'), full_page=True, animations='disabled')
                 page.goto(url + '?resources')

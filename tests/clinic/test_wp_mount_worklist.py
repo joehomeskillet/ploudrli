@@ -203,8 +203,9 @@ def test_browser_login_worklist_row_and_open(live_server):
             expect(rows).to_have_count(2)
             editor = page.get_by_test_id("clinic-correction-view")
             # The default card list (LS-152): one click or Enter opens the dictation without a preview.
+            expect(view.get_by_test_id("worklist-table-toggle")).to_have_attribute("aria-pressed", "false")
             for method in ("click", "Enter"):
-                card = rows.first
+                card = view.get_by_role("button").and_(rows).first
                 card_id = card.get_attribute("data-id")
                 with page.expect_request(f"{live_server}/api/clinic/v1/dictations/{card_id}/protection"):
                     if method == "click":
@@ -324,6 +325,19 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     count = view.get_by_test_id("result-count")
                     expect(rows).to_have_count(len(visible))
 
+                    if output and email != TYPIST:
+                        state = "rows" if visible else "empty"
+                        expect(view.get_by_test_id("worklist-table-toggle")).to_have_attribute("aria-pressed", "false")
+                        if visible:
+                            expect(view.get_by_role("button").and_(rows)).to_have_count(len(visible))
+                        else:
+                            expect(view.get_by_test_id("empty-state")).to_contain_text("Keine Diktate")
+                        for width, height in ((1440, 900), (1280, 720)):
+                            page.set_viewport_size({"width": width, "height": height})
+                            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                            _capture_ly10(page, output, f"ly10-cards-{width}x{height}-{theme}-{state}")
+                        page.set_viewport_size({"width": 1440, "height": 900})
+
                     def assert_columns():
                         _show_table(view)
                         for case in sorted(visible):
@@ -383,7 +397,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             expect(view).to_be_visible()
 
                     search = view.get_by_role("searchbox", name="Suche", exact=True)
-                    expect(search).to_have_attribute("placeholder", "Suchen nach Name, Team oder Fallnummer")
+                    expect(search).to_have_attribute("placeholder", "Name, Team oder Fallnummer")
                     empty_state = view.get_by_test_id("empty-state")
                     _show_table(view)
                     for term, matches in (
@@ -409,8 +423,9 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
+                        expect(count).to_be_visible()
                         expect(count).to_have_text(str(len(expected)))
-                        expect(count).to_have_attribute("aria-label", "1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
+                        expect(count).to_have_accessible_name("1 Eintrag" if len(expected) == 1 else f"{len(expected)} Einträge")
                         if not expected:
                             expect(empty_state).to_contain_text("Keine Treffer")
 
@@ -420,8 +435,9 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                     assert_items(cleared.value, visible)
                     expect(search).to_have_value("")
                     expect(rows).to_have_count(len(visible))
+                    expect(count).to_be_visible()
                     expect(count).to_have_text(str(len(visible)))
-                    expect(count).to_have_attribute("aria-label", "1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
+                    expect(count).to_have_accessible_name("1 Eintrag" if len(visible) == 1 else f"{len(visible)} Einträge")
                     if not visible:
                         expect(empty_state).to_contain_text("Keine Diktate")
                     assert_columns()

@@ -48,10 +48,10 @@ with app.app_context():
             page.goto(base + "/#/aufnahmen")
             listing = page.get_by_test_id("clinic-recordings-view")
             row = listing.locator(".recording-row").first
-            status = row.get_by_test_id("recording-next-step")
+            status = row.get_by_test_id("recording-status")
             text_state = row.get_by_test_id("recording-text-state")
             expect(status).to_have_count(1)
-            expect(status).to_have_text("Das System bereitet das Diktat vor – Sie müssen nichts tun")
+            expect(status).to_have_text("Arbeitsstand: In Vorbereitung [Online]")
             expect(text_state).to_have_text("Text wird erstellt")
             page.get_by_test_id("nav-clinic-worklist").click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
@@ -71,8 +71,7 @@ with app.app_context():
             advance("completed")
             expect(text_state).to_have_text("Text erstellt", timeout=12000)
             expect(status).to_have_count(1)
-            expect(status).to_have_attribute("data-action-needed", "false")
-            expect(status).to_contain_text("Sie müssen nichts tun")
+            expect(status).to_have_text("Arbeitsstand: Zu korrigieren")
             expect(row).not_to_contain_text("Transkription abgeschlossen")
             expect(row).to_be_focused()
             assert len(navigations) == 1

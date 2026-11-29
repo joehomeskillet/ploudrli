@@ -56,7 +56,11 @@ def _exercise_mic_replay(app, author, other):
     clients = [_client(app, author), _client(app, author)]
     outsider, _ = _client(app, other)
     preflight = clients[0][0].get('/api/clinic/v1/recording-takes/preflight')
-    assert preflight.json == {'routable': True, 'staff_service_names': ['Schreibdienst']}
+    assert preflight.json == {
+        'routable': True,
+        'staff_service_names': ['Schreibdienst'],
+        'default_secretariat': {'names': ['Schreibdienst'], 'version': 1},
+    }, preflight.json
     take_id = str(uuid4())
     lookup = f'/api/clinic/v1/recording-takes/{take_id}'
     label = 'Diktat 27.11.2026 09:03'
@@ -157,14 +161,19 @@ def _exercise_file_preflight(app, browser, outsider, author, pool, staff_id, adm
     assert resolved.json['file_target'] == {
         'mode': 'all_eligible', 'label': 'Alle berechtigten Schreibkräfte (File-typist)',
     }
+    assert 'default_secretariat' not in resolved.json
     with app.app_context():
         recipient_defaults.set_default(author, 'staff_pool', actor_id=author,
                                        expected_version=0, target_ids=[staff_id])
-    assert browser[0].get(url).json['file_target'] == {'mode': 'staff_pool', 'label': 'Zentraler Schreibdienst'}
+    configured = browser[0].get(url).json
+    assert configured['file_target'] == {'mode': 'staff_pool', 'label': 'Zentraler Schreibdienst'}
+    assert configured['default_secretariat'] == {'names': ['Zentraler Schreibdienst'], 'version': 1}
     with app.app_context():
         recipient_defaults.set_default(author, 'person', actor_id=author,
                                        expected_version=1, target_ids=[str(typist)])
-    assert browser[0].get(url).json['file_target'] == {'mode': 'person', 'label': 'File-typist'}
+    configured = browser[0].get(url).json
+    assert configured['file_target'] == {'mode': 'person', 'label': 'File-typist'}
+    assert configured['default_secretariat'] == {'names': ['Zentraler Schreibdienst'], 'version': 2}
     with app.app_context():
         pools.set_pool_active('staff', staff_id, False, actor_id=admin)
     unresolved = browser[0].get(url)
@@ -177,6 +186,7 @@ def _exercise_file_preflight(app, browser, outsider, author, pool, staff_id, adm
     own = browser[0].get(url)
     assert own.json['routable'] is True
     assert own.json['file_target']['mode'] == 'self_correction'
+    assert 'default_secretariat' not in own.json
 
 
 def _exercise():

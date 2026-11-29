@@ -97,6 +97,8 @@ def _assert_page(response, status: int, *, view: str = "page") -> str:
     assert f'data-error-view="{view}"' in body
     assert f"Fehler {status}" in body
     assert "Ploudrli" in body
+    assert 'data-testid="clinic-header"' in body
+    assert "data-user-menu-toggle" not in body
     assert len(re.findall(r"<a\b", body, flags=re.IGNORECASE)) == 1
     assert not re.search(r"<(?:script|style)\b|\sstyle\s*=", body, flags=re.IGNORECASE)
     assert DETAIL not in body and SPOOFED_ID not in body and "Traceback" not in body
@@ -206,7 +208,7 @@ def test_recovery_action_is_local_and_suited_to_device(client, headers, action, 
     assert "private=hidden" not in body and "untrusted.invalid" not in body
 
 
-def test_unhandled_exception_uses_minimal_page_and_logs_generated_reference(client, caplog):
+def test_unhandled_exception_uses_minimal_page_with_header_and_logs_generated_reference(client, caplog):
     @client.application.context_processor
     def unavailable_shell():
         pytest.fail("The minimal 5xx page must not load app context processors")

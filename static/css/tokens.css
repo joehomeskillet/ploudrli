@@ -48,6 +48,7 @@
   --ui-text: var(--brand-cream);
   --ui-text-muted: #A8BBBD;
   --ui-border: #344B4F;
+  --ui-input-border-strong: #CCD8D3;
   --ui-hover: #20363A;
   --ui-primary: var(--brand-cream);
   --ui-on-primary: var(--brand-primary);

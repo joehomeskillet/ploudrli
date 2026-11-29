@@ -51,7 +51,7 @@ describe('vocabulary view composition', () => {
     });
 
     it('has german tabs with tab semantics and a text label on every button', () => {
-        expect(TABS.map((t) => t.label)).toEqual(['Wörter', 'Vorschläge', 'Aussprache', 'Enginewirkung']);
+        expect(TABS.map((t) => t.label)).toEqual(['Wörter', 'Vorschläge', 'Aussprache', 'Spracherkennung']);
         expect(VOCABULARY_VIEW_TEMPLATE).toContain('role="tablist"');
         expect(VOCABULARY_VIEW_TEMPLATE).toContain('role="tab"');
         expect(VOCABULARY_VIEW_TEMPLATE).toContain('role="tabpanel"');
