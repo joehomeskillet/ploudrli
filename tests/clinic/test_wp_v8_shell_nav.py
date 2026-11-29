@@ -279,9 +279,10 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
     assert "Ressourcen" in out
 
 
-def test_upstream_page_still_renders_the_sidebar(tmp_path):
+def test_stock_organizer_is_not_rendered_with_legacy_boot_config(tmp_path):
     out = _render(tmp_path, False)
     assert 'data-clinic-mode="False"' in out
-    assert "<aside" in out and "emptyState.readyToCapture" in out and "sidebar-content-wrapper" in out and "isMobile ? 'ph-list'" in out
+    for marker in ('<aside', 'emptyState.readyToCapture', 'sidebar-content-wrapper', 'sidebar-open', 'app-header--detail'):
+        assert marker not in out
     assert "clinic-primary-nav" not in out and "clinic-recordings-view" not in out
     assert "nav-clinic-resources" not in out
