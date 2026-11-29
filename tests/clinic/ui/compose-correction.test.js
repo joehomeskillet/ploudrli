@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as correctionSave from '../../../static/js/clinic/correction-save-ui.js';
 import {
     CorrectionBody,
     CorrectionView,
@@ -254,21 +255,40 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
-    it.each(['', 'Erste Zeile\n'])('opens an editable draft from the selection hotkey and writes only on submit (text prefix: %j)', async (prefix) => {
+    it.each([
+        [false, ''], [false, 'Erste Zeile\n'], [true, 'Erste Zeile\n'],
+    ])('opens an editable draft from the selection hotkey and writes only on submit (structured: %s, prefix: %j)', async (structured, prefix) => {
         const text = prefix + 'Hallo   Welt heute';
-        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text })) }));
+        const client = fakeClient(base({ 'GET /dictations/d1/correction': ok(correction({ text, links: [] })) }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
         };
-        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        // Exercise the retained document handler without enabling it in the mounted editor.
+        const useSave = correctionSave.useCorrectionSave;
+        const documentFixture = structured && vi.spyOn(correctionSave, 'useCorrectionSave')
+            .mockImplementationOnce((options) => useSave({ ...options, document: true }));
+        let ui;
+        try {
+            ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        } finally {
+            if (documentFixture) documentFixture.mockRestore();
+        }
         await ui.c.start();
         await ui.c.editor.acquire();
-        expect(ui.documentMode.value).toBe(false);
-        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
-        ui.setTextEl(area);
+        expect(ui.documentMode.value).toBe(structured);
+        const offset = structured ? 0 : prefix.length;
+        const area = { selectionStart: offset, selectionEnd: offset, focus: vi.fn() };
         const ownerDocument = { hasFocus: vi.fn(() => true) };
         const currentTarget = { ownerDocument, contains: (target) => target === area };
+        if (structured) {
+            const node = ui.doc.doc.value.nodes.at(-1);
+            area.dataset = { runId: node.runs[0].id };
+            ui.setRunRoot({ querySelector: (selector) => (selector === '[data-run-id="' + node.runs[0].id + '"]' ? area : null), contains: (target) => target === area });
+            ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
+        } else {
+            ui.setTextEl(area);
+        }
         const press = (extra = {}) => ui.onSectionKeydown({
             target: area, currentTarget, ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra,
         });
