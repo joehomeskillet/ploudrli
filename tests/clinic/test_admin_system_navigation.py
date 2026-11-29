@@ -10,7 +10,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.set_viewport_size({"width": width, "height": height})
     page.goto(base + "/admin")
     nav = page.get_by_test_id("clinic-v8-nav")
-    user_link = nav.get_by_role("button", name="Benutzer und Rollen", exact=True)
+    user_link = nav.get_by_role("button", name="Benutzer", exact=True)
     user_link.wait_for()
     assert nav.get_by_role("button", name="Klinik", exact=True).count() == 0
     assert page.locator("[data-user-sort-compact]").count() == 0
@@ -27,9 +27,10 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     audit = page.locator("[data-audit-log]")
     audit.wait_for()
     assert audit.locator('[data-audit-filter="user"]').input_value() == user_id
-    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["System-Auditprotokoll"]
+    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemprotokoll"]
     assert not account.is_visible()
     nav.get_by_role("link", name="Systemstatistik").click()
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     page.go_back()
@@ -37,6 +38,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.reload()
     nav.get_by_role("link", name="Systemstatistik").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemstatistik"]
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     expect_in_nav = """() => {
@@ -50,10 +52,10 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.locator("[data-user-menu-toggle]").first.click()
     menu.get_by_role("menuitem", name="Schreibkräfte-Pools").click()
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
-    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibkräfte-Pools"]
+    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibpools"]
     page.goto(base + "/admin")
     account.locator("tbody tr").first.wait_for()
-    nav.get_by_role("button", name="Schreibkräfte-Pools").click()
+    nav.get_by_role("button", name="Schreibpools").click()
     page.go_back()
     account.locator("tbody tr").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -92,7 +94,7 @@ def test_account_actions_and_active_pool_group_have_clear_context(live_server, b
     assert not users.get_by_label("Anmelderichtlinie für").is_visible()
 
     nav = page.get_by_test_id("clinic-v8-nav")
-    pool = nav.get_by_role("button", name="Schreibkräfte-Pools", exact=True)
+    pool = nav.get_by_role("button", name="Schreibpools", exact=True)
     pool.focus()
     pool.press("Enter")
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
