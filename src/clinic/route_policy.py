@@ -73,7 +73,7 @@ def _split(text: str) -> tuple[str, ...]:
 
 _PUBLIC = _split("""
     static robots_txt service_worker auth.login
-    api_v1.get_sso_status system.get_csrf_token
+    system.get_csrf_token
 """)
 
 _AUTH = _split("""
@@ -144,9 +144,6 @@ _DISABLED = {
         inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
         inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
         admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
-    'personal_api_tokens': """
-        tokens.create_token tokens.list_tokens tokens.revoke_token tokens.update_token
-        api_v1.exchange_sso_token api_v1.get_current_token api_v1.revoke_current_token""",
     'speaker_identification': """
         speakers.clear_speaker_embeddings speakers.create_speaker
         speakers.delete_all_speakers speakers.delete_speaker speakers.delete_voice_sample

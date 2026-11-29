@@ -14,8 +14,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, Speaker, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, Speaker, User
+from tests.clinic.clinic_support import login as session_client
 
 
 @pytest.fixture(autouse=True)
@@ -42,27 +42,20 @@ def world():
                             {"speaker": "Dana", "sentence": "Good.", "start_time": 3.0, "end_time": 4.0}]))
         db.session.add(rec)
         db.session.commit()
-        tokens = {}
-        for who in (owner, guest):
-            p = f"tok-{secrets.token_urlsafe(16)}"
-            db.session.add(APIToken(user_id=who.id, token_hash=hash_token(p), name="spc"))
-            tokens[who.id] = p
         db.session.commit()
-        ids = dict(owner=owner.id, guest=guest.id, dana=dana.id, rec=rec.id, tokens=tokens)
+        ids = dict(owner=owner.id, guest=guest.id, dana=dana.id, rec=rec.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter_by(id=ids["rec"]).delete()
         Speaker.query.filter(Speaker.user_id.in_([ids["owner"], ids["guest"]])).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_([ids["owner"], ids["guest"]])).delete(synchronize_session=False)
         User.query.filter(User.id.in_([ids["owner"], ids["guest"]])).delete(synchronize_session=False)
         db.session.commit()
 
 
 def _get_recording_speakers(world, who="owner"):
-    with app.test_client() as c:
-        return c.get(f"/api/v1/recordings/{world['rec']}/speakers",
-                     headers={"Authorization": f"Bearer {world['tokens'][world[who]]}"})
+    with session_client(world[who]) as c:
+        return c.get(f"/api/v1/recordings/{world['rec']}/speakers")
 
 
 def test_a_rename_through_the_web_api_reaches_the_recordings(world):

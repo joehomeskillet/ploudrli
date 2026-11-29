@@ -67,7 +67,7 @@ def _is_clinic_refusal(response):
 # --- (a) clinic mode off leaves upstream behaviour alone ------------------------
 
 def test_off_the_guard_never_refuses(clinic_off, world):
-    for endpoint in ('tokens.list_tokens',
+    for endpoint in (
                      'recordings.chat_with_transcription', 'api_v1.chat_with_recording'):
         url, method = _url(endpoint, world)
         response = login(world['user_a']).open(url, method=method, json={})
@@ -79,10 +79,10 @@ def test_off_an_unclassified_route_is_served(clinic_off, monkeypatch):
     assert app.test_client().get('/robots.txt').status_code == 200
 
 
-def test_off_an_api_token_still_works(clinic_off, world):
+def test_off_an_api_token_is_refused(clinic_off, world):
     response = app.test_client().get('/api/v1/recordings',
                                      headers={'Authorization': f'Bearer {world["token"]}'})
-    assert response.status_code == 200
+    assert response.status_code == 401
 
 
 _WEBHOOK_PATHS = (
@@ -147,11 +147,11 @@ def test_webhook_routes_are_gone_in_clinic_mode(clinic_on, world, method, url):
 def test_api_token_in_a_header_is_blocked(clinic_on, world):
     response = app.test_client().get('/api/v1/recordings',
                                      headers={'Authorization': f'Bearer {world["token"]}'})
-    assert response.status_code == 403
-    assert response.get_json()['feature'] == 'personal_api_tokens'
+    assert response.status_code == 401
+    assert response.get_json()['code'] == 'authentication_required'
     for header in ('X-API-Token', 'API-Token'):
         response = app.test_client().get(f'/api/v1/recordings/{world["rec_a"]}', headers={header: world['token']})
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert SECRET_MARKER not in dump(response)
 
 
@@ -161,10 +161,20 @@ def test_api_token_in_the_query_is_blocked(clinic_on, world):
     assert SECRET_MARKER not in dump(response)
 
 
-def test_token_management_is_blocked(clinic_on, world):
-    for method, url in (('GET', '/api/tokens'), ('POST', '/api/tokens')):
-        response = login(world['user_a']).open(url, method=method, json={'name': 'x'})
-        assert response.status_code == 403 and _is_clinic_refusal(response)
+@pytest.mark.parametrize('method,url', [
+    ('GET', '/api/tokens'), ('POST', '/api/tokens'),
+    ('PATCH', '/api/tokens/1'), ('DELETE', '/api/tokens/1'),
+    ('GET', '/api/v1/tokens/current'), ('DELETE', '/api/v1/tokens/current'),
+    ('POST', '/api/v1/tokens/exchange'), ('GET', '/api/v1/sso/status'),
+])
+def test_retired_token_route_is_unmatched(clinic_on, world, method, url):
+    from werkzeug.exceptions import NotFound
+
+    with pytest.raises(NotFound):
+        app.url_map.bind('localhost').match(url, method=method)
+    response = login(world['user_a']).open(url, method=method, json={'name': 'x'})
+    assert response.status_code == 404
+    assert 'csrf_reason' not in response.get_data(as_text=True)
 
 
 @pytest.mark.parametrize('endpoint', _endpoints(DISABLED))

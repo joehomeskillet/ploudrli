@@ -38,7 +38,7 @@ from src.models import (APIToken, Folder, ProcessingJob, Recording, RecordingTag
                         User)
 from src.services.job_queue import job_queue
 from src.services.storage import get_storage_service
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -228,7 +228,7 @@ class World:
 
     def token(self):
         plaintext = f"ing0-{uuid.uuid4().hex}"
-        db.session.add(APIToken(user_id=self.uid, token_hash=hash_token(plaintext), name="ing0"))
+        db.session.add(APIToken(user_id=self.uid, token_hash=hash_legacy_token(plaintext), name="ing0"))
         db.session.commit()
         return plaintext
 

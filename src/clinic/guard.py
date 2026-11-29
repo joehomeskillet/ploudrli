@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, g, jsonify, request, session
+from flask import Flask, g, jsonify, request
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -268,11 +268,6 @@ def clinic_guard():
     if rule is None:
         logger.warning('clinic policy: unclassified route %s %s refused', request.method, request.path)
         return _refuse(403, 'clinic_unclassified_route')
-
-    if rule.kind != PUBLIC and feature_locked('personal_api_tokens') and not session.get('_user_id'):
-        from src.utils.token_auth import resolve_request_token
-        if resolve_request_token()[0] is not None:
-            return _refuse(403, 'clinic_feature_disabled', feature='personal_api_tokens')
 
     if rule.kind == PUBLIC:
         return None

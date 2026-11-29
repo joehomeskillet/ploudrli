@@ -1,5 +1,6 @@
 """Helpers shared by the clinic tests."""
 
+import hashlib
 import json
 
 from flask import g, has_app_context
@@ -16,6 +17,11 @@ window.matchMedia = query => originalMatchMedia(
     query === '(max-width: 767px)' ? '(width: 0px)' : query
 );
 """
+
+
+def hash_legacy_token(token):
+    """Hash a synthetic credential for a historical token row."""
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def csrf_header(client):
@@ -35,6 +41,8 @@ def login(user_id):
     client = app.test_client()
     with client.session_transaction() as sess:
         sess.update(browser_session(user_id))
+    if has_app_context():
+        g.pop('_login_user', None)
     return client
 
 

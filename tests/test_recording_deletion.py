@@ -21,10 +21,10 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, Recording, Speaker, APIToken
+from src.models import User, Recording, Speaker
 from src.models.processing_job import ProcessingJob
 from src.models.speaker_snippet import SpeakerSnippet
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -81,13 +81,9 @@ def _storage():
 def test_api_v1_delete_removes_media_through_storage_and_children(ctx):
     user = _user()
     rec = _rec_with_children(user)
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
     storage = _storage()
     with patch("src.services.storage.get_storage_service", return_value=storage):
-        r = _Client(app, app.response_class).delete(f'/api/v1/recordings/{rec.id}',
-                                                      headers={"Authorization": f"Bearer {raw}"})
+        r = session_client(user.id).delete(f'/api/v1/recordings/{rec.id}')
     assert r.status_code == 200, r.get_data(as_text=True)
     storage.delete.assert_called_once_with("local://recordings/2026/09/x.webm", missing_ok=True)
     assert _gone(rec.id)

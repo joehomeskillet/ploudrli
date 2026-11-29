@@ -192,11 +192,11 @@ export function createClinicApiClient() {
         inflight.add(controller);
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
+        const changesDictations = dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/')
+            || (url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url));
         const sending = method === 'POST' && dictationRequest && url.endsWith('/send');
-        const trashChange = url.startsWith(ROOT + '/recordings/') && /\/(trash|restore)$/.test(url);
         const finish = (response) => {
-            if ((unsafe && response.outcome === 'ok'
-                    && (dictationRequest || url === PARITY_COMMANDS || url.startsWith(ROOT + '/bundles/') || trashChange))
+            if ((unsafe && response.outcome === 'ok' && changesDictations)
                 || (sending && ['network', 'UNKNOWN'].includes(response.outcome))) markDictationChanged();
             return response;
         };
@@ -253,6 +253,7 @@ export function createClinicApiClient() {
                 try {
                     const blob = await sent.response.blob();
                     if (seen !== generation) return result('cancelled', { code: 'CANCELLED' });
+                    if (timedOut) return result('network', { code: 'NETWORK' });
                     return result('ok', { status: sent.response.status, data: blob });
                 } catch (e) {
                     return seen !== generation ? result('cancelled', { code: 'CANCELLED' })

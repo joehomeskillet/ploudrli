@@ -64,20 +64,26 @@ FALLBACK_PREFIX = 'AUDIT-FALLBACK'
 # --- Events -----------------------------------------------------------------
 # event -> (group, keys allowed in details)
 _NONE = frozenset()
+# Keep historical events readable and filterable in the audit log.
+HISTORICAL_EVENTS = {
+    'recording.exported': ('access', frozenset({'count'})),
+    'auth.sso.unlinked': ('auth', _NONE),
+    'auth.sso.linked': ('auth', _NONE),
+    'token.created': ('auth', frozenset({'token_id', 'scopes', 'expires', 'sso_client_id'})),
+    'token.changed': ('auth', frozenset({'token_id', 'scopes'})),
+    'token.revoked': ('auth', frozenset({'token_id'})),
+    'token.first_used': ('auth', frozenset({'token_id'})),
+}
+
 EVENTS = {
+    **HISTORICAL_EVENTS,
     # Sign-in and session
     'auth.login.succeeded': ('auth', frozenset({'method', 'remember'})),
     'auth.login.failed': ('auth', frozenset({'reason', 'method'})),
     'auth.login.locked': ('auth', frozenset({'minutes'})),
     'auth.logout': ('auth', _NONE),
     'auth.password.changed': ('auth', _NONE),
-    'auth.sso.linked': ('auth', _NONE),
-    'auth.sso.unlinked': ('auth', _NONE),
     'auth.sso.link_requested': ('auth', _NONE),
-    'token.created': ('auth', frozenset({'token_id', 'scopes', 'expires', 'sso_client_id'})),
-    'token.changed': ('auth', frozenset({'token_id', 'scopes'})),
-    'token.revoked': ('auth', frozenset({'token_id'})),
-    'token.first_used': ('auth', frozenset({'token_id'})),
     # Access to a recording
     'recording.viewed': ('access', _NONE),
     'recording.content.read': ('access', frozenset({'part'})),
@@ -282,17 +288,7 @@ def _request_actor():
         authenticated = False
     if not authenticated:
         return 'anonymous', None, None
-    user_id = current_user.id
-    try:
-        from src.utils.token_auth import current_api_token, is_sso_token
-        api_token = current_api_token()
-    except Exception:
-        api_token = None
-    if api_token is None:
-        return 'session', user_id, None
-    if is_sso_token(api_token):
-        return 'sso_token', user_id, None
-    return 'api_token', user_id, getattr(api_token, 'id', None)
+    return 'session', current_user.id, None
 
 
 def _visitor_hash(with_agent=True):

@@ -16,8 +16,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, User
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 SEGMENTS = [{"speaker": "Dana", "sentence": "Welcome back.", "start_time": 0.0, "end_time": 3.0},
             {"speaker": "Omar", "sentence": "So the budget freeze applies to travel only.", "start_time": 754.2,
@@ -37,18 +37,11 @@ def world():
         other = Recording(user_id=guest.id, title="Guest only", status="COMPLETED", original_filename="b.wav")
         db.session.add_all([rec, other])
         db.session.commit()
-        tokens = {}
-        for key, user, scopes in (("process", owner, ["read", "process"]), ("read", owner, ["read"])):
-            p = f"tok-{secrets.token_urlsafe(16)}"
-            db.session.add(APIToken(user_id=user.id, token_hash=hash_token(p), name=key, scopes=json.dumps(scopes)))
-            tokens[key] = p
-        db.session.commit()
-        ids = dict(owner=owner.id, guest=guest.id, rec=rec.id, other=other.id, tokens=tokens)
+        ids = dict(owner=owner.id, guest=guest.id, rec=rec.id, other=other.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter(Recording.id.in_([ids["rec"], ids["other"]])).delete(synchronize_session=False)
-        APIToken.query.filter_by(user_id=ids["owner"]).delete()
         User.query.filter(User.id.in_([ids["owner"], ids["guest"]])).delete(synchronize_session=False)
         db.session.commit()
 
@@ -65,9 +58,8 @@ def _chat(world, body, reply):
         return _completion(reply)
 
     with patch("src.services.llm.chat_client", MagicMock()), patch("src.services.llm.call_chat_completion", side_effect=fake):
-        with app.test_client() as c:
-            resp = c.post(f"/api/v1/recordings/{world['rec']}/chat", json=body,
-                          headers={"Authorization": f"Bearer {world['tokens']['process']}"})
+        with session_client(world["owner"]) as c:
+            resp = c.post(f"/api/v1/recordings/{world['rec']}/chat", json=body, headers=csrf_header(c))
     return resp, seen.get("messages")
 
 
@@ -92,17 +84,15 @@ def test_without_sources_nothing_changes(world):
     assert "[S1 " not in messages[0]["content"]
 
 
-def _inquire(world, body, token="process", env="true"):
+def _inquire(world, body, env="true"):
     with patch.dict(os.environ, {"ENABLE_INQUIRE_MODE": env}):
-        with app.test_client() as c:
-            return c.post("/api/v1/inquire", json=body, headers={"Authorization": f"Bearer {world['tokens'][token]}"})
+        with session_client(world["owner"]) as c:
+            return c.post("/api/v1/inquire", json=body, headers=csrf_header(c))
 
 
 def test_inquire_refusals(world):
     off = _inquire(world, {"question": "x"}, env="false")
     assert off.status_code == 403 and off.get_json()["code"] == "feature_disabled"
-    read = _inquire(world, {"question": "x"}, token="read")
-    assert read.status_code == 403 and read.get_json()["code"] == "insufficient_scope"
     assert _inquire(world, {"question": ""}).status_code == 400
 
 

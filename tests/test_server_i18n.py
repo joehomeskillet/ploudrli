@@ -254,22 +254,13 @@ def test_api_error_follows_the_users_language_with_a_stable_code(make_user, lang
     assert resp.get_json() == {'error': text, 'code': 'recording_not_found'}
 
 
-def test_api_v1_recording_detail_token_error_is_localized(make_user):
-    import secrets
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
+def test_api_v1_recording_detail_error_is_localized(make_user):
+    from tests.clinic.clinic_support import login
+
     uid = make_user('de')
-    plain = f'tok-{secrets.token_urlsafe(16)}'
-    with app.app_context():
-        db.session.add(APIToken(user_id=uid, token_hash=hash_token(plain), name='i18n'))
-        db.session.commit()
-    resp = app.test_client().get('/api/v1/recordings/999999999',
-                                 headers={'Authorization': f'Bearer {plain}'})
+    resp = login(uid).get('/api/v1/recordings/999999999')
     assert resp.status_code == 404
     assert resp.get_json() == {'error': 'Aufnahme nicht gefunden', 'code': 'recording_not_found'}
-    with app.app_context():
-        APIToken.query.filter_by(user_id=uid).delete()
-        db.session.commit()
 
 
 def test_api_error_for_anonymous_request_uses_accept_language():

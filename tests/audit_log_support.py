@@ -12,7 +12,7 @@ from src.app import app, db, bcrypt  # noqa: E402
 from src.models import APIToken, AuditEvent, Recording, SystemSetting, User  # noqa: E402
 from src.services import audit  # noqa: E402
 from src.utils.system_settings import ENV_BACKED_SETTINGS  # noqa: E402
-from src.utils.token_auth import hash_token  # noqa: E402
+from tests.clinic.clinic_support import hash_legacy_token  # noqa: E402
 
 PASSWORD = 'Passw0rd!x'
 AUDIT_KEYS = ('audit_log_enabled', 'audit_log_retention_days', 'audit_log_store_ip', 'audit_log_record_views')
@@ -99,7 +99,7 @@ def anonymous_client():
 def api_token(user, scopes=None, name='audit test'):
     """(plaintext, id) of a new token of the user."""
     plain = uuid.uuid4().hex + uuid.uuid4().hex
-    row = APIToken(user_id=user.id, name=name, token_hash=hash_token(plain), scopes=scopes)
+    row = APIToken(user_id=user.id, name=name, token_hash=hash_legacy_token(plain), scopes=scopes)
     db.session.add(row)
     db.session.commit()
     return plain, row.id

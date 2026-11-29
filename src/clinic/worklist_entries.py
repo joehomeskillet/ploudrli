@@ -226,7 +226,8 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
         # A private capture without an author pool has no workflow row.
         query = query.outerjoin(item, item.id == ClinicDictation.id)
         types = or_(and_(types, item.id.is_not(None)),
-                    and_(ClinicDictation.author_user_id == actor, ClinicDictation.recording_type.in_(PRIVATE_TYPES)))
+                    and_(ClinicDictation.author_user_id == actor,
+                         or_(item.id.is_not(None), ClinicDictation.recording_type.in_(PRIVATE_TYPES))))
     else:
         query = query.join(item, item.id == ClinicDictation.id)
     query = query.filter(types, ClinicDictation.private_purge_at.is_(None))

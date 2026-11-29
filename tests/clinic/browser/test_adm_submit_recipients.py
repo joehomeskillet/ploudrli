@@ -132,7 +132,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
-        if width < 768:
+        if mobile:
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         upload_page = desktop.new_page() if desktop is not context else page
         if upload_page is not page:
