@@ -69,7 +69,7 @@ describe('preferences panel component', () => {
         const { comp, b } = await mountPanel(makeClient(routes()));
         expect(b.loading.value).toBe(false);
         const v = b.view.value;
-        expect(v.title).toBe('Empfänger und Arbeitsplatz');
+        expect(v.title).toBe('Persönliche Vorgaben');
         expect(v.modes.find((m) => m.selected).value).toBe('person');
         expect(v.settings.find((s) => s.key === 'ui_language')).toMatchObject({ locked: true, lockedLabel: 'Zentral festgelegt' });
         expect(comp.template).toContain('role="radiogroup"');
@@ -249,13 +249,13 @@ describe('central preferences component', () => {
         vi.stubGlobal('window', { confirm });
         try {
             b.select('theme_dark_mode');
-            expect(b.currentStatus.value).toBe('Zentral gesperrt: Aus');
+            expect(b.currentStatus.value).toBe('Gesperrter Wert: Aus');
             expect(await b.save()).toBe(true);
             expect(await b.remove()).toBe(false);
             expect(b.hasOverride.value).toBe(true);
             expect(await b.remove()).toBe(true);
             expect(confirm).toHaveBeenCalledTimes(2);
-            expect(b.currentStatus.value).toContain('Nicht gesperrt');
+            expect(b.currentStatus.value).toBe('Persönliche Einstellungen gelten.');
             expect(b.notice.value).toContain('entfernt');
             expect(client.calls.slice(1)).toEqual([
                 { path: '/preferences/workstation-locks/theme_dark_mode', method: 'PUT', body: { value: false } },
@@ -274,7 +274,7 @@ describe('central preferences component', () => {
             'PUT /preferences/presets/with_approval': () => ok(null),
         });
         b.select('priority');
-        expect(b.currentStatus.value).toBe('Standardwert (keine zentrale Vorgabe): Normal');
+        expect(b.currentStatus.value).toBe('Standardwert: Normal');
         b.draftValue.value = 128;
         b.draftLocked.value = true;
         expect(await b.save()).toBe(false);
@@ -282,11 +282,11 @@ describe('central preferences component', () => {
         expect(b.currentStatus.value).toContain('Normal');
         expect(b.draftValue.value).toBe(128);
         expect(await b.save()).toBe(true);
-        expect(b.currentStatus.value).toBe('Zentral gesperrt: Dringend');
+        expect(b.currentStatus.value).toBe('Gesperrter Wert: Dringend');
         b.select('with_approval');
         b.draftValue.value = true;
         expect(await b.save()).toBe(true);
-        expect(b.currentStatus.value).toBe('Zentrale Vorgabe (änderbar): Ein');
+        expect(b.currentStatus.value).toBe('Änderbare Vorgabe: Ein');
         b.select('use_speech_recognition');
         expect(b.hasOverride.value).toBe(false);
         expect(client.calls.slice(1).map(({ body }) => body)).toEqual([
@@ -303,10 +303,10 @@ describe('central preferences component', () => {
         try {
             b.select('with_approval');
             expect(await b.remove()).toBe(true);
-            expect(b.currentStatus.value).toBe('Standardwert (keine zentrale Vorgabe): Aus');
+            expect(b.currentStatus.value).toBe('Standardwert: Aus');
             expect(client.calls.at(-1)).toEqual({ path: '/preferences/presets/with_approval', method: 'DELETE', body: undefined });
             b.select('theme_dark_mode');
-            expect(b.currentStatus.value).toBe('Zentral gesperrt: Aus');
+            expect(b.currentStatus.value).toBe('Gesperrter Wert: Aus');
         } finally {
             vi.unstubAllGlobals();
         }

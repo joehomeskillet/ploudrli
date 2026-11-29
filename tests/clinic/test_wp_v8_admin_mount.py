@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # id -> (label in the navigation row, heading text the module root renders)
 V8_PAGES = {
-    "users": ("Benutzer und Rollen", "Benutzer und Rollen"),
-    "admin-pools": ("Schreibkräfte-Pools", "Schreibkräfte-Pools"),
-    "authors": ("Diktierende und Autorenpools", "Diktierende und Autorenpools"),
+    "users": ("Benutzer", "Benutzer und Rollen"),
+    "admin-pools": ("Schreibpools", "Schreibkräfte-Pools"),
+    "authors": ("Diktierende", "Diktierende und Autorenpools"),
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
     "import": ("Import", "Dateien und Geräteimport"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
-    "activity": ("Aktivität und Audit", "Aktivität und Audit"),
+    "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
 
 
@@ -55,6 +55,8 @@ def test_site_admin_sees_every_v8_page_and_its_module_root_renders(live_server, 
     assert _v8_names(page) == [label for label, _ in V8_PAGES.values()]
 
     for page_id, (_label, heading) in V8_PAGES.items():
+        if page_id == "activity":
+            page.get_by_test_id("clinic-v8-nav").locator("summary", has_text="Protokolle").click()
         page.locator(f"[data-testid=clinic-v8-panel-{page_id}]").click()
         view = page.locator(f"[data-testid=clinic-v8-view-{page_id}]")
         view.wait_for(state="visible", timeout=20000)

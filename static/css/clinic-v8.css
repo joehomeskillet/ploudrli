@@ -970,19 +970,16 @@
 @media(width < 1024px){
   .v8-ui .topbar{flex-wrap:wrap;align-content:center;gap:var(--ui-space-2);padding-block:10px}
   .v8-ui .topnav{order:5;flex:0 0 100%;height:auto;margin:0;gap:8px}
-  .v8-ui .topnav button{flex:1;justify-content:center;min-height:var(--ui-touch-min)}
-  .v8-ui .topbar :is(.top-icon,.top-action,.topavatar,.v6-admin summary),
-  .v8-ui:is(#global-header *) :is(.top-icon,.top-action,.topavatar,.v6-admin summary){
+  .v8-ui .topnav :is(a,button){flex:1;justify-content:center;min-height:var(--ui-touch-min)}
+  .v8-ui .topbar :is(.top-icon,.top-action,.topavatar,.v6-admin summary){
     min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);justify-content:center
   }
   .v8-ui .topavatar{width:auto;height:var(--ui-touch-min)}
-  .v8-ui .topbar :is(.v6-admin,.v8-userwrap),
-  .v8-ui:is(#global-header *) :is(.v6-admin,.v8-userwrap){position:static}
-  .v8-ui .topbar :is(.v6-menu,.v8-usermenu),
-  .v8-ui:is(#global-header *) :is(.v6-menu,.v8-usermenu){
+  .v8-ui .topbar :is(.v6-admin,.v8-userwrap){position:static}
+  .v8-ui .topbar :is(.v6-menu,.v8-usermenu){
     position:absolute;inset:100% 12px auto auto;max-width:calc(100% - 24px)
   }
-  .v8-ui .topbar .v6-menu,.v8-ui:is(#global-header *) .v6-menu{
+  .v8-ui .topbar .v6-menu{
     width:min(520px,100%);max-height:min(74dvh,calc(100dvh - 140px))
   }
 }
@@ -1008,8 +1005,7 @@
   .v8-ui :is(.v8-page,.cadm) :is(button,a.button,label.btn,summary,select,.back-link),
   .v8-ui :is(.v8-page,.cadm) input:not([type=hidden],[type=checkbox],[type=radio]),
   .v8-ui :is(.brand-link,.cadm-nav__item,[data-testid=clinic-dictation-back]),
-  .v8-ui :is(.v8-page,.cadm) label:has(> input[type=checkbox],> input[type=radio]),
-  .v8-chrome.page-header__brand {
+  .v8-ui :is(.v8-page,.cadm) label:has(> input[type=checkbox],> input[type=radio]) {
     min-width:var(--ui-touch-min)!important;min-height:var(--ui-touch-min)!important
   }
   /* The touch target overlaps the gaps around the crumb line instead of growing it (FX-9b6bb0). */
@@ -1056,19 +1052,18 @@
 .v8-ui .clinic-admin-pools-view .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v8-ui .clinic-admin-pools-view button.danger{color:var(--text-danger-strong)}
 .v8-ui .clinic-admin-pools-view :is(button, a, input, #cap-detail-title):focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
-/* ---- LY-01: flat light desktop header, active-tab underline, profile menu with the page destinations ---- */
-.v8-ui [data-testid=clinic-header]{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
-.v8-ui [data-testid=clinic-header] .topnav{align-self:stretch;height:auto}
-.v8-ui [data-testid=clinic-header] .topnav button{align-self:stretch;height:auto;min-height:48px;border-radius:0;color:var(--v8-text-2);box-shadow:inset 0 -3px 0 transparent}
-.v8-ui [data-testid=clinic-header] .topnav button:hover{background:var(--v8-s2);color:var(--v8-text)}
-.v8-ui [data-testid=clinic-header] .topnav button[aria-current=page]{background:transparent;color:var(--v8-text);box-shadow:inset 0 -3px 0 var(--burgundy)}
-.v8-ui [data-testid=clinic-header] :is(a,button,[tabindex]):focus-visible{outline-color:var(--v8-text)}
-.v8-ui [data-testid=clinic-header] .topnav button:focus-visible{outline-offset:-3px}
-.v8-ui [data-testid=clinic-header] :is(.tool-icon,.top-icon),.v8-ui [data-testid=clinic-header] button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
-.v8-ui [data-testid=clinic-header] .top-icon:hover,.v8-ui [data-testid=clinic-header] button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
+/* Shared clinic header and active-tab underline. */
+.v8-ui .clinic-header{background:var(--surface);color:var(--v8-text);border-bottom:1px solid var(--line);box-shadow:none}
+.v8-ui .clinic-header .topnav{align-self:stretch;height:auto}
+.v8-ui .clinic-header .topnav :is(a,button){align-self:stretch;height:auto;min-height:48px;border-radius:0;color:var(--v8-text-2);box-shadow:inset 0 -3px 0 transparent}
+.v8-ui .clinic-header .topnav :is(a,button):hover{background:var(--v8-s2);color:var(--v8-text)}
+.v8-ui .clinic-header .topnav :is(a,button)[aria-current=page]{background:transparent;color:var(--v8-text);box-shadow:inset 0 -3px 0 var(--burgundy)}
+.v8-ui .clinic-header :is(a,button,[tabindex]):focus-visible{outline-color:var(--v8-text)}
+.v8-ui .clinic-header .topnav :is(a,button):focus-visible{outline-offset:-3px}
+.v8-ui .clinic-header :is(.tool-icon,.top-icon),.v8-ui .clinic-header button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
+.v8-ui .clinic-header .top-icon:hover,.v8-ui .clinic-header button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
 .v8-ui .topbar.recorder-header{flex-wrap:nowrap;gap:var(--ui-space-2);block-size:56px;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
 .v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
 .v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
-.v8-ui .v8-usermenu a[hidden]{display:none}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}

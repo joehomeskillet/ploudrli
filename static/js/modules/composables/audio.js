@@ -1203,11 +1203,11 @@ export function useAudio(state, utils) {
             // Start size monitoring
             startSizeMonitoring();
 
-            // Acquire wake lock
-            await acquireWakeLock(clinicTake);
-
-            // Show notification
-            await showRecordingNotification();
+            // Acquire wake lock and show the notification without blocking the start: on iOS the
+            // silent-audio play() behind the wake lock can stay pending while the microphone is open,
+            // which left the recorder stuck at «Mikrofon wird geprüft …».
+            acquireWakeLock(clinicTake).catch(() => {});
+            showRecordingNotification().catch(() => {});
 
             // Start visualizers
             drawVisualizers();

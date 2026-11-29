@@ -1,4 +1,4 @@
-{% from 'components/brand-lockup.html' import brand_images, brand_lockup -%}
+{% from 'components/brand-lockup.html' import brand_images -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'en' }}" class="h-full">
 <head>
@@ -127,22 +127,7 @@
         {% if clinic_mode %}
         {#- Keep the clinic header out of the generic "#app > header" theme rules. -#}
         <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
-            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli: Aufnahmen">
-                {{ brand_lockup() }}
-            </a>
-            <!-- Primary tabs (CLINIC_MODE only): Aufnahmen and Arbeitsliste; Ressourcen and the other pages are in the menus. The view is kept in the URL hash (#/aufnahmen, #/arbeitsliste, #/ressourcen, #/diktat). No patient data is shown. -->
-            <nav v-if="clinicWorklistEnabled" class="topnav" aria-label="Klinik" data-testid="clinic-primary-nav">
-                <button type="button" data-testid="nav-recordings"
-                        :aria-current="clinicActiveTab === 'clinic-recordings' ? 'page' : null"
-                        @click="goClinicView('clinic-recordings')">Aufnahmen</button>
-                <button type="button" data-testid="nav-clinic-worklist"
-                        :aria-current="clinicActiveTab === 'clinic-worklist' ? 'page' : null"
-                        @click="goClinicView('clinic-worklist')">Arbeitsliste</button>
-            </nav>
-            <span class="topspacer"></span>
-            {% include 'components/header-controls.html' %}
-        </header>
+            {% with clinic_header_shell = true %}{% include 'components/clinic-header.html' %}{% endwith %}
         </div>
         <div v-else-if="currentView !== 'clinic-desktop-only'" style="display: contents">
             <header class="topbar v8-chrome recorder-header" data-testid="clinic-recorder-header">
