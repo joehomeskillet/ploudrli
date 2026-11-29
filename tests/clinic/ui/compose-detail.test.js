@@ -260,6 +260,35 @@ describe('lease, workflow actions and history', () => {
         c.dispose();
     });
 
+    it('keeps the acquired acceptance rule across a lease renewal until an explicit reload', async () => {
+        let rule = 'original-rule';
+        const client = fakeClient({
+            'GET /dictations/d1/detail': () => ok(detail({ binding: { acceptanceRuleId: rule } })),
+            'POST /leases': lease(),
+            'POST /leases/renew': lease(),
+            'POST /leases/release': ok({}),
+        });
+        vi.useFakeTimers();
+        const c = controllerFor(client);
+        try {
+            await c.start();
+            rule = 'lease-bound-rule';
+            await c.leaseRun.acquire();
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe(rule);
+
+            rule = 'new-rule';
+            await vi.advanceTimersByTimeAsync(30000);
+            expect(client.calls.some(({ path }) => path.endsWith('/leases/renew'))).toBe(true);
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe('lease-bound-rule');
+
+            await c.load();
+            expect(c.workflow.state.binding.acceptanceRuleId).toBe(rule);
+        } finally {
+            c.dispose();
+            vi.useRealTimers();
+        }
+    });
+
     it('opening the editor requests the lease, tells the page and does not release it', async () => {
         const client = fakeClient({ 'GET /dictations/d1/detail': ok(detail()), 'POST /leases': lease(), 'POST /leases/release': ok({}) });
         const onOpenEditor = vi.fn();

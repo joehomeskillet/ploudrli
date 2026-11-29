@@ -75,6 +75,41 @@ def _shoot(browser, state, base, label):
                 context.close()
 
 
+def _check_pool_links(browser, base, state):
+    context = browser.new_context(storage_state=state, viewport={"width": 940, "height": 844})
+    try:
+        page = context.new_page()
+        page.goto(base + "/admin#/diktierende")
+        table = page.get_by_role("table", name="Diktierende")
+        alpha = table.get_by_role("row").filter(has=page.get_by_role("rowheader", name=ALPHA))
+        expect(table.get_by_role("columnheader", name="Diktierrolle", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Diktierend", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Aktiv", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Kein Pool zugewiesen", exact=True)).to_be_visible()
+        assert table.evaluate("el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth")
+        assert alpha.get_by_role("cell").evaluate_all("cells => cells.every(cell => getComputedStyle(cell, '::before').content === 'none')")
+        action_a = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_A}")
+        action_b = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_B}")
+        search = page.get_by_role("searchbox", name="Suche")
+        search.focus()
+        for next_control in (
+            page.get_by_role("combobox", name="Autorenpools"),
+            page.get_by_role("button", name="Filter zurücksetzen"),
+            table.locator(".."),
+            alpha.get_by_role("button", name="Zum Autorenpool: Autoren V860"),
+            action_a,
+        ):
+            page.keyboard.press("Tab")
+            expect(next_control).to_be_focused()
+        expect(action_a).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name=POOL_A, exact=True)).to_be_focused()
+        action_b.click()
+        expect(page.get_by_role("heading", name=POOL_B, exact=True)).to_be_focused()
+    finally:
+        context.close()
+
+
 def test_admin_creates_pools_and_assigns_members(browser, tmp_path):
     # Own server: this test puts the shared author into two unlinked pools, which would
     # leave that author without a routable pool for every later test on the shared app_base.
@@ -112,12 +147,15 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
         expect(table.get_by_role("columnheader")).to_have_text([
             "Anzeigename", "Autorenpools", "Schreibkräfte-Pools", "Diktierrolle", "Kontostatus",
         ])
-        expect(table.get_by_text("Diktierrolle", exact=True).last).to_be_hidden()
+        expect(table.get_by_role("columnheader", name="Diktierrolle", exact=True)).to_be_visible()
+        expect(table.locator("tbody").get_by_text("Diktierrolle", exact=True).filter(visible=True)).to_have_count(0)
         alpha_row = view.get_by_role("table").locator(f"tr[data-user-id]:has(strong:text-is('{ALPHA}'))")
         expect(alpha_row).to_contain_text(POOL_A)
         expect(alpha_row).to_contain_text(POOL_B)
-        expect(alpha_row).to_contain_text("Mehrere Autorenpools")
-        expect(view.get_by_role("group").filter(has_text="mehreren Autorenpools angehören")).to_be_visible()
+        expect(alpha_row.get_by_role("button", name=f"Zum Autorenpool: {POOL_A}")).to_be_visible()
+        expect(alpha_row.get_by_role("button", name=f"Zum Autorenpool: {POOL_B}")).to_be_visible()
+        view.locator("#authors-pools").click()
+        expect(view.get_by_text("Bei mehreren Autorenpools gelten", exact=False)).to_be_visible()
         beta_row = view.get_by_role("table").locator(f"tr[data-user-id]:has(strong:text-is('{BETA}'))")
         expect(beta_row).to_contain_text(POOL_A)
         expect(beta_row).not_to_contain_text(POOL_B)
@@ -126,10 +164,19 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
         # A duplicate name shows the server conflict and creates nothing.
         assert _create(view, POOL_A).status == 409
         message = view.get_by_test_id("author-pool-create-message")
-        expect(message).to_contain_text("Konflikt (Server)")
+        expect(message).to_contain_text("Dieser Name ist bereits vergeben.")
         expect(message).to_have_attribute("role", "alert")
         expect(cards.get_by_role("region", name=POOL_A, exact=True)).to_have_count(1)
 
+        _check_pool_links(browser, app_base, role_states["admin"])
+        for size in ("390x844", "820x1180"):
+            with browser.new_context(storage_state=role_states["admin"], **support.recorder_context_options(size)) as mobile:
+                phone = mobile.new_page()
+                phone.goto(app_base + "/admin#/diktierende")
+                expect(phone.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                expect(phone.get_by_role("link", name="Zur Aufnahme")).to_be_visible()
+                assert phone.get_by_role("link", name="Zur Aufnahme").bounding_box()["height"] >= 48
+                expect(phone.get_by_role("table", name="Diktierende")).to_be_hidden()
         _shoot(browser, role_states["admin"], app_base, "rows")
     finally:
         context.close()
@@ -146,7 +193,7 @@ def test_empty_state_has_create_form(browser, tmp_path):
             page.goto(base + "/admin#/diktierende")
             view = page.get_by_test_id("clinic-authors-view")
             expect(view.get_by_test_id("author-pool-create")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
-            expect(view.get_by_text("Keine Diktierenden vorhanden")).to_be_visible()
+            expect(view.get_by_role("status").filter(has_text="Keine Diktierenden. Ordnen Sie ein Konto einem Autorenpool zu.")).to_be_visible()
             assert _create(view, POOL_A).status == 201
             expect(view.get_by_test_id("author-pool-cards").get_by_role("region", name=POOL_A, exact=True)).to_be_visible()
             _shoot(browser, state, base, "empty")

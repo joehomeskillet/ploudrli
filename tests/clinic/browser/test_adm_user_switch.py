@@ -1,7 +1,6 @@
 """P-234: exercise the switch dialog in the real clinic shell and session."""
 
 import os
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,13 @@ import v8_browser_support as support
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / '.wp' / 'artifacts'
 DRAFT = 'Synthetischer Text für den Benutzerwechsel.'
-SEED_TITLE = 'Synthetisch'  # Recording created by support.SERVER.
+
+
+@pytest.fixture(scope='module')
+def app_base(tmp_path_factory):
+    # A successful recording upload leaves a draft in the database.
+    with support.serve_app(tmp_path_factory.mktemp('v8-user-switch'), support.SERVER) as base:
+        yield base
 
 
 @pytest.fixture(scope='module')
@@ -28,18 +33,6 @@ def browser():
             instance.close()
 
 
-@pytest.fixture
-def app_base(tmp_path: Path) -> Iterator[str]:
-    # Each case starts without uploads or leases left by another browser case.
-    with support.serve_app(tmp_path, support.SERVER) as base:
-        yield base
-
-
-@pytest.fixture
-def author_state(browser, app_base: str) -> dict:
-    return support.login(browser, app_base, support.ROLES['author'])
-
-
 def open_switch(page):
     page.locator('[data-user-menu-toggle]').click()
     page.get_by_role('menuitem', name='Benutzer wechseln').click()
@@ -52,9 +45,7 @@ def open_switch(page):
 def open_editor(page, base):
     page.goto(base + '/#/aufnahmen')
     support._wait_loading_overlay_gone(page)
-    row = page.locator('[data-row]:visible, [data-card]:visible').filter(
-        has=page.get_by_text(SEED_TITLE, exact=True),
-    )
+    row = page.locator('[data-row]:visible, [data-card]:visible').first
     expect(row).to_be_visible()
     dictation = row.get_attribute('data-id')
     row.locator('.record-title').click()
@@ -67,16 +58,18 @@ def sign_in(page, user):
     page.locator('input[name=email]').fill(support.ROLES[user])
     page.locator('input[name=password]').fill(support.PASSWORD)
     page.locator('input[name=submit]').click()
-    expect(page.locator('#app')).to_have_attribute('data-v-app', '', timeout=support.SHOW_TIMEOUT_MS)
+    page.wait_for_url(lambda url: '/login' not in url)
+    support._wait_loading_overlay_gone(page)
+    expect(page.locator('#app')).to_have_attribute('data-v-app', '')
 
 
 @pytest.mark.parametrize('size', support.VIEWPORTS)
 @pytest.mark.parametrize('theme', support.THEMES)
 @pytest.mark.parametrize('dirty', (False, True))
-def test_switch_dialog_matrix(browser, app_base, author_state, size, theme, dirty):
+def test_switch_dialog_matrix(browser, app_base, role_states, size, theme, dirty):
     width, height = support.VIEWPORTS[size]
     context = browser.new_context(
-        storage_state=author_state, viewport={'width': width, 'height': height},
+        storage_state=role_states['author'], viewport={'width': width, 'height': height},
         has_touch=width == 390, **support.theme_context_options(theme),
     )
     try:
@@ -116,8 +109,8 @@ def test_switch_dialog_matrix(browser, app_base, author_state, size, theme, dirt
         context.close()
 
 
-def test_cancel_and_discard_text_then_switch_account(browser, app_base, author_state):
-    context = browser.new_context(storage_state=author_state)
+def test_cancel_and_discard_text_then_switch_account(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states['author'])
     try:
         page = context.new_page()
         dictation, editor = open_editor(page, app_base)
@@ -151,7 +144,7 @@ def test_cancel_and_discard_text_then_switch_account(browser, app_base, author_s
         expect(page.locator('#app')).to_have_attribute('data-current-user-name', 'typist-v860')
         expect(page.get_by_test_id('text')).to_have_count(0)
         assert DRAFT not in page.content()
-        author = browser.new_context(storage_state=author_state)
+        author = browser.new_context(storage_state=role_states['author'])
         try:
             _, saved = open_editor(author.new_page(), app_base)
             expect(saved).to_have_value(original)
@@ -189,12 +182,49 @@ def exercise_text_save(browser, app_base):
         context.close()
 
 
-def test_recording_save_requires_receipt_before_logout(browser, app_base, author_state):
-    context = browser.new_context(storage_state=author_state, permissions=['microphone'])
+def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states['author'])
+    try:
+        page = context.new_page()
+        dictation, editor = open_editor(page, app_base)
+        lease = f'{app_base}/api/clinic/v1/dictations/{dictation}/leases'
+        release_keys = []
+        logouts = []
+
+        def record_write(request):
+            if request.method == 'POST' and request.url == lease + '/release':
+                release_keys.append(request.headers['idempotency-key'])
+            if request.method == 'POST' and request.url == app_base + '/logout':
+                logouts.append(request.url)
+
+        page.on('request', record_write)
+        page.route(lease + '/release', lambda route: route.fulfill(status=503), times=1)
+        editor.fill(DRAFT)
+        dialog = open_switch(page)
+        dialog.get_by_role('button', name='Speichern und abmelden').click()
+        expect(dialog.get_by_role('alert')).to_contain_text('konnte nicht abgeschlossen werden')
+        assert context.request.get(lease).json()['held']
+        assert logouts == []
+        dialog.get_by_role('button', name='Abbrechen').click()
+        expect(editor).to_have_value(DRAFT)
+
+        with page.expect_response(lambda res: res.url == lease + '/release') as released:
+            open_switch(page).get_by_role('button', name='Abmelden', exact=True).click()
+        assert released.value.ok
+        expect(page.locator('input[name=email]')).to_be_visible()
+        assert len(release_keys) == 2 and release_keys[0] == release_keys[1]
+        assert logouts == [app_base + '/logout']
+    finally:
+        context.close()
+
+
+def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
+    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
     page = context.new_page()
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')
     view.get_by_test_id('rec-start').click()
+    view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
     dialog = open_switch(page)
     dialog.get_by_role('button', name='Abbrechen').click()
@@ -208,9 +238,19 @@ def test_recording_save_requires_receipt_before_logout(browser, app_base, author
     assert app_base + '/logout' not in events
     dialog.get_by_role('button', name='Abbrechen').click()
     expect(view.get_by_test_id('rec-send')).to_be_visible()
-    with page.expect_response(lambda res: res.url == app_base + '/upload' and res.status == 202) as upload:
+    receipts = []
+
+    def capture_upload(route):
+        response = route.fetch()
+        if response.status == 202:
+            receipts.append(response.json()['dictation_id'])
+        route.fulfill(response=response)
+
+    # Read the real receipt before the browser can consume it and navigate to login.
+    page.route(app_base + '/upload', capture_upload, times=1)
+    with page.expect_response(lambda res: res.url == app_base + '/upload' and res.status == 202):
         open_switch(page).get_by_role('button', name='Speichern und abmelden').click()
-    saved = upload.value.json()['dictation_id']
+    [saved] = receipts
     expect(page.locator('#clinic-switch-saved')).to_be_visible()
     assert events.index('receipt') < events.index(app_base + '/logout')
     assert events.count(app_base + '/logout') == 1

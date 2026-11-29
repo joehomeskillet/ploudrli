@@ -81,15 +81,15 @@ def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
                 if "/firmware" in req.url else None)
         support._open_shell_view(page, base, "#/import")
         panel = page.get_by_test_id("firmware-panel")
-        expect(panel.get_by_test_id("firmware-blocked")).to_have_text("Firmware-Flash gesperrt (WG-IMP-010)")
+        expect(panel.get_by_test_id("firmware-blocked")).to_have_text("Die Gerätesoftware kann hier nicht aktualisiert werden.")
         if label == "rows":
             catalog = panel.get_by_test_id("firmware-catalog")
             expect(catalog.get_by_role("row", name="LFH9600 1.10")).to_be_visible()
             expect(catalog.get_by_role("row", name="LFH9620 2.1")).to_be_visible()
             comparison = panel.get_by_test_id("firmware-comparison")
-            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Im Katalog: 1.10 Aktuell")).to_be_visible()
-            expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Im Katalog: 2.1 Älter")).to_be_visible()
-            expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Im Katalog: 1.10 Unbekannt")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Vorgesehen: 1.10 Aktuell")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Vorgesehen: 2.1 Älter")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Vorgesehen: 1.10 Unbekannt")).to_be_visible()
         else:
             expect(panel.get_by_test_id("firmware-catalog-empty")).to_be_visible()
             expect(panel.get_by_test_id("firmware-reports-empty")).to_be_visible()
@@ -120,6 +120,7 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
+    width, _ = support.RECORDER_VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
@@ -148,6 +149,21 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), full_page=True, animations="disabled", caret="hide")
 
+        (support.OUT_DIR / f"{stem}.html").write_text(page.content(), encoding="utf-8")
+        support.assert_label_floor(page, stem)
+        if width <= 390:
+            support.assert_phone_control_floor(page, stem)
+        if width == 320 and page_entry.page_id == "P05":
+            title = page.locator(".clinic-live-view .document-title")
+            assert title.evaluate("""el => {
+                const count = el.parentElement.querySelector('.tag').getBoundingClientRect();
+                return [...el.children].every(child => {
+                    const text = document.createRange();
+                    text.selectNodeContents(child);
+                    return [...text.getClientRects()].every(rect => rect.right <= count.left);
+                });
+            }""")
+
         diagnostics.extend(page.v8_notes)
         overflow = support.horizontal_overflow(page)
         axe = support.run_axe(page, axe_js) if axe_js else None
@@ -162,6 +178,8 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         if any(counts.values()):
             support.FINDINGS.append({"case": _case_id(case), "counts": {k: v for k, v in counts.items() if v}})
 
+        if (page_entry.page_id, role) in {("P01", "author"), ("P02", "author"), ("P06", "typist")}:
+            _check_density_states(page, page_entry.page_id, width, stem)
         assert not js_errors, js_errors  # hard: uncaught exceptions
         if strict:
             assert not violations, [v["id"] for v in violations]
@@ -178,6 +196,104 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
         context.close()
 
 
+def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
+    def capture(state: str) -> None:
+        support.assert_label_floor(page, stem + state)
+        path = support.OUT_DIR / (stem + state)
+        page.screenshot(path=str(path.with_suffix(".png")), full_page=True, animations="disabled")
+        path.with_suffix(".html").write_text(page.content(), encoding="utf-8")
+
+    def touch_target(target) -> None:
+        if width <= 390:
+            support.assert_touch_target(target)
+
+    if page_id == "P06":
+        search = page.locator('[data-tool="search"]')
+        touch_target(search)
+        search.click()
+        panel = page.get_by_test_id("search-panel")
+        if width == 320:
+            row = panel.locator(".find-row")
+            query = page.get_by_test_id("search-query")
+            assert query.evaluate("el => el.offsetWidth === el.parentElement.clientWidth")
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            for button in row.get_by_role("button").all():
+                touch_target(button)
+        touch_target(panel.locator(".case-option"))
+        capture("_find")
+        search.click()
+        drawer = page.locator('[data-context-toggle="options"]')
+        touch_target(drawer)
+        drawer.click()
+        page.get_by_test_id("context-drawer").wait_for()
+        capture("_drawer")
+        return
+
+    row = page.locator(".recording-row").first
+    row.scroll_into_view_if_needed()
+    capture("_rows")
+
+    if page_id == "P02":
+        table_toggle = page.get_by_test_id("worklist-table-toggle")
+        touch_target(table_toggle)
+        table_toggle.click()
+        touch_target(page.locator(".worktable th.check label"))
+        touch_target(page.locator(".worktable td.check label").first)
+        for name in ("filter", "view"):
+            toggle = page.get_by_test_id(f"{name}-toggle")
+            touch_target(toggle)
+            toggle.click()
+            if name == "view":
+                touch_target(page.locator(".cl-check").first)
+            capture(f"_{name}")
+            if name == "view":
+                close = page.get_by_test_id("view-panel").locator(".closebtn")
+                touch_target(close)
+                close.click()
+            else:
+                toggle.click()
+    else:
+        touch_target(page.get_by_test_id("filter-status"))
+
+    search = page.locator("#wf-search") if page_id == "P02" else page.get_by_test_id("filter-search")
+    touch_target(search)
+    search.fill("HM20 Keine solchen Diktate")
+    search.press("Enter")
+    page.get_by_test_id("empty-state").scroll_into_view_if_needed()
+    capture("_empty")
+
+
+@pytest.mark.parametrize("page_id,role", [("P02", "author"), ("P04", "author"), ("P06", "typist")])
+def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id, role):
+    context = browser.new_context(viewport={"width": 768, "height": 1024}, storage_state=role_states[role])
+    try:
+        page = context.new_page()
+        page.v8_notes = []
+        next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
+        if page_id == "P04":
+            # RX-152 places the settings beside the recording purpose controls.
+            recorder = page.get_by_test_id("clinic-recording-view")
+            recorder.get_by_test_id("rec-start-notiz").click()
+            recorder.get_by_text("Weitere Einstellungen", exact=True).click()
+            label = recorder.get_by_test_id("vox-status")
+            expect(label).to_be_visible()
+        else:
+            label = page.locator(".v8-page h1:visible").first
+        label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
+        # LY-01: the flat header has no pages menu trigger any more; the pages are in the profile menu.
+        overflow = support.horizontal_overflow(page)
+        assert not (overflow["document"] or overflow["body"]), (page_id, overflow)
+        controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
+        for control in [label, *controls.all()]:
+            bounds = control.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+        assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for control in controls.all():
+            control.click(trial=True)
+    finally:
+        context.close()
+
+
 def test_all_v8_pages_are_active():
     assert [p.page_id for p in support.PAGES if p.mounted] == [f"P{n:02d}" for n in range(1, 22)]
     pages = {p.page_id: p for p in support.PAGES}
@@ -186,7 +302,7 @@ def test_all_v8_pages_are_active():
     assert pages["P06"].roles == ("typist",)
     assert pages["P10"].roles == pages["P12"].roles == ("admin",)
     assert pages["P20"].roles == ("anonymous",)
-    assert len(MOUNTED) == 128
+    assert len(MOUNTED) == 132
 
 
 def test_axe_core_available(axe_js):
@@ -254,8 +370,10 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             expect(toggle).to_have_attribute("aria-expanded", "true")
             expect(nav.get_by_role("button", name="Sprachprofile", exact=True)).to_have_attribute("aria-current", "page")
             assert nav.locator(".cadm-nav__label").all_text_contents() == [
-                "Konten und Pools", "Inhalte", "Richtlinien", "Betrieb", "System",
+                "Personen", "Diktate", "Betrieb", "Auswertungen",
             ]
+            nav.locator("summary", has_text="Weitere Einstellungen").click()
+            nav.locator("summary", has_text="Protokolle").click()
             assert nav.evaluate("""nav => {
                 const bounds = nav.getBoundingClientRect();
                 return nav.scrollWidth <= nav.clientWidth && bounds.left >= 0 && bounds.right <= innerWidth &&
@@ -269,7 +387,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
                     });
             }""")
             _capture_profile(page, proof.with_name(proof.name + "-navigation"))
-            nav.get_by_role("group", name="Richtlinien").evaluate(
+            nav.get_by_role("group", name="Diktate").evaluate(
                 "node => node.scrollIntoView({block: 'start', behavior: 'instant'})"
             )
             page.screenshot(path=proof.with_name(proof.name + "-navigation-bottom").with_suffix(".png"),
@@ -286,6 +404,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         evidence = view.get_by_test_id("capabilities")
         for region in (config, current, evidence):
             expect(region).to_be_visible()
+        expect(view.get_by_role("status").and_(view.get_by_test_id("voice-status"))).to_be_visible()
         left, right, table = [region.bounding_box() for region in (config, current, evidence)]
         if width <= 390:
             assert left["x"] == right["x"] == table["x"]
@@ -311,9 +430,10 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
         assert primary.bounding_box()["height"] >= 48
         if width <= 390:
             assert primary.bounding_box()["width"] == config.locator(".asr-save-actions").bounding_box()["width"]
-        if width == 390:
+            if width < 390:
+                primary.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
             expect(primary).to_be_in_viewport(ratio=1)
-        expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_be_visible()
+        expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_have_count(0)
         if state == "empty":
             expect(config.get_by_text("Für Ihr Konto ist noch kein Sprachprofil gespeichert.", exact=True)).to_be_visible()
             expect(config.locator("#res-asr-live, #res-asr-batch")).to_have_count(0)
@@ -328,17 +448,17 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             expect(config.get_by_role("combobox")).to_have_count(0)
             expect(primary).to_be_enabled()
         else:
-            expect(view.get_by_label("Profil beim Diktieren (live)", exact=True)).to_have_value("p")
+            expect(view.get_by_label("Profil beim Diktieren", exact=True)).to_have_value("p")
             expect(view.get_by_label("Profil für nachträgliche Erkennung", exact=True)).to_have_value("p")
             expect(current.get_by_text("Klinik Deutsch", exact=True)).to_be_visible()
-            expect(current.get_by_text("Ausweichlösung aktiv: CPU statt GPU.", exact=True)).to_be_visible()
-            expect(evidence.get_by_role("cell", name="Batchtranskription", exact=True)).to_be_visible()
+            expect(current.get_by_text("Die Spracherkennung läuft ohne Grafikbeschleunigung.", exact=True)).to_be_visible()
+            expect(evidence.get_by_role("cell", name="Text nach der Aufnahme", exact=True)).to_be_visible()
             expect(primary).to_be_disabled()
         expect(evidence.get_by_role("cell", name="Aussprachetraining", exact=True)).to_be_visible()
 
         details = current.locator("details")
         expect(details.locator("summary")).to_have_text("Technische Details")
-        for label in ("Ausgabeformat", "Modellhash", "Checkpoint", "Cloudumleitung", "Eingabehinweise (Prompts)"):
+        for label in ("Ausgabeformat", "Modellhash", "Checkpoint", "Cloudumleitung", "Eingabehinweise"):
             expect(view.get_by_text(label, exact=True)).to_have_count(1)
             expect(details.get_by_text(label, exact=True)).to_be_hidden()
         if table["y"] + table["height"] > height:
@@ -347,7 +467,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
                             animations="disabled", caret="hide")
         details.locator("summary").focus()
         page.keyboard.press("Enter")
-        expect(details.get_by_text("Eingabehinweise (Prompts)", exact=True)).to_be_visible()
+        expect(details.get_by_text("Eingabehinweise", exact=True)).to_be_visible()
         if state == "populated":
             output = details.locator("dt").get_by_text("Ausgabeformat", exact=True).locator("..")
             values = output.locator("dd")
@@ -388,7 +508,7 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         config = page.get_by_role("region", name="Profilkonfiguration")
         settings = config.get_by_text("Quellen und Speichern einstellen", exact=True)
         mode = config.get_by_label("Quellenzuordnung", exact=True)
-        batch_source = config.get_by_label("Quelle für Hintergrund-Erkennung", exact=True)
+        batch_source = config.get_by_label("Gerät für nachträgliche Erkennung", exact=True)
         rule = config.get_by_label("Speicherregel", exact=True)
         settings.click()
         expect(mode).to_have_value("shared")

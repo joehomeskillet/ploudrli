@@ -13,6 +13,7 @@ afterEach(() => vi.useRealTimers());
 it('polls and refreshes the same filtered page, preserving the selection by dictation ID', async () => {
     vi.useFakeTimers();
     const scopedPath = '/worklist/rows?page=2&page_size=20&filter_id=f1&search=Befund';
+    const rowsOptions = { timeoutMs: 15000 };
     let snapshot = ok({ items: [row('selected'), row('other')], total: 22 });
     const client = { switchContext() {}, request: vi.fn(async (path) => path === scopedPath ? snapshot : ok({ items: [] })) };
     const list = createWorklistViewController({ client, currentUser: user, intervalMs: 1000, storage: null });
@@ -26,7 +27,7 @@ it('polls and refreshes the same filtered page, preserving the selection by dict
 
         snapshot = ok({ items: [row('other'), row('selected', 2), row('new')], total: 23 });
         await vi.advanceTimersByTimeAsync(1000);
-        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath]]);
+        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath, rowsOptions]]);
         expect(list.view).toMatchObject({ page: 2, filterId: 'f1', search: 'Befund', total: 23 });
         expect(list.selectedRow.value).toMatchObject(row('selected', 2));
         expect(list.worklist.selectedIndex.value).toBe(1);
@@ -37,7 +38,7 @@ it('polls and refreshes the same filtered page, preserving the selection by dict
         await list.onRefreshKey(event);
         await list.onRefreshKey(key(true));
         expect(event.preventDefault).toHaveBeenCalledOnce();
-        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath], [scopedPath]]);
+        expect(client.request.mock.calls.filter(([path]) => path.startsWith('/worklist/rows'))).toEqual([[scopedPath, rowsOptions], [scopedPath, rowsOptions]]);
         expect(list.view).toMatchObject({ page: 2, filterId: 'f1', search: 'Befund', total: 22 });
         expect(list.selectedRow.value).toMatchObject(row('selected', 3));
         expect(list.checkedCount()).toBe(1);

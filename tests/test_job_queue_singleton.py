@@ -15,6 +15,7 @@ gunicorn worker".
 These tests pin the election that fixes it.
 """
 
+import hashlib
 import multiprocessing as mp
 import os
 
@@ -92,6 +93,18 @@ def test_a_different_name_elects_a_separate_owner(sqlite_url):
     url = sqlite_url
     assert sum(_run_contenders(url, "speakr.test_a", count=3)) == 1
     assert sum(_run_contenders(url, "speakr.test_b", count=3)) == 1
+
+
+def test_file_lock_stays_beside_the_database(sqlite_url, tmp_path, monkeypatch):
+    temp_dir = tmp_path / "temp"
+    temp_dir.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(temp_dir))
+    name = "nested/owner"
+    digest = hashlib.sha256(name.encode()).hexdigest()[:16]
+
+    assert acquire_singleton_lock(create_engine(sqlite_url), name) is True
+    assert (tmp_path / f"elect.db.sha256-{digest}.singleton.lock").is_file()
+    assert not list(temp_dir.iterdir())
 
 
 def test_leadership_is_released_when_the_holder_dies(sqlite_url):
@@ -251,14 +264,13 @@ def test_the_lock_file_does_not_follow_a_planted_symlink(tmp_path):
     bare-metal host another local user could plant a symlink there pointing
     at, say, the SQLite database; a plain open(..., 'w') would follow it and
     truncate the target on the next startup. O_NOFOLLOW refuses the symlink."""
-    import hashlib, os, tempfile
+    import tempfile
     from unittest.mock import patch
     from src.utils import database as db_utils
 
-    class _Engine:
-        url = 'sqlite:///symlink-probe'
+    engine = create_engine('sqlite://')
     name = 'speakr.test_symlink'
-    digest = hashlib.sha256(f'{_Engine.url}|{name}'.encode()).hexdigest()[:16]
+    digest = hashlib.sha256(f'{engine.url}|{name}'.encode()).hexdigest()[:16]
 
     victim = tmp_path / 'precious.db'
     victim.write_bytes(b'do not truncate me')
@@ -269,6 +281,6 @@ def test_the_lock_file_does_not_follow_a_planted_symlink(tmp_path):
         db_utils._held_singleton_locks.pop(name, None)
         # Failing open is the documented behaviour when the lock cannot be
         # taken; what matters here is that the victim file is untouched.
-        acquire_singleton_lock(_Engine(), name)
+        acquire_singleton_lock(engine, name)
 
     assert victim.read_bytes() == b'do not truncate me', 'the symlink was followed and the target truncated'

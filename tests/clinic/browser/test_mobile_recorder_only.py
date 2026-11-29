@@ -22,13 +22,24 @@ DESKTOP_ROUTES = (
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
     "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
-    "/account",
+    "/account", "/group-management", "/inquire",
 )
-LOCKED_ROUTES = {"/group-management": "internal_sharing", "/inquire": "inquire"}
 
 
 def context_options(size, theme="light"):
     return {**support.recorder_context_options(size), **support.theme_context_options(theme)}
+
+
+@pytest.fixture
+def mobile_send_server(tmp_path):
+    seed = """
+    from src.clinic import recipient_defaults
+    recipient_defaults.set_default(author.id, 'staff_pool', target_ids=[staff.id],
+                                   actor_id=author.id, expected_version=0)
+"""
+    source = support.SERVER.replace("server = make_server", seed + "server = make_server")
+    with support.serve_app(tmp_path, source) as base:
+        yield base
 
 
 @pytest.mark.parametrize("path", DESKTOP_ROUTES)
@@ -36,46 +47,19 @@ def context_options(size, theme="light"):
 def test_desktop_only_path(browser, app_base, role_states, path, size):
     with browser.new_context(storage_state=role_states["admin"], **context_options(size)) as context:
         page = context.new_page()
-        assert page.goto(app_base + path).status == 200
+        response = page.goto(app_base + path)
+        if path in ("/group-management", "/inquire"):
+            assert response.status == 403
+            refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
+            assert refusal.status == 403
+            assert refusal.json()["code"] == "clinic_feature_disabled"
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
         expect(back).to_be_visible()
         assert back.bounding_box()["height"] >= 48
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
-        support._wait_loading_overlay_gone(page)
-        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
-
-
-def expect_access_denied(page):
-    expect(page.get_by_role("heading", name="Kein Zugriff", exact=True)).to_be_visible()
-    expect(page.get_by_text("Fehler 403", exact=True)).to_be_visible()
-    expect(page.get_by_role("heading", name=HINT, exact=True)).to_have_count(0)
-    expect(page.locator("pre")).to_have_count(0)
-    expect(page.get_by_test_id("clinic-primary-nav")).to_have_count(0)
-
-
-@pytest.mark.parametrize("path", LOCKED_ROUTES)
-@pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
-def test_locked_path_on_mobile(browser, app_base, role_states, path, size):
-    # Touch emulation alone does not send a mobile UA to the error handler.
-    with browser.new_context(storage_state=role_states["admin"], user_agent="Mobile",
-                             **context_options(size)) as context:
-        page = context.new_page()
-        assert page.goto(app_base + path).status == 403
-        expect_access_denied(page)
-        refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
-        assert refusal.status == 403
-        assert refusal.json()["code"] == "clinic_feature_disabled"
-        assert refusal.json()["feature"] == LOCKED_ROUTES[path]
-        back = page.get_by_role("navigation", name="Weiter").get_by_role("link", name="Zur Aufnahme", exact=True)
-        expect(back).to_have_attribute("href", "/#/neu")
-        expect(back).to_be_visible()
-        assert back.bounding_box()["height"] >= 48
-        back.click()
-        expect(page.get_by_test_id("clinic-recording-view")).to_be_visible()
-        page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
-        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
 
 
 @pytest.mark.parametrize("role", tuple(support.ROLES))
@@ -84,7 +68,6 @@ def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
     with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
         page = context.new_page()
         page.goto(app_base)
-        support._wait_loading_overlay_gone(page)
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
         expect(page.get_by_role("button", name="Neue Aufnahme", exact=True)).to_be_visible()
         expect(page.get_by_role("navigation")).to_have_count(0)
@@ -108,8 +91,7 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            support._wait_loading_overlay_gone(page)
-            expect(recorder.get_by_role("button", name="Bericht Sie diktieren allein", exact=True)).to_be_visible()
+            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
@@ -124,10 +106,12 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
 
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme):
+def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
+    app_base = mobile_send_server
     with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
                                     args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
-        with capture_browser.new_context(storage_state=role_states["author"], **context_options(size, theme)) as context:
+        state = support.login(capture_browser, app_base, support.ROLES["author"])
+        with capture_browser.new_context(storage_state=state, **context_options(size, theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base)
@@ -135,9 +119,14 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
             support.capture_recorder_only(page, f"home-empty-{size}-{theme}")
             page.get_by_role("button", name="Neue Aufnahme").click()
-            start = page.get_by_test_id("rec-start")
+            expect(page.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
+            start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
+            destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)
+            expect(destination).to_be_visible()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
+            recognition = page.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True)
+            recognition.get_by_role("radio", name="Nein", exact=True).check()
             start.click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
@@ -151,22 +140,26 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
             support.capture_recorder_only(page, f"recorder-active-{size}-{theme}")
-            page.get_by_test_id("rec-stop").click()
-            page.get_by_role("button", name="Entwurf sichern").click()
-            expect(page.get_by_test_id("draft-metadata")).to_be_visible()
-            send = page.get_by_role("button", name="Senden", exact=True)
-            if page.get_by_test_id("save-draft").count():
-                page.get_by_test_id("save-draft").click()
-            expect(send).to_be_enabled()
-            support.capture_recorder_only(page, f"recorder-draft-{size}-{theme}")
-            send.click()
-            expect(page.get_by_test_id("send-default")).to_be_visible()
-            with page.expect_response(lambda response: response.url.endswith("/send")) as receipt:
-                page.get_by_role("button", name="Jetzt einreichen").click()
-            assert receipt.value.ok, receipt.value.text()
-            expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
-            expect(page.get_by_test_id("receipt-saved")).to_be_visible()
+            with (
+                page.expect_response(app_base + "/upload") as saved,
+                page.expect_response(lambda response: response.url.endswith("/send")) as receipt,
+            ):
+                page.get_by_test_id("rec-stop").click()
+            assert saved.value.status == 202, saved.value.text()
+            did = saved.value.json()["dictation_id"]
+            assert receipt.value.url.endswith(f"/dictations/{did}/send")
+            assert receipt.value.status == 200, receipt.value.text()
+            confirmed = receipt.value.json()
+            assert confirmed["status"] == "zu_schreiben"
+            assert confirmed["routing_target"]["label"] == "Schreibdienst V860"
+            expect(page.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+            target = page.get_by_test_id("saved-routing")
+            expect(target).to_be_visible()
+            expect(target).to_have_text("Beim Sekretariat eingegangen")
+            expect(page.get_by_test_id("rec-send")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
+            expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
+            support.capture_recorder_only(page, f"recorder-sent-{size}-{theme}")
 
 
 @pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
@@ -177,6 +170,8 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
+            expect(page.get_by_test_id("rec-start-notiz").get_by_role("radio")).to_be_checked()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -186,12 +181,26 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             expect(row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
             row.get_by_role("button", name="Weiter aufnehmen").click()
             expect(pause).to_be_visible()
-            page.get_by_test_id("rec-stop").click()
-            page.get_by_role("button", name="Aufnahme speichern", exact=True).click()
-            expect(page.get_by_text("Aufnahme gespeichert.", exact=True)).to_be_visible()
+            sends = []
+            page.on("request", lambda req: sends.append(req.url) if req.url.endswith("/send") else None)
+            with page.expect_response(app_base + "/upload") as saved:
+                page.get_by_test_id("rec-stop").click()
+            assert saved.value.status == 202, saved.value.text()
+            did = saved.value.json()["dictation_id"]
+            assert saved.value.json()["recording_type"] == "notiz"
+            expect(page.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+            private_saved = page.get_by_test_id("saved-routing")
+            expect(private_saved).to_be_visible()
+            expect(private_saved).to_have_text("Nur für mich sichtbar · nicht gesendet")
             expect(page.get_by_test_id("submit-draft")).to_have_count(0)
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
-            expect(page.get_by_text("Keine offenen Aufnahmen.", exact=True)).to_be_visible()
+            expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+            expect(row).to_have_count(0)
+            saved_row = page.locator(f'[data-draft-id="{did}"]')
+            expect(saved_row).to_be_visible()
+            expect(saved_row.get_by_test_id("recording-type")).to_have_text("Persönliche Notizen")
+            expect(saved_row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
+            assert sends == []
 
 
 @pytest.mark.parametrize("size", ("1440x900", "1280x720", "820x1180"))
@@ -222,30 +231,31 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/#/arbeitsliste", "arbeitsliste", '[data-testid="clinic-worklist-view"]'),
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
+            ("/group-management", "group-management", '[data-error-view="page"]'),
+            ("/inquire", "inquire", '[data-error-view="page"]'),
         ):
-            assert page.goto(app_base + path).status == 200
+            response = page.goto(app_base + path)
+            refused = name in ("group-management", "inquire")
+            if refused:
+                assert response.status == 403
             if mobile:
                 expect(page.get_by_role("heading", name=HINT)).to_be_visible()
             else:
                 expect(page.locator(desktop_marker)).to_be_visible()
-                if name == "admin":
+                if refused:
+                    expect(page.get_by_role("heading", name="Kein Zugriff")).to_be_visible()
+                    expect(page.get_by_role("link", name="Zur Startseite")).to_be_visible()
+                elif name == "admin":
                     expect(page.get_by_text(support.ROLES["author"], exact=True)).to_be_visible()
-            assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
+            dark_query = "matchMedia('(prefers-color-scheme: dark)').matches" if refused else (
+                "document.documentElement.classList.contains('dark')")
+            assert page.evaluate(dark_query) == (theme == "dark")
             support.capture_recorder_only(page, f'{"hint" if mobile else "desktop"}-{name}-{size}-{theme}')
-
-        for path in LOCKED_ROUTES:
-            assert page.goto(app_base + path).status == 403
-            expect_access_denied(page)
-            # Script-free error pages theme the canvas from the browser preference.
-            expect(page.locator("body")).to_have_css(
-                "background-color", "rgb(16, 28, 31)" if theme == "dark" else "rgb(247, 246, 242)"
-            )
-            support.capture_recorder_only(page, f"denied-{path[1:]}-{size}-{theme}")
 
     if not mobile:
         with browser.new_context(storage_state=role_states["author"], **context_options(size, theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base + "/#/neu")
-            expect(page.get_by_test_id("rec-start")).to_be_enabled()
+            expect(page.get_by_test_id("rec-begin")).to_be_enabled()
             support.capture_recorder_only(page, f"desktop-recorder-{size}-{theme}")

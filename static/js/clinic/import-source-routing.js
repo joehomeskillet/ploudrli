@@ -88,6 +88,7 @@ export const ImportSourceRouting = {
                 asr_profile_id: item.asr_profile_id ?? '',
                 autosend_enabled: item.autosend_enabled === true,
                 eol_filter_enabled: item.eol_filter_enabled !== false,
+                allow_source_delete: item.allow_source_delete === true,
             });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
@@ -160,47 +161,52 @@ export const ImportSourceRouting = {
             const isFolder = isCreate || item?.source_kind === 'folder';
             const draft = form.value;
             const name = draft.source_ref.trim();
-            const root = draft.approved_root.trim();
+            const root = draft.approved_root?.trim() || '';
             const profileId = draft.asr_profile_id.trim();
+            const folderOptions = {
+                approved_root: root, file_pattern: draft.file_pattern?.trim() || '*',
+                priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
+            };
+            const targetChanged = isCreate || draft.target_author_user_id !== item.target_author_user_id
+                || draft.target_pool_id !== item.target_pool_id;
+            const folderChanged = isFolder && (isCreate || Object.entries(folderOptions).some(([key, value]) => {
+                if (key === 'asr_profile_id') return (item[key] || null) !== value;
+                if (key === 'file_pattern') return (item[key] || '*') !== value;
+                return item[key] !== value;
+            }));
+            const cleanupChanged = item?.can_set_source_delete
+                && (draft.allow_source_delete === true) !== (item.allow_source_delete === true);
 
             if (isCreate && !REF_PATTERN.test(name)) {
                 showError('Geben Sie einen Kurznamen ohne Leerzeichen ein. Erlaubt sind A–Z, a–z, Zahlen und . _ - : @');
                 return;
             }
+            if (folderChanged && !root) {
+                showError('Bitte geben Sie einen Ordnerpfad an.');
+                return;
+            }
+            if (targetChanged && draft.target_author_user_id == null) {
+                showError('Bitte wählen Sie eine Person aus.');
+                return;
+            }
+            if (folderChanged && profileId && !PROFILE_PATTERN.test(profileId)) {
+                showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
+                return;
+            }
+
             const body = {};
-            const routing = {
-                target_author_user_id: draft.target_author_user_id,
-                target_pool_id: draft.target_pool_id,
-            };
-            if (isCreate || Object.entries(routing).some(([field, value]) => value !== item[field])) {
-                if (draft.target_author_user_id == null) {
-                    showError('Bitte wählen Sie eine Person aus.');
-                    return;
-                }
-                Object.assign(body, routing);
+            if (targetChanged) {
+                Object.assign(body, {
+                    target_author_user_id: draft.target_author_user_id, target_pool_id: draft.target_pool_id,
+                });
             }
-            if (isFolder) {
-                const folder = {
-                    approved_root: root, file_pattern: draft.file_pattern.trim() || '*',
-                    priority: draft.priority, language_id: draft.language_id, asr_profile_id: profileId || null,
-                };
-                if (isCreate || Object.entries(folder).some(([field, value]) => value !== (item[field] ?? null))) {
-                    if (!root) {
-                        showError('Bitte geben Sie einen Ordnerpfad an.');
-                        return;
-                    }
-                    if (profileId && !PROFILE_PATTERN.test(profileId)) {
-                        showError('Die Profilkennung darf höchstens 36 Zeichen (Buchstaben, Zahlen, . _ - : @) enthalten.');
-                        return;
-                    }
-                    Object.assign(body, folder);
-                }
-            }
+            if (folderChanged) Object.assign(body, folderOptions);
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {
                 Object.assign(body, { source_kind: 'folder', source_ref: name });
             } else {
+                if (cleanupChanged) body.allow_source_delete = draft.allow_source_delete === true;
                 if (draft.autosend_enabled !== (item.autosend_enabled === true)) {
                     body.autosend_enabled = draft.autosend_enabled;
                 }
@@ -226,8 +232,9 @@ export const ImportSourceRouting = {
                     sources.value = isCreate ? [...sources.value, saved.data]
                         : sources.value.map((source) => source.id === item.id ? saved.data : source);
                     await load();
-                    notice.value = isCreate ? 'Ordner angelegt.'
-                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.';
+                    notice.value = (isCreate ? 'Ordner angelegt.'
+                        : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
+                        + (cleanupChanged ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
                     if (isCreate) {
                         showError('Ein Ordner mit diesem Namen existiert bereits.');
@@ -275,7 +282,7 @@ export const ImportSourceRouting = {
     <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
       <div class="panel-header flex-wrap">
         <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary"
+        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
                 :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
           Ordner hinzufügen
         </button>
@@ -347,6 +354,14 @@ export const ImportSourceRouting = {
               <small id="isr-profile-hint">Leer lassen für die Standardeinstellung oder Profilkennung eingeben.</small>
             </div>
           </template>
+          <div v-if="choice?.can_set_source_delete" class="field full">
+            <label class="inline-flex min-h-12 items-center gap-2">
+              <input v-model="form.allow_source_delete" type="checkbox" class="focus-visible:outline-ui-text"
+                     :disabled="busy" aria-describedby="source-delete-hint">
+              Automatisches Löschen von dieser Quelle erlauben
+            </label>
+            <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Speakr die sichere Übernahme und Sicherung bestätigt hat.</p>
+          </div>
         </div>
         <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
           <label class="inline-label min-h-12">
@@ -359,7 +374,7 @@ export const ImportSourceRouting = {
           </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary dark:!text-brand-primary" :class="controlStyle"
+          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
@@ -396,6 +411,7 @@ export const ImportSourceRouting = {
 
         <template v-if="choice?.id !== source.id">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
+          <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>

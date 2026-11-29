@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/primitives.css', v=app_version) }}">
+    {% if clinic_mode %}{% set v8_css_linked = true %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
     {% include 'includes/i18n_bootstrap.html' %}
     <script src="{{ url_for('static', filename='js/i18n.js', v=app_version) }}"></script>
     <!-- Service worker registration, and what is removed from the browser at sign-out -->
@@ -474,6 +475,18 @@
             letter-spacing: normal;
         }
 
+        {% if clinic_mode %}
+        .text-\[10px\]:not(i,svg) { font-size: var(--ui-label-min); }
+        @media (max-width: 530px) {
+            #tabs-container > .tab { flex: 0 0 auto; }
+            :is(main,.modal-overlay) :is(.tab,.tabs-scroller__nav,button,.btn,select),
+            :is(main,.modal-overlay) input:not([type=hidden],[type=checkbox],[type=radio]) {
+                min-width: var(--ui-touch-min);
+                min-height: var(--ui-touch-min);
+            }
+        }
+        {% endif %}
+
         :is(.tab-content-wrapper, .modal-overlay) :is(input, select, textarea):not([type="hidden"], [type="range"], .sr-only, [disabled]) {
             border-color: var(--text-muted);
             min-width: 0;
@@ -483,6 +496,10 @@
         .snippet-audio-progress:focus-within, #copyTokenBtn:focus-visible {
             outline: 2px solid var(--text-accent);
             outline-offset: 2px;
+        }
+
+        :is(#tagProtectFromDeletion, #folderProtectFromDeletion):focus-visible {
+            outline-color: var(--border-focus);
         }
 
         #folderModalTabs, #folderModal .modal-footer {
@@ -588,7 +605,7 @@
         }
 
         .snippet-audio-time {
-            font-size: 10px;
+            font-size: {% if clinic_mode %}var(--ui-label-min){% else %}10px{% endif %};
             color: var(--text-muted);
             font-variant-numeric: tabular-nums;
             flex-shrink: 0;

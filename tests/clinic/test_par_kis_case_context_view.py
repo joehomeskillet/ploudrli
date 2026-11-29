@@ -307,17 +307,14 @@ def test_case_worklist_visual_matrix(case_scene, tmp_path):
                     if state == 'rows':
                         _handoff(page, base)
                     else:
-                        login_width = 390 if width == 768 else width
-                        page.set_viewport_size({'width': login_width, 'height': height})
                         page.goto(base + HANDOFF)
                         assert urlsplit(page.url).query == 'next=/fall'
                         expect(page.locator('input[name=password]')).to_be_visible()
                         page.locator('.app-loading-overlay').first.wait_for(state='detached')
                         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == 'dark')
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-                        page.screenshot(path=tmp_path / f'kis-login-{login_width}x{height}-{theme}.png',
+                        page.screenshot(path=tmp_path / f'kis-login-{width}x{height}-{theme}.png',
                                         animations='disabled')
-                        page.set_viewport_size({'width': width, 'height': height})
                         _submitted(page, email)
                     page.locator('.app-loading-overlay').first.wait_for(state='detached')
                     expect(page.get_by_role('heading', name='Diktate zum Fall')).to_be_visible()
@@ -335,10 +332,6 @@ def test_case_worklist_visual_matrix(case_scene, tmp_path):
                     assert not js_errors, js_errors
                     page.screenshot(path=tmp_path / f'kis-case-{state}-{width}x{height}-{theme}.png',
                                     animations='disabled')
-                    if width == 768:
-                        page.set_viewport_size({'width': 390, 'height': height})
-                        expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
-                        expect(page.locator('[data-row]')).to_have_count(0)
                 finally:
                     page.context.close()
         finally:

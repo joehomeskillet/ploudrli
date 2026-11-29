@@ -19,13 +19,15 @@ def login_html(monkeypatch, clinic: bool) -> str:
     return response.get_data(as_text=True)
 
 
-def test_clinic_login_uses_the_v8_page_structure(monkeypatch):
+def test_clinic_login_uses_the_shared_header_and_v8_page_structure(monkeypatch):
     html = login_html(monkeypatch, True)
     assert "css/clinic-v8.css" in html
     assert '<body class="v8-ui">' in html
     assert 'class="pagehead"' in html
     assert html.count('class="panel"') == 2
-    assert 'class="topbar"' in html
+    assert 'data-testid="clinic-header"' in html
+    assert 'data-testid="clinic-primary-nav"' not in html
+    assert "data-user-menu-toggle" not in html
     assert 'name="remember"' not in html
     assert "data-password-toggle" in html
     assert "Gestaltungsvorschau" not in html

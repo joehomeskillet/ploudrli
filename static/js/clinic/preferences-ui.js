@@ -40,11 +40,11 @@ export const WORKSTATION_FIELDS = {
 };
 
 export const WORKSTATION_ORIGINS = Object.freeze({
-    workstation: 'Persönlich (Arbeitsplatz)', central: 'Zentral festgelegt', ceiling: 'Zentral begrenzt',
+    workstation: 'Persönlich', central: 'Zentral festgelegt', ceiling: 'Zentral begrenzt',
 });
 
 const LABELS = Object.freeze({
-    'clinic.preferences.title': 'Empfänger und Arbeitsplatz',
+    'clinic.preferences.title': 'Persönliche Vorgaben',
     'clinic.preferences.mode': 'Standardempfänger',
     'clinic.preferences.mode.all_eligible': 'Alle berechtigten Personen',
     'clinic.preferences.mode.person': 'Bestimmte Person',
@@ -58,7 +58,7 @@ const LABELS = Object.freeze({
     'clinic.preferences.default_missing': 'Noch kein Standardempfänger gespeichert.',
     'clinic.preferences.default_unavailable': 'Der bisherige Standardempfänger ist nicht mehr verfügbar.',
     'clinic.preferences.teams_empty': 'Es ist kein Schreibteam verfügbar.',
-    'clinic.preferences.workstation': 'Arbeitsplatz-Einstellungen',
+    'clinic.preferences.workstation': 'Arbeitsplatz',
     'clinic.preferences.save': 'Übernehmen',
     'clinic.preferences.cancel': 'Abbrechen',
     'clinic.preferences.retry': 'Erneut versuchen',
@@ -460,8 +460,7 @@ export function usePreferences(deps, VueArg) {
 
 const PANEL_TEMPLATE = `
 <section class="clinic-preferences" :aria-label="view.title" data-testid="clinic-preferences" @keydown="onKeydown">
-  <h2 class="text-lg font-semibold text-[var(--text-primary)]">{{ view.title }}</h2>
-  <p class="mb-4 mt-1 text-sm text-[var(--text-muted)]">Hier sehen Sie, wer Ihre Diktate normalerweise erhält.</p>
+  <h2 class="mb-3 text-lg font-semibold text-ui-text">{{ view.title }}</h2>
   <p v-if="view.error" role="alert" aria-live="assertive" class="mb-3 p-2 border rounded" :style="errorStyle"
      data-testid="clinic-preferences-error">{{ view.error.message }}</p>
   <p v-if="view.notice" role="status" aria-live="polite" class="mb-3 p-2 border rounded" :style="noticeStyle"
@@ -472,7 +471,7 @@ const PANEL_TEMPLATE = `
       <h3 class="text-sm font-semibold">{{ view.a11y.modeGroup.label }}</h3>
       <p data-testid="clinic-preferences-saved-default">{{ view.savedDefault }}</p>
     </div>
-    <fieldset v-else class="mb-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4" :aria-label="view.a11y.modeGroup.label" role="radiogroup">
+    <fieldset v-else class="mb-4" :aria-label="view.a11y.modeGroup.label" role="radiogroup">
       <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.modeGroup.label }}</legend>
       <label v-for="m in view.modes" :key="m.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
         <input type="radio" name="clinic-preferences-mode" :value="m.value" :checked="m.selected" :disabled="m.disabled || busy"
@@ -482,7 +481,8 @@ const PANEL_TEMPLATE = `
     </fieldset>
     <div v-if="view.targets.length" class="mb-4">
       <label for="clinic-preferences-target" class="mb-1 block text-sm font-medium text-[var(--text-secondary)]">{{ view.labels.target }}</label>
-      <select id="clinic-preferences-target" class="field min-h-12 !border-ui-text-muted" :disabled="busy" data-testid="clinic-preferences-target" v-model="selectedTarget">
+      <select id="clinic-preferences-target" class="field min-h-12 !border-ui-text-muted" :disabled="busy" data-testid="clinic-preferences-target"
+              v-model="selectedTarget">
         <option value="" disabled>Bitte wählen</option>
         <option v-for="x in view.targets" :key="x.value" :value="x.value">{{ x.name }}</option>
       </select>
@@ -492,7 +492,7 @@ const PANEL_TEMPLATE = `
       <h3 class="text-sm font-semibold">Empfängerwahl beim Versand</h3>
       <p data-testid="clinic-preferences-recipient-limit">{{ view.recipientChoiceGrant }} (von der Verwaltung festgelegt)</p>
     </div>
-    <fieldset v-else class="mb-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
+    <fieldset v-else class="mb-4" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
       <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.choiceGroup.label }}</legend>
       <label v-for="c in view.choices" :key="c.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
         <input type="radio" name="clinic-preferences-choice" :value="c.value" :checked="c.selected" :disabled="c.disabled || busy"
@@ -500,13 +500,14 @@ const PANEL_TEMPLATE = `
         {{ c.label }}
       </label>
     </fieldset>
-    <fieldset v-if="view.settings.length" class="mb-4 min-w-0 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4">
-      <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.labels.workstation }}</legend>
-      <p v-if="view.noOverrides" class="hint mb-2">Keine eigenen Arbeitsplatzwerte. Es gelten Ihre Kontoeinstellungen.</p>
+    <details v-if="view.settings.length" class="mb-4 min-w-0">
+      <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+      <fieldset class="min-w-0" :aria-label="view.labels.workstation">
+      <p v-if="view.noOverrides" class="hint mb-2">Es gelten Ihre Kontoeinstellungen.</p>
       <div v-for="s in view.settings" :key="s.key" class="py-1" :data-testid="'clinic-preferences-setting-' + s.key">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <label :for="'clinic-workstation-' + s.key">{{ s.label }}</label>
-          <span class="tag neutral" :id="'clinic-origin-' + s.key">{{ s.origin }}</span>
+          <span class="text-ui-text-muted" :id="'clinic-origin-' + s.key">{{ s.origin }}</span>
         </div>
         <template v-if="s.locked">
           <output :id="'clinic-workstation-' + s.key" :data-testid="'clinic-preferences-locked-' + s.key">
@@ -520,7 +521,8 @@ const PANEL_TEMPLATE = `
         </select>
         <input v-else :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" type="text" class="field min-h-12 !border-ui-text-muted" :value="s.value" :disabled="busy" @input="controller.setWorkstationValue(s.key, $event.target.value)">
       </div>
-    </fieldset>
+      </fieldset>
+    </details>
     <div class="flex flex-wrap gap-2">
       <button v-if="!view.defaultOnly || view.settings.length" type="submit" class="btn btn--primary min-h-12" :disabled="!view.dirty || busy" data-testid="clinic-preferences-save">{{ view.labels.save }}</button>
       <button v-if="!view.defaultOnly || view.settings.length" type="button" class="btn btn--ghost min-h-12" :disabled="!view.dirty || busy" data-testid="clinic-preferences-cancel"
@@ -604,9 +606,9 @@ const PRESET_VALUE_LABELS = new Map([
 ]);
 
 const CENTRAL_TEMPLATE = `
-<section v-if="!denied" class="panel mb-4" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
-  <h2 id="clinic-central-title" class="t-subhead">Zentrale Vorgaben</h2>
-  <p class="hint mt-1 mb-4">Zentral festgelegte Arbeitsplatzwerte gelten für alle und lassen sich persönlich nicht ändern. Vorgaben für Diktate können Sie auch ohne Sperre speichern.</p>
+<section v-if="!denied" class="mb-6 border-b border-ui-border pb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
+  <h1 class="t-heading mb-4">Vorgaben</h1>
+  <h2 id="clinic-central-title" class="t-subhead mb-3">Zentrale Vorgaben</h2>
   <p v-if="error" role="alert" class="banner banner--danger mb-3">{{ error }}</p>
   <p v-if="notice" role="status" class="banner banner--success mb-3">{{ notice }}</p>
   <p v-if="!data && busy" role="status">Zentrale Vorgaben werden geladen …</p>
@@ -635,7 +637,7 @@ const CENTRAL_TEMPLATE = `
                  :required="key !== 'typist'" v-model.trim="draftValue">
         </div>
         <label v-if="isPreset" class="flex items-center gap-2 min-h-12 text-sm cursor-pointer">
-          <input type="checkbox" v-model="draftLocked"> Änderungen durch Benutzende sperren
+          <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
         </label>
         <div class="actions">
           <button type="submit" class="btn btn--primary min-h-12 !bg-brand-primary !text-[color:var(--v8-on-ink,var(--ui-surface))] hover:!bg-brand-accent dark:hover:!bg-brand-primary" :disabled="busy">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
@@ -677,11 +679,11 @@ export function createCentralPreferencesComponent(Vue, client) {
             const options = Vue.computed(() => field.value?.options ?? (typeof field.value?.default === 'boolean' ? ON_OFF_OPTIONS : null));
             const currentStatus = Vue.computed(() => {
                 if (!field.value) return '';
-                if (!isPreset.value && !hasOverride.value) return 'Nicht gesperrt · Persönliche Einstellungen gelten.';
+                if (!isPreset.value && !hasOverride.value) return 'Persönliche Einstellungen gelten.';
                 const value = options.value?.find(([v]) => v === current.value)?.[1]
                     ?? PRESET_VALUE_LABELS.get(current.value) ?? current.value ?? 'Keine Schreibkraft';
-                if (!hasOverride.value) return `Standardwert (keine zentrale Vorgabe): ${value}`;
-                return locked.value ? `Zentral gesperrt: ${value}` : `Zentrale Vorgabe (änderbar): ${value}`;
+                if (!hasOverride.value) return `Standardwert: ${value}`;
+                return locked.value ? `Gesperrter Wert: ${value}` : `Änderbare Vorgabe: ${value}`;
             });
 
             function select(id) {
@@ -714,8 +716,8 @@ export function createCentralPreferencesComponent(Vue, client) {
                 if (!data.value || busy.value || !field.value) return false;
                 const removing = method === 'DELETE';
                 if (removing && (!hasOverride.value || !window.confirm(isPreset.value
-                    ? `Zentrale Vorgabe für „${field.value.label}“ entfernen? Andere Vorgaben bleiben bestehen. Ohne andere Vorgabe gilt der Standardwert.`
-                    : `Zentrale Sperre für „${field.value.label}“ aufheben? Persönliche Einstellungen gelten wieder, sofern keine andere Einschränkung greift.`))) return false;
+                    ? `Vorgabe für «${field.value.label}» entfernen?`
+                    : `Sperre für «${field.value.label}» aufheben?`))) return false;
                 const id = key.value;
                 const value = id === 'typist' && draftValue.value === '' ? null : draftValue.value;
                 const body = isPreset.value ? { value, is_locked: draftLocked.value } : { value };

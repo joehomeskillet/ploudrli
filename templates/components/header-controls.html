@@ -8,7 +8,6 @@
     the accent button "Neue Aufnahme" and the avatar with the profile menu (LY-01: the former menu "Verwaltung & Seiten"
     and the connection indicator are entries of the profile menu). The wrapper carries the root class so the controls are styled on every page that includes
     this template; display: contents keeps it out of the layout. -#}
-{%- if not v8_css_linked %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 <div class="v8-ui v8-chrome" style="display: contents">
     {% include 'components/token_budget_indicator.html' %}
 
@@ -19,7 +18,7 @@
     </button>
 
     <!-- New Recording Button -->
-    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView)" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView) && (currentView !== 'clinic-worklist' || Boolean(clinicExactTarget) || {{ 'true' if request.endpoint == 'clinic_case.view' else 'false' }})" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
     <!-- User menu: the avatar shows the initials -->
     {% if current_user.is_authenticated %}
     {% set _nm = ((current_user.name or current_user.username or '') ~ '')|trim %}
@@ -44,7 +43,6 @@
                   v-text="unreadCount > 9 ? '9+' : unreadCount"></span>
         </button>
 
-        {#- v-show, not v-if: the admin links are hidden by the access probe once; they must exist before the menu opens. -#}
         <div v-show="isUserMenuOpen" data-user-menu-dropdown role="menu" class="v8-usermenu">
             <button type="button" @click="toggleNotifications" data-notifications-toggle class="v8-item">
                 <i class="fas fa-bell" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
@@ -59,7 +57,7 @@
                         <p style="margin: 0; overflow-wrap: anywhere" v-text="notificationText(n)"></p>
                         <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
                     </div>
-                    <button type="button" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
+                    <button type="button" class="v8-notification-dismiss" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
                             style="border: 0; background: transparent; cursor: pointer; padding: 0">
                         <i class="fas fa-xmark" aria-hidden="true"></i>
                     </button>
@@ -82,7 +80,6 @@
             {% elif is_group_admin or can_create_groups %}
             <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span v-text="t('nav.groupManagement')"></span></a>
             {% endif %}
-            {#- The pages of the former menu "Verwaltung & Seiten" (same role gates). Admin pages are tabs of /admin. -#}
             <div data-testid="clinic-pages-menu" @click="if ($event.target.closest('a')) isUserMenuOpen = false;">
                 <hr>
                 <div role="group" aria-label="Diktat und Ausgabe">
@@ -92,25 +89,6 @@
                     <a href="/#/archiv" role="menuitem">Archiv</a>
                     <a href="/#/import" role="menuitem">Dateien und Geräteimport</a>
                 </div>
-                {% if current_user.is_admin %}
-                <div role="group" aria-label="Organisation">
-                    <p class="v8-group" aria-hidden="true">Organisation</p>
-                    <a href="/admin#/schreibkraefte-pools" role="menuitem" data-clinic-admin-link="clinic-admin-pools">Schreibkräfte-Pools</a>
-                    <a href="/admin#/diktierende" role="menuitem" data-clinic-admin-link="clinic-admin-authors">Diktierende und Autorenpools</a>
-                    <a href="/admin#/benutzer" role="menuitem" data-clinic-admin-link="clinic-admin-users">Benutzer und Rollen</a>
-                </div>
-                <div role="group" aria-label="Sprache und Verarbeitung">
-                    <p class="v8-group" aria-hidden="true">Sprache und Verarbeitung</p>
-                    <a href="/admin#/wortschatz" role="menuitem" data-clinic-admin-link="clinic-admin-vocabulary">Wortschatz</a>
-                    <a href="/admin#/befehle-vorlagen" role="menuitem" data-clinic-admin-link="clinic-admin-commands">Sprachbefehle und Vorlagen</a>
-                    <a href="/admin#/sprachprofile" role="menuitem" data-clinic-admin-link="clinic-admin-asr">ASR und Sprachprofile</a>
-                    <a href="/admin#/verarbeitung" role="menuitem" data-clinic-admin-link="clinic-admin-jobs">Verarbeitung</a>
-                </div>
-                <div role="group" aria-label="Betrieb und Zugriff">
-                    <p class="v8-group" aria-hidden="true">Betrieb und Zugriff</p>
-                    <a href="/admin#/aktivitaet" role="menuitem" data-clinic-admin-link="clinic-admin-activity">Aktivität und Audit</a>
-                </div>
-                {% endif %}
                 <hr>
             </div>
             {% if current_user.keyboard_shortcuts is not sameas false %}
@@ -127,7 +105,7 @@
             <hr>
             <div @click="openColorSchemeModal" class="v8-item" role="menuitem" tabindex="0" @keydown.enter="openColorSchemeModal">
                 <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
-                <button type="button" @click.stop="toggleDarkMode" class="v8-theme" style="min-height: 0; padding: 2px"
+                <button type="button" @click.stop="toggleDarkMode" class="v8-theme"
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')" :aria-label="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
                     <span :class="{ on: !isDarkMode }"><i class="fas fa-sun" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                     <span :class="{ on: isDarkMode }"><i class="fas fa-moon" aria-hidden="true" style="width: auto; color: inherit"></i></span>

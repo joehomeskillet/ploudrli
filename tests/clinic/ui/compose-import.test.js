@@ -65,12 +65,12 @@ describe('import view composition', () => {
     });
 
     it.each([
-        ['Philips EOL', { completion_source: 'philips_eol' }, 'EOL', true],
-        ['file stability', { completion_source: 'file_stability' }, 'EOL nicht belegt', false],
-        ['explicit unknown', { completion_source: 'unknown' }, 'EOL unbekannt', false],
-        ['absent field', {}, 'EOL unbekannt', false],
-        ['null field', { completion_source: null }, 'EOL unbekannt', false],
-        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'EOL unbekannt', false],
+        ['Philips EOL', { completion_source: 'philips_eol' }, 'Bestätigt', true],
+        ['file stability', { completion_source: 'file_stability' }, 'Nicht bestätigt', false],
+        ['explicit unknown', { completion_source: 'unknown' }, 'Unbekannt', false],
+        ['absent field', {}, 'Unbekannt', false],
+        ['null field', { completion_source: null }, 'Unbekannt', false],
+        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'Unbekannt', false],
     ])('shows the expected inventory badge for %s', async (_name, fields, label, positive) => {
         const client = fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [{ ...INVENTORY[0], ...fields }] }) });
         const c = createImportController({ client, currentUser: { id: 5 } });
@@ -90,7 +90,7 @@ describe('import view composition', () => {
         const c = createImportController({ client: fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [] }) }), currentUser: { id: 5 } });
         await c.load();
         expect(c.state.inventory).toEqual([]);
-        expect(c.text.inventoryEmpty).toContain('keine Geräteerkennung');
+        expect(c.text.inventoryEmpty).toBe('Es wurden keine Gerätedateien gemeldet.');
     });
 
     it('sends only checked snapshots with shared choices and reports each result', async () => {
@@ -142,7 +142,7 @@ describe('import view composition', () => {
         expect(c.firmwareStatusView('newer').label).toBe('Aktuell');
         expect(c.firmwareStatusView().label).toBe('Unbekannt');
         expect(c.firmwareStatusView('constructor').label).toBe('Unbekannt');
-        expect(c.text.firmwareBlocked).toBe('Firmware-Flash gesperrt (WG-IMP-010)');
+        expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
         expect(client.command).not.toHaveBeenCalled();
     });
 
@@ -366,6 +366,60 @@ describe('import view composition', () => {
         await c.load();
         expect(await c.retry('i1')).toBeNull();
         expect(calls(client, ENDPOINTS.retry('i1'))).toHaveLength(0);
+    });
+
+    it('requires an eligible receipt and explicit confirmation; cancelling makes no request', async () => {
+        const eligible = { ...INVENTORY[0], agent_id: 'agent-1', snapshot_id: 'snap-1',
+            cleanup: { receipt_id: 'receipt-1', policy_version: 3 } };
+        const client = fakeClient({
+            [ENDPOINTS.inventory]: () => ok({ items: [INVENTORY[0], eligible] }),
+            [ENDPOINTS.cleanup]: () => ok({ status: 'ACCEPTED' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        client.request.mockClear();
+        expect(c.askCleanup(c.state.inventory[0])).toBe(false);
+        expect(await c.confirmCleanup()).toBe(false);
+        expect(c.askCleanup(eligible)).toBe(true);
+        expect(c.cancelCleanup()).toBe(true);
+        expect(await c.confirmCleanup()).toBe(false);
+        expect(client.request).not.toHaveBeenCalled();
+        expect(c.askCleanup(eligible)).toBe(true);
+        await Promise.all([c.confirmCleanup(), c.confirmCleanup()]);
+        expect(calls(client, ENDPOINTS.cleanup)).toEqual([[ENDPOINTS.cleanup, {
+            method: 'POST', idempotencyKey: expect.stringMatching(/^cleanup-.{8,}$/),
+            body: { agent_id: 'agent-1', source_snapshot_id: 'snap-1', receipt_id: 'receipt-1',
+                expected_revision: 3, confirmation: true },
+        }]]);
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupAccepted);
+        expect(c.canClean(c.state.inventory[1])).toBe(false);
+    });
+
+    it('rejects stale confirmation after refresh and reuses a key only for the same binding', async () => {
+        let eligible = { ...INVENTORY[0], agent_id: 'agent-1', snapshot_id: 'snap-1',
+            cleanup: { receipt_id: 'receipt-1', policy_version: 3 } };
+        const client = fakeClient({
+            [ENDPOINTS.inventory]: () => ok({ items: [eligible] }),
+            [ENDPOINTS.cleanup]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            expect(c.askCleanup(eligible)).toBe(true);
+            await c.confirmCleanup();
+            expect(c.state.cleanupNotice).toBe(c.text.cleanupFailed);
+        }
+        expect(c.askCleanup(eligible)).toBe(true);
+        eligible = { ...eligible, cleanup: { ...eligible.cleanup, policy_version: 4 } };
+        await c.loadInventory();
+        await c.confirmCleanup();
+        expect(c.state.cleanupNotice).toBe(c.text.cleanupChanged);
+        expect(calls(client, ENDPOINTS.cleanup)).toHaveLength(2);
+        expect(c.askCleanup(eligible)).toBe(true);
+        await c.confirmCleanup();
+        const keys = calls(client, ENDPOINTS.cleanup).map(([, options]) => options.idempotencyKey);
+        expect(keys[0]).toBe(keys[1]);
+        expect(keys[2]).not.toBe(keys[1]);
     });
 
     it('dispose releases data and the client context', async () => {

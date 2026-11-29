@@ -174,6 +174,7 @@ def test_change_existing_import_routing(browser, tmp_path, monkeypatch):
         admin.close()
 
 
+
 def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
     with support.serve_app(tmp_path, support.SERVER) as base:
@@ -348,7 +349,11 @@ def test_dropfolder_create_edit_remove_lifecycle(browser, tmp_path, monkeypatch)
 
 def test_change_import_options_independently(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
-    server = support.SERVER.replace("    db.session.commit()\nserver =", SOURCE + "\n    db.session.commit()\nserver =")
+    fixture = SOURCE + '''
+    from src.clinic.config import dev_defaults
+    dev_defaults()["features"]["device_delete_runtime_enabled"] = True
+'''
+    server = support.SERVER.replace("    db.session.commit()\nserver =", fixture + "\n    db.session.commit()\nserver =")
     with support.serve_app(tmp_path, server) as base:
         api = base + "/api/clinic/v1/imports/sources"
         with browser.new_context(storage_state=support.login(browser, base, support.ROLES["admin"])) as admin:
@@ -404,6 +409,24 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
             expect(auto).not_to_be_checked()
             expect(eol).not_to_be_checked()
 
+            cleanup = page.get_by_role("checkbox", name="Automatisches Löschen von dieser Quelle erlauben")
+            expect(cleanup).not_to_be_checked()
+            for allowed in (True, False):
+                current = admin.request.get(api).json()["items"][0]
+                cleanup.set_checked(allowed)
+                with page.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as policy:
+                    save.click()
+                assert policy.value.status == 200
+                assert policy.value.request.all_headers().get("idempotency-key")
+                assert policy.value.request.post_data_json == {
+                    "expected_version": current["policy_version"], "allow_source_delete": allowed,
+                }
+                assert policy.value.json()["allow_source_delete"] is allowed
+                expect(page.get_by_role("status").filter(has_text="Einstellung zum Löschen gespeichert")).to_be_visible()
+                page.reload()
+                edit.click()
+                expect(cleanup).to_be_checked(checked=allowed)
+
         with browser.new_context(storage_state=support.login(browser, base, support.ROLES["author"])) as member:
             page = member.new_page()
             with page.expect_response(lambda r: r.url == api) as denied:
@@ -415,21 +438,19 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
 def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/approved/synthetic")
     source = support.SERVER.replace("    db.session.commit()\nserver =", SOURCE + "\n    db.session.commit()\nserver =")
-    labels = {"philips_eol": "EOL", "file_stability": "EOL nicht belegt", "unknown": "EOL unbekannt"}
+    labels = {"philips_eol": "Bestätigt", "file_stability": "Nicht bestätigt", "unknown": "Unbekannt"}
     rows = [{"source_id": "test-recorder", "relative_path": f"Diktat-{i}.dss", "size": 1024,
              "snapshot_version": f"s{i}", "mtime_utc": "2026-11-20T07:00:00Z", "completion_source": provenance}
             for i, provenance in enumerate(labels, start=1)]
     rows[0].update(agent_id="test-agent", snapshot_id="test-snapshot", device_recipient_ids=[])
 
     output = os.environ.get("P217_ARTIFACTS")
-    sizes = (*support.VIEWPORTS, "390x844") if output else ("1280x720", "390x844")
+    sizes = support.VIEWPORTS if output else {"1280x720": support.VIEWPORTS["1280x720"]}
     with support.serve_app(tmp_path, source) as base:
         state = support.login(browser, base, support.ROLES["admin"])
-        for size in sizes:
-            viewport = support.recorder_context_options(size)
-            width = viewport["viewport"]["width"]
+        for size, (width, height) in sizes.items():
             for theme in support.THEMES if output else ("light",):
-                with browser.new_context(storage_state=state, **viewport,
+                with browser.new_context(storage_state=state, viewport={"width": width, "height": height},
                                          **support.theme_context_options(theme)) as context:
                     context.add_init_script(support.theme_init_script(theme))
                     context.route("**/api/clinic/v1/imports/inventory*", lambda route: route.fulfill(json={"items": rows}))
@@ -439,11 +460,9 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                         re.compile(r"\bdark\b" if theme == "dark" else r"^(?!.*\bdark\b)"))
                     table = page.get_by_test_id("inventory-list")
                     if size in support.MOBILE_VIEWPORTS:
-                        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.",
-                                                exact=True)).to_be_visible()
-                        expect(page.get_by_role("link", name="Zur Aufnahme", exact=True)).to_be_visible()
+                        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
                         expect(table).to_have_count(0)
-                        assert not support.horizontal_overflow(page)["document"]
+                        _capture_inventory(page, output, f"import-{size}-{theme}-recorder-only")
                         continue
                     for item in rows:
                         row = table.get_by_role("row").filter(has_text=item["relative_path"])

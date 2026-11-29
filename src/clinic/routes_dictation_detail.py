@@ -1,9 +1,9 @@
 """Browser endpoint for the header of one dictation's detail view (V8 P03).
 
 One read: author, pools, current takeover, recording time with its origin,
-Fall-ID and the separate status axes. It carries no title, notes, patient
-identifier, audio or transcript text (W16). Author and assignee are shown by
-display name, which is staff data. Reading is audit-logged like the history.
+Fall-ID and the separate status axes. The author of a private take also sees
+its title. The header carries no notes, patient identifier, audio or transcript
+text (W16). Reading is audit-logged like the history.
 """
 
 from collections.abc import Callable
@@ -17,10 +17,10 @@ from werkzeug.exceptions import HTTPException
 from src.clinic import recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
 from src.clinic.config import clinic_mode_enabled
-from src.clinic.models import ClinicDictation
+from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
-from src.clinic.routes_workflow import PERM_SKIP_ASR
-from src.clinic.web_ingest import recognition_disabled
+from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
+from src.clinic.web_ingest import recognition_disabled, source_recording_link
 from src.clinic.worklist_entries import stamp
 from src.database import db
 from src.models import Recording, User
@@ -156,12 +156,15 @@ def create_blueprint(
         dictation = db.session.get(ClinicDictation, str(dictation_id))
         if dictation is None or not authorize(current_user, 'history', dictation):
             abort(404)
+        own_private = not dictation.is_report and current_user.id == dictation.author_user_id
         snap = dictation_snapshot(dictation)
         flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
         if not content_unlocked(current_user.id, dictation.id):
             if metadata or not authorize(current_user, 'listen', dictation):
                 abort(404)
-            return jsonify(dictation_id=dictation.id, etag=snap['etag'], protection_required=True)
+            private_identity = (dict(recording_type=dictation.recording_type, author=dict(user_id=current_user.id))
+                                if own_private else {})
+            return jsonify(dictation_id=dictation.id, etag=snap['etag'], protection_required=True, **private_identity)
         wait = None
         if (flow is not None and flow.status in (workflow.PREP_ONLINE, workflow.PREP_OFFLINE)
                 and authorize(current_user, PERM_SKIP_ASR, dictation) is True):
@@ -189,7 +192,19 @@ def create_blueprint(
         fallback = recorded is None
         at = stamp(recorded if recorded is not None else (recording.created_at if recording else dictation.created_at))
         pool = None if dictation.pool_id is None else db.session.get(ClinicAuthorPool, dictation.pool_id)
+        private_fields = {}
+        if own_private:
+            title = recording.title if recording else None
+            if not title:
+                # An upload without ASR may still have its title on the source only.
+                source = (db.session.query(Recording.title).join(ClinicOriginal, source_recording_link(Recording.id))
+                          .filter(ClinicOriginal.dictation_id == dictation.id, Recording.user_id == current_user.id)
+                          .order_by(ClinicOriginal.created_at.desc(), ClinicOriginal.id.desc()).first())
+                title = source.title if source else None
+            private_fields['private_title'] = title
         draft_fields = {}
+        audience_fields = (dict(audience=recipient_audience(dictation, flow))
+                           if current_user.id == dictation.author_user_id else {})
         if (recording is not None and flow is not None and flow.status == workflow.DRAFT
                 and current_user.id == dictation.author_user_id and authorize(current_user, 'review', dictation)):
             draft_fields = dict(
@@ -225,6 +240,8 @@ def create_blueprint(
                 acceptance=snap['review_state'],
                 output='RELEASED' if snap['active_release_id'] else 'NOT_RELEASED',
             ),
+            **private_fields,
+            **audience_fields,
             **draft_fields,
             **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy),
         )

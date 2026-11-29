@@ -226,7 +226,8 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
         # A private capture without an author pool has no workflow row.
         query = query.outerjoin(item, item.id == ClinicDictation.id)
         types = or_(and_(types, item.id.is_not(None)),
-                    and_(ClinicDictation.author_user_id == actor, ClinicDictation.recording_type.in_(PRIVATE_TYPES)))
+                    and_(ClinicDictation.author_user_id == actor,
+                         or_(item.id.is_not(None), ClinicDictation.recording_type.in_(PRIVATE_TYPES))))
     else:
         query = query.join(item, item.id == ClinicDictation.id)
     query = query.filter(types, ClinicDictation.private_purge_at.is_(None))
@@ -247,7 +248,8 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
 
     found = []
     for dictation, row, recording in query:
-        if (row is not None and not admin and actor not in (dictation.author_user_id, row.assignee_user_id)
+        if (row is not None and not admin
+                and actor not in (dictation.author_user_id, row.assignee_user_id)
                 and dictation.id not in review):
             target = workflow.read_routing_target(row)
             if target is not None and target.mode == 'self_correction':
@@ -317,7 +319,7 @@ def _asr_state(dictation, status: str, outcomes=None) -> str:
     outcome = recognition_state.asr_outcome(dictation, outcomes=outcomes, detailed=True)
     return {'completed': 'SUCCEEDED', 'processing': 'RUNNING', 'queued': 'PENDING',
             'failed': 'FAILED', 'skipped': 'SKIPPED'}.get(
-                outcome, 'SKIPPED' if status == workflow.TO_WRITE else 'PENDING')
+                outcome, 'SKIPPED' if not dictation.is_report or status == workflow.TO_WRITE else 'PENDING')
 
 
 def case_displays(dictation_ids, *, trusted_case=None):

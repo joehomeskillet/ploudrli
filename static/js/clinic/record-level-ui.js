@@ -2,13 +2,14 @@ export const RECORD_LEVEL_TEMPLATE = `
   <div style="display: grid; gap: var(--ui-space-2); width: min(100%, 18rem)">
     <div data-testid="record-level" role="meter" aria-label="Browser-Aufnahmepegel"
          aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(level * 100)"
+         :aria-valuetext="levelInactive ? 'Inaktiv' : undefined"
          aria-describedby="record-level-caption"
          style="height: .5rem; border-radius: var(--ui-radius-sm); background: var(--ui-border); outline: 1px solid var(--ui-text-muted); overflow: hidden">
       <span aria-hidden="true"
             style="display: block; width: 100%; height: 100%; background: var(--brand-accent); transform-origin: left center"
             :style="{ transform: 'scaleX(' + level + ')' }"></span>
     </div>
-    <small id="record-level-caption" data-testid="record-level-caption" style="color: var(--ui-text-muted); font-size: .875rem">{{ recorderOnly ? 'Aufnahmepegel' : 'Browser-Aufnahmepegel · nicht der Windows-Mixer' }}</small>
+    <small id="record-level-caption" data-testid="record-level-caption" style="color: var(--ui-text-muted); font-size: .875rem">Bewegen sich die Balken, nimmt das Mikrofon Ihre Stimme auf.</small>
   </div>`;
 
 export function createRecordLevelController({

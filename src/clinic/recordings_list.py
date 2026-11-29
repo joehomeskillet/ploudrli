@@ -3,7 +3,7 @@
 Visibility reuses the worklist: the injected loader narrows the candidates
 (W12 admin full access incl. audit of foreign reads, W13 pool leads) and the
 worklist's row policy (``query_worklist``) decides among the remaining candidates.
-Known private recording types are creator-only on this endpoint. The payload
+Non-report recording types are creator-only on this endpoint. The payload
 carries identifiers, workflow state and staff
 names only: no patient name, no patient reference, no notes. The author-entered
 title is projected only on the viewer's own rows (owner decision Q-01); every
@@ -200,21 +200,27 @@ def list_recordings(
     by_id = {entry.row["dictation_id"]: entry for entry in entries}
     entry_ids = list(by_id)
     dictations = {}
+    own_unknown_ids = set()
     for start in range(0, len(entry_ids), 500):
         part = entry_ids[start:start + 500]
         for dictation in db.session.query(ClinicDictation).filter(ClinicDictation.id.in_(part)):
             stored_kind = dictation.recording_type
-            if kind is not None and stored_kind != kind:
+            if not stored_kind or (kind is not None and stored_kind != kind):
                 continue
             # RT-02 owns the broader access rules; keep this list creator-only for known private types.
-            if (stored_kind in recording_type.SPEAKER_RANGES and stored_kind != recording_type.REPORT
-                    and dictation.author_user_id != subject.user_id):
+            if stored_kind != recording_type.REPORT and dictation.author_user_id != subject.user_id:
                 continue
+            if stored_kind not in recording_type.SPEAKER_RANGES:
+                if dictation.private_purge_at is not None:
+                    continue
+                # List metadata for the author even when the content policy rejects the type.
+                own_unknown_ids.add(dictation.id)
             dictations[dictation.id] = dictation
 
-    visible = query_worklist((routes_worklist._query_row(entry) for did, entry in by_id.items() if did in dictations),
-                             subject, page_size=maxsize).items
+    visible = query_worklist((routes_worklist._query_row(entry) for did, entry in by_id.items()
+                              if did in dictations and did not in own_unknown_ids), subject, page_size=maxsize).items
     ids = [row["dictation_id"] for row in visible]
+    ids.extend(own_unknown_ids)
     confirmed = set()
     for start in range(0, len(ids), 500):
         part = ids[start:start + 500]
@@ -280,6 +286,9 @@ def list_recordings(
                          .filter(ClinicArchiveEntry.dictation_id.in_(page_ids))) if page else {}
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
+    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
+    resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
+        flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     routed = {row.id: row for row in db.session.query(flow).filter(
         flow.id.in_(page_ids), flow.routing_target_json.is_not(None),
     )} if page else {}
@@ -290,9 +299,6 @@ def list_recordings(
             GroupMembership, GroupMembership.group_id == ClinicStaffPool.group_id,
         ).filter(ClinicStaffPool.id.in_(staff_ids)):
             members_by_pool[pool_id].add(uid)
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
-    resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
-        flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     items = []
     for (_, moment, dictation_id), source, dictation, entry, attention in page:
         recording = entry.recording

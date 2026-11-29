@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from src.clinic import pools, workflow
-from src.clinic.models import ClinicOriginal
+from src.clinic import pools, revisions, workflow
+from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.release import current_audio_id
 from src.database import db
 from test_wp_mount_correction import _env
 from test_wp_v8_assignment_route import ROOT, _client, _staff_pool, _user
@@ -44,6 +45,7 @@ def _exercise() -> None:
     client, csrf = _client(app, author)
     path = f'{API}/dictations/{default}'
     preflight = '/api/config?recording_preflight=1'
+    take_preflight = f'{API}/recording-takes/preflight'
 
     def send(target: str, body: dict, key: str | None = None):
         return client.post(f'{API}/dictations/{target}/send', json=body, headers={
@@ -51,6 +53,7 @@ def _exercise() -> None:
         })
 
     assert client.get(preflight).json == {'routable': False}
+    assert client.get(take_preflight).json == {'routable': False, 'can_save_report': True}
     assert send(ordinary, {}).json['code'] == 'NO_STAFF_POOL'
     assert send(override, {'override': SELF}).status_code == 200
     preference = client.put(f'{API}/preferences/recipient-default',
@@ -58,6 +61,10 @@ def _exercise() -> None:
                             json={**SELF, 'choice': 'default_only', 'expected_version': 0})
     assert preference.status_code == 200, preference.json
     assert client.get(preflight).json == {'routable': True}
+    assert client.get(take_preflight).json == {
+        'routable': True, 'direct_destination': 'Eigene Korrektur',
+        'file_target': {'mode': 'self_correction', 'label': 'Selbst korrigieren (Author)'},
+    }
     assert send(default, {'override': SELF}).json['code'] == 'CHOICE_DISABLED'
     assert send(default, {'expected_version': 0}).json['code'] == 'STALE_VERSION'
     with app.app_context():
@@ -97,7 +104,26 @@ def _exercise() -> None:
     with app.app_context():
         staff = _staff_pool(admin, 'Staff', [(lead, 'admin'), (typist, 'member')])
         pools.link_staff_pool(pool, staff, actor_id=admin)
-    assert send(linked, {}).status_code == 200
+        linked_row = db.session.get(ClinicDictation, linked)
+        original = ClinicOriginal(dictation_id=linked, content_hash='c' * 64, size_bytes=1,
+                                  storage_key='synthetic-live', receipt='stored', origin_ref='synthetic')
+        db.session.add(original)
+        db.session.flush()
+        head = revisions.add_asr_revision(linked_row, original, 'Synthetischer Satz.', 'test')
+        binding = {'text_revision_id': head.id, 'audio_revision_id': current_audio_id(linked),
+                   'document_version': 0, 'lease_generation': None}
+        db.session.commit()
+    assert client.get(preflight).json == {'routable': True}
+    stale = send(linked, {'expected_version': 1, 'live_revision': {
+        'text_revision_id': str(uuid4()), 'audio_revision_id': str(uuid4()),
+        'document_version': 0, 'lease_generation': None,
+    }})
+    assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
+    stale = send(linked, {'expected_version': 1, 'live_revision': {**binding, 'document_version': 1}})
+    assert stale.status_code == 409 and stale.json['code'] == 'STALE_REVISION'
+    linked_send = send(linked, {'expected_version': 1, 'live_revision': binding})
+    assert linked_send.status_code == 200, linked_send.json
+    assert linked_send.json['staff_service_names'] == []
     for actor in (outsider, lead, typist):
         other, other_csrf = _client(app, actor)
         items = other.get(f'{API}/worklist/rows').json['items']

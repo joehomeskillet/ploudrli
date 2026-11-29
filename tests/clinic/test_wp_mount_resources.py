@@ -152,6 +152,7 @@ def test_browser_login_resources_load_and_add_entry(live_server):
             assert view.get_by_role("tab", name="Vokabular").get_attribute("aria-selected") == "true"
             view.get_by_text("Eigene Liste").first.wait_for(state="visible", timeout=20000)
             view.get_by_text("Keine Einträge").wait_for(state="visible", timeout=20000)
+            view.locator('summary').get_by_text('Weitere Einstellungen', exact=True).click()
             page.fill("#voc-import", WORD)
             view.get_by_role("button", name="Wortliste importieren").click()
             view.get_by_role("cell", name=WORD, exact=True).wait_for(state="visible", timeout=20000)
@@ -181,5 +182,8 @@ def test_import_graph_is_clinic_gated_and_dynamic():
     assert not re.search(r"^import .*clinic/", src, re.M), "clinic code must not be a static import"
     assert "import('./clinic/compose-resources.js')" in src
     assert "dataset?.clinicMode === 'True'" in src
-    assert src.count("createClinicApiClient()") == 1, "one shared api-client"
+    assert src.count("createClinicApiClient()") == 2, "one shared client and one dedicated to mobile open recordings"
+    assert "const client = createClinicApiClient();" in src
+    assert "openRecordingsClient: createClinicApiClient()," in src
+    assert "clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent" in src
     assert "registerResourcesView(app)" in src

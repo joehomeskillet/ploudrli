@@ -11,13 +11,13 @@ export const PAGE_SIZE = 20;
 
 const TEXT = {
     'history_title': 'Verlauf',
-    'history_empty': 'Keine Ereignisse vorhanden.',
+    'history_empty': 'Noch keine Einträge.',
     'history_loading': 'Verlauf wird geladen …',
     'history_retry': 'Erneut versuchen',
     'history_prev': 'Vorherige Seite',
     'history_next': 'Nächste Seite',
     'history_page': 'Seite {page} von {pages}',
-    'history_actor': 'Akteur',
+    'history_actor': 'Person',
     'history_time': 'Zeit',
     'history_version': 'Version',
     'history_linked': 'Zugeordnet',
@@ -31,7 +31,7 @@ const TEXT = {
     'history_kind_output': 'Ausgabe',
     'history_kind_acceptance': 'Abnahme',
     'history_kind_unknown': 'Ereignis',
-    'history_action_asr': 'Automatische Transkription',
+    'history_action_asr': 'Text automatisch erstellt',
     'history_action_human': 'Manuelle Korrektur',
     'history_action_transfer': 'Arbeitsstand weitergeleitet',
     'history_action_assignment': 'Zuweisung geändert',
@@ -271,16 +271,13 @@ export function createHistoryComponent(vue) {
       </div>
     </div>
   </div>
-  <p v-else-if="view.total === 0" class="rounded-ui-sm border border-ui-border px-3 py-2 text-sm text-ui-text-muted" role="status">
+  <p v-else-if="view.total === 0" class="text-sm text-ui-text-muted" role="status">
     {{ t('history_empty') }}
   </p>
-  <ol v-else class="clinic-history-list !ml-2 !gap-0" role="list">
+  <ol v-else class="clinic-history-list !m-0 !gap-0 !p-0" role="list">
     <li v-for="r in view.rows" :key="r.key" tabindex="0"
-        class="clinic-history-item group !border-0 !p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text">
-      <div class="relative break-words border-l border-ui-border pb-4 pl-4 group-last:pb-0">
-        <span aria-hidden="true" class="absolute -left-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-ui-text-muted bg-ui-surface"></span>
-        <history-entry :entry="r" />
-      </div>
+        class="clinic-history-item break-words !rounded-none !border-x-0 !border-t-0 !border-ui-border !bg-transparent !px-0 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text">
+      <history-entry :entry="r" />
     </li>
   </ol>
   <nav v-if="status === 'ready' && view.pages > 1" class="mt-3 flex flex-wrap items-center gap-2" :aria-label="t('history_title')">

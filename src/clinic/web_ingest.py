@@ -136,9 +136,9 @@ _ASR_OFF = frozenset({'0', 'false', 'no', 'nein', 'off'})
 _ASR_MARK = ':asr=off:'
 
 
-def speech_recognition_requested(form, kind=recording_type.REPORT) -> bool:
+def speech_recognition_requested(form, kind=recording_type.REPORT, *, browser_take=False) -> bool:
     """Whether this upload wants a transcript job. Default is on."""
-    if recording_type.requires_diarization(kind):
+    if not browser_take and recording_type.requires_diarization(kind):
         return True
     raw = None if form is None else form.get('use_speech_recognition')
     if isinstance(raw, bool):
@@ -217,16 +217,21 @@ def take_id_from(form) -> str | None:
         raise TakeUploadError('invalid_take_id', 400) from error
 
 
-def find_take(author_id: int, take_id: str) -> ClinicOriginal | None:
-    return (ClinicOriginal.query.join(ClinicDictation)
-            .filter(ClinicOriginal.storage_key == storage_key_for(_take_key(author_id, take_id)),
-                    ClinicDictation.author_user_id == author_id).one_or_none())
+def find_take(author_id: int, take_id: str, *, include_trashed: bool = False) -> ClinicOriginal | None:
+    query = (ClinicOriginal.query.join(ClinicDictation)
+             .filter(ClinicOriginal.storage_key == storage_key_for(_take_key(author_id, take_id)),
+                     ClinicDictation.author_user_id == author_id))
+    if not include_trashed:
+        query = query.filter(ClinicDictation.private_purge_at.is_(None))
+    return query.one_or_none()
 
 
 def take_receipt(original: ClinicOriginal, take_id: str, *, file_hash: str | None = None,
                  requested_type: str | None = None) -> dict:
     source_id = int(original.origin_ref.split(':')[2])
     dictation = db.session.get(ClinicDictation, original.dictation_id)
+    if dictation.private_purge_at is not None:
+        raise TakeUploadError('clinic_ingest_conflict', 409)
     source = Recording.query.filter_by(id=source_id, user_id=dictation.author_user_id).one_or_none()
     if file_hash is not None and (source is None or source.file_hash != file_hash):
         raise TakeUploadError('clinic_ingest_conflict', 409)
@@ -272,24 +277,24 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
     origin = 'web-recorder' if str(form.get('from_recorder', '')).lower() == 'true' else 'web-upload'
     # Keep the default ref unchanged. The mark sits before ``time=`` so existing
     # parsers that split off the recording id still match.
-    asr_mark = '' if speech_recognition_requested(form, kind) else ':asr=off'
+    asr_mark = '' if speech_recognition_requested(form, kind, browser_take=bool(take_id)) else ':asr=off'
     try:
         selection = app_wiring.active_author_pool(owner_id)
         pool_id = selection.pool_id
-        if kind == recording_type.REPORT:
+        if kind == recording_type.REPORT and pool_id is None:
             if selection.reselection_required:
-                if take_id:
-                    raise TakeUploadError('clinic_author_pool_reselection_required', 403, MSG_RESELECT_POOL)
-                return _refuse(recording, storage, 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL, 403)
-            if pool_id is None:
-                if take_id:
-                    raise TakeUploadError('clinic_no_author_pool', 403, MSG_NO_POOL)
-                return _refuse(recording, storage, 'clinic_no_author_pool', MSG_NO_POOL, 403)
+                code, message = 'clinic_author_pool_reselection_required', MSG_RESELECT_POOL
+            else:
+                code, message = 'clinic_no_author_pool', MSG_NO_POOL
+            if take_id:
+                raise TakeUploadError(code, 403, message)
+            return _refuse(recording, storage, code, message, 403)
         with storage.materialize(recording.audio_path) as stored:
             path = stored.local_path
             size = os.path.getsize(path)
             digest = _sha256(path)
-            key = _take_key(owner_id, take_id) if take_id else f'web:{owner_id}:{client_upload_id_from(form) or digest}'
+            key = (_take_key(owner_id, take_id) if take_id
+                   else f'web:{owner_id}:{client_upload_id_from(form) or digest}')
             service = IngestService(startup.originals_root(current_app))
             with open(path, 'rb') as stream:
                 receipt = service.store_original(

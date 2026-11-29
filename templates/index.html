@@ -1,4 +1,4 @@
-{% from 'components/brand-lockup.html' import brand_lockup -%}
+{% from 'components/brand-lockup.html' import brand_images -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'en' }}" class="h-full">
 <head>
@@ -121,37 +121,22 @@
          data-recording-max-hours="{{ recording_max_hours }}"
          data-recording-chunk-seconds="{{ recording_chunk_seconds }}"
          data-recording-video-kbps="{{ recording_video_kbps }}"
-         class="h-full flex flex-col opacity-0 transition-opacity duration-500{% if clinic_mode %} v8-ui{% endif %}">
+         class="h-full flex flex-col opacity-0 transition-opacity duration-500 motion-reduce:transition-none{% if clinic_mode %} v8-ui{% endif %}">
 
         <!-- Header -->
         {% if clinic_mode %}
-        {#- CLINIC_MODE (v8-110): the topbar of the V8 prototype: brand, the two primary tabs, then the controls
-            (menu "Verwaltung & Seiten", Neue Aufnahme, connection indicator, avatar with the account menu). -#}
-        {#- The wrapper keeps the header out of the UI themes' "#app > header" rules: the V8 topbar does not follow a theme. -#}
+        {#- Keep the clinic header out of the generic "#app > header" theme rules. -#}
         <div v-if="!clinicRecorderSurfaceOnly" style="display: contents">
-        <header class="topbar v8-chrome" data-testid="clinic-header" @click.capture="guardClinicHeaderLink">
-            <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface" href="/#/aufnahmen" aria-label="Ploudrli – Aufnahmen">
-                {{ brand_lockup() }}
-            </a>
-            <!-- Primary tabs (CLINIC_MODE only): Aufnahmen and Arbeitsliste; Ressourcen and the other pages are in the menus. The view is kept in the URL hash (#/aufnahmen, #/arbeitsliste, #/ressourcen, #/diktat). No patient data is shown. -->
-            <nav v-if="clinicWorklistEnabled" class="topnav" aria-label="Klinik" data-testid="clinic-primary-nav">
-                <button type="button" data-testid="nav-recordings"
-                        :aria-current="clinicActiveTab === 'clinic-recordings' ? 'page' : null"
-                        @click="goClinicView('clinic-recordings')">Aufnahmen</button>
-                <button type="button" data-testid="nav-clinic-worklist"
-                        :aria-current="clinicActiveTab === 'clinic-worklist' ? 'page' : null"
-                        @click="goClinicView('clinic-worklist')">Arbeitsliste</button>
-            </nav>
-            <span class="topspacer"></span>
-            {% include 'components/header-controls.html' %}
-        </header>
+            {% with clinic_header_shell = true %}{% include 'components/clinic-header.html' %}{% endwith %}
         </div>
         <div v-else-if="currentView !== 'clinic-desktop-only'" style="display: contents">
-            <header class="topbar v8-chrome" data-testid="clinic-recorder-header">
+            <header class="topbar v8-chrome recorder-header" data-testid="clinic-recorder-header">
                 <span class="brand-link">
-                    <img src="{{ url_for('static', filename='img/brand/lockup-compact-dark.svg') }}"
-                         alt="Ploudrli" class="block h-auto w-28">
+                    {{ brand_images('lockup-compact', 'w-28', 'Ploudrli') }}
                 </span>
+                <button v-if="recorderOnly && currentView === 'clinic-recording'" type="button" class="recorder-home-link"
+                        aria-label="Aufnahmen – Zu meinen offenen Aufnahmen" :disabled="clinicRecorderBusy"
+                        @click="recorderOnlyHome()">Aufnahmen</button>
                 <span class="topspacer"></span>
                 <details class="v6-admin" data-close-outside>
                     <summary class="!min-h-12 !min-w-12" aria-label="Benutzermenü">
@@ -177,24 +162,11 @@
                 <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
             </form>
         </dialog>
-        {% else %}
-        {% include 'components/header.html' %}
         {% endif %}
         {% include 'modals/global-error.html' %}
 
         <div class="flex-1 flex overflow-hidden relative">
-            <!-- Sidebar (renders its own mobile backdrop as its first element) -->
-            {#- CLINIC_MODE: the recording sidebar, its column and the phone list are not rendered at all. -#}
-            {% if not clinic_mode %}
-            {% include 'components/sidebar.html' %}
-            {% endif %}
-
-            <!-- Main Content Area -->
-            {% if clinic_mode %}
             <main class="flex-1 flex flex-col overflow-hidden main-content">
-            {% else %}
-            <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
-            {% endif %}
                 <!-- Custom Banner -->
                 {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
@@ -212,6 +184,9 @@
                             <ul class="mt-2 space-y-4">
                                 <li v-if="clinicRecorderTake || clinicInterrupted">
                                     <p v-text="clinicRecorderTake ? 'Aufnahme auf diesem Gerät' : 'Unterbrochene Aufnahme'"></p>
+                                    <p v-if="clinicRecorderTake && clinicRecorderType" class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="clinicRecorderType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
@@ -222,14 +197,23 @@
                                 </li>
                                 <li v-for="draft in clinicOffline?.controller.state.drafts" :key="draft.key">
                                     <p>Aufnahme auf diesem Gerät gesichert</p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details kind="bericht"></clinic-recording-type-details>
+                                    </p>
                                     <button class="button !min-h-12" type="button"
                                             :disabled="clinicRecorderTake || clinicRecorderBusy || clinicRecoveryBusy || clinicOffline.controller.state.phase !== 'unlocked'"
                                             @click="openRecoveryRecorder(draft)">Weiter aufnehmen</button>
                                 </li>
                                 <li v-for="row in clinicOpenRecordings" :key="row.id" :data-draft-id="row.id">
+                                    <p v-if="row.title" class="font-semibold break-words" v-text="row.title"></p>
                                     <p v-text="row.label || 'Gespeicherte Aufnahme'"></p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="row.recordingType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
-                                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
+                                        <button v-if="row.recordingType !== 'bericht'" class="button !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
+                                                @click="openRecorderOnlyPrivate(row)">Aufnahme öffnen</button>
+                                        <button v-else class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
                                                 @click="openRecorderOnly({ id: row.id, append: true })">Weiter aufnehmen</button>
                                         <button v-if="row.canSend" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
@@ -253,7 +237,6 @@
                     </div>
                 </div>
                 <!-- Clinic shell (CLINIC_MODE only): the primary tabs are in the topbar above. -->
-                <!-- The three views stay alive while another one is shown (keep-alive), so a restored view keeps its state. -->
                 <div v-if="clinicWorklistEnabled && !recorderOnly" v-show="['clinic-recordings', 'clinic-worklist', 'clinic-resources'].includes(currentView)"
                      data-clinic-shell-view ref="clinicViewMount"
                      class="flex-1 overflow-y-auto content">
@@ -266,20 +249,20 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
+                    <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" :memory="clinicRecordingsMemory" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
+                    <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :key="clinicExactTarget?.id || 'normal'" :exact-target="clinicExactTarget" :client="clinicClient" :current-user="clinicUser" :return-context="clinicListReturn" ref="clinicListMount" @open="openClinicDictation" @show-recordings="goClinicView('clinic-recordings')" @show-worklist="goClinicView('clinic-worklist')" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
                     <keep-alive>
-                        <clinic-recordings-view v-if="currentView === 'clinic-recordings'" :client="clinicClient" :current-user="clinicUser" :start-selection="clinicStartSelection" ref="clinicListMount" @open="openClinicDictation"></clinic-recordings-view>
-                        <clinic-worklist-view v-else-if="currentView === 'clinic-worklist'" :client="clinicClient" :current-user="clinicUser" ref="clinicListMount" @open="openClinicDictation" case-view="{{ clinic_case_marker or '' }}" worklist-url="{{ url_for('recordings.index', _anchor='/arbeitsliste') }}"></clinic-worklist-view>
-                        <clinic-resources-view v-else-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
+                        <clinic-resources-view v-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
                     </keep-alive>
                 </div>
                 {% macro dictation_chrome(back_id, close) -%}
-                <div class="dictation-chrome v8-chrome">
+                <div class="dictation-chrome v8-chrome"{% if back_id == 'clinic-dictation-back' %} id="clinic-dictation-chrome"{% endif %}>
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
+                        <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicDetailsOverEditor ? 'Zurück zum Editor' : clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
                     </button>
                     <nav aria-label="Diktat" data-testid="clinic-dictation-nav" class="record-tabs">
-                        <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="'clinic-dictation-link-' + link.view.replace('clinic-', '')"
+                        <button v-for="link in clinicDictationLinks" :key="link.view" type="button" :data-testid="{{ 'clinicCorrectionVisible && ' if back_id == 'clinic-correction-back' else '' }}('clinic-dictation-link-' + link.view.replace('clinic-', ''))"
                                 :class="{ active: currentView === link.view }" :aria-current="currentView === link.view ? 'page' : null"
                                 @click="openClinicDictationView(link.view)" v-text="link.label"></button>
                     </nav>
@@ -308,10 +291,11 @@
                      class="flex-1 overflow-y-auto content">
                     <clinic-correction-view :client="clinicClient" :dictation-id="clinicCorrectionId" :current-user="clinicUser"
                                             :open-mode="clinicOpenMode" :active="clinicCorrectionVisible"
+                                            :should-review-on-close="shouldReviewOnClose"
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             :register-departure="registerClinicDeparture"
-                                            @close="closeClinicCorrection">
+                                            @close="closeClinicCorrection" @again="openRecorderOnly()">
                         <template #back-action>
                             {{ dictation_chrome('clinic-correction-back', 'requestClinicCorrectionClose') }}
                         </template>
@@ -322,14 +306,29 @@
                 <div v-if="clinicWorklistEnabled && clinicDictationViewActive && clinicDictationId"
                      data-testid="clinic-dictation-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
+                    <clinic-private-recording-view v-if="currentView === 'clinic-private-recording'"
+                        :key="clinicDictationId" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
+                        @back="closeClinicDictationView"></clinic-private-recording-view>
+                    <template v-else>
                     {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView') }}
                     <clinic-detail-view v-if="currentView === 'clinic-detail'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
-                                        :origin="clinicOrigin" @back="closeClinicDictationView" @open-editor="openClinicEditorFromView"></clinic-detail-view>
+                                        :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
+                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView">
+                        <template #recording-worklist>
+                            <teleport v-if="clinicRecordingWorklist?.available" to="#clinic-dictation-chrome">
+                                <a href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"
+                                   data-testid="clinic-dictation-worklist-link" @click="locateClinicWorklist"
+                                   @vue:mounted="restoreClinicLookupFocus">In Arbeitsliste anzeigen</a>
+                            </teleport>
+                            <p v-else-if="clinicRecordingWorklist?.reason" class="hint" data-testid="worklist-reason" v-text="clinicRecordingWorklist.reason"></p>
+                        </template>
+                    </clinic-detail-view>
                     <clinic-review-view v-else-if="currentView === 'clinic-review'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         @close="closeClinicDictationView" @correct="openClinicEditorFromView"></clinic-review-view>
                     <clinic-output-view v-else-if="currentView === 'clinic-output'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-output-view>
                     <clinic-jobs-view v-else-if="currentView === 'clinic-jobs'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-jobs-view>
                     <clinic-activity-view v-else-if="currentView === 'clinic-activity'" :client="clinicClient" :current-user="clinicUser" :dictation-id="clinicDictationId"></clinic-activity-view>
+                    </template>
                 </div>
                 <!-- end V8 dictation views (v8-70) -->
                 <!-- V8 menu views (v8-71): Neue Aufnahme, Live-Diktat, Archiv, Dateien und Geräteimport, Einstellungen,
@@ -347,9 +346,6 @@
                                 @click="goClinicView(entry.view)" v-text="entry.label"></button>
                     </div>
                     <!-- end V8 menu views (v8-71) -->
-                    <div v-if="recorderOnly && currentView === 'clinic-recording'" class="v8-page pb-0">
-                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderBusy" @click="recorderOnlyHome()">Zu meinen offenen Aufnahmen</button>
-                    </div>
                     <section v-if="clinicServerRecovery && currentView === 'clinic-recording'" class="v8-page">
                         <h1 class="mb-4 text-xl font-semibold">Unterbrochene Aufnahme</h1>
                         <p role="status" v-text="isRecording ? (isPaused ? 'Aufnahme pausiert.' : 'Aufnahme läuft.') : clinicRecoveryMessage"></p>
@@ -365,27 +361,11 @@
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
                                            @take="updateClinicTake"
+                                           @overview="goClinicView('clinic-recordings')"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>
                     </div>
-                    <clinic-live-view v-if="currentView === 'clinic-live' && clinicLiveId" :client="clinicClient"
-                                      :dictation-id="clinicLiveId" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-view>
-                    <section v-else-if="currentView === 'clinic-live'" class="v8-page panel" data-testid="clinic-live-picker" aria-labelledby="clinic-live-picker-title">
-                        <h1 id="clinic-live-picker-title" class="text-2xl font-semibold">Live-Diktat</h1>
-                        <p class="mt-2">Eigenes offenes Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.</p>
-                        <form class="flex flex-wrap items-end gap-2 mt-3" @submit.prevent="openClinicLive()">
-                            <label class="flex flex-col flex-1 min-w-0 text-sm">Diktat suchen
-                                <input type="text" v-model="clinicLiveDraft" list="clinic-live-choices" data-testid="clinic-live-id" autocomplete="off"
-                                       class="w-full px-2 py-2 border rounded" style="min-height: 2.75rem">
-                            </label>
-                            <button type="submit" data-testid="clinic-live-open" class="primary px-3 py-2 border rounded" style="min-height: 2.75rem"
-                                    :disabled="!clinicLiveChoices.resolve(clinicLiveDraft)">Live-Diktat öffnen</button>
-                        </form>
-                        <datalist id="clinic-live-choices"><option v-for="row in clinicLiveChoices.state.rows" :key="row.id" :value="row.label"></option></datalist>
-                        <p role="status" v-if="clinicLiveChoices.state.loading">Diktate werden geladen …</p>
-                        <p role="status" v-else>Suche in geladenen Diktaten. <span v-text="clinicLiveChoices.state.message"></span></p>
-                        <button type="button" :disabled="clinicLiveChoices.state.loading" @click="clinicLiveChoices.load()">Auswahl neu laden</button>
-                        <button v-if="clinicLiveChoices.state.cursor" type="button" :disabled="clinicLiveChoices.state.loading" @click="clinicLiveChoices.load(true)">Weitere Diktate laden</button>
-                    </section>
+                    <clinic-live-draft-picker v-if="currentView === 'clinic-live'" ref="clinicLiveMount" :client="clinicClient"
+                                              :author-id="clinicUser.id" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-draft-picker>
                     <clinic-archive-view v-else-if="currentView === 'clinic-archive'" :client="clinicClient"
                                          @open="openClinicMenuDictation" @back="goClinicView('clinic-recordings')"></clinic-archive-view>
                     <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicUser"></clinic-import-view>
@@ -416,10 +396,6 @@
                 <!-- Recording View -->
                 {% include 'components/recording-view.html' %}
 
-                <!-- Detail View (upstream; its only entry point is the recording sidebar, so CLINIC_MODE does not render it) -->
-                {% if not clinic_mode %}
-                {% include 'components/detail-view.html' %}
-                {% endif %}
             </main>
         </div>
 
@@ -430,8 +406,6 @@
         {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
         {% include 'components/upload-view.html' %}
 
-        <!-- The processing queue over the page (the indicator and the docked
-             panel are in the sidebar, the header and the phone layout) -->
         {% with ui_slot = 'status-area' %}{% include 'themes/slot.html' %}{% endwith %}
         {% if clinic_mode %}</div>{% endif %}
 
@@ -472,8 +446,6 @@
 
     {% if clinic_mode %}
     <style>
-        /* No sidebar in the clinic shell: its toggle in the header has nothing to open. */
-        #app[data-clinic-mode="True"] > header > div:first-child > button:first-child:has(> i.fa-bars) { display: none; }
         /* Administration pages (v8-114): the element and class rules of clinic-v8.css that are written at zero specificity
            (:where(.v8-page ...)) lose to the preflight and to the app classes (.field, .grid, .tabs, .empty). The same rules,
            raised to the specificity of an element selector, for the pages that mark their root with .v8-admin-page. */
@@ -515,7 +487,7 @@
         tbody tr:last-child td:where(.v8-admin-page *){border-bottom:0}
         tbody tr:hover:where(.v8-admin-page *){background:var(--surface)}
         td strong:where(.v8-admin-page *){display:block;color:var(--v8-text);font-weight:650}
-        td small:where(.v8-admin-page *){display:block;font-size:10px;color:var(--v8-muted);margin-top:3px}
+        td small:where(.v8-admin-page *){display:block;font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:3px}
         .tabs:where(.v8-admin-page *){--burgundy:var(--brand-accent);display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow:auto}
         .tabs button:where(.v8-admin-page *){white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--v8-text-2)}
         .tabs button[aria-selected=true]:where(.v8-admin-page *){color:var(--v8-text);border-bottom-color:var(--burgundy)}
@@ -555,7 +527,7 @@
         .v8-ui .v8-admin-page .note p{margin:6px 0 0}
         .v8-ui .v8-admin-page .table-wrap table{margin:0}
         .v8-ui .v8-admin-page th[scope=row] strong{display:block;color:var(--v8-text);font-weight:650}
-        .v8-ui .v8-admin-page th[scope=row] small{display:block;font-size:10px;font-weight:400;color:var(--v8-muted);margin-top:3px}
+        .v8-ui .v8-admin-page th[scope=row] small{display:block;font-size:var(--ui-label-min);font-weight:400;color:var(--v8-muted);margin-top:3px}
         .v8-ui .v8-admin-page th[scope=row]{font-weight:inherit;padding:13px 14px;border-bottom:1px solid var(--v8-line-2);text-align:left}
         .v8-ui .v8-admin-page tbody tr:last-child th[scope=row]{border-bottom:0}
         .v8-ui .v8-admin-page tbody tr.is-selected{background:var(--v8-s1)}

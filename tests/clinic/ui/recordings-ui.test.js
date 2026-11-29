@@ -18,6 +18,19 @@ const fakeClient = (pages) => {
 const make = (client, extra = {}) => createRecordingsController({ client, currentUser: { id: 1, role: 'typist' }, memory: createRecordingsMemory(), ...extra });
 
 describe('recordings view model', () => {
+    it.each([
+        [true, {}, true, null],
+        [false, { recording_type: 'notiz' }, false, 'Private Aufnahme.'],
+        [false, { workflow_status: 'zu_archivieren' }, false, 'Zur Archivierung.'],
+        [false, { send_attention: 'unconfirmed' }, false, 'Grund unbekannt.'],
+        [undefined, {}, null, 'ist unbekannt.'],
+    ])('projects worklist membership %s independently of workflow', (in_worklist, fields, allowed, reason) => {
+        const row = toViewRow(item('1', { in_worklist, ...fields }), 3);
+        expect(row.inWorklist).toBe(allowed);
+        if (reason) expect(row.worklistReason).toContain(reason);
+        else expect(row.worklistReason).toBeNull();
+    });
+
     it('keeps the capture label searchable when a custom title is displayed', () => {
         const view = toViewRow(item('1', { case_display: null, capture_label: 'Aufnahme bei Visite', own_title: 'Befund' }));
         expect(view.heading).toBe('Befund');
@@ -27,19 +40,21 @@ describe('recordings view model', () => {
     it.each([
         ['sitzung', 'Sitzung'],
         ['patientengespraech', 'Patientengespräch'],
-        ['notiz', 'Persönliche Notiz'],
+        ['notiz', 'Persönliche Notizen'],
     ])('shows %s as private without hiding transcription progress', (recording_type, typeLabel) => {
         const row = toViewRow(item('1', { recording_type, send_attention: 'unconfirmed', processing_status: 'queued' }), 3);
-        expect(row).toMatchObject({ typeLabel, nextStep: 'Nur für Sie', needsAction: false, sendAttention: null,
+        expect(row).toMatchObject({ typeLabel, typeIcon: expect.stringMatching(/^M/), routingLabel: 'Nur für mich',
+            nextStep: 'Nur für Sie', needsAction: false, sendAttention: null,
             statusClass: '', processing: 'Text wird erstellt', workflowStatus: 'zu_schreiben' });
     });
 
     it('keeps report status and does not infer it for an unrecognised type', () => {
         expect(toViewRow(item('1'), 3).typeLabel).toBe('Bericht');
         const report = toViewRow(item('1', { recording_type: 'bericht', send_attention: 'unconfirmed' }), 3);
-        expect(report).toMatchObject({ typeLabel: 'Bericht', sendAttention: 'unconfirmed', needsAction: true });
+        expect(report).toMatchObject({ typeLabel: 'Bericht', typeIcon: expect.stringMatching(/^M/), routingLabel: 'Sekretariat',
+            sendAttention: 'unconfirmed', needsAction: true });
         const unknown = toViewRow(item('1', { recording_type: 'constructor', send_attention: 'unconfirmed' }), 3);
-        expect(unknown).toMatchObject({ typeLabel: '', sendAttention: null, needsAction: false });
+        expect(unknown).toMatchObject({ typeLabel: '', typeIcon: '', routingLabel: '', sendAttention: null, needsAction: false });
     });
 
     it('keeps the selected type when paging or refreshing and omits it after reset', async () => {
@@ -260,6 +275,20 @@ describe('recordings controller', () => {
         expect(reopened.state.loaded).toBe(true);
         expect(reopened.state.error).toBeNull();
         expect(reopened.countLabel()).toBe('0 Aufnahmen');
+    });
+
+    it('refreshes after a restore even while the first list request is pending', async () => {
+        let finishFirstPage;
+        const firstPage = new Promise((resolve) => { finishFirstPage = resolve; });
+        const client = { request: vi.fn().mockReturnValueOnce(firstPage).mockResolvedValueOnce(ok([item('2')])) };
+        const c = make(client);
+        const pending = c.load();
+        expect(c.refresh()).toBeNull();
+        await c.refresh({ afterMutation: true });
+        finishFirstPage(ok([item('1')]));
+        await pending;
+        expect(c.visibleRows().map(row => row.key)).toEqual(['2']);
+        expect(c.state.loading).toBe(false);
     });
 
     it('refreshes both loaded pages atomically and retries with fresh cursors and applied filters', async () => {

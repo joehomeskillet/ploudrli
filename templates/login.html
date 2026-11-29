@@ -74,15 +74,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
     <!-- What is removed from the browser after a sign-out (no service worker is registered here) -->
-    <script src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"{% if clinic_login %} data-clinic-login{% endif %}></script>
+    <script{% if clinic_login %} data-clinic-login{% endif %} src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"></script>
 </head>
 {% if clinic_login %}
 <body class="v8-ui">
-    <header class="topbar" role="banner">
-        <a class="brand-link my-2 max-w-full rounded-ui-sm bg-ui-surface" href="{{ url_for('recordings.index') }}">
-            {{ brand_lockup('full') }}
-        </a>
-    </header>
+    <div class="contents">
+        {% with clinic_header_guest = true %}{% include 'components/clinic-header.html' %}{% endwith %}
+    </div>
     <main id="main" class="v8-page mx-auto w-full max-w-[1600px] px-4 sm:px-8 py-6 [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]">
         <nav class="breadcrumb" aria-label="Brotkrumennavigation">
             <a href="{{ url_for('recordings.index') }}">Ploudrli</a><span aria-hidden="true">›</span><span>Zugriff</span><span aria-hidden="true">›</span><span aria-current="page">{{ t('authPages.loginTitle') }}</span>

@@ -205,10 +205,11 @@ def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     nav = page.get_by_test_id("clinic-v8-nav")
     users = page.get_by_test_id("clinic-v8-view-users")
     expect(users.locator("#acc-title")).to_be_visible()
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
     assert _panel_names(page) == PANELS
 
     # The author pool page exposes the same membership editor and confirmation.
-    nav.get_by_role("button", name="Diktierende und Autorenpools", exact=True).click()
+    nav.get_by_role("button", name="Diktierende", exact=True).click()
     view = page.get_by_test_id("clinic-v8-view-authors")
     view.locator("#authors-pools").click()
     remove = view.get_by_role("button", name="Entfernen")
@@ -223,7 +224,7 @@ def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     assert members == [1]
 
     # Save one permission through the grants panel (Speichern) for the typist; the entry is listed afterwards.
-    nav.get_by_role("button", name="Benutzer und Rollen", exact=True).click()
+    nav.get_by_role("button", name="Benutzer", exact=True).click()
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     users.get_by_label("Benutzer", exact=True).select_option(str(ids["typist"]))
     view = users.get_by_role("region", name="Fachrechte", exact=True)

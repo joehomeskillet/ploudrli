@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -96,6 +97,8 @@ def _assert_page(response, status: int, *, view: str = "page") -> str:
     assert f'data-error-view="{view}"' in body
     assert f"Fehler {status}" in body
     assert "Ploudrli" in body
+    assert 'data-testid="clinic-header"' in body
+    assert "data-user-menu-toggle" not in body
     assert len(re.findall(r"<a\b", body, flags=re.IGNORECASE)) == 1
     assert not re.search(r"<(?:script|style)\b|\sstyle\s*=", body, flags=re.IGNORECASE)
     assert DETAIL not in body and SPOOFED_ID not in body and "Traceback" not in body
@@ -205,7 +208,7 @@ def test_recovery_action_is_local_and_suited_to_device(client, headers, action, 
     assert "private=hidden" not in body and "untrusted.invalid" not in body
 
 
-def test_unhandled_exception_uses_minimal_page_and_logs_generated_reference(client, caplog):
+def test_unhandled_exception_uses_minimal_page_with_header_and_logs_generated_reference(client, caplog):
     @client.application.context_processor
     def unavailable_shell():
         pytest.fail("The minimal 5xx page must not load app context processors")
@@ -224,6 +227,22 @@ def test_unhandled_exception_uses_minimal_page_and_logs_generated_reference(clie
     assert re.fullmatch(r"[0-9a-f]{32}", reference)
     assert reference not in {SPOOFED_ID, html.headers["X-Request-ID"]}
     assert reference in caplog.text
+
+
+def test_theme_defaults_use_page_context_but_not_on_minimal_errors(client):
+    @client.application.context_processor
+    def configured_theme():
+        return {'theme_defaults': {'colorScheme': 'amber', 'uiTheme': 'default'},
+                'account_theme': {'dark': True, 'scheme': 'teal', 'ui_theme': 'cards'}}
+
+    page = _assert_page(client.get('/missing-error-probe', headers=HTML), 404)
+    minimal = _assert_page(client.post('/unexpected', headers=HTML), 500, view='minimal')
+
+    for body, expected in ((page, {'colorScheme': 'amber', 'uiTheme': 'default'}),
+                           (minimal, {'colorScheme': 'emerald', 'uiTheme': 'cards'})):
+        match = re.search(r"<meta name=\"speakr-theme-defaults\" content='([^']+)'>", body)
+        assert match is not None
+        assert json.loads(match[1]) == expected
 
 
 def test_failed_primary_template_uses_minimal_template(client, monkeypatch, caplog):
