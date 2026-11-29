@@ -14,6 +14,7 @@ import pytest
 
 from src.app import app, db
 from src.models import Recording, SystemSetting
+from tests.clinic.clinic_support import drop_clinic_intake, not_dictation_anchor
 from tests.test_cov_recordings_write import _mk_user, _login, _upload_mocks, _cleanup
 
 BOUNDARY = "speakrtestboundary"
@@ -53,6 +54,7 @@ def user_client():
         client = app.test_client()
         _login(client, user)
         yield user, client
+        drop_clinic_intake([user.id])
         Recording.query.filter_by(user_id=user.id).delete()
         db.session.commit()
         _cleanup(user)
@@ -76,7 +78,7 @@ def test_the_request_ceiling_holds_with_chunking_on(user_client, content_length)
     finally:
         app.config["MAX_CONTENT_LENGTH"] = original
     assert resp.status_code == 413, resp.get_data(as_text=True)
-    assert Recording.query.filter_by(user_id=user.id).count() == 0
+    assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
 
 
 def test_chunking_still_lifts_the_per_type_cap(user_client):
@@ -86,7 +88,7 @@ def test_chunking_still_lifts_the_per_type_cap(user_client):
          patch("src.api.recordings.chunking_service", MagicMock()):
         resp = _post(client, b"\x00" * (2 * 1024 * 1024))
     assert resp.status_code in (200, 202), resp.get_data(as_text=True)
-    assert Recording.query.filter_by(user_id=user.id).count() == 1
+    assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 1
 
 
 def test_the_per_type_cap_applies_with_chunking_off(user_client):
@@ -96,4 +98,4 @@ def test_the_per_type_cap_applies_with_chunking_off(user_client):
          patch("src.api.recordings.chunking_service", None):
         resp = _post(client, b"\x00" * (2 * 1024 * 1024))
     assert resp.status_code == 413
-    assert Recording.query.filter_by(user_id=user.id).count() == 0
+    assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0

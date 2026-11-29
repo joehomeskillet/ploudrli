@@ -18,6 +18,7 @@ from flask_login import LoginManager
 from src.app import app, db
 from src.clinic import agent_channel as ch
 from src.clinic import import_centre as ic
+from src.clinic import policy as clinic_policy
 from src.clinic import routes_agent
 from src.clinic.agent_channel import ChannelPolicy
 from src.clinic.ingest import IngestService
@@ -64,6 +65,10 @@ def _user(prefix="ag"):
 def env(tmp_path):
     policy = ChannelPolicy(master_secret=SECRET, authorise=lambda user, action: True, max_chunk_bytes=CHUNK)
     admin, author = _user(), _user("au")
+    # SA-31: import rights are checked unconditionally; grant the synthetic author the
+    # central-policy right ``import`` (same as tests/clinic/test_import_centre.py).
+    clinic_policy.register_grant_provider(
+        lambda uid: [clinic_policy.Grant("own", frozenset({"import"}))] if uid == author.id else [])
     reg = ch.register_agent(policy, actor_user_id=admin.id, display_name="Agent",
                             allowed_sources=["usb-1"], credential_fingerprint=FINGERPRINT)
     service = IngestService(tmp_path / "store")
@@ -73,7 +78,9 @@ def env(tmp_path):
                         SQLALCHEMY_ENGINE_OPTIONS=app.config.get("SQLALCHEMY_ENGINE_OPTIONS", {}))
     db.init_app(flask)
     LoginManager(flask)
-    flask.register_blueprint(routes_agent.create_agent_blueprint(policy, service, PROXY))
+    # SA-31: the clinic delivery match needs a server-owned device binding for the author.
+    flask.register_blueprint(routes_agent.create_agent_blueprint(
+        policy, service, PROXY, device_map={"USB-1": author.id}))
     return {"client": flask.test_client(), "policy": policy, "admin": admin, "author": author,
             "agent_id": reg["agent_id"], "service": service}
 

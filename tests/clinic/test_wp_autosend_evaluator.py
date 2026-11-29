@@ -23,6 +23,10 @@ from test_wp_v8_agent_routes import FINGERPRINT, SECRET, _begin, _finalize, _ite
 @pytest.fixture
 def autosend(machine, monkeypatch, tmp_path):
     monkeypatch.setenv('CLINIC_IMPORT_ROOT_ALLOWLIST', str(tmp_path))
+    # SHARED-DB: clinic_isolation only removes jobs of recordings a test created. Jobs of
+    # recordings an earlier module left behind survive, and the tests below count every job.
+    ProcessingJob.query.delete(synchronize_session=False)
+    db.session.commit()
     admin, author, other = (_user() for _ in range(3))
     admin.is_admin = True
     db.session.commit()

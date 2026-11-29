@@ -16,6 +16,7 @@ from src.api.recordings import ingest_uploaded_recording
 from src.app import app, db
 from src.models import ProcessingJob, Recording, User, WebhookDelivery
 from src.utils.ffprobe import FFProbeError
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +45,12 @@ class _Storage:
         self.uploaded.append((local_path, key))
         return _StoredObject(f"local://{key}")
 
+    @contextmanager
+    def materialize(self, locator):
+        """The clinic intake hashes the stored file; serve it from the unmoved staging path."""
+        path = next(p for p, key in reversed(self.uploaded) if f"local://{key}" == locator)
+        yield MagicMock(local_path=path)
+
 
 def _user(prefix):
     suffix = uuid.uuid4().hex[:8]
@@ -54,6 +61,7 @@ def _user(prefix):
     )
     db.session.add(user)
     db.session.commit()
+    join_author_pool(user.id)  # clinic intake (SA-31): web uploads need an author pool
     return user
 
 
@@ -64,6 +72,7 @@ def _login(client, user):
 
 
 def _cleanup_user(user):
+    drop_clinic_intake([user.id])
     ProcessingJob.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     Recording.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     db.session.delete(user)
@@ -138,7 +147,7 @@ def test_identical_retry_reuses_recording_without_new_job_or_event(tmp_path):
             assert first_payload["id"] == second_payload["id"]
             assert first_payload["idempotent_replay"] is False
             assert second_payload["idempotent_replay"] is True
-            assert Recording.query.filter_by(user_id=user.id).count() == 1
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 1
             assert len(storage.uploaded) == 1
             assert enqueue.call_count == 1
         finally:
@@ -188,7 +197,7 @@ def test_same_bytes_with_different_metadata_are_distinct_recordings(tmp_path):
                     meeting_date="2023-11-14T23:13:20Z",
                 )
             assert first.get_json()["id"] != second.get_json()["id"]
-            assert Recording.query.filter_by(user_id=user.id).count() == 2
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 2
         finally:
             _cleanup_user(user)
 
@@ -202,8 +211,8 @@ def test_same_bytes_are_independent_between_users(tmp_path):
                 first = _replay_ingest(first_user, payload=b"shared-bytes")
                 second = _replay_ingest(second_user, payload=b"shared-bytes")
             assert first.get_json()["id"] != second.get_json()["id"]
-            assert Recording.query.filter_by(user_id=first_user.id).count() == 1
-            assert Recording.query.filter_by(user_id=second_user.id).count() == 1
+            assert Recording.query.filter_by(user_id=first_user.id).filter(not_dictation_anchor()).count() == 1
+            assert Recording.query.filter_by(user_id=second_user.id).filter(not_dictation_anchor()).count() == 1
         finally:
             _cleanup_user(first_user)
             _cleanup_user(second_user)
@@ -236,7 +245,7 @@ def test_unprobeable_video_named_upload_uses_audio_limit_and_cleans_staging(tmp_
 
             assert response.status_code == 413
             assert list(tmp_path.iterdir()) == []
-            assert Recording.query.filter_by(user_id=user.id).count() == 0
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
         finally:
             _cleanup_user(user)
 
@@ -292,7 +301,7 @@ def test_undecodable_upload_returns_400_without_ffmpeg_details(tmp_path):
             assert "ffmpeg" not in text and "_staging" not in text and str(tmp_path).lower() not in text
             assert list(tmp_path.iterdir()) == []
             assert enqueue.call_count == 0
-            assert Recording.query.filter_by(user_id=user.id).count() == 0
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
         finally:
             _cleanup_user(user)
 
@@ -311,6 +320,6 @@ def test_empty_upload_returns_400_before_conversion(tmp_path):
             assert response.get_json()["code"] == "empty_file"
             assert convert.call_count == 0
             assert list(tmp_path.iterdir()) == []
-            assert Recording.query.filter_by(user_id=user.id).count() == 0
+            assert Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor()).count() == 0
         finally:
             _cleanup_user(user)

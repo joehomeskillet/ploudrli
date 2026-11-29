@@ -150,14 +150,15 @@ def test_users_stay_isolated_and_the_body_cannot_name_an_actor(world):
     assert c2.get(URL).json["bindings"]["stop"] == "F8"
 
 
-def test_session_csrf_and_clinic_mode(world, monkeypatch):
+def test_session_and_csrf_without_legacy_flag(world, monkeypatch):
     anon = world["flask"].test_client()
     assert anon.get(URL).status_code == 401
     c, _h = world["client"](world["one"])
     assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
     assert c.delete(URL + "?action=stop").status_code == 403
-    # The retired mode flag no longer switches the route off; CSRF and sign-in still apply.
-    monkeypatch.delenv("CLINIC_MODE")
+    # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the route (SA-40);
+    # CSRF and sign-in still apply.
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert c.get(URL).status_code == 200
     assert c.put(URL, json={"action": "stop", "chord": "F6"}).status_code == 403
     assert anon.get(URL).status_code == 401

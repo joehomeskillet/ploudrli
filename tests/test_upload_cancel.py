@@ -25,6 +25,7 @@ from src.app import app, db
 from src.models import ClientUpload, ProcessingJob, Recording, User, WebhookDelivery
 from src.services import upload_cancel
 from src.services.storage import get_storage_service
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -40,9 +41,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
         yield uid
         db.session.rollback()
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             try:
                 storage.delete(rec.audio_path, missing_ok=True)
@@ -116,8 +119,9 @@ def _cancel(uid, client_upload_id):
 
 
 def _recordings(uid):
+    """The user's upload recordings; the clinic intake's dictation anchor rows are not uploads."""
     db.session.expire_all()
-    return Recording.query.filter_by(user_id=uid).all()
+    return Recording.query.filter_by(user_id=uid).filter(not_dictation_anchor()).all()
 
 
 def _jobs(uid):
@@ -212,7 +216,11 @@ def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
     assert answer.get_json()['recording_deleted'] is True
     assert _recordings(user) == []
     assert _jobs(user) == 0
-    assert _files_on_disk() == before
+    # The clinic intake bound a dictation before the answer was lost; its immutable
+    # original stays (src/clinic/web_ingest.py: a later cancel leaves the bound dictation).
+    originals = os.path.join(app.config['UPLOAD_FOLDER'], 'clinic', 'originals') + os.sep
+    left = _files_on_disk() - before
+    assert len(left) == 1 and next(iter(left)).startswith(originals)
     assert {row.id for row in WebhookDelivery.query.all()} == before_ids
 
     # A second cancel finds nothing more to do.

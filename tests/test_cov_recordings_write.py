@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.app import app, db
 from src.models import User, Recording, Tag, Folder, RecordingTag, SystemSetting
 from src.utils.ffprobe import FFProbeError
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -51,6 +52,8 @@ def _mk_user(prefix="up"):
     )
     db.session.add(user)
     db.session.commit()
+    # Clinic intake (SA-31): web uploads need an author pool membership.
+    join_author_pool(user.id)
     return user
 
 
@@ -127,6 +130,12 @@ class _FakeStorage:
         self.uploaded.append((local_path, key))
         return _FakeStoredObject(locator=f"local://{key}", key=key)
 
+    @contextmanager
+    def materialize(self, locator):
+        """The clinic intake hashes the stored file; serve it from the unmoved staging path."""
+        path = next(p for p, key in reversed(self.uploaded) if f"local://{key}" == locator)
+        yield MagicMock(local_path=path)
+
 
 @contextmanager
 def _upload_mocks(staging_dir, has_video=False, audio_codec="mp3"):
@@ -164,11 +173,13 @@ def _do_upload(client, filename="sample.mp3", payload=b"\x00" * 4096, **form):
 
 
 def _latest_rec(user):
-    return (Recording.query.filter_by(user_id=user.id)
+    # The clinic intake adds an anchor recording per dictation; the upload is the other row.
+    return (Recording.query.filter_by(user_id=user.id).filter(not_dictation_anchor())
             .order_by(Recording.id.desc()).first())
 
 
 def _cleanup(*objs):
+    drop_clinic_intake([o.id for o in objs if isinstance(o, User)])
     for o in objs:
         try:
             db.session.delete(o)
@@ -435,26 +446,11 @@ def test_upload_per_request_transcription_params_passed_to_job(monkeypatch):
         assert resp.status_code == 202
         params = enqueue.call_args.kwargs["params"]
         assert params["language"] == "en"
-        assert params["min_speakers"] == 2
-        assert params["max_speakers"] == 4
+        # Clinic intake: the recording type (default Bericht, one speaker) sets the speaker range.
+        assert params["min_speakers"] == 1
+        assert params["max_speakers"] == 1
         assert params["hotwords"] == "acme, foo"
         assert params["initial_prompt"] == "prior context"
-        rec = _latest_rec(user)
-        _cleanup(rec, user)
-
-
-def test_upload_invalid_speaker_counts_become_none():
-    with app.app_context():
-        user = _mk_user("up_badspk")
-        client = app.test_client()
-        _login(client, user)
-        staging = os.path.join(app.config["UPLOAD_FOLDER"], f"stg_{uuid.uuid4().hex[:6]}")
-        with _upload_mocks(staging) as (storage, enqueue):
-            resp = _do_upload(client, min_speakers="abc", max_speakers="")
-        assert resp.status_code == 202
-        params = enqueue.call_args.kwargs["params"]
-        assert params["min_speakers"] is None
-        assert params["max_speakers"] is None
         rec = _latest_rec(user)
         _cleanup(rec, user)
 

@@ -81,11 +81,12 @@ def test_stale_version_unknown_mode_auth_and_csrf(world):
     assert c.put(URL, json={"mode": "stop_on_typing"}).status_code == 403
 
 
-def test_clinic_mode_off_hides_route_and_url_map(world, monkeypatch):
+def test_route_is_served_without_legacy_flag(world, monkeypatch):
+    # Q-STANDALONE: the retired CLINIC_MODE flag no longer hides the route (SA-40).
     c, _ = world["client"](world["one"])
-    # The retired mode flag no longer switches the route off.
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(URL).status_code == 200
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    got = c.get(URL)
+    assert (got.status_code, got.json["mode"]) == (200, "stop_on_typing")
     # From SA-29 on the app process mounts the clinic preferences at every start.
     rules = {rule.rule for rule in real_app.url_map.iter_rules()}
     assert URL in rules

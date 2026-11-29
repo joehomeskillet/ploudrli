@@ -130,8 +130,3 @@ def test_assignment_checks_both_scopes_and_audits_only_a_committed_claim(env, sc
     receipt = _finalize(env, *upload[:2])
     assert receipt["state"] == "STORED"
     assert db.session.get(ClinicDictation, receipt["dictation_id"]).author_user_id == author
-
-
-def test_new_service_is_unavailable_outside_clinic_mode(clinic_off):
-    with pytest.raises(AgentChannelError, match="not_found"):
-        visibility.list_unassigned(visibility.ClarificationPolicy(), actor_user_id=1)

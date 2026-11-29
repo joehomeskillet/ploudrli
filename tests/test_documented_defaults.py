@@ -38,7 +38,7 @@ import sys
 import uuid
 import wave
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -50,10 +50,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from src.app import app, db
+from src.clinic import lease
+from src.clinic.web_ingest import dictation_for_recording
 from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import voice_embedding_check as vec
 from src.services.job_queue import SUMMARY_JOBS, TRANSCRIPTION_JOBS, job_queue
 from src.services.transcription import get_registry
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool
 from tests.contract.fake_asr_server import FakeASRServer
 from tests.contract.whisperx_model_rules import ServiceModelRules
 
@@ -178,6 +181,7 @@ def _user(admin=False):
     u = User(username=f"dd_{s}", email=f"dd_{s}@local.test", password="x", is_admin=admin)
     db.session.add(u)
     db.session.commit()
+    join_author_pool(u.id)  # clinic intake (SA-31): web uploads need an author pool
     return u
 
 
@@ -221,6 +225,7 @@ def _drain(recording_ids):
 def _cleanup(user_ids):
     from src.models import SpeakerVoiceSample, Speaker, TranscriptionUsage
     from src.models.upload_join import UploadJoinPart
+    drop_clinic_intake(user_ids)
     rec_ids = [r.id for r in Recording.query.filter(Recording.user_id.in_(user_ids)).all()]
     if rec_ids:
         ProcessingJob.query.filter(ProcessingJob.recording_id.in_(rec_ids)).delete(synchronize_session=False)
@@ -336,9 +341,13 @@ def test_every_recording_path(service, admin_default):
             if works:
                 assert db.session.get(Recording, recording.id).speaker_embeddings is None
 
-            # Reprocess the transcription.
+            # Reprocess the transcription. The upload is a clinic dictation now: a repeat
+            # needs the author's edit lease (src/clinic/asr_input.py).
             asr.reset()
-            r = client.post(f"/recording/{recording.id}/reprocess_transcription", json={})
+            held = lease.acquire(dictation_for_recording(recording.id).id, user.id, datetime.now(timezone.utc))
+            db.session.commit()
+            r = client.post(f"/recording/{recording.id}/reprocess_transcription",
+                            json={"lease_generation": held.generation})
             assert r.status_code < 300, r.get_data(as_text=True)
             _drain([recording.id])
             _assert_requests(asr, "reprocess", works, admin_default)
@@ -347,7 +356,8 @@ def test_every_recording_path(service, admin_default):
             # Bulk reprocess.
             asr.reset()
             r = client.post("/api/recordings/bulk-reprocess",
-                            json={"recording_ids": [recording.id], "type": "transcription"})
+                            json={"recording_ids": [recording.id], "type": "transcription",
+                                  "lease_generation": held.generation})
             assert r.status_code < 300, r.get_data(as_text=True)
             _drain([recording.id])
             _assert_requests(asr, "bulk reprocess", works, admin_default)
@@ -355,7 +365,8 @@ def test_every_recording_path(service, admin_default):
 
             # API v1 transcribe.
             asr.reset()
-            r = client.post(f"/api/v1/recordings/{recording.id}/transcribe", json={})
+            r = client.post(f"/api/v1/recordings/{recording.id}/transcribe",
+                            json={"lease_generation": held.generation})
             assert r.status_code < 300, r.get_data(as_text=True)
             _drain([recording.id])
             _assert_requests(asr, "API v1 transcribe", works, admin_default)
