@@ -18,7 +18,7 @@ from src.clinic.release import create_release
 from src.clinic.revisions import current_revision
 from src.database import db
 from test_wp_mount_correction import live_server as live_server
-from test_wp_v8_130_release_browser import _capture, _open_output
+from test_wp_v8_130_release_browser import _capture, _open_output, _output_dom
 
 AUTHOR = 'author213@local.test'
 BOLD = 'Befund'
@@ -77,7 +77,7 @@ def _capture_output(page: Page, output: Locator, state: str) -> None:
         focus = (output.locator('[data-target=txt]') if state == 'rows'
                  else output.get_by_role('heading', name='Ausgabe', exact=True))
         _capture(page, focus, path, f'p16-{state}')
-        (path / f'p16-{state}.html').write_text(page.content(), encoding='utf-8')
+        (path / f'p16-{state}.html').write_text(_output_dom(page), encoding='utf-8')
         if viewport is not None:
             page.set_viewport_size(viewport)
 
