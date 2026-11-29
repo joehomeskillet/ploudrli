@@ -217,7 +217,7 @@ describe('P-257 compose controllers (synthetic HID reports)', () => {
             expect(recorder.stopRecording).toHaveBeenCalledOnce();
             expect(device.sendReport).toHaveBeenLastCalledWith(0, ledReport(0));
             press(0x2000);
-            expect(recorder.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recordingType: 'bericht' });
+            expect(recorder.uploadRecordedAudio).toHaveBeenCalledWith({ title: 'Bericht', recording_type: 'bericht' });
             await vi.waitFor(() => expect(c.model().phase).toBe('failed'));
             input(0x2000);
             expect(recorder.uploadRecordedAudio).toHaveBeenCalledOnce();

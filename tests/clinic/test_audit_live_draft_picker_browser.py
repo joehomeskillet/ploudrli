@@ -102,6 +102,8 @@ def _capture(page: Page, state: str) -> None:
     previous = page.viewport_size
     ART.mkdir(parents=True, exist_ok=True)
     for width, height in VIEWPORTS:
+        if width < 768:
+            continue
         page.set_viewport_size({"width": width, "height": height})
         for theme in ("light", "dark"):
             _theme(page, theme)

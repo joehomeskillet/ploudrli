@@ -172,6 +172,7 @@ const LiveDraftPicker = {
         function closeDialog(restoreFocus) {
             if (dialog.value.open) dialog.value.close();
             mode.value = '';
+            if (restoreFocus) destination?.cancel?.();
             destination = null;
             if (restoreFocus) trigger?.focus();
             trigger = null;
@@ -207,7 +208,10 @@ const LiveDraftPicker = {
                 closeDialog(false);
                 moved = true;
             });
-            if (!moved) return;
+            if (!moved) {
+                if (!mode.value) action.cancel?.();
+                return;
+            }
             if (action.after) action.after();
             else await nextTick(() => (active.value ? document.getElementById('clv-title') : heading.value)?.focus());
         }
@@ -267,7 +271,10 @@ const LiveDraftPicker = {
             isDirty,
             // A fresh list can be left while it loads. A restored draft may already hold a session.
             needsLeave: () => !!active.value || (busy.value && (loaded.value || !!restored)),
-            leave: after => choose({ after }),
+            leave: () => new Promise(resolve => {
+                if (busy.value || mode.value) return resolve(false);
+                choose({ after: () => resolve(true), cancel: () => resolve(false) });
+            }),
         });
         return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
             available, readyToCreate, draftSession, minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask, closeAfterCopy,

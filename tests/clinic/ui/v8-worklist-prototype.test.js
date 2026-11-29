@@ -107,7 +107,7 @@ describe('V8 worklist controller', () => {
         const c = controllerFor([]);
         await c.start();
         expect(c.chipRows.value).toHaveLength(0);
-        expect(WorklistView.template).toMatch(/<div v-if="c\.chipRows\.value\.length" class="listhead">[^]*?c\.text\.hintSelect[^]*?<\/div>/);
+        expect(WorklistView.template).toMatch(/<div v-if="!exactTarget && c\.chipRows\.value\.length" class="listhead">[^]*?c\.text\.hintSelect[^]*?<\/div>/);
         c.dispose();
     });
 

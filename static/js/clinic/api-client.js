@@ -189,6 +189,7 @@ export function createClinicApiClient() {
         const method = String(opts.method || 'GET').toUpperCase();
         const seen = generation;
         const controller = new AbortController();
+        const signal = opts.timeoutMs ? AbortSignal.any([controller.signal, AbortSignal.timeout(opts.timeoutMs)]) : controller.signal;
         inflight.add(controller);
         const unsafe = method !== 'GET' && method !== 'HEAD';
         const dictationRequest = url.startsWith(ROOT + '/dictations/');
@@ -226,7 +227,7 @@ export function createClinicApiClient() {
                 credentials: 'same-origin',
                 cache: 'no-store',
                 headers: headersFor(method, token, opts),
-                signal: controller.signal,
+                signal,
             };
             if (opts.wav) init.redirect = 'error';
             if (body !== undefined) init.body = body;

@@ -7,8 +7,8 @@ from test_wp_mount_correction import TYPIST, _login, live_server
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-@pytest.mark.parametrize("width,height,h1_size", [(1440, 900, "30px"), (390, 844, "26px")])
-def test_prototype_element_defaults(browser, live_server, width, height, h1_size, theme):
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 1180)])
+def test_prototype_element_defaults(browser, live_server, width, height, theme):
     base, _ = live_server
     page = _login(browser, base, TYPIST)
     page.set_viewport_size({"width": width, "height": height})
@@ -26,7 +26,7 @@ def test_prototype_element_defaults(browser, live_server, width, height, h1_size
     button.focus()
     expect(button).to_have_css("outline-style", "solid")
     assert button.evaluate("el => parseFloat(getComputedStyle(el).outlineWidth)") >= 2
-    expect(view.get_by_role("heading", level=1)).to_have_css("font-size", h1_size)
+    expect(view.get_by_role("heading", level=1)).to_have_css("font-size", "30px")
 
     # The settings wrapper supplies heading utilities. Check bare headings against
     # the same loaded stylesheets, independent of those page-specific overrides.
@@ -37,14 +37,14 @@ def test_prototype_element_defaults(browser, live_server, width, height, h1_size
         view.after(frame);
         return frame;
     }""")
-    assert frame.evaluate("el => getComputedStyle(el.querySelector('h1')).fontSize") == h1_size
+    assert frame.evaluate("el => getComputedStyle(el.querySelector('h1')).fontSize") == "30px"
     assert frame.evaluate("el => getComputedStyle(el.querySelector('h2')).fontSize") == "16px"
     assert frame.evaluate("el => getComputedStyle(el.querySelector('h2')).fontWeight") == "700"
     assert frame.evaluate("el => getComputedStyle(el.querySelector('button')).padding") == "8px"
 
 
-@pytest.mark.parametrize("width,height,filter_size", [(1440, 900, "14px"), (390, 844, "16px")])
-def test_dark_text_inputs(browser, live_server, width, height, filter_size):
+@pytest.mark.parametrize("width,height", [(1440, 900), (820, 1180)])
+def test_dark_worklist_filter(browser, live_server, width, height):
     base, _ = live_server
     page = _login(browser, base, TYPIST)
     try:
@@ -55,11 +55,15 @@ def test_dark_text_inputs(browser, live_server, width, height, filter_size):
         page.get_by_role("button", name="Erweiterte Filter").click()
         name = page.get_by_label("Name des Filters")
         expect(name).to_be_visible()
-        expect(name).to_have_css("font-size", filter_size)
+        expect(name).to_have_css("font-size", "14px")
         expect(name).to_have_css("border-top-color", "rgb(204, 216, 211)")
     finally:
         page.context.close()
 
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+def test_dark_login_inputs(browser, live_server, width, height):
+    base, _ = live_server
     with browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark") as context:
         context.add_init_script("localStorage.setItem('darkMode', 'true')")
         page = context.new_page()

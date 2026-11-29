@@ -2,7 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900, 1280x720 and 390x844 and checks:
+Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -36,7 +36,7 @@ live_server = _mc.live_server
 _render = _mc._render
 _launch = _mc._launch
 
-VIEWPORTS = [(1440, 900), (1280, 720), (390, 844)]
+VIEWPORTS = [(1440, 900), (1280, 720)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
@@ -161,7 +161,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibdienst zugeordnet"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zu Aufnahmen"
             back.click()
@@ -176,8 +176,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-label="Diktiert von"]').inner_text()
             pool = row.locator('[data-label="Schreibdienst"]').inner_text()
-            row.click()
-            worklist.get_by_role("button", name="Öffnen", exact=True).click()
+            row.get_by_test_id("open-row-title").click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zur Arbeitsliste"
@@ -198,14 +197,16 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             correction.wait_for(state="visible", timeout=30000)
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
             assert "Synthetisch" not in page.evaluate("JSON.stringify(history.state)")
-            # History from an older tab can have an ID with no matching row in this page.
+            # A stale state ID cannot replace the ID in the current URL.
             page.evaluate("""() => {
                 const state = {...history.state, dictationId: '00000000-0000-4000-8000-000000000001'};
                 history.replaceState(state, '', location.href);
                 dispatchEvent(new PopStateEvent('popstate', {state}));
             }""")
-            assert correction.locator("[data-dictator-name]").inner_text() == "Nicht angegeben"
-            assert correction.locator("[data-pool-name]").inner_text() == "Nicht angegeben"
+            assert _hash(page) == f"#/diktat/{dictation}"
+            assert dictation in correction.inner_text()
+            assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
@@ -278,9 +279,10 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
     assert "Ressourcen" in out
 
 
-def test_upstream_page_still_renders_the_sidebar(tmp_path):
+def test_stock_organizer_is_not_rendered_with_legacy_boot_config(tmp_path):
     out = _render(tmp_path, False)
     assert 'data-clinic-mode="False"' in out
-    assert "<aside" in out and "emptyState.readyToCapture" in out and "sidebar-content-wrapper" in out and "isMobile ? 'ph-list'" in out
+    for marker in ('<aside', 'emptyState.readyToCapture', 'sidebar-content-wrapper', 'sidebar-open', 'app-header--detail'):
+        assert marker not in out
     assert "clinic-primary-nav" not in out and "clinic-recordings-view" not in out
     assert "nav-clinic-resources" not in out

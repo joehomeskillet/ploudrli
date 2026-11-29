@@ -115,6 +115,7 @@ def _render(status: int) -> str:
     view = dict(status=status, title=title, message=message, note=note,
                 request_id=reference, action_href=href, action_label=label,
                 assets=url_for('static', filename=''),
+                recorder_only_hint=g.get('clinic_recorder_only_hint', False),
                 error_theme_defaults={'colorScheme': ui_themes.NEW_USER_COLOR_SCHEME,
                                       'uiTheme': ui_themes.NEW_USER_THEME})
     # The minimal fallback is rendered without context processors (they may be
