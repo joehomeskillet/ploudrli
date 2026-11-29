@@ -199,11 +199,12 @@ def test_browser_login_worklist_row_and_open(live_server):
 
             # W16: no patient name or ID in the worklist.
             assert "patient" not in view.inner_text().lower()
+            table = view.get_by_test_id("worklist-table-toggle")
             rows = view.locator("[data-row]")
             expect(rows).to_have_count(2)
             editor = page.get_by_test_id("clinic-correction-view")
             # The default card list (LS-152): one click or Enter opens the dictation without a preview.
-            expect(view.get_by_test_id("worklist-table-toggle")).to_have_attribute("aria-pressed", "false")
+            expect(table).to_have_attribute("aria-pressed", "false")
             for method in ("click", "Enter"):
                 card = view.get_by_role("button").and_(rows).first
                 card_id = card.get_attribute("data-id")
@@ -219,7 +220,8 @@ def test_browser_login_worklist_row_and_open(live_server):
                 page.get_by_test_id("clinic-correction-back").click()
                 expect(view).to_be_visible()
             # Selection, preview and identifiers keep their own controls in the table view.
-            _show_table(view)
+            table.press("Enter")
+            expect(table).to_have_attribute("aria-pressed", "true")
             first = rows.first
             first.get_by_role("checkbox").press("Space")
             expect(first.get_by_role("checkbox")).to_be_checked()
@@ -503,6 +505,7 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
             page.route(re.compile(re.escape(rows_url) + r"(?:\?.*)?$"), serve_rows)
             page.get_by_test_id("nav-clinic-worklist").click()
             view = page.get_by_test_id("clinic-worklist-view")
+            table_toggle = view.get_by_test_id("worklist-table-toggle")
             named_filter = view.locator("#wf-select")
             search = view.get_by_role("searchbox", name="Suche", exact=True)
             status = view.get_by_test_id("worklist-status-filter")
@@ -559,11 +562,11 @@ def test_ly15_worklist_editor_return_restores_context(live_server: str) -> None:
                         page.get_by_test_id("clinic-correction-back").click()
                 assert restored.value.ok
                 expect(editor).to_be_hidden()
+                expect(table_toggle).to_have_attribute("aria-pressed", "true")
                 expect(pager).to_contain_text("Seite 2 von 2")
                 expect(named_filter).to_have_value(filter_id)
                 expect(search).to_have_value(term)
                 expect(status).to_have_value("open")
-                expect(view.get_by_test_id("worklist-table-toggle")).to_have_attribute("aria-pressed", "true")
                 expect(rows).to_have_count(15 if opener_missing else 16)
                 if opener_missing:
                     expect(row).to_have_count(0)

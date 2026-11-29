@@ -59,7 +59,7 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         assert back.bounding_box()["height"] >= 48
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
-        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
 
 
 @pytest.mark.parametrize("role", tuple(support.ROLES))
@@ -157,6 +157,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             expect(target).to_be_visible()
             expect(target).to_have_text("Beim Sekretariat eingegangen")
             expect(page.get_by_test_id("rec-send")).to_have_count(0)
+            expect(page.get_by_test_id("open-created")).to_have_count(0)
             expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
             support.capture_recorder_only(page, f"recorder-sent-{size}-{theme}")
 

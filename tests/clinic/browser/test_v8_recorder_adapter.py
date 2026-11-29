@@ -110,6 +110,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("radio")).to_have_count(4)
         expect(tiles.locator('[data-recording-type]')).to_have_count(4)
+        expect(tiles.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
         tiles.get_by_role("radio", name="Patientengespräch Nur für mich · wird nicht gesendet", exact=True).check()
@@ -130,7 +131,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 if (used) window.stockUploadUsed = true;
             }, { flush: 'sync', immediate: true });
         }""")
-        view.get_by_test_id("rec-start").click()
+        view.get_by_test_id("rec-start").get_by_role("radio").check()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         assert not posts
@@ -138,7 +139,8 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
         expect(view.get_by_test_id("status")).to_have_text(
-            "Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.")
+            "Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. "
+            "Die Aufnahme wird nicht lokal gespeichert und geht beim Schliessen dieses Tabs verloren.")
         capture("review")
         expect(view.get_by_test_id("rec-send")).to_have_text("Erneut speichern")
         expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
@@ -580,6 +582,7 @@ def _check_offline_take(context, base, managed):
     expect(view.get_by_test_id('created-id')).to_have_count(0)
     if not managed:
         expect(view.get_by_test_id('status')).to_contain_text('wird nicht lokal gespeichert')
+        expect(view.get_by_test_id('status')).to_contain_text('geht beim Schliessen dieses Tabs verloren')
         assert not page.evaluate("(async () => (await indexedDB.databases()).some(d => d.name === 'clinic-managed-offline'))()")
         return
 

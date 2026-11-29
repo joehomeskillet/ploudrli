@@ -20,7 +20,6 @@ def app_base(tmp_path_factory):
         yield base
 
 
-
 FILTERS = {
     "search": "Suche",
     "status": "Status",
@@ -106,15 +105,18 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"]) as context:
         page = context.new_page()
         listing = open_recordings(page, app_base)
+        filters = listing.get_by_test_id("filters")
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
-            expect(listing.get_by_test_id("filters")).to_be_visible()
+            for name in FILTERS:
+                expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
         expect(listing).to_have_count(0)
         page.set_viewport_size({"width": 1280, "height": 720})
-        expect(listing.get_by_test_id("filters")).to_be_visible()
+        for name in FILTERS:
+            expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         expect(listing.locator("[data-row]").first).to_be_visible()
 
@@ -134,7 +136,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
-        listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        with page.expect_response(
+            lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings"
+            and parse_qs(urlparse(res.url).query).get("status") == [first["workflow_status"]]
+        ) as status:
+            listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        assert status.value.ok
         expect(period).to_have_value("custom")
         pool = first["staff_pools"][0]
         author = first["dictated_by"]
@@ -190,6 +197,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
                 "Persönliche Notizen Nur für mich · wird nicht gesendet",
             ):
                 expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+            expect(purposes.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
             expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
