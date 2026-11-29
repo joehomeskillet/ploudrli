@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
@@ -49,8 +48,8 @@ def card(view, dictation_id):
     return view.locator(f'[data-recording-id="{dictation_id}"]')
 
 
-def locate(row):
-    return row.get_by_role("link", name=re.compile("^In Arbeitsliste anzeigen"))
+def locate(details):
+    return details.get_by_role("link", name="In Arbeitsliste anzeigen", exact=True)
 
 
 def open_lookup(page, row):
@@ -96,7 +95,7 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
         page.route("**" + FILTERS, lambda route: route.fulfill(json={"items": [FILTER]}))
         page.route(f"**{FILTERS}/{FILTER_ID}", lambda route: route.fulfill(json=FILTER))
         page.route("**" + ROWS + "?**", filtered_rows)
-        support._show_worklist(page, base)
+        support._open_shell_view(page, base, "#/arbeitsliste")
         worklist = page.get_by_test_id("clinic-worklist-view")
         worklist.get_by_test_id("worklist-table-toggle").click()
         selection = worklist.locator("#wf-select")
@@ -125,6 +124,8 @@ def test_keyboard_lookup_and_return_preserve_worklist_context(browser, lookup_sc
         private = page.get_by_test_id("clinic-private-recording")
         expect(private).to_be_visible()
         expect(locate(private)).to_have_count(0)
+        private.get_by_text("Wer hat Zugriff?", exact=True).click()
+        expect(private.get_by_text("Die Aufnahme erscheint nicht in der Arbeitsliste.", exact=False)).to_be_visible()
         private.get_by_role("button", name="Zurück zu Aufnahmen").press("Enter")
         expect(locate(source)).to_have_count(0)
         link = open_lookup(page, source)
@@ -254,7 +255,7 @@ def test_recordings_worklist_layout(browser, app_base, role_states, size, theme)
             for fragment in ("aufnahmen", "arbeitsliste"):
                 support._open_shell_view(page, app_base, "#/" + fragment)
                 expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
-                expect(page.locator('[data-row-action="worklist"]')).to_have_count(0)
+                expect(locate(page)).to_have_count(0)
                 capture(page, f"{fragment}-recorder-only-{stem}")
             assert not errors, errors
             return
@@ -271,9 +272,13 @@ def test_recordings_worklist_layout(browser, app_base, role_states, size, theme)
         capture(page, f"aufnahmen-rows-{stem}")
         link = open_lookup(page, source)
         link.focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        expect(link).to_be_focused()
         expect(link).to_be_in_viewport(ratio=1)
         assert link.evaluate("(el) => getComputedStyle(el).outlineStyle !== 'none'")
         assert link.evaluate("(el) => getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth")
+        capture(page, f"diktatdetails-{stem}")
         link.press("Enter")
         worklist = page.get_by_test_id("clinic-worklist-view")
         expect(worklist.locator("[data-row]")).to_be_focused()

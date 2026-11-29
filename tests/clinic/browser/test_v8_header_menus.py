@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-def test_upstream_header_has_no_v8_markup(clinic_off, world):
+def test_legacy_boot_config_still_includes_v8_root_header(clinic_off, world):
     from src.app import app
 
     client = app.test_client()
@@ -17,9 +17,8 @@ def test_upstream_header_has_no_v8_markup(clinic_off, world):
         response = client.get(path)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        assert "clinic-v8.css" not in html
-        assert "v8-ui" not in html
-        assert 'data-testid="clinic-pages-menu"' not in html
+        for marker in ("clinic-v8.css", "v8-ui", 'data-testid="clinic-pages-menu"'):
+            assert (marker in html) == (path == "/"), (path, marker)
 
 
 def _contrast(text, background, *, property_name="color", minimum=4.5):

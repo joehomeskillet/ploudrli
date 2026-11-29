@@ -146,6 +146,7 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(session).to_be_enabled()
             expect(purposes.get_by_role("radio")).to_have_count(4)
             expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+            expect(purposes.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             expect(new).to_be_hidden()
             page.reload()
             _mounted(page)

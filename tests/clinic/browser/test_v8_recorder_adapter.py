@@ -110,6 +110,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
         expect(tiles.get_by_role("radio")).to_have_count(4)
         expect(tiles.locator('[data-recording-type]')).to_have_count(4)
+        report_purpose = tiles.get_by_role("radio", name="Bericht", exact=True)
+        expect(report_purpose).to_be_checked()
+        expect(report_purpose).to_have_accessible_description("Ans Sekretariat")
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
         # Each purpose radio is named by its type; its routing is the accessible description.
@@ -135,7 +138,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 if (used) window.stockUploadUsed = true;
             }, { flush: 'sync', immediate: true });
         }""")
-        view.get_by_test_id("rec-start").click()
+        view.get_by_test_id("rec-start").get_by_role("radio").check()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         assert not posts
@@ -586,6 +589,7 @@ def _check_offline_take(context, base, managed):
     expect(view.get_by_test_id('created-id')).to_have_count(0)
     if not managed:
         expect(view.get_by_test_id('status')).to_contain_text('wird nicht lokal gespeichert')
+        expect(view.get_by_test_id('status')).to_contain_text('geht beim Schliessen dieses Tabs verloren')
         assert not page.evaluate("(async () => (await indexedDB.databases()).some(d => d.name === 'clinic-managed-offline'))()")
         return
 
