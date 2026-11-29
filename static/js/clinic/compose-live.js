@@ -166,6 +166,8 @@ export function createLiveViewController(options) {
     let note = '';
     let lost = false; // the last request ended without an answer
     let disposed = false;
+    let switchingUser = false;
+    let pending = 0;
     let recovering = false;
     // The last resume request; a named draft's holder may only be released or switched once it has answered.
     let adopting = Promise.resolve();
@@ -184,7 +186,7 @@ export function createLiveViewController(options) {
     const session = createLiveSessionController({
         client, dictationId, newKey, fullRecovery: true,
         clientId: draftSession?.tabId,
-        canWrite: () => (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
+        canWrite: () => !disposed && (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
     });
 
     function snapshot() {
@@ -194,7 +196,7 @@ export function createLiveViewController(options) {
 
     function state() {
         const snap = snapshot();
-        snap.actions = liveViewActions(snap).map((action) => busy ? { ...action, disabled: true } : action);
+        snap.actions = liveViewActions(snap).map((action) => busy || switchingUser ? { ...action, disabled: true } : action);
         return snap;
     }
 
@@ -216,7 +218,7 @@ export function createLiveViewController(options) {
         holder = null;
         draftSession?.ended(s.sessionId);
         setPhase('stopped');
-        if (!disposed) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
+        if (!disposed && !switchingUser) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
     session.subscribe(() => { if (!disposed) emit(); });
@@ -344,7 +346,51 @@ export function createLiveViewController(options) {
         return state();
     }
 
-    return {
+    const hasPartialOrStale = (s) => !!s.partial || s.phrases.some((p) => p.state === 'stale');
+    const canStop = (s) => (phase === 'live' || phase === 'paused') && s.status !== 'stale';
+    const hasDraft = () => {
+        const s = session.getState();
+        return pending > 0 || !!capture || s.hasUnsaved || hasPartialOrStale(s)
+            || (!!s.sessionId && !['stopped', 'read_only'].includes(phase) && !canStop(s));
+    };
+
+    async function prepare(action) {
+        if (disposed || switchingUser || pending || !['save', 'discard', 'leave'].includes(action)) return false;
+        if (action === 'leave' && hasDraft()) return false;
+        const snap = session.getState();
+        if (action === 'save' && (phase === 'stale' || snap.status === 'stale'
+            || (!capture && hasPartialOrStale(snap)))) return false;
+        switchingUser = true;
+        try {
+            if (canStop(snap) && (action === 'save' || !hasDraft())) {
+                if ((await controller.stop(true)).phase !== 'stopped') return false;
+            } else if (action !== 'discard' && hasDraft()) {
+                return false;
+            }
+            if (disposed) return false;
+            // Discard never uploads local phrases; a session we cannot stop stays owned by this account.
+            dispose(true);
+            client.switchContext({ accountId: 'signed-out' });
+            return true;
+        } catch {
+            return false;
+        } finally {
+            switchingUser = false;
+        }
+    }
+
+    function dispose(forSwitch = false) {
+        if (disposed) return;
+        disposed = true;
+        closeCapture();
+        if (holder) releaseHolder(holder);
+        holder = null;
+        session.dispose(); // clears phrases, partial and session id from memory
+        if (forSwitch) setPhase('idle');
+        listeners.clear();
+    }
+
+    const controller = {
         getState: state,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
         session,
@@ -463,7 +509,7 @@ export function createLiveViewController(options) {
         },
 
         /** Stop needs every final phrase saved; otherwise the stop would drop text. */
-        async stop() {
+        async stop(forSwitch = false) {
             if (disposed || stopPending || (phase !== 'live' && phase !== 'paused')) return state();
             if (captureModule) return exclusive(async () => {
                 if (!await drainCapture()) return;
@@ -486,7 +532,7 @@ export function createLiveViewController(options) {
                 if (disposed) return state();
                 phase = back;
                 const s = session.getState();
-                if (s.hasUnsaved || s.status === 'stale') {
+                if (s.hasUnsaved || s.status === 'stale' || (forSwitch && hasPartialOrStale(s))) {
                     // A conflict or a failed save keeps the phrase text and does not end the session.
                     if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
                     else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
@@ -555,15 +601,24 @@ export function createLiveViewController(options) {
         /** Resolves when the last resume request has answered (a late resume would reclaim a released holder). */
         settled: () => adopting,
 
-        dispose() {
-            if (disposed) return;
-            disposed = true;
-            closeCapture();
-            if (holder) releaseHolder(holder);
-            holder = null;
-            listeners.clear();
-            session.dispose(); // clears phrases, partial and session id from memory
-        },
+        dispose, hasDraft, prepare,
+    };
+
+    // Block new transport and UI mutations while stop/save is being confirmed.
+    const active = (fn, fallback) => async (...args) => {
+        if (disposed || switchingUser) return fallback();
+        pending += 1;
+        try { return await fn(...args); } finally { pending -= 1; }
+    };
+    return {
+        ...controller,
+        restore: active(controller.restore, state),
+        start: active(controller.start, state), pause: active(controller.pause, state),
+        continueRecording: active(controller.continueRecording, state),
+        stop: active(() => controller.stop(), state), reconnect: active(controller.reconnect, state),
+        saveUnsaved: active(saveUnsaved, state), finalizePhrase: active(controller.finalizePhrase, () => null),
+        partial: (text) => !disposed && !switchingUser && controller.partial(text),
+        markDisconnected: () => { if (!disposed && !switchingUser) controller.markDisconnected(); },
     };
 }
 
@@ -589,6 +644,8 @@ const LiveBody = {
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the live view');
+        const registerSwitch = V.inject?.('clinicUserSwitch', null);
+        let unregisterSwitch;
         const LiveHandoff = V.defineAsyncComponent?.(() => import('./live-handoff-ui.js').then((mod) => mod.LiveHandoff));
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
@@ -628,6 +685,7 @@ const LiveBody = {
         const leave = () => {
             active = false;
             reviewOpen.value = false;
+            unregisterSwitch?.();
             stop();
             c.dispose();
         };
@@ -636,14 +694,23 @@ const LiveBody = {
             await V.nextTick();
             if (active) controls.value?.querySelector('button[data-action="start"]:enabled')?.focus();
         }
-        if (typeof V.onMounted === 'function') V.onMounted(() => {
+        V.onMounted?.(() => {
+            unregisterSwitch = registerSwitch?.({
+                hasDraft: c.hasDraft,
+                prepare: async (action) => {
+                    if (handoffLocked.value && !submitted.value) return false;
+                    const prepared = await c.prepare(action);
+                    if (prepared) reviewOpen.value = false;
+                    return prepared;
+                },
+            });
             globalThis.addEventListener('pagehide', leave);
             globalThis.addEventListener('offline', c.markDisconnected);
             if (loading) void loading.then(() => c.restore());
             else void c.restore();
             if (props.onReady) props.onReady(c);
         });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => {
+        V.onBeforeUnmount?.(() => {
             globalThis.removeEventListener('pagehide', leave);
             globalThis.removeEventListener('offline', c.markDisconnected);
             leave();
