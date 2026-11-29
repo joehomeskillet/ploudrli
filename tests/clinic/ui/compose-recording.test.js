@@ -125,13 +125,13 @@ describe('recording view controller', () => {
         await toReview(c, type);
         expect(c.model()).toMatchObject({ phase: 'review', recordingType: type, isPrivate, privateSaved: false,
             recordActionLabel: isPrivate ? 'Aufnahme speichern' : 'Entwurf sichern',
-            plannedDestination: isPrivate ? '' : 'Vorgesehen: Schreibdienst Süd' });
+            plannedDestination: '', localVisibility: TEXT.localVisibility, submittedVisibility: '' });
         expect((await c.submit()).ok).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recordingType: type, useSpeechRecognition: true, clientUploadId: expect.any(String) }]]);
         if (isPrivate) {
-            expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', submittedVisibility: '' });
+            expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', localVisibility: '', submittedVisibility: '' });
             expect((await c.submit()).ok).toBe(false);
             await vi.runAllTimersAsync();
             expect(request).not.toHaveBeenCalled();
@@ -276,10 +276,10 @@ describe('recording view controller', () => {
         c.pause();
         c.resume();
         await c.stop();
-        expect(c.model().plannedDestination).toBe('Vorgesehen: Schreibdienst Süd');
+        expect(c.model().plannedDestination).toBe('');
         expect(c.model().recordingReceipt).toBeNull();
         expect(c.model()).toMatchObject({
-            localVisibility: 'Noch nicht gesendet. Die Aufnahme ist nur in diesem Browser auf diesem Gerät.',
+            localVisibility: 'Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät.',
             submittedVisibility: '',
         });
 
@@ -293,19 +293,17 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(true);
         expect((await c.prepareSubmit()).ok).toBe(true);
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
-        expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '' });
+        expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '', availableServices: '' });
         expect(c.model()).toMatchObject({
-            showStatusBySend: true,
-            plannedDestination: '',
+            localVisibility: '', submittedVisibility: '', showStatusBySend: true, plannedDestination: '',
         });
-        expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
 
         expect((await c.prepareSubmit()).ok).toBe(true);
         const retry = c.submit();
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
         expect(await retry).toEqual({ ok: true });
         expect(c.model().recordingReceipt).toEqual({
-            title: saved.title, duration: '01:05', arrived: 'Beim Schreibdienst Nord angekommen',
+            title: saved.title, duration: '01:05', arrived: '', availableServices: 'Für diesen Bericht verfügbar: Schreibdienst Nord',
         });
         expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
@@ -331,6 +329,48 @@ describe('recording view controller', () => {
         expect((await c.prepareSubmit()).ok).toBe(true);
         expect(await c.submit()).toEqual({ ok: false, code: 'NOT_DRAFT' });
         expect(c.model()).toMatchObject({ phase: 'notDraft', localVisibility: '', submittedVisibility: '' });
+    });
+
+    it('distinguishes a saved draft from a confirmed submission on Neue Aufnahme', async () => {
+        const id = 'draft-7';
+        const rec = recorder(async () => ({ dictation_id: id }));
+        const request = vi.fn().mockResolvedValueOnce({ outcome: 'ok', data: {
+            dictation_id: id, etag: 'version', draft_metadata: { title: 'Bericht' }, allowed_actions: ['send'],
+        } }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: id, etag: 'version', default_version: 0, default_label: 'Schreibdienst Süd', options: [],
+            } }).mockResolvedValueOnce({ outcome: 'ok', data: {
+                dictation_id: id, status: 'zu_schreiben', routing_target: { label: 'Schreibdienst Süd' },
+            } });
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { client: { request }, fetchPreflight, draftMetadata: true, oneButton: true } });
+        await c.checkRouting();
+        await toReview(c, 'bericht');
+        expect(c.model()).toMatchObject({
+            recordActionLabel: 'Entwurf sichern', canSaveRecording: false,
+            plannedDestination: '',
+            localVisibility: TEXT.localVisibility, submittedVisibility: '',
+        });
+
+        expect(await c.sendRecording()).toEqual({ ok: true, receipt: { dictation_id: id } });
+        expect(c.model()).toMatchObject({
+            phase: 'sent', localVisibility: '', submittedVisibility: '',
+            plannedDestination: 'Für diesen Bericht verfügbar: Schreibdienst Süd',
+        });
+        expect(request.mock.calls.map(([path]) => path)).toEqual([
+            '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
+        ]);
+
+        expect((await c.submit()).ok).toBe(false);
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(await c.submit()).toEqual({ ok: true });
+        expect(request.mock.calls.map(([path]) => path)).toEqual([
+            '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
+            '/dictations/draft-7/send-preview', '/dictations/draft-7/send',
+        ]);
+        expect(c.model()).toMatchObject({ phase: 'submitted', localVisibility: '', submittedVisibility: TEXT.submittedVisibility });
     });
 
     it('requires a user id, a recorder and an upload function', () => {
@@ -590,9 +630,16 @@ describe('recording view controller', () => {
             },
         }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } });
         const rec = recorder(async () => ({ id: 7, dictation_id: id }));
-        const { c } = make({ recorder: rec, options: { client: { request }, draftMetadata: true } });
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { client: { request }, draftMetadata: true, fetchPreflight } });
+        await c.checkRouting();
         await toReview(c);
-        expect(c.model()).toMatchObject({ recordActionLabel: 'Entwurf sichern', canSaveRecording: false, editableDraftId: null });
+        expect(c.model()).toMatchObject({
+            recordActionLabel: 'Entwurf sichern', canSaveRecording: false, editableDraftId: null,
+            plannedDestination: '',
+        });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(c.model()).toMatchObject({ editableDraftId: id, canEditDraft: true, canSubmit: false });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
