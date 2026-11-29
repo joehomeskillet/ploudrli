@@ -3232,7 +3232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicOffline.value?.dispose();
                 });
             }
-            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
+            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicRecorderMount = ref(null);
             const clinicRecorderTake = ref(false);
             const clinicRecorderCanSend = ref(false);

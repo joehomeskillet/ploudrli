@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 
-function stoppedTake(offlineDrafts) {
+function stoppedTake(offlineDrafts, recordingFormats) {
     const state = {
         audioChunks: { value: [new Blob(['first']), new Blob(['last'])] },
         audioBlobURL: { value: 'blob:synthetic' },
@@ -10,7 +10,7 @@ function stoppedTake(offlineDrafts) {
     };
     const stock = { uploadRecordedAudio: vi.fn(), discardRecording: vi.fn(), clearRecording: vi.fn() };
     const upload = vi.fn();
-    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts), state, stock, upload };
+    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts, recordingFormats), state, stock, upload };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,6 +41,16 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).not.toHaveBeenCalled();
         expect(stock.uploadRecordedAudio).not.toHaveBeenCalled();
         expect(stock.discardRecording).not.toHaveBeenCalled();
+    });
+
+    it('names a managed local take using the captured container', async () => {
+        const mimeType = 'audio/mp4;codecs=opus';
+        const { recorder, state } = stoppedTake(() => ({ canUseLocalFiles: true }), [{ mimeType, extension: 'm4a' }]);
+        state.mediaRecorder.value.mimeType = mimeType;
+        const file = recorder.recordedFile();
+        expect(file.name).toBe('aufnahme.m4a');
+        expect(file.type).toBe('audio/mp4');
+        expect(await file.text()).toBe('firstlast');
     });
 
     it('keeps the original title, type and take ID across upload retries', async () => {
