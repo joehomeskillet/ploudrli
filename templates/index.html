@@ -193,10 +193,13 @@
                         <button type="button" class="button primary !min-h-12 w-full" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
                                 @click="openRecorderOnly()">Neue Aufnahme</button>
                         <section class="panel mt-4" aria-labelledby="clinic-open-recordings">
-                            <h1 id="clinic-open-recordings" class="text-xl font-semibold">Meine offenen Aufnahmen</h1>
+                            <h1 id="clinic-open-recordings" class="text-xl font-semibold">Meine Aufnahmen</h1>
                             <ul class="mt-2 space-y-4">
                                 <li v-if="clinicRecorderTake || clinicInterrupted">
                                     <p v-text="clinicRecorderTake ? 'Aufnahme auf diesem Gerät' : 'Unterbrochene Aufnahme'"></p>
+                                    <p v-if="clinicRecorderTake && clinicRecorderType" class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="clinicRecorderType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
                                         <button class="button primary !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
                                                 @click="clinicRecorderTake ? resumeRecorderOnly() : openRecoveryRecorder()">Weiter aufnehmen</button>
@@ -207,14 +210,23 @@
                                 </li>
                                 <li v-for="draft in clinicOffline?.controller.state.drafts" :key="draft.key">
                                     <p>Aufnahme auf diesem Gerät gesichert</p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details kind="bericht"></clinic-recording-type-details>
+                                    </p>
                                     <button class="button !min-h-12" type="button"
                                             :disabled="clinicRecorderTake || clinicRecorderBusy || clinicRecoveryBusy || clinicOffline.controller.state.phase !== 'unlocked'"
                                             @click="openRecoveryRecorder(draft)">Weiter aufnehmen</button>
                                 </li>
                                 <li v-for="row in clinicOpenRecordings" :key="row.id" :data-draft-id="row.id">
+                                    <p v-if="row.title" class="font-semibold break-words" v-text="row.title"></p>
                                     <p v-text="row.label || 'Gespeicherte Aufnahme'"></p>
+                                    <p class="recorder-list-type">
+                                        <clinic-recording-type-details :kind="row.recordingType"></clinic-recording-type-details>
+                                    </p>
                                     <div class="actions">
-                                        <button class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
+                                        <button v-if="row.recordingType !== 'bericht'" class="button !min-h-12" type="button" :disabled="clinicRecorderBusy || clinicRecoveryBusy"
+                                                @click="openRecorderOnlyPrivate(row)">Aufnahme öffnen</button>
+                                        <button v-else class="button !min-h-12" type="button" :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
                                                 @click="openRecorderOnly({ id: row.id, append: true })">Weiter aufnehmen</button>
                                         <button v-if="row.canSend" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
@@ -296,7 +308,7 @@
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             :register-departure="registerClinicDeparture"
-                                            @close="closeClinicCorrection">
+                                            @close="closeClinicCorrection" @again="openRecorderOnly()">
                         <template #back-action>
                             {{ dictation_chrome('clinic-correction-back', 'requestClinicCorrectionClose') }}
                         </template>
@@ -307,6 +319,10 @@
                 <div v-if="clinicWorklistEnabled && clinicDictationViewActive && clinicDictationId"
                      data-testid="clinic-dictation-mount" data-clinic-shell-view
                      class="flex-1 overflow-y-auto content">
+                    <clinic-private-recording-view v-if="currentView === 'clinic-private-recording'"
+                        :key="clinicDictationId" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
+                        @back="closeClinicDictationView"></clinic-private-recording-view>
+                    <template v-else>
                     {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView') }}
                     <clinic-detail-view v-if="currentView === 'clinic-detail'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
@@ -316,6 +332,7 @@
                     <clinic-output-view v-else-if="currentView === 'clinic-output'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-output-view>
                     <clinic-jobs-view v-else-if="currentView === 'clinic-jobs'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-jobs-view>
                     <clinic-activity-view v-else-if="currentView === 'clinic-activity'" :client="clinicClient" :current-user="clinicUser" :dictation-id="clinicDictationId"></clinic-activity-view>
+                    </template>
                 </div>
                 <!-- end V8 dictation views (v8-70) -->
                 <!-- V8 menu views (v8-71): Neue Aufnahme, Live-Diktat, Archiv, Dateien und Geräteimport, Einstellungen,

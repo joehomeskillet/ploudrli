@@ -142,7 +142,7 @@ describe('record level template', () => {
         expect(template).toContain('aria-describedby="record-level-caption"');
         expect(template).toContain('id="record-level-caption"');
         expect(template).toContain('data-testid="record-level-caption"');
-        expect(template).toContain('Browser-Aufnahmepegel · nicht der Windows-Mixer');
+        expect(template).toContain('Bewegen sich die Balken, nimmt das Mikrofon Ihre Stimme auf.');
         expect(template).toContain(":style=\"{ transform: 'scaleX(' + level + ')' }\"");
         expect(template).toContain('width: min(100%, 18rem)');
         for (const token of ['--ui-space-2', '--ui-border', '--brand-accent', '--ui-text-muted', '--ui-radius-sm']) {

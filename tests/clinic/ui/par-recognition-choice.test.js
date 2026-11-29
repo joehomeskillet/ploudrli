@@ -36,9 +36,10 @@ describe('P04 speech recognition choice', () => {
             } });
 
         expect(c.model().useSpeechRecognition).toBe(true);
+        expect(c.setSpeechRecognition(false).ok).toBe(true);
         await c.start('bericht');
         await c.stop();
-        expect(c.toggleSpeechRecognition().ok).toBe(true);
+        expect(c.toggleSpeechRecognition().ok).toBe(false);
         expect((await c.saveRecording()).code).toBe('no_receipt');
         expect(c.model().useSpeechRecognition).toBe(false);
         expect(c.toggleSpeechRecognition().ok).toBe(false);

@@ -1011,56 +1011,103 @@ Der Brief begrenzt die Checks auf JS-Syntax und npm. Abhängigkeitsinstallation,
 
 WP-REPORT: BLOCKED — npm test scheitert in sechs Suiten.
 
-## LS-153 · Aufnahmeart und Empfänger in der Aufnahmenliste
+---
 
-- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ls-153`
-- Branch `clinic/ls-153-type-in-list`
-- Basis `fork/dev` bei `deacae3b352f09af917c244a516fc37fda02bb8b`
+# SB-01 · Aufnahme speichern, Transkript öffnen und Bericht versenden
 
-- Die Aufnahmenliste zeigt auf Desktop und Tablet unter dem Titel die Aufnahmeart mit den vier Piktogrammen des Recorders. Berichte tragen den Briefumschlag «Sekretariat». Sitzung, Patientengespräch und Persönliche Notizen tragen das Schloss «Nur für mich». Der vorhandene Status der Spracherkennung bleibt in derselben Unterzeile.
-- Die Recorder-Piktogramme liegen als private Konstante in `compose-recording.js`. Die SVG-Pfade wurden übernommen, damit der von einem anderen Worker bearbeitete Recorder unangetastet bleibt.
-- Der vorhandene Filter `Art` gibt `recording_type` an die API weiter. Die Optionen lauten «Alle», «Bericht», «Sitzung», «Patientengespräch» und «Persönliche Notizen».
-- Die Sichtprüfung des Backend-Codes ergab, dass `recordings_list.py` private Typen auf die Autorin oder den Autor einschränkt. `routes_worklist.py` nutzt `load_entries(actor)`, das standardmässig ausschliesslich Berichte lädt. Der Sendepfad weist private Typen ab.
-- Die Telefonroute `#/aufnahme` nutzt «Meine offenen Aufnahmen» aus `templates/index.html` und `recorder-only.js`. Beide Dateien liegen ausserhalb der Dateiliste des Briefs. Die mobile Unterzeile bleibt offen.
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-01`  
+Branch `clinic/sb-01-simple-submit`  
+Basis `fork/dev` bei `deacae3b352f09af917c244a516fc37fda02bb8b`
 
-### Prüfungen
+Der Vergleich verwendet den festgehaltenen Ausgangscommit. `fork/dev` wurde während der Arbeit weitergeführt und hat ebenfalls Änderungen an `.wp/REPORT.md`.
 
-Für die Vitest-Läufe wurde das vorhandene Vue-Artefakt über den ignorierten Worktree-Link `static/vendor` verwendet.
+Die Entscheidungen von 11:00 und 11:06 bestimmen den Ablauf. Grundlage für die Gestaltung waren das Abschlussbild 16, REC-05/06/07/09/10 und die Top Findings des Panels mit zwölf Personas. Alle zwölf brauchten vor einer bewussten Übergabe das tatsächliche Ziel und die Zugriffe.
 
-Die folgenden vier Befehle endeten jeweils mit Exit-Code 0 und leerer Ausgabe.
+## Vorher und nachher
 
-```text
-rtk node --check static/js/clinic/compose-recordings.js
-rtk node --check static/js/clinic/recordings-ui.js
-rtk node --check tests/clinic/ui/recordings-ui.test.js
-rtk node --check tests/clinic/ui/recordings-v8-look.test.js
-```
+| Bildschirm | Vorher | SB-01 |
+| --- | --- | --- |
+| Neue Aufnahme | Vier Typen mit Beschreibung zum ausgewählten Typ. | «Bericht» zeigt das Sendesymbol und «Geht ans Sekretariat». Bei Sitzung, Patientengespräch und persönlichen Notizen steht auf jeder Kachel ein Schloss mit «Nur für Sie». |
+| Aufnahme beendet | Prüfansicht mit «Entwurf sichern», Wiedergabe, Gerätekacheln und mehreren Aktionen. | Automatische Speicherung. Während der Übertragung erscheint «Wird gespeichert …». Erst die bestätigte Diktat-ID zeigt den grossen Haken, «Gespeichert» und die Dauer. Bei Speicherfehler bleiben Wiedergabe, Wiederholung und bestätigte Neuaufnahme verfügbar. Die Geräteausgabe ist eine Auswahl unter «Weitere Einstellungen». |
+| Desktop und Tablet nach dem Speichern | Separates Versanddatenformular und danach Empfängerdialog. | Nach rund 1,5 Sekunden öffnet der bestehende Editor für alle vier Typen. Laufende Spracherkennung erscheint im Editor. Bei ausgeschalteter Erkennung bleibt das Textfeld leer und die Wiedergabe verfügbar. |
+| Bericht im Desktop-Editor | Die Einreichung war vom Recorder aus erreichbar. | «Geht an» und die freigegebenen Zugriffe auf Ton und Text stehen über «Ans Sekretariat senden». «Ändern» öffnet die erlaubten Ziele inline. Die Checkbox speichert das ausgewählte Ziel als Standard. Die Versanddaten stehen unter «Details (optional)» mit TT.MM.JJJJ und Priorität gemäss Berechtigung. «Später senden» führt zu «Aufnahmen» und bestätigt, dass der Entwurf erhalten bleibt. Die Sende-Taste folgt der bestehenden Tastenbelegung. |
+| Privat im Desktop-Editor | Der gespeicherte Take konnte separat geöffnet werden. | Der Haken zeigt «Nur für Sie sichtbar». Der bestehende Autoreneditor öffnet ohne Versandbereich. |
+| Telefon nach dem Speichern | Formular und Versand per zusätzlicher Aktion. Der nächste Recorderstart fehlte in der Abschlussansicht. | Ein Bericht wird nach dem Speicherbeleg ausschliesslich über den geprüften, hinterlegten Standard versendet. Private Takes bleiben gespeichert. Ohne hinterlegtes Sekretariat bleibt der Bericht als Entwurf erhalten. Der Haken zeigt den Versandstatus oder den privaten Zugriff sowie den Speicherort. «Weitere Aufnahme starten» führt direkt zur Startansicht. Nach Abschluss der Speicher- und gegebenenfalls Versandprüfung geschieht das nach rund drei Sekunden auch automatisch. Die nächste Aufnahme beginnt mit einer bewussten Startaktion. |
+| Bericht gesendet | «Eingereicht.» | Desktop und Tablet zeigen im Editor den Haken «Gesendet», Ziel, Dauer, «Weitere Aufnahme starten» und «Zur Übersicht». Das Telefon bestätigt «Ans Sekretariat gesendet» unter «Gespeichert». |
 
-`rtk npx vitest run tests/clinic/ui`, erster Lauf, Exit-Code 1.
+## Routing und Annahmen
 
-```text
+- Die bestehende UI behandelte Sitzung, Patientengespräch und persönliche Notizen über `privateTake` und `author_case`. In diesem Ablauf gab es keinen Versandpfad für diese Typen. Die neue Berichtsaktion verlangt zusätzlich zum lokalen Typ die serverseitige Bestätigung `recording_type: bericht` und `allowed_actions: send`. Das Backend blieb unverändert.
+- Version 0 in der Zielvorschau bedeutet die serverseitige Rückfallvorgabe «Alle berechtigten Schreibkräfte». Das Telefon behandelt diese als fehlenden hinterlegten Standard. Ein Desktop-Benutzer kann ein verifiziertes Ziel mit sichtbaren Zugriffsrechten bewusst bestätigen. Ein Standard «Selbst korrigieren» ist kein Sekretariatsziel.
+- Die Tablet-Grenze folgt der bestehenden Recorder-only-Erkennung des App-Shells. Eine schmale oder niedrige Touch-Ansicht, die der Shell als Recorder-only gilt, bleibt auf dem Telefonpfad.
+- Der Editor gibt nach bestätigtem Versand seine Bearbeitungssperre über den bestehenden Lease-Ablauf frei. Beim Verlassen der Abschlussansicht bleibt ein etwaiger Freigabefehler sichtbar.
+- Die Kontrollfälle gehören zur synthetischen UI-Suite. Staging, Browser-Layout bei 390 × 844 px, iPhone-Mikrofon, echter Versand und Dark Mode wurden im Auftrag mit den vorgegebenen Checks nicht live geprüft.
+
+## Geänderte Test-Erwartungen
+
+- `compose-recording.test.js` erwartet beim Öffnen eines gespeicherten Mikrofondiktats den Autorenmodus mit Diktat-ID. Die Auswahlliste enthält jetzt auch das schlichte Wiedergabegerät. Die Wiedergabe- und Shortcut-Tests prüfen die weiter verfügbare Prüfung nach fehlgeschlagener automatischer Speicherung. Die Finish-Taste prüft jetzt den verifizierten Bericht im Editor einschliesslich Sperre bei laufender Bearbeitung oder Schutzänderung.
+- Weitere Fälle prüfen den verzögerten Editorstart für alle Typen, die autoritative Diktat-ID, private Speicherung mit Rückkehr in den Telefon-Recorder, den Standardversand und die Entwurfserhaltung bei fehlender Vorgabe oder Ablehnung.
+- `compose-correction.test.js` prüft den Verarbeitungsstatus beim Öffnen eines gespeicherten Berichts und die leere Texteingabe bei einer privaten Aufnahme mit ausgeschalteter Erkennung. Bestehende Assertions in dieser Suite blieben erhalten.
+
+## Checks
+
+Alle vier Syntaxprüfungen endeten mit Exit 0 und leerer Ausgabe.
+
+~~~sh
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/compose-correction.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/playback-gain-ui.js
+~~~
+
+`rtk npx vitest run tests/clinic/ui`, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/sb-01
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 293ms
+ ✓ tests/clinic/ui/compose-recording.test.js (110 tests) 630ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2011 passed (2014)
+   Start at  11:24:37
+   Duration  6.62s (transform 38.43s, setup 0ms, collect 156.95s, tests 8.04s, environment 41ms, prepare 25.57s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-01-vitest-final-first.log).
+
+Identische Wiederholung, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/sb-01
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 283ms
+ ✓ tests/clinic/ui/compose-recording.test.js (110 tests) 596ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2011 passed (2014)
+   Start at  11:24:58
+   Duration  6.50s (transform 43.66s, setup 0ms, collect 164.04s, tests 7.39s, environment 37ms, prepare 21.49s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-01-vitest-final-retry.log).
+
+Dieselbe Suite auf dem unveränderten Basisstand, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ RUN  v2.1.9 /tmp/sb-01-baseline.4J9Dal
  Test Files  4 failed | 141 passed (145)
       Tests  4 failed | 1995 passed (1999)
-   Start at  11:17:54
-   Duration  4.40s (transform 22.00s, setup 0ms, collect 97.26s, tests 6.19s, environment 37ms, prepare 17.17s)
-```
-
-[Vollständige Ausgabe des ersten Laufs](/tmp/speakr-ls-153-vitest-first.log).
-
-`rtk npx vitest run tests/clinic/ui`, identische Wiederholung, Exit-Code 1.
-
-```text
- Test Files  4 failed | 141 passed (145)
-      Tests  4 failed | 1995 passed (1999)
-   Start at  11:18:23
-   Duration  7.48s (transform 54.70s, setup 0ms, collect 198.61s, tests 8.19s, environment 60ms, prepare 27.82s)
-```
-
-[Vollständige Ausgabe der Wiederholung](/tmp/speakr-ls-153-vitest-1.log).
-
-ESCALATE · Beide Läufe melden dieselben vier Fehler. Diese erscheinen bereits im AD-S4-Report. Die betreffenden Recorder- und Editor-Dateien und deren Tests sind gegenüber `fork/dev` unverändert. Die beiden bearbeiteten Vitest-Suiten bestehen mit 68 Tests.
-
-```text
+   Start at  11:15:57
+   Duration  5.23s (transform 28.23s, setup 0ms, collect 119.00s, tests 6.61s, environment 36ms, prepare 20.37s)
  FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
 AssertionError: expected '\n<CorrectionView v-if="editingDraft"…' to contain 'v-if="m.canSubmit && !m.sendPreview" …'
  FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
@@ -1069,8 +1116,159 @@ AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain '
 AssertionError: expected 1 to be null
  FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
 AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Basisausgabe](/tmp/sb-01-baseline-vitest.log).
+
+ESCALATE · Die drei verbleibenden Fehler reproduzieren sich auf der Basis. Der vierte Basisfehler zur P04-Schutzanzeige tritt auf SB-01 nicht mehr auf. Die Assertions der drei verbleibenden Fehler blieben unangetastet.
+
+Der Auftrag begrenzt die Checks auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
+
+WP-REPORT: BLOCKED — Drei reproduzierte Basisfehler halten das Klinik-UI-Gate rot.
+
+## SB-02 · Ziel und automatische Textumwandlung
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-02`
+- Branch `clinic/sb-02-start-choices`
+- Ausgangscommit `d0f58613b55a6c95472016890477522185dc1426` auf `fork/dev` mit SB-01 und LS-153
+
+- «Bericht» ist vorausgewählt, zeigt den Umschlag und nennt das Sekretariat. Die drei privaten Typen zeigen ein Schloss und erklären, dass kein Versand erfolgt. Das Ziel steht erneut am Startknopf. Das Telefon sendet Berichte nach dem Speicherbeleg über das vorhandene Standardziel. Am Computer erfolgt der Versand im Editor.
+- «Automatisch in Text umwandeln?» bietet zwei native Radiobuttons. Jeder Typwechsel setzt die Wahl zurück. «Bericht» startet mit «Ja», die privaten Typen mit «Nein». Stimmsteuerung bleibt separat. Während Aufnahme und Pause stehen Ziel und eingefrorene Wahl beim Timer.
+- Der Browser-Take-Pfad berücksichtigt die Wahl auch für Sitzungen und Patientengespräche. Bei «Nein» speichert er den Opt-out im Beleg und legt keinen Transkriptionsjob an. Bei «Ja» bleiben die Sprecherparameter des Typs wirksam. Die verschlüsselte Offline-Wiederaufnahme übernimmt die gespeicherte Wahl. Beim Anhängen an einen bestehenden Bericht löst das neue Segment keine separate Erkennung aus.
+- Die Abschlussansichten zeigen Speicherung, bestätigten Versand oder privaten Zugriff sowie den Textstatus getrennt. Die Textanzeige liest den serverseitigen Verarbeitungsstatus, solange der Recorderabschluss sichtbar ist. Die Telefonliste verwendet dieselbe Typ- und Zielanzeige wie die Desktopliste. Private Zeilen sind auf dem Telefon reine Statusanzeigen.
+- Der Hinweis nennt die lokale Verarbeitung auf dem Klinikserver. Der vorhandene Browser-Take lädt an `/upload` hoch, und der Server stellt den Auftrag in die lokale Warteschlange. Die Formulierung «auf diesem Gerät» aus dem Brief würde Verarbeitung auf dem Telefon oder Desktop versprechen.
+
+## SB-02 · Prüfungen
+
+Alle elf Syntaxprüfungen endeten mit Exit 0 und leerer Ausgabe.
+
+~~~sh
+rtk node --check static/js/app.modular.js
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/compose-recordings.js
+rtk node --check static/js/clinic/managed-recorder-drafts.js
+rtk node --check static/js/clinic/recorder-only.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/recordings-ui.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/par-recognition-choice.test.js
+rtk node --check tests/clinic/ui/recorder-only.test.js
+rtk node --check tests/clinic/ui/recordings-v8-look.test.js
+~~~
+
+Für die Vue-basierten Tests verwendet der Worktree einen ignorierten Symlink zur bereits vorhandenen Vue-Datei des Projekts. SHA-256 `b191cf809aa83452971804f9df2d8c67de65de34caa40f0fcf828c508c7099e2` entspricht dem Pin in `scripts/download_offline_deps.py`.
+
+`rtk npx vitest run tests/clinic/ui`, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:09
+   Duration  6.10s (transform 31.00s, setup 0ms, collect 143.89s, tests 7.57s, environment 40ms, prepare 23.56s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Ausgabe](/tmp/sb-02-vitest-final.log).
+
+Identische Wiederholung, Exit 1. Wortgetreuer Auszug.
+
+~~~text
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2014 passed (2017)
+   Start at  11:38:35
+   Duration  5.82s (transform 35.25s, setup 0ms, collect 141.49s, tests 7.01s, environment 38ms, prepare 21.23s)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+~~~
+
+[Vollständige Wiederholung](/tmp/sb-02-vitest-retry.log).
+
+ESCALATE · Beide Läufe zeigen dieselben drei Fehler wie SB-01. Deren Assertions blieben unangetastet. Die geänderten Recorder-, Opt-out- und Listentests bestanden.
+
+Der Brief begrenzt die Prüfungen auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest einschliesslich des neuen Browser-Upload-Vertragstests, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser und Dark Mode, Live-ASR, echter Versand, erneuter Persona-Panel-Lauf, Lint, Typprüfung und OCR wurden nicht ausgeführt. Die Umsetzung verwendet das bereitgestellte Panel mit zwölf Personas.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
+
+## SB-04 · Aufnahme-Ablauf nach Persona-Runde 2
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-04`  
+Branch `clinic/sb-04-recorder-polish`  
+Basis `fork/dev` bei `0fd858678d6de04f72f5244723a9fdb47963eef9`
+
+- Auf dem Telefon steht beim Bericht der aufgelöste Standard-Schreibpool vor «Aufnahme starten». Ohne Standard oder nach einem Wechsel der Standardversion bleibt die Aufnahme ein Entwurf. Der Abschluss verweist auf «Aufnahmen» am Computer, weil die Telefonansicht keinen Bericht im Schreibplatz oder in Statusdetails öffnet.
+- Der bestehende GET `/api/clinic/v1/recording-takes/preflight` liefert bei einem aufgelösten Standard `default_secretariat` mit Poolnamen und Standardversion. `can_save_report` unterscheidet einen berechtigten Autor ohne routbaren Schreibpool von einem Konto ohne Autorenpool. Der GET schreibt keine Daten. Der Schreibplatz bezieht Poolnamen und Zugriffe aus den bestehenden Detail- und Vorschauantworten. Ein separat gepflegtes Standortfeld gibt es im Poolmodell nicht. Ortsnamen im Poolnamen werden angezeigt.
+- Neben der Auswahl zur Textumwandlung steht genau ein Standort-Hinweis. `docs/recorder/PLAN.md` (FR-07) dokumentiert den bestehenden Status als unbestätigt. Der Zustand bleibt ohne bestätigte Standortquelle auf «Verarbeitungsort noch nicht bestätigt.».
+- Speichern und Transkript-Wartezustand erläutern die Hintergrundverarbeitung. Der Recorder und der Schreibplatz verwenden die vereinfachten Hinweise und die Bezeichnung «Schreibplatz». Die Gerätebox wurde aus den betroffenen Ansichten entfernt. Die Einstellung «Automatisch» steht im Formatmenü.
+- Die private Leseansicht erklärt den Zugriff in Ploudrli und weist auf die lokale Datei beim Download hin. «Aufnahme löschen» verwendet den vorhandenen Bestätigungsdialog und `POST /recordings/<id>/trash`. Die Aktion ist auf geladene eigene private Aufnahmen beschränkt. Die serverseitige Zugriffsaussage stammt aus `src/clinic/policy.py::recording_type_denial`.
+
+### JavaScript-Syntax
+
+Alle folgenden Befehle lieferten Exit `0` bei leerer Ausgabe. `compose-recording.js` wurde nach der letzten Änderung erneut geprüft.
+
+```text
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/record-level-ui.js
+rtk node --check static/js/clinic/private-recording-view.js
+rtk node --check static/js/clinic/compose-correction.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/compose-correction.test.js
+rtk node --check tests/clinic/ui/par-open-dispatch.test.js
+rtk node --check tests/clinic/ui/record-level-ui.test.js
+rtk node --check tests/clinic/ui/session-transport-ui.test.js
 ```
 
-Der Brief begrenzt die Checks auf die JS-Syntax und die Klinik-UI-Suite. Abhängigkeitsinstallation, CSS-Build, Pytest, Paketvalidator, `npm test`, Browser-/Dark-Mode-Abnahme, Persona-Panel, Lint, Typprüfung und OCR wurden nicht ausgeführt.
+### Klinik-UI-Suite
 
-WP-REPORT: BLOCKED — Telefonliste ausserhalb des Dateiumfangs, vier Fehler in der Klinik-UI-Suite.
+`rtk npx vitest run tests/clinic/ui`, erster Lauf, Exit `1`. Auszug aus der Tool-Ausgabe. Die Tool-Ausgabe hat den grossen Diff der Shell-Assertion gekürzt.
+
+```text
+ Test Files  6 failed | 139 passed (145)
+      Tests  4 failed | 2008 passed (2012)
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/compose-correction.test.js > compose-correction contract > composes the editor and finish building blocks and reuses tokens, api-client and key bindings
+AssertionError: expected [ './api-client.js', …(20) ] to deeply equal [ './api-client.js', …(20) ]
+```
+
+Für die Wiederholung wurde die vorhandene Vue-Datei 3.5.43 im ignorierten Vendor-Verzeichnis des Worktrees verlinkt. Die Import-Assertion wurde an den geänderten Import angepasst.
+
+`rtk npx vitest run tests/clinic/ui`, Wiederholung, Exit `1`. Vollständige [Ausgabe der Wiederholung](/tmp/sb-04-vitest-retry.log).
+
+```text
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 7ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 222ms
+ ❯ tests/clinic/ui/par-open-dispatch.test.js (9 tests | 1 failed) 52ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 217ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 568ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 22ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2018 passed (2021)
+   Start at  12:03:48
+   Duration  3.50s (transform 19.02s, setup 0ms, collect 79.22s, tests 5.80s, environment 29ms, prepare 13.30s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+```
+
+ESCALATE — Die Wiederholung enthält dieselben drei Fehler wie der SB-02-Bericht auf der Basis. Ihre Assertions blieben erhalten. Die beiden neuen Mobilfälle und die Prüfung der Papierkorb-Aktion bestanden.
+
+Der Brief beschränkt die Gates auf die JavaScript-Syntax und die Klinik-UI-Suite. Der Python-Vertragstest zur Vorabprüfung, die übrigen Python- und npm-Gates, der CSS-Build, der Paketvalidator, Lint, Typprüfung und OCR wurden nicht ausgeführt. Browser, Staging, tatsächlicher Versand, Verarbeitungsort und Live-ASR wurden nicht geprüft. Die vorgelegte Persona-Runde 2 war Grundlage der Änderungen.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
