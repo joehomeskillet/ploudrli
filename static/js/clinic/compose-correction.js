@@ -347,9 +347,9 @@ export function createCorrectionViewController(options) {
     let active = opts.active !== false;
     let opening = null;
     let closing = false;
-    let closed = false;
     const switchingUser = ref(false);
     let leaseOperation = null;
+    let closed = false;
     const stops = [];
     const audioListeners = [];
     let activeRange = null;
@@ -1146,7 +1146,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Save before releasing the lease, then let the optional session review finish before navigating. */
-    async function endSession(navigate, { action = 'save', notify = true, allowSuspended = false } = {}) {
+    async function endSession(navigate, { action = 'save', notify = true, review = notify, allowSuspended = false } = {}) {
         if (disposed || (!active && !allowSuspended) || closing || closed || fileAction.value || reloadBusy.value) return false;
         closing = true;
         try {
@@ -1166,15 +1166,16 @@ export function createCorrectionViewController(options) {
             }
             if (action === 'leave' && hasDraft()) return false;
             if (action === 'save' && !(await saveBeforeClose(allowSuspended))) return false;
-            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
+            if ((!navigate || reviewOnClose || !notify) &&
+                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
                 const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
                 if (disposed) return false;
-                if ((!navigate || reviewOnClose || !notify) && !result?.released) {
+                if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
                     return false;
                 }
                 closeMessage.value = '';
-                if (reviewOnClose && !allowSuspended) await opts.onSessionEnd(navigate);
+                if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
             }
             if (!navigate || !notify) return true;
@@ -1210,11 +1211,11 @@ export function createCorrectionViewController(options) {
 
     const hasDraft = () => Boolean(editor.dirty.value || saver.state.value === 'saving');
 
-    async function depart(action, allowSuspended = false) {
+    async function depart(action, allowSuspended = false, review = false) {
         if (switchingUser.value || closing) return false;
         switchingUser.value = true;
         try {
-            return await endSession(true, { action, notify: false, allowSuspended });
+            return await endSession(true, { action, notify: false, review, allowSuspended });
         } finally {
             switchingUser.value = false;
         }
@@ -1263,7 +1264,7 @@ export function createCorrectionViewController(options) {
             doc.reset({ text: '' });
             doc.available.value = false;
         }
-        return Promise.all([releases, handmicClosed]);
+        return releases;
     }
 
     return {
@@ -1495,19 +1496,21 @@ export const CorrectionBody = {
             onClose: () => { if (ctx && typeof ctx.emit === 'function') ctx.emit('close'); },
         });
         V.watch?.(() => props.active, c.setActive, { flush: 'sync' });
+        ctx?.expose?.({ close: c.close });
         V.onMounted?.(() => {
             unregisterSwitch = registerSwitch?.({ hasDraft: c.hasDraft, prepare: c.prepare });
             unregisterDeparture = props.registerDeparture?.({
-                hasDraft: c.hasDraft, depart: c.depart, pauseAutosave: c.saver.pauseAutosave,
+                hasDraft: c.hasDraft,
+                depart: (action, { allowSuspended = false, review = false } = {}) => c.depart(action, allowSuspended, review),
+                pauseAutosave: c.saver.pauseAutosave,
             });
             c.start();
         });
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
             unregisterDeparture?.();
-            const disposed = c.dispose();
             dismissSessionReview();
-            return disposed;
+            return c.dispose();
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
             const styleEl = document.createElement('style');
@@ -1688,7 +1691,7 @@ export const CorrectionBody = {
         const editorField = () => documentMode.value
             ? runField(currentRun.value?.run.id) || runRoot.value?.querySelector('[data-run-id]')
             : textEl.value;
-        const canAddPhrase = V.computed(() => props.active !== false && canEdit.value && props.openMode !== 'player');
+        const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
         const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
             ? vocabulary.saveEntry(draft)
             : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => editorField()?.focus());

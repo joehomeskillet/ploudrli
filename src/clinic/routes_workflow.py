@@ -45,8 +45,8 @@ from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
 from src.clinic import acceptance_rules, archive_policy, lease, live_session, policy
-from src.clinic import pools, recipient_defaults, recognition_state, revisions, workflow, workflow_actions, workflow_finalize
-from src.clinic import web_ingest, workflow_metadata
+from src.clinic import pools, recipient_defaults as rd, recognition_state, revisions, workflow
+from src.clinic import web_ingest, workflow_actions, workflow_finalize, workflow_metadata
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, AcceptancePolicyVersion, PolicyError
 from src.clinic.config import clinic_mode_enabled
 from src.clinic.dictation_roles import display_name
@@ -104,7 +104,7 @@ def _recipient_facts(dictation: ClinicDictation, recipient_ids=None) -> dict:
     teams = {}
     for team in pools.routable_staff_pools(dictation.pool_id):
         if team.name:
-            for uid in recipient_defaults._member_ids(team.id):
+            for uid in rd._member_ids(team.id):
                 teams.setdefault(uid, {})[team.id] = team.name
     candidates = {*teams, dictation.author_user_id}
     if recipient_ids is not None:
@@ -580,23 +580,23 @@ def create_blueprint(
         if db.session.query(ClinicAudioRevision.id).filter_by(dictation_id=row.id).first() is None:
             return _problem(409, 'AUDIO_REQUIRED')
 
-        default = recipient_defaults.get_default(actor)
+        default = rd.get_default(actor)
         version = 0 if default is None else default.version
-        choice = recipient_defaults.effective_choice(default, recipient_defaults.get_choice_grant(actor))
+        choice = rd.effective_choice(default, rd.get_choice_grant(actor))
         default_target = None
         try:
-            resolved = recipient_defaults.submit(actor, row.pool_id, actor_id=actor, expected_version=version)
+            resolved = rd.submit(actor, row.pool_id, actor_id=actor, expected_version=version)
             if resolved.mode == 'self_correction' or pools.routable_staff_pool_ids(row.pool_id):
                 default_target = workflow.routing_target_label(resolved)
-        except recipient_defaults.VersionConflict:
+        except rd.VersionConflict:
             return _problem(409, 'STALE_VERSION')
-        except recipient_defaults.RecipientDefaultError as error:
+        except rd.RecipientDefaultError as error:
             if error.code not in ('recipient_not_eligible', 'person_not_allowed', 'choice_disabled'):
                 raise
 
         options = []
-        if choice != recipient_defaults.CHOICE_DEFAULT_ONLY:
-            available = recipient_defaults.selectable_overrides(actor, row.pool_id)
+        if choice != rd.CHOICE_DEFAULT_ONLY:
+            available = rd.selectable_overrides(actor, row.pool_id)
             people = User.query.filter(User.id.in_([int(uid) for uid in available['persons']])).all()
             teams = (db.session.query(pools.ClinicStaffPool.id, Group.name)
                      .join(pools.ClinicStaffPool.group)
@@ -605,7 +605,7 @@ def create_blueprint(
                            for person in people)
             options.extend({'mode': 'staff_pool', 'target_ids': [team_id], 'label': name}
                            for team_id, name in teams)
-            if choice == recipient_defaults.CHOICE_OPEN:
+            if choice == rd.CHOICE_OPEN:
                 if teams:
                     everyone = workflow.RoutingTarget('all_eligible', (), tuple(p.id for p in people), version)
                     options.append({'mode': everyone.mode, 'target_ids': [], 'label': workflow.routing_target_label(everyone)})
@@ -649,8 +649,8 @@ def create_blueprint(
         if not pool_id:
             return jsonify(routable=False)
         try:
-            target = recipient_defaults.submit(author_id, pool_id, actor_id=author_id)
-        except recipient_defaults.RecipientDefaultError:
+            target = rd.submit(author_id, pool_id, actor_id=author_id)
+        except rd.RecipientDefaultError:
             target = None
         self_correction = target is not None and target.mode == 'self_correction'
         staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
@@ -675,9 +675,9 @@ def create_blueprint(
         body = request.get_json(silent=True)
         if body is None and not request.get_data():
             body = {}
-        if not isinstance(body, dict) or body.keys() - {
+        if (not isinstance(body, dict) or body.keys() - {
             'categories', 'override', 'expected_version', 'live_revision', 'take_id',
-        }:
+        } or {'take_id', 'live_revision'} <= body.keys()):
             abort(400)
         selections = body.get('categories', [])
         default_version = body.get('expected_version')

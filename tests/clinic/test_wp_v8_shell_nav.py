@@ -2,8 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900 and 1280x720 and checks.
-The recorder-only phone shell is covered by browser/test_mobile_recorder_only.py:
+Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,

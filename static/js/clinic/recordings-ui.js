@@ -32,11 +32,13 @@ export const TEXT = Object.freeze({
     title: 'Aufnahmen',
     startRecording: 'Aufnahme starten',
     searchLabel: 'Suche',
-    searchPlaceholder: 'Titel, Name, Fall-ID',
-    startRecording: 'Aufnahme starten',
-    pending: 'Noch nicht beim Schreibdienst',
-    checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
+    searchPlaceholder: 'Titel, Person, Fall-ID …',
     periodAny: 'Gesamter Zeitraum',
+    pending: 'Noch nicht beim Schreibdienst',
+    notSent: 'Nicht gesendet',
+    receiptOpen: 'Empfang offen',
+    pendingSaved: 'Diese Aufnahmen sind gespeichert.',
+    checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
     period30: 'Letzte 30 Tage',
@@ -56,6 +58,7 @@ export const TEXT = Object.freeze({
     recording: 'Aufnahme',
     recordingNumber: 'Aufnahmenummer',
     recordingSaved: 'Aufnahme gespeichert',
+    noText: 'Noch kein Text',
     visibleTo: 'Sichtbar für',
     unknownStatus: 'Status unbekannt',
     noMatchLoaded: 'Keine Treffer in den geladenen Aufnahmen.',
@@ -83,7 +86,7 @@ export const TEXT = Object.freeze({
     open: 'Öffnen',
     time: 'Zeit',
     author: 'Diktiert von',
-    pool: 'Schreibteam',
+    pool: 'Schreibdienst',
     lease: 'Übernahme',
     status: 'Status',
     duration: 'Dauer',
@@ -96,9 +99,9 @@ export const TEXT = Object.freeze({
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
     authorId: 'Diktiert von',
-    poolId: 'Schreibteam',
+    poolId: 'Schreibdienst',
     authorAny: 'Alle Diktierenden',
-    poolAny: 'Alle Schreibteams',
+    poolAny: 'Alle Schreibdienste',
     statusAny: 'Alle Status',
     range: 'Zeitraum',
     countOne: '1 Aufnahme',
@@ -178,13 +181,13 @@ export function periodOf(from, to, today) {
     return hit ? hit.key : 'custom';
 }
 
-/** Group heading: "Heute" / "Gestern" with the long date as caption, else the long date alone. */
+/** Group heading with a relative day or weekday followed by the calendar date. */
 export function dayHeading(day, today) {
     const now = today || zurichToday();
-    const long = formatLongDay(day);
-    if (day && day === now) return { title: TEXT.today, caption: long };
-    if (day && day === shiftDay(now, -1)) return { title: TEXT.yesterday, caption: long };
-    return { title: long, caption: '' };
+    const [weekday, date = ''] = formatLongDay(day).split(', ');
+    const caption = String(day || '').slice(0, 4) === now.slice(0, 4) ? date.replace(/ \d{4}$/, '') : date;
+    const title = day === now ? TEXT.today : day === shiftDay(now, -1) ? TEXT.yesterday : weekday;
+    return { title, caption };
 }
 
 const timeFormat = typeof Intl !== 'undefined'
@@ -282,14 +285,14 @@ export function toViewRow(item, userId) {
     if (!isReport) next = { label: typeLabel ? TEXT.privateRecording : 'Der nächste Schritt ist nicht bekannt', needsAction: false };
     else if (sendAttention === 'unconfirmed') next = { label: TEXT.checkReceipt, needsAction: true };
     else next = nextStep(item, pools, userId);
-    const processingState = String(item.processing_status || '').toUpperCase();
-    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
+    const processingStatus = String(item.processing_status || '').toUpperCase();
+    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingStatus);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
-    else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    else if (processingStatus === 'FAILED') processing = 'Text konnte nicht erstellt werden';
     const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
-    const processingDetail = preparing || item.text_created === true ? null : (PROCESSING_DETAIL[processingState] || '');
+    const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const datetime = item.sort_time || item.recorded_at || '';
     const time = formatTime(datetime);
@@ -317,7 +320,7 @@ export function toViewRow(item, userId) {
         typeLabel,
         isReport,
         statusClass: isReport ? (Object.hasOwn(STATUS_TINT, item.workflow_status) ? STATUS_TINT[item.workflow_status] : 'neu') : '',
-        ariaLabel: [heading, reference && TEXT.recordingNumber + ' ' + reference, TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ': ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
+        ariaLabel: [heading, TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ': ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
             seconds === null ? '' : formatAudioDuration(seconds)].filter(Boolean).join(', '),
         isFallback: fallback,
         fallbackLabel: fallback ? TEXT.fallbackBadge : '',

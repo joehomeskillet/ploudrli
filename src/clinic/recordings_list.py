@@ -292,9 +292,6 @@ def list_recordings(
             GroupMembership, GroupMembership.group_id == ClinicStaffPool.group_id,
         ).filter(ClinicStaffPool.id.in_(staff_ids)):
             members_by_pool[pool_id].add(uid)
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
-    resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
-        flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     items = []
     for (_, moment, dictation_id), source, dictation, entry, attention in page:
         recording = entry.recording

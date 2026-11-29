@@ -122,7 +122,6 @@ def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, stri
     page_entry, role, size, theme = case
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
-    width, _height = support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
                                   **support.theme_context_options(theme))
     try:
@@ -277,23 +276,16 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         else:
             label = page.locator(".v8-page h1:visible").first
         label.evaluate("el => el.textContent = 'Besprechung zur medizinischen Anschlussbehandlung und Wiedervorstellung'")
-        menu = page.get_by_test_id("clinic-pages-menu")
-        trigger = menu.locator("summary")
-        for opened in (False, True):
-            if opened:
-                trigger.click()
-            overflow = support.horizontal_overflow(page)
-            assert not (overflow["document"] or overflow["body"]), (page_id, opened, overflow)
-            controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
-            for control in [label, *controls.all()]:
-                bounds = control.bounding_box()
-                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
-            assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-            if opened:
-                menu.get_by_role("link").last.click(trial=True)
-            else:
-                for control in controls.all():
-                    control.click(trial=True)
+        # LY-01: the flat header has no pages menu trigger any more; the pages are in the profile menu.
+        overflow = support.horizontal_overflow(page)
+        assert not (overflow["document"] or overflow["body"]), (page_id, overflow)
+        controls = page.locator('.topbar :is(.topnav button,.top-action,.top-icon,.topavatar,summary):visible')
+        for control in [label, *controls.all()]:
+            bounds = control.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
+        assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for control in controls.all():
+            control.click(trial=True)
     finally:
         context.close()
 
