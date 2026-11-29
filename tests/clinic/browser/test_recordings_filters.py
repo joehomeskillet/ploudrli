@@ -211,63 +211,45 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
 
 
 def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 390, "height": 844})
+    # Owner decision Q-MOBILE (2026-11-28): below 768 px only the recorder is shown, so the former
+    # 390 px filter disclosure is gone (MB-01, MB-02, LY-05). The narrowest desktop viewport keeps the
+    # keyboard, draft and apply guarantees of the filters.
+    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720})
     try:
-        context.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
         page = context.new_page()
         requests = []
         page.on("request", lambda request: requests.append(request.url)
                 if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
-        page.goto(app_base + "/#/aufnahmen")
-        _wait_loading_overlay_gone(page)
-        listing = page.get_by_test_id("clinic-recordings-view")
+        listing = open_recordings(page, app_base)
         row = listing.locator("[data-row]").first
-        expect(row).to_be_visible()
         original_id = row.get_attribute("data-id")
         source = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
-        toggle = listing.get_by_test_id("filters-toggle")
         filters = listing.locator("#crv-role-filters")
-        expect(toggle).to_have_attribute("aria-controls", filters.get_attribute("id"))
         expect(filters).to_be_visible()
+        expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        for name in FILTERS:
+            expect(listing.get_by_test_id(f"filter-{name}")).to_be_visible()
+        assert not measure(page, listing, "p01-narrow-desktop-filters")["horizontal_overflow"]
         count = len(requests)
-        toggle.focus()
-        toggle.press("Enter")
-        expect(filters).to_be_hidden()
-        for name in ["filter-search", "filter-status", "filter-period"]:
-            expect(listing.get_by_test_id(name)).to_be_visible()
-        toggle.press("Enter")
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        expect(filters).to_be_visible()
-        measure(page, listing, "p01-mobile-expanded")
-        page.set_viewport_size({"width": 1440, "height": 900})
-        expect(filters).to_be_visible()
-        expect(toggle).to_be_hidden()
-        page.set_viewport_size({"width": 390, "height": 844})
-        expect(filters).to_be_visible()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
+        pool = source["staff_pools"][0]
         listing.get_by_test_id("filter-search").fill("author-v860")
         listing.get_by_test_id("filter-author").fill(source["dictated_by"]["display_name"])
-        pool = source["staff_pools"][0]
         listing.get_by_test_id("filter-pool").fill(pool["name"])
         listing.get_by_test_id("filter-period").select_option("custom")
         listing.get_by_test_id("filter-from").fill("2020-01-01")
         listing.get_by_test_id("filter-to").fill("2099-12-31")
-        toggle.press("Space")
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(filters).to_be_hidden()
-        expect(toggle).to_be_focused()
-        # Desktop exposes the same mounted controls; returning to mobile keeps them collapsed.
+        # Resizing between the desktop sizes keeps the mounted controls and their drafts.
         page.set_viewport_size({"width": 1440, "height": 900})
         expect(filters).to_be_visible()
-        expect(toggle).to_be_hidden()
-        page.set_viewport_size({"width": 390, "height": 844})
-        expect(filters).to_be_hidden()
-        toggle.click()
+        page.set_viewport_size({"width": 1280, "height": 720})
+        expect(filters).to_be_visible()
         for control, value in [("filter-search", "author-v860"), ("filter-author", source["dictated_by"]["display_name"]), ("filter-pool", pool["name"]), ("filter-from", "2020-01-01"), ("filter-to", "2099-12-31")]:
             expect(listing.get_by_test_id(control)).to_have_value(value)
-        assert len(requests) == count  # Disclosure, resizing and draft edits do not apply filters.
+        assert len(requests) == count  # Resizing and draft edits do not apply filters.
+        apply = listing.get_by_test_id("apply")
+        apply.focus()
         with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
-            listing.get_by_test_id("apply").click()
+            apply.press("Enter")
         assert response.value.ok
         assert parse_qs(urlsplit(response.value.url).query).items() >= {
             "author_id": [str(source["dictated_by"]["id"])], "pool_id": [str(pool["id"])],
@@ -277,9 +259,6 @@ def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, rol
         with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
             listing.get_by_test_id("filter-status").select_option(source["workflow_status"])
         assert parse_qs(urlsplit(response.value.url).query)["status"] == [source["workflow_status"]]
-        toggle.click()
-        expect(filters).to_be_hidden()
-        expect(toggle).to_contain_text("5")
         # Same real row remains keyboard-operable over repeated open/return cycles.
         for key in ["Enter", "Space"]:
             row.focus()
@@ -288,13 +267,14 @@ def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, rol
             page.get_by_test_id("clinic-correction-back").click()
             expect(row).to_be_visible()
             expect(row).to_have_attribute("data-id", original_id)
-        toggle.click()
         filter_keys = {"author_id", "pool_id", "status", "from", "to"}
+        reset = listing.get_by_test_id("reset")
+        reset.focus()
         with page.expect_response(lambda response: (
             urlsplit(response.url).path == "/api/clinic/v1/recordings"
             and not (filter_keys & parse_qs(urlsplit(response.url).query).keys())
         )) as response:
-            listing.get_by_test_id("reset").click()
+            reset.press("Enter")
         assert response.value.ok
         assert not (filter_keys & parse_qs(urlsplit(response.value.url).query).keys())
         expect(listing.get_by_test_id("filter-search")).to_have_value("")
