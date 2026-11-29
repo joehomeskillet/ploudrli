@@ -12,6 +12,15 @@
     font-size: var(--fs-body);
 }
 
+/* Ploudrli layout (SDD 1.4): the page sits flat on the canvas under every account theme; themes/cards.css
+   would otherwise frame main with a border, radius and margin. Specificity (0,3,2) beats the theme rules. */
+html[data-ui-theme] body .v8-ui main.main-content {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
 /* Flatten the list shell even when the selected account theme frames other pages. */
 html[data-ui-theme] body .v8-ui .main-content:has(> .content > .clinic-list-page) {
     padding: 0;
@@ -189,6 +198,16 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .v8-ui .clinic-list-page .record-subtitle { color: var(--v8-text-2); font-size: var(--fs-body); }
 .v8-ui .clinic-list-page .record-subtitle > i { margin-inline-end: var(--ui-space-1); }
+.v8-ui .clinic-list-page .record-subtitle-item {
+    display: inline-block;
+    max-width: 100%;
+    margin-inline-end: var(--ui-space-2);
+}
+.v8-ui .clinic-list-page .record-subtitle-item > svg {
+    width: 1em;
+    height: 1em;
+    vertical-align: -.12em;
+}
 .v8-ui .clinic-list-page .record-tablet-team { display: none; }
 .v8-ui .clinic-list-page .record-status {
     max-width: 100%;

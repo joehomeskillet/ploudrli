@@ -96,6 +96,17 @@ class TestMigrationLock:
         with migration_lock(sqlite_engine) as acquired:
             assert acquired is True
 
+    def test_file_lock_stays_beside_the_database(self, sqlite_engine, tmp_path, monkeypatch):
+        temp_dir = tmp_path / "temp"
+        temp_dir.mkdir()
+        monkeypatch.setattr("tempfile.tempdir", str(temp_dir))
+
+        with migration_lock(sqlite_engine) as acquired:
+            assert acquired is True
+
+        assert (tmp_path / "infra.db.migration.lock").is_file()
+        assert not list(temp_dir.iterdir())
+
     def test_is_reusable_after_release(self, sqlite_engine):
         with migration_lock(sqlite_engine) as first:
             assert first is True

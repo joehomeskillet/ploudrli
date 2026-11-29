@@ -3090,14 +3090,6 @@
     "storageTooltip": "Хранилище: {{used}} из {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "Если у вас есть вопросы, обратитесь к администратору.",
-        "footer": "Отправлено Speakr. Если у вас есть вопросы, обратитесь к администратору.",
-        "tagline": "Транскрипция аудио и заметки",
-        "textFooter": "Отправлено Speakr ({{tagline}})."
-      }
-    },
     "flash": {
       "accountUpdated": "Данные учётной записи сохранены",
       "adminAccessDenied": "Вы не можете открыть страницу администрирования.",
@@ -3163,7 +3155,6 @@
       "auto_deletion_disabled": "Автоматическое архивирование отключено",
       "auto_export_disabled": "Автоэкспорт не включён на этом сервере",
       "auto_processing_disabled": "Автообработка не включена",
-      "auto_processing_not_running": "Автообработка не запущена",
       "batch_limit_50": "Не более 50 записей в пакете",
       "bulk_delete_limit": "Нельзя удалить более 100 записей за раз",
       "bulk_reprocess_limit": "Нельзя повторно обработать более 50 записей за раз",
@@ -3201,7 +3192,6 @@
       "external_ref_pair_required": "external_system и external_ref указываются вместе",
       "extracted_audio_too_large": "Извлечённое аудио занимает {{size}} МБ, что больше лимита {{limit}} МБ для хранимых файлов. Включите разбиение на фрагменты в настройках администратора (ENABLE_CHUNKING=true) или используйте более короткое видео либо видео с меньшим битрейтом.",
       "ffmpeg_missing": "FFmpeg не найден на сервере",
-      "file_monitor_unavailable": "Модуль отслеживания файлов недоступен",
       "file_too_large": "Файл слишком большой",
       "file_too_large_max": "Файл слишком большой. Максимальный размер — {{maxSize}} МБ.",
       "filename_too_long": "filename должно содержать не более 255 символов",
@@ -3333,7 +3323,6 @@
       "no_api_token": "В запросе нет API-токена",
       "no_audio_file": "Нет аудиофайла",
       "no_chunks_uploaded": "Фрагменты ещё не загружены",
-      "no_configuration_data": "Данные конфигурации не переданы",
       "no_data_provided": "Данные не переданы",
       "no_fields_given": "Поля не указаны",
       "no_file_provided": "Файл не передан",
@@ -3503,10 +3492,7 @@
     },
     "apiMessage": {
       "accountUpdated": "Данные учётной записи обновлены",
-      "autoProcessingStarted": "Автообработка запущена",
-      "autoProcessingStopped": "Автообработка остановлена",
       "chunksProcessed": "Фрагменты обработаны",
-      "configUpdatedRestartRequired": "Конфигурация обновлена. Чтобы применить изменения, требуется перезапуск.",
       "embeddingsProcessedCount": "Обработано записей: {{processed}} из {{total}}.",
       "embeddingsReembeddedCount": "Эмбеддинги пересозданы для {{processed}} из {{total}} записей.",
       "inquireAllProcessed": "Все записи уже подготовлены для поиска по библиотеке",
@@ -3521,7 +3507,6 @@
       "preferencesSaved": "Настройки сохранены",
       "recordingDeleted": "Запись удалена",
       "recordingStatusReset": "Статус записи сброшен.",
-      "scanTriggered": "Сканирование запущено",
       "speakerDeleted": "Спикер удалён",
       "speakersMerged": "Спикеры ({{count}}) объединены в {{name}}",
       "speakersUpdated": "Спикеры обновлены.",

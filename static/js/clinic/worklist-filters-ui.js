@@ -38,7 +38,7 @@ export const LABELS = Object.freeze({
     field: 'Feld',
     op: 'Operator',
     value: 'Wert',
-    search: 'Suchen nach Name, Team oder Fallnummer',
+    search: 'Name, Team oder Fallnummer',
     filter: 'Erweiterte Filter',
     editor: 'Filter bearbeiten',
     activeCount: 'Aktive Bedingungen',

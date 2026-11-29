@@ -40,7 +40,7 @@ describe('compose-jobs', () => {
 
     it.each([
         ['storage_unavailable', 'Ablage nicht verfügbar'],
-        ['engine_unavailable', 'Erkennungsengine nicht verfügbar'],
+        ['engine_unavailable', 'Spracherkennung nicht verfügbar'],
         ['missing_author_pool', 'Autor oder Autorenpool fehlt'],
         ['corrupt_audio', 'Audiodatei beschädigt'],
         ['CAPABILITY_UNAVAILABLE', 'Training nicht verfügbar'],

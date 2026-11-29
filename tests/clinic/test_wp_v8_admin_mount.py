@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # id -> (label in the navigation row, heading text the module root renders)
 V8_PAGES = {
-    "users": ("Benutzer und Rollen", "Benutzer und Rollen"),
-    "admin-pools": ("Schreibkräfte-Pools", "Schreibkräfte-Pools"),
-    "authors": ("Diktierende und Autorenpools", "Diktierende und Autorenpools"),
+    "users": ("Benutzer", "Benutzer und Rollen"),
+    "admin-pools": ("Schreibpools", "Schreibkräfte-Pools"),
+    "authors": ("Diktierende", "Diktierende und Autorenpools"),
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
-    "import": ("Import", "Dateien und Geräteimport"),
+    "import": ("Import", "Import"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
-    "activity": ("Aktivität und Audit", "Aktivität und Audit"),
+    "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
 
 
@@ -51,6 +51,9 @@ def test_site_admin_sees_every_v8_page_and_its_module_root_renders(live_server, 
     page.locator("[data-testid=clinic-admin]").wait_for(state="visible", timeout=20000)
 
     # Both module families share one navigation; every granted route is reachable once.
+    nav = page.get_by_test_id("clinic-v8-nav")
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="Protokolle").click()
     assert _panel_names(page) == PANELS
     assert _v8_names(page) == [label for label, _ in V8_PAGES.values()]
 

@@ -214,6 +214,56 @@ export function usePlaybackGain(options, vue) {
     return { state, gain, setMode, setGain, step, start, stop, dispose };
 }
 
+export function usePlaybackOutput(V) {
+    const outputSupported = V.ref(false);
+    const outputs = V.ref([]);
+    const outputId = V.ref('');
+    let outputMedia = null;
+    let switchingMedia = null;
+    async function chooseOutput(deviceId) {
+        const media = outputMedia;
+        if (!outputSupported.value || switchingMedia === media) return;
+        switchingMedia = media;
+        try {
+            await media.setSinkId(deviceId);
+            if (outputMedia === media) outputId.value = deviceId;
+        } catch {
+            if (outputMedia !== media) return;
+            if (media.sinkId && deviceId) {
+                try { await media.setSinkId(''); } catch { /* Keep the actual sink if fallback fails. */ }
+            }
+            if (outputMedia === media) outputId.value = typeof media.sinkId === 'string' ? media.sinkId : '';
+        } finally {
+            if (switchingMedia === media) switchingMedia = null;
+        }
+    }
+    async function chooseOutputFromSelect({ target }) {
+        await chooseOutput(target.value);
+        target.value = outputId.value;
+    }
+    async function listOutputs(media) {
+        try {
+            const all = await globalThis.navigator?.mediaDevices?.enumerateDevices?.();
+            if (outputMedia === media) {
+                outputs.value = (all || []).filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default');
+            }
+        } catch {
+            // The system output stays available when the browser cannot list devices.
+        }
+    }
+    function bindOutput(media) {
+        if (outputMedia === media) return;
+        outputMedia = media;
+        outputs.value = [];
+        outputSupported.value = !!media && typeof media.setSinkId === 'function';
+        if (outputSupported.value) {
+            void listOutputs(media);
+            if (outputId.value) void chooseOutput(outputId.value);
+        }
+    }
+    return { outputSupported, outputs, outputId, chooseOutput, chooseOutputFromSelect, bindOutput };
+}
+
 /** Labelled controls: native radio-like buttons and a native range input (arrow keys, Home, End). */
 export const PlaybackGain = {
     name: 'ClinicPlaybackGain',
