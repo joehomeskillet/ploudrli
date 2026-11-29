@@ -804,3 +804,92 @@ Vollständige wortgetreue Ausgaben auf diesem Host. [Finaler npm-Lauf](/tmp/ls-1
 Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- und Dark-Mode-Abnahme, Persona-Panel, Python-Gates, Lint, Typprüfung und OCR wurden nicht ausgeführt. Ältere Playwright-Assertions referenzieren zum Teil entfernte Zeilenaktionen und frühere Standardtabellen-Selektoren. Staging wurde für die Diagnose gelesen. Der Kandidat liegt als lokaler Commit vor.
 
 WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
+
+## AD-NAV — Admin-Navigation
+
+- Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-nav`
+- Branch `clinic/ad-nav-admin-cleanup`
+- Basis `fork/dev` bei `51f7aa3a5099f2a57ea8a83316c31885279509db`
+
+### Texte und Platzierung
+
+| Vorher | Nachher |
+| --- | --- |
+| Konten und Pools | Personen |
+| Benutzer und Rollen | Benutzer |
+| Schreibkräfte-Pools | Schreibpools |
+| Diktierende und Autorenpools | Diktierende |
+| Inhalte und Richtlinien | Diktate mit Abnahme |
+| Vorgaben, Systemeinstellungen und Modellwahl direkt in der Navigation | Unter Weitere Einstellungen in Betrieb |
+| Systemstatistik im Bereich System | Direkt unter Auswertungen |
+| Aktivität und Audit sowie System-Auditprotokoll in zwei Bereichen | Diktatverlauf und Statistik sowie Systemprotokoll unter Protokolle in Auswertungen |
+| Ploudrli › Verwaltung › Seitenname | Aktueller Eintrag in der Seitenleiste und zugänglicher Abschnittsname |
+| Konten, Pools, Rechte, Inhalte und Betrieb dieser Klinikinstanz. | Entfernt |
+| Regeln für Titel und andere Diktatangaben verwalten und mit einem Beispieltext prüfen. | Entfernt |
+| Die Seite „…“ ist für dieses Konto nicht freigegeben. | «…» ist für dieses Konto nicht freigegeben. |
+| Systemstatistik, Systemeinstellungen und Audit als H3 | Je ein H1 im Seitenkopf. Das Audit trägt den Titel Systemprotokoll. |
+
+Benutzer, Schreibpools und Diktierende erscheinen zuerst. Im vollständigen Menü sind 14 Ziele sofort sichtbar. Zwei aufklappbare Bereiche enthalten die fünf übrigen Ziele und öffnen sich bei einem passenden Direktlink. Die Seitenleiste kennzeichnet das aktuelle Ziel einheitlich mit `is-active` und `aria-current="page"`. Die Darstellung nutzt vorhandene Theme-Tokens.
+
+`/admin#/aktivitaet` wird per `replaceState` zu `/admin#/diktatverlauf`, einschliesslich vorhandener Hash-Parameter. Der bisherige Einstieg `/#/verwaltung/aktivitaet` führt für die Standortadministration ebenfalls dorthin. `#/system/audit?konto=…` verwendet weiterhin den vorhandenen Konto-Filter. Panel-Komponenten und Berechtigungsprüfungen bleiben an ihren bisherigen Zielen.
+
+### Angepasste Test-Erwartungen
+
+- `test_admin_page_heading.py` prüft den neuen Menütext für Benutzer und den neuen Text in den beiden Berechtigungshinweisen.
+- `test_admin_system_navigation.py` prüft Benutzer, Schreibpools und Systemprotokoll als Seitenleisteneinträge. Der Test klappt Weitere Einstellungen auf, bevor er die Systemeinstellungen öffnet.
+- `test_admin_task_models_page.py` öffnet Weitere Einstellungen für den bestehenden Tastaturtest der Modellwahl.
+- `test_wp_mount_admin.py` findet die beiden Seitenleisteneinträge über Benutzer und Diktierende.
+- `test_wp_v8_99_admin_shell.py` prüft Benutzer und Diktierende im Menü, Bereich: Benutzer im schmalen Layout und Diktatverlauf und Statistik im Berechtigungshinweis.
+- `test_wp_v8_admin_mount.py` erwartet Benutzer, Schreibpools, Diktierende und Diktatverlauf und Statistik in der Seitenleiste. Der Durchlauf öffnet Protokolle beim neuen verschachtelten Eintrag.
+- `test_wp_v8_admin_unify.py` prüft die umbenannten Einträge, den Berechtigungshinweis und Benutzer als aktives Ziel vor und nach der Rückkehr aus dem Verzeichnis.
+- `test_wp_v8_verwaltung_shell.py` prüft die Seitenleistenposition anstelle des entfernten Brotkrumenpfads, den gleichwertigen Rückweg über den Ploudrli-Link, die Weiterleitung von `#/aktivitaet` und die neuen Berechtigungstexte. Die gesperrte Benutzerseite behält ihren zugänglichen Abschnittsnamen.
+- `browser/test_adm_recipient_choices.py` und `browser/test_v8_grants_revoke.py` finden Benutzer über den neuen Menütext.
+- `browser/v8_browser_support.py` findet Benutzer und Schreibpools über die neuen Menütexte. Die Seitenüberschriften bleiben in diesen Tests unverändert.
+- `browser/test_v8_browser_pages.py` erwartet die vier neuen Gruppennamen, klappt die zwei neuen Bereiche für die bestehende Breitenprüfung auf und scrollt zur Gruppe Diktate.
+
+### Prüfausgaben
+
+Keine eigenständige JavaScript-Datei geändert. Die betroffenen Inline-Skripte aus `templates/admin.html` wurden mit synthetischem Jinja-Kontext extrahiert. Alle drei Aufrufe lieferten Exit 0 ohne Ausgabe.
+
+~~~console
+rtk node --check /tmp/ad-nav-node-sd1lubw0/clinic-2.js
+rtk node --check /tmp/ad-nav-node-sd1lubw0/clinic-3.mjs
+rtk node --check /tmp/ad-nav-node-sd1lubw0/standard-2.js
+~~~
+
+`rtk npm test`, erster Lauf, Exit 1.
+
+~~~text
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:06:54
+   Duration  28.78s (transform 145.46s, setup 0ms, collect 539.48s, tests 31.83s, environment 233ms, prepare 118.14s)
+~~~
+
+`rtk npm test`, identische Wiederholung, Exit 1.
+
+~~~text
+ Test Files  6 failed | 207 passed (213)
+      Tests  4 failed | 3064 passed (3068)
+   Start at  10:07:52
+   Duration  27.85s (transform 105.77s, setup 0ms, collect 436.83s, tests 28.60s, environment 199ms, prepare 97.95s)
+~~~
+
+ESCALATE — Beide Läufe melden dieselben sechs fehlgeschlagenen Suites. Zwei benötigen die lokale Vue-Datei. Vier Prüfungen scheitern in unveränderten Recorder- und Korrekturdateien.
+
+~~~text
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-nav/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-nav/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+~~~
+
+[Vollständige wortgetreue Ausgabe der Wiederholung](/tmp/ad-nav-npm-test-retry.log)
+
+Nicht ausgeführt gemäss Kurzbrief: Paketinstallation, CSS-Build, Pytest einschliesslich Browser- und Dark-Mode-Abnahme, Spezifikationsvalidator, Lint, Typprüfung und OCR. Die angepassten Playwright-Tests und die Darstellung im Browser bleiben ungeprüft.
+
+WP-REPORT: BLOCKED — npm test bleibt nach Wiederholung mit sechs fehlerhaften Suites rot.

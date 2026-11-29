@@ -38,7 +38,7 @@ def test_one_grouped_navigation_with_every_panel_and_test_id(live_server, browse
     } | {"clinic-policy-panel-acceptance"}
     ids = nav.locator("button[data-testid^=clinic-]").evaluate_all("items => items.map(el => el.dataset.testid)")
     assert sorted(ids) == sorted(expected)
-    expect(page.get_by_test_id("clinic-admin-withheld")).to_contain_text("Aktivität und Audit")
+    expect(page.get_by_test_id("clinic-admin-withheld")).to_contain_text("Diktatverlauf und Statistik")
     assert not js_errors, js_errors
 
 
@@ -64,9 +64,9 @@ def test_no_horizontal_page_overflow_at_1440_px_for_the_four_identity_panels(liv
     page, js_errors = _open(browser, base, 1440, 900)
     nav = page.get_by_test_id("clinic-v8-nav")
     for panel, entry, root in (
-        ("accounts", "Benutzer und Rollen", "#acc-title"),
-        ("pools", "Diktierende und Autorenpools", "#pools-title"),
-        ("grants", "Benutzer und Rollen", "#grants-title"),
+        ("accounts", "Benutzer", "#acc-title"),
+        ("pools", "Diktierende", "#pools-title"),
+        ("grants", "Benutzer", "#grants-title"),
         ("directory", "Verzeichnis", "[data-testid=clinic-view-directory]"),
     ):
         nav.get_by_role("button", name=entry, exact=True).click()
@@ -98,10 +98,10 @@ def test_clinic_admin_lands_on_accounts_with_the_active_tab_visible_on_narrow_de
     page.goto(base + "/admin")
     page.locator("#acc-title").wait_for(state="visible")
     toggle = page.get_by_test_id("clinic-admin-nav-toggle")
-    expect(toggle).to_have_text("Bereich: Benutzer und Rollen")
+    expect(toggle).to_have_text("Bereich: Benutzer")
     expect(toggle).to_be_in_viewport(ratio=1)
     toggle.click()
-    tab = page.get_by_role("button", name="Benutzer und Rollen", exact=True)
+    tab = page.get_by_role("button", name="Benutzer", exact=True)
     expect(tab).to_have_attribute("aria-current", "page")
     assert tab.evaluate("el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth")
     assert not js_errors, js_errors
