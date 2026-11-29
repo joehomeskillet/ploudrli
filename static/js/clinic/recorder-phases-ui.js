@@ -69,7 +69,7 @@ export function formatRecordingDuration(seconds) {
 }
 
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
-export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
+export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null, recordingFormats = []) {
     let samples;
     const takes = new WeakMap();
     const retained = new WeakMap();
@@ -111,7 +111,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         const gated = gatedTake?.chunks === chunks ? gatedTake.blob : null;
         if (gated) return new File([gated], 'aufnahme.wav', { type: gated.type });
         const type = state.mediaRecorder.value.mimeType.split(';')[0];
-        return new File(chunks, 'aufnahme.webm', { type });
+        const extension = recordingFormats.find(({ mimeType }) => mimeType.split(';')[0] === type)?.extension ?? 'webm';
+        return new File(chunks, `aufnahme.${extension}`, { type });
     }
 
     return {
@@ -150,12 +151,12 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const chunks = state.audioChunks.value;
             const file = recordedFile();
             const previous = takes.get(chunks);
-            const take = previous || { id: globalThis.crypto.randomUUID(), title, recording_type, useSpeechRecognition, clientUploadId };
+            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || { id, title, recording_type, useSpeechRecognition };
             takes.set(chunks, take);
-            const metadata = { id: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
             if (take.recording_type !== undefined) metadata.recording_type = take.recording_type;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
-            if (take.clientUploadId !== undefined) metadata.clientUploadId = take.clientUploadId;
             // The managed draft format only supports the report flow.
             const drafts = !take.recording_type || take.recording_type === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);

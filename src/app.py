@@ -1030,8 +1030,6 @@ def load_user_from_request(request):
     This enables token-based authentication for API access
     (e.g., from curl, n8n, Zapier, etc.).
     """
-    if _clinic_mode_enabled() and '_user_id' in session:
-        return None  # A failed browser session must be signed out before token authentication.
     from src.utils.token_auth import load_user_from_token
     return load_user_from_token()
 
@@ -1049,8 +1047,7 @@ def handle_unauthorized():
 
     A request is API-shaped when it targets an /api/ path or presented an
     API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits. Clinic JSON and XHR callers
-    also receive a 401 on form endpoints.
+    deserves a 401 whichever path it hits.
     """
     presented_token = bool(
         request.headers.get('Authorization', '').startswith('Bearer ')
@@ -1058,16 +1055,11 @@ def handle_unauthorized():
         or request.headers.get('API-Token')
         or request.args.get('token')
     )
-    clinic_json = _clinic_mode_enabled() and _session_policy.clinic_wants_json()
-    if request.path.startswith('/api/') or presented_token or clinic_json:
+    if request.path.startswith('/api/') or presented_token:
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
         return response
-
-    if getattr(g, 'clinic_session_expired', False):
-        flash(_session_policy.CLINIC_SESSION_EXPIRED_MESSAGE, category=login_manager.login_message_category)
-        return redirect(url_for(login_manager.login_view))
 
     # Browser page load: replicate Flask-Login's default behavior
     # (flash the login message, redirect to the login view with ?next=).
@@ -1607,7 +1599,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1626,7 +1619,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)

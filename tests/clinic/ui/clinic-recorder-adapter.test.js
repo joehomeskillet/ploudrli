@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 
-function stoppedTake(offlineDrafts) {
+function stoppedTake(offlineDrafts, recordingFormats) {
     const state = {
         audioChunks: { value: [new Blob(['first']), new Blob(['last'])] },
         audioBlobURL: { value: 'blob:synthetic' },
@@ -10,7 +10,7 @@ function stoppedTake(offlineDrafts) {
     };
     const stock = { uploadRecordedAudio: vi.fn(), discardRecording: vi.fn(), clearRecording: vi.fn() };
     const upload = vi.fn();
-    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts), state, stock, upload };
+    return { recorder: createClinicRecorder(stock, state, upload, offlineDrafts, recordingFormats), state, stock, upload };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -43,6 +43,16 @@ describe('clinic recorder upload', () => {
         expect(stock.discardRecording).not.toHaveBeenCalled();
     });
 
+    it('names a managed local take using the captured container', async () => {
+        const mimeType = 'audio/mp4;codecs=opus';
+        const { recorder, state } = stoppedTake(() => ({ canUseLocalFiles: true }), [{ mimeType, extension: 'm4a' }]);
+        state.mediaRecorder.value.mimeType = mimeType;
+        const file = recorder.recordedFile();
+        expect(file.name).toBe('aufnahme.m4a');
+        expect(file.type).toBe('audio/mp4');
+        expect(await file.text()).toBe('firstlast');
+    });
+
     it('keeps the original title, type and take ID across upload retries', async () => {
         const { recorder, stock, upload } = stoppedTake();
         const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'notiz' };
@@ -55,7 +65,7 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: expect.any(String), retry: false, recording_type: 'notiz' });
+        expect(metadata).toEqual({ id: expect.any(String), clientUploadId: metadata.id, retry: false, recording_type: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
     });
 
@@ -84,14 +94,14 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).not.toHaveBeenCalled();
 
         vi.stubGlobal('navigator', { onLine: true });
-        await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('offline_retained');
+        const retry = { title: 'Geänderter Titel', useSpeechRecognition: true, clientUploadId: 'other-upload' };
+        await expect(recorder.uploadRecordedAudio(retry)).rejects.toThrow('offline_retained');
         expect(drafts.removeTake).not.toHaveBeenCalled();
-        expect(await recorder.uploadRecordedAudio(take)).toEqual({ id: 1 });
-        const takeId = upload.mock.calls[0][2].id;
-        expect(upload.mock.calls.map(([, , sentOptions]) => sentOptions)).toEqual([
-            { ...options, id: expect.any(String), retry: false },
-            { ...options, id: takeId, retry: true },
-            { ...options, id: takeId, retry: true },
+        expect(await recorder.uploadRecordedAudio(retry)).toEqual({ id: 1 });
+        const firstOptions = { ...options, id: options.clientUploadId, retry: false };
+        const retryOptions = { ...firstOptions, retry: true };
+        expect(upload.mock.calls.map(([, sentTitle, sentOptions]) => [sentTitle, sentOptions])).toEqual([
+            ['Test', firstOptions], ['Test', retryOptions], ['Test', retryOptions],
         ]);
         expect(drafts.removeTake).toHaveBeenCalledOnce();
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);
