@@ -439,7 +439,7 @@ def test_accounts_status_search_editor_and_narrow_desktop_table(live_server, bro
     apply, cancel = (editor.get_by_role('button',name=k,exact=True) for k in ('Übernehmen','Abbrechen'))
     assert apply.bounding_box()['y'] == cancel.bounding_box()['y']
     expect(editor.get_by_role('button', name='OK', exact=True)).to_have_count(0)
-    expect(editor.get_by_role('button', name='Speichern und schließen', exact=True)).to_be_visible()
+    expect(editor.get_by_role('button', name='Speichern und schliessen', exact=True)).to_be_visible()
     cancel.click()
     shell.get_by_role('button', name='Fachrechte', exact=True).click()
     rights = shell.get_by_role('region',name='Fachrechte',exact=True)

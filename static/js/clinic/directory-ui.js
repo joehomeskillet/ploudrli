@@ -15,16 +15,15 @@ import { surfaceFor } from './tokens.js';
 
 const BASE = '/directory';
 const GROUP_KIND = { author: 'Diktiergruppe', staff: 'Schreibgruppe' };
-export const WINDOWS_GAP = 'WG-ADM-009 offen. Lokale Windows-Konten dieses Arbeitsplatzes sind im Browser nicht verfügbar.';
+export const WINDOWS_GAP = 'Lokale Windows-Konten sind im Browser nicht verfügbar.';
 
 export const LABELS = Object.freeze({
     title: 'Verzeichnisabgleich',
-    description: 'Prüfen Sie die Unterschiede zwischen dem Verzeichnis und den Appkonten. Erst Ihre Bestätigung übernimmt die Auswahl.',
     reload: 'Vorschau laden',
     additions: 'Neue Personen im Verzeichnis',
     modifications: 'Änderungen',
     disabled: 'Konten zur Deaktivierung',
-    memberships: 'Mitgliedschaften in Arbeitsgruppen',
+    memberships: 'Gruppenmitgliedschaften',
     empty: 'Keine Änderungen.',
     review: 'Auswahl prüfen',
     confirmTitle: 'Änderungen bestätigen',
@@ -33,8 +32,8 @@ export const LABELS = Object.freeze({
     retry: 'Erneut versuchen',
     local: 'Lokale Konten verwalten',
     providers: 'Anbieterstatus',
-    unresolved: WINDOWS_GAP + ' IWA, LDAP und Entra sind nicht verifiziert.',
-    linkRequired: 'Das Verzeichnis unterstützt hier keine Kontoanlage.',
+    unresolved: WINDOWS_GAP,
+    linkRequired: 'Für diese Person können Sie hier kein Konto anlegen.',
     link: 'Appkonto anlegen',
     linkConfirm: 'Anlegen und verknüpfen',
     linkTitle: 'Kontoanlage bestätigen',
@@ -77,7 +76,7 @@ function memberKey(m) {
 
 function actionText(action) {
     const { kind, account_label: account, before, after } = action;
-    if (!account) return action.detail || action.object_id;
+    if (!account) return 'Konto ohne Namen';
     if (kind === 'create_pending_user') return `${after} (${account})`;
     if (kind === 'deactivate') return `${account} deaktivieren`;
     const field = kind === 'update_email' ? 'E-Mail-Adresse' : 'Anzeigename';
@@ -321,7 +320,7 @@ export const DirectoryReview = {
         const poolKind = (kind) => GROUP_KIND[kind];
         function membershipText(m) {
             const pool = poolOptions().find((p) => p.id === m.pool_id && p.kind === m.pool_kind);
-            const label = `${poolKind(m.pool_kind)} ${pool?.name || m.pool_id}`;
+            const label = `${poolKind(m.pool_kind)} ${pool?.name || 'ohne Namen'}`;
             return m.kind === 'add' ? `${m.account_label} zu ${label} hinzufügen`
                 : `${m.account_label} aus ${label} entfernen`;
         }
@@ -352,24 +351,21 @@ export const DirectoryReview = {
             openConfirmation, closeConfirmation, submitConfirmation };
     },
     template: `
-<section role="region" class="cadm-panel clinic-directory-review" aria-labelledby="clinic-dir-title" :aria-busy="state.status === 'processing'">
-  <header class="cadm-panel__head">
-    <div>
-      <h2 id="clinic-dir-title" class="cadm-title clinic-directory-heading">${LABELS.title}</h2>
-      <p class="cadm-desc">${LABELS.description}</p>
-    </div>
-    <div class="cadm-panel__tools">
-      <button ref="reload" type="button" class="btn" :class="state.preview ? 'btn--ghost' : 'btn--primary'" :disabled="!allowed || state.status === 'processing'" @click="ctrl.load()"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>{{ state.message && !state.stale ? '${LABELS.retry}' : '${LABELS.reload}' }}</span></button>
-      <button type="button" class="btn btn--ghost" @click="$emit('open-accounts')"><i class="fas fa-users-cog" aria-hidden="true"></i><span>${LABELS.local}</span></button>
+<section role="region" class="cadm-section clinic-directory-review" aria-labelledby="clinic-dir-title" :aria-busy="state.status === 'processing'">
+  <header class="pagehead">
+    <h1 id="clinic-dir-title" class="cadm-title clinic-directory-heading">${LABELS.title}</h1>
+    <div class="head-actions flex flex-wrap gap-2">
+      <button ref="reload" type="button" class="btn" :class="state.preview ? 'btn--ghost' : 'btn--primary'" :disabled="!allowed || state.status === 'processing'" @click="ctrl.load()">{{ state.message && !state.stale ? '${LABELS.retry}' : '${LABELS.reload}' }}</button>
+      <button type="button" class="btn btn--ghost" @click="$emit('open-accounts')">${LABELS.local}</button>
     </div>
   </header>
-  <p role="note" class="banner banner--warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><span>${LABELS.unresolved}</span></p>
+  <p role="note" class="cadm-hint">${LABELS.unresolved}</p>
   <p v-if="state.message && !state.confirming" role="alert" class="banner banner--danger">{{ state.message }}</p>
   <p v-if="state.success" role="status" class="banner banner--info">{{ state.success }}</p>
   <p v-if="state.preview && !state.stale && !hasChanges()" class="cadm-empty">${LABELS.empty}</p>
   <fieldset v-if="poolOptions().length" class="cadm-fieldset" :disabled="state.status === 'processing'">
     <legend>Arbeitsgruppen für den Abgleich</legend>
-    <div class="w-full">Wählen Sie nur Gruppen, deren Mitglieder dieses Verzeichnis verwaltet. Laden Sie danach die Vorschau.</div>
+    <p class="w-full cadm-hint">Wählen Sie nur Gruppen, die dieses Verzeichnis verwaltet.</p>
     <label v-for="p in poolOptions()" :key="p.kind + ':' + p.id" class="cadm-check">
       <input type="checkbox" :checked="poolChosen(p)" @change="ctrl.choosePool(p, $event.target.checked)">
       <span>{{ poolKind(p.kind) }} {{ p.name }}</span>
@@ -377,7 +373,7 @@ export const DirectoryReview = {
   </fieldset>
   <div v-if="state.preview && !state.stale && hasChanges()" class="cadm-section">
     <section v-if="ctrl.groups().additions.length" class="cadm-section">
-      <h3 class="cadm-subtitle">${LABELS.additions} <span class="pill-status pill-status--pending">{{ ctrl.groups().additions.length }}</span></h3>
+      <h2 class="cadm-subtitle">${LABELS.additions}</h2>
       <ul role="list" aria-label="${LABELS.additions}" class="cadm-rows">
         <li v-for="a in ctrl.groups().additions" :key="key.a(a)">
           <span>{{ actionText(a) }}</span>
@@ -389,7 +385,7 @@ export const DirectoryReview = {
     </section>
     <template v-for="group in ['modifications', 'disabled']" :key="group">
       <section v-if="ctrl.groups()[group].length" class="cadm-section">
-        <h3 class="cadm-subtitle">{{ labels[group] }} <span class="pill-status pill-status--pending">{{ ctrl.groups()[group].length }}</span></h3>
+        <h2 class="cadm-subtitle">{{ labels[group] }}</h2>
         <ul role="list" :aria-label="labels[group]" class="cadm-rows">
           <li v-for="a in ctrl.groups()[group]" :key="key.a(a)">
             <label class="cadm-check"><input type="checkbox" :checked="state.selected[key.a(a)]" @change="ctrl.toggle(key.a(a))">
@@ -400,7 +396,7 @@ export const DirectoryReview = {
       </section>
     </template>
     <section v-if="ctrl.groups().memberships.length" class="cadm-section">
-      <h3 class="cadm-subtitle">${LABELS.memberships} <span class="pill-status pill-status--pending">{{ ctrl.groups().memberships.length }}</span></h3>
+      <h2 class="cadm-subtitle">${LABELS.memberships}</h2>
       <ul role="list" aria-label="${LABELS.memberships}" class="cadm-rows">
         <li v-for="m in ctrl.groups().memberships" :key="key.m(m)">
           <label class="cadm-check"><input type="checkbox" :checked="state.selected[key.m(m)]" @change="ctrl.toggle(key.m(m))">
@@ -417,7 +413,7 @@ export const DirectoryReview = {
     @cancel.prevent="closeConfirmation($refs.confirmDialog)">
     <template v-if="state.confirming">
       <h3 id="clinic-dir-confirm-title" class="cadm-subtitle" tabindex="-1">{{ state.linking ? labels.linkTitle : labels.confirmTitle }}</h3>
-      <p v-if="state.linking">Für {{ actionText(state.linking) }} wird ein Appkonto angelegt und mit dem Verzeichniseintrag verbunden. Das Konto wartet danach auf die Freischaltung.</p>
+      <p v-if="state.linking">Für {{ actionText(state.linking) }} wird ein Konto angelegt, das Sie danach freischalten müssen.</p>
       <template v-else>
         <ul class="cadm-rows cadm-rows--plain" aria-label="Gewählte Änderungen">
           <li v-for="a in ctrl.selection().actions" :key="key.a(a)">{{ actionText(a) }}</li>
