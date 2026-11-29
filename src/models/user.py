@@ -8,7 +8,9 @@ and the Speaker model for tracking speaker profiles used in diarization.
 from datetime import datetime
 from flask_login import UserMixin
 from sqlalchemy import func
+from src.clinic.output_language import CLINIC_DEFAULT_OUTPUT_LANGUAGE
 from src.database import db
+from src.utils.localization import default_language
 
 
 USERNAME_MAX_LENGTH = 120
@@ -35,7 +37,7 @@ class User(db.Model, UserMixin):
     # 'fixed': chosen in Account settings. See src/utils/timezones.py.
     timezone = db.Column(db.String(64), nullable=True)
     timezone_mode = db.Column(db.String(8), nullable=True, default='auto')
-    ui_language = db.Column(db.String(10), nullable=True, default='en')  # For UI language preference (en, es, fr, zh)
+    ui_language = db.Column(db.String(10), nullable=True, default=default_language)  # For UI language preference (en, es, fr, zh)
     summary_prompt = db.Column(db.Text, nullable=True)
     title_prompt = db.Column(db.Text, nullable=True)  # Instructions for AI titles (#400)
     # Inquire content availability (agentic inquire). Transcripts are always
@@ -149,14 +151,9 @@ class User(db.Model, UserMixin):
     last_seen_at = db.Column(db.DateTime, nullable=True)
 
     def __init__(self, **kwargs):
-        # Clinic mode only: an omitted language preference starts as German.
-        # Done here and not as a column default so that an explicitly passed
-        # None (ASR auto-detection, model-selected output) is kept.
-        from src.clinic.config import clinic_mode_enabled
-        if clinic_mode_enabled():
-            kwargs.setdefault('transcription_language', 'de')
-            kwargs.setdefault('output_language', 'German')
-            kwargs.setdefault('ui_language', 'de')
+        kwargs.setdefault('transcription_language', default_language())
+        kwargs.setdefault('output_language', CLINIC_DEFAULT_OUTPUT_LANGUAGE)
+        kwargs.setdefault('ui_language', default_language())
         super().__init__(**kwargs)
 
     def get_id(self):

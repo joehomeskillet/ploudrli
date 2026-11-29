@@ -3,6 +3,9 @@
 
 Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
 
+## SA-27 – Klinikstandards für Sprache, Transkript und Audit
+Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
+
 ## SA-20 – Konto und Anmeldung
 Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Die Staging-Abnahme steht aus.
 

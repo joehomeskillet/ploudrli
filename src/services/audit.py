@@ -51,7 +51,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine, delete, func, select, text
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.pool import NullPool
 
 from src.database import db
@@ -66,6 +66,7 @@ FALLBACK_PREFIX = 'AUDIT-FALLBACK'
 _NONE = frozenset()
 # Keep historical events readable and filterable in the audit log.
 HISTORICAL_EVENTS = {
+    'audit.pruned': ('audit', frozenset({'count', 'cutoff'})),
     'recording.exported': ('access', frozenset({'count'})),
     'auth.sso.unlinked': ('auth', _NONE),
     'auth.sso.linked': ('auth', _NONE),
@@ -118,7 +119,6 @@ EVENTS = {
     # The log itself
     'audit.viewed': ('audit', frozenset({'filters'})),
     'audit.exported': ('audit', frozenset({'filters', 'count', 'format'})),
-    'audit.pruned': ('audit', frozenset({'count', 'cutoff'})),
     'audit.write_failed': ('audit', frozenset({'count'})),
 }
 
@@ -164,7 +164,6 @@ BATCH_SIZE = 200
 RETRY_DELAYS = (1, 5, 15, 60)
 # The busy timeout of the writer's own connection.
 LOCK_WAIT_SECONDS = 5
-PRUNE_BATCH = 5000
 
 _queue = queue.Queue(QUEUE_SIZE)
 _lock = threading.Lock()
@@ -653,18 +652,6 @@ def reset_memory():
 
 
 # --- Pruning ----------------------------------------------------------------
-# Clinic mode (CLINIC_MODE on) makes the table append-only for the application
-# itself (R-031): prune_audit_events removes nothing and only reports the rows
-# it withholds. Removing audit rows is then the task of a separate retention
-# process that runs under its own database role (the application role has no
-# delete privilege on audit_event, see tests/clinic/test_audit_database_role.py)
-# and under an approved RetentionPolicy. plan_privileged_retention is the input
-# for that process: it checks the policy and counts the eligible rows, and it
-# never deletes. The process itself, its role and its approval are operated and
-# documented outside the application; a database superuser remains able to
-# remove rows, which is the documented residual risk.
-
-# Archive evidence is kept by every pruning run, clinic mode or not.
 PROTECTED_EVENTS = ('recording.archived', 'recording.unarchived')
 RETENTION_BOUNDARY = 'separate_privileged_retention'
 
@@ -687,11 +674,6 @@ class RetentionPolicyRejected(ValueError):
         super().__init__(code)
 
 
-def _clinic_mode():
-    from src.clinic.config import clinic_mode_enabled
-    return clinic_mode_enabled()
-
-
 def _aged_rows(cutoff):
     """Rows older than cutoff that a pruning run may consider (archive evidence excluded)."""
     table = AuditEvent.__table__
@@ -701,7 +683,7 @@ def _aged_rows(cutoff):
 
 
 def retention_boundary(now=None):
-    """What ordinary pruning withholds in clinic mode. Reads only."""
+    """What ordinary pruning withholds. Reads only."""
     days = retention_days()
     cutoff = (now or datetime.utcnow()) - timedelta(days=days) if days > 0 else None
     return {
@@ -748,42 +730,12 @@ def plan_privileged_retention(policy, reviewed_version, now=None):
     }
 
 
-def prune_audit_events(now=None):
-    """Delete the rows older than audit_log_retention_days, in batches, then
-    record the run. Returns the number of rows removed.
-
-    This is the only statement in the application that deletes from
-    audit_event (tests/test_audit_log_core.py asserts it). In clinic mode it
-    removes nothing and logs the retention boundary instead.
-    """
-    if _clinic_mode():
-        report = retention_boundary(now)
-        _log(logging.INFO, 'Audit pruning withheld (%s): %d row(s) past cutoff %s kept',
-             report['boundary'], report['withheld'], report['cutoff'])
-        return 0
-    days = retention_days()
-    if days <= 0:
-        return 0
-    now = now or datetime.utcnow()
-    cutoff = now - timedelta(days=days)
-    table = AuditEvent.__table__
-    removed = 0
-    while True:
-        ids = select(table.c.id).where(
-            table.c.created_at < cutoff,
-            table.c.event.notin_(PROTECTED_EVENTS),
-        ).order_by(table.c.id).limit(PRUNE_BATCH)
-        result = db.session.execute(delete(table).where(table.c.id.in_(ids)))
-        db.session.commit()
-        count = result.rowcount or 0
-        removed += count
-        if count < PRUNE_BATCH:
-            break
-    if removed:
-        record_in_tx('audit.pruned', actor_kind='system',
-                     details={'count': removed, 'cutoff': cutoff.strftime('%Y-%m-%dT%H:%M:%S')})
-        db.session.commit()
-    return removed
+def prune_audit_events(now=None) -> int:
+    """Report rows withheld for the separate privileged retention process."""
+    report = retention_boundary(now)
+    _log(logging.INFO, 'Audit pruning withheld (%s): %d row(s) past cutoff %s kept',
+         report['boundary'], report['withheld'], report['cutoff'])
+    return 0
 
 
 # --- Reading (admin routes) -------------------------------------------------

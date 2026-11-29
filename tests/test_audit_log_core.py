@@ -325,25 +325,22 @@ def _old_row(days, marker):
                        created_at=datetime.utcnow() - timedelta(days=days))
 
 
-def test_pruning_respects_the_cutoff_and_records_the_run(monkeypatch):
+def test_pruning_reports_the_cutoff_without_removing_rows():
     with app.app_context():
         start = _max_id()
+        now = datetime.utcnow()
+        previous = audit.retention_boundary(now)['withheld']
         _old_row(400, 111)
         _old_row(366, 112)
         _old_row(364, 113)
         _old_row(1, 114)
         db.session.commit()
-        monkeypatch.setattr(audit, 'PRUNE_BATCH', 1)
-        removed = audit.prune_audit_events()
-        assert removed >= 2
-        rows = _rows_after(start)
-        assert [r.target_user_id for r in rows if r.event == 'admin.user.unlocked'] == [113, 114]
-        pruned = [r for r in rows if r.event == 'audit.pruned']
-        assert len(pruned) == 1 and pruned[0].details['count'] == removed
-        assert pruned[0].actor_kind == 'system' and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', pruned[0].details['cutoff'])
-        # Nothing left to remove: no further row.
-        assert audit.prune_audit_events() == 0
-        assert len([r for r in _rows_after(start) if r.event == 'audit.pruned']) == 1
+        report = audit.retention_boundary(now)
+        assert report['cutoff'] == (now - timedelta(days=365)).strftime('%Y-%m-%dT%H:%M:%S')
+        assert report['withheld'] == previous + 2
+        assert audit.prune_audit_events(now) == audit.prune_audit_events(now) == 0
+        assert [r.target_user_id for r in _rows_after(start)] == [111, 112, 113, 114]
+        assert audit.retention_boundary(now) == report
 
 
 def test_retention_zero_keeps_everything():
@@ -355,8 +352,9 @@ def test_retention_zero_keeps_everything():
         assert audit.prune_audit_events() == 0
         assert [r.target_user_id for r in _rows_after(start)] == [121]
         _set('audit_log_retention_days', '30')
-        assert audit.prune_audit_events() >= 1
-        assert [r.event for r in _rows_after(start)] == ['audit.pruned']
+        assert audit.retention_boundary()['withheld'] >= 1
+        assert audit.prune_audit_events() == 0
+        assert [r.target_user_id for r in _rows_after(start)] == [121]
 
 
 def test_the_daily_maintenance_prunes_the_audit_log(monkeypatch):
@@ -388,8 +386,7 @@ def test_the_orm_refuses_update_and_delete():
         assert db.session.get(AuditEvent, row.id).outcome == 'success'
 
 
-def test_no_other_code_updates_or_deletes_the_table():
-    """The only delete is the pruning statement; nothing updates a row."""
+def test_no_app_code_updates_or_deletes_the_table():
     offenders = []
     patterns = [
         re.compile(r'AuditEvent\.query[^\n]*\.(delete|update)\('),
@@ -405,7 +402,7 @@ def test_no_other_code_updates_or_deletes_the_table():
                 offenders.append(f'{path.relative_to(ROOT)}: {pattern.pattern}')
     assert offenders == []
     service = (ROOT / 'src' / 'services' / 'audit.py').read_text(encoding='utf-8')
-    assert service.count('delete(table)') == 1
+    assert 'delete(table)' not in service
     assert 'update(' not in service
     routes = (ROOT / 'src' / 'api' / 'admin.py').read_text(encoding='utf-8')
     for line in routes.splitlines():
