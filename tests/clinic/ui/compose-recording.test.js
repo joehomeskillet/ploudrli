@@ -80,8 +80,8 @@ it('requires one of four templates and saves private recordings without sending 
         await c.stop();
         const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
-        expect(c.model().plannedDestination).toBe('');
+            useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition,
+            plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recordingType: kind, useSpeechRecognition: requiresRecognition,
