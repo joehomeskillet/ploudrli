@@ -1322,6 +1322,7 @@ describe('view registration and setup', () => {
         const preventDefault = vi.fn();
         const press = (key, extra) => dispatch({ key, target: doc.body, preventDefault, ...extra });
         expect(view.shortcuts.value.privateStart).toBe('Control+K');
+        expect(view.shortcuts.value.reportType).toBeNull();
         expect(view.shortcuts.value.start).toBeNull();
         await press('k', { ctrlKey: true, target: note });
         doc.hasFocus.mockReturnValue(true);
@@ -1333,6 +1334,10 @@ describe('view registration and setup', () => {
         expect(rec.startRecording).not.toHaveBeenCalled();
         await press('k', { ctrlKey: true, target: note });
         expect(preventDefault).toHaveBeenCalledOnce();
+        expect(view.selectedType.value.id).toBe('notiz');
+        expect(view.shortcuts.value.start).toBe('Control+K');
+        expect(rec.startRecording).not.toHaveBeenCalled();
+        await press('k', { ctrlKey: true });
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(view.m.value.phase).toBe('recording');
         expect(view.m.value.recordingType).toBe('notiz');

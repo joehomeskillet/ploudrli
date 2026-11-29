@@ -44,6 +44,13 @@ def app_base(tmp_path_factory):
         yield base
 
 
+@pytest.fixture
+def private_note_app(tmp_path):
+    # Upload cases keep report drafts in the shared app between tests.
+    with _serve_p04_app(tmp_path) as base:
+        yield base
+
+
 @pytest.fixture(scope="module")
 def browser():
     # Share one sync Playwright instance with the role_states fixture.
@@ -331,6 +338,45 @@ def test_wide_touch_tablet_has_no_file_picker(browser, app_base, recorder_author
         context.close()
 
 
+def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_app):
+    app_base = private_note_app
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
+    try:
+        page = context.new_page()
+        page.goto(app_base + "/#/neu")
+        view = page.get_by_test_id("clinic-recording-view")
+        view.get_by_test_id("rec-start-notiz").click()
+        view.get_by_test_id("rec-begin").click()
+        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
+        view.get_by_test_id("rec-stop").click()
+        save = view.get_by_test_id("rec-send")
+        expect(save).to_have_text("Aufnahme speichern")
+        with page.expect_response(app_base + "/upload") as upload:
+            save.click()
+        assert upload.value.status == 202, upload.value.text()
+        private = upload.value.json()
+        assert private["recording_type"] == "notiz"
+        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
+        expect(view.get_by_test_id("created-id")).to_have_text(private["dictation_id"])
+        expect(view.get_by_test_id("submit-draft")).to_have_count(0)
+        view.get_by_test_id("open-created").click()
+        with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
+            page.get_by_role("button", name="In den Papierkorb").click()
+        assert trash.value.ok, trash.value.text()
+        assert trash.value.status == 204, trash.value.text()
+        page.get_by_test_id("nav-recordings").click()
+        row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
+        expect(row).to_have_count(0)
+        page.get_by_role("button", name="Papierkorb", exact=True).click()
+        expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
+        page.get_by_role("button", name="Wiederherstellen").click()
+        expect(row).to_be_visible()
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Privat gespeichert – Sie müssen nichts tun")
+        expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
+    finally:
+        context.close()
+
+
 @pytest.fixture(scope="module")
 def recorder_author(browser, app_base):
     return support.login(browser, app_base, support.ROLES["author"])
@@ -373,7 +419,8 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         view = page.get_by_test_id("clinic-recording-view")
         status = view.get_by_test_id("status")
         start = view.get_by_test_id("rec-begin")
-        meter = view.get_by_role("meter", name="Mikrofonpegel")
+        meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
+        bars = view.get_by_test_id("recorder-meter-bars")
         devices = view.locator(".recorder-devices")
         settings = view.locator(".recorder-settings")
         out = os.environ.get("RD01_ARTIFACTS")
@@ -388,6 +435,10 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
                 return
             stem = Path(out) / f"rd01-{state}-{size}-{theme}"
             stem.parent.mkdir(parents=True, exist_ok=True)
+            view.evaluate("""el => {
+                for (let node = el; node; node = node.parentElement) node.scrollTop = 0;
+                window.scrollTo(0, 0);
+            }""")
             page.screenshot(path=stem.with_suffix(".png"), animations="disabled", caret="hide")
             html = page.evaluate("""staticPath => {
                 const copy = document.documentElement.cloneNode(true);
@@ -411,7 +462,10 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         assert page.evaluate("window.microphoneRequests") == 0
         expect(status).to_have_text("Mikrofon wird beim Start geprüft.")
         expect(settings).not_to_have_attribute("open", "")
+        expect(meter).to_have_attribute("aria-valuenow", "0")
         expect(meter).to_have_attribute("aria-valuetext", "Inaktiv")
+        expect(bars.locator(".is-lit")).to_have_count(0)
+        expect(view.get_by_test_id("record-level-caption")).to_be_visible()
         capture("bereit")
 
         if size == "390x844":
@@ -457,7 +511,7 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         expect(status).to_have_text("Mikrofon zeichnet auf")
         expect(view.get_by_test_id("rec-stop")).to_be_focused()
         expect(meter).to_have_attribute("aria-valuenow", re.compile(r"^[1-9]\d*$"))
-        expect(meter.locator(".is-lit").first).to_be_visible()
+        expect(bars.locator(".is-lit").first).to_be_visible()
         elapsed = view.get_by_test_id("elapsed")
         expect(elapsed).not_to_have_text("00:00")
         expect(elapsed).to_have_attribute("aria-live", "off")
@@ -468,6 +522,7 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         page.keyboard.press("Enter")
         expect(view.get_by_role("heading", name="Aufnahme pausiert")).to_be_visible()
         expect(meter).to_have_attribute("aria-valuenow", "0")
+        expect(meter).to_have_attribute("aria-valuetext", "Inaktiv")
         frozen = elapsed.inner_text()
         resume = view.get_by_test_id("rec-resume")
         expect(resume).to_be_focused()
@@ -811,10 +866,11 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             assert not (overflow['document'] or overflow['body']), overflow
 
         capture('empty')
+        view.get_by_test_id('rec-start').click()
+        view.get_by_text('Aufnahmeeinstellungen', exact=True).click()
         recognition = view.get_by_role('switch', name='Spracherkennung')
         recognition.click()
         expect(recognition).to_have_attribute('aria-checked', 'false')
-        view.get_by_test_id('rec-start').click()
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
