@@ -3608,6 +3608,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicRecorderMount = ref(null);
             const clinicRecorderTake = ref(false);
+            const clinicRecorderType = ref(null);
             const clinicRecorderCanSend = ref(false);
             const clinicRecorderBusy = ref(false);
             const clinicRecorderKey = ref(0);
@@ -3688,10 +3689,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const offline = clinicOffline.value;
                 return offline?.controller.unlock(offline.getWrapped);
             };
-            const updateClinicTake = ({ open, busy, privateTake }) => {
+            const updateClinicTake = ({ open, busy, privateTake, recordingType }) => {
                 const recorderOnlyTake = recorderOnly.value || (clinicCorrectionId.value && !clinicCorrectionVisible.value);
                 if (open && recorderOnlyTake) clinicRecorderTake.value = true;
                 if (!open) clinicRecorderTake.value = false;
+                clinicRecorderType.value = open ? recordingType : null;
                 clinicRecorderCanSend.value = open && !privateTake;
                 clinicRecorderBusy.value = busy && Boolean(recorderOnlyTake);
             };
@@ -6104,7 +6106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 dictation views (v8-70)
                 // V8 menu views (v8-71)
                 clinicMenuViews, clinicMenuActions, clinicMenuToolbarVisible, clinicRecorder, clinicUploadFile, clinicMicrophone, clinicOffline,
-                clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
+                clinicRecorderMount, clinicRecorderTake, clinicRecorderType, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, openRecorderOnlyPrivate, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
                 clinicLiveMount, openClinicLiveCorrection, openClinicMenuDictation,

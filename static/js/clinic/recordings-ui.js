@@ -31,7 +31,21 @@ export const RECORDING_TYPE_ICONS = Object.freeze({
     patientengespraech: 'M14 3H5a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3v4l5-4h4a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3ZM19 8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3v3l-4-3h-4a3 3 0 0 1-3-3',
     notiz: 'M11 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M7 8h3M7 12h2M7 16h2M17 3a2.1 2.1 0 0 1 3 3l-8 8-4 1 1-4ZM15 5l3 3',
 });
+
 export const isPrivateRecordingType = (kind) => kind !== 'bericht' && Object.hasOwn(RECORDING_TYPES, kind);
+
+
+export function recordingTypePresentation(kind) {
+    const typeLabel = Object.hasOwn(RECORDING_TYPES, kind) ? RECORDING_TYPES[kind] : '';
+    const isReport = kind === 'bericht';
+    return {
+        typeLabel,
+        typeIcon: typeLabel ? RECORDING_TYPE_ICONS[kind] : '',
+        routingLabel: typeLabel ? (isReport ? 'Sekretariat' : 'Nur für mich') : '',
+        isReport,
+    };
+}
+
 const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
     Object.entries(STATUS_LABELS).filter(([status]) => status !== ARCHIVE_STATUS),
 ));
@@ -281,8 +295,8 @@ export function toViewRow(item, userId) {
     const source = item && item.time_source;
     const fallback = source !== 'recorded';
     const kind = item.recording_type ?? 'bericht';
-    const typeLabel = Object.hasOwn(RECORDING_TYPES, kind) ? RECORDING_TYPES[kind] : '';
-    const isReport = kind === 'bericht';
+    const type = recordingTypePresentation(kind);
+    const { typeLabel, isReport } = type;
     const pools = (isReport && Array.isArray(item.staff_pools) ? item.staff_pools : []).map((p) => p && p.name).filter(Boolean);
     const sharedTeams = (isReport && Array.isArray(item.shared_with_staff_pools) ? item.shared_with_staff_pools : [])
         .map((pool) => pool?.name).filter(Boolean);
@@ -326,10 +340,7 @@ export function toViewRow(item, userId) {
         time,
         datetime,
         recordingType: kind,
-        typeLabel,
-        typeIcon: typeLabel ? RECORDING_TYPE_ICONS[kind] : '',
-        routingLabel: typeLabel ? (isReport ? 'Sekretariat' : 'Nur für mich') : '',
-        isReport,
+        ...type,
         statusClass: isReport ? (Object.hasOwn(STATUS_TINT, item.workflow_status) ? STATUS_TINT[item.workflow_status] : 'neu') : '',
         ariaLabel: [heading, TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ': ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
             seconds === null ? '' : formatAudioDuration(seconds)].filter(Boolean).join(', '),
