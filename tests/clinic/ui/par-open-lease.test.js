@@ -72,6 +72,16 @@ function correction(server, id, options = {}) {
     });
 }
 
+function bindPlayableAudio(controller) {
+    const audio = Object.assign(new EventTarget(), { readyState: 1 });
+    audio.getAttribute = () => controller.editor.audio.value.src;
+    Object.defineProperties(audio, {
+        src: { get: () => new URL(audio.getAttribute('src'), 'http://localhost').href },
+        currentSrc: { get: () => audio.src },
+    });
+    controller.bindAudio(audio);
+}
+
 function writes(server) {
     return server.calls.filter(([, method]) => method === 'POST');
 }
@@ -90,6 +100,7 @@ describe('PAR-WF-007 edit lease lifecycle', () => {
             expect(server.calls).toContainEqual([1, 'GET', base + '/alignment?audio_revision_id=audio1&transcript_revision_id=r0']);
             expect(writes(server)).toEqual([[1, 'POST', leases]]);
 
+            bindPlayableAudio(c);
             await c.load();
             expect(writes(server)).toEqual([[1, 'POST', leases], [1, 'POST', base + '/alignment']]);
         } finally {
@@ -107,6 +118,7 @@ describe('PAR-WF-007 edit lease lifecycle', () => {
             expect(writes(server)).toEqual([[1, 'POST', leases]]);
 
             expect(a.setText('Neue gespeicherte Fassung')).toBe(true);
+            bindPlayableAudio(a);
             expect((await a.save()).ok).toBe(true);
             expect(writes(server)).toEqual([
                 [1, 'POST', leases], [1, 'POST', base + '/correction/save'], [1, 'POST', base + '/alignment'],

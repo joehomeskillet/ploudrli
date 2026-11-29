@@ -585,7 +585,9 @@ describe('loading and shared state', () => {
         const client = fakeClient(base({
             'GET /dictations/d1/leases': ok({ may_acquire: true }),
             'GET /transcript-revisions/r1/document': ok({ document_hash: 'synthetic-hash' }),
-            'GET /alignment?audio_revision_id=a1&transcript_revision_id=r1': fail('http', 404, 'Keine Ausrichtung'),
+            'GET /alignment?audio_revision_id=a1&transcript_revision_id=r1': {
+                ...fail('http', 404, 'Keine Ausrichtung'), code: 'ALIGNMENT_NOT_FOUND',
+            },
             'POST /alignment': ok({ state: 'failed' }),
         }));
         const c = controllerFor(client, { openMode: 'correction' });
@@ -597,6 +599,8 @@ describe('loading and shared state', () => {
             expect(c.editor.canEdit.value).toBe(true);
             expect(count(client, 'POST', '/alignment')).toBe(0);
 
+            await c.load();
+            expect(count(client, 'POST', '/alignment')).toBe(0);
             audio.src = new URL(c.editor.audio.value.src, 'http://localhost').href;
             audio.getAttribute = () => c.editor.audio.value.src;
             audio.readyState = 1;
