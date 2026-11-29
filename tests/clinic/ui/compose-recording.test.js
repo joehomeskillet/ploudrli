@@ -96,6 +96,15 @@ it('requires one of four templates and saves private recordings without sending 
     expect(request).not.toHaveBeenCalled();
 });
 
+it('keeps the recording type fixed when appending to a saved draft', async () => {
+    const { c, rec } = make({
+        options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
+    });
+    expect(c.start('notiz')).toMatchObject({ ok: false });
+    expect(rec.startRecording).not.toHaveBeenCalled();
+    expect((await c.start('bericht')).ok).toBe(true);
+});
+
 describe('recording view controller', () => {
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make({ options: { oneButton: true, preflightOnMount: true } });
