@@ -2014,6 +2014,7 @@
 
         const { createApp, ref, computed, markRaw, onMounted } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
+        const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
         const client = createClinicApiClient();
         const CentralPreferences = markRaw(createCentralPreferencesComponent(window.Vue, client));
