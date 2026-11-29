@@ -124,8 +124,9 @@ def test_extract_speaker_samples_writes_nothing_in_clinic_mode(clinic_on, tmp_pa
     assert list(tmp_path.glob('speaker_*_sample.mp3')) == []
 
 
-def test_extract_speaker_samples_upstream_unchanged(clinic_off, tmp_path):
+def test_extract_speaker_samples_writes_nothing_without_clinic_mode(clinic_off, tmp_path):
+    # SA-24: the stock extraction is removed; the retired switch changes nothing.
     out, run = _extract(tmp_path)
-    assert set(out) == {'A', 'B'}
-    assert sorted(p.name for p in tmp_path.glob('speaker_*_sample.mp3')) == [
-        'speaker_A_sample.mp3', 'speaker_B_sample.mp3']
+    assert out == {}
+    run.assert_not_called()
+    assert list(tmp_path.glob('speaker_*_sample.mp3')) == []

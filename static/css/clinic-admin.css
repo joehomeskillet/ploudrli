@@ -58,8 +58,6 @@
     padding: 0 var(--sp-3);
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--text-muted);
 }
 .cadm-nav__item {
@@ -203,10 +201,12 @@
 .cadm-table thead th {
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--text-muted);
     white-space: nowrap;
+}
+.v8-ui thead .t-label {
+    text-transform: none;
+    letter-spacing: normal;
 }
 .cadm-table tbody tr + tr { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-table tbody tr:hover { background: var(--bg-tertiary); }
@@ -642,22 +642,23 @@
 
 .cadm .clinic-vocabulary-view .vocabulary-ui > .filterbar { margin-block: 0; }
 .cadm .clinic-vocabulary-view .vocabulary-ui .filterbar label { margin: 0; }
-.cadm .clinic-vocabulary-view .vocabulary-ui .filterbar select { appearance: auto; }
+.v8-ui .vocabulary-ui .voc-filters select { appearance: auto; }
 
 /* P13: one visible list selection, compact filters, persistent live feedback. */
 .cadm .clinic-vocabulary-view .vocabulary-ui { position: relative; gap: var(--sp-3); }
 .cadm .clinic-vocabulary-view .vocabulary-ui > h2 { margin: 0; }
-.cadm .clinic-vocabulary-view .voc-filters {
+.v8-ui .vocabulary-ui .voc-filters {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
     align-items: end;
 }
-.cadm .clinic-vocabulary-view .voc-filters-can-add {
-    grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+.v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; }
+.v8-ui .vocabulary-ui .voc-filters :is(input, select) { width: 100%; max-width: none; }
+.v8-ui .voc-filters .voc-search-field select {
+    min-height: 48px !important;
+    border-color: var(--v8-text-2);
 }
-.cadm .clinic-vocabulary-view .voc-filters .field { min-width: 0; }
-.cadm .clinic-vocabulary-view .voc-filters :is(input, select) { width: 100%; max-width: none; }
-.cadm .clinic-vocabulary-view .voc-pool-feedback { grid-column: 1 / -1; font-size: var(--fs-label); }
+.v8-ui .vocabulary-ui .voc-pool-feedback { grid-column: 1 / -1; font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-result-count { margin: 0; color: var(--v8-text-2); font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-feedback.voc-quiet,
 .cadm .clinic-vocabulary-view .voc-feedback .voc-scope {
@@ -686,6 +687,24 @@
 }
 .v8-ui .voc-entry-table { white-space: normal; }
 .v8-ui .voc-entry-table .wrap { min-width: 0; overflow-wrap: anywhere; }
+.v8-ui .vocabulary-ui .voc-entry-table .voc-select-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 48px;
+    min-height: 48px;
+    margin: 0;
+    cursor: pointer;
+}
+.v8-ui .voc-select-entry input { flex: none; }
+.v8-ui .voc-delete-entries {
+    max-height: min(30vh, 16rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    margin: 0;
+    padding-inline-start: var(--sp-5);
+    list-style: disc;
+}
 .v8-ui .voc-editor {
     border: 1px solid var(--line);
     border-radius: var(--radius);

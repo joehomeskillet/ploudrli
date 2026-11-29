@@ -509,7 +509,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const editorHash = '#/diktat';
             const dictationUuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
             const defaultClinicView = appRootElement?.dataset?.clinicCaseView ? 'clinic-worklist' : 'clinic-recordings';
-            const clinicOriginFor = (view) => view === 'clinic-worklist' ? view : 'clinic-recordings';
+            const clinicOriginFor = (view) => ['clinic-worklist', 'clinic-live'].includes(view) ? view : 'clinic-recordings';
             const isClinicDictationView = (view) => Object.hasOwn(CLINIC_DICTATION_HASH, view);
             const clinicRouteFor = (hash, state = {}) => {
                 const origin = clinicOriginFor(state.origin);
@@ -553,6 +553,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicCorrectionAdapter = adapter;
                 return () => { if (clinicCorrectionAdapter === adapter) clinicCorrectionAdapter = null; };
             };
+            const shouldReviewOnClose = () => clinicOrigin.value === 'clinic-live';
             // The correction view gets the user's permissions from the server.
             let clinicOpenAttempt = 0;
             watch([currentView, recorderOnly], () => { clinicOpenAttempt += 1; }, { flush: 'sync' });
@@ -656,7 +657,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                     && (route.mode ?? null) === (history.state?.openMode ?? null);
                 if (!same) {
                     const marker = markerFor(clinicEntry.index + 1, hash);
-                    const url = route.view === 'clinic-correction' ? window.location.pathname + hash : hash;
+                    const url = route.view === 'clinic-correction' ? window.location.pathname + hash
+                        : route.view === 'clinic-live' && clinicLiveId.value
+                            ? window.location.pathname + '?dictation=' + encodeURIComponent(clinicLiveId.value) + hash : hash;
                     history.pushState({ ...state, clinicEntry: marker }, '', url);
                     clinicEntry = observeClinicEntry();
                 }
@@ -705,7 +708,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                     const action = editor?.hasDraft() ? await chooseClinicDeparture() : 'save';
                     attempt.result = !recorderOnly.value && action !== 'cancel'
-                        && Boolean(await editor?.depart(action));
+                        && Boolean(await editor?.depart(action, { review: attempt.review }));
                 } catch {
                     attempt.result = false;
                 } finally {
@@ -714,18 +717,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                     else resolveClinicNavigation(attempt);
                 }
             };
-            const beginClinicDeparture = (route, entry = null) => {
-                const attempt = { route, entry, focus: document.activeElement, result: null, restoringFrom: entry };
+            const beginClinicDeparture = (route, entry = null, review = false) => {
+                const attempt = { route, entry, review, focus: document.activeElement, result: null, restoringFrom: entry };
                 pendingClinicNavigation = attempt;
                 return attempt;
             };
-            const navigateClinic = (route, alreadyClosed = false) => {
+            const navigateClinic = (route, alreadyClosed = false, review = false) => {
                 if (pendingClinicNavigation) return;
                 if (!alreadyClosed && needsClinicDeparture(route)) {
-                    void checkClinicDeparture(beginClinicDeparture(route));
+                    void checkClinicDeparture(beginClinicDeparture(route, null, review));
                 } else pushClinicRoute(route);
             };
-            const requestClinicCorrectionClose = () => navigateClinic({ view: clinicOrigin.value });
+            const requestClinicCorrectionClose = () => navigateClinic({ view: clinicOrigin.value }, false, shouldReviewOnClose());
             const closeClinicCorrection = () => navigateClinic({ view: clinicOrigin.value }, true);
             const goClinicView = (view) => navigateClinic({ view });
             const guardClinicHeaderLink = (event) => {
@@ -781,7 +784,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 applyClinicRoute(route);
             };
             if (clinicWorklist) {
-                if (!window.location.hash && !initialMobileView) {
+                if (initialEditorId && window.location.search) {
+                    history.replaceState(history.state, '', window.location.pathname + window.location.hash);
+                } else if (!window.location.hash && !initialMobileView) {
                     history.replaceState(history.state, '', CLINIC_VIEW_HASH[initialClinicRoute.view]);
                 }
                 clinicEntry = observeClinicEntry();
@@ -3263,7 +3268,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicMenuToolbarVisible = computed(() => clinicMenuActions.some((entry) => entry.view === currentView.value));
             const clinicFormats = clinicMenu ? clinicRecordingFormats() : [];
             // Recorded takes and selected files share the same upload and server receipt.
-            const clinicUploadFile = async (file, recordingTitle, { recordingType, useSpeechRecognition = true, clientUploadId } = {}) => {
+            const clinicUploadFile = async (file, recordingTitle, {
+                id: takeId, retry, recordingType, recording_type = recordingType, useSpeechRecognition = true, clientUploadId,
+            } = {}) => {
+                const signal = takeId ? AbortSignal.timeout(120_000) : undefined;
+                if (takeId && retry) {
+                    const saved = await fetch('/api/clinic/v1/recording-takes/' + encodeURIComponent(takeId), {
+                        cache: 'no-store', signal,
+                    });
+                    if (saved.ok) return saved.json();
+                    if (saved.status !== 404) throw new Error('take_lookup_failed');
+                }
                 const body = new FormData();
                 body.append('use_speech_recognition', String(useSpeechRecognition));
                 if (clientUploadId) body.append('client_upload_id', clientUploadId);
@@ -3279,9 +3294,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     body.append('title', recordingTitle);
                     body.append('from_recorder', 'true');
                 }
-                if (recordingType) body.append('recording_type', recordingType);
+                if (takeId) body.append('clinic_take_id', takeId);
+                if (recording_type) body.append('recording_type', recording_type);
                 const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
-                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body });
+                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
                 if (!response.ok) throw new Error('upload_failed');
                 return response.json();
             };
@@ -3541,6 +3557,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 url.searchParams.set('dictation', id);
                 window.history.replaceState(window.history.state, '', url);
                 clinicLiveId.value = id;
+            };
+            const openClinicLiveCorrection = (id) => {
+                if (currentView.value !== 'clinic-live' || id !== clinicLiveId.value) return;
+                clinicOpenedRows.delete(id);
+                navigateClinic({ view: 'clinic-correction', id, origin: 'clinic-live', mode: 'correction' });
             };
             // A view that creates or lists dictations hands over to the existing correction view; the archive is read only.
             const openClinicMenuDictation = (payload) => openClinicDictation({
@@ -5959,7 +5980,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicCorrectionId, clinicCorrectionVisible, clinicRecorderSurfaceOnly, clinicOpenMode, clinicCorrectionRow,
                 clinicListMount, clinicViewMount, clinicOrigin, clinicActiveTab, goClinicView, guardClinicHeaderLink,
                 clinicDepartureDialog, registerClinicDeparture,
-                openClinicDictation, closeClinicCorrection,
+                openClinicDictation, closeClinicCorrection, shouldReviewOnClose,
                 requestClinicCorrectionClose, clinicAudioContextFactory,
                 // V8 dictation views (v8-70)
                 clinicDictationId, clinicDictationViewActive, clinicDictationLinks: CLINIC_DICTATION_LINKS,
@@ -5970,7 +5991,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecorderMount, clinicRecorderTake, clinicRecorderCanSend, clinicRecorderBusy, clinicRecorderKey, clinicRecorderTarget,
                 clinicOpenRecordings, clinicOpenRecordingMessage, openRecorderOnly, resumeRecorderOnly, recorderOnlyHome, updateClinicTake,
                 openRecoveryRecorder, unlockClinicRecovery, clinicRecoveryBusy, clinicRecoveryMessage, clinicServerRecovery, clinicInterrupted, sendServerRecovery,
-                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicMenuDictation,
+                clinicLiveId, clinicLiveDraft, clinicLiveChoices, openClinicLive, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps
