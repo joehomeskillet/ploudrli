@@ -11,7 +11,7 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
 from test_audit_richtext_graphics import png, scopes as scopes
 
-from src.app import app as real_app, load_user, load_user_from_request
+from src.app import app as real_app, load_user
 from src.clinic.richtext_graphics import MAX_BYTES, GraphicReference, GraphicStore
 from src.clinic.routes_richtext_graphics import create_blueprint
 from src.database import db
@@ -27,7 +27,6 @@ def web(scopes: list[str], tmp_path: Path) -> Flask:
     db.init_app(app)
     login = LoginManager(app)
     login.user_loader(load_user)
-    login.request_loader(load_user_from_request)
 
     @app.get("/test/csrf", defaults={"uid": None})
     @app.get("/test/csrf/<int:uid>")
@@ -107,6 +106,26 @@ def test_invalid_graphic_uploads_leave_no_objects(web, scopes, world, tmp_path, 
                            headers={"X-CSRFToken": token})
     assert response.status_code == status
     assert not list(tmp_path.rglob("*"))
+
+
+@pytest.mark.parametrize("mode", [None, "0", "1"], ids=["unset", "zero", "one"])
+def test_graphic_route_ignores_the_retired_switch(web, scopes, world, monkeypatch, mode) -> None:
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
+    url = _collection(scopes[0])
+    owner = web.test_client()
+    token = owner.get(f"/test/csrf/{world['user_a']}").json["token"]
+    assert owner.post(url, data=png(), content_type="image/png").status_code == 403
+    created = owner.post(url, data=png(), content_type="image/png", headers={"X-CSRFToken": token})
+    assert created.status_code == 201
+    location = urlsplit(created.headers["Location"]).path
+    assert owner.get(location).data == png()
+    other = web.test_client()
+    other.get(f"/test/csrf/{world['user_b']}")
+    assert other.get(location).status_code == 404
+    assert web.test_client().get(location).status_code == 401
 
 
 def test_graphic_requires_browser_session_and_csrf_for_writes(web, scopes, world) -> None:
