@@ -107,6 +107,7 @@ def handoff_server(clinic_on, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         db.session.add_all([
             GroupMembership(group_id=group.id, user_id=lead, role='admin'),
             GroupMembership(group_id=group.id, user_id=typist, role='member'),
+            pools.ClinicAuthorPoolMember(pool_id=pool.id, user_id=author, created_by=admin),
             pools.ClinicPoolRoute(author_pool_id=pool.id, staff_pool_id=staff.id, created_by=author),
         ])
 
