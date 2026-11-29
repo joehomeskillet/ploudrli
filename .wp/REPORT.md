@@ -805,190 +805,626 @@ Der Brief begrenzt die Ausführung auf CSS-Build, JS-Syntax und npm. Browser- un
 
 WP-REPORT: DONE — Listenlayout und Ladezustände umgesetzt, die geänderten JS-Testsuiten bestanden.
 
-# AD-S2 – Inhalte
+---
 
-Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-s2`  
-Branch `clinic/ad-s2-admin-cleanup`  
-Basis `51f7aa3a5099f2a57ea8a83316c31885279509db`
+# AD-S3 – Richtlinien und Betrieb
 
-## Darstellung
+Branch `clinic/ad-s3-admin-cleanup` im Worktree `/nvmetank1/projects/speakr/.claude/worktrees/ad-s3`. Getestete Ausgangsbasis `51f7aa3a5099f2a57ea8a83316c31885279509db` von `fork/dev`.
 
-Kategorien, Regeln und Spalten verwenden flache Zeilen und ruhigere Aktionen. Wortschatz, Befehle und Vorlagen behalten einen scrollbaren Bereich pro Register. Wiederholte Überschriften und Rahmungen innerhalb dieser Bereiche entfallen. Selten benötigte Felder stehen unter «Weitere Einstellungen». Vorschauen, Upload, Zuweisung und Versionsverlauf lassen sich separat öffnen. Eingabefelder, Tastaturkürzel, Berechtigungsprüfungen und API-Aufrufe bleiben erhalten. Die Darstellung verwendet die bestehenden Farbtokens für beide Themes.
+Die neun zugewiesenen Module verwenden kürzere Texte, flache Abschnitte und aufklappbare Zusatzoptionen. Funktionsaufrufe, Eingabefelder, Wiederholaktionen und Berechtigungsprüfungen bleiben verfügbar. Die Auftrags- und Versionsreferenzen bleiben für Zuordnung und Support auffindbar. Die Darstellung nutzt die vorhandenen Designfarben und Klassen.
 
-## Texte vorher und nachher
+Die Seite `/admin` bezieht ihren Rahmen samt Brotkrumennavigation und Seitennavigation aus `templates/admin.html`. Diese Datei und das aus `compose-resources.js` eingebundene Sprachprofilformular gehören anderen Arbeitspaketen. `fork/dev` ist während der Arbeit weitergelaufen und enthält ebenfalls einen Bericht unter `.wp/REPORT.md`. Die nachstehenden Ergebnisse gelten für den zugewiesenen Branch.
 
-| Bereich | Vorher | Nachher |
-| --- | --- | --- |
-| Kategorien | «Kategorien je Feld festlegen und die Auswahl im Sendeformular prüfen.» und «Kategoriefelder» | Seitentitel «Kategorien» |
-| Kategorien | «Name des neuen Kategoriesets», «Kategorieset anlegen» | «Name der Gruppe», «Gruppe anlegen» |
-| Kategorien | «Vorschau Sendeformular» | «Vorschau fürs Senden» |
-| Kategorien | «Geben Sie einen Namen für das Kategorieset ein (maximal 128 Zeichen).» | «Geben Sie einen Gruppennamen mit höchstens 128 Zeichen ein.» |
-| Kategorien | «Speichern oder verwerfen Sie zuerst das neue Kategorieset.» | «Speichern oder verwerfen Sie zuerst die neue Gruppe.» |
-| Kategorien | «Anlegen nicht bestätigt. Laden Sie die Kategorien neu, bevor Sie es erneut versuchen.» | «Die neue Gruppe wurde nicht bestätigt. Laden Sie die Kategorien vor einem weiteren Versuch neu.» |
-| Kategorien | «Wird verarbeitet …» | «Bitte warten …» |
-| Regeln | «Zentrale Regeln» und «Mit Regeln lassen sich Titel, Anmerkungen, Dringlichkeit und Frist aus Text ermitteln.» | Seitentitel «Regeln» aus dem Admin-Rahmen |
-| Regeln | «Regeln für Metadaten», «Zuweisungsregeln» | «Regeln für Diktatangaben», «Regeln» |
-| Regeln | «Noch keine Regeln gespeichert. Fügen Sie eine Regel hinzu, um zu beginnen.» | «Keine Regeln vorhanden.» |
-| Regeln | «Regel» mit laufender Nummer | Regelname, bei leerem Namen weiterhin Nummer |
-| Regeln | «Suchmuster (RegEx)» | «Suchmuster» |
-| Regeln | «Maximale Textmenge (Zeichen)» und Satz zur Begrenzung am Textanfang | «Zeichen ab Textanfang (1 bis 10’000)» unter «Weitere Einstellungen» |
-| Regeln | «In einer Vorschau können höchstens 20 Regeln geprüft werden.» | «Die Vorschau prüft höchstens 20 Regeln.» |
-| Regeln | «Regeln an einem Diktat prüfen», «Keine Regel hat getroffen.» | «Regeln prüfen», «Keine passende Regel gefunden.» |
-| Regeln | «Keine Berechtigung oder Zielfeld nicht erlaubt (Kontext- und Identitätsfelder können nicht gesetzt werden).» | «Keine Berechtigung oder Zielfeld nicht erlaubt.» |
-| Regeln | «Regeln oder Eingabe haben sich geändert. Bitte die Vorschau neu berechnen.» | «Regeln oder Text haben sich geändert. Erstellen Sie die Vorschau erneut.» |
-| Regeln | Zwei Sätze zum Ersetzen der Werte und zum Bearbeitungsmodus | «Öffnen Sie das Diktat zur Bearbeitung, bevor Sie die angezeigten Werte übernehmen.» |
-| Regeln | «Speichern Sie die bearbeiteten Regeln und prüfen Sie die Vorschau erneut, bevor Sie Werte übernehmen.» | «Speichern Sie die Regeln und erstellen Sie die Vorschau erneut, bevor Sie Werte übernehmen.» |
-| Regeln | Versionsnummer und Prüfsumme im normalen Vorschauergebnis ausserhalb der Verwaltung | Dieselben Angaben unter «Weitere Angaben» |
-| Spalten | «Metadatenspalten», «Spaltenübersicht» und Satz zu Bezeichnung, Anzeigetyp und XML-Pfad | Seitentitel «Spalten» |
-| Spalten | «Spaltendefinitionen» | «Vorhandene Spalten» |
-| Spalten | «Die Spaltendefinitionen sind serverseitig noch nicht verfügbar.» | «Die Spalten konnten nicht geladen werden.» |
-| Spalten | XML-Pfad, Anzeigeformat und gespeicherter Spaltenname in jeder offenen Zeile | Dieselben Angaben unter «Weitere Einstellungen» |
-| Wortschatz | Satz zu persönlichen und gemeinsamen Einträgen und «Wortschatz-Bereiche» | Seitentitel und zugänglicher Registername «Wortschatz» |
-| Wortschatz | «Scope und Revision werden geladen …», «Enginewirkung» | «Wortschatz wird geladen …», «Spracherkennung» |
-| Vorbehaltswörter | Zwei Sätze zur Einzelprüfung und zu Zuständigkeiten | «Prüfen Sie jeden Treffer vor dem Abschluss eines Diktats.» |
-| Vorbehaltswörter | «Globale Basisliste», «Für die Vorschau einen Autorenpool wählen.» | «Für alle», «Wählen Sie einen Autorenpool für die Vorschau.» |
-| Vorbehaltswörter | «Treffer prüfen» als Überschrift und Schaltfläche, Version und Anzahl über der Liste | Schaltfläche «Treffer prüfen» sowie Version und Anzahl unter «Weitere Einstellungen» |
-| Vorbehaltswörter | «Benutzer» mit technischer Kontonummer im Versionsverlauf | Version, Wortanzahl und Zeitpunkt im Verlauf |
-| Wortliste | Sichtbare Überschrift «Wörter und Vorschläge» | Zugänglicher Bereichsname «Wortliste» |
-| Wortliste | «Unterdrückt», «Unterdrücken», «Reaktivieren» | «Ausgeblendet», «Ausblenden», «Wieder anzeigen» |
-| Wortliste | «Für Pool vorschlagen», «Unterdrückung vorschlagen» | «Für den Autorenpool vorschlagen», «Zum Ausblenden vorschlagen» |
-| Wortliste | «ASR-Wortunterdrückung nicht verfügbar» mit Erläuterung und zusätzlichem Hinweis zur Enginewirkung | «Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.» |
-| Wortliste | «{{ Anzahl }} Einträge geladen.» und separate Anzahl | Einmal «1 Eintrag» oder «{{ Anzahl }} Einträge» |
-| Wortliste | «Keine Einträge für diese Auswahl. Suche oder Status anpassen.» | «Keine Einträge für diese Auswahl.» |
-| Wortliste | «Wortliste bearbeiten» oder «Wortlistenaktionen», «Kodierung», «Wirksame Liste exportieren» | «Weitere Einstellungen», «Zeichensatz», «Aktive Wörter exportieren» |
-| Wortliste | «Der Eintrag ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.» | «Der Eintrag hat sich geändert. Laden Sie die Liste neu.» |
-| Vorschläge | Sichtbare Überschrift «Wortschatz prüfen» und «Prüfbereich» | Register «Vorschläge» und Feld «Liste». Der zugängliche Bereichsname bleibt erhalten. |
-| Vorschläge | «Prüfbare Autorenpools konnten nicht geladen werden.» | «Autorenpools konnten nicht geladen werden.» |
-| Vorschläge | «Unterdrückung», «Aufnahme» | «Zum Entfernen vorgeschlagen», «Neuer Eintrag» |
-| Vorschläge | «Verlauf der Prüfungen» und identische Aktions- und Statustexte | «Bisherige Entscheidungen» und jeder Text einmal |
-| Vorschläge | «Der Stand ist veraltet. Bitte neu laden.» | «Ein Vorschlag hat sich geändert. Laden Sie die Liste neu.» |
-| Befehle und Vorlagen | Satz zu Webbefehlen und Bestätigung, «Ressourcenwahl» | Seitentitel und zugänglicher Registername «Befehle und Vorlagen» |
-| Befehle und Vorlagen | «Keine Berechtigung für diese Ressourcen.», «Die Ressourcen konnten nicht geladen werden.» | «Sie haben keinen Zugriff auf diesen Bereich.», «Dieser Bereich konnte nicht geladen werden.» |
-| Befehle und Vorlagen | «Bausteine sind noch nicht verfügbar: Die Serverressource fehlt. Diese Teilanforderung bleibt offen.» | «Textbausteine sind noch nicht verfügbar.» |
-| Befehle | «Befehlsübersicht», «Aktion im Webclient», «Webclient-Aktion» | «Gespeicherte Befehle», «Aktion», «Programm bedienen» |
-| Vorlagen | Sichtbare Überschrift «Vorlagen» mit Begleitsatz zu Versionen und Einfügemarke | Register «Vorlagen». Der zugängliche Bereichsname bleibt erhalten. |
-| Vorlagen | «Neu laden», «Vorlagen geladen.», «Wird verarbeitet …» | «Vorlagen neu laden», Bestätigung entfällt, «Bitte warten …» |
-| Vorlagen | «DOCX-/ODT-Vorlage hochladen», «Neue Version», «Datei (DOCX/ODT, maximal 2 MiB)» | «Vorlage hochladen», «Neue Version speichern», «Datei (DOCX oder ODT, bis 2 MiB)» |
-| Vorlagen | «Benutzer», «System», englische Bereichswerte und Begleitsatz zu Berechtigungen | «Benutzerkonto», «Für alle», «Autorenpool» und «Unbekannter Bereich» |
-| Vorlagen | «Autorenpool-ID», «Benutzer-ID (leer = eigenes Konto)», entsprechende Ziel-IDs und «Zielbereich» | «Kennung des Autorenpools», «Kontokennung (leer für Ihr eigenes Konto)», «Zuweisen an» |
-| Vorlagen | «Vorlagen und Versionen», «v» direkt vor der Nummer | «Gespeicherte Vorlagen», «Version» vor der Nummer |
-| Vorlagen | «Keine Anmerkung hinterlegt.» | Anmerkung erscheint bei vorhandenem Inhalt |
-| Vorlagen | «Serverkopie herunterladen», «Löschen (deaktivieren)» | «Vorlage herunterladen», «Deaktivieren» |
-| Vorlagen | «Vorlage zugewiesen. Die Serverkopie bleibt erhalten.» | «Vorlage zugewiesen.» |
-| Vorlagen | «Vorschau der Einfügung» mit Absatz zur Textansicht, Einfügemarke und zu Platzhaltern | «Textvorschau», Einfügemarke beim Feld «Beispieltext», «Autor (%A)», «Titel (%T)» und «Mit %% fügen Sie ein Prozentzeichen ein.» |
-| Vorlagen | «Keine Einfügemarke: Der Text wird am Ende angehängt.» | «Ohne Einfügemarke wird der Text am Ende angehängt.» |
-| Vorlagen | «Versionsverlauf» | «Frühere Versionen» |
+## Vorher und nachher
 
-## Geänderte Textassertionen
+### `compose-review.js`
 
-- `tests/clinic/ui/columns-ui.test.js` erwartet «Spalten».
-- `tests/clinic/ui/compose-vocabulary.test.js` erwartet das Register «Spracherkennung».
-- `tests/clinic/ui/compose-resources-presentation.test.js` und `tests/clinic/ui/vocabulary-family-v8.test.js` erwarten den Status «Ausgeblendet».
-- `tests/clinic/ui/vocabulary-ui.test.js` prüft das entfallene technische Stichwort und prüft den verbleibenden Satz zur Spracherkennung wortgetreu.
-- `tests/clinic/ui/vocabulary-family-v8.visual.py` erwartet «Zurückgestellt» einmal im Verlauf.
-- `tests/clinic/browser/v8_page_navigation.py` erwartet «Gespeicherte Befehle».
+Der Titel steht einmal. Die Kopfzeile enthält die Aktionen «Zur Korrektur» und «Schliessen». Referenz, Fassungen und vergangene Entscheidungen stehen in aufklappbaren Details. Die Warnung bei fehlendem Kontext bleibt sichtbar.
 
-## Gate-Ausgaben
+**Vorher**
 
-Alle 13 Syntaxprüfungen beendeten sich ohne Ausgabe.
+- Für dieses Diktat liegt kein Prüfauftrag vor. Es wird nichts freigegeben.
+- Korrigiert durch
+- Abnahmestand
+- Abgenommene Revision
+- Seit der Abnahme hat sich Text, Audio oder Kontext geändert. Der Stand ist wieder abzunehmen.
+- Kein vertrauenswürdiger Kontext. Eine Finalausgabe ist nicht möglich.
+- Geprüfte Revision
+- Revisionsdetails
+- Kein Transkript vorhanden.
+- Es liegt eine neuere Fassung vor als die geprüfte. Die Entscheidung ist gesperrt, bis der aktuelle Stand geladen und erneut geprüft wurde.
+- Der Stand hat sich geändert. Die Entscheidung ist gesperrt, bis der aktuelle Stand geladen wurde.
+- Keine Verbindung: Es kann keine Entscheidung ausgeführt werden.
+- Nur Lesezugriff: Es stehen keine Entscheidungen zur Verfügung.
+- Freigeben, Fertigstellen und Archivieren sind getrennte Schritte. Ausgabe und Export erfolgen separat.
+- Änderungen nachvollziehen und die korrigierte Textrevision bewusst bestätigen.
+- Revisionsnachweis
+- Prüfentscheidung
+- Textrevision
+- Tastatur: Der Player und der Prüftext sind nacheinander erreichbar. Entscheidungen werden nur über benannte Schaltflächen mit Bestätigung ausgelöst.
+- Diese Revision wird freigegeben. Es wird nichts exportiert.
+- Die geprüften Versionen und der Kontext werden endgültig fertiggestellt.
+- Speakr
+- Doppelte Anzeige «Prüfen und Freigeben» im Pfad
 
-~~~text
-rtk node --check static/js/clinic/categories-ui.js
-Exit 0
-rtk node --check static/js/clinic/regex-ui.js
-Exit 0
-rtk node --check static/js/clinic/columns-ui.js
-Exit 0
-rtk node --check static/js/clinic/compose-vocabulary.js
-Exit 0
-rtk node --check static/js/clinic/vocabulary-ui.js
-Exit 0
-rtk node --check static/js/clinic/vocabulary-review-ui.js
-Exit 0
-rtk node --check static/js/clinic/compose-commands-templates.js
-Exit 0
-rtk node --check static/js/clinic/templates-ui.js
-Exit 0
-rtk node --check tests/clinic/ui/columns-ui.test.js
-Exit 0
-rtk node --check tests/clinic/ui/compose-resources-presentation.test.js
-Exit 0
-rtk node --check tests/clinic/ui/compose-vocabulary.test.js
-Exit 0
-rtk node --check tests/clinic/ui/vocabulary-family-v8.test.js
-Exit 0
-rtk node --check tests/clinic/ui/vocabulary-ui.test.js
-Exit 0
-~~~
+**Nachher**
 
-Die folgenden Zeilen stammen wortgetreu aus den Läufen. Die verlinkten Protokolle enthalten sämtliche Ausgaben.
+- Für dieses Diktat liegt kein Prüfauftrag vor.
+- Korrigiert von
+- Abnahme
+- Abgenommene Fassung
+- Prüfen Sie die Fassung erneut, da sich seit der Abnahme etwas geändert hat.
+- Ohne bestätigten Kontext ist keine endgültige Ausgabe möglich.
+- Geprüfte Fassung
+- Kein Text vorhanden.
+- Laden und prüfen Sie die neuere Fassung, bevor Sie entscheiden.
+- Laden Sie die aktuelle Fassung, bevor Sie entscheiden.
+- Ohne Verbindung ist keine Entscheidung möglich.
+- Sie können diese Fassung nur lesen.
+- Fassungen und bisherige Entscheidungen
+- Entscheidung
+- Die Wiedergabe und der Prüftext sind per Tastatur erreichbar.
+- Sie geben diese Fassung frei. Der Export erfolgt separat.
+- Sie stellen die geprüfte Fassung mit ihrem Kontext endgültig fertig.
+- Ploudrli
 
-### Erster Lauf
+### `preferences-ui.js`
 
-`rtk npm test`, Exit 1. [ad-s2-npm-attempt-1.log](ad-s2-npm-attempt-1.log)
+Zentrale Vorgaben und persönliche Vorgaben sind als zwei Abschnitte lesbar. Die Arbeitsplatzfelder stehen unter «Weitere Einstellungen».
 
-~~~text
-> vitest run
- RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s2
- Test Files  13 failed | 200 passed (213)
-      Tests  15 failed | 3053 passed (3068)
-   Start at  10:11:03
-   Duration  31.81s (transform 109.77s, setup 0ms, collect 415.69s, tests 24.38s, environment 148ms, prepare 118.32s)
- FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
-Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
- FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
-Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
- FAIL  tests/clinic/ui/compose-commands-templates.test.js > commands and templates view > has german kind labels with tab semantics and an icon button with an accessible name
- FAIL  tests/clinic/ui/compose-resources-presentation.test.js > Resources presentation > labels vocabulary filters and row status in German while keeping the API values
- FAIL  tests/clinic/ui/compose-resources.test.js > resources view composition > mounts only the active child, built on first use
- FAIL  tests/clinic/ui/compose-vocabulary.test.js > mounted view > mounts only the active existing child, built on first use
+**Vorher**
+
+- Persönlich (Arbeitsplatz)
+- Empfänger und Arbeitsplatz
+- Arbeitsplatz-Einstellungen
+- Hier sehen Sie, wer Ihre Diktate normalerweise erhält.
+- Keine eigenen Arbeitsplatzwerte. Es gelten Ihre Kontoeinstellungen.
+- Zentral festgelegte Arbeitsplatzwerte gelten für alle und lassen sich persönlich nicht ändern. Vorgaben für Diktate können Sie auch ohne Sperre speichern.
+- Nicht gesperrt · Persönliche Einstellungen gelten.
+- Standardwert (keine zentrale Vorgabe): ${value}
+- Zentral gesperrt: ${value}
+- Zentrale Vorgabe (änderbar): ${value}
+- Zentrale Vorgabe für „${field.value.label}“ entfernen? Andere Vorgaben bleiben bestehen. Ohne andere Vorgabe gilt der Standardwert.
+- Zentrale Sperre für „${field.value.label}“ aufheben? Persönliche Einstellungen gelten wieder, sofern keine andere Einschränkung greift.
+- Änderungen durch Benutzende sperren
+
+**Nachher**
+
+- Persönlich
+- Persönliche Vorgaben
+- Arbeitsplatz
+- Weitere Einstellungen
+- Es gelten Ihre Kontoeinstellungen.
+- Vorgaben
+- Persönliche Einstellungen gelten.
+- Standardwert: ${value}
+- Gesperrter Wert: ${value}
+- Änderbare Vorgabe: ${value}
+- Vorgabe für «${field.value.label}» entfernen?
+- Sperre für «${field.value.label}» aufheben?
+- Persönliche Änderungen sperren
+
+### `compose-asr-profiles.js`
+
+Die Kopfzeile zeigt «Sprachprofile». Einwilligungstext und Widerruf bleiben direkt erreichbar. «Optimierung» lässt sich bei Bedarf öffnen.
+
+**Vorher**
+
+- Wählen Sie das Sprachprofil für Diktate mit Headset oder Aufnahmegerät.
+- Das Stimmprofil wird nur mit Ihrer Einwilligung erstellt und kann jederzeit widerrufen werden.
+- Fähigkeiten und Nachweise
+- Keine Rechte für die Optimierung. Nur Administratoren dürfen Läufe vorbereiten und starten.
+- Zeitplan
+- Nachweis / Grenze
+- Eine Wortliste ist ein Hinweis, keine Anpassung.
+- Mindestdaten fehlen: Es gibt keine freigegebenen Korrekturen für diese Art.
+- In Warteschlange
+- Lauf eingeplant.
+- Für dieses Material läuft bereits ein Lauf.
+- Der Lauf konnte nicht eingeplant werden.
+- Es ist kein Serverprofil vorhanden.
+- Für dieses Sprachprofil fehlen Nachweise zur Spracherkennung.
+- Ihr Gerät sendet Aufnahmen an Speakr. Die Erkennung ist lokal vorgesehen.
+
+**Nachher**
+
+- Spracherkennung im Detail
+- Die Optimierung ist der Verwaltung vorbehalten.
+- Material auswählen
+- Status
+- Wortlisten allein verändern das Sprachprofil nicht.
+- Für diese Optimierung fehlen freigegebene Korrekturen.
+- Wartet
+- Optimierung eingeplant.
+- Für dieses Material ist bereits eine Optimierung eingeplant.
+- Die Optimierung konnte nicht eingeplant werden.
+- Es ist kein Sprachprofil gespeichert.
+- Keine weiteren Angaben zum Sprachprofil.
+
+### `asr-profiles-ui.js`
+
+Geräte, Profile, Fähigkeiten und beobachtete Erkennungsart verwenden deutsche Bezeichnungen.
+
+**Vorher**
+
+- Batchtranskription
+- Live-Transkription
+- Negativlexikon
+- GPU-Erkennung
+- CPU-Ausweichlösung
+- Serverprofil
+- Recorder
+- Live-Profil
+- Batch-Profil
+- Quelle für Hintergrund-Erkennung
+- Synthetischer Test
+- GPU
+- CPU
+- Ausweichlösung aktiv: CPU statt GPU.
+- Eingabehinweise (Prompts)
+- Die gewählte Auswahl ist nicht mehr verfügbar.
+- Profil beim Diktieren (live)
+
+**Nachher**
+
+- Text nach der Aufnahme
+- Text während der Aufnahme
+- Ausgeschlossene Wörter
+- Beschleunigte Erkennung
+- Erkennung ohne Grafikbeschleunigung
+- Sprachprofil
+- Aufnahmegerät
+- Profil beim Diktieren
+- Profil nach der Aufnahme
+- Gerät für nachträgliche Erkennung
+- Testbetrieb
+- Mit Grafikbeschleunigung
+- Ohne Grafikbeschleunigung
+- Die Spracherkennung läuft ohne Grafikbeschleunigung.
+- Eingabehinweise
+- Das gewählte Profil ist nicht mehr verfügbar.
+
+### `compose-import.js`
+
+Der Titel lautet «Import». Die Auftragszahl steht bei den Importaufträgen. Titel, Priorität, Empfänger und Texterstellung für ausgewählte Dateien stehen unter «Weitere Einstellungen».
+
+**Vorher**
+
+- Dateien und Geräteimport
+- Importaufträge, Gerätedateien und Klärliste. Nicht zugeordnete Dateien bleiben sichtbar, bis Sie die verantwortliche Person und den passenden Pool auswählen.
+- Geräteinventar
+- Es liegt keine Meldung eines Importagenten vor. Es wird keine Geräteerkennung angezeigt.
+- Das Geräteinventar konnte nicht geladen werden.
+- Markieren Sie die Dateien, die Sie senden möchten.
+- Firmware am Gerät
+- Firmware-Flash gesperrt (WG-IMP-010)
+- Der Firmwarekatalog und der Versionsvergleich konnten nicht geladen werden.
+- Firmwarekatalog
+- Im Katalog sind keine Firmwareversionen hinterlegt.
+- Es liegen keine Meldungen für den Firmwarevergleich vor.
+- Im Katalog
+- Ordnen Sie die Datei einer Person und einem Team zu.
+- Der Versuch ist fehlgeschlagen. Ein erneuter Versuch verwendet denselben Schlüssel.
+- Die Kopie in Speakr bleibt erhalten. Die Bestätigung wird vermerkt, löst aber hier keine Löschung aus.
+- Bestätigung gespeichert. Die Datei wurde hier nicht gelöscht.
+- Kein Stimmhinweis verfügbar. Sie können die Person selbst auswählen.
+- EOL
+- EOL nicht belegt
+- EOL unbekannt
+- Stand
+- Angaben für ausgewählte Dateien
+- Benutzen
+- Nicht benutzen
+- Für ein neues Diktat wählen Sie am Recorder unter „KEYWORD“ das Feld „Author“. Die verfügbaren Namen richten Sie mit Philips SpeechExec ein. Der Importautor bestimmt die Zuordnung in Speakr.
+
+**Nachher**
+
+- Import
+- Dateien auf Geräten
+- Es wurden keine Gerätedateien gemeldet.
+- Die Gerätedateien konnten nicht geladen werden.
+- Gerätesoftware
+- Die Gerätesoftware kann hier nicht aktualisiert werden.
+- Die Angaben zur Gerätesoftware konnten nicht geladen werden.
+- Vorgesehene Versionen
+- Keine Versionen hinterlegt.
+- Keine Versionen gemeldet.
+- Vorgesehen
+- Der Import konnte nicht wiederholt werden. Bitte versuchen Sie es erneut.
+- Sie geben das Löschen auf dem Gerät frei. Die Kopie in Ploudrli bleibt erhalten.
+- Freigabe gespeichert. Auf dem Gerät wurde noch nichts gelöscht.
+- Kein Stimmhinweis verfügbar.
+- Unbekannt
+- Bestätigt
+- Nicht bestätigt
+- Aufnahmeende
+- Dateistand
+- Ausgewählte Dateien senden
+- Weitere Einstellungen
+- Ein
+- Aus
+- Wählen Sie am Aufnahmegerät unter «KEYWORD» den Namen im Feld «Author», damit Ploudrli das Diktat zuordnen kann.
+- Die Namen richten Sie in Philips SpeechExec ein.
+
+### `compose-jobs.js`
+
+«Verarbeitung» und «Aufträge dieses Diktats» stehen jeweils einmal. Zeit- und Auftragsreferenzen ohne Fortschritt sind aufklappbar. Die Warnhinweise zum Wiederholen bleiben erreichbar.
+
+**Vorher**
+
+- Verwaltung
+- Aufträge, Fehler und unklare Ausgabestände nachvollziehen. Nur bereinigte Auftragsdaten werden angezeigt.
+- Aufträge dieses Diktats und ihr aktueller Zustand.
+- Aufträge insgesamt
+- Manueller Versuch möglich
+- Nur Anzeige
+- Längste Wartezeit in der Warteschlange
+- Angezeigt
+- Nach Filter
+- Wiederholungsregeln
+- Bereits korrigierte Textrevisionen dürfen durch eine erneute Spracherkennung nicht still ersetzt werden.
+- Ein unklarer Zustand ist kein gewöhnlicher Fehler und erlaubt keinen blinden Neuversand. Zuerst abgleichen.
+- Zustand der Verarbeitung
+- Zustand
+- Hängende Aufträge
+- Verarbeitung dieses Diktats
+- Auftrag
+- Erkennungsengine nicht verfügbar
+
+**Nachher**
+
+- Längste Wartezeit
+- Vor dem Wiederholen
+- Eine erneute Spracherkennung darf korrigierten Text nicht ohne Bestätigung ersetzen.
+- Gleichen Sie unklare Ausgaben ab, bevor Sie sie erneut senden.
+- Übersicht
+- Status
+- Aufträge dieses Diktats
+- Referenz
+- Spracherkennung nicht verfügbar
+- Details zur Verarbeitung
+
+### `compose-activity.js`
+
+Diktatverlauf und Statistik stehen direkt auf der Seite. Personenfilter und Gruppierung stehen unter «Weitere Einstellungen». Das Formular zur Statistikerfassung ist aufklappbar.
+
+**Vorher**
+
+- Verlauf eines Diktats und Statistik des eigenen Berechtigungsbereichs. Es werden nur Kennungen, Aktionen und Revisionsbezüge gezeigt, kein Diktattext.
+- Wer hat was an diesem Diktat geändert? Ereignisse mit Akteur, Aktion und betroffener Version.
+- Diktat / Verlauf
+- Bitte eine gültige Diktat-ID eingeben.
+- Zeitbasis
+- Von (einschliesslich)
+- Bis (ausschliesslich)
+- Zeitraster
+- Diktat nach Name, Fall-ID oder Datum auswählen. Eine bekannte Diktat-ID ist optional möglich.
+- Suche in geladenen Diktaten.
+- Erheben
+- Download gestartet: statistics.csv
+- CSV ist nur für «Diktate: Anzahl und Dauer» ohne Benutzer-ID-Filter verfügbar. Wählen Sie diesen Bericht und lassen Sie beide Benutzer-ID-Felder leer.
+- Der Server hat keine gültige CSV-Datei geliefert.
+- Ende der Transkription
+- App-Nutzung
+- Statistik erfassen
+- Änderungen gelten für neue Einträge. Diktate und das Sicherheitsprotokoll bleiben unverändert.
+- Diktiert von (Benutzer-ID)
+- Schreibkraft (Benutzer-ID)
+- Leer lassen für alle freigegebenen Personen. Über «Gruppieren nach» finden Sie ihre Benutzer-IDs.
+- Gezählt wird, wie oft der Prüfstatus für die ausgewählten Diktate abgerufen wurde.
+- Auf kleinen Bildschirmen seitlich scrollen, um weitere Spalten zu sehen.
+- Standortweite Erfassung, unabhängig von der Diktatauswahl oben.
+
+**Nachher**
+
+- Diktatverlauf
+- Wählen Sie ein Diktat aus der Liste oder geben Sie seine Nummer ein.
+- Massgebendes Ereignis
+- Ab
+- Bis vor
+- Einteilung
+- Datei wird heruntergeladen.
+- Wählen Sie «Diktate: Anzahl und Dauer» und lassen Sie die Personenfilter leer.
+- Die Datei konnte nicht erstellt werden.
+- Ende der Spracherkennung
+- Abrufe des Prüfstatus
+- Name, Fallnummer oder Datum
+- Weitere Einstellungen
+- Diktierende Person (Nummer)
+- Schreibkraft (Nummer)
+- Die Nummern finden Sie im Bericht, wenn Sie nach Personen gruppieren.
+- Statistikerfassung einstellen
+- Erfassen
+- Änderungen gelten für neue Einträge.
+
+### `history-ui.js`
+
+Einträge stehen in einer Liste mit Trennlinien. Die Beschriftung bevorzugt die sichtbare Person und die ausgeführte Handlung.
+
+**Vorher**
+
+- Keine Ereignisse vorhanden.
+- Akteur
+- Automatische Transkription
+
+**Nachher**
+
+- Noch keine Einträge.
+- Person
+- Text automatisch erstellt
+
+### `compose-offline.js`
+
+«Zu den Aufnahmen» bleibt als Link im Kopf. Abmelden und Löschen lokaler Entwürfe stehen zusammen mit dem Warnhinweis unter «Weitere Einstellungen».
+
+**Vorher**
+
+- Verwaltetes Web, nur online
+- Verwaltetes Web, Offline freigegeben
+- Betrieb
+- Lokale Entwürfe, Sperrzustand und Verbindung sichtbar behandeln. Es gelten nur freigegebene Profile.
+- Entwürfe und Wiederanlauf
+- Verbindung und Prüfung
+- Offline. Serverpflichtige Aktionen sind nicht möglich.
+- Letzter bestätigter Serverkontakt
+- noch keiner in dieser Sitzung
+- Offline-Speicherung ist nicht freigegeben. Es wird nichts lokal gespeichert und es gibt keine lokale Wiederherstellung. Bereits auf dem Server bestätigte Daten bleiben über die Arbeitsliste erreichbar.
+- Kein lokaler Speicher bereitgestellt. Es wird nichts gespeichert.
+- Keine lokalen Entwürfe gefunden. Das sagt nichts über Daten auf dem Server.
+- Sequenz
+- Lokale Entwürfe werden endgültig gelöscht. Auf dem Server gespeicherte Daten bleiben erhalten.
+- Server nicht erreichbar oder Sitzung abgelaufen. Lokale Entwürfe bleiben erhalten. Später neu prüfen oder neu anmelden.
+- Tastatur: Eingabetaste im Passphrase-Feld entsperrt.
+- Brotkrumennavigation
+- Speakr
+
+**Nachher**
+
+- Verwaltetes Gerät, nur online
+- Verwaltetes Gerät, offline nutzbar
+- Lokale Entwürfe
+- Verbindung
+- Ohne Verbindung können Sie Entwürfe nicht wiederherstellen.
+- Zuletzt verbunden
+- Noch nicht verbunden
+- Für dieses Gerät sind lokale Entwürfe gesperrt. Gespeicherte Diktate finden Sie in der Arbeitsliste.
+- Dieser Browser kann keine lokalen Entwürfe speichern.
+- Keine lokalen Entwürfe gefunden.
+- Fassung
+- Beim Abmelden werden lokale Entwürfe endgültig gelöscht. Gespeicherte Diktate bleiben erhalten.
+- Lokale Entwürfe bleiben erhalten. Prüfen Sie die Verbindung oder melden Sie sich erneut an.
+- Zu den Aufnahmen
+- Weitere Einstellungen
+
+## Angepasste Texterwartungen
+
+Die folgenden Stellen enthalten die neuen Textwerte oder prüfen, dass gestrichene Zusatztexte fehlen. Testdaten, Rollen, Berechtigungen und API-Erwartungen gelten weiter.
+
+### `tests/clinic/browser/par_history_shortcut_visual.py`
+
+```diff
++ expect(history.get_by_text('Noch keine Einträge.', exact=True)).to_be_visible()
+```
+
+### `tests/clinic/browser/test_archive_release_flow.py`
+
+```diff
++ expect(review.get_by_text("Fassungen und bisherige Entscheidungen", exact=True)).to_be_visible()
+```
+
+### `tests/clinic/browser/test_import_source_routing.py`
+
+```diff
++ labels = {"philips_eol": "Bestätigt", "file_stability": "Nicht bestätigt", "unknown": "Unbekannt"}
+```
+
+### `tests/clinic/browser/test_v8_browser_pages.py`
+
+```diff
++ expect(panel.get_by_test_id("firmware-blocked")).to_have_text("Die Gerätesoftware kann hier nicht aktualisiert werden.")
++ expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Vorgesehen: 1.10 Aktuell")).to_be_visible()
++ expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Vorgesehen: 2.1 Älter")).to_be_visible()
++ expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Vorgesehen: 1.10 Unbekannt")).to_be_visible()
++ expect(view.get_by_text("Ihr Gerät sendet Aufnahmen an Speakr.", exact=False)).to_have_count(0)
++ expect(view.get_by_label("Profil beim Diktieren", exact=True)).to_have_value("p")
++ expect(current.get_by_text("Die Spracherkennung läuft ohne Grafikbeschleunigung.", exact=True)).to_be_visible()
++ expect(evidence.get_by_role("cell", name="Text nach der Aufnahme", exact=True)).to_be_visible()
++ for label in ("Ausgabeformat", "Modellhash", "Checkpoint", "Cloudumleitung", "Eingabehinweise"):
++ expect(details.get_by_text("Eingabehinweise", exact=True)).to_be_visible()
+```
+
+### `tests/clinic/browser/v8_page_navigation.py`
+
+```diff
++ expect(history).to_contain_text("Text automatisch erstellt")
+```
+
+### `tests/clinic/test_wp_v8_130_visual.py`
+
+```diff
++ page.get_by_text('Fassungen und bisherige Entscheidungen', exact=True).wait_for()
+```
+
+### `tests/clinic/test_wp_v8_150b_visual.py`
+
+```diff
++ expect(page.get_by_text('Die Spracherkennung läuft ohne Grafikbeschleunigung.', exact=True)).to_be_visible()
+```
+
+### `tests/clinic/test_wp_v8_assign_ui_browser.py`
+
+```diff
++ expect(history.get_by_text('Noch keine Einträge.', exact=True)).to_be_visible()
+```
+
+### `tests/clinic/ui/arbeitsseiten-v8.test.js`
+
+```diff
++ if (name === 'review') expect(template).not.toContain('class="subline"');
++ else expect(template).toContain('class="subline"');
+```
+
+### `tests/clinic/ui/asr-profiles-ui.test.js`
+
+```diff
++ ['runtime', 'gpu', false, 'Mit Grafikbeschleunigung', false],
++ ['runtime', 'cpu', false, 'Ohne Grafikbeschleunigung', false],
++ ['runtime', 'cpu', true, 'Ohne Grafikbeschleunigung', true],
++ ['synthetic', null, false, 'Testbetrieb', false],
++ expect(controller.view().engine.label).toBe('Ohne Grafikbeschleunigung');
++ expect(v.sources.map((s) => s.label)).toEqual(['Headset', 'Aufnahmegerät']);
++ expect(v.engine).toMatchObject({ configured: 'gpu', actual: 'cpu', label: 'Ohne Grafikbeschleunigung', fallback: true });
++ expect(v.engine.fallbackLabel).toBe('Die Spracherkennung läuft ohne Grafikbeschleunigung.');
++ expect(c.view().notice).toBe('Das gewählte Profil ist nicht mehr verfügbar.');
+```
+
+### `tests/clinic/ui/compose-activity.test.js`
+
+```diff
++ expect(ctrl.state).toMatchObject({ exportBusy: false, exportError: '', exportStatus: 'Datei wird heruntergeladen.' });
++ ['400 with report', { outcome: 'validation', status: 400 }, 'Wählen Sie «Diktate: Anzahl und Dauer» und lassen Sie die Personenfilter leer.', 'turnaround'],
++ ['HTML', ok(new Blob(['<html></html>'], { type: 'text/html' })), 'Die Datei konnte nicht erstellt werden.'],
++ expect(ctrl.state.historyMessage).toBe('Wählen Sie ein Diktat aus der Liste oder geben Sie seine Nummer ein.');
+```
+
+### `tests/clinic/ui/compose-asr-profiles.test.js`
+
+```diff
++ expect(v.runs.map((r) => r.stateLabel)).toEqual(['Wartet', 'Abgeschlossen']);
++ expect(v.deniedMessage).toBe('Die Optimierung ist der Verwaltung vorbehalten.');
++ expect(c.view().notice).toBe('Optimierung eingeplant.');
++ expect(c.view().notice).toBe('Für dieses Material ist bereits eine Optimierung eingeplant.');
+```
+
+### `tests/clinic/ui/compose-import.test.js`
+
+```diff
++ ['Philips EOL', { completion_source: 'philips_eol' }, 'Bestätigt', true],
++ ['file stability', { completion_source: 'file_stability' }, 'Nicht bestätigt', false],
++ ['explicit unknown', { completion_source: 'unknown' }, 'Unbekannt', false],
++ ['absent field', {}, 'Unbekannt', false],
++ ['null field', { completion_source: null }, 'Unbekannt', false],
++ ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'Unbekannt', false],
++ expect(c.text.inventoryEmpty).toBe('Es wurden keine Gerätedateien gemeldet.');
++ expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
+```
+
+### `tests/clinic/ui/compose-jobs.test.js`
+
+```diff
++ ['engine_unavailable', 'Spracherkennung nicht verfügbar'],
+```
+
+### `tests/clinic/ui/compose-ops-v8.test.js`
+
+```diff
++ if (name === 'output') expect(template).toContain('class="subline"');
++ else expect(template).not.toContain('class="subline"');
++ expect(JobsView.template).not.toContain('class="eyebrow"');
+```
+
+### `tests/clinic/ui/compose-settings.test.js`
+
+```diff
++ { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich', locked: false },
++ 'Persönlich', 'Zentral festgelegt', 'Zentral begrenzt',
++ expect(originLabel('workstation')).toBe('Persönlich');
+```
+
+### `tests/clinic/ui/history-labels.test.js`
+
+```diff
++ expect(rows[0]).toContain('Text automatisch erstellt Version 1');
++ expect(rows[1]).toContain('Person Mara Muster');
++ expect(rows[2]).toBe('Archiviert Person Alex Muster');
+```
+
+### `tests/clinic/ui/par-training-capability.test.js`
+
+```diff
++ expect(TEXT.wordListHint).toContain('Wortlisten');
++ expect(TEXT.subline).toBeUndefined();
+```
+
+### `tests/clinic/ui/preferences-panel.test.js`
+
+```diff
++ expect(v.title).toBe('Persönliche Vorgaben');
++ expect(b.currentStatus.value).toBe('Gesperrter Wert: Aus');
++ expect(b.currentStatus.value).toBe('Persönliche Einstellungen gelten.');
++ expect(b.currentStatus.value).toBe('Standardwert: Normal');
++ expect(b.currentStatus.value).toBe('Gesperrter Wert: Dringend');
++ expect(b.currentStatus.value).toBe('Änderbare Vorgabe: Ein');
++ expect(b.currentStatus.value).toBe('Standardwert: Aus');
++ expect(b.currentStatus.value).toBe('Gesperrter Wert: Aus');
+```
+
+### `tests/clinic/ui/v8-profile-offline-login.test.js`
+
+```diff
++ expect(tpl).not.toContain('class="subline"');
+```
+
+### `tests/clinic/ui/v8-verwaltung-content.test.js`
+
+```diff
++ const head = ['class="pagehead"', 'class="head-actions"'];
++ if (template === ASR_PROFILES_TEMPLATE) expect(template).not.toContain('class="subline"');
++ else expect(template).toContain('class="subline"');
+```
+
+## Ausgeführte Checks
+
+### JavaScript-Syntax
+
+Jeder Befehl lief einzeln mit Exit-Code 0. Die Ausgabe war jeweils leer.
+
+```sh
+rtk node --check static/js/clinic/compose-review.js
+rtk node --check static/js/clinic/preferences-ui.js
+rtk node --check static/js/clinic/compose-asr-profiles.js
+rtk node --check static/js/clinic/asr-profiles-ui.js
+rtk node --check static/js/clinic/compose-import.js
+rtk node --check static/js/clinic/compose-jobs.js
+rtk node --check static/js/clinic/compose-activity.js
+rtk node --check static/js/clinic/history-ui.js
+rtk node --check static/js/clinic/compose-offline.js
+```
+
+### JavaScript-Tests
+
+`rtk npm test` lief zweimal auf dem korrigierten Stand. Beide Läufe endeten mit Exit-Code 1 und denselben vier Fehlern. Die unveränderte Ausgangsbasis lieferte dieselben vier Fehlschläge. Alle Tests mit angepassten JavaScript-Texterwartungen bestanden.
+
+Die erste Ausführung traf zudem auf veraltete Texterwartungen und eine fehlende lokale Vue-Testdatei. Für die Wiederholung kam die vorhandene, ignorierte `static/vendor/js/vue.global.js` aus der Hauptkopie zum Einsatz. Die SHA-256-Prüfsumme stimmt mit `scripts/download_offline_deps.py` überein. Die unveränderte Ausgangsbasis wurde mit demselben Asset und derselben installierten Test-Toolchain geprüft.
+
+Vollständige, unveränderte Ausgaben liegen in den lokalen Protokollen [finaler Testlauf](/tmp/ploudrli-ad-s3-npm-final.log), [Ausgangsbasis](/tmp/ploudrli-ad-s3-npm-baseline.log) und [erster Wiederholungslauf](/tmp/ploudrli-ad-s3-npm-initial.log). Die folgenden Zeilen sind wörtliche Auszüge.
+
+**Finaler Testlauf**
+
+```text
+ Test Files  4 failed | 209 passed (213)
+      Tests  4 failed | 3074 passed (3078)
+   Start at  10:14:54
+   Duration  22.30s (transform 90.09s, setup 0ms, collect 373.28s, tests 25.99s, environment 136ms, prepare 98.81s)
  FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
  FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
  FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
  FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
- FAIL  tests/clinic/ui/regex-ui.test.js > regex ui model > shows a combined message for a POLICY_DENIED authorization denial
- FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > vocabulary renders the V8 page head under the v8-page root
- FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > commands and templates renders the V8 page head under the v8-page root
- FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > uses the prototype tab bar and panel card, keeping tab roles
- FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > scrolls wide tab content inside its panel
- FAIL  tests/clinic/ui/v8-verwaltung-content.test.js > V8 prototype structure of the content Verwaltung pages > scrolls wide tab content inside its panel
- FAIL  tests/clinic/ui/vocabulary-ui.test.js > vocabulary ui > submits read-only pool additions and suppressions for review without editing the list
-~~~
+```
 
-### Wiederholung
+**Unveränderte Ausgangsbasis**
 
-`rtk npm test`, Exit 1. [ad-s2-npm-attempt-2.log](ad-s2-npm-attempt-2.log)
-
-~~~text
-> vitest run
- RUN  v2.1.9 /nvmetank1/projects/speakr/.claude/worktrees/ad-s2
- ✓ tests/clinic/ui/vocabulary-ui.test.js (30 tests) 44ms
- ✓ tests/clinic/ui/columns-ui.test.js (17 tests) 32ms
- ✓ tests/clinic/ui/vocabulary-review-ui.test.js (19 tests) 354ms
- ✓ tests/clinic/ui/templates-ui.test.js (26 tests) 498ms
- ✓ tests/clinic/ui/compose-vocabulary.test.js (18 tests) 89ms
- ✓ tests/clinic/ui/regex-ui.test.js (14 tests) 252ms
- ✓ tests/clinic/ui/categories-ui.test.js (12 tests) 98ms
- ✓ tests/clinic/ui/compose-commands-templates.test.js (12 tests) 121ms
- ✓ tests/clinic/ui/compose-resources-presentation.test.js (6 tests) 29ms
- ✓ tests/clinic/ui/v8-verwaltung-content.test.js (11 tests) 84ms
- ✓ tests/clinic/ui/vocabulary-family-v8.test.js (4 tests) 98ms
- Test Files  6 failed | 207 passed (213)
-      Tests  4 failed | 3064 passed (3068)
+```text
+ Test Files  4 failed | 209 passed (213)
+      Tests  4 failed | 3074 passed (3078)
    Start at  10:13:33
-   Duration  35.02s (transform 151.23s, setup 0ms, collect 627.57s, tests 29.96s, environment 216ms, prepare 111.70s)
- FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
-Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
- FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
-Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/ad-s2/static/vendor/js/vue.global.js'
+   Duration  34.92s (transform 151.02s, setup 0ms, collect 591.05s, tests 32.87s, environment 104ms, prepare 118.57s)
  FAIL  tests/clinic/ui/p04-submit-draft.test.js > P04 draft submission > stops locally, saves a draft, then submits the confirmed dictation once
  FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
  FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
  FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
-~~~
+```
 
-Die vier fehlgeschlagenen Einzeltests erscheinen bereits im Baseline-Protokoll des früheren Listenpakets. Die zwei verbleibenden Suites laden dieselbe fehlende lokale Vue-Datei. Die Wiederholung zeigt grüne Ergebnisse für alle im Bericht aufgeführten AD-S2-Suites.
+Der Auftrag beschränkt die Ausführung auf Syntaxchecks und den npm-Testlauf. Browser- und Dark-Mode-Abnahme, pytest, Python-Abhängigkeiten, CSS-Build, Paketvalidator, Persona-Panel und OCR wurden nicht ausgeführt.
 
-Das Briefing beschränkt das Paket auf Syntax und npm. CSS-Build, Python-Abhängigkeitsinstallation, pytest, Paketvalidator, Browser-Vorführung einschliesslich Dark Mode, OCR, Lint und Typprüfung sind nicht Teil dieser Abnahme.
-
-WP-REPORT: BLOCKED — npm test endet mit vier Fehlern ausserhalb von AD-S2 und zwei Suites ohne lokale Vue-Datei.
+WP-REPORT: BLOCKED — Vier reproduzierte Fehler der Ausgangsbasis halten `npm test` rot.

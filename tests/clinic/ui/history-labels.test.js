@@ -28,9 +28,9 @@ describe('dictation history labels', () => {
                 transcript_revision_id: id(2), context_revision_id: null },
             { kind: 'release', id: id(5), action: 'superseded', release_id: id(3) },
         ]);
-        expect(rows[0]).toContain('Automatische Transkription Version 1');
+        expect(rows[0]).toContain('Text automatisch erstellt Version 1');
         expect(rows[1]).toContain('Manuelle Korrektur');
-        expect(rows[1]).toContain('Akteur Mara Muster');
+        expect(rows[1]).toContain('Person Mara Muster');
         expect(rows[1]).toContain('Zeit 15.07.2026 12:30');
         expect(rows[1]).toContain('Version 2');
         expect(rows[1]).toContain('Vorgängerversion 1');
@@ -62,7 +62,7 @@ describe('dictation history labels', () => {
         ]);
         expect(rows[0]).toBe('Manuelle Korrektur');
         expect(rows[1]).toBe('Ablauf');
-        expect(rows[2]).toBe('Archiviert Akteur Alex Muster');
+        expect(rows[2]).toBe('Archiviert Person Alex Muster');
         expect(rows[3]).toBe('Ereignis');
     });
 });

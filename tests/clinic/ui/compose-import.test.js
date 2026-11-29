@@ -65,12 +65,12 @@ describe('import view composition', () => {
     });
 
     it.each([
-        ['Philips EOL', { completion_source: 'philips_eol' }, 'EOL', true],
-        ['file stability', { completion_source: 'file_stability' }, 'EOL nicht belegt', false],
-        ['explicit unknown', { completion_source: 'unknown' }, 'EOL unbekannt', false],
-        ['absent field', {}, 'EOL unbekannt', false],
-        ['null field', { completion_source: null }, 'EOL unbekannt', false],
-        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'EOL unbekannt', false],
+        ['Philips EOL', { completion_source: 'philips_eol' }, 'Bestätigt', true],
+        ['file stability', { completion_source: 'file_stability' }, 'Nicht bestätigt', false],
+        ['explicit unknown', { completion_source: 'unknown' }, 'Unbekannt', false],
+        ['absent field', {}, 'Unbekannt', false],
+        ['null field', { completion_source: null }, 'Unbekannt', false],
+        ['unexpected value', { completion_source: 'PHILIPS_EOL' }, 'Unbekannt', false],
     ])('shows the expected inventory badge for %s', async (_name, fields, label, positive) => {
         const client = fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [{ ...INVENTORY[0], ...fields }] }) });
         const c = createImportController({ client, currentUser: { id: 5 } });
@@ -90,7 +90,7 @@ describe('import view composition', () => {
         const c = createImportController({ client: fakeClient({ [ENDPOINTS.inventory]: () => ok({ items: [] }) }), currentUser: { id: 5 } });
         await c.load();
         expect(c.state.inventory).toEqual([]);
-        expect(c.text.inventoryEmpty).toContain('keine Geräteerkennung');
+        expect(c.text.inventoryEmpty).toBe('Es wurden keine Gerätedateien gemeldet.');
     });
 
     it('sends only checked snapshots with shared choices and reports each result', async () => {
@@ -142,7 +142,7 @@ describe('import view composition', () => {
         expect(c.firmwareStatusView('newer').label).toBe('Aktuell');
         expect(c.firmwareStatusView().label).toBe('Unbekannt');
         expect(c.firmwareStatusView('constructor').label).toBe('Unbekannt');
-        expect(c.text.firmwareBlocked).toBe('Firmware-Flash gesperrt (WG-IMP-010)');
+        expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
         expect(client.command).not.toHaveBeenCalled();
     });
 

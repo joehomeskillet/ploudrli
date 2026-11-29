@@ -71,7 +71,7 @@ def test_grant_revoke_and_archive_real_release(browser, tmp_path, monkeypatch):
             assert loaded.value.status == 200
             panel = review.get_by_test_id("clinic-review-view")
             expect(panel).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
-            expect(review.get_by_text("Revisionsnachweis", exact=True)).to_be_visible()
+            expect(review.get_by_text("Fassungen und bisherige Entscheidungen", exact=True)).to_be_visible()
 
         archive = review.get_by_role("button", name="Archivieren", exact=True)
         open_review()
