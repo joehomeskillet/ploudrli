@@ -66,9 +66,24 @@ Der Klinik-Fork bietet keine automatische endgültige Löschung. Der Aufbewahrun
 
 Öffentliche Freigabelinks, interne Freigaben, Webhooks, Ordner, Inkognitomodus, Ereignis-/Kalenderextraktion und das What's-New-Popup werden vom Klinik-Fork nicht angeboten. Sie sind keine alternativen Wege zur Zustellung oder zum Schutz eines Diktats.
 
-Workflowhinweise innerhalb der Anwendung bleiben dort. Der Klinik-Fork versendet keinerlei E-Mail; kein Aufnahmetitel verlässt die Anwendung über einen Mailserver. Siehe [E-Mail und Benachrichtigungen](email-setup.md). Ein S3-Backend und konfigurierte Modelldienste sind ebenfalls Datenziele, nicht bloss technische Einstellungen. Die KIS-Anbindung ist rein lesend (Fall-ID als URL-Kontext); nichts wird an das KIS geliefert oder zurückgeschrieben. Die Klinik arbeitet ausschliesslich lokal: keine Citrix-, RDP- oder ICA-Sitzungen, keine Cloud-Spracherkennung und keine PDF- oder Bildanhänge. Vorbereitete Identitätsprovider-Anbindungen belegen keine Freigabe für ein reales Fremdsystem.
+Workflowhinweise innerhalb der Anwendung bleiben dort. Der Klinik-Fork versendet keinerlei E-Mail; kein Aufnahmetitel verlässt die Anwendung über einen Mailserver. Es gibt keine SMTP-Konfiguration, keine Benachrichtigungsmails, keinen EML-Download und keinen Mailadapter; `SMTP_*`-Variablen haben keine unterstützte Funktion. Siehe [Interne Workflow-Hinweise](#interne-workflow-hinweise). Ein S3-Backend und konfigurierte Modelldienste sind ebenfalls Datenziele, nicht bloss technische Einstellungen. Die KIS-Anbindung ist rein lesend (Fall-ID als URL-Kontext); nichts wird an das KIS geliefert oder zurückgeschrieben. Die Klinik arbeitet ausschliesslich lokal: keine Citrix-, RDP- oder ICA-Sitzungen, keine Cloud-Spracherkennung und keine PDF- oder Bildanhänge. Vorbereitete Identitätsprovider-Anbindungen belegen keine Freigabe für ein reales Fremdsystem.
 
 Halten Sie `LOG_LEVEL` beim Umgang mit schützenswerten Daten auf `INFO` oder höher. Debugprotokollierung kann Prompts, Modellantworten, Namen und Providerfehlerdetails offenlegen. Die Positivlisten der Auditdetails bereinigen nicht jedes Anwendungs-, Proxy- oder Containerprotokoll. Schützen Sie diese Protokolle und exportierte Auditdateien, beschränken Sie den Zugriff und definieren Sie ihre Aufbewahrung ausserhalb der Anwendung.
+
+## Interne Workflow-Hinweise
+
+Benachrichtigungen erscheinen ausschliesslich in der Anwendung. **Benachrichtigungen** werden im Benutzermenü geöffnet. Ihre festen Texte enthalten kein Diktattranskript, und kein Hinweis wird an ein externes System gesendet. Die vier Ereignisse und vorgesehenen Empfänger sind:
+
+| Hinweis | Empfänger |
+|---|---|
+| **Abnahme angefordert** | Konfigurierte Freigebende |
+| **Abnahme abgelehnt** | Zugewiesene Schreibkraft, falls vorhanden |
+| **Diktat abgenommen** | Autor und zugewiesene Schreibkraft |
+| **Diktat fertiggestellt** | Autor |
+
+Die handelnde Person wird ausgeschlossen. Die Zustellung prüft aktuelle Zuordnung und Sichtbarkeit erneut; Wiederholungen derselben Transition erzeugen keine doppelten Hinweise. Bei einem fehlenden Hinweis sind Workflow-Transition und Empfänger zu prüfen. Siehe [Pools und Rechte](group-management.md) und [Auditprotokoll](audit-log.md).
+
+Der Fork bietet keine Selbstregistrierung, E-Mail-Verifizierung oder Passwort-Reset-Links per E-Mail. Wenden Sie sich zur Kontowiederherstellung an eine berechtigte lokale Identitätsadministration; [Benutzerverwaltung](user-management.md) beschreibt lokale Einmalcodes und die Wiederherstellung von Administratorkonten.
 
 ## Betriebliche Prüfung
 
