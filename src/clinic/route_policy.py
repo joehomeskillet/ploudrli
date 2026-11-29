@@ -107,7 +107,7 @@ _AUTH = _split("""
     recordings.get_inbox_recordings recordings.get_job_queue_status recordings.get_recordings
     recordings.get_recordings_paginated
     recordings.upload_file
-    system.check_deletion_permission system.get_config system.get_system_info
+    system.get_config system.get_system_info
     system.get_user_token_budget system.save_user_preferences
     tags.create_tag tags.delete_tag tags.get_tags tags.update_tag
     templates.create_default_templates templates.create_transcript_template
@@ -131,12 +131,6 @@ _ADMIN = _split("""
 """)
 
 _DISABLED = {
-    'internal_sharing': """
-        groups.add_team_member groups.create_team
-        groups.delete_team groups.get_team groups.get_teams groups.remove_team_member
-        groups.update_team groups.update_team_member
-        tags.create_group_tag tags.get_group_tags folders.create_group_folder
-        folders.get_group_folders""",
     'chat': """
         recordings.chat_with_transcription recordings.download_chat_word
         api_v1.chat_with_recording""",
@@ -184,7 +178,7 @@ _RECORDING = {
     'edit': """
         api_v1.assign_speakers api_v1.replace_notes
         api_v1.replace_summary api_v1.start_transcription api_v1.update_recording
-        folders.assign_recording_folder folders.remove_recording_folder
+        folders.assign_recording_folder
         recordings.add_tag_to_recording recordings.remove_tag_from_recording
         recordings.reorder_recording_tags recordings.process_recording_chunks_endpoint
         recordings.reprocess_transcription recordings.reset_status

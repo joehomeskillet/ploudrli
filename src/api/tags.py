@@ -18,10 +18,9 @@ from pathlib import Path
 from sqlalchemy.exc import IntegrityError
 
 from src.clinic import policy
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import *
-from src.services.recording_list import tag_dicts, tag_load_options
+from src.services.recording_list import tag_load_options
 from src.utils import *
 from src.utils.localization import api_error
 
@@ -119,15 +118,13 @@ def _remove_auto_process_folder(tag, user):
         return False, str(e)
 
 # Global helpers (will be injected from app)
-has_recording_access = None
 bcrypt = None
 csrf = None
 limiter = None
 
 def init_tags_helpers(**kwargs):
     """Initialize helper functions and extensions from app."""
-    global has_recording_access, bcrypt, csrf, limiter
-    has_recording_access = kwargs.get('has_recording_access')
+    global bcrypt, csrf, limiter
     bcrypt = kwargs.get('bcrypt')
     csrf = kwargs.get('csrf')
     limiter = kwargs.get('limiter')
@@ -136,20 +133,17 @@ def init_tags_helpers(**kwargs):
 def _recording_access_for_assignment(recording, user, require_edit=False):
     """Recording access check handed to the group assignment rules.
 
-    Outside clinic mode this is the injected upstream check. In clinic mode the
-    central clinic policy decides (action 'edit' when edit is required), so a
-    site admin or a stale owner relation grants nothing by itself.
+    The central clinic policy decides, so site admin status or a stale owner
+    relation grants nothing by itself.
     """
-    if not clinic_mode_enabled():
-        return has_recording_access(recording, user, require_edit=require_edit)
     subject = policy.build_subject(user.id, bool(getattr(user, 'is_admin', False)))
     facts = policy.build_facts(recording.id, recording.user_id)
     return policy.decide(subject, 'edit' if require_edit else 'view', facts).allowed
 
 
 def _clean_group_id(raw):
-    """Return (ok, group_id) for a posted group id; clinic mode accepts integers only."""
-    if not raw or not clinic_mode_enabled():
+    """Return (ok, group_id) for an optional posted group id."""
+    if not raw:
         return True, raw
     if isinstance(raw, bool):
         return False, None
@@ -161,8 +155,6 @@ def _clean_group_id(raw):
 
 def _tag_read_dicts(tags: list[Tag]) -> list[dict]:
     """Serialize already visible tags, counting only recordings the viewer may read."""
-    if not clinic_mode_enabled():
-        return tag_dicts(tags)
     if not tags:
         return []
 
@@ -526,118 +518,6 @@ def delete_tag(tag_id):
     db.session.delete(tag)
     db.session.commit()
     return jsonify({'success': True})
-
-
-
-@tags_bp.route('/api/groups/<int:group_id>/tags', methods=['POST'])
-@login_required
-def create_group_tag(group_id):
-    """Create a group-scoped tag (group admins only)."""
-    # Verify team exists
-    team = db.session.get(Group, group_id)
-    if not team:
-        return jsonify(api_error('group_not_found')), 404
-
-    # Verify user is a team admin
-    membership = GroupMembership.query.filter_by(
-        group_id=group_id,
-        user_id=current_user.id
-    ).first()
-
-    if not membership or membership.role != 'admin':
-        return jsonify(api_error('group_tag_create_admin_only')), 403
-
-    data = request.get_json()
-    name = data.get('name', '').strip()
-
-    if not name:
-        return jsonify(api_error('tag_name_required')), 400
-
-    color_ok, color_val = _validate_tag_color(data.get('color'))
-    if not color_ok:
-        return jsonify(api_error('invalid_tag_color')), 400
-
-    # Check if a group tag with this name already exists for this team
-    existing_tag = Tag.query.filter_by(
-        name=name,
-        group_id=group_id
-    ).first()
-
-    if existing_tag:
-        return jsonify(api_error('group_tag_name_exists')), 400
-
-    # Validate naming_template_id if provided
-    naming_template_id = data.get('naming_template_id')
-    if naming_template_id:
-        from src.models import NamingTemplate
-        template = NamingTemplate.query.filter_by(id=naming_template_id, user_id=current_user.id).first()
-        if not template:
-            return jsonify(api_error('naming_template_not_found')), 404
-
-    # Validate export_template_id if provided
-    export_template_id = data.get('export_template_id')
-    if export_template_id:
-        from src.models import ExportTemplate
-        template = ExportTemplate.query.filter_by(id=export_template_id, user_id=current_user.id).first()
-        if not template:
-            return jsonify(api_error('export_template_not_found')), 404
-
-    # Create the group tag with all supported parameters
-    tag = Tag(
-        name=name,
-        user_id=current_user.id,  # Creator
-        group_id=group_id,
-        color=color_val or _DEFAULT_TAG_COLOR,
-        custom_prompt=data.get('custom_prompt'),
-        title_prompt=data.get('title_prompt'),
-        default_language=data.get('default_language'),
-        default_min_speakers=data.get('default_min_speakers'),
-        default_max_speakers=data.get('default_max_speakers'),
-        default_hotwords=data.get('default_hotwords'),
-        default_initial_prompt=data.get('default_initial_prompt'),
-        default_transcription_model=data.get('default_transcription_model'),
-        protect_from_deletion=data.get('protect_from_deletion', False),
-        retention_days=data.get('retention_days'),
-        naming_template_id=naming_template_id,
-        export_template_id=export_template_id
-    )
-
-    db.session.add(tag)
-
-    try:
-        db.session.commit()
-    except IntegrityError as e:
-        db.session.rollback()
-        current_app.logger.error(f"Tag creation failed due to integrity constraint: {str(e)}")
-        return jsonify(api_error('tag_name_exists')), 400
-
-    return jsonify(tag.to_dict()), 201
-
-
-
-@tags_bp.route('/api/groups/<int:group_id>/tags', methods=['GET'])
-@login_required
-def get_group_tags(group_id):
-    """Get all tags for a team (team members only)."""
-    # Verify team exists
-    team = db.session.get(Group, group_id)
-    if not team:
-        return jsonify(api_error('group_not_found')), 404
-
-    # Verify user is a team member
-    membership = GroupMembership.query.filter_by(
-        group_id=group_id,
-        user_id=current_user.id
-    ).first()
-
-    if not membership:
-        return jsonify(api_error('group_tags_members_only')), 403
-
-    # Get all group tags
-    tags = Tag.query.filter_by(group_id=group_id).options(*tag_load_options()).order_by(Tag.id).all()
-
-    return jsonify({'tags': _tag_read_dicts(tags)})
-
 
 # Hot-applied System Settings (high priority) with environment fallback.
 from src.utils.system_settings import apply_hot_settings

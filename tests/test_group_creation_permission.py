@@ -1,9 +1,4 @@
-"""The create_groups permission and group ownership (#576).
-
-Covers the resolver (every grant path and every mode), who may create and
-delete a group, how a group admin who is not a site admin adds members,
-instance-wide unique group names, the admin endpoints that set the grants
-and the mode, and the API v1 fields.
+"""The retained create_groups resolver, settings, account grants and API v1 fields.
 
 SHARED-DB: users, groups, grants and the mode setting are removed or reset
 afterwards.
@@ -23,7 +18,6 @@ from src.auth import permissions
 from src.auth.permissions import CREATE_GROUPS, set_group_grant, set_user_grant, user_can
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import Group, GroupMembership, PermissionGrant, SystemSetting, User
-from src.utils.localization import translate
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -204,135 +198,6 @@ def test_grants_go_with_their_user_and_group(ctx):
     assert PermissionGrant.query.filter_by(group_id=group.id).count() == 0
 
 
-# --------------------------------------------------------------------------
-# Creating groups
-# --------------------------------------------------------------------------
-
-def test_unpermitted_user_cannot_create(ctx):
-    user = _user("plain")
-    resp = _client(user).post("/api/admin/groups", json={"name": f"n_{uuid.uuid4().hex[:6]}"})
-    assert resp.status_code == 403
-    assert resp.get_json()["code"] == "group_create_not_permitted"
-
-
-def test_grant_without_selected_mode_does_not_allow_creation(ctx):
-    _mode("admins")
-    user = _user("granted")
-    _grant_user(user)
-    resp = _client(user).post("/api/admin/groups", json={"name": f"n_{uuid.uuid4().hex[:6]}"})
-    assert resp.status_code == 403
-
-
-def test_permitted_user_creates_and_becomes_group_admin(ctx):
-    _mode("selected")
-    user = _user("creator")
-    _grant_user(user)
-    name = f"made_{uuid.uuid4().hex[:6]}"
-    resp = _client(user).post("/api/admin/groups", json={"name": name, "description": "d"})
-    assert resp.status_code == 201, resp.data
-    body = resp.get_json()
-    group = db.session.get(Group, body["id"])
-    assert group.created_by == user.id
-    assert body["created_by"] == user.id
-    assert body["can_delete"] is True
-    assert "members_create_groups_granted" not in body
-    membership = GroupMembership.query.filter_by(group_id=group.id, user_id=user.id).one()
-    assert membership.role == "admin"
-
-
-def test_member_of_granted_group_can_create(ctx):
-    _mode("selected")
-    user = _user("member")
-    _grant_group(_group(members=[user]))
-    resp = _client(user).post("/api/admin/groups", json={"name": f"n_{uuid.uuid4().hex[:6]}"})
-    assert resp.status_code == 201
-
-
-def test_everyone_mode_allows_any_user(ctx):
-    _mode("everyone")
-    resp = _client(_user("anyone")).post("/api/admin/groups", json={"name": f"n_{uuid.uuid4().hex[:6]}"})
-    assert resp.status_code == 201
-
-
-def test_switching_the_mode_back_stops_creation(ctx):
-    user = _user("creator")
-    _grant_user(user)
-    _mode("selected")
-    client = _client(user)
-    assert client.post("/api/admin/groups", json={"name": f"a_{uuid.uuid4().hex[:6]}"}).status_code == 201
-    _mode("admins")
-    assert client.post("/api/admin/groups", json={"name": f"b_{uuid.uuid4().hex[:6]}"}).status_code == 403
-    _mode("everyone")
-    _grant_user(user, False)
-    assert client.post("/api/admin/groups", json={"name": f"c_{uuid.uuid4().hex[:6]}"}).status_code == 201
-
-
-def test_site_admin_create_records_creator_without_membership(ctx):
-    admin = _user("site", is_admin=True)
-    resp = _client(admin).post("/api/admin/groups", json={"name": f"n_{uuid.uuid4().hex[:6]}",
-                                                         "members_create_groups_granted": True})
-    assert resp.status_code == 201
-    group = db.session.get(Group, resp.get_json()["id"])
-    assert group.created_by == admin.id
-    assert GroupMembership.query.filter_by(group_id=group.id).count() == 0
-    assert permissions.group_has_grant(CREATE_GROUPS, group.id)
-
-
-# --------------------------------------------------------------------------
-# Deleting groups
-# --------------------------------------------------------------------------
-
-def test_creator_who_is_group_admin_can_delete(ctx):
-    creator = _user("creator")
-    group = _group(created_by=creator.id, admins=[creator])
-    resp = _client(creator).delete(f"/api/admin/groups/{group.id}")
-    assert resp.status_code == 200
-    db.session.expire_all()
-    assert db.session.get(Group, group.id) is None
-
-
-def test_other_group_admin_cannot_delete(ctx):
-    creator = _user("creator")
-    other = _user("other")
-    group = _group(created_by=creator.id, admins=[creator, other])
-    resp = _client(other).delete(f"/api/admin/groups/{group.id}")
-    assert resp.status_code == 403
-    assert resp.get_json()["code"] == "group_delete_not_permitted"
-    assert db.session.get(Group, group.id) is not None
-
-
-def test_demoted_creator_cannot_delete(ctx):
-    creator = _user("creator")
-    group = _group(created_by=creator.id, members=[creator])
-    assert _client(creator).delete(f"/api/admin/groups/{group.id}").status_code == 403
-    # Not a member at all
-    GroupMembership.query.filter_by(group_id=group.id).delete()
-    db.session.commit()
-    assert _client(creator).delete(f"/api/admin/groups/{group.id}").status_code == 403
-
-
-def test_site_admin_deletes_a_group_without_creator(ctx):
-    admin = _user("site", is_admin=True)
-    group = _group()
-    assert _client(admin).delete(f"/api/admin/groups/{group.id}").status_code == 200
-
-
-def test_plain_user_cannot_delete(ctx):
-    group = _group()
-    resp = _client(_user("plain")).delete(f"/api/admin/groups/{group.id}")
-    assert resp.status_code == 403
-
-
-def test_group_list_reports_who_may_delete(ctx):
-    creator = _user("creator")
-    other = _user("other")
-    group = _group(created_by=creator.id, admins=[creator, other])
-    rows = {g["id"]: g for g in _client(creator).get("/api/admin/groups").get_json()["groups"]}
-    assert rows[group.id]["can_delete"] is True
-    rows = {g["id"]: g for g in _client(other).get("/api/admin/groups").get_json()["groups"]}
-    assert rows[group.id]["can_delete"] is False
-
-
 def test_hard_delete_refusal_preserves_creator_and_group(ctx):
     admin = _user("site", is_admin=True)
     creator = _user("creator")
@@ -349,59 +214,6 @@ def test_hard_delete_refusal_preserves_creator_and_group(ctx):
     assert membership.role == "admin"
 
 
-# --------------------------------------------------------------------------
-# Adding members
-# --------------------------------------------------------------------------
-
-def test_group_admin_cannot_add_by_user_id(ctx):
-    group_admin = _user("gadmin")
-    target = _user("target")
-    group = _group(admins=[group_admin])
-    resp = _client(group_admin).post(f"/api/admin/groups/{group.id}/members",
-                                     json={"user_id": target.id, "role": "member"})
-    assert resp.status_code == 400
-    assert resp.get_json()["code"] == "member_identifier_required"
-    assert GroupMembership.query.filter_by(group_id=group.id, user_id=target.id).first() is None
-
-
-def test_group_admin_adds_by_exact_username_or_email(ctx):
-    group_admin = _user("gadmin")
-    by_name = _user("byname")
-    by_mail = _user("bymail")
-    group = _group(admins=[group_admin])
-    client = _client(group_admin)
-    resp = client.post(f"/api/admin/groups/{group.id}/members",
-                       json={"identifier": by_name.username, "role": "member"})
-    assert resp.status_code == 201, resp.data
-    resp = client.post(f"/api/admin/groups/{group.id}/members",
-                       json={"identifier": f"  {by_mail.email.upper()} ", "role": "admin"})
-    assert resp.status_code == 201, resp.data
-    roles = {m.user_id: m.role for m in GroupMembership.query.filter_by(group_id=group.id)}
-    assert roles[by_name.id] == "member" and roles[by_mail.id] == "admin"
-
-
-def test_group_admin_gets_no_partial_match(ctx):
-    group_admin = _user("gadmin")
-    target = _user("target")
-    group = _group(admins=[group_admin])
-    client = _client(group_admin)
-    for partial in (target.username[:-2], target.email[:-3], "@local.test", "%", "target_%"):
-        resp = client.post(f"/api/admin/groups/{group.id}/members",
-                           json={"identifier": partial, "role": "member"})
-        assert resp.status_code == 404, partial
-        assert resp.get_json()["code"] == "user_not_found"
-    assert GroupMembership.query.filter_by(group_id=group.id).count() == 1
-
-
-def test_site_admin_still_adds_by_user_id(ctx):
-    admin = _user("site", is_admin=True)
-    target = _user("target")
-    group = _group()
-    resp = _client(admin).post(f"/api/admin/groups/{group.id}/members",
-                               json={"user_id": target.id, "role": "member"})
-    assert resp.status_code == 201
-
-
 def test_group_admin_cannot_search_account_inventory(ctx):
     group_admin = _user("gadmin")
     member = _user("member")
@@ -412,64 +224,6 @@ def test_group_admin_cannot_search_account_inventory(ctx):
         resp = client.get(f"/admin/users?search={target.username}")
         assert resp.status_code == 403
         assert "users" not in resp.json
-
-
-# --------------------------------------------------------------------------
-# Unique group names
-# --------------------------------------------------------------------------
-
-def test_duplicate_names_are_refused_ignoring_case(ctx):
-    admin = _user("site", is_admin=True, ui_language="de")
-    name = f"Sales_{uuid.uuid4().hex[:6]}"
-    client = _client(admin)
-    assert client.post("/api/admin/groups", json={"name": name}).status_code == 201
-    for dup in (name, name.lower(), f"  {name.upper()}  "):
-        resp = client.post("/api/admin/groups", json={"name": dup})
-        assert resp.status_code == 400, dup
-        body = resp.get_json()
-        assert body["code"] == "group_name_exists"
-        assert body["error"] == translate("server.apiError.group_name_exists", "de")
-        assert body["error"] != translate("server.apiError.group_name_exists", "en")
-
-
-def test_rename_to_a_taken_name_is_refused(ctx):
-    creator = _user("creator")
-    first = _group(name=f"Alpha_{uuid.uuid4().hex[:6]}")
-    second = _group(admins=[creator])
-    resp = _client(creator).put(f"/api/admin/groups/{second.id}", json={"name": first.name.upper()})
-    assert resp.status_code == 400
-    assert resp.get_json()["code"] == "group_name_exists"
-    # Renaming a group to its own name in another case is allowed
-    resp = _client(creator).put(f"/api/admin/groups/{second.id}", json={"name": second.name.upper()})
-    assert resp.status_code == 200
-
-
-def test_groups_that_already_differ_only_by_case_can_still_be_edited(ctx):
-    """An install from before the case-insensitive rule may hold both."""
-    admin = _user("site", is_admin=True)
-    stem = uuid.uuid4().hex[:6]
-    upper, lower = _group(name=f"Sales_{stem}"), _group(name=f"sales_{stem}")
-    other = _group(name=f"Other_{stem}")
-    client = _client(admin)
-    for group in (upper, lower):
-        # The edit window sends the unchanged name with the new description.
-        resp = client.put(f"/api/admin/groups/{group.id}", json={"name": group.name, "description": "edited"})
-        assert resp.status_code == 200, resp.get_json()
-        assert resp.get_json()["description"] == "edited"
-        resp = client.put(f"/api/admin/groups/{group.id}", json={"name": f"  {group.name}  "})
-        assert resp.status_code == 200, resp.get_json()
-    assert db.session.get(Group, upper.id).name == f"Sales_{stem}"
-    assert db.session.get(Group, lower.id).name == f"sales_{stem}"
-    # Another case of its own name passes the check too (SALES_x is free).
-    assert client.put(f"/api/admin/groups/{lower.id}", json={"name": f"SALES_{stem}"}).status_code == 200
-    # A rename to a different, taken name is still refused, as is the exact
-    # name of the twin (the unique index).
-    for taken in (other.name.lower(), f"Sales_{stem}"):
-        resp = client.put(f"/api/admin/groups/{lower.id}", json={"name": taken})
-        assert resp.status_code == 400 and resp.get_json()["code"] == "group_name_exists", taken
-    # Creating a third one stays refused.
-    resp = client.post("/api/admin/groups", json={"name": f"sAlEs_{stem}"})
-    assert resp.status_code == 400 and resp.get_json()["code"] == "group_name_exists"
 
 
 # --------------------------------------------------------------------------
@@ -500,21 +254,6 @@ def test_identity_admin_sets_and_revokes_the_user_grant(ctx):
         assert next(row for row in rows if row["id"] == user.id)["create_groups_granted"] is granted
 
 
-def test_only_site_admin_sets_the_group_grant(ctx):
-    admin = _user("site", is_admin=True)
-    group_admin = _user("gadmin")
-    group = _group(admins=[group_admin])
-    resp = _client(group_admin).put(f"/api/admin/groups/{group.id}",
-                                    json={"name": group.name, "members_create_groups_granted": True})
-    assert resp.status_code == 403
-    assert not permissions.group_has_grant(CREATE_GROUPS, group.id)
-    resp = _client(admin).put(f"/api/admin/groups/{group.id}",
-                              json={"name": group.name, "members_create_groups_granted": True})
-    assert resp.status_code == 200
-    assert resp.get_json()["members_create_groups_granted"] is True
-    assert permissions.group_has_grant(CREATE_GROUPS, group.id)
-
-
 def test_mode_setting_accepts_only_known_modes(ctx):
     admin = _user("site", is_admin=True)
     client = _client(admin)
@@ -536,16 +275,15 @@ def test_stock_create_permission_does_not_grant_clinic_admin_pages(ctx):
     user = _user("anyone")
     client = _client(user)
     assert client.get("/group-management").status_code == 403
-    resp = client.get("/api/admin/groups")
-    assert resp.status_code == 200
-    assert resp.get_json() == {"groups": [], "can_create_groups": True}
+    assert user_can(user, CREATE_GROUPS) is True
+    assert client.get("/api/admin/groups").status_code == 404
     assert client.get("/admin").status_code == 403
 
 
 def test_unpermitted_user_is_kept_out(ctx):
     client = _client(_user("plain"))
     assert client.get("/group-management").status_code == 403
-    assert client.get("/api/admin/groups").status_code == 403
+    assert client.get("/api/admin/groups").status_code == 404
 
 
 def test_api_v1_reports_can_create_groups(ctx):

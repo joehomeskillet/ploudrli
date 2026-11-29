@@ -90,7 +90,6 @@ NOT_AUDITED = {
     'recordings.remove_tag_from_recording': 'tag assignment',
     'recordings.reorder_recording_tags': 'tag order',
     'folders.assign_recording_folder': 'folder assignment',
-    'folders.remove_recording_folder': 'folder assignment',
     'recordings.toggle_inbox': 'personal state of the viewer',
     'recordings.toggle_highlight': 'personal state of the viewer',
     'recordings.toggle_archive': 'personal state of the viewer',
@@ -316,7 +315,9 @@ def _tour(owner, reader, recording, token):
     client.post(f'/recording/{recording.id}/update_transcription', headers=headers, json={'transcription': f'{MARK} text'})
     client.post('/admin/settings', headers=headers, json={'key': f'{MARK}_key', 'value': f'{MARK} value'})
     client.post('/admin/settings', headers=headers, json={'key': 'help_center_label', 'value': f'{MARK} label'})
-    client.post('/api/admin/groups', headers=headers, json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    retired = client.post('/api/admin/groups', headers=headers,
+                          json={'name': f'{MARK}grp', 'description': f'{MARK} description'})
+    assert retired.status_code == 404
     client.get(f'/admin/audit-log?user={MARK}')
     denied = anonymous_client().get(f'{base}/transcript?format=text&q={MARK}', headers=bearer(token))
     assert denied.status_code == 401
@@ -380,8 +381,7 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     names = {row.event for row in rows}
     assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded', 'recording.downloaded',
             'recording.edited', 'recording.content.read', 'recording.deleted',
-            'admin.setting.changed',
-            'group.created', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+            'admin.setting.changed', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
     assert names.isdisjoint(audit.HISTORICAL_EVENTS)
     dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
     for secret in secrets:

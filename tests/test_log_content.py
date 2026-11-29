@@ -449,50 +449,49 @@ def _default_log(log):
     return "\n".join(logging.Formatter("%(message)s").format(r) for r in log.records if r.levelno >= logging.INFO)
 
 
-def test_group_changes_log_ids_and_no_names_at_info(world, log):
-    from src.models import Group, GroupMembership
-    prev = app.config.get("WTF_CSRF_ENABLED")
-    app.config["WTF_CSRF_ENABLED"] = False
-    s = uuid.uuid4().hex[:8]
+def test_pool_changes_log_ids_and_no_names_at_info(log):
+    from src.clinic import pools
+    from src.clinic.identity import ClinicAccountPolicy
+    from src.models import Group
+
+    log.set_level(logging.DEBUG, logger=pools.logger.name)
+    suffix = uuid.uuid4().hex[:8]
     with app.app_context():
-        admin = User(username=f"ospreyadm-{s}", email=f"adm_{s}@local.test", password="x", is_admin=True)
-        member = User(username=f"ospreymem-{s}", email=f"mem_{s}@local.test", password="x")
+        pools.create_tables()
+        admin = User(username=f"ospreyadm-{suffix}", email=f"adm_{suffix}@local.test", password="x", is_admin=True)
+        member = User(username=f"ospreymem-{suffix}", email=f"mem_{suffix}@local.test", password="x")
         db.session.add_all([admin, member])
-        db.session.commit()
+        db.session.flush()
         admin_id, member_id = admin.id, member.id
-    group_id = None
-    try:
-        client = _client_for(admin_id)
-        created = client.post("/api/admin/groups", json={"name": f"{GROUP_NAME} {s}"})
-        assert created.status_code == 201, created.get_data(as_text=True)
-        group_id = created.get_json()["id"]
-        assert client.put(f"/api/admin/groups/{group_id}", json={"name": f"{GROUP_NEW_NAME} {s}"}).status_code == 200
-        assert client.post(f"/api/admin/groups/{group_id}/members",
-                           json={"user_id": member_id, "role": "member"}).status_code == 201
-        assert client.put(f"/api/admin/groups/{group_id}/members/{member_id}",
-                          json={"role": "admin"}).status_code == 200
-        assert client.delete(f"/api/admin/groups/{group_id}/members/{member_id}").status_code == 200
-        assert client.delete(f"/api/admin/groups/{group_id}").status_code == 200
-    finally:
-        app.config["WTF_CSRF_ENABLED"] = prev
-        with app.app_context():
+        db.session.add(ClinicAccountPolicy(user_id=admin_id, status="active"))
+        db.session.commit()
+        pool_id = group_id = None
+        try:
+            pool = pools.create_staff_pool(f"{GROUP_NAME} {suffix}", actor_id=admin_id)
+            pool_id, group_id = pool.id, pool.group_id
+            assert pools.rename_pool("staff", pool_id, f"{GROUP_NEW_NAME} {suffix}",
+                                     actor_id=admin_id)["name"] == f"{GROUP_NEW_NAME} {suffix}"
+            pools.add_staff_member(pool_id, member_id, actor_id=admin_id)
+            for _ in range(2):
+                assert pools.set_staff_member_role(pool_id, member_id, "lead", actor_id=admin_id)["role"] == "lead"
+            pools.remove_staff_member(pool_id, member_id, actor_id=admin_id)
+            assert not pools.set_pool_active("staff", pool_id, False, actor_id=admin_id)["active"]
+        finally:
             db.session.rollback()
-            if group_id:
-                GroupMembership.query.filter_by(group_id=group_id).delete()
-                Group.query.filter_by(id=group_id).delete()
+            if pool_id is not None:
+                pools.ClinicPoolHistory.query.filter_by(entity_id=pool_id).delete()
+                pools.ClinicStaffPool.query.filter_by(id=pool_id).delete()
+                db.session.delete(db.session.get(Group, group_id))
+            ClinicAccountPolicy.query.filter_by(user_id=admin_id).delete()
             User.query.filter(User.id.in_([admin_id, member_id])).delete(synchronize_session=False)
             db.session.commit()
-    _assert_only_at_debug(log, "Gyrfalcon-group-marker", "ospreyadm-", "ospreymem-")
-    default_log = _default_log(log)
-    assert "Gyrfalcon" not in default_log and "osprey" not in default_log
-    # Every line still says what happened to which id.
-    for line in (f"User {admin_id} created group {group_id}",
-                 f"User {admin_id} updated group {group_id}",
-                 f"User {admin_id} added user {member_id} to group {group_id} as member",
-                 f"User {admin_id} updated the role of user {member_id} to admin in group {group_id}",
-                 f"User {admin_id} removed user {member_id} from group {group_id}",
-                 f"User {admin_id} deleted group {group_id}"):
-        assert line in default_log, line
+
+    assert "Gyrfalcon" not in _messages(log) and "osprey" not in _messages(log)
+    expected = [("created", "pool"), ("renamed", "pool"), ("added", "membership"),
+                ("role_changed", "membership"), ("removed", "membership"), ("deactivated", "pool")]
+    assert [line for line in _default_log(log).splitlines() if f" {pool_id} " in line] == [
+        f"clinic pool: {change} {entity} {pool_id} by {admin_id}" for change, entity in expected
+    ]
 
 
 def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):

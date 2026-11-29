@@ -878,7 +878,6 @@ from src.api.auth import auth_bp, init_auth_extensions
 from src.api.recordings import recordings_bp, init_recordings_helpers
 from src.api.tags import tags_bp, init_tags_helpers
 from src.api.folders import folders_bp, init_folders_helpers
-from src.api.groups import groups_bp, init_groups_helpers
 from src.api.admin import admin_bp, can_manage_clinic_team, init_admin_helpers
 from src.api.speakers import speakers_bp, init_speakers_helpers
 from src.api.inquire import inquire_bp, init_inquire_helpers
@@ -914,7 +913,6 @@ _audit_log.init_access_check(has_recording_access)
 init_recordings_helpers(has_recording_access=has_recording_access, get_user_recording_status=get_user_recording_status, set_user_recording_status=set_user_recording_status, enrich_recording_dict_with_user_status=enrich_recording_dict_with_user_status, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
 init_tags_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_folders_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
-init_groups_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_admin_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_speakers_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_inquire_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
@@ -927,7 +925,6 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(recordings_bp)
 app.register_blueprint(tags_bp)
 app.register_blueprint(folders_bp)
-app.register_blueprint(groups_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(speakers_bp)
 app.register_blueprint(inquire_bp)
