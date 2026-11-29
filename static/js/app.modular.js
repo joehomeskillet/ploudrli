@@ -779,7 +779,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 pendingClinicNavigation = null;
                 if (attempt.result) pushClinicRoute(attempt.route);
-                else if (attempt.focus?.isConnected) attempt.focus.focus({ preventScroll: true });
+                else {
+                    if (attempt.focus?.isConnected) attempt.focus.focus({ preventScroll: true });
+                    // A history step taken after the choice, before its close event, asks again.
+                    const next = attempt.followUp;
+                    if (next && needsClinicDeparture(next.route)) void checkClinicDeparture(beginClinicDeparture(next.route, next.entry));
+                }
             };
             const checkClinicDeparture = async (attempt) => {
                 if (attempt.checking) return;
@@ -906,6 +911,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                         pendingClinicNavigation = null;
                     } else {
                         if (!sameEntry(entry, clinicEntry)) {
+                            // The departure dialog is closed but its choice is still pending: the step came after it.
+                            if (attempt.checking && attempt.result == null && !clinicDepartureDialog.value?.open
+                                && needsClinicDeparture(route)) attempt.followUp = { route, entry };
                             if (!sameEntry(entry, attempt.restoringFrom)) traverseClinicEntry(entry, clinicEntry);
                             attempt.restoringFrom = entry;
                         } else {

@@ -31,7 +31,10 @@ def _deployment(folder, port, marker, *, legacy=False):
         # Previously shipped templates used the product release for every static URL.
         setup += ("from src.config.version import get_version\n"
                   "app.context_processor(lambda: dict(app_version=get_version()))\n")
-    script = SERVER.replace("port = int(sys.argv[1])", setup + "port = int(sys.argv[1])")
+    # Hook in before the shared harness (test_wp_mount_admin) starts serving.
+    anchor = "server = make_server("
+    assert SERVER.count(anchor) == 1, "the shared harness changed; the static folder would not be replaced"
+    script = SERVER.replace(anchor, setup + anchor)
     env = {**_env(folder, True), "SECRET_KEY": "synthetic-warm-reload-test-only"}
     log = folder / "server.log"
     with log.open("w") as output:

@@ -38,7 +38,7 @@ const LiveDraftPicker = {
         const entry = history.state?.liveDraft;
         const restored = performance.getEntriesByType('navigation')[0]?.type === 'reload' && entry?.authorId === props.authorId ? entry : null;
         // Open named drafts from direct links without claiming the microphone holder.
-        const linkedId = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
+        let linkedId = restored ? null : choices.resolve(new URLSearchParams(location.search).get('dictation'));
         const direct = ref(null);
         const tabId = restored?.tabId || crypto.randomUUID();
         const holder = shallowRef(restored?.holder || null);
@@ -357,6 +357,8 @@ const LiveDraftPicker = {
         async function closeAfterCopy(id) {
             if (direct.value === id) {
                 direct.value = null;
+                // The closed direct link must not reopen when the picker reloads its drafts.
+                linkedId = null;
                 remember(null);
                 await nextTick();
                 heading.value?.focus();
