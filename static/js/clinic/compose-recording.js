@@ -82,9 +82,9 @@ export const TEXT = Object.freeze({
     startFailed: 'Prüfen Sie Ihr Mikrofon oder wählen Sie „oder Datei hochladen“.',
     noCaptureFormat: 'Dieser Browser kann hier keine Aufnahme starten. Sie können eine Audiodatei hochladen.',
     microphoneDenied: 'Erlauben Sie den Mikrofonzugriff in den Website-Einstellungen Ihres Browsers und starten Sie die Aufnahme erneut.',
-    routingPending: 'Zugang zum Schreibdienst wird geprüft …',
-    routingMissing: 'Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.',
-    routingError: 'Der Zugang zum Schreibdienst konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
+    routingPending: 'Berechtigung wird geprüft …',
+    routingMissing: 'Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.',
+    routingError: 'Die Berechtigung konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
     recordFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
     recordRetry: 'Speichern nicht bestätigt. Sie können es erneut versuchen.',
     recordRetained: 'Die Aufnahme liegt verschlüsselt unter „Offline und Wiederherstellung“. Der Server hat den Entwurf nicht bestätigt.',
@@ -909,6 +909,7 @@ export function createRecordingViewController(options) {
             || submission === 'checkingTarget' || pendingSend) return denied('invalid_phase');
         submission = null;
         submitError = '';
+        pendingSend = null;
         sendPreview = null;
         selectedTarget = -1;
         confirmedTarget = '';

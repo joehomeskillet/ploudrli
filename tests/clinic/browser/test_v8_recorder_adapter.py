@@ -330,7 +330,6 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         view.get_by_test_id("open-created").click()
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
             page.get_by_role("button", name="In den Papierkorb").click()
-        assert trash.value.ok, trash.value.text()
         assert trash.value.status == 204, trash.value.text()
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
