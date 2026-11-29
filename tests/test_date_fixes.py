@@ -155,9 +155,6 @@ def test_v1_date_to_includes_the_whole_day(world):
     assert "Morning Tokyo" in titles and "Evening Tokyo" not in titles
 
 
-# ----------------------------------------------- B3: token expiry display
-
-def test_token_expiry_is_read_as_utc():
+def test_account_has_no_personal_token_expiry_formatter():
     html = open(os.path.join(ROOT, "templates", "account.html"), encoding="utf-8").read()
-    body = html[html.index("function formatTokenDate"):][:600]
-    assert "+ 'Z'" in body
+    assert "formatTokenDate" not in html

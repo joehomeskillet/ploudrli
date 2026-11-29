@@ -17,6 +17,7 @@ import uuid
 import pytest
 from flask import g
 from flask.testing import FlaskClient
+from lxml import html as lxml_html
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -82,11 +83,15 @@ def test_pages_outside_the_main_app_mount_the_header_app_and_drop_the_old_contro
     assert 'id="darkModeToggle"' not in html and 'id="userDropdownButton"' not in html
 
 
-def test_the_page_label_has_no_fallback_text_inside_v_text(admin_client):
+def test_the_shared_header_has_no_fallback_content_inside_v_text(admin_client):
     """Vue refuses to compile an element with both v-text and children, and
     the header app then renders nothing."""
-    html = admin_client.get("/account").get_data(as_text=True)
-    assert "v-text=\"t('nav.account')\"></span>" in html
+    response = admin_client.get("/account")
+    root = lxml_html.fromstring(response.data)
+    translated_controls = root.xpath('//*[@data-testid="clinic-header"]//*[@v-text]')
+    assert translated_controls
+    for element in translated_controls:
+        assert len(element) == 0 and not (element.text or "").strip(), element.get("v-text")
 
 
 def test_the_loading_overlay_follows_the_theme_and_waits_before_showing(admin_client):

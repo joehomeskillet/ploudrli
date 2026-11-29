@@ -27,11 +27,11 @@ HIDDEN = {
     "/account": {
         "Prompts tab": ("generative_summary", ['id="tab-prompts"', 'id="content-prompts"']),
         "Speakers tab": ("speaker_identification", ['id="tab-speakers"', 'id="content-speakers"']),
-        "API tokens tab": ("personal_api_tokens", ['id="tab-tokens"', 'id="content-tokens"']),
+        "API tokens tab": ("/api/tokens", ['id="tab-tokens"', 'id="content-tokens"']),
     },
     "/admin": {
         "Default prompts tab": ("generative_summary", ["activeTab = 'prompts'", "activeTab !== 'prompts'"]),
-        "Groups tab": ("internal_sharing", ["activeTab = 'groups'", "activeTab !== 'groups'"]),
+        "Groups tab": ("/api/admin/groups", ["activeTab = 'groups'", "activeTab !== 'groups'"]),
     },
 }
 
@@ -88,7 +88,13 @@ def _entries():
 
 
 @pytest.mark.parametrize("page,entry,feature,markers", _entries(), ids=lambda v: v if isinstance(v, str) else None)
-def test_hidden_entry_is_backed_by_a_disabled_route(page, entry, feature, markers):
+def test_hidden_entry_has_no_active_backing_route(page, entry, feature, markers):
+    if feature.startswith("/"):
+        from src.app import app
+
+        assert not any(rule.rule == feature or rule.rule.startswith(feature + "/")
+                       for rule in app.url_map.iter_rules()), entry
+        return
     backing = [name for name, rule in route_policy.ROUTE_POLICY.items()
                if rule.kind == route_policy.DISABLED and rule.feature == feature]
     assert backing, f"{entry}: route_policy disables no route for feature {feature}"
