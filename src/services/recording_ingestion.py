@@ -194,11 +194,9 @@ def handle_duplicate_replay(existing, *, owner, filepath, file_hash, success_sta
         ProcessingJob.recording_id == existing.id,
         ProcessingJob.job_type.in_(('transcribe', 'convert')),
     ).first()
-    from src.clinic.config import clinic_mode_enabled
-    skip = False
-    if clinic_mode_enabled():
-        from src.clinic.web_ingest import skip_transcript_job
-        skip = skip_transcript_job(form, existing.id)
+    from src.clinic.web_ingest import skip_transcript_job
+
+    skip = skip_transcript_job(form, existing.id)
     if existing.status in ('PENDING', 'QUEUED') and existing_job is None and not skip:
         # Resolve from the existing recording (tags/folder aware), not
         # just the owner: equivalent for ASR-sourced recordings today,
@@ -888,21 +886,16 @@ def ingest(
     from src.api.recordings import (
         USE_ASR_ENDPOINT, _ingest_join_part, chunking_service, get_storage_service,
     )
-    from src.clinic import web_ingest
-    from src.clinic.config import clinic_mode_enabled
+    from src.clinic import recording_type, web_ingest
 
     filepath = None
     try:
-        clinic_mode = clinic_mode_enabled()
         requested_type = None
-        if clinic_mode:
-            from src.clinic import recording_type
-
-            if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
-                requested_type = form.get('recording_type')
-                if (not isinstance(requested_type, str) or requested_type not in recording_type.SPEAKER_RANGES
-                        or (hasattr(form, 'getlist') and len(form.getlist('recording_type')) != 1)):
-                    return jsonify(error='Ungültige Aufnahmeart.', code='invalid_recording_type'), 400
+        if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
+            requested_type = form.get('recording_type')
+            if (not isinstance(requested_type, str) or requested_type not in recording_type.SPEAKER_RANGES
+                    or (hasattr(form, 'getlist') and len(form.getlist('recording_type')) != 1)):
+                return jsonify(error='Ungültige Aufnahmeart.', code='invalid_recording_type'), 400
 
         from src.services.recording_source import coerce_source
         file = coerce_source(uploaded_file=uploaded_file, source=source)
@@ -957,7 +950,7 @@ def ingest(
         from src.services.storage_quota import check_room, StorageQuotaExceeded
         recorded_in_app = str(form.get('from_recorder', '')).lower() == 'true'
         take_id = None
-        if clinic_mode and not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE:
+        if not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE:
             take_id = web_ingest.take_id_from(form)
         if not recorded_in_app:
             try:
@@ -1023,10 +1016,9 @@ def ingest(
         # Clinic intake: a declared WAV or Opus MIME must match the container
         # bytes. The codec is confirmed after the probe below. A match is
         # stored as uploaded; a renamed file is refused.
-        from src.clinic.config import clinic_mode_enabled
         keep_declared_original = False
         declared = None
-        if clinic_mode_enabled() and not dictation.is_dictation:
+        if not dictation.is_dictation:
             declared = form.get('audio_mime') or form.get('mime_type')
             matched, mismatch = dictation_upload.container_matches_declared(filepath, declared)
             if mismatch:
@@ -1335,7 +1327,7 @@ def ingest(
                 web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
                                       extracted_audio_limit_mb=extracted_audio_limit_mb)
 
-        private_upload = clinic_mode and requested_type in recording_type.PRIVATE_TYPES
+        private_upload = requested_type in recording_type.PRIVATE_TYPES
         stored = store_recording(
             owner=owner,
             storage=storage,
@@ -1377,17 +1369,16 @@ def ingest(
         dictation_id = None
         stored_type = None
         use_speech_recognition = None
-        if clinic_mode:
-            registered = web_ingest.register_upload(
-                owner=owner, recording=recording, storage=storage, form=form, now=now,
-                meeting_date=meeting_date, processing_source=processing_source, requested_type=requested_type)
-            if isinstance(registered, tuple):
-                return registered
-            if registered is not None:
-                dictation_id, stored_type = registered.id, registered.recording_type
-                use_speech_recognition = web_ingest.speech_recognition_requested(form, stored_type)
-                if registered.configured_recording_type is not None:
-                    resolved_params.update(recording_type.transcription_params(stored_type))
+        registered = web_ingest.register_upload(
+            owner=owner, recording=recording, storage=storage, form=form, now=now,
+            meeting_date=meeting_date, processing_source=processing_source, requested_type=requested_type)
+        if isinstance(registered, tuple):
+            return registered
+        if registered is not None:
+            dictation_id, stored_type = registered.id, registered.recording_type
+            use_speech_recognition = web_ingest.speech_recognition_requested(form, stored_type)
+            if registered.configured_recording_type is not None:
+                resolved_params.update(recording_type.transcription_params(stored_type))
 
         enqueue_ingestion_jobs(
             recording,

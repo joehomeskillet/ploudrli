@@ -117,3 +117,6 @@ Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenst
 
 ## SA-23 – Audio und Aufbewahrung
 Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische ältere MP4- und WebM-Aufnahmen über die Audioableitung ab; die Originaldateien bleiben unverändert. Die generischen Löschrouten entfallen. Klinikarchiv und privater Papierkorb wurden lokal mit synthetischen Daten geprüft. Staging-Abnahme ausstehend.
+
+## SA-31 – Klinik-Intake und Workflow
+Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabhängig vom alten Modusschalter. Synthetische Tests prüfen Originale, Berechtigungen, Übergabe und Archiv. Staging-Abnahme ausstehend.

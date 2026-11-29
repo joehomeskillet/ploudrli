@@ -105,6 +105,20 @@ it('keeps the recording type fixed when appending to a saved draft', async () =>
 });
 
 describe('recording view controller', () => {
+    it('saves a recovered report as a report without starting capture again', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'recovered' }));
+        rec.restoreRecoveredFile = vi.fn();
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({ routable: true }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
+        const take = { title: 'Synthetischer Entwurf', file: audio() };
+        expect(c.restoreTake(take)).toEqual({ ok: true });
+        expect(rec.restoreRecoveredFile).toHaveBeenCalledWith(take);
+        expect(c.model()).toMatchObject({ phase: 'review', recordingType: 'bericht' });
+        expect((await c.saveRecording()).ok).toBe(true);
+        expect(rec.startRecording).not.toHaveBeenCalled();
+    });
+
     it('requires an explicit recording type and clears it after cancelling', async () => {
         const { c, rec } = make({ options: { oneButton: true, preflightOnMount: true } });
         c.setTitle('Bericht');
@@ -675,7 +689,7 @@ describe('recording view controller', () => {
         await c.loadCategories();
         await toReview(c);
         expect(c.model()).toMatchObject({ recordActionLabel: 'Entwurf sichern' });
-        expect(RECORDING_TEMPLATE).not.toContain('data-testid="rec-save-draft"');
+        expect(c.model().canSaveRecording).toBe(false);
         expect((await c.sendRecording()).ok).toBe(true);
         expect(c.model()).toMatchObject({
             recordActionLabel: TEXT.submit,
@@ -1288,7 +1302,7 @@ describe('view registration and setup', () => {
     it('shows consent and privacy hints on the tiles and on the selected recording', () => {
         const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
         const hints = Object.fromEntries(view.recordingTypes.map(({ id, hint }) => [id, hint]));
-        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie das Einverständnis ein.');
+        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.');
         expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
         expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
         expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
@@ -1302,30 +1316,6 @@ describe('view registration and setup', () => {
         expect(RECORDING_TEMPLATE).toContain('{{ m.localVisibility }}');
         expect(RECORDING_TEMPLATE).toContain('data-testid="submitted-visibility"');
         expect(RECORDING_TEMPLATE).toContain('{{ m.submittedVisibility }}');
-    });
-
-    it.each(recordingTypes)('starts the %s tile and keeps its type while recording', async (type) => {
-        const rec = recorder();
-        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: rec, uploadFile: vi.fn(), vue: fakeVue() }, {});
-        expect(view.m.value.recordingType).toBeNull();
-        expect(view.selectedType.value).toBeFalsy();
-        view.startType(type);
-        expect(view.m.value.starting).toBe(true);
-        expect(view.selectedType.value.id).toBe(type);
-        await vi.waitFor(() => expect(view.m.value.phase).toBe('recording'));
-        expect(rec.startRecording).toHaveBeenCalledOnce();
-    });
-
-    it('shows consent and privacy hints on the tiles and on the selected recording', () => {
-        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue: fakeVue() }, {});
-        const hints = Object.fromEntries(view.recordingTypes.map(({ id, hint }) => [id, hint]));
-        expect(hints.patientengespraech).toBe('Bitte informieren Sie die Patientin oder den Patienten und holen Sie die Einwilligung ein.');
-        expect(hints.notiz).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
-        expect(RECORDING_TEMPLATE).toContain('{{ type.hint }}');
-        expect(RECORDING_TEMPLATE).toContain('{{ selectedType.hint }}');
-        expect(RECORDING_TEMPLATE).toContain(':aria-pressed="m.recordingType === type.id"');
-        expect(RECORDING_TEMPLATE).toContain('@click="c.selectFileType(type.id)"');
-        expect(RECORDING_TEMPLATE).toMatch(/<input id="crv-file"[^>]*:disabled="!selectedType \|\| !m.canSelectFile"/);
     });
 
     it('emits open and worklist and disposes on unmount', async () => {
@@ -1564,10 +1554,9 @@ describe('view registration and setup', () => {
         view.c.selectCategory(category.id, 'Rot');
         expect(await press()).toEqual({ ok: true });
         expect(view.m.value.sendPreview.default_label).toBe('Schreibteam Bern');
-        expect(view.shortcuts.value.send).toBeNull();
-        expect(await press()).toBeUndefined();
         expect(request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
-        expect(await view.c.submit()).toEqual({ ok: true });
+        expect(view.shortcuts.value.send).toBe('Control+K');
+        expect(await press()).toEqual({ ok: true });
         expect(view.m.value.phase).toBe('submitted');
         expect(request).toHaveBeenCalledWith(`/dictations/${id}/send`, expect.objectContaining({
             method: 'POST', ifMatch: 'version',

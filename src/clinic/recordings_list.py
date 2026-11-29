@@ -304,7 +304,8 @@ def list_recordings(
                              .filter(ClinicArchiveEntry.dictation_id.in_(page_ids)))
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
-    in_progress = [item[3].id for item in page if item[4].row['status'] == workflow.IN_PROGRESS]
+    in_progress = [dictation.id for _, _, dictation, entry, *_ in page
+                   if entry.row['status'] == workflow.IN_PROGRESS]
     resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
         flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     routed = {row.id: row for row in db.session.query(flow).filter(
