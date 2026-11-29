@@ -327,6 +327,7 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         assert private["recording_type"] == "notiz"
         expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
         expect(view.get_by_test_id("created-id")).to_have_text(private["dictation_id"])
+        expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
         expect(view.get_by_test_id("submit-draft")).to_have_count(0)
         view.get_by_test_id("open-created").click()
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:

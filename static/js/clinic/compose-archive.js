@@ -353,7 +353,7 @@ export const ArchiveView = {
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Schreibdienste</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
       <p class="hint">Auswahl aus den geladenen Archivaufnahmen. Weitere Aufnahmen können unten geladen werden.</p>
       <div class="actions text-sm">
-        <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: white">{{ c.text.apply }}</button>
+        <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: var(--v8-on-ink)">{{ c.text.apply }}</button>
         <button type="button" class="button" @click="c.resetFilters()">{{ c.text.reset }}</button>
       </div>
     </form>
