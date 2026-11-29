@@ -74,8 +74,7 @@ def _run(rid, connector):
     path = os.path.join(app.config["UPLOAD_FOLDER"], f"del_{rid}.mp3")
     with open(path, "wb") as f:
         f.write(b"\x00" * 1024)
-    conv = MagicMock()
-    conv.was_converted = False
+    conv = MagicMock(was_converted=False, original_size_mb=0.001, final_size_mb=0.001)
     try:
         with patch("src.services.transcription.get_connector", return_value=connector), \
              patch.object(proc, "is_video_file", return_value=False), \
