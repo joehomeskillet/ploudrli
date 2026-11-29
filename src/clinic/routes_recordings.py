@@ -63,3 +63,30 @@ def create_blueprint(load_entries: Callable[[int], Iterable[WorklistEntry]]) -> 
                 kind=args.get("recording_type"),
                 pending_first=args.get("pending_first") == "1",
                 archive_month=args.get("archive_month"),
+            )
+            entries = load_entries(actor)
+            # P08 opts in with its existing status filter. The default is Aufnahmen.
+            if query["status"] is None:
+                entries = (entry for entry in entries if entry.row["status"] != workflow.TO_ARCHIVE)
+            body = recordings_list.list_recordings(entries, policy.build_subject(actor), **query)
+        except recordings_list.RecordingsQueryError:
+            abort(400)
+        return jsonify(body)
+
+    @blueprint.get('/trash')
+    def list_trash():
+        return jsonify(items=private_recording_trash.list_for_author(current_user.id))
+
+    @blueprint.post('/<uuid:dictation_id>/trash')
+    def trash_recording(dictation_id: UUID):
+        if not private_recording_trash.move(str(dictation_id), current_user.id, restore=False):
+            abort(404)
+        return '', 204
+
+    @blueprint.post('/<uuid:dictation_id>/restore')
+    def restore_recording(dictation_id: UUID):
+        if not private_recording_trash.move(str(dictation_id), current_user.id, restore=True):
+            abort(404)
+        return '', 204
+
+    return blueprint
