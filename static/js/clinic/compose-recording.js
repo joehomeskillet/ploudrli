@@ -829,8 +829,8 @@ export function createRecordingViewController(options) {
         }
     }
 
-    const localReady = () => allowed() && !state.disposed && state.mode === 'record' && !created() && !privateTake() && !starting
-        && opts.recorder.canUseLocalFiles?.() === true;
+    const localReady = () => desktopFile() && allowed() && !state.disposed && state.mode === 'record' && !created()
+        && !privateTake() && !starting && opts.recorder.canUseLocalFiles?.() === true;
     const canOpenLocal = () => localReady() && ['title', 'ready', 'review', 'failed'].includes(phase());
     const canSaveLocal = () => localReady() && ['review', 'failed'].includes(phase());
     function localResult(result, text) {
@@ -1633,16 +1633,14 @@ export const RECORDING_TEMPLATE = `
           </div>
           <template v-if="!m.isPrivate">${AUDIENCE_DETAILS}</template>
         </div>
-        <template v-if="!recorderOnly">
-          <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
-            <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
-                    aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
-            <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
-                    @click="chooseLocal">Aufnahmedatei öffnen</button>
-            <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
-          </div>
-          <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
-        </template>
+        <div v-if="m.canOpenLocal || m.canSaveLocal" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+          <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
+                  aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
+          <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
+                  @click="chooseLocal">Aufnahmedatei öffnen</button>
+          <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
+        </div>
+        <p v-if="m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
         <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary>Mikrofon wechseln</summary>
@@ -1845,7 +1843,7 @@ export const RecordingView = {
             authorized,
             hid: globalThis.navigator?.hid,
             microphone: props.microphone,
-            recorderOnly: () => recorderMedia?.matches === true,
+            recorderOnly: () => recorderOnly.value,
             oneButton: true,
             draftMetadata: true,
             draftId: history?.state?.recordingDraftId,
