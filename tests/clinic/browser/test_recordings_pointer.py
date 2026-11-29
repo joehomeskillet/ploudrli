@@ -14,13 +14,14 @@ def test_recording_surface_opens_its_dictation(browser, app_base, role_states, w
         page = context.new_page()
         page.goto(app_base + "/#/aufnahmen")
         listing = page.get_by_test_id("clinic-recordings-view")
-        row = listing.locator("[data-card]:visible" if mobile else "[data-row]:visible").first
-        expect(row).to_be_visible()
-        dictation = row.get_attribute("data-id")
-        assert dictation
         source = page.request.get(app_base + "/api/clinic/v1/recordings")
         assert source.ok
-        assert dictation in {str(item["dictation_id"]) for item in source.json()["items"]}
+        seeded, = [item for item in source.json()["items"] if item["own_title"] == "Synthetisch"]
+        assert seeded["recording_type"] == "bericht"
+        dictation = seeded["dictation_id"]
+        surface = "data-card" if mobile else "data-row"
+        row = listing.locator(f'[{surface}][data-id="{dictation}"]:visible')
+        expect(row).to_be_visible()
         cell = row.locator('[data-cell="author"]')
         expect(cell).to_have_text("author-v860")
         if mobile:

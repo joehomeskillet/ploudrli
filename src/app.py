@@ -572,15 +572,12 @@ def _csrf_rejection_message(reason):
 
 
 def _same_origin_request():
-    """True when the Origin header, or the Referer when there is no Origin,
-    names this host. Browsers send Origin on every cross-site POST."""
-    origin = request.headers.get('Origin')
-    if origin and origin != 'null':
-        return urlparse(origin).netloc == request.host
-    if origin == 'null':
+    """Compare the browser's Origin, falling back to Referer when it is absent."""
+    try:
+        source = urlparse(request.headers.get('Origin', request.referrer or ''))
+    except ValueError:
         return False
-    referrer = request.referrer
-    return bool(referrer) and urlparse(referrer).netloc == request.host
+    return source.scheme == request.scheme and source.netloc == request.host
 
 
 @app.errorhandler(CSRFError)
@@ -604,6 +601,9 @@ def handle_csrf_error(error):
     )
     clinic_mode = _clinic_mode_enabled()
     html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
+    if is_form_navigation and request.endpoint == 'auth.logout' and _same_origin_request():
+        from src.api.auth import logout_session
+        return logout_session()
     if clinic_mode and html_error:
         g.clinic_csrf_error = True
         return error

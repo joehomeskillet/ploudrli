@@ -95,6 +95,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
 
         author.goto(base + "/#/neu")
         author.get_by_test_id("mode-file").click()
+        author.get_by_test_id("file-type-bericht").click()
         author.locator("#crv-file").set_input_files(wav)
         with response_at(author, "/upload", "POST") as uploaded:
             author.get_by_test_id("file-upload").click()
@@ -140,10 +141,10 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         assert check(acquired.value)["holder_user_id"] == detail["author"]["user_id"]
         context = author.get_by_test_id("context-bind")
         expect(context).to_contain_text("Simulation (MockKIS, nur Staging)")
-        context.get_by_label("Synthetische Fall-ID").fill(CASE)
+        context.get_by_label("Synthetische Fallnummer").fill(CASE)
         with response_at(author, path + "/context", "POST") as bound, \
                 response_at(author, path + "/detail") as bound_detail:
-            context.get_by_role("button", name="Fall-ID verknüpfen").click()
+            context.get_by_role("button", name="Fallnummer verknüpfen").click()
         assert check(bound.value, 201)["case_display"] == CASE
         binding = check(bound_detail.value)
         context_id = binding["binding"]["contextRevisionId"]
@@ -157,26 +158,27 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         assert author_revision != initial["text_revision_id"]
         with response_at(author, path + "/detail") as after_save:
             detail_tab.click()
-        assert check(after_save.value)["binding"]["textRevisionId"] == author_revision
-        with response_at(author, path + "/correction") as reopened:
-            author.get_by_test_id("open-editor").click()
-        stored = check(reopened.value)
+        saved_binding = check(after_save.value)["binding"]
+        assert saved_binding["textRevisionId"] == author_revision
+        assert saved_binding["contextRevisionId"] == context_id
+        author.get_by_test_id("clinic-dictation-back").click()
+        stored = check(author.request.get(base + path + "/correction"))
         assert (stored["dictation_id"], stored["text_revision_id"], stored["text"]) == (did, author_revision, AUTHOR_TEXT)
         expect(author.get_by_test_id("text")).to_have_value(AUTHOR_TEXT)
-        with response_at(author, path + "/leases/release", "POST") as relinquished, \
-                response_at(author, path + "/detail") as to_send:
-            detail_tab.click()
+        with response_at(author, path + "/leases/release", "POST") as relinquished:
+            author.get_by_test_id("clinic-correction-back").click()
         check(relinquished.value)
-        assert check(to_send.value)["binding"]["contextRevisionId"] == context_id
-        workflow = author.locator(".clinic-workflow-actions")
-        workflow.get_by_role("button", name="Einreichen", exact=True).click()
+        recording_row.click()
+        report = author.get_by_role("region", name="Versand ans Sekretariat", exact=True)
         with response_at(author, path + "/send", "POST") as sent:
-            workflow.get_by_role("button", name="Bestätigen").click()
+            report.get_by_test_id("confirm-send").click()
         sent_receipt = check(sent.value)
         assert (sent_receipt["dictation_id"], sent_receipt["status"]) == (did, "zu_korrigieren")
-        with response_at(author, API + "/recordings") as sent_list:
-            author.get_by_test_id("nav-recordings").click()
-        item = next(item for item in check(sent_list.value)["items"] if item["dictation_id"] == did)
+        done = report.get_by_test_id("report-sent")
+        expect(done.get_by_test_id("saved-routing")).to_have_text("Beim Sekretariat eingegangen")
+        done.get_by_role("button", name="Zur Übersicht", exact=True).click()
+        sent_list = check(author.request.get(base + API + "/recordings"))
+        item = next(item for item in sent_list["items"] if item["dictation_id"] == did)
         assert (item["workflow_status"], item["case_display"]) == ("zu_korrigieren", CASE)
         expect(recording_row).to_contain_text("Zu korrigieren", ignore_case=True)
         assert author.request.get(base + path + "/assignment/candidates").status == 403
@@ -187,8 +189,9 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
             lead.goto(base + "/#/arbeitsliste")
         item = next(item for item in check(unassigned.value)["items"] if item["dictation_id"] == did)
         assert item["case_display"] == CASE and item["assignee_user_id"] is None
+        lead.get_by_test_id("worklist-table-toggle").click()
         with response_at(lead, candidates_path) as candidates, response_at(lead, path + "/leases") as lead_rights:
-            lead.get_by_test_id("clinic-worklist-view").locator(f"[data-row]{row}").click()
+            lead.get_by_test_id("clinic-worklist-view").locator(f"[data-row]{row}").get_by_test_id("preview-row").click()
         candidate = next(person for person in check(candidates.value) if person["display_name"] == "typist-v860")
         rights = check(lead_rights.value)
         assert rights["may_acquire"] is False and rights["may_listen"] is False
@@ -207,9 +210,10 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         item = next(item for item in check(assigned_list.value)["items"] if item["dictation_id"] == did)
         assert (item["case_display"], item["assignee_user_id"]) == (CASE, candidate["id"])
         worklist = typist.get_by_test_id("clinic-worklist-view")
+        worklist.get_by_test_id("worklist-table-toggle").click()
         work_row = worklist.locator(f"[data-row]{row}")
         with response_at(typist, candidates_path) as forbidden_candidates:
-            work_row.click()
+            work_row.get_by_test_id("preview-row").click()
         assert forbidden_candidates.value.status == 403
         expect(worklist.get_by_role("button", name="Zuweisen", exact=True)).to_have_count(0)
         with response_at(typist, path + "/correction") as assigned_editor:
@@ -239,13 +243,15 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         held = check(review_lease.value)
         assert held["holder_user_id"] == candidate["id"]
         review.get_by_role("button", name="Fertigstellen", exact=True).click()
-        boxes = review.get_by_role("alertdialog").get_by_role("checkbox")
+        finish = review.get_by_role("dialog", name="Fertigstellen")
+        boxes = finish.get_by_role("checkbox")
         expect(boxes).to_have_count(2)
         for box in boxes.all():
             box.check()
-        with response_at(typist, path + "/releases", "POST") as released, \
-                response_at(typist, path + "/review") as finished:
-            review.get_by_test_id("confirm").click()
+        with response_at(typist, path + "/releases", "POST") as released:
+            finish.get_by_role("button", name="Ohne Ausgabe fertigstellen", exact=True).click()
+        expect(finish.get_by_role("status").filter(has_text="Das Diktat ist fertiggestellt.")).to_be_visible()
+        finish.get_by_role("button", name="Schliessen", exact=True).click()
         submitted = released.value.request.post_data_json
         assert all(submitted[key] == value for key, value in bound["release"].items())
         assert (submitted["lease_id"], submitted["lease_generation"]) == (held["lease_id"], held["generation"])
@@ -253,7 +259,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         release = check(released.value, 201)
         assert (release["original_version_id"], release["transcript_revision_id"], release["context_revision_id"]) == versions
         assert (release["dictation_id"], release["payload_sha256"]) == (did, digest)
-        assert check(finished.value)["status"] == "fertiggestellt"
+        assert check(typist.request.get(base + path + "/review"))["status"] == "fertiggestellt"
 
         targets_path = path + "/output-targets"
         recording_row.click()
@@ -290,8 +296,8 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
             assert next(t for t in denied.json()["targets"] if t["id"] == "txt")["reason"] == "forbidden"
             assert nonexporter.request.get(url).status == 404
 
-        with response_at(typist, rows_path) as final_list:
-            typist.get_by_test_id("clinic-dictation-back").click()
-        final = next(item for item in check(final_list.value)["items"] if item["dictation_id"] == did)
+        expect(typist.get_by_test_id("clinic-review-view")).to_have_count(0)
+        final_list = check(typist.request.get(base + rows_path))
+        final = next(item for item in final_list["items"] if item["dictation_id"] == did)
         assert (final["status"], final["case_display"], final["assignee_user_id"]) == ("fertiggestellt", CASE, candidate["id"])
         expect(work_row).to_contain_text("Fertiggestellt", ignore_case=True)

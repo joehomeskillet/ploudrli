@@ -289,6 +289,10 @@ def logout():
     # <img src="/logout">) can no longer force-log-out a victim. The menu
     # "Sign out" controls are CSRF-token-carrying POST forms.
     csrf.protect()
+    return logout_session()
+
+
+def logout_session():
     if current_user.is_authenticated:
         audit.record('auth.logout')
     _clear_clinic_session()

@@ -231,7 +231,7 @@ export function createDetailViewController(options) {
     function applyWorkflow(next) {
         // Only what the API supplies is shown; a header without capabilities offers no action.
         const timeText = next?.recording_time?.at ? formatRecordingTime(next.recording_time).text : null;
-        const labelParts = [next?.case_display ? 'Fall-ID ' + next.case_display : null, timeText ? 'Aufnahmezeit ' + timeText : null].filter(Boolean);
+        const labelParts = [next?.case_display ? TEXT.caseId + ' ' + next.case_display : null, timeText ? 'Aufnahmezeit ' + timeText : null].filter(Boolean);
         workflow.load(next ? {
             dictationId,
             etag: next.etag || null,

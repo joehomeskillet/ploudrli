@@ -24,8 +24,8 @@ from src.utils.localization import (
 # ---------------------------------------------------------------------------
 
 def test_translate_returns_the_requested_language():
-    assert translate('server.flash.loginFailed', 'de') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
-    assert translate('server.flash.loginFailed', 'en') == 'Wrong email or password.'
+    assert translate('server.flash.loginRequired', 'de') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', 'en') == 'Sign in to see this page.'
 
 
 def test_translate_interpolates_double_brace_placeholders():
@@ -51,8 +51,8 @@ def test_translate_falls_back_to_english_for_a_key_missing_in_the_language():
 
 
 def test_translate_unknown_language_falls_back_to_german():
-    assert translate('server.flash.loginFailed', 'xx') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
-    assert translate('server.flash.loginFailed', '../../etc/passwd') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
+    assert translate('server.flash.loginRequired', 'xx') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', '../../etc/passwd') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('code,expected', [
@@ -104,7 +104,7 @@ def test_format_number_uses_the_request_language_by_default():
 
 def test_outside_a_request_the_language_is_german():
     assert request_language() == 'de'
-    assert translate('server.flash.loginFailed') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
+    assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('header,expected', [
@@ -121,7 +121,7 @@ def test_anonymous_requests_use_accept_language(header, expected):
 
 def test_anonymous_request_without_accept_language_is_german():
     with app.test_request_context('/'):
-        assert translate('server.flash.loginFailed') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
+        assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 # ---------------------------------------------------------------------------

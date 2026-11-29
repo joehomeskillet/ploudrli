@@ -118,7 +118,9 @@ def convert_if_needed(
     needs_chunking: bool = False,
     is_asr_endpoint: bool = False,
     delete_original: bool = True,
-    connector_specs: Optional[Any] = None
+    connector_specs: Optional[Any] = None,
+    *,
+    compress_lossless: bool = True,
 ) -> ConversionResult:
     """
     Handle ALL audio conversion needs in one place.
@@ -139,6 +141,7 @@ def convert_if_needed(
         is_asr_endpoint: Whether using ASR endpoint (affects AAC handling)
         delete_original: Whether to delete original file after successful conversion
         connector_specs: Optional ConnectorSpecifications with provider-specific codec restrictions
+        compress_lossless: Permit optional compression of supported lossless audio
 
     Returns:
         ConversionResult with output path, mime type, and conversion stats
@@ -199,7 +202,7 @@ def convert_if_needed(
             try:
                 # Remux if audio is lossy, or if lossless but compression is disabled
                 is_lossless = is_lossless_audio(filepath, codec_info=codec_info)
-                can_remux = not is_lossless or not AUDIO_COMPRESS_UPLOADS
+                can_remux = not is_lossless or not (AUDIO_COMPRESS_UPLOADS and compress_lossless)
             except Exception as e:
                 logger.warning(f"Could not determine if audio is lossless: {loggable_error(e, filepath)}. Will transcode.")
 
@@ -335,7 +338,7 @@ def convert_if_needed(
     # Audio file with supported codec - check if we should compress lossless
     logger.info(f"Codec {audio_codec} is supported, no conversion needed")
 
-    if AUDIO_COMPRESS_UPLOADS:
+    if AUDIO_COMPRESS_UPLOADS and compress_lossless:
         # Determine target codec for compression - fall back to mp3 if AUDIO_CODEC is unsupported
         compress_target_codec = AUDIO_CODEC
         if connector_specs and connector_specs.unsupported_codecs:

@@ -1789,7 +1789,9 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     needs_chunking=needs_chunking_check,
                     is_asr_endpoint=False,  # Using connector architecture
                     delete_original=False,  # Keep original, we may need it for retry
-                    connector_specs=connector_specs
+                    connector_specs=connector_specs,
+                    # Decoded dictations and the synthetic connector require PCM WAV.
+                    compress_lossless=not (dictation_wav or connector_name == 'clinic_stub'),
                 )
 
                 if conversion_result.output_path != actual_filepath:

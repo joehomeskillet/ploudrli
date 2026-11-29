@@ -24,7 +24,10 @@ def test_named_grant_and_revoke_change_next_protected_request(app_base, browser,
         own_grants = api + f"/identity/users/{user_id}/grants"
         assert lead.request.get(app_base + "/admin").status == 403
         assert lead.request.get(own_grants).status == 200
-        row = author.request.get(api + "/recordings").json()["items"][0]
+        recordings = author.request.get(api + "/recordings")
+        assert recordings.ok
+        row, = [item for item in recordings.json()["items"] if item["own_title"] == "Synthetisch"]
+        assert row["recording_type"] == "bericht"
         audio = api + f"/dictations/{row['dictation_id']}/audio-revisions/current"
         assert lead.request.get(audio).status == 404
         with page.expect_response(lambda r: r.url.endswith("/grants") and r.request.method == "POST") as saved:

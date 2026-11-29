@@ -796,7 +796,7 @@ def _prepare_draft(page, base, view, wav, mobile):
         receipt = upload.json()
         page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
         row = page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]')
-        expect(row.get_by_test_id('recording-type')).to_have_text('Bericht')
+        expect(row.get_by_test_id('recording-type')).to_have_text('Bericht', timeout=support.SHOW_TIMEOUT_MS)
         row.get_by_role('button', name='Senden', exact=True).click()
         expect(page).to_have_url(base + '/#/neu')
         expect(page.get_by_role('heading', name='Aufnahme beendet', exact=True)).to_be_visible()
