@@ -389,7 +389,15 @@ def create_blueprint(
         return dictation
 
     def document_export_allowed() -> bool:
-        return config.client_capabilities()['profiles'][config.client_profile()].get('document_export') is not False
+        try:
+            profiles = config.client_capabilities().get('profiles') or {}
+        except FileNotFoundError:
+            return True
+        try:
+            profile = config.client_profile()
+        except config.UnknownClientProfileError:
+            return True
+        return profiles.get(profile, {}).get('document_export') is not False
 
     def request_id() -> str:
         value = request.headers.get('Idempotency-Key', '')

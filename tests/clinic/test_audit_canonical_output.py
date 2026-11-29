@@ -247,6 +247,12 @@ def test_live_output_is_bound_to_an_active_release(output_case, client_for, worl
         assert owner.post(base + '/exports', json=payload, headers=csrf | key).status_code == 403
         assert owner.get(clipboard, query_string=query, headers=key).status_code == 403
 
+    with monkeypatch.context() as missing_profile:
+        missing_profile.setattr(config, 'client_capabilities', lambda: {'profiles': {}})
+        assert owner.get(download).status_code == 200
+        replay = owner.post(base + '/exports', json=payload, headers=csrf | key)
+        assert replay.status_code == 200 and replay.json['id'] == rendered.json['id']
+
     revisions.add_human_revision(dictation, head, 'Neuer Text', world['user_a'],
                                  original_version=db.session.get(ClinicOriginal, head.original_version_id))
     db.session.commit()
