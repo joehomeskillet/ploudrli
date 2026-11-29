@@ -169,25 +169,16 @@ def test_5_deleting_a_failed_new_upload_is_a_hard_delete(clinic_on, world):
         assert db.session.get(ProcessingJob, world['job_a_new']) is not None
 
 
-# --- 6: export-existing has no ids ---------------------------------------------------
+# --- 6: retired stock export mutations ----------------------------------------------
 
-def test_6_export_existing_needs_the_export_grant(clinic_on, world, features_open):
-    url = '/api/recordings/export-existing'
-    response = _guard(world['user_a'], 'POST', url)
-    assert response is not None and response.status_code == 403  # no export grant
-    policy.register_grant_provider(lambda uid: [Grant('own', actions=frozenset({'export'}))])
-    assert _guard(world['user_a'], 'POST', url) is None
-
-
-def test_6_export_existing_with_no_recording_is_refused(clinic_on, world, features_open):
-    response = _guard(world['user_admin'], 'POST', '/api/recordings/export-existing')
-    assert response is not None and _code(response) == 'clinic_no_target'
-
-
-def test_6_export_existing_is_closed_by_default(clinic_on, world):
-    response = login(world['user_a']).post('/api/recordings/export-existing')
-    assert response.status_code == 403 and _code(response) == 'clinic_feature_disabled'
-
+@pytest.mark.parametrize('url', ['/api/recordings/export-existing', '/api/export/apply-filename-template'])
+def test_6_stock_export_mutations_are_unregistered(clinic_on, world, monkeypatch, url):
+    assert all(rule.rule != url for rule in app.url_map.iter_rules())
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
+    client = login(world['user_a'])
+    csrf = client.get('/api/csrf-token').get_json()['csrf_token']
+    response = client.post(url, headers={'X-CSRF-Token': csrf})
+    assert response.status_code == 404
 
 # --- 8, 9: disabled group routes -------------------------------------------------------
 

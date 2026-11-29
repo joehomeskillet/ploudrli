@@ -29,7 +29,6 @@ from flask import current_app
 JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
-WEBHOOK_DISPATCHER_OWNER_LOCK = 'speakr.webhook_dispatcher_owner'
 VOICE_EMBEDDING_CHECK_OWNER_LOCK = 'speakr.voice_embedding_check_owner'
 
 # Every lock name this module elects on. The test suite asserts that each
@@ -38,7 +37,6 @@ SINGLE_INSTANCE_LOCKS = (
     JOB_QUEUE_OWNER_LOCK,
     AUTO_DELETION_OWNER_LOCK,
     SESSION_CLEANUP_OWNER_LOCK,
-    WEBHOOK_DISPATCHER_OWNER_LOCK,
     VOICE_EMBEDDING_CHECK_OWNER_LOCK,
 )
 
@@ -180,19 +178,6 @@ def initialize_auto_deletion_scheduler(app):
     app.logger.info("Archival scheduler initialized - running daily at 2:00 AM")
 
 
-def initialize_file_exporter(app):
-    """Initialize file exporter after app is fully loaded."""
-    try:
-        from src.file_exporter import initialize_export_directory, ENABLE_AUTO_EXPORT
-        if ENABLE_AUTO_EXPORT:
-            initialize_export_directory()
-            app.logger.info("✅ Auto-export initialized")
-        else:
-            app.logger.info("ℹ️  Auto-export: Disabled (set ENABLE_AUTO_EXPORT=true to enable)")
-    except Exception as e:
-        app.logger.warning(f"File exporter initialization failed: {e}")
-
-
 def bind_job_queue(app):
     """Make the queue usable in this process. Every process needs this.
 
@@ -294,12 +279,6 @@ def initialize_recording_session_cleanup(app):
                     pruned = prune_tombstones()
                 if pruned:
                     app.logger.info(f"Pruned {pruned} recording tombstone(s)")
-                # Webhook delivery records past webhook_delivery_retention_days.
-                with app.app_context():
-                    from src.services.webhook_dispatch import prune_deliveries
-                    pruned_deliveries = prune_deliveries()
-                if pruned_deliveries:
-                    app.logger.info(f"Pruned {pruned_deliveries} webhook delivery record(s)")
             except Exception as e:
                 app.logger.error(f"Recording-session cleanup error: {e}", exc_info=True)
                 # Don't tight-loop on failure
@@ -391,25 +370,12 @@ def run_startup_tasks(app):
             app, SESSION_CLEANUP_OWNER_LOCK,
             lambda: initialize_recording_session_cleanup(app), 'recording-session cleanup')
 
-        # Posts webhook deliveries (#275). Its own guard is a module global,
-        # which is per-process, so without this every worker ran a dispatcher
-        # and each POSTed the same due rows.
-        from src.services.webhook_dispatch import start_dispatcher_thread
-        start_single_instance(
-            app, WEBHOOK_DISPATCHER_OWNER_LOCK,
-            lambda: start_dispatcher_thread(app), 'webhook dispatcher')
-
         # Checks that the backend still returns voice embeddings compatible
         # with the stored profiles (#380). Runs on a thread because it makes a
         # real transcription request and must not hold up the boot.
         start_single_instance(
             app, VOICE_EMBEDDING_CHECK_OWNER_LOCK,
             lambda: initialize_voice_embedding_check(app), 'voice embedding check')
-
-        # Not elected: this only creates a directory and logs. No thread, no
-        # sweep, nothing to duplicate. If it ever grows a background task it
-        # needs to move up into the block above.
-        initialize_file_exporter(app)
 
 
 # Hot-applied System Settings (high priority) with environment fallback.

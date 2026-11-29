@@ -61,46 +61,10 @@ GET /api/v1/users/me
 **Scope:** `read`
 
 ```http
-POST /api/v1/recordings/upload
-```
-
-**Scope:** `upload`
-
-```http
-POST /api/v1/integrations/asr-voice-recorder/upload
-```
-
-**Scope:** `upload`
-
-```http
 GET /api/v1/recordings
 ```
 
 **Scope:** `read`
-
-```http
-GET /api/v1/recordings/{id}/external-refs
-```
-
-**Scope:** `read`
-
-```http
-POST /api/v1/recordings/{id}/external-refs
-```
-
-**Scope:** `write`
-
-```http
-PUT /api/v1/recordings/{id}/external-refs?system=mailr
-```
-
-**Scope:** `write`
-
-```http
-DELETE /api/v1/recordings/{id}/external-refs/{ref_id}
-```
-
-**Scope:** `write`
 
 ```http
 GET /api/v1/recordings/changes
@@ -175,72 +139,6 @@ GET /api/v1/search
 **Scope:** `read`
 
 ```http
-GET /api/v1/tags
-```
-
-**Scope:** `read`
-
-```http
-POST /api/v1/tags
-```
-
-**Scope:** `write`
-
-```http
-PUT /api/v1/tags/{id}
-```
-
-**Scope:** `write`
-
-```http
-DELETE /api/v1/tags/{id}
-```
-
-**Scope:** `delete`
-
-```http
-POST /api/v1/recordings/{id}/tags
-```
-
-**Scope:** `write`
-
-```http
-PUT /api/v1/recordings/{id}/tags
-```
-
-**Scope:** `write`
-
-```http
-DELETE /api/v1/recordings/{id}/tags/{tag_id}
-```
-
-**Scope:** `write`
-
-```http
-GET /api/v1/speakers
-```
-
-**Scope:** `read`
-
-```http
-POST /api/v1/speakers
-```
-
-**Scope:** `write`
-
-```http
-PUT /api/v1/speakers/{id}
-```
-
-**Scope:** `write`
-
-```http
-DELETE /api/v1/speakers/{id}
-```
-
-**Scope:** `delete`
-
-```http
 GET /api/v1/recordings/{id}/speakers
 ```
 
@@ -293,36 +191,6 @@ POST /api/v1/recordings/batch/transcribe
 ```
 
 **Scope:** `process`
-
-```http
-GET /api/v1/folders
-```
-
-**Scope:** `read`
-
-```http
-GET /api/v1/folders/{id}
-```
-
-**Scope:** `read`
-
-```http
-POST /api/v1/folders
-```
-
-**Scope:** `write`
-
-```http
-DELETE /api/v1/folders/{id}
-```
-
-**Scope:** `delete`
-
-```http
-GET /api/v1/transcription
-```
-
-**Scope:** `read`
 
 ```http
 GET /api/v1/webhooks

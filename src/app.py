@@ -820,9 +820,8 @@ def handle_csrf_error(error):
         # Speakr's own pages is accepted, so a cross-site form still cannot
         # sign anyone out.
         if request.endpoint == 'auth.logout' and same_origin:
-            from flask_login import logout_user
-            from src.api.auth import signed_out_redirect
-            logout_user()
+            from src.api.auth import _clear_clinic_session, signed_out_redirect
+            _clear_clinic_session()
             return signed_out_redirect()
     if clinic_mode and html_error:
         g.clinic_csrf_error = True
@@ -1099,7 +1098,6 @@ from src.api.system import system_bp, init_system_helpers
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
-from src.api.webhooks import webhooks_bp
 
 # Database initialization (extracted to src/init_db.py)
 from src.init_db import initialize_database
@@ -1158,12 +1156,6 @@ csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (
 # chunk request is a fetch call from our own SPA, which already carries
 # the token, so no exemption is needed here.
 app.register_blueprint(recording_sessions_bp)
-
-# Webhooks (#275): under /api/v1, CSRF-exempt so API-token clients can
-# manage their endpoints programmatically. SPA callers still attach the
-# X-CSRFToken header for cookie-auth requests.
-app.register_blueprint(webhooks_bp)
-csrf.exempt(webhooks_bp)
 
 
 def register_clinic_resources(flask_app):
@@ -1418,23 +1410,19 @@ def register_clinic_identity(flask_app):
 
     Called at startup only in clinic mode, right after register_clinic_resources. None of
     these modules registers a parity command, so the stored ParityDispatch is only checked
-    to be present (one dispatcher, mounted once). Identity providers stay disabled (default
-    EntraConfig, IWA off): their routes answer the inert 422 and the exchange never runs.
+    to be present (one dispatcher, mounted once). Prepared sign-in providers are not mounted.
     Directory comparison is disabled unless an approved provider is configured.
     The last selection persists in a clinic user-preset row per user. Workstation
     preferences, central locks and workflow presets use the shared clinic database.
     """
     from src.clinic import directory_provider
-    from src.clinic import (app_wiring, entra, pool_policy, routes_admin_dictations, routes_directory, routes_grants,
-                            routes_identity_providers, routes_pool_admin, routes_pools, routes_preferences)
+    from src.clinic import (app_wiring, pool_policy, routes_admin_dictations, routes_directory, routes_grants,
+                            routes_pool_admin, routes_pools, routes_preferences)
     from src.clinic.last_selection import Allowed, PresetUserPreferences, SelectionStore
     from src.clinic.routes_metadata_fields import create_metadata_fields_blueprint
     from src.clinic.workstation_preferences import WorkstationPreferences
 
     assert 'clinic_parity_dispatch' in flask_app.extensions, 'register_clinic_resources must run first'
-
-    def disabled_exchange(_pending, _code):
-        raise entra.EntraDisabled()
 
     def allowed_for(user_id):
         # Current roles only: author = member of an author pool; typist = member of a staff pool linked
@@ -1454,8 +1442,6 @@ def register_clinic_identity(flask_app):
         return Allowed(roles=roles, author_ids=author_ids, pool_ids=frozenset(author_pools | linked),
                        own_author_id=user_id if author_pools else None)
 
-    flask_app.register_blueprint(
-        routes_identity_providers.IdentityProvidersApi(entra.EntraConfig(), disabled_exchange).blueprint)
     flask_app.extensions[directory_provider.PROVIDER_EXTENSION] = directory_provider.select_provider(
         os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"))
     flask_app.register_blueprint(routes_directory.blueprint)

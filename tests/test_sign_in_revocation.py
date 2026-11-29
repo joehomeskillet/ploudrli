@@ -12,13 +12,15 @@ from datetime import timedelta
 
 import pytest
 
+from tests.clinic.clinic_support import csrf_header
 from src.app import app, bcrypt, db, load_user
 from src.models import User
+from src.clinic.identity import ClinicAccountPolicy
 
 app.config["WTF_CSRF_ENABLED"] = False
 
 OLD = "Old-passw0rd!x"
-NEW = "New-passw0rd!y"
+NEW = "Synthetic-new-passw0rd!y"
 
 
 @pytest.fixture
@@ -34,6 +36,7 @@ def user_id():
     with app.app_context():
         u = db.session.get(User, uid)
         if u:
+            ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
             db.session.commit()
 
@@ -73,8 +76,15 @@ def test_existing_plain_id_sign_in_stays_valid(user_id):
 
 
 def test_password_change_signs_out_other_browsers(user_id):
-    this, other = _client(str(user_id)), _client(str(user_id))
-    resp = this.post("/change_password", data={
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        email = user.email
+        db.session.add(ClinicAccountPolicy(user_id=user.id, status='active', login_policy='local_only'))
+        db.session.commit()
+    this, other = app.test_client(), app.test_client()
+    for client in (this, other):
+        assert client.post('/login', headers=csrf_header(client), data={'email': email, 'password': OLD}).status_code == 302
+    resp = this.post("/change_password", headers=csrf_header(this), data={
         "current_password": OLD, "new_password": NEW, "confirm_password": NEW})
     assert resp.status_code == 302
     with app.app_context():

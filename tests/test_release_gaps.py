@@ -239,7 +239,7 @@ def test_api_v1_delete_audio_refusals(ctx):
         assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 409
 
 
-def test_api_v1_batch_archives_and_tag_title_prompt(ctx):
+def test_api_v1_batch_archives(ctx):
     user = _user()
     a, b = _rec(user), _rec(user)
     c, h = _Client(app, app.response_class), _token(user)
@@ -248,12 +248,16 @@ def test_api_v1_batch_archives_and_tag_title_prompt(ctx):
     assert r.status_code == 200, r.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(Recording, a.id).is_archived and db.session.get(Recording, b.id).is_archived
+
+
+def test_web_tag_title_prompt(ctx):
+    user = _user()
     tag = Tag(name=f"t_{uuid.uuid4().hex[:6]}", user_id=user.id)
     db.session.add(tag)
     db.session.commit()
-    r = c.put(f'/api/v1/tags/{tag.id}', headers=h, json={"title_prompt": "- Name the court"})
+    r = _client(user).put(f'/api/tags/{tag.id}', json={"title_prompt": "- Name the court"})
     assert r.status_code == 200
-    assert r.get_json()["tag"]["title_prompt"] == "- Name the court"
+    assert r.get_json()["title_prompt"] == "- Name the court"
 
 
 def test_web_refusals_for_the_new_routes(ctx):
@@ -314,13 +318,11 @@ def test_deletion_media_failure_is_tolerated_for_users_and_kept_for_retention(ct
     assert db.session.get(Recording, rec.id) is None
 
 
-def test_deletion_survives_webhook_and_export_failures(ctx):
+def test_deletion_never_calls_the_webhook_dispatcher(ctx):
     from src.services.recording_deletion import delete_recording_completely
     user = _user()
     rec = _rec(user)
-    with patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=RuntimeError("hook")), \
-         patch("src.file_exporter.mark_export_as_deleted", side_effect=RuntimeError("export")):
-        delete_recording_completely(rec, storage=MagicMock())
+    delete_recording_completely(rec, storage=MagicMock())
     assert db.session.get(Recording, rec.id) is None
 
 

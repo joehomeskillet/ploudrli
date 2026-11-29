@@ -32,6 +32,7 @@ from src.app import app, db
 from src.utils.log_filters import loggable_locator, loggable_path
 from src.models import (
     Folder, Group, GroupMembership, ProcessingJob, Recording, RecordingTag, Tag, User,
+    WebhookDelivery,
 )
 from src.services import recording_ingestion
 from src.services.recording_ingestion import (
@@ -969,26 +970,25 @@ PARAMS = {"language": "de", "min_speakers": 2, "transcription_model": "whisper-1
 
 def _enqueue(uid, rec, deferred, limit=None):
     events = []
+    before = WebhookDelivery.query.count()
     with patch("src.api.recordings.job_queue") as queue, \
-            patch("src.services.webhook_dispatch.emit_recording_created",
-                  side_effect=lambda r: events.append(("emit", r.id))) as emit, \
             patch.object(app.logger, "info") as info:
         queue.enqueue.side_effect = lambda **kw: events.append(("enqueue", kw["job_type"]))
         result = enqueue_ingestion_jobs(rec, owner=db.session.get(User, uid), resolved_params=PARAMS,
                                         conversion_deferred=deferred, extracted_audio_limit_mb=limit)
-    return result, queue, emit, info, events
+    assert WebhookDelivery.query.count() == before
+    return result, queue, info, events
 
 
 def test_deferred_conversion_enqueues_convert_job(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        result, queue, emit, info, events = _enqueue(owner, rec, deferred=True, limit=40)
+        result, queue, info, events = _enqueue(owner, rec, deferred=True, limit=40)
         assert result is None
         queue.enqueue.assert_called_once_with(
             user_id=owner, recording_id=rec.id, job_type="convert",
             params={"transcribe": PARAMS, "extracted_audio_limit_mb": 40}, is_new_upload=True)
-        assert events == [("enqueue", "convert"), ("emit", rec.id)]
-        emit.assert_called_once_with(rec)
+        assert events == [("enqueue", "convert")]
         assert [c.args for c in info.call_args_list] == [
             (f"Conversion job queued for recording ID: {rec.id}",)]
 
@@ -996,7 +996,7 @@ def test_deferred_conversion_enqueues_convert_job(owner):
 def test_convert_job_carries_no_limit_when_none_applies(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        _, queue, _, _, _ = _enqueue(owner, rec, deferred=True, limit=None)
+        _, queue, _, _ = _enqueue(owner, rec, deferred=True, limit=None)
         assert queue.enqueue.call_args.kwargs["params"] == {"transcribe": PARAMS,
                                                             "extracted_audio_limit_mb": None}
 
@@ -1004,11 +1004,11 @@ def test_convert_job_carries_no_limit_when_none_applies(owner):
 def test_without_deferral_enqueues_transcribe_job(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        result, queue, emit, info, events = _enqueue(owner, rec, deferred=False, limit=40)
+        result, queue, info, events = _enqueue(owner, rec, deferred=False, limit=40)
         assert result is None
         queue.enqueue.assert_called_once_with(user_id=owner, recording_id=rec.id, job_type="transcribe",
                                               params=PARAMS, is_new_upload=True)
-        assert events == [("enqueue", "transcribe"), ("emit", rec.id)]
+        assert events == [("enqueue", "transcribe")]
         assert [c.args for c in info.call_args_list] == [
             (f"Queueing transcription for recording {rec.id} with params: {PARAMS}",),
             (f"Transcription job queued for recording ID: {rec.id}",),
@@ -1018,13 +1018,13 @@ def test_without_deferral_enqueues_transcribe_job(owner):
 def test_enqueue_failure_emits_nothing(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        with patch("src.api.recordings.job_queue") as queue, \
-                patch("src.services.webhook_dispatch.emit_recording_created") as emit:
+        before = WebhookDelivery.query.count()
+        with patch("src.api.recordings.job_queue") as queue:
             queue.enqueue.side_effect = RuntimeError("queue down")
             with pytest.raises(RuntimeError):
                 enqueue_ingestion_jobs(rec, owner=db.session.get(User, owner), resolved_params=PARAMS,
                                        conversion_deferred=False, extracted_audio_limit_mb=None)
-        emit.assert_not_called()
+        assert WebhookDelivery.query.count() == before
 
 
 # --- ingest and the ingest_uploaded_recording facade ------------------------------------
