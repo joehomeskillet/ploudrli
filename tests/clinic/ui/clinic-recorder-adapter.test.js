@@ -43,19 +43,23 @@ describe('clinic recorder upload', () => {
         expect(stock.discardRecording).not.toHaveBeenCalled();
     });
 
-    it('keeps the original title, type and take ID across upload retries', async () => {
+    it.each([
+        [{ recordingType: 'notiz', clientUploadId: 'first-take' }, { recordingType: 'bericht', clientUploadId: 'second-take' },
+            { id: 'first-take', clientUploadId: 'first-take' }],
+        [{ recording_type: 'notiz' }, { recording_type: 'bericht' }, { id: expect.any(String) }],
+    ])('keeps the original title, type and take ID across upload retries (%j)', async (original, edited, identity) => {
         const { recorder, stock, upload } = stoppedTake();
         const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'notiz' };
         upload.mockResolvedValueOnce({ id: 42 }).mockResolvedValueOnce(receipt);
-        await expect(recorder.uploadRecordedAudio({ title: 'Original', recordingType: 'notiz', clientUploadId: 'first-take' }))
+        await expect(recorder.uploadRecordedAudio({ title: 'Original', ...original }))
             .rejects.toThrow('no_receipt');
         expect(stock.clearRecording).not.toHaveBeenCalled();
-        await expect(recorder.uploadRecordedAudio({ title: 'Edited', recordingType: 'bericht', clientUploadId: 'second-take' }))
+        await expect(recorder.uploadRecordedAudio({ title: 'Edited', ...edited }))
             .resolves.toEqual(receipt);
         expect(stock.clearRecording).toHaveBeenCalledOnce();
         const [, title, metadata] = upload.mock.calls[0];
         expect(title).toBe('Original');
-        expect(metadata).toEqual({ id: 'first-take', retry: false, clientUploadId: 'first-take', recordingType: 'notiz' });
+        expect(metadata).toEqual({ ...identity, retry: false, recording_type: 'notiz' });
         expect(upload).toHaveBeenLastCalledWith(expect.any(File), title, { ...metadata, retry: true });
     });
 
@@ -87,7 +91,13 @@ describe('clinic recorder upload', () => {
         await expect(recorder.uploadRecordedAudio(take)).rejects.toThrow('offline_retained');
         expect(drafts.removeTake).not.toHaveBeenCalled();
         expect(await recorder.uploadRecordedAudio(take)).toEqual({ id: 1 });
-        expect(upload.mock.calls.map(([, , sentOptions]) => sentOptions)).toEqual([false, true, true].map(retry => ({ ...options, id: 'synthetic-upload', retry })));
+        const takeId = upload.mock.calls[0][2].id;
+        expect(takeId).toBe(options.clientUploadId);
+        expect(upload.mock.calls.map(([, , sentOptions]) => sentOptions)).toEqual([
+            { ...options, id: expect.any(String), retry: false },
+            { ...options, id: takeId, retry: true },
+            { ...options, id: takeId, retry: true },
+        ]);
         expect(drafts.removeTake).toHaveBeenCalledOnce();
         expect(drafts.removeTake).toHaveBeenCalledWith(binding);
         expect(stock.clearRecording).toHaveBeenCalledOnce();

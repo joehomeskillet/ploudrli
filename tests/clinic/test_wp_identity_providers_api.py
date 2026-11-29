@@ -1,6 +1,6 @@
 """Identity provider endpoints (w113): disabled inert, explicit linking, forged callbacks.
 
-Synthetic users, a synthetic OIDC signer and a synthetic IWA assertion only.
+Synthetic users, a synthetic OIDC signer and synthetic IWA hints only.
 These cases are mock evidence for T-083, T-085 and T-095, not proof of real Entra.
 """
 
@@ -334,30 +334,20 @@ def test_unlink_works_while_disabled_and_checks_version_and_role(world, password
     assert client.post(url, headers=headers, json={"expected_version": 2}).status_code == 403  # no longer active
 
 
-def test_trusted_ingress_binds_provisioned_sid_once(world, config, key):
+def test_retired_iwa_entry_never_binds_a_sid(world, config, key):
+    """Q-15 retired IWA: no profile can be enabled and no ingress claim signs anyone in."""
     monkeypatch, password_hash = world
-    user, _ = mk_user(password_hash)
-    used = set()
+    mk_user(password_hash)
 
-    def claim_once(ingress, assertion_id, _expires):
-        return (ingress, assertion_id) not in used and not used.add((ingress, assertion_id))
+    def claim_once(*_args):
+        raise AssertionError("retired IWA must not reach the replay store")
 
-    iwa = iwa_identity.IwaConfig(True, "ingress-a", 1, {SID: user})
-    app = make_app(monkeypatch, config, Idp(config, key), iwa_config=iwa, claim_once=claim_once)
-
-    def assertion(sid=SID, assertion_id="assertion-0000000001"):
-        return iwa_identity.VerifiedAssertion("ingress-a", 1, sid, assertion_id, int(time()))
-
-    def attempt(**kwargs):
+    with pytest.raises(ValueError):
+        iwa_identity.IwaConfig(True)
+    app = make_app(monkeypatch, config, Idp(config, key), claim_once=claim_once)
+    for extra in ({}, {"X-Iwa-User": "someone"}, {"Authorization": "Negotiate c3ludGhldGlj"}):
         client, headers = anonymous(app)
-        extra = kwargs.pop("headers", {})
         response = client.post(BASE + "/iwa/login", headers={**headers, **extra},
-                               environ_overrides={iwa_identity.ASSERTION_ENV_KEY: assertion(**kwargs)})
-        return client, response
-
-    assert attempt(sid="S-1-5-21-1-2-3-4004")[1].status_code == 403  # unprovisioned SID
-    assert attempt(headers={"X-Iwa-User": "someone"})[1].status_code == 403  # browser supplied identity
-    client, ok = attempt()
-    assert ok.json == {"signed_in": True} and client.get("/test-whoami").json == {"user_id": user}
-    replay_client, replay = attempt()
-    assert replay.status_code == 403 and replay_client.get("/test-whoami").json == {"user_id": None}
+                               environ_overrides={"clinic.iwa.assertion": SID, "REMOTE_USER": SID})
+        assert (response.status_code, response.json["code"]) == (422, "CAPABILITY_UNAVAILABLE")
+        assert client.get("/test-whoami").json == {"user_id": None}

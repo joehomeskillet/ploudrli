@@ -20,8 +20,9 @@ DESKTOP_ROUTES = (
     "/admin", "/admin#/schreibkraefte-pools", "/admin#/diktierende", "/admin#/benutzer",
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
-    "/account", "/group-management", "/inquire",
+    "/account",
 )
+DISABLED_ROUTES = (("/group-management", "internal_sharing"), ("/inquire", "inquire"))
 
 
 def context_options(size, theme="light"):
@@ -33,12 +34,7 @@ def context_options(size, theme="light"):
 def test_desktop_only_path(browser, app_base, role_states, path, size):
     with browser.new_context(storage_state=role_states["admin"], **context_options(size)) as context:
         page = context.new_page()
-        response = page.goto(app_base + path)
-        if path in ("/group-management", "/inquire"):
-            assert response.status == 403
-            refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
-            assert refusal.status == 403
-            assert refusal.json()["code"] == "clinic_feature_disabled"
+        assert page.goto(app_base + path).ok
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible()
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
         expect(back).to_be_visible()
@@ -46,6 +42,53 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
         expect(page.get_by_role("navigation")).to_have_count(0)
         back.click()
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize("path, feature", DISABLED_ROUTES)
+@pytest.mark.parametrize("size", support.RECORDER_VIEWPORTS)
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_disabled_routes_refuse_even_admin(browser, app_base, role_states, path, feature, size, theme):
+    mobile = size in support.MOBILE_VIEWPORTS
+    options = context_options(size, theme)
+    if mobile:
+        # Playwright's touch/viewport options alone do not identify a mobile browser to Flask.
+        options["user_agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+    with browser.new_context(storage_state=role_states["admin"], **options) as context:
+        refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
+        assert refusal.status == 403
+        assert refusal.json()["code"] == "clinic_feature_disabled"
+        assert refusal.json()["feature"] == feature
+
+        page = context.new_page()
+        response = page.goto(app_base + path)
+        assert response.status == 403
+        expect(page.get_by_role("heading", name="Kein Zugriff", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("clinic-primary-nav")).to_have_count(0)
+        label, href = ("Zur Aufnahme", "/#/neu") if mobile else ("Zur Startseite", "/")
+        recovery = page.get_by_role("link", name=label, exact=True)
+        expect(recovery).to_be_visible()
+        expect(recovery).to_have_attribute("href", href)
+        assert recovery.bounding_box()["height"] >= 48
+        token = "--brand-dark" if theme == "dark" else "--brand-canvas"
+        expected_background = page.locator("body").evaluate("""(body, token) => {
+            const sample = body.appendChild(document.createElement('span'));
+            sample.style.color = `var(${token})`;
+            const color = getComputedStyle(sample).color;
+            sample.remove();
+            return color;
+        }""", token)
+        expect(page.locator("body")).to_have_css("background-color", expected_background)
+        support.capture_recorder_only(page, f"refused-{path[1:]}-{size}-{theme}")
+        recovery.click()
+        expect(page).to_have_url(app_base + href)
+        if mobile:
+            # The synthetic admin has no author-pool route, but can record a private note.
+            expect(page.get_by_test_id("rec-start-notiz")).to_be_enabled()
+            expect(page.get_by_text("Bericht: Der Schreibdienst ist für Ihr Konto nicht eingerichtet. "
+                                    "Bitte wenden Sie sich an die Verwaltung.", exact=True)).to_be_visible()
+            expect(page.get_by_test_id("rec-start")).to_be_disabled()
+        else:
+            expect(page.get_by_test_id("clinic-primary-nav")).to_be_visible()
 
 
 @pytest.mark.parametrize("role", tuple(support.ROLES))
@@ -172,8 +215,6 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/#/arbeitsliste", "arbeitsliste", '[data-testid="clinic-worklist-view"]'),
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
-            ("/group-management", "group-management", "pre"),
-            ("/inquire", "inquire", "pre"),
         ):
             page.goto(app_base + path)
             if mobile:

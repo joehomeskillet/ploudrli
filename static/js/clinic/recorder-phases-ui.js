@@ -71,17 +71,25 @@ export function formatRecordingDuration(seconds) {
 /** Use the stock capture controls and send the finished microphone take through the clinic file upload. */
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null) {
     let samples;
-    const retained = new WeakMap();
     const takes = new WeakMap();
+    const retained = new WeakMap();
     let takeVoxEnabled = false;
     let gatedTake = null;
     let recovered = null;
-    let merged = null;
 
-    function startRecording({ voxEnabled = false } = {}) {
+    async function startRecording({ voxEnabled = false } = {}) {
+        const recovery = recovered;
+        const previous = recovery ? recordedFile() : null;
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
-        return audio.startRecording();
+        try {
+            const started = await audio.startRecording();
+            if (started === false && previous && recovery === recovered) previewRecovery(previous);
+            return started;
+        } catch (error) {
+            if (previous && recovery === recovered) previewRecovery(previous);
+            throw error;
+        }
     }
 
     async function stopRecording() {
@@ -158,48 +166,46 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         hasRecoveredAudio: () => recovered !== null,
         restoreRecoveredFile(take) {
             recovered = take;
-            merged = null;
             previewRecovery(take.file);
         },
         openRecordedFile(file) {
             if (offlineDrafts()?.canUseLocalFiles !== true) throw new Error('local_denied');
-            const url = URL.createObjectURL(file);
-            if (state.audioBlobURL.value) URL.revokeObjectURL(state.audioBlobURL.value);
             gatedTake = null;
-            state.audioChunks.value = [file];
-            state.audioBlobURL.value = url;
+            recovered = null;
+            previewRecovery(file);
         },
         async discardRecording() {
             await stopRecording();
             gatedTake = null;
             recovered = null;
-            merged = null;
             await audio.clearRecording();
         },
-        async uploadRecordedAudio({ title, ...uploadOptions }) {
+        async uploadRecordedAudio({ title, recordingType, recording_type = recordingType, useSpeechRecognition, clientUploadId }) {
             const chunks = state.audioChunks.value;
             const recovery = recovered;
-            const capture = recordedFile();
-            const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
-            // The managed draft format only supports the report flow.
             const previous = takes.get(chunks);
-            const take = previous || { title, uploadOptions };
-            const { recordingType, clientUploadId: takeId } = take.uploadOptions;
-            if (takeId) takes.set(chunks, take);
-            const drafts = !recordingType || recordingType === 'bericht' ? offlineDrafts() : null;
+            const capture = recordedFile();
+            const file = previous?.file ?? (recovery ? await combineWithRecovery(recovery.file, capture) : capture);
+            const take = previous || {
+                id: clientUploadId || globalThis.crypto.randomUUID(), file, title, recording_type, useSpeechRecognition, clientUploadId,
+            };
+            takes.set(chunks, take);
+            const metadata = { id: take.id, retry: Boolean(previous) };
+            if (take.recording_type !== undefined) metadata.recording_type = take.recording_type;
+            if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
+            if (take.clientUploadId !== undefined) metadata.clientUploadId = take.clientUploadId;
+            // The managed draft format only supports the report flow.
+            const drafts = !take.recording_type || take.recording_type === 'bericht' ? offlineDrafts() : null;
             let binding = retained.get(chunks);
             let receipt;
             try {
-                receipt = takeId ? await uploadFile(file, take.title, { ...take.uploadOptions, id: takeId, retry: Boolean(previous) })
-                    : Object.keys(uploadOptions).length
-                    ? await uploadFile(file, title, uploadOptions)
-                    : await uploadFile(file, title);
-                if (!hasUploadReceipt(receipt, recordingType)) throw new Error('no_receipt');
+                receipt = await uploadFile(file, take.title, metadata);
+                if (!hasUploadReceipt(receipt, take.recording_type)) throw new Error('no_receipt');
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
                         binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, title)) retained.set(chunks, binding);
+                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
@@ -217,7 +223,6 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             if (state.audioChunks.value === chunks) {
                 gatedTake = null;
                 recovered = null;
-                merged = null;
                 await audio.clearRecording();
             }
             return receipt;
@@ -310,7 +315,7 @@ export function createRecorderPhases(options) {
         if (capturePending) return denied('capture_pending');
         media?.pause?.();
         recorder.openRecordedFile(file);
-        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null });
+        set({ phase: 'review', title: state.title.trim() || localDictationTitle(), error: null, recordingType: null });
         return { ok: true };
     }
 
@@ -422,15 +427,19 @@ export function createRecorderPhases(options) {
         set({ phase: 'sending', error: null });
         let receipt = null;
         let error = 'no_receipt';
+        const recordingType = state.recordingType ?? uploadOptions?.recording_type ?? uploadOptions?.recordingType;
         try {
             const metadata = { title: state.title.trim() || localDictationTitle(), ...uploadOptions };
-            if (state.recordingType) metadata.recordingType = state.recordingType;
+            if (recordingType != null) {
+                if (uploadOptions?.recording_type !== undefined) metadata.recording_type = recordingType;
+                else metadata.recordingType = recordingType;
+            }
             receipt = await recorder.uploadRecordedAudio(metadata);
         } catch (e) {
             if (e?.message === 'offline_retained') error = 'offline_retained';
         }
         if (mine !== generation) return denied('stale');
-        if (!hasUploadReceipt(receipt, state.recordingType)) {
+        if (!hasUploadReceipt(receipt, recordingType)) {
             set({ phase: 'failed', error });
             return denied(error);
         }

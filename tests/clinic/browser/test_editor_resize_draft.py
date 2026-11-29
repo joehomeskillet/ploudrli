@@ -166,7 +166,8 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         expect(page).to_have_url(f"{app_base}/#/diktat")
         assert len(writes) == 1
         page.unroute(path)
-        page.evaluate("history.back()")
+        # Ordinary navigation defers review; explicitly end the editing session to open it.
+        page.get_by_test_id("lease-bar").locator('[data-action="release"]').click()
         review = page.get_by_test_id("session-vocabulary-review")
         expect(review).to_be_visible()
         page.set_viewport_size(viewport)
@@ -174,6 +175,8 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         page.set_viewport_size({**viewport, "width": 768})
         expect(review).to_be_visible()
         page.get_by_test_id("session-review-close").click()
+        expect(review).to_be_hidden()
+        page.evaluate("history.back()")
         expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
         expect(text).to_have_count(0)
         assert [body["text"] for body in writes] == [DRAFT, DRAFT]
