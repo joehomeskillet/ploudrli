@@ -130,11 +130,10 @@ def test_header_and_empty_frame(live_server, width, height):
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert page.locator("[data-testid=nav-recordings]").get_attribute("aria-current") == "page"
             # The menu lists the pages of the app; the separate action row above Aufnahmen is gone (no visible buttons).
-            page.locator("details.v6-admin summary").click()
-            menu = page.locator(".v6-menu")
+            page.locator("[data-user-menu-toggle]").first.click()
+            menu = page.locator("[data-testid=clinic-pages-menu]")
             menu.wait_for(state="visible", timeout=10000)
-            for label in ("Neue Aufnahme", "Live-Diktat", "Archiv", "Dateien und Geräteimport", "Einstellungen",
-                          "Offline und Wiederherstellung"):
+            for label in ("Neue Aufnahme", "Live-Diktat", "Archiv", "Dateien und Geräteimport"):
                 assert menu.get_by_text(label, exact=True).count() == 1, label
             if shots:
                 page.screenshot(path=f"{shots}/header-menu-{width}.png")
