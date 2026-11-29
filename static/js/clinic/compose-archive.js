@@ -447,7 +447,7 @@ export const ArchiveView = {
     },
     template: `
 <section class="clinic-archive-view v8-page" data-testid="clinic-archive-view" aria-labelledby="cav-title">
-  <nav class="breadcrumb" aria-label="Pfad"><span>Speakr</span><span aria-hidden="true">›</span><span>{{ c.text.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ c.text.title }}</span></nav>
+  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>{{ c.text.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ c.text.title }}</span></nav>
   <div class="pagehead">
     <div>
       <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px">
@@ -502,11 +502,12 @@ export const ArchiveView = {
                 <th scope="col">{{ c.text.pool }}</th>
                 <th scope="col">{{ c.text.archived }}</th>
                 <th scope="col">{{ c.text.retention }}</th>
+                <th scope="col"><span class="sr-only">Bearbeiten</span></th>
                 <th scope="col"><span class="sr-only">Aktion</span></th>
               </tr>
             </thead>
             <tbody v-for="person in month.authors" :key="person.id" :data-author-id="person.id">
-              <tr><th colspan="6" scope="rowgroup" style="background: var(--v8-s1); overflow-wrap: anywhere">{{ person.label }}</th></tr>
+              <tr><th colspan="7" scope="rowgroup" style="background: var(--v8-s1); overflow-wrap: anywhere">{{ person.label }}</th></tr>
               <tr v-for="row in person.rows" :key="c.key(row)" data-row :data-id="c.key(row)">
                 <td>
                   <strong>{{ c.recorded(row).text }}</strong>
@@ -517,9 +518,9 @@ export const ArchiveView = {
                 <td data-cell="archived">{{ c.archived(row) }}</td>
                 <td data-cell="retention"><span class="tag" :style="c.retentionStyle(row)">{{ c.retention(row) }}</span></td>
                 <td>
-                  <button type="button" class="button small" data-testid="archive-open" @click="c.open(row)">{{ c.text.open }}</button>
                   <archive-resume-action v-if="canResume(row)" :key="canResume(row).etag" :row="row" :client="client" :vue="c.vue" :disabled="c.loading.value || !!c.error.value" @resumed="onResumed" @refresh="c.load()"></archive-resume-action>
                 </td>
+                <td><button type="button" class="button small" data-testid="archive-open" @click="c.open(row)">{{ c.text.open }}</button></td>
               </tr>
             </tbody>
           </table>
