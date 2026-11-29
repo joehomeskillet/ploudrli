@@ -51,7 +51,7 @@ describe('Resources presentation', () => {
         }));
         const { panel, template } = await mountResources(request).open('vocabulary');
         expect(panel.modes.map(panel.enumLabel)).toEqual(['Enthält', 'Beginnt mit', 'Endet mit', 'Genau gleich']);
-        expect(panel.filters.map(panel.enumLabel)).toEqual(['Aktiv', 'Unterdrückt', 'Alle']);
+        expect(panel.filters.map(panel.enumLabel)).toEqual(['Aktiv', 'Ausgeblendet', 'Alle']);
         expect(panel.enumLabel(panel.state.entries[0].status)).toBe('Aktiv');
         expect(template).toContain(':value="mode">{{ enumLabel(mode) }}');
         expect(template).toContain(':value="filter">{{ enumLabel(filter) }}');
