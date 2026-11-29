@@ -40,6 +40,10 @@ Die V8-Browsermatrix verwendet für das synthetische Diktat eine abgeschlossene 
 ## FX-b98788 – Browserregression Diktatdateien
 Der Dateirundlauf prüft die Sichtbarkeit des wiederhergestellten wortbezogenen Editors statt des nicht mehr eingebundenen Rich-Text-Editors. Alle sieben Tests der Korrektur-Browserdatei bestanden lokal; Produktverhalten und Paritätsstatus bleiben unverändert.
 
+## FX-27e10d – Browserregression beim erneuten Sichern einer Aufnahme
+
+Der Chromium-Test mit synthetischem Ton prüft nach «Stopp» den lokalen Gerätehinweis. Die verfügbaren Schreibdienste erscheinen erst auf der Quittung nach «Einreichen». Vor dem Senden bestätigt der Test das vorgegebene Ziel. Beim Sichern des Entwurfs darf keine Versandquittung erscheinen. Die Wiederholung nach einem fehlgeschlagenen Upload darf kein Upload-Dialogfenster öffnen.
+
 ## FX-p05live – Browserregression P05
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
 ## RT-03 – Aufnahmevorlagen vor dem Start
