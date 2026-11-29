@@ -1582,13 +1582,13 @@ export const CorrectionBody = {
             },
         };
         const vocabulary = createVocabularyStore(c.client);
+        const editorField = () => documentMode.value
+            ? runField(currentRun.value?.run.id) || runRoot.value?.querySelector('[data-run-id]')
+            : textEl.value;
         const canAddPhrase = V.computed(() => canEdit.value && props.openMode !== 'player');
         const entryModal = useVocabularyEntryDialog(V, (draft) => canAddPhrase.value
             ? vocabulary.saveEntry(draft)
-            : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => {
-            const field = documentMode.value ? runField(currentRun.value?.run.id) : textEl.value;
-            field?.focus();
-        });
+            : { message: 'Zum Hinzufügen muss das Diktat bearbeitbar sein.' }, 'ccv-voc', () => editorField()?.focus());
         const addSelectedPhrase = () => {
             if (!canAddPhrase.value) return;
             const { text, start, end } = editorPort.read();
@@ -1879,8 +1879,7 @@ export const CorrectionBody = {
         const choiceHeading = V.shallowRef(null);
         const previewHeading = V.shallowRef(null);
         const choiceNotice = V.ref('');
-        const documentEditor = s.document;
-        const choiceDocument = () => documentEditor?.available.value ? documentEditor.doc.value : null;
+        const choiceDocument = () => documentMode.value ? doc.doc.value : null;
         const choiceWritable = () => canEdit.value && e.leaseController.canWrite();
         let choiceOpener;
         const staleChoice = 'Der Text oder die Bearbeitung hat sich geändert. Bitte öffnen Sie die Vorschau erneut.';
@@ -1910,32 +1909,34 @@ export const CorrectionBody = {
             (page) => { blocks.value = page; });
         const closeChoice = (message = 'Nicht eingefügt. Der Text wurde nicht geändert.', focusEditor = false) => {
             if (!choice.value) return;
-            const field = choice.value.draft.field || textEl.value;
+            const { runId } = choice.value.draft;
             const heading = choiceHeading.value;
             const restoreFocus = heading?.parentElement?.contains(heading.ownerDocument.activeElement);
             choice.value = null;
             resetBlocks();
             choiceNotice.value = message;
             if (focusEditor || restoreFocus) {
-                later(() => (focusEditor || choiceOpener?.disabled ? field : choiceOpener)?.focus());
+                later(() => {
+                    const editor = (runId && runField(runId)) || editorField();
+                    (focusEditor || choiceOpener?.disabled ? editor : choiceOpener)?.focus();
+                });
             }
         };
-        function readChoiceDraft(opener, document) {
+        function readChoiceDraft(document) {
             if (!document) return editorPort.read();
-            const { nodeId, runId } = documentEditor.selection.value;
-            const node = document.nodes.find((item) => item.id === nodeId && item.runs.length)
-                || document.nodes.find((item) => item.runs.length);
-            const run = node?.runs.find((item) => item.id === runId) || node?.runs[0];
-            const field = run && opener?.closest('.editor-document')?.querySelector('[data-run-id="' + run.id + '"]');
+            const target = currentRun.value || runRanges.value[0];
+            if (!target) return null;
+            const { node, run } = target;
+            const field = runField(run.id);
             if (!field || field.value !== run.text) return null;
-            return { field, nodeId: node.id, runId: run.id, text: run.text,
+            return { nodeId: node.id, runId: run.id, text: run.text,
                 start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
         }
         const toggleChoice = async (opener) => {
             if (choice.value) return closeChoice();
             if (!choiceWritable()) return;
             const document = choiceDocument();
-            const draft = readChoiceDraft(opener, document);
+            const draft = readChoiceDraft(document);
             if (!draft) {
                 choiceNotice.value = 'Wählen Sie zuerst einen Textabschnitt aus.';
                 return;
@@ -1943,14 +1944,15 @@ export const CorrectionBody = {
             choiceOpener = opener;
             choiceNotice.value = '';
             shortcutsOpen.value = false;
-            choice.value = { draft, document, text: e.text.value, revision: e.textRevisionId.value,
+            choice.value = { draft, document, text: document ? rawDocumentText.value : e.text.value, revision: e.textRevisionId.value,
                 generation: e.lease.value.generation, load: c.loadGeneration.value };
             later(() => choiceHeading.value?.focus());
             await Promise.all([e.loadTemplates(), loadBlocks()]);
         };
         const sameDraft = (current) => choiceWritable()
             && current.generation === e.lease.value.generation && current.revision === e.textRevisionId.value
-            && current.load === c.loadGeneration.value && current.text === e.text.value && current.document === choiceDocument();
+            && current.load === c.loadGeneration.value && current.document === choiceDocument()
+            && (current.document || current.text === e.text.value);
         async function pickTemplate(templateId) {
             const current = choice.value;
             if (!current || !sameDraft(current)) return closeChoice(staleChoice);
@@ -2020,9 +2022,9 @@ export const CorrectionBody = {
             }
             closeChoice('', true);
             const caret = start + current.caret;
-            const inserted = document ? insertDocumentChoiceRun(documentEditor, draft, next, caret)
+            const inserted = document ? insertDocumentChoiceRun(doc, draft, next, caret)
                 : tb.insertText(current.preview, draft, current.caret);
-            if (inserted && document) later(() => draft.field.setSelectionRange(caret, caret));
+            if (inserted && document) restoreRunSelection({ runId: draft.runId, start: caret, end: caret });
             choiceNotice.value = inserted ? 'Text eingefügt. Mit «Rückgängig» stellen Sie den vorherigen Text wieder her.'
                 : 'Dieser Text kann hier nicht unverändert eingefügt werden.';
         }
@@ -2108,7 +2110,7 @@ export const CorrectionBody = {
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             onSectionKeydown, player, audioMarkers, markerMessage, undoKeys, redoKeys, KEY_BINDING_SCOPE,
-            ...entryModal, entryAllowed: canAddPhrase, entryListName: 'Eigene Liste', addSelectedPhrase, canAddPhrase,
+            ...entryModal, entryListName: 'Eigene Liste', entryCanWrite: canAddPhrase, addSelectedPhrase, canAddPhrase,
             SessionTransportNotice,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
             blocks, blocksBusy, blocksError, loadBlocks, pickBlock,

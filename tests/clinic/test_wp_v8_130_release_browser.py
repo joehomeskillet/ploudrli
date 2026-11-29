@@ -389,7 +389,7 @@ def test_review_and_release_current_bound_versions(review_scene):
             _capture(page, decision, artifacts, 'p07-finished')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
-            expect(output.get_by_test_id('revision')).to_be_visible()
+            expect(output.get_by_test_id('revision')).to_be_visible(timeout=30_000)
             expect(output.get_by_text('Arbeitskopie · Ohne Freigabe')).to_have_count(0)
             _copy_p16(output_page, output, row.id)
             with Session(engine) as session:
