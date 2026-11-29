@@ -11,10 +11,14 @@ SECRET_MARKER = 'CONFIDENTIAL-FINDING-'
 
 
 def browser_session(user_id):
-    """Seed the authenticated session for a synthetic user in a route test."""
+    """Seed the authenticated session for a synthetic user in a route test.
+
+    The user id is enough for the stock session. When the loaded app also
+    checks clinic session claims, add those claims for the same user.
+    """
     with app.app_context():
         state = {'_user_id': db.session.get(User, user_id).get_id()}
-        if clinic_mode_enabled():
+        if clinic_mode_enabled() and _clinic_session_claims_required():
             policy = db.session.get(ClinicAccountPolicy, user_id)
             if policy is None:
                 policy = ClinicAccountPolicy(user_id=user_id, status='active', login_policy='local_only')
@@ -22,6 +26,11 @@ def browser_session(user_id):
                 db.session.commit()
             state.update(clinic_provider='local', clinic_security_version=policy.security_version)
     return state
+
+
+def _clinic_session_claims_required():
+    import src.clinic.guard as guard
+    return getattr(guard, 'enforce_clinic_session', None) is not None
 
 
 def login(user_id):
