@@ -18,6 +18,7 @@ from src.clinic import agent_channel as ch
 from src.clinic import agent_channel_ingest as ing
 from src.clinic import import_centre as ic
 from src.clinic.agent_channel import AgentChannelError, ChannelPolicy
+from src.clinic.import_visibility import ClarificationPolicy
 from src.clinic.ingest import IngestError, IngestService, storage_key_for
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.models import Recording, User
@@ -43,8 +44,8 @@ def _env():
         yield
 
 
-def _user(prefix="ic"):
-    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x")
+def _user(prefix="ic", *, is_admin=False):
+    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x", is_admin=is_admin)
     db.session.add(row)
     db.session.commit()
     return row
@@ -53,16 +54,16 @@ def _user(prefix="ic"):
 @pytest.fixture
 def env(tmp_path):
     policy = _policy()
-    admin, author, other = _user(), _user("au"), _user("ot")
+    admin, author, other = _user(), _user("au", is_admin=True), _user("ot", is_admin=True)
     reg = ch.register_agent(policy, actor_user_id=admin.id, display_name="Agent",
                             allowed_sources=["usb-1", "usb-2"], credential_fingerprint="aa" * 20)
     principal = ch.authenticate_agent("aa" * 20)
     return {"policy": policy, "admin": admin, "author": author, "other": other, "agent_id": reg["agent_id"],
-            "principal": principal, "service": IngestService(tmp_path / "store")}
+            "principal": principal, "actor_ids": {"author": author.id, "other": other.id}, "service": IngestService(tmp_path / "store")}
 
 
 def _intent(env, **kwargs):
-    base = dict(actor_user_id=env["author"].id, source_kind="device", source_ref="usb-1", now=NOW)
+    base = dict(actor_user_id=env["actor_ids"]["author"], source_kind="device", source_ref="usb-1", now=NOW)
     base.update(kwargs)
     return ic.create_import_intent(**base)
 
@@ -87,9 +88,30 @@ def _upload(env, data, *, root="usb-1", name="a/dict1.ds2"):
     return receipt["ingest_id"], body, key
 
 
+def _clarification(env):
+    agent_id = env["agent_id"]
+    actors = set(env["actor_ids"].values())
+    return ClarificationPolicy(
+        may_access=lambda actor, _action, scope: actor in actors and scope.agent_id == agent_id,
+        may_target=lambda actor, _scope, author, _intent: actor == author,
+    )
+
+
+def _list_unassigned(env, **kwargs):
+    return ic.list_unassigned(actor_user_id=env["actor_ids"]["author"], policy=_clarification(env), **kwargs)
+
+
+def _assign(env, *, delivery_id, **kwargs):
+    delivery = db.session.get(ic.ClinicImportDelivery, delivery_id)
+    ingest = db.session.get(ch.ClinicAgentIngest, delivery.ingest_id)
+    return ic.assign_unassigned(delivery_id=delivery_id, policy=_clarification(env),
+                                expected_snapshot_version=ingest.snapshot_version, **kwargs)
+
+
 def _finalize(env, ingest_id, body, now=NOW):
     return ic.finalize_delivery(env["principal"], env["policy"], ingest_id=ingest_id, body=body,
-                                ingest_service=env["service"], now=now)
+                                ingest_service=env["service"], now=now,
+                                device_map={"USB-1": env["actor_ids"]["author"]})
 
 
 def _data(tag):
@@ -102,11 +124,11 @@ def test_intent_defaults_and_listing(env):
     view = _intent(env, expected_files=["A/Dict1.DS2", "dict1.ds2", "dict2.ds2"])
     assert view["status"] == "OPEN"
     assert view["language_id"] == 1031
-    assert view["target_author_user_id"] == env["author"].id
+    assert view["target_author_user_id"] == env["actor_ids"]["author"]
     assert view["expected_files"] == ["dict1.ds2", "dict2.ds2"]
     assert view["expires_at"] == (NOW + timedelta(hours=24)).isoformat()
-    assert [i["id"] for i in ic.list_import_intents(actor_user_id=env["author"].id, now=NOW)] == [view["id"]]
-    assert ic.list_import_intents(actor_user_id=env["other"].id, now=NOW) == []
+    assert [i["id"] for i in ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], now=NOW)] == [view["id"]]
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["other"], now=NOW) == []
 
 
 def test_intent_validation_and_foreign_author(env):
@@ -116,28 +138,28 @@ def test_intent_validation_and_foreign_author(env):
             _intent(env, **bad)
         assert err.value.code == "invalid"
     with pytest.raises(AgentChannelError) as err:
-        _intent(env, target_author_user_id=env["other"].id)
+        _intent(env, target_author_user_id=env["actor_ids"]["other"])
     assert err.value.code == "forbidden"
-    allowed = _intent(env, target_author_user_id=env["other"].id, may_assign_author=lambda actor, target: True)
-    assert allowed["target_author_user_id"] == env["other"].id
+    allowed = _intent(env, target_author_user_id=env["actor_ids"]["other"], may_assign_author=lambda actor, target: True)
+    assert allowed["target_author_user_id"] == env["actor_ids"]["other"]
 
 
 def test_cancel_only_by_owner_and_only_open(env):
     view = _intent(env)
     with pytest.raises(AgentChannelError) as err:
-        ic.cancel_import_intent(actor_user_id=env["other"].id, intent_id=view["id"])
+        ic.cancel_import_intent(actor_user_id=env["actor_ids"]["other"], intent_id=view["id"])
     assert err.value.code == "not_found"
-    assert ic.cancel_import_intent(actor_user_id=env["author"].id, intent_id=view["id"]) == "CANCELLED"
-    assert ic.cancel_import_intent(actor_user_id=env["author"].id, intent_id=view["id"]) == "CANCELLED"
+    assert ic.cancel_import_intent(actor_user_id=env["actor_ids"]["author"], intent_id=view["id"]) == "CANCELLED"
+    assert ic.cancel_import_intent(actor_user_id=env["actor_ids"]["author"], intent_id=view["id"]) == "CANCELLED"
 
 
 def test_intent_expires_after_24_hours(env):
     view = _intent(env)
     assert ic.expire_intents(now=NOW + timedelta(hours=23, minutes=59)) == 0
-    assert ic.list_import_intents(actor_user_id=env["author"].id, now=NOW + timedelta(hours=23, minutes=59))[0][
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], now=NOW + timedelta(hours=23, minutes=59))[0][
         "status"] == "OPEN"
     assert ic.expire_intents(now=NOW + timedelta(hours=24)) == 1
-    listed = ic.list_import_intents(actor_user_id=env["author"].id, status="EXPIRED", now=NOW + timedelta(hours=25))
+    listed = ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], status="EXPIRED", now=NOW + timedelta(hours=25))
     assert [i["id"] for i in listed] == [view["id"]]
 
 
@@ -153,11 +175,11 @@ def test_matched_delivery_is_stored_for_the_intent_author(env):
     assert receipt["import"]["intent_id"] == view["id"]
     assert receipt["import"]["language_id"] == 1031
     dictation = db.session.get(ClinicDictation, receipt["dictation_id"])
-    assert dictation.author_user_id == env["author"].id
+    assert dictation.author_user_id == env["actor_ids"]["author"]
     original = db.session.get(ClinicOriginal, receipt["original_id"])
     assert env["service"].file_path(original.storage_key).read_bytes() == data
-    assert ic.list_import_intents(actor_user_id=env["author"].id, now=NOW)[0]["status"] == "FULFILLED"
-    assert ic.list_unassigned() == []
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], now=NOW)[0]["status"] == "FULFILLED"
+    assert _list_unassigned(env) == []
     # repeated finalize is idempotent: no second row
     again = _finalize(env, ingest_id, body)
     assert again["dictation_id"] == receipt["dictation_id"]
@@ -168,21 +190,21 @@ def test_expected_file_list_needs_every_file(env):
     view = _intent(env, expected_files=["dict1.ds2", "dict2.ds2"])
     first = _finalize(env, *_upload(env, _data("a"), name="x/dict1.ds2")[:2])
     assert first["state"] == "STORED"
-    assert ic.list_import_intents(actor_user_id=env["author"].id, now=NOW)[0]["status"] == "OPEN"
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], now=NOW)[0]["status"] == "OPEN"
     stray = _finalize(env, *_upload(env, _data("b"), name="x/other.ds2")[:2])
     assert stray["state"] == "UNKNOWN" and stray["import"]["status"] == "UNASSIGNED"
     second = _finalize(env, *_upload(env, _data("c"), name="x/DICT2.ds2")[:2])
     assert second["state"] == "STORED"
-    assert ic.list_import_intents(actor_user_id=env["author"].id, now=NOW)[0]["id"] == view["id"]
-    assert ic.list_import_intents(actor_user_id=env["author"].id, status="FULFILLED", now=NOW)[0]["id"] == view["id"]
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], now=NOW)[0]["id"] == view["id"]
+    assert ic.list_import_intents(actor_user_id=env["actor_ids"]["author"], status="FULFILLED", now=NOW)[0]["id"] == view["id"]
 
 
 def test_oldest_matching_intent_wins(env):
     older = _intent(env, now=NOW)
-    _intent(env, actor_user_id=env["other"].id, now=NOW + timedelta(minutes=5))
+    _intent(env, actor_user_id=env["actor_ids"]["other"], now=NOW + timedelta(minutes=5))
     receipt = _finalize(env, *_upload(env, _data("old"))[:2], now=NOW + timedelta(minutes=10))
     assert receipt["import"]["intent_id"] == older["id"]
-    assert db.session.get(ClinicDictation, receipt["dictation_id"]).author_user_id == env["author"].id
+    assert db.session.get(ClinicDictation, receipt["dictation_id"]).author_user_id == env["actor_ids"]["author"]
 
 
 def test_language_and_pool_follow_the_intent(env):
@@ -213,7 +235,7 @@ def test_unmatched_delivery_keeps_bytes_and_lands_on_clarification_list(env):
     assert ClinicOriginal.query.count() == 0
     stored = env["service"].file_path(storage_key_for("agent-ingest:%s:%s" % (env["agent_id"], key)))
     assert stored.read_bytes() == data
-    listed = ic.list_unassigned()
+    listed = _list_unassigned(env)
     assert [d["ingest_id"] for d in listed] == [ingest_id]
     assert listed[0]["relative_path"] == "a/dict1.ds2" and listed[0]["root_id"] == "usb-1"
 
@@ -221,7 +243,7 @@ def test_unmatched_delivery_keeps_bytes_and_lands_on_clarification_list(env):
 def test_expired_or_cancelled_intent_does_not_match(env):
     stale = _intent(env, now=NOW - timedelta(hours=25))
     gone = _intent(env)
-    ic.cancel_import_intent(actor_user_id=env["author"].id, intent_id=gone["id"])
+    ic.cancel_import_intent(actor_user_id=env["actor_ids"]["author"], intent_id=gone["id"])
     receipt = _finalize(env, *_upload(env, _data("late"))[:2])
     assert receipt["import"]["status"] == "UNASSIGNED"
     assert stale["id"] != gone["id"]
@@ -231,20 +253,20 @@ def test_unassigned_delivery_can_be_claimed_and_is_healed_by_the_retry(env):
     ingest_id, body, key = _upload(env, _data("claim"))
     first = _finalize(env, ingest_id, body)
     assert first["state"] == "UNKNOWN"
-    delivery_id = ic.list_unassigned()[0]["id"]
+    delivery_id = _list_unassigned(env)[0]["id"]
     view = _intent(env)
     with pytest.raises(AgentChannelError) as err:
-        ic.assign_unassigned(actor_user_id=env["other"].id, delivery_id=delivery_id, intent_id=view["id"], now=NOW)
+        _assign(env, actor_user_id=env["actor_ids"]["other"], delivery_id=delivery_id, intent_id=view["id"], now=NOW)
     assert err.value.code == "not_found"
-    ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=delivery_id, intent_id=view["id"], now=NOW)
-    assert ic.list_unassigned() == []
+    _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=delivery_id, intent_id=view["id"], now=NOW)
+    assert _list_unassigned(env) == []
     healed = _finalize(env, ingest_id, body)
     assert healed["state"] == "STORED"
     assert healed["import"]["intent_id"] == view["id"]
-    assert db.session.get(ClinicDictation, healed["dictation_id"]).author_user_id == env["author"].id
+    assert db.session.get(ClinicDictation, healed["dictation_id"]).author_user_id == env["actor_ids"]["author"]
     assert ClinicOriginal.query.count() == 1
     with pytest.raises(AgentChannelError) as err:
-        ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=delivery_id, intent_id=view["id"], now=NOW)
+        _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=delivery_id, intent_id=view["id"], now=NOW)
     assert err.value.code == "conflict"
 
 
@@ -283,14 +305,15 @@ def test_unassigned_original_survives_expiry_and_assignment_without_upload_chunk
     # Expired temporary upload chunks can be retired independently of the original.
     ch.ClinicAgentChunk.query.filter_by(ingest_id=ingest_id).delete()
     db.session.commit()
-    author_id = env["author"].id
+    author_id = env["actor_ids"]["author"]
     db.session.remove()
     ic.create_tables()
     env["author"] = db.session.get(User, author_id)
-    listed = ic.list_unassigned(now=late)
+    listed = _list_unassigned(env, now=late)
     assert [delivery["id"] for delivery in listed] == [delivery_id]
     assert listed[0]["original_state"] == "author_required"
-    assert listed[0]["storage_key"] == storage_key
+    assert "storage_key" not in listed[0]
+    assert db.session.get(ic.ClinicImportOriginal, delivery_id).storage_key == storage_key
     assert listed[0]["sha256"] == _sha(data)
     assert listed[0]["size"] == len(data)
     again = _finalize(env, ingest_id, body, now=late)
@@ -305,15 +328,15 @@ def test_unassigned_original_survives_expiry_and_assignment_without_upload_chunk
 
     pool = str(uuid.uuid4())
     view = _intent(env, now=late, language_id=1033, target_pool_id=pool)
-    ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=delivery_id,
+    _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=delivery_id,
                          intent_id=view["id"], now=late)
     # The web-side assignment creates the full dictation before another agent call.
     stored = ClinicOriginal.query.one()
     dictation = db.session.get(ClinicDictation, stored.dictation_id)
-    assert dictation.author_user_id == env["author"].id
+    assert dictation.author_user_id == env["actor_ids"]["author"]
     assert dictation.pool_id == pool
     assert stored.storage_key == storage_key
-    assert ic.list_unassigned(now=late) == []
+    assert _list_unassigned(env, now=late) == []
     saved_receipt = stored.receipt
     healed = _finalize(env, ingest_id, body, now=late)
     assert healed["state"] == "STORED"
@@ -335,7 +358,10 @@ def test_unassigned_original_survives_expiry_and_assignment_without_upload_chunk
         assert receipt["dictation_id"] == healed["dictation_id"]
     assert ClinicOriginal.query.count() == 1
     assert ClinicDictation.query.count() == 1
-    assert Recording.query.filter_by(user_id=env["author"].id).count() == 1
+    recordings = Recording.query.filter_by(user_id=env["actor_ids"]["author"]).all()
+    assert len(recordings) == 2
+    worker, = [row for row in recordings if row.id != dictation.recording_id]
+    assert worker.processing_source == "import"
     assert ic.ClinicImportOriginal.query.count() == 1
     assert db.session.get(ClinicOriginal, stored.id).receipt == saved_receipt
     assert path.stat().st_ino == inode
@@ -389,7 +415,7 @@ def test_legacy_unknown_original_is_reconciled_after_expiry(env):
     delivery_id = recovered["import"]["delivery_id"]
     assert db.session.get(ic.ClinicImportOriginal, delivery_id) is not None
     view = _intent(env, now=late)
-    ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=delivery_id,
+    _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=delivery_id,
                          intent_id=view["id"], now=late)
     healed = _finalize(env, ingest_id, body, now=late)
     assert healed["state"] == "STORED"
@@ -410,14 +436,14 @@ def test_failed_reference_write_is_recovered_after_expiry(env, monkeypatch):
     recovered = _finalize(env, ingest_id, body, now=NOW + timedelta(days=7))
     assert recovered["import"]["status"] == "UNASSIGNED"
     assert ic.ClinicImportOriginal.query.count() == 1
-    assert ic.list_unassigned()[0]["original_state"] == "author_required"
+    assert _list_unassigned(env)[0]["original_state"] == "author_required"
 
 
 def test_assignment_commit_failure_keeps_original_unassigned_and_retryable(env, monkeypatch):
     ingest_id, body, _ = _upload(env, _data("atomic-claim"))
     delivery_id = _finalize(env, ingest_id, body)["import"]["delivery_id"]
     view = _intent(env)
-    actor_id = env["author"].id
+    actor_id = env["actor_ids"]["author"]
 
     def unavailable():
         raise OperationalError("COMMIT", {}, Exception("synthetic assignment commit failure"))
@@ -425,14 +451,14 @@ def test_assignment_commit_failure_keeps_original_unassigned_and_retryable(env, 
     with monkeypatch.context() as patch:
         patch.setattr(db.session, "commit", unavailable)
         with pytest.raises(OperationalError):
-            ic.assign_unassigned(actor_user_id=actor_id, delivery_id=delivery_id,
+            _assign(env, actor_user_id=actor_id, delivery_id=delivery_id,
                                  intent_id=view["id"], now=NOW)
-    assert [delivery["id"] for delivery in ic.list_unassigned()] == [delivery_id]
+    assert [delivery["id"] for delivery in _list_unassigned(env)] == [delivery_id]
     assert ic.ClinicImportOriginal.query.count() == 1
     assert ClinicOriginal.query.count() == 0
     assert ClinicDictation.query.count() == 0
     assert Recording.query.filter_by(user_id=actor_id).count() == 0
-    ic.assign_unassigned(actor_user_id=actor_id, delivery_id=delivery_id, intent_id=view["id"], now=NOW)
+    _assign(env, actor_user_id=actor_id, delivery_id=delivery_id, intent_id=view["id"], now=NOW)
     assert ClinicOriginal.query.count() == 1
     assert _finalize(env, ingest_id, body)["state"] == "STORED"
 
@@ -446,10 +472,10 @@ def test_assignment_refuses_changed_stored_bytes_and_keeps_clarification_entry(e
     path.write_bytes(b"x" * len(data))
     view = _intent(env)
     with pytest.raises(IngestError) as err:
-        ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=delivery_id,
+        _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=delivery_id,
                              intent_id=view["id"], now=NOW)
     assert err.value.code == "conflict"
-    assert [delivery["id"] for delivery in ic.list_unassigned()] == [delivery_id]
+    assert [delivery["id"] for delivery in _list_unassigned(env)] == [delivery_id]
     assert ClinicOriginal.query.count() == 0
     assert db.session.get(ch.ClinicAgentIngest, ingest_id).state == "UNKNOWN"
 
@@ -458,8 +484,10 @@ def test_concurrent_assignments_create_one_dictation_for_the_winning_author(env)
     ingest_id, body, _ = _upload(env, _data("concurrent-claim"))
     delivery_id = _finalize(env, ingest_id, body)["import"]["delivery_id"]
     first = _intent(env)
-    second = _intent(env, actor_user_id=env["other"].id)
-    claims = [(env["author"].id, first["id"]), (env["other"].id, second["id"])]
+    second = _intent(env, actor_user_id=env["actor_ids"]["other"])
+    claims = [(env["actor_ids"]["author"], first["id"]), (env["actor_ids"]["other"], second["id"])]
+    acl = _clarification(env)
+    snapshot = db.session.get(ch.ClinicAgentIngest, ingest_id).snapshot_version
     ready = Barrier(2)
     db.session.remove()
 
@@ -467,8 +495,8 @@ def test_concurrent_assignments_create_one_dictation_for_the_winning_author(env)
         with app.app_context():
             ready.wait(timeout=10)
             try:
-                ic.assign_unassigned(actor_user_id=actor_id, delivery_id=delivery_id,
-                                     intent_id=intent_id, now=NOW)
+                ic.assign_unassigned(actor_user_id=actor_id, delivery_id=delivery_id, intent_id=intent_id,
+                                     expected_snapshot_version=snapshot, policy=acl, now=NOW)
                 return "assigned", actor_id, intent_id
             except AgentChannelError as exc:
                 return exc.code, actor_id, intent_id
@@ -495,7 +523,7 @@ def test_concurrent_finalize_retries_after_expiry_keep_identical_ids(env, monkey
             patch.setattr(ic, "_remember_original", unavailable)
         first = _finalize(env, ingest_id, body)
     view = _intent(env)
-    ic.assign_unassigned(actor_user_id=env["author"].id, delivery_id=first["import"]["delivery_id"],
+    _assign(env, actor_user_id=env["actor_ids"]["author"], delivery_id=first["import"]["delivery_id"],
                          intent_id=view["id"], now=NOW)
     ready = Barrier(2)
     db.session.remove()

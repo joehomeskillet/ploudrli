@@ -14,7 +14,6 @@ from sqlalchemy.orm import aliased
 
 from src.database import db
 
-from .config import clinic_mode_enabled
 from .kis import PRODUCTION_PROFILE, AdapterTimeout, KisAdapter, payload_hash
 from .models import ClinicContextRevision, ClinicDictation
 from .release import invalidate_on_change
@@ -95,7 +94,7 @@ def bind_context_grant(
     current dictation action, holder and applicable lease permissions. The
     adapter must check the exact case/patient tuple and this actor's case rights.
     """
-    if (not clinic_mode_enabled() or not adapter.enabled or (adapter.is_mock
+    if (not adapter.enabled or (adapter.is_mock
             and os.getenv("CLINIC_PROFILE", "").strip().lower() == PRODUCTION_PROFILE)):
         raise ContextGrantError("context_capability_unavailable")
     if (not _text(grant, 2048) or not _aware(now) or not issuer or not audience
