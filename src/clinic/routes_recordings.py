@@ -62,6 +62,7 @@ def create_blueprint(load_entries: Callable[[int], Iterable[WorklistEntry]]) -> 
                 status=args.get("status") or None,
                 kind=args.get("recording_type"),
                 pending_first=args.get("pending_first") == "1",
+                archive_month=args.get("archive_month"),
             )
             entries = load_entries(actor)
             # P08 opts in with its existing status filter. The default is Aufnahmen.

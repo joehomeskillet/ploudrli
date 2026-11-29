@@ -2,6 +2,7 @@
 
 import json
 import threading
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -52,8 +53,11 @@ def test_same_operation_key_is_one_job_also_after_it_ended(env):
     db.session.commit()
     assert _enqueue(env, "clinic_notify") == first
     assert db.session.query(ProcessingJob).count() == 1
-    # A different type with the same key is its own job.
-    assert _enqueue(env, "clinic_output") != first
+    # A different runnable type with the same key is its own job.
+    assert _enqueue(env, "clinic_finalize") != first
+    with pytest.raises(jq.ClinicJobRefused, match="nothing was sent"):
+        _enqueue(env, "clinic_output")
+    assert db.session.query(ProcessingJob).filter_by(job_type="clinic_output").count() == 0
 
 
 def test_concurrent_retries_enqueue_one_job(env):
@@ -90,34 +94,56 @@ def test_upstream_dedupe_unchanged_with_clinic_mode_off(env, monkeypatch):
     assert _enqueue(env, "clinic_notify") != first
 
 
-def test_output_failure_is_visible_with_correlation_and_never_retried(env, legacy_kis_delivery):
-    calls = []
-
-    def boom(params, correlation_id):
-        calls.append(correlation_id)
-        raise RuntimeError("adapter connection lost")
-
-    jq.register_clinic_handler("clinic_output", boom)
-    job_id = _enqueue(env)
-    job = _run(job_id)
-    assert (job.status, len(calls)) == ("failed", 1)
-    assert f"rel-1:{job_id}" in job.error_message
-    # A crash recovery or manual requeue must not deliver a second time.
-    job.status = "queued"
+def _persisted_output(env, params, *, status="queued", **extra):
+    job = ProcessingJob(
+        user_id=env.uid, recording_id=env.rid, job_type="clinic_output",
+        params=params, status=status, **extra,
+    )
+    db.session.add(job)
     db.session.commit()
-    job = _run(job_id)
-    assert (job.status, len(calls)) == ("failed", 1)
-    assert "UNKNOWN" in job.error_message
+    return job
 
 
-def test_output_outcome_unknown_is_not_an_automatic_resend(env, legacy_kis_delivery):
-    from src.clinic.output_attempts import UNKNOWN
+def test_output_failure_is_visible_with_correlation_and_never_retried(env, legacy_kis_delivery):
+    with pytest.raises(ValueError):
+        jq.register_clinic_handler("clinic_output", lambda *_: (_ for _ in ()).throw(RuntimeError("adapter")))
+    stored = json.dumps({**KEY, jq.CLINIC_DELIVERY_STARTED: True})
+    job = _persisted_output(env, stored)
+    job = _run(job.id)
+    assert job.status == "failed" and job.retry_count == 1
+    assert f"[{job.id}]" in job.error_message and "nothing was sent" in job.error_message
+    assert job.params == stored
+    job.status, job.retry_count = "queued", 0
+    db.session.commit()
+    job = _run(job.id)
+    assert job.status == "failed" and job.retry_count == 1
+    assert job.params == stored
 
-    calls = []
-    jq.register_clinic_handler("clinic_output", lambda p, c: calls.append(c) or UNKNOWN)
-    job = _run(_enqueue(env))
-    assert (job.status, len(calls), job.retry_count) == ("failed", 1, 1)
-    assert json.loads(job.params)[jq.CLINIC_DELIVERY_STARTED] is True
+
+def test_stale_output_with_invalid_params_is_resumed_and_sends_nothing(env, legacy_kis_delivery):
+    recording = db.session.get(Recording, env.rid)
+    recording.status = "QUEUED"
+    recording.transcription = "keep"
+    stale = datetime.utcnow() - timedelta(hours=2)
+    job = _persisted_output(
+        env, "{not-json", status="processing", started_at=stale,
+        claimed_by="other-worker", heartbeat_at=stale,
+    )
+    jq.job_queue._is_owner = True
+    from src.clinic.job_lease import recover_stale_jobs
+    assert recover_stale_jobs(jq.job_queue) == 1
+    db.session.refresh(job)
+    assert job.status == "queued" and job.claimed_by is None
+    claimed = jq.job_queue._claim_next_job(jq.SUMMARY_JOBS, "summary")
+    assert claimed is not None and claimed.id == job.id
+    db.session.refresh(recording)
+    assert recording.status == "QUEUED" and recording.transcription == "keep"
+    job = _run(job.id)
+    recording = db.session.get(Recording, env.rid)
+    assert job.status == "failed" and job.retry_count == 1
+    assert "nothing was sent" in job.error_message
+    assert job.params == "{not-json"
+    assert recording.status == "QUEUED" and recording.transcription == "keep"
 
 
 def test_notify_passes_real_visibility_and_retries_only_on_storage_failure(env, monkeypatch):
