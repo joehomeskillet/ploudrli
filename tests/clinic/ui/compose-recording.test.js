@@ -292,6 +292,7 @@ describe('recording view controller', () => {
 
         expect((await c.sendRecording()).ok).toBe(true);
         expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(c.model().sendPreview.default_label).toBe('Schreibdienst Süd');
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '', availableServices: '' });
         expect(c.model()).toMatchObject({

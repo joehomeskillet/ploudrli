@@ -586,8 +586,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Page-level back control: goes through the view's own close so unsaved text is saved first.
             const requestClinicCorrectionClose = (target = null) => {
                 clinicPendingView = target;
-                const button = clinicCorrectionMount.value?.querySelector('[data-testid="close"]');
-                if (button) button.click(); else closeClinicCorrection();
+                if (clinicCorrectionMount.value) clinicCorrectionMount.value.close(target === null);
+                else closeClinicCorrection();
             };
             // Tab and menu navigation; out of a correction it goes through the view's own close (saves first).
             const goClinicView = (view) => {
