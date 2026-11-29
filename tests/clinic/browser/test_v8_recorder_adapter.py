@@ -843,6 +843,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
+        send = view.get_by_test_id('rec-send')
+        send.scroll_into_view_if_needed()
+        expect(send).to_be_in_viewport(ratio=1)
         uploads = []
         sends = []
 
@@ -861,7 +864,6 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             else:
                 route.fulfill(status=503)
 
-        send = view.get_by_test_id('rec-send')
         page.route('**/upload', lose_upload)
         page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2)
         send.click()

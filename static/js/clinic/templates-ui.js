@@ -102,12 +102,14 @@ function templateItemPath(id, scopeQuery, action = '') {
 }
 
 /**
- * @param {{client?: object, reactive?: Function, listQuery?: string}} [options]
+ * @param {{client?: object, reactive?: Function, listQuery?: string, dictationId?: string}} [options]
  */
 export function createTemplatesManager(options) {
     const client = (options && options.client) || createClinicApiClient();
     const wrap = (options && options.reactive) || ((value) => value);
-    const scopeQuery = options?.listQuery || '';
+    const scopeQuery = options?.dictationId != null
+        ? '?dictation_id=' + encodeURIComponent(options.dictationId)
+        : options?.listQuery || '';
     const caseScoped = new URLSearchParams(scopeQuery).has('dictation_id');
     const state = wrap({
         loaded: false,

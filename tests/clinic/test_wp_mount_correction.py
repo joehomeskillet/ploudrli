@@ -170,6 +170,7 @@ def _render(tmp_path: Path, clinic: bool) -> str:
 def _live_correction_server(tmp, source, *extra):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
+        # Let the child bind port 0 so the kernel keeps the chosen port assigned to the server.
         proc = subprocess.Popen([sys.executable, "-c", source, "0", PASSWORD, TYPIST, STRANGER, *extra], cwd=ROOT,
                                 env=_env(tmp, True), stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
@@ -408,6 +409,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         audio = editor.locator('audio')
         # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
+        # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()
         expect(text).to_be_visible()
         expect(editor.get_by_test_id('correction-document')).to_have_count(0)

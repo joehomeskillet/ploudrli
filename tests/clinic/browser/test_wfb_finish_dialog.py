@@ -91,16 +91,21 @@ def _open(page: Page, base: str, mount: str) -> str:
 
 def _open_dialog(page: Page, mount: str, path: str) -> Locator:
     view = page.get_by_test_id(f"clinic-{mount}-view")
+    expect(view).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
     start = view.get_by_role("button", name=TITLE, exact=True)
     if mount == "review":
         expect(view.get_by_test_id("review-text")).to_contain_text(TEXT)
-        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as lease:
-            view.get_by_test_id("begin-review").click()
-        assert lease.value.ok, lease.value.text()
+        acquire = view.get_by_test_id("begin-review")
+        with page.expect_response(lambda r: r.url == path + "/leases" and r.request.method == "POST") as acquired:
+            acquire.click()
+        assert acquired.value.ok, acquired.value.text()
     else:
         text = view.get_by_test_id("text")
         expect(text).to_have_value(TEXT)
         expect(text).to_be_editable()
+        lease = page.request.get(path + "/leases")
+        assert lease.ok, lease.text()
+        assert lease.json()["held"] is True
         lease_bar = view.get_by_test_id("lease-bar")
         lease_bar.locator('[data-action="release"]').click()
         expect(text).not_to_be_editable()
@@ -220,7 +225,7 @@ def test_finish_dialog(browser: Browser, staging: str, mount: str, output: bool)
         # Open a fresh output mount for the same recording: results must come from the server.
         assert _open(page, staging, "output") == path
         view = page.get_by_test_id("output-view")
-        expect(view.get_by_test_id("revision")).to_contain_text(revision)
+        expect(view.get_by_test_id("revision")).to_contain_text(revision, timeout=support.SHOW_TIMEOUT_MS)
         txt = view.locator('[data-target="txt"]')
         docx = view.locator('[data-target="docx"]')
         expect(txt).to_contain_text(TXT)

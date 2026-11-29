@@ -487,6 +487,7 @@ export function createLiveViewController(options) {
                 phase = back;
                 const s = session.getState();
                 if (s.hasUnsaved || s.status === 'stale') {
+                    // A conflict or a failed save keeps the phrase text and does not end the session.
                     if (s.status === 'stale') setPhase('stale', s.hasUnsaved ? NOTES.stopBlocked : NOTES.stopFailed);
                     else setPhase(lost ? 'reconnecting' : back, NOTES.stopBlocked);
                     return state();
