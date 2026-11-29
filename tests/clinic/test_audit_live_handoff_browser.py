@@ -215,7 +215,8 @@ def test_empty_live_draft_cannot_be_submitted(handoff_server) -> None:
         browser.close()
 
 
-def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server) -> None:
+@pytest.mark.parametrize('explicit_editing_end', [False, True], ids=['back-to-live', 'end-editing'])
+def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_server, explicit_editing_end: bool) -> None:
     app, base, (author, lead, typist), _, dictation = handoff_server
     scope = f'{base}{PREFIX}/dictations/{dictation}'
     corrected_text = '\n'.join((CORRECTION, PHRASES[1]))
@@ -274,12 +275,17 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
             assert recording.transcription == corrected_text
 
         expect(field).to_have_value(corrected_text)
-        page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        close = page.get_by_test_id('close')
+        if explicit_editing_end:
+            page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+        else:
+            close.click()
         expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()
         review.get_by_test_id('session-review-close').click()
-        expect(field).to_be_visible()
-        expect(field).not_to_be_editable()
-        page.get_by_test_id('close').click()
+        if explicit_editing_end:
+            expect(field).to_be_visible()
+            expect(field).not_to_be_editable()
+            close.click()
         expect(page.get_by_test_id('clinic-live-view')).to_have_attribute('data-phase', 'stopped')
         expect(review).to_have_count(0)
         expect(submit).to_be_enabled()
