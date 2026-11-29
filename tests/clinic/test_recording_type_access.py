@@ -162,6 +162,7 @@ def _exercise():
         detail = browser.get(path + '/detail')
         if kind in PRIVATE:
             assert detail.status_code == 200 and 'send' not in detail.json['allowed_actions']
+            assert detail.json['private_title'] == SECRET
             output_targets = browser.get(path + '/output-targets')
             assert output_targets.status_code == 200
             assert all(not row['available'] and row['reason'] == 'forbidden'

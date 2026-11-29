@@ -52,7 +52,7 @@ Speech recognition uses local services. The OpenAI-compatible ASR path and optio
 
 ## Removed upstream features
 
-The clinic fork does not offer event/calendar extraction, public share links, internal shares, webhooks, the general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification or processing mail, no EML download), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA sessions, the What's-New popup or hard automatic deletion. API tokens are reserved for the import agent. Retention archives instead of deleting. See [webhooks](webhooks.md), [mail and notifications](email-setup.md) and [retention](retention.md).
+The clinic fork does not offer event/calendar extraction, public share links, internal shares, webhooks, the general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification or processing mail, no EML download), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA sessions, the What's-New popup or hard automatic deletion. API tokens are reserved for the import agent. Retention archives instead of deleting. See [in-app workflow notices](privacy.md#in-app-workflow-notices) and [retention](retention.md).
 
 ## Status and evidence limits
 
