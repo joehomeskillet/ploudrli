@@ -909,7 +909,7 @@ export function createWorklistViewController(options) {
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
-        // Standort appears only when the server returned a site for at least one row (Q-41).
+        // Standort appears only when the loaded response carries a site (Q-41).
         get scopedMetadataColumns() {
             const hasDeadlineColumn = columns().some((col) => col.key === 'deadline_at');
             const hasSite = worklist.rows.value.some(siteName);

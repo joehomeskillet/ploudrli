@@ -369,9 +369,12 @@ export function createOutputViewController(options) {
         const copy = offered.find((t) => t.id === 'clipboard' && t.available === true);
         const hasCopyBinding = typeof copy?.binding === 'string' && Boolean(copy.binding.trim());
         const hasCopyRevision = typeof copy?.revision_id === 'string' && Boolean(copy.revision_id.trim());
-        const copyRevision = opts.includeAllFileFormats
-            ? (hasCopyRevision && hasCopyBinding ? copy.revision_id : null)
-            : (copy?.revision_id || releasedRevisionId.value);
+        let copyRevision = releasedRevisionId.value;
+        if (!opts.requireRelease) {
+            copyRevision = opts.includeAllFileFormats
+                ? (hasCopyRevision && hasCopyBinding ? copy.revision_id : null)
+                : (copy?.revision_id || releasedRevisionId.value);
+        }
         if (copy && copyRevision) {
             clipboardTarget.value = { revisionId: copyRevision, binding: copy.binding, label: copy.label };
         }
