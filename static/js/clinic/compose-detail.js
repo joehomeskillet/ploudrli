@@ -433,6 +433,8 @@ const BODY_PROPS = {
     vue: { type: Object, default: null },
     origin: { type: null, default: null },
     heartbeatMs: { type: Number, default: undefined },
+    returnToEditor: Boolean,
+    beforeLeaseAction: { type: Function, default: null },
 };
 
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes the lease and clears all data. */
@@ -462,6 +464,27 @@ const DetailBody = {
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
         const assignmentVersion = V.ref(0);
+        const leaseActionError = V.ref('');
+        const leaseActionBusy = V.ref(false);
+        async function runAfterEditorDeparture(run) {
+            if (!props.returnToEditor) return run();
+            if (leaseActionBusy.value) return false;
+            const trigger = document.activeElement;
+            leaseActionBusy.value = true;
+            leaseActionError.value = '';
+            try {
+                if (await props.beforeLeaseAction?.()) return await run();
+                leaseActionError.value = 'Die Bearbeitung konnte nicht beendet werden. Kehren Sie zum Editor zurück und prüfen Sie Ihre Änderungen.';
+                return false;
+            } finally {
+                leaseActionBusy.value = false;
+                await V.nextTick();
+                if (leaseActionError.value && trigger?.isConnected) trigger.focus();
+            }
+        }
+        const leaseRun = Object.fromEntries(Object.entries(c.leaseRun).map(([action, run]) =>
+            [action, () => runAfterEditorDeparture(run)]));
+        const beforeMetadataOpen = () => runAfterEditorDeparture(() => true);
         function metadataDone() {
             assignmentVersion.value += 1;
             return c.load();
@@ -498,7 +521,8 @@ const DetailBody = {
         const tone = (axes) => statusTone(workflowAxis(axes).value);
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
         return { c, parts, TEXT, box, tone, axisText, root, shellBack, historySummary, assignmentVersion, metadataDone,
-            status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey };
+            status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
+            leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
@@ -528,7 +552,7 @@ const DetailBody = {
         <p>{{ c.header().recordingTime }}</p>
         <p>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
         <div class="head-actions">
-          <button type="button" class="primary" data-testid="open-editor"
+          <button v-if="!returnToEditor" type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
           <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
                   data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
@@ -560,7 +584,8 @@ const DetailBody = {
         <section class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
-          <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="c.leaseRun" />
+          <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
+          <p v-if="leaseActionError" role="alert">{{ leaseActionError }}</p>
           <component :is="parts.Workflow" v-if="!c.offline()" :wf="c.workflow" />
           <component :is="parts.Assignment" v-if="!c.offline()" :key="assignmentVersion" :action-only="true"
             :client="client" :vue="c.vue" :dictation-id="dictationId" :current-user="currentUser"
@@ -599,7 +624,8 @@ const DetailBody = {
           </div>
         </dl>
         <component :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
-          :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease" @saved="metadataDone" />
+          :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease"
+          :before-open="beforeMetadataOpen" @saved="metadataDone" />
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>
@@ -614,7 +640,8 @@ export const DetailView = {
     props: BODY_PROPS,
     emits: ['back', 'open-editor'],
     template: `<DetailBody :key="dictationId" :client="client" :dictation-id="dictationId" :current-user="currentUser"
-        :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)" />`,
+        :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" :return-to-editor="returnToEditor"
+        :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)" />`,
 };
 
 export function registerDetailView(app) {

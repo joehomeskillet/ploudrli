@@ -43,9 +43,9 @@ def _contrast(text, background, *, property_name="color", minimum=4.5):
 @pytest.mark.parametrize("size", ["1440x900", "1280x720"])
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
-    width, height = (768, 1024) if size == "768x1024" else support.VIEWPORTS[size]
+    width, height = support.VIEWPORTS[size]
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  storage_state=role_states[role], has_touch=width <= 390, **support.theme_context_options(theme))
+                                  storage_state=role_states[role], **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
@@ -56,11 +56,6 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(root).to_have_attribute("data-v-app", "")
         if path == "/":
             support._wait_loading_overlay_gone(page)
-        elif width == 320:
-            assert root.locator(".page-header__brand h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-        if path == "/account" and width <= 390:
-            tabs = page.locator("#tabs-container > .tab:visible")
-            assert tabs.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
 
         stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{role}_{size}_{theme}"
@@ -119,10 +114,6 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         (support.OUT_DIR / f"{stem}_account.html").write_text(page.content(), encoding="utf-8")
 
         support.assert_label_floor(page, stem + "_account")
-        if width <= 390:
-            support.assert_phone_control_floor(page, stem)
-            for target in account.locator(":is(a,button):visible").all():
-                support.assert_touch_target(target)
         if path == "/":
             link.click()
             expect(page).to_have_url(f"{app_base}/#/neu")

@@ -59,6 +59,8 @@ def test_p01_refreshes_submitted_row_in_same_tab(unsubmitted_draft, return_link)
             assert sent.value.status == 200
             assert sent.value.json()["status"] == "zu_schreiben"
             page.get_by_test_id(return_link).click()
+            if return_link == "clinic-dictation-back":
+                page.get_by_test_id("clinic-correction-back").click()
             expect(next_step).to_have_text("Bei t213 – Sie müssen nichts tun")
             expect(next_step).to_have_attribute("data-action-needed", "false")
             expect(shortcut).to_have_count(0)
@@ -92,8 +94,9 @@ def test_p01_checks_server_after_interrupted_send(unsubmitted_draft, committed):
             page.route(f"**/{did}/send", interrupt)
             workflow.get_by_role("button", name="Bestätigen").click()
             expect(workflow.get_by_text("Die Verbindung ist fehlgeschlagen.", exact=True)).to_be_visible()
+            page.get_by_test_id("clinic-dictation-back").click()
             with page.expect_response(lambda res: "/api/clinic/v1/recordings?" in res.url) as refreshed:
-                page.get_by_test_id("clinic-dictation-back").click()
+                page.get_by_test_id("clinic-correction-back").click()
             assert refreshed.value.ok
             row = view.locator(f'[data-row][data-id="{did}"]')
             expect(row).to_be_visible()

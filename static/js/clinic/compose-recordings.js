@@ -82,7 +82,7 @@ export const RecordingsView = {
                 return;
             }
             trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
-            await c.refresh();
+            await c.refresh({ afterMutation: true });
         }
 
         const typeLabel = kind => RECORDING_TYPES[kind];
