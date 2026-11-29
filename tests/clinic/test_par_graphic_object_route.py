@@ -11,7 +11,7 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
 from test_audit_richtext_graphics import png, scopes as scopes
 
-from src.app import app as real_app, load_user, load_user_from_request
+from src.app import app as real_app, load_user
 from src.clinic.richtext_graphics import MAX_BYTES, GraphicReference, GraphicStore
 from src.clinic.routes_richtext_graphics import create_blueprint
 from src.database import db
@@ -27,7 +27,6 @@ def web(scopes: list[str], tmp_path: Path) -> Flask:
     db.init_app(app)
     login = LoginManager(app)
     login.user_loader(load_user)
-    login.request_loader(load_user_from_request)
 
     @app.get("/test/csrf", defaults={"uid": None})
     @app.get("/test/csrf/<int:uid>")
