@@ -42,7 +42,7 @@ def app_base(tmp_path_factory):
 
 
 def test_text_pruefen_keyboard_and_details(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], viewport={'width': 390, 'height': 844})
+    context = browser.new_context(storage_state=role_states['author'], viewport={'width': 1280, 'height': 720})
     try:
         page = context.new_page()
         support._show_recordings(page, app_base)

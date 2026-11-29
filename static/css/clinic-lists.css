@@ -186,10 +186,6 @@
     .v8-ui .clinic-recordings-view #crv-role-filters input.record-select { padding-inline-start: var(--sp-2); }
 }
 
-@media (max-width: 767px) {
-    .clinic-recordings-view #crv-role-filters[data-collapsed="true"] { display: none; }
-}
-
 /* ---- Heading ------------------------------------------------------------ */
 
 .cl-head {

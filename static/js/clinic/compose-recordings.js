@@ -48,7 +48,6 @@ export const RecordingsView = {
         if (!V) throw new Error('Vue is required to mount the recordings view');
         const scroller = V.ref(null);
         const root = V.ref(null);
-        const filtersOpen = V.ref(true);
         const trashOpen = V.ref(false);
         const trashItems = V.ref([]);
         const trashBusy = V.ref(false);
@@ -161,7 +160,7 @@ export const RecordingsView = {
             heading?.focus({ preventScroll: true });
             heading?.scrollIntoView({ block: 'start' });
         }
-        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll, filtersOpen,
+        return { c, rowContext, recordingLabel, jumpToPending, scroller, root, onScroll,
             t: TEXT, periods: PERIODS, types: RECORDING_TYPES, trashOpen, trashItems, trashBusy,
             trashError, toggleTrash, restore, formatDay };
     },
@@ -178,11 +177,6 @@ export const RecordingsView = {
               @click="toggleTrash"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       <button type="button" class="btn btn--ghost btn--icon" :aria-label="t.refresh" :title="t.refresh"
               :disabled="c.state.loading" @click="c.load()"><i class="fa-solid fa-rotate" :class="c.state.loading ? 'cl-spin' : ''" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn--ghost md:hidden" data-testid="filters-toggle" aria-controls="crv-role-filters"
-              :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i>{{ t.roleFilters }}
-        <span v-if="c.activeFilterCount()" class="count-pill"><span class="cl-sr-only">{{ t.activeFilters }}: </span>{{ c.activeFilterCount() }}</span>
-      </button>
     </div>
   </div>
   <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
@@ -233,7 +227,7 @@ export const RecordingsView = {
         </label>
       </div>
     </div>
-    <div id="crv-role-filters" class="record-role-filters" :data-collapsed="!filtersOpen">
+    <div id="crv-role-filters" class="record-role-filters">
       <label style="position: relative"><span>{{ t.poolId }}</span>
         <input type="text" class="record-select" style="font-size: 12px; border-color: var(--line)" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
