@@ -87,7 +87,7 @@ describe('P04 draft submission', () => {
         expect(request).not.toHaveBeenCalled();
         expect(controller.model()).toMatchObject({ canSubmit: true, created: { dictationId: id } });
         expect(RECORDING_TEMPLATE).toContain(':dictation-id="m.created.dictationId"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview" class="draft-protection"');
+        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview && !m.retryingTake" class="draft-protection"');
 
         let confirmSend;
         request.mockResolvedValueOnce(preview)
@@ -183,9 +183,8 @@ describe('P04 draft submission', () => {
         const { controller, request } = recording();
         controller.setMode('file');
         controller.selectFileType('bericht');
-        controller.selectFile({ name: 'test.wav', size: 20 });
-        controller.selectFileType('bericht');
-        await controller.sendFile();
+        expect(controller.selectFile({ name: 'test.wav', size: 20 }).ok).toBe(true);
+        expect((await controller.sendFile()).ok).toBe(true);
         request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ outcome: 'conflict', code: 'STALE_VERSION' })
             .mockResolvedValueOnce({ ...preview, data: { ...preview.data, default_version: 4 } })
             .mockResolvedValueOnce(sent);
