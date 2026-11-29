@@ -1505,7 +1505,7 @@ export const RECORDING_TEMPLATE = `
 </CorrectionView>
 <section v-else ref="root" class="clinic-recording-view v8-page" :class="{ 'ploudrli-recorder': recorderScreen }" data-testid="clinic-recording-view" aria-labelledby="crv-title">
   <div class="clinic-recording-body">
-    <component v-if="!recorderOnly" :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
+    <component :is="SessionTransportNotice" v-if="!recorderOnly" :client="client" :vue="vue" class="mb-3" />
     <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
     <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
