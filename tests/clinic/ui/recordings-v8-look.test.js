@@ -27,6 +27,10 @@ describe('recordings prototype look (V8 P01)', () => {
         expect(tpl).toContain('data-testid="open-link"');
         expect(tpl).toContain('data-testid="filter-status"');
         expect(tpl).toContain('data-testid="filter-period"');
+        expect(tpl).toContain('data-testid="filter-type"');
+        expect(tpl).toMatch(/class="record-subtitle"[\s\S]*data-testid="recording-type"[\s\S]*data-testid="recording-routing"[\s\S]*data-testid="recording-text-state"/);
+        expect(tpl).toContain('<path :d="r.typeIcon"');
+        expect(tpl).toContain("'fa-regular fa-envelope' : 'fa-solid fa-lock'");
     });
 
     it('formats day headings relative to the Zurich day', () => {
