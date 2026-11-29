@@ -5,7 +5,7 @@ import re
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from uuid import uuid4
 
-from flask import current_app, g, jsonify, redirect, render_template, request, url_for
+from flask import current_app, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException, InternalServerError
 from werkzeug.routing import RequestRedirect
 
@@ -213,8 +213,15 @@ def _unexpected_error(error):
 
 
 def _unauthorized():
+    if session.get('_user_id'):
+        # The user loader refused the stored sign-in (account gone or session
+        # version changed): drop it and ask the browser to sign in again.
+        from src.api.auth import expire_clinic_session
+        g.clinic_session_expired = True
+        return expire_clinic_session()
     if wants_json():
-        return jsonify(api_error('authentication_required')), 401
+        headers = {'WWW-Authenticate': 'Bearer'} if g.get('clinic_session_expired') else {}
+        return jsonify(api_error('authentication_required')), 401, headers
     return '', 401
 
 
