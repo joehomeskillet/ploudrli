@@ -180,7 +180,7 @@ export function isAudioFile(file) {
 const SEND_REFUSALS = Object.freeze({
     AUDIO_REQUIRED: 'Für diesen Entwurf liegt keine gültige Audiofassung vor.',
     NOT_DRAFT: 'Das Diktat ist kein neuer Entwurf mehr. Bitte den aktuellen Stand öffnen.',
-    NO_STAFF_POOL: 'Kein Schreibkräfte-Pool zugeordnet.',
+    NO_STAFF_POOL: 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
     STALE_VERSION: 'Der Entwurf wurde geändert. Bitte den aktuellen Stand prüfen.',
 });
 
@@ -249,6 +249,7 @@ export function createRecordingViewController(options) {
     let categoryValues = {};
     // A host that calls checkRouting() right after mounting (RecordingView) starts without the pending state.
     let routing = opts.oneButton && !opts.preflightOnMount ? 'routingPending' : null;
+    let routingChecked = false;
     let voxEnabled = false;
     let takeVoxEnabled = false;
 
@@ -317,6 +318,7 @@ export function createRecordingViewController(options) {
         plannedServices = available === true ? serviceNames(preflight.staff_service_names) : [];
         plannedDirectDestination = available === true ? directDestination(preflight) : '';
         routing = available === true ? null : available === false ? 'routingMissing' : 'routingError';
+        routingChecked = available === true || available === false;
         notify();
     }
 
@@ -814,7 +816,8 @@ export function createRecordingViewController(options) {
         && !(opts.draftMetadata && created());
     const enabled = (id) => machine.controls().some((control) => control.id === id && !control.disabled);
     const { pause, resume, play, skip, stopPlayback } = machine;
-    const handmicCanStart = () => !opts.oneButton && !routing && allowed() && canStart() && !noCaptureFormat();
+    const handmicCanStart = () => !routing && allowed() && canStart() && !noCaptureFormat()
+        && (!opts.oneButton || !opts.preflightOnMount || routingChecked);
 
     function handmicFeedback() {
         if (!canUseRecorder()) return { message: 'Handmikrofon inaktiv.', led: 'off' };
@@ -992,6 +995,7 @@ export function createRecordingViewController(options) {
         const oneButtonRecording = opts.oneButton && recordingType === REPORT && state.mode === 'record' && allowed();
         const saved = oneButtonRecording && created() ? s.receipt : null;
         const retry = retryingTake();
+        const directReview = s.phase === 'review' && !opts.draftMetadata && !separateSubmit();
         const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
         let recordActionLabel = s.phase === 'review' ? 'Senden' : 'Erneut senden';
@@ -1025,7 +1029,7 @@ export function createRecordingViewController(options) {
             authorId: String(user.id),
             title: s.title,
             plannedDestination: oneButtonRecording && !routing && destination
-                  && (s.phase === 'review' || retry || (saved && !submission && !submitError))
+                && (directReview || retry || (saved && !submission && !submitError))
                 ? (retry || saved || plannedDirectDestination ? 'Vorgesehen: ' : 'Wird gesendet an: ') + destination : '',
             localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',

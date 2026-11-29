@@ -405,9 +405,9 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         file_menu.focus()
         page.keyboard.press('Enter')
         expect(files).to_have_attribute('open', '')
-        text = editor.get_by_test_id('text')
+        text = editor.locator('.writing-surface textarea.editor[data-testid=text]')
         audio = editor.locator('audio')
-        # An authorized Schreibplatz open acquires the lease before loading the document.
+        # An authorized Schreibplatz open acquires the lease for the word-aligned editor.
         expect(editor.locator('[data-action=release]')).to_be_visible()
         # Owner 2026-11-28 (emergency): the Schreibplatz stays on the word-aligned text view, never the rich-text document.
         expect(editor.locator('textarea.editor').and_(text)).to_be_visible()

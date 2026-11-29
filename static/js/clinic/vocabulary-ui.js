@@ -545,10 +545,10 @@ export const VOCABULARY_TEMPLATE = `
         <th scope="col">Aktion</th>
       </tr></thead>
       <tbody><tr v-for="e in state.entries" :key="e.id">
-        <td class="wrap" :aria-label="e.written"><label v-if="state.canWrite" class="voc-select-entry">
+        <td class="wrap" :aria-label="e.written" :aria-labelledby="state.canWrite ? 'voc-written-' + e.id : undefined"><label v-if="state.canWrite" class="voc-select-entry">
           <input type="checkbox" :value="e.id" v-model="selectedIds" :aria-label="'Auswählen: ' + e.written"
             :disabled="state.status === 'loading' || (!selectedIds.includes(e.id) && selectedIds.length >= maxBulk)">
-          <strong>{{ e.written }}</strong>
+          <strong :id="'voc-written-' + e.id">{{ e.written }}</strong>
         </label><strong v-else>{{ e.written }}</strong></td><td class="wrap">{{ e.spoken || '–' }}</td>
         <td><span class="tag" :class="{ error: e.status === 'suppressed' }">{{ enumLabel(e.status) }}</span></td>
         <td v-if="state.canWrite" aria-label="Aktion">

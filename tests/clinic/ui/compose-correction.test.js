@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as correctionSave from '../../../static/js/clinic/correction-save-ui.js';
 import {
     CorrectionBody,
     CorrectionView,
@@ -255,27 +256,46 @@ describe('dictation files', () => {
 
 describe('compose-correction contract', () => {
     it.each([
-        [null, ''], [null, 'Erste Zeile\n'], ['graphic', ''], ['paragraph', ''],
-    ])('opens an editable draft from the hotkey and writes only on submit (%s, prefix: %j)', async (documentPayload, prefix) => {
+        [null, '', false], [null, 'Erste Zeile\n', false], ['graphic', '', false], ['paragraph', '', false],
+        [null, 'Erste Zeile\n', true],
+    ])('opens an editable draft from the hotkey and writes only on submit (%s, prefix: %j, structured: %s)', async (documentPayload, prefix, structured) => {
         const text = prefix + 'Hallo   Welt heute';
         const nodes = documentPayload === 'paragraph' ? [{ id: 'p1', kind: 'paragraph', level: 0, runs: [
             { id: 'r1', text, bold: false, italic: false, underline: false, audio_anchor_id: null },
         ] }] : [{ kind: 'graphic' }];
         const client = fakeClient(base({
-            'GET /dictations/d1/correction': ok(correction({ text, ...(documentPayload && { document: { schema_version: 1, nodes } }) })),
+            'GET /dictations/d1/correction': ok(correction({
+                text, links: [], ...(documentPayload && { document: { schema_version: 1, nodes } }),
+            })),
         }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
             computed: (fn) => ({ get value() { return fn(); } }), nextTick: async () => {},
         };
-        const ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        // Exercise the retained document handler without enabling it in the mounted editor.
+        const useSave = correctionSave.useCorrectionSave;
+        const documentFixture = structured && vi.spyOn(correctionSave, 'useCorrectionSave')
+            .mockImplementationOnce((options) => useSave({ ...options, document: true }));
+        let ui;
+        try {
+            ui = CorrectionBody.setup({ client, vue, dictationId: 'd1', currentUser: { id: 9 } });
+        } finally {
+            if (documentFixture) documentFixture.mockRestore();
+        }
         await ui.c.start();
         await ui.c.editor.acquire();
         // Owner 2026-11-28 (emergency): the mounted editor stays on the word-aligned text view even when the
-        // correction carries a document (P-085 rich-text mode dropped), so both payloads use the plain text field.
-        expect(ui.documentMode.value).toBe(false);
-        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
-        ui.setTextEl(area);
+        // correction carries a document (P-085 rich-text mode dropped), unless the retained handler is exercised.
+        expect(ui.documentMode.value).toBe(structured);
+        const offset = structured ? 0 : prefix.length;
+        const area = { selectionStart: offset, selectionEnd: offset, focus: vi.fn() };
+        if (structured) {
+            const node = ui.doc.doc.value.nodes.at(-1);
+            ui.setRunRoot({ querySelector: () => area });
+            ui.onRunSelection({ type: 'focus' }, node.id, node.runs[0].id);
+        } else {
+            ui.setTextEl(area);
+        }
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
         press();
         expect(ui.entryDraft.value).toBeNull();
