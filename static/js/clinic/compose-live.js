@@ -34,6 +34,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
+import { LiveTransfer } from './live-transfer-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
 import { ReadAloud } from './read-aloud-ui.js';
@@ -581,8 +582,8 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. */
 const LiveBody = {
     name: 'ClinicLiveBody',
-    components: { ReadAloud },
     props: BODY_PROPS,
+    components: { LiveTransfer, ReadAloud },
     emits: ['correct'],
     setup(props, { emit }) {
         const V = props.vue || globalThis.Vue;
@@ -686,6 +687,7 @@ const LiveBody = {
         :ready="handoffReady && !draftBusy" @lock="handoffLocked = $event" @submitted="submitted = true" />
     </div>
   </div>
+  <LiveTransfer :client="client" :dictation-id="state.dictationId" :vue="vue" />
   <section class="editor-workspace" :aria-label="TEXT.transcript">
     <div class="editor-heading" style="flex-wrap: wrap; gap: 8px 16px">
       <div class="document-title" style="flex-wrap: wrap; gap: 4px 12px">
