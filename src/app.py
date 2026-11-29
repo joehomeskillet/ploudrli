@@ -433,7 +433,7 @@ register_change_tracking()
 from src.models import (
     User, Speaker, Recording, TranscriptChunk,
     Group, GroupMembership, Tag, RecordingTag,
-    TranscriptTemplate, InquireSession, SystemSetting, PushSubscription,
+    TranscriptTemplate, InquireSession, SystemSetting,
     APIToken, NamingTemplate, Folder, SpeakerSnippet,
     ProcessingJob, TokenUsage, TranscriptionUsage
 )

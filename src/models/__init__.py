@@ -29,7 +29,6 @@ from .initial_prompt_template import InitialPromptTemplate
 from .inquire import InquireSession
 from .system import SystemSetting
 from .audit import AuditEvent
-from .push_subscription import PushSubscription
 from .notification import (
     Notification,
     NOTIFICATION_LEVELS,
@@ -79,7 +78,6 @@ __all__ = [
     'InitialPromptTemplate',
     'InquireSession',
     'SystemSetting',
-    'PushSubscription',
     'Notification',
     'NOTIFICATION_LEVELS',
     'KIND_VOICE_EMBEDDING_CHANGED',
