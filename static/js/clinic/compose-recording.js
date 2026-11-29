@@ -211,7 +211,8 @@ function displayName(user) {
 /**
  * Framework-free controller. Subscribers are called after every state change.
  * @param {{client?: object, currentUser: {id: *}, recorder: object, uploadFile: Function,
- *   player?: object, hid?: object, authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
+ *   player?: object, hid?: object, focusedRecordingType?: () => string,
+ *   authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
  */
 export function createRecordingViewController(options) {
     const opts = options || {};
@@ -987,7 +988,7 @@ export function createRecordingViewController(options) {
     const { pause, resume, play, skip, stopPlayback } = machine;
 
     function handmicFeedback() {
-        if (!canUseRecorder()) return { message: 'Handmikrofon inaktiv.', led: 'off' };
+        if (!canUseRecorder() || (routing && !isPrivate())) return { message: 'Handmikrofon inaktiv.', led: 'off' };
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
@@ -997,7 +998,13 @@ export function createRecordingViewController(options) {
     }
 
     function onHandmicCommand(command, fromSlide) {
-        if (!canUseRecorder() || switchingUser) return;
+        if (!canUseRecorder()) return;
+        if (command === 'record' && canStart()) {
+            // Like the keyboard shortcut, the hand microphone can start the focused recording type.
+            const kind = opts.focusedRecordingType?.() ?? null;
+            if (kind) return start(kind);
+        }
+        if (routing && !isPrivate()) return;
         const p = phase();
         switch (command) {
             case 'record':
@@ -1618,7 +1625,7 @@ export const RECORDING_TEMPLATE = `
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
         </div>
-                 <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
+        <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"
                   aria-describedby="crv-local-hint" @click="c.saveLocal()">Als Datei speichern</button>
           <button v-if="m.canOpenLocal" type="button" class="button quiet" style="${TOUCH}" data-testid="rec-open-file"
@@ -1832,6 +1839,7 @@ export const RecordingView = {
             uploadFile: props.uploadFile,
             player: props.player,
             hid: globalThis.navigator?.hid,
+            focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
             authorized,
             oneButton: true,
