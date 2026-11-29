@@ -152,6 +152,26 @@ describe('browser live capture', () => {
         expect(h.command).not.toHaveBeenCalled();
     });
 
+    it('releases the current holder when history recovery is still pending on leave', async () => {
+        const h = harness();
+        const cursor = { session_id: 's1', after_sequence: 1 };
+        let respond;
+        h.request.mockResolvedValueOnce(ok({ ...position('PAUSED', 2), generation: 3, next_cursor: cursor }))
+            .mockImplementationOnce(() => new Promise((resolve) => { respond = resolve; }));
+        const restore = h.c.restore();
+        await vi.waitFor(() => expect(respond).toBeTypeOf('function'));
+        expect(h.request.mock.lastCall[1].body).toEqual({ cursor });
+
+        h.c.dispose();
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch).toHaveBeenCalledWith('/api/clinic/v1/live/sessions/s1/pause', expect.objectContaining({
+            keepalive: true, body: JSON.stringify({ client_id: 'key-1', generation: 3, release: true }),
+        }));
+        respond(ok(position('PAUSED', 2)));
+        expect((await restore).session.sessionId).toBeNull();
+        expect(h.onStopConfirmed).not.toHaveBeenCalled();
+    });
+
     it('does not open transport unless continue explicitly reports recording', async () => {
         const h = harness();
         h.request.mockResolvedValueOnce(ok(position('PAUSED'))).mockResolvedValueOnce(ok({}));

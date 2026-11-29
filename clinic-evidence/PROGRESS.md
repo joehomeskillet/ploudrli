@@ -1,5 +1,9 @@
 # Speakr V8: geprüfte Änderungen im Klinik-Webclient
 
+## P-252 – Geltungsbereiche für Textbausteine (PAR-VOC-008)
+
+Lokale API- und Editor-Tests prüfen persönliche, Pool- und globale Textbausteine: Pool-Mitglieder können freigegebenen Text einfügen, fremde Pools erhalten keinen Zugriff, und Schreibrechte werden separat geprüft. Lokale PNG-Referenzen sind an den Geltungsbereich gebunden. Staging und der vollständige Referenzvergleich BT-VOC-008 bleiben offen.
+
 ## P-223 – Philips-Import im Labor
 
 Das [Laborprotokoll](parity/philips-import-evidence.md) trennt DS2/EOL, Wiederanschluss und sichere Ablehnung. Referenz-, Ziel- und Vergleichsnachweise stehen auf `not_run`; Gerätekonfiguration und Firmware-Flash bleiben offene Weblücken.

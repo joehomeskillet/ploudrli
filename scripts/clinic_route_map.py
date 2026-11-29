@@ -25,7 +25,6 @@ def main() -> int:
             "TEXT_MODEL_BASE_URL", "TEXT_MODEL_NAME",
             "EMBEDDING_BASE_URL", "EMBEDDING_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS",
             "ASR_BASE_URL", "TRANSCRIPTION_MODEL", "TRANSCRIPTION_CONNECTOR",
-            "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD",
             "SSO_CLIENT_SECRET", "SSO_DISCOVERY_URL",
         ):
             os.environ[var] = ""

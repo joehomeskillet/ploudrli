@@ -26,6 +26,8 @@
  * dictation_id); it is supplied by the mount package together with the recorder.
  */
 
+import { isControlTarget, isTypingTarget } from '../modules/utils/keyboard-shortcuts.js';
+import { dispatchBinding, scopedKeyEvent, useKeyBindings } from './key-bindings-ui.js';
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import {
@@ -1383,9 +1385,11 @@ export const RECORDING_TEMPLATE = `
             <template v-for="type in recordingTypes" :key="type.id">
               <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start"
                       :aria-describedby="routingHint ? 'crv-record-routing' : undefined"
+                      :aria-keyshortcuts="shortcuts.start"
                       :disabled="!captureReady || !!m.routing"
                       :data-recording-type="type.id" @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
               <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
+                      :aria-keyshortcuts="shortcuts.privateStart"
                       :disabled="!captureReady"
                       :data-recording-type="type.id" @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
             </template>
@@ -1402,7 +1406,7 @@ export const RECORDING_TEMPLATE = `
               <p class="recorder-mic-help" aria-live="polite">{{ m.message }}</p>
             </template>
             <button type="button" class="button recorder-primary" :class="{ 'recorder-start': !m.startError || m.starting }"
-                    data-testid="rec-begin" :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
+                    data-testid="rec-begin" :aria-keyshortcuts="chosenType === 'bericht' ? shortcuts.start : shortcuts.privateStart" :disabled="!m.starting && !captureReady"
                     :aria-disabled="m.starting || undefined" @click="beginRecording">
               <svg v-if="!m.startError || m.starting" class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.start" /></svg>
               <span>{{ m.startError && !m.starting ? (m.startError === 'start_failed' ? 'Aufnahme erneut starten' : 'Mikrofon prüfen und starten') : labels.start }}</span>
@@ -1479,7 +1483,7 @@ export const RECORDING_TEMPLATE = `
           </div>
           <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
           <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
-          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.privateTake" @click="c.sendRecording()">
+          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.privateTake" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
             {{ m.recordActionLabel }}
           </button>
           <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
@@ -1614,14 +1618,14 @@ export const RECORDING_TEMPLATE = `
           </template>
           <div class="actions" style="justify-content: center">
             <button v-if="m.sendPreview.default_label || m.sendPreview.options.length" type="button" class="button primary"
-                    style="${TOUCH}" data-testid="confirm-send" :disabled="!m.canConfirm" @click="c.submit()">{{ m.retrySend && m.phase !== 'submitting' ? 'Erneut einreichen' : 'Jetzt einreichen' }}</button>
+                    style="${TOUCH}" data-testid="confirm-send" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canConfirm" @click="c.submit()">{{ m.retrySend && m.phase !== 'submitting' ? 'Erneut einreichen' : 'Jetzt einreichen' }}</button>
             <button v-if="!m.retrySend" type="button" class="button quiet" style="${TOUCH}"
                     :disabled="m.phase === 'submitting'" @click="c.cancelSubmit()">{{ c.text.cancel }}</button>
           </div>
         </div>
         <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
           <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
-                  type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :disabled="!m.canSubmit || m.categoriesLoading"
+                  type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canSubmit || m.categoriesLoading"
                   @click="c.prepareSubmit()">{{ c.text.submit }}</button>
           <a href="#/diktat" data-testid="open-created" style="${LINK}" @click.prevent="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</a>
           <template v-if="!m.sendPreview && m.phase !== 'checkingTarget'">
@@ -1822,6 +1826,11 @@ export const RecordingView = {
             props.microphone.select(deviceId);
             closeMicrophones(event);
         }
+        const canStartCapture = () => captureReady.value && !m.value.starting;
+        const canStartType = (type) => validType(type) && canStartCapture() && (type !== REPORT || !m.value.routing);
+        function startType(type) {
+            if (canStartType(type)) return c.start(type);
+        }
         function openFileMode() {
             if (m.value.canSwitchMode && !m.value.starting) {
                 chosenType.value = null;
@@ -1896,60 +1905,85 @@ export const RecordingView = {
             media.currentTime = 0;
             c.machine.setPlayer(media);
         }
-        const shortcuts = {
-            start: 'Alt+Shift+R',
-            pause: 'Alt+Shift+R', resume: 'Alt+Shift+R',
-            play: 'Alt+Shift+Space', stop: 'Alt+Shift+S',
-        };
-        function onKeydown(event) {
-            const doc = root.value?.ownerDocument;
-            if (!doc || editingDraft.value || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || !event.altKey || !event.shiftKey) return;
-            if (event.target !== doc.body && !root.value.contains(event.target)) return;
-            const { mode, phase, controls, created } = m.value;
-            if (created || mode !== 'record' || props.authorized?.() === false) return;
-            const review = phase === 'review' && controls.some(b => b.id === 'play' && !b.disabled);
-            let action;
-            switch (event.key.toLowerCase()) {
-                case 'r': {
-                    action = c[CAPTURE_TOGGLE[phase]] || (preparingRecording.value && chosenType.value && beginRecording);
-                    break;
-                }
-                case 's': action = phase === 'recording' || phase === 'paused' ? c.stop : review ? c.machine.stopPlayback : null; break;
-                case ' ': action = review && c.play; break;
-                case 'arrowleft': action = review && (() => c.machine.skip(-REVIEW_SKIP_SECONDS)); break;
-                case 'arrowright': action = review && (() => c.machine.skip(REVIEW_SKIP_SECONDS)); break;
-            }
-            if (!action) return;
-            event.preventDefault();
-            if (!event.repeat) return action();
-        }
+        let doc;
+        const { state: keyBindings } = useKeyBindings(V, props.client, () => props.currentUser.id);
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
-        const elapsed = V.computed(() => {
-            const seconds = props.recorder.elapsedSeconds || 0;
-            return [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+        const canUseShortcuts = () => !editingDraft.value && m.value.mode === 'record' && m.value.authorized !== false
+            && props.authorized?.() !== false;
+        const finishAction = () => {
+            const { phase, created, canSubmit, categoriesLoading, routing, privateTake, sendPreview, canConfirm } = m.value;
+            if (protecting() || privateTake) return null;
+            if (!created) {
+                if (routing) return null;
+                return (phase === 'review' || phase === 'failed') && enabled('send') ? c.sendRecording : null;
+            }
+            if (routing || categoriesLoading || ['retryPending', 'submitted', 'notDraft', 'submitting', 'checkingTarget'].includes(phase)) return null;
+            if (sendPreview) return canConfirm ? c.submit : null;
+            return canSubmit ? c.prepareSubmit : null;
+        };
+        const hasSpaceFallback = () => !Object.values(keyBindings.bindings).includes('Space');
+        const shortcuts = V.computed(() => {
+            if (!canUseShortcuts()) return {};
+            const ariaChord = (id) => {
+                const chord = keyBindings.bindings[id];
+                return chord && !chord.startsWith('Pedal:') ? chord.replace(/^Ctrl\+/, 'Control+') : null;
+            };
+            const withSpace = (chord) => [chord, hasSpaceFallback() ? 'Space' : null].filter(Boolean).join(' ') || null;
+            const toggle = ariaChord('record_toggle');
+            return {
+                start: canStartType(REPORT) ? toggle : null,
+                privateStart: canStartCapture() ? toggle : null,
+                pause: enabled('pause') ? toggle : null,
+                resume: enabled('resume') ? toggle : null,
+                stop: enabled('stop') ? withSpace(ariaChord('stop')) : null,
+                send: finishAction() ? ariaChord('finish') : null,
+            };
         });
+        function onKeydown(event) {
+            if (!canUseShortcuts()) return;
+            const { phase, created } = m.value;
+            const toggle = !created && CAPTURE_TOGGLE[phase];
+            const kind = event.target?.closest?.('[data-recording-type]')?.dataset.recordingType;
+            const review = !created && phase === 'review' && enabled('play');
+            const actions = {};
+            let result;
+            const bind = (id, action) => { actions[id] = () => { result = action(); }; };
+            if (toggle && enabled(toggle)) bind('record_toggle', c[toggle]);
+            else if (!created && preparingRecording.value && chosenType.value && canStartCapture()) bind('record_toggle', beginRecording);
+            else if (!created && choosingRecording.value && canStartType(kind)) bind('record_toggle', () => startType(kind));
+            if (!created && enabled('stop')) bind('stop', c.stop);
+            else if (review) bind('stop', c.machine.stopPlayback);
+            if (review) {
+                bind('play_pause', c.play);
+                bind('rewind', () => c.machine.skip(-REVIEW_SKIP_SECONDS));
+                bind('forward', () => c.machine.skip(REVIEW_SKIP_SECONDS));
+            }
+            const finish = finishAction();
+            if (finish) bind('finish', finish);
+            return dispatchBinding(event, root.value, keyBindings.bindings, actions) ? result : space(event);
+        }
+        const elapsed = V.computed(() => formatRecordingDuration(props.recorder.elapsedSeconds || 0));
         const previewUrl = V.computed(() => (tick.value, props.recorder.previewUrl));
         function recheckRouting() {
             if (m.value.routing) void c.checkRouting();
         }
         const filledMeter = V.computed(() => Math.ceil(Math.sqrt(level.value) * 24));
         const space = (event) => {
-            if (event.code !== 'Space' || event.repeat || event.defaultPrevented
+            if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing
                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-                || event.target?.isContentEditable
+                || !hasSpaceFallback() || !scopedKeyEvent(event, root.value)
+                || isTypingTarget(event.target) || isControlTarget(event.target)
                 || event.target?.closest?.('a, button, input, select, textarea, audio, summary')) return;
-            if (editingDraft.value || m.value.created || m.value.mode !== 'record' || !enabled('stop')) return;
+            if (m.value.created || !enabled('stop')) return;
             event.preventDefault();
-            void c.stop();
+            return c.stop();
         };
-        let doc;
         V.onMounted?.(() => {
             doc = root.value?.ownerDocument;
             recorderMedia?.addEventListener('change', syncRecorderOnly);
             doc?.addEventListener('keydown', onKeydown);
             if (doc) c.attachPedal(doc);
-            globalThis.window?.addEventListener('keydown', space);
-            globalThis.window?.addEventListener('online', recheckRouting);
+            doc?.defaultView?.addEventListener('online', recheckRouting);
         });
         V.onMounted?.(() => {
             void c.checkRouting();
@@ -1961,8 +1995,7 @@ export const RecordingView = {
             recordLevel.stop();
             recorderMedia?.removeEventListener('change', syncRecorderOnly);
             doc?.removeEventListener('keydown', onKeydown);
-            globalThis.window?.removeEventListener('keydown', space);
-            globalThis.window?.removeEventListener('online', recheckRouting);
+            doc?.defaultView?.removeEventListener('online', recheckRouting);
             return c.dispose();
         });
         return {
