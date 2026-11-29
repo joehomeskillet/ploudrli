@@ -7,7 +7,6 @@ from sqlalchemy.exc import OperationalError
 from wtforms.validators import ValidationError
 
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.upstream_voice_purge import purge_upstream_voice
 from src.database import db
 
@@ -37,8 +36,6 @@ def _csrf_error(_error):
 
 @blueprint.post('/api/clinic/v1/admin/voice-purge')
 def purge():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get('_user_id') == current_user.get_id()):
         return jsonify(code='unauthenticated'), 401

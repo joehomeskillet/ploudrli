@@ -27,7 +27,6 @@ from wtforms.validators import ValidationError
 from src.clinic import alignment as al
 from src.clinic import alignment_tokens as at
 from src.clinic.alignment_job import AlignmentBaseConflict, AlignmentUnavailable, request_alignment
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import JSON, CommandProblem, RunOnce
 from src.database import db
@@ -94,8 +93,6 @@ def create_blueprint(*, authorize: Callable[[User, str, ClinicDictation], bool],
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

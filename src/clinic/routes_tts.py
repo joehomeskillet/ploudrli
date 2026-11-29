@@ -16,13 +16,13 @@ from dataclasses import dataclass
 from typing import Any, NoReturn
 from uuid import UUID
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError as CsrfValidationError
 
 from src.clinic import local_tts
-from src.clinic.config import clinic_mode_enabled, is_local_model_url
+from src.clinic.config import is_local_model_url
 from src.clinic.local_tts_engine import SpeachesLocalTtsEngine
 from src.clinic.parity_dispatch import _problem
 from src.clinic.policy import RecordingFacts, Subject
@@ -169,8 +169,6 @@ class TtsApi:
         return capability
 
     def _status(self):
-        if not clinic_mode_enabled():
-            abort(404)
         if not self._authenticated():
             return _problem("UNAUTHORIZED")
         capability = self._available_capability()
@@ -179,8 +177,6 @@ class TtsApi:
         return jsonify(available=capability is not None)
 
     def _speak(self):
-        if not clinic_mode_enabled():
-            abort(404)
         if not self._authenticated():
             return _problem("UNAUTHORIZED")
         try:

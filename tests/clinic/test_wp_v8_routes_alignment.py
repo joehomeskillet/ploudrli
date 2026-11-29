@@ -398,15 +398,36 @@ def test_every_route_404_when_policy_denies(api):
     assert _jobs() == 0
 
 
-def test_every_route_404_with_clinic_mode_off(api, monkeypatch):
-    client, headers, ids, *_ = api
-    monkeypatch.setenv("CLINIC_MODE", "0")
-    payload = _basis(ids)
+@pytest.mark.parametrize("mode", [None, "0", "1"])
+def test_every_route_serves_and_refuses_regardless_of_the_retired_switch(api, monkeypatch, mode):
+    client, headers, ids, _, login_as, flask = api
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
+    d = BASE.format(ids["dictation"])
+    document = client.get(d + f"/transcript-revisions/{ids['revision']}/document")
+    assert document.status_code == 200 and document.json["transcript_revision_id"] == ids["revision"]
+    missing = _get(client, ids, ids["audio"], ids["revision"])
+    assert missing.status_code == 404 and missing.json["code"] == "ALIGNMENT_NOT_FOUND"
+    key = str(uuid.uuid4())
+    first = _post(client, headers, ids, _basis(ids), key)
+    assert first.status_code == 202, first.json
+    assert _post(client, headers, ids, _basis(ids), key).json == first.json
+    assert _jobs() == 1
+    operation = client.get(d + f"/operations/{first.json['operation_id']}")
+    assert operation.status_code == 200 and operation.json == first.json
+    _all_no_store(document, missing, first, operation)
+    anon = flask.test_client()
+    token = anon.get("/csrf").json["csrf"]
+    other, other_headers = login_as(ids["other"])
     for method, url, _ in _urls(ids):
-        kwargs = {"headers": dict(headers, **{"Idempotency-Key": str(uuid.uuid4())}), "json": payload} if method == "post" else {}
-        resp = getattr(client, method)(url, **kwargs)
-        assert resp.status_code == 404, url
-        _all_no_store(resp)
+        key = {"Idempotency-Key": str(uuid.uuid4())}
+        kwargs = {"headers": dict(other_headers, **key), "json": _basis(ids)} if method == "post" else {}
+        assert getattr(other, method)(url, **kwargs).status_code == 404, url
+        kwargs = {"headers": dict(key, **{"X-CSRF-Token": token}), "json": {}} if method == "post" else {}
+        assert getattr(anon, method)(url, **kwargs).status_code == 401, url
+    assert _jobs() == 1
 
 
 def test_no_transcript_text_in_logs(api, caplog):
