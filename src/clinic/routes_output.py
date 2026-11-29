@@ -45,7 +45,7 @@ from src.clinic import docx_template, export as export_service, odt_output
 from src.clinic import config, kis, parity_receipts, presets, release
 from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
-from src.clinic.config import FALLBACK_CLIENT_PROFILE, clinic_mode_enabled, config_dir
+from src.clinic.config import FALLBACK_CLIENT_PROFILE, config_dir
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
@@ -63,9 +63,9 @@ from src.services import audit
 
 BASE = '/api/clinic/v1/dictations/<uuid:dictation_id>'
 # The default target list stays txt and docx for existing clients.
-# rtf and odt are accepted on POST /exports and on the download while clinic mode is on.
+# rtf and odt are also available for export and download.
 FILE_FORMATS = {'txt': export_service.render_text, 'docx': export_service.render_docx}
-_CLINIC_FILE_FORMATS = {
+_ADDITIONAL_FILE_FORMATS = {
     'rtf': export_service.render_rtf,
     'odt': export_service.render_odt,
 }
@@ -149,10 +149,8 @@ def _job_view(job: dict) -> dict:
 
 
 def file_formats() -> dict:
-    """Renderers a POST or a download may use. rtf and odt need clinic mode."""
-    if not clinic_mode_enabled():
-        return dict(FILE_FORMATS)
-    return {**FILE_FORMATS, **_CLINIC_FILE_FORMATS}
+    """Renderers available for a file export or download."""
+    return {**FILE_FORMATS, **_ADDITIONAL_FILE_FORMATS}
 
 
 def destination_catalog() -> dict[str, ApprovedAlias]:
@@ -422,8 +420,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -518,7 +514,7 @@ def create_blueprint(
         export_extra = extra & _OPTIONAL_EXPORT_KEYS
         placing = 'destination_alias' in body
         name = _name_choice(body) if export_extra else None
-        if export_extra and (not clinic_mode_enabled() or name is None):
+        if export_extra and name is None:
             abort(400)
         if placing:
             collision_policy = body.get('collision_policy', 'fail')

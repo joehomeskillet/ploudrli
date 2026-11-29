@@ -8,6 +8,8 @@ Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherige
 
 ## SA-40 – Identitäts-, Pool- und Importadapter
 Registrierte Klinikadapter prüfen die Maschinenidentität, Rollen, Anbieterfreigaben und Einstellungsbereiche unabhängig vom alten Modusschalter. Lesezugriff auf Diktatinhalte in der Administration setzt einen gespeicherten Audit-Eintrag voraus. Die Staging-Prüfung der Simulatorregistrierung und des Imports steht aus.
+## SA-44 – Ausgabe und Statistik ohne Modusschalter
+Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
 
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
 Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.

@@ -29,9 +29,12 @@ class User(UserMixin):
         self.id = uid
 
 
-@pytest.fixture
-def ctx(monkeypatch):
-    monkeypatch.setenv('CLINIC_MODE', '1')
+@pytest.fixture(params=[None, '0', '1'], ids=['unset', 'old-false', 'old-true'])
+def ctx(monkeypatch, request):
+    if request.param is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', request.param)
     app = Flask(__name__)
     app.config.update(TESTING=True, SECRET_KEY='synthetic-bundle-test')
     LoginManager(app).user_loader(lambda uid: User(int(uid)))
@@ -139,11 +142,9 @@ def test_export_denials_and_stale(csrf):
     assert client.get(f'{PREFIX}/{DID}/export').status_code == 403
 
 
-def test_unauthenticated_and_mode_off(ctx, monkeypatch):
+def test_unauthenticated_requires_session(ctx):
     _app, client, _state = ctx
     assert client.get(f'{PREFIX}/{DID}/export').status_code == 401
-    monkeypatch.setenv('CLINIC_MODE', '0')
-    assert client.get(f'{PREFIX}/{DID}/export').status_code == 404
 
 
 def test_sdict_import_persists_once_and_replays(csrf):
