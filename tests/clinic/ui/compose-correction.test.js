@@ -98,6 +98,30 @@ function controllerFor(client, extra = {}) {
 
 const count = (client, method, suffix) => client.calls.filter((c) => c.method === method && c.path.endsWith(suffix)).length;
 
+it.each([['bericht', true], ['notiz', false]])('shows the saved %s in the editor with its recognition state', async (type, recognition) => {
+    const client = fakeClient(base({
+        'GET /dictations/d1/correction': ok(correction({ text: '', text_revision_id: null, links: [] })),
+        'GET /dictations/d1/detail': ok({ dictation_id: 'd1', author: { user_id: user.id }, recording_type: type,
+            use_speech_recognition: recognition, status_axes: { processing: 'PENDING', workflow: 'neu_angelegt' } }),
+    }));
+    const onClose = vi.fn();
+    const view = controllerFor(client, { contract: 'v8', openMode: 'correction', onClose });
+    try {
+        await view.start();
+        expect(view.editor.text.value).toBe('');
+        expect(view.ownReportDraft.value).toBe(type === 'bericht');
+        expect(view.asrWait.value?.asr_wait_message).toBe(recognition ? 'Text wird erstellt …' : undefined);
+        if (type === 'bericht') {
+            expect(await view.finishReport()).toBe(true);
+            expect(onClose).not.toHaveBeenCalled();
+            expect(await view.finishReport(true)).toBe(true);
+            expect(onClose).toHaveBeenCalledWith({ dictationId: 'd1' });
+        }
+    } finally {
+        await view.dispose();
+    }
+});
+
 it('inserts an eligible text block at the selection as one undoable edit', async () => {
     let eligible = true;
     const client = fakeClient(base({

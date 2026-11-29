@@ -296,7 +296,7 @@
                                             :create-audio-context="clinicAudioContextFactory"
                                             :dictator="clinicCorrectionRow.dictator" :pool="clinicCorrectionRow.pool"
                                             :register-departure="registerClinicDeparture"
-                                            @close="closeClinicCorrection">
+                                            @close="closeClinicCorrection" @again="openRecorderOnly()">
                         <template #back-action>
                             {{ dictation_chrome('clinic-correction-back', 'requestClinicCorrectionClose') }}
                         </template>
