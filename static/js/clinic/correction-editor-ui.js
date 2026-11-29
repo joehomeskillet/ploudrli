@@ -134,8 +134,7 @@ export function useCorrectionEditor(options) {
 
     client.switchContext({ accountId: user.id != null ? user.id : null, dictationId });
 
-    const listQuery = '?dictation_id=' + encodeURIComponent(dictationId);
-    const manager = createTemplatesManager({ client, reactive: refs.reactive, listQuery });
+    const manager = createTemplatesManager({ client, dictationId, reactive: refs.reactive });
     const lease = createLeaseController({ client, dictationId, mayTakeOver: user.mayTakeOver === true });
     const leaseState = refs.shallow(lease.getState());
 

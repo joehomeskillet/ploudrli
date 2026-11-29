@@ -240,10 +240,10 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         context.close()
 
 
-@pytest.mark.parametrize('size', support.VIEWPORTS)
+@pytest.mark.parametrize('size', (*support.VIEWPORTS, '390x844'))
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_desktop_file_confirmation(browser, app_base, recorder_author, size, theme):
-    width, height = support.VIEWPORTS[size]
+    width, height = support.RECORDER_VIEWPORTS[size]
     context = browser.new_context(viewport={'width': width, 'height': height}, storage_state=recorder_author,
                                   **support.theme_context_options(theme))
     context.add_init_script(support.theme_init_script(theme))
@@ -914,6 +914,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
+        send = view.get_by_test_id('rec-send')
+        send.scroll_into_view_if_needed()
+        expect(send).to_be_in_viewport(ratio=1)
         uploads = []
         sends = []
 
@@ -932,7 +935,6 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             else:
                 route.fulfill(status=503)
 
-        send = view.get_by_test_id('rec-send')
         page.route('**/upload', lose_upload)
         page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2)
         send.click()
