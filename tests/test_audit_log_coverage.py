@@ -48,7 +48,6 @@ AUDITED = {
     'speakers.get_snippet_audio': {'recording.media.played'},
     'recordings.download_transcript_with_template': DOWNLOADED,
     'recordings.download_summary_word': DOWNLOADED,
-    'recordings.download_chat_word': DOWNLOADED,
     'recordings.download_notes_word': DOWNLOADED,
     'recordings.update_speakers': EDITED,
     'recordings.update_transcript': EDITED,
@@ -97,11 +96,9 @@ NOT_AUDITED = {
     'recordings.get_summary_prompt': 'the prompt of the owner, not the recording',
     'recordings.save_summary_prompt_route': 'the prompt of the owner, not the recording',
     'recordings.reset_status': 'resets a stuck status',
-    'recordings.process_recording_chunks_endpoint': 'rebuilds the search index',
     'speakers.get_speaker_suggestions': 'names of saved speakers for the dialog',
     # Later phase: questions to a model about a recording
     'recordings.auto_identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
-    'api_v1.chat_with_recording': 'phase 2: chat events',
 }
 
 
@@ -161,8 +158,6 @@ def test_every_reason_is_stated():
 
 ADMIN_AUDITED = {
     'admin.run_auto_deletion': {'admin.retention.run'},
-    'admin.admin_process_recordings_for_inquire': {'admin.inquire.processed'},
-    'admin.migrate_existing_recordings_api': {'admin.inquire.processed'},
     'api_v1.batch_delete_recordings': {'recording.deleted'},
     'recordings.delete_job': {'recording.job.canceled'},
 }
@@ -173,7 +168,6 @@ ADMIN_NOT_AUDITED = {
     'admin.admin_get_stats_overview': 'counts per day and account; the five latest failed recordings by id, '
                                       'account, time and stored error text, no title or file name',
     'admin.get_auto_deletion_stats': 'counts of the retention rules, no id or title',
-    'admin.admin_inquire_status': 'counts of the search index, no id or title',
     'api_v1.get_stats': 'counts; with scope=all the totals of the instance, no id or title',
     'recordings.get_recordings_paginated': 'the own list; is_admin only sets can_delete on own recordings',
 }

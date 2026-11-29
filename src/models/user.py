@@ -40,11 +40,6 @@ class User(db.Model, UserMixin):
     ui_language = db.Column(db.String(10), nullable=True, default=default_language)  # For UI language preference (en, es, fr, zh)
     summary_prompt = db.Column(db.Text, nullable=True)
     title_prompt = db.Column(db.Text, nullable=True)  # Instructions for AI titles (#400)
-    # Inquire content availability (agentic inquire). Transcripts are always
-    # available; summaries/notes are optional. NULL = use the admin env
-    # default (INQUIRE_DEFAULT_ALLOW_SUMMARIES=true / INQUIRE_DEFAULT_ALLOW_NOTES=false).
-    inquire_allow_summaries = db.Column(db.Boolean, nullable=True)
-    inquire_allow_notes = db.Column(db.Boolean, nullable=True)
     name = db.Column(db.String(100), nullable=True)
     job_title = db.Column(db.String(100), nullable=True)
     company = db.Column(db.String(100), nullable=True)
@@ -97,16 +92,14 @@ class User(db.Model, UserMixin):
     # (exact legacy behavior).
     export_filename_template = db.Column(db.String(500), nullable=True)
 
-    # Include timestamps in the transcript sent to the summarizer / chat (#304).
-    # Independent per feature; the *_template_id selects a transcript template to
+    # Include timestamps in the transcript sent to the summarizer (#304).
+    # The template ID selects a transcript template to
     # format the timestamps (null = a built-in default timestamp format).
     summary_include_timestamps = db.Column(db.Boolean, default=False)
     summary_timestamp_template_id = db.Column(db.Integer, db.ForeignKey('transcript_template.id', ondelete='SET NULL'), nullable=True)
-    chat_include_timestamps = db.Column(db.Boolean, default=False)
     # Give the summarizer the owner's notes on the recording (#440). Off by
     # default, so existing summaries are generated as before.
     summary_include_notes = db.Column(db.Boolean, default=False)
-    chat_timestamp_template_id = db.Column(db.Integer, db.ForeignKey('transcript_template.id', ondelete='SET NULL'), nullable=True)
 
     # UI/display preferences
     show_timestamps_simple_view = db.Column(db.Boolean, default=False)
@@ -126,9 +119,6 @@ class User(db.Model, UserMixin):
     # Null means the default theme; an id that is unknown or no longer
     # available is shown as the default as well.
     ui_theme = db.Column(db.String(32), nullable=True)
-    # The assistant's name in the interface (src/utils/assistant_name.py).
-    # Null means the default, Ambrose.
-    assistant_name = db.Column(db.String(40), nullable=True)
     # Audio player placement in the recording-detail view. 'bottom'
     # (default) keeps the player anchored under the content columns;
     # 'top' renders it above the columns so it sits closer to the

@@ -28,9 +28,8 @@ def _code(response):
 
 @pytest.fixture
 def local_models(monkeypatch):
-    """Chat, inquire and summaries are open: every model URL is local."""
-    for name in ('CHAT_MODEL_BASE_URL', 'TRANSLATION_MODEL_BASE_URL', 'EMBEDDING_BASE_URL',
-                 'CLINIC_LOCAL_MODEL_HOSTS'):
+    """The text-model route can use local endpoints."""
+    for name in ('TRANSLATION_MODEL_BASE_URL', 'CLINIC_LOCAL_MODEL_HOSTS'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'http://localhost:11434/v1')
 
@@ -72,58 +71,19 @@ def test_1_merge_without_a_flag_still_passes_the_guard(clinic_on, world):
     assert _guard(world['user_a'], 'POST', '/api/recordings/merge', json=body) is None
 
 
-# --- 2, 3: the singular recording_id and the filter ids ----------------------------
-
-def test_2_chat_with_a_foreign_singular_recording_id_is_denied(clinic_on, world, local_models):
-    client = login(world['user_a'])
-    response = client.post('/chat', json={'recording_id': world['rec_b'], 'message': 'hi'})
-    assert response.status_code == 404
-    assert SECRET_MARKER not in dump(response)
-    assert _guard(world['user_a'], 'POST', '/chat', json={'recording_id': world['rec_a']}) is None
-
-
-@pytest.mark.parametrize('method,url,body', [
-    ('POST', '/api/inquire/search', {'query': 'x', 'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/chat', {'message': 'x', 'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/sessions', {'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/search', {'query': 'x', 'filters': {'recording_ids': ['B']}}),
-    ('POST', '/api/v1/inquire', {'question': 'x', 'filters': {'recording_ids': ['B']}}),
-])
-def test_3_inquire_filter_ids_are_checked(clinic_on, world, local_models, method, url, body):
-    def fill(node, rid):
-        if node == 'B':
-            return rid
-        if isinstance(node, list):
-            return [fill(n, rid) for n in node]
-        if isinstance(node, dict):
-            return {k: fill(v, rid) for k, v in node.items()}
-        return node
-
-    response = login(world['user_a']).open(url, method=method, json=fill(body, world['rec_b']))
-    assert response.status_code == 404, url
-    assert SECRET_MARKER not in dump(response)
-    assert _guard(world['user_a'], method, url, json=fill(body, world['rec_a'])) is None
-
 
 # --- 4: every model URL counts ------------------------------------------------------
 
-@pytest.mark.parametrize('name', ['CHAT_MODEL_BASE_URL', 'TRANSLATION_MODEL_BASE_URL', 'EMBEDDING_BASE_URL'])
-def test_4_one_public_model_url_locks_the_text_features(clinic_on, local_models, monkeypatch, name):
+def test_4_one_public_model_url_locks_the_text_features(clinic_on, local_models, monkeypatch):
+    name = 'TRANSLATION_MODEL_BASE_URL'
     assert config.text_model_is_local() is True
     monkeypatch.setenv(name, 'https://api.openai.com/v1')
     assert config.text_model_is_local() is False
-    for feature in ('chat', 'inquire', 'generative_summary'):
-        assert config.feature_locked(feature) is True
+    assert config.feature_locked('generative_summary') is True
     monkeypatch.setenv(name, 'http://10.0.0.5:8000/v1')
     assert config.text_model_is_local() is True
     monkeypatch.setenv(name, '')
     assert config.text_model_is_local() is True  # unset: it falls back to the text model
-
-
-def test_4_a_public_chat_model_keeps_chat_closed_end_to_end(clinic_on, world, local_models, monkeypatch):
-    monkeypatch.setenv('CHAT_MODEL_BASE_URL', 'https://api.openai.com/v1')
-    response = login(world['user_a']).post('/chat', json={'recording_id': world['rec_a']})
-    assert response.status_code == 403 and _code(response) == 'clinic_feature_disabled'
 
 
 def test_4_the_text_model_itself_must_be_set_and_local(clinic_on, monkeypatch):
@@ -205,15 +165,6 @@ def test_8_retired_stock_routes_have_no_handler(clinic_on, world, method, url, s
         if status == 405:
             assert 'PUT' in response.headers['Allow']
             assert 'DELETE' not in response.headers['Allow']
-
-
-def test_9_an_enabled_feature_route_without_a_recording_id_is_refused(clinic_on, world, features_open):
-    """With the lock lifted, the guard still refuses when no recording is addressed."""
-    from test_s01_routes import _url
-    for endpoint in ('inquire.get_inquire_sessions', 'inquire.inquire_search'):
-        url, method = _url(endpoint, world)
-        response = _guard(world['user_a'], method, url, json={})
-        assert response is not None and _code(response) == 'clinic_feature_unsupported', endpoint
 
 
 # --- 10: the guard is the first hook of the built app ------------------------------------

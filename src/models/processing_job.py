@@ -21,7 +21,7 @@ class ProcessingJob(db.Model):
     # Job type: transcribe, summarize, reprocess_transcription, reprocess_summary
     job_type = db.Column(db.String(50), nullable=False)
 
-    # Status: queued, processing, completed, failed
+    # Status: queued, processing, completed, failed, canceled (retired jobs).
     status = db.Column(db.String(20), default='queued', nullable=False, index=True)
 
     # JSON blob for job-specific parameters (language, min_speakers, custom_prompt, etc.)
@@ -121,7 +121,6 @@ class ProcessingJob(db.Model):
         'summarize': 'summarizing',
         'reprocess_summary': 'summarizing',
         'translate_transcription': 'translating',
-        'index_chunks': 'indexing',
     }
 
     def job_stage(self):
@@ -130,7 +129,7 @@ class ProcessingJob(db.Model):
         queued, completed and failed for a job in that status. For a running
         job: the step its worker reported (titling,
         summarizing), else the step of its type (converting, assembling,
-        joining, transcribing, summarizing, translating, indexing).
+        joining, transcribing, summarizing, translating).
         """
         if self.status != 'processing':
             return self.status

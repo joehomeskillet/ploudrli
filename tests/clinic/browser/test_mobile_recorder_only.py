@@ -22,7 +22,7 @@ DESKTOP_ROUTES = (
     "/admin#/wortschatz", "/admin#/befehle-vorlagen", "/admin#/sprachprofile", "/admin#/vorgaben",
     "/admin#/import", "/admin#/verarbeitung", "/admin#/aktivitaet", "/admin#/verzeichnis",
     "/admin#/system/audit", "/admin#/system/statistik", "/admin#/system/einstellungen", "/admin#/system/modelle",
-    "/account", "/group-management", "/inquire",
+    "/account", "/group-management",
 )
 
 
@@ -49,12 +49,7 @@ def test_desktop_only_path(browser, app_base, role_states, path, size):
     with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
         page = context.new_page()
         response = page.goto(app_base + path)
-        if path == "/inquire":
-            assert response.status == 403
-            refusal = context.request.get(app_base + path, headers={"Accept": "application/json"})
-            assert refusal.status == 403
-            assert refusal.json()["code"] == "clinic_feature_disabled"
-        elif path == "/group-management":
+        if path == "/group-management":
             assert response.status == 200 and page.url == app_base + path
         expect(page.get_by_role("heading", name=HINT, exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
@@ -251,12 +246,11 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             ("/admin#/benutzer", "admin", '[data-testid="clinic-users-view"]'),
             ("/account", "account", '#global-header[data-v-app]'),
             ("/group-management", "group-management", '[data-error-view="page"]'),
-            ("/inquire", "inquire", '[data-error-view="page"]'),
         ):
             if (name == "group-management") != (role == "author"):
                 continue
             response = page.goto(app_base + path)
-            refused = name in ("group-management", "inquire")
+            refused = name == "group-management"
             if refused:
                 assert response.status == 403
             if mobile:

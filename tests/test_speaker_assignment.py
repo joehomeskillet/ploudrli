@@ -1,6 +1,6 @@
 """Speaker renames run the same steps from the web app and API v1 (#412 audit P10).
 
-Both the API v1 and the web app use apply_speaker_names to rebuild Inquire chunks.
+Both API v1 and the web app use apply_speaker_names to update the transcript.
 
 SHARED-DB: the user, recording and token are removed afterwards.
 """
@@ -56,15 +56,13 @@ def world():
 
 
 def _effects():
-    return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)))
+    return patch("src.services.speaker.update_voice_profiles", return_value=(0, 0))
 
 
 @pytest.mark.parametrize("via", ["api_v1", "web"])
-def test_rename_reindexes_the_transcript(world, via):
+def test_rename_updates_the_transcript(world, via):
     ids = world
-    reindex, voices = _effects()
-    with reindex as m_reindex, voices:
+    with _effects():
         if via == "api_v1":
             with session_client(ids["user"]) as c:
                 resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
@@ -76,15 +74,13 @@ def test_rename_reindexes_the_transcript(world, via):
             resp = c.post(f"/recording/{ids['rec']}/update_speakers",
                           json={"speaker_map": {"SPEAKER_00": {"name": "Jane Doe", "isMe": False}}})
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
-    m_reindex.assert_called_once_with(ids["rec"])
     with app.app_context():
         assert "Jane Doe" in db.session.get(Recording, ids["rec"]).transcription
 
 
 def test_rename_queues_a_new_summary_when_requested(world):
     ids = world
-    reindex, voices = _effects()
-    with reindex, voices, patch.object(job_queue, "enqueue", return_value=3) as enq:
+    with _effects(), patch.object(job_queue, "enqueue", return_value=3) as enq:
         with session_client(ids["user"]) as c:
             resp = c.put(f"/api/v1/recordings/{ids['rec']}/speakers/assign",
                          json={"speaker_map": {"SPEAKER_01": "Bob"}, "regenerate_summary": True})

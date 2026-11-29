@@ -274,8 +274,6 @@ def test_one_line_per_service_with_the_host_only():
     environ = {
         'ASR_BASE_URL': 'http://192.168.1.20:9000  # the GPU box',
         'TEXT_MODEL_BASE_URL': 'http://user:secret-password@llm.example.com/v1/private-path?api_key=sk-secret',
-        'CHAT_MODEL_BASE_URL': 'https://openrouter.ai/api/v1',
-        'EMBEDDING_BASE_URL': 'http://embeddings:8080',
         'TRANSLATION_MODEL_BASE_URL': '',
     }
     lines = ow.plain_http_warnings(environ)
@@ -290,8 +288,8 @@ def test_one_line_per_service_with_the_host_only():
 
 def test_the_warnings_are_logged_at_startup(caplog):
     caplog.set_level(logging.WARNING)
-    lines = ow.log_plain_http_warnings(app, {'EMBEDDING_BASE_URL': 'http://172.16.4.4:8080/v1'})
+    lines = ow.log_plain_http_warnings(app, {'TRANSLATION_MODEL_BASE_URL': 'http://172.16.4.4:8080/v1'})
     assert len(lines) == 1
-    assert any('embedding service (EMBEDDING_BASE_URL)' in r.getMessage() and r.levelno == logging.WARNING
+    assert any('translation model (TRANSLATION_MODEL_BASE_URL)' in r.getMessage() and r.levelno == logging.WARNING
                for r in caplog.records)
     assert ow.log_plain_http_warnings(app, {}) == []

@@ -131,14 +131,6 @@ _ADMIN = _split("""
 """)
 
 _DISABLED = {
-    'chat': """
-        recordings.chat_with_transcription recordings.download_chat_word
-        api_v1.chat_with_recording""",
-    'inquire': """
-        inquire.create_inquire_session inquire.download_inquire_conversation
-        inquire.get_available_filters inquire.get_inquire_sessions inquire.inquire
-        inquire.inquire_chat inquire.inquire_search api_v1.inquire_v1
-        admin.admin_inquire_status admin.admin_process_recordings_for_inquire""",
     'speaker_identification': """
         speakers.clear_speaker_embeddings speakers.create_speaker
         speakers.delete_all_speakers speakers.delete_speaker speakers.delete_voice_sample
@@ -158,8 +150,6 @@ _DISABLED = {
         api_v1.batch_delete_recordings admin.admin_delete_user""",
     'cloud_provider_selection': """
         admin.admin_discover_transcription_models admin.admin_save_visible_models""",
-    'generic_admin_content_access': """
-        admin.migrate_existing_recordings_api""",
 }
 
 # Recording routes by the action they need. The recording id is in the URL.
@@ -180,7 +170,7 @@ _RECORDING = {
         api_v1.replace_summary api_v1.start_transcription api_v1.update_recording
         folders.assign_recording_folder
         recordings.add_tag_to_recording recordings.remove_tag_from_recording
-        recordings.reorder_recording_tags recordings.process_recording_chunks_endpoint
+        recordings.reorder_recording_tags
         recordings.reprocess_transcription recordings.reset_status
         recordings.save_summary_prompt_route recordings.toggle_archive
         recordings.toggle_deletion_exempt recordings.toggle_highlight

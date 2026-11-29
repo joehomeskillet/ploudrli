@@ -24,6 +24,10 @@ Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionier
 ## FX-rta93 – Typfilter in Aufnahmen
 
 Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
+## SA-56 – Assistent und semantischer Index
+
+Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Die Staging-Abnahme steht aus.
+
 ## SA-46 – Unbenutzte Oberflächenbausteine
 
 Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Die Staging-Abnahme steht aus.

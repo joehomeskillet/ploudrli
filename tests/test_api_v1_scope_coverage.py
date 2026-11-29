@@ -17,8 +17,8 @@ EXPECTED = {
              "get_transcript", "get_summary", "get_notes", "get_recording_status", "get_recording_speakers",
              "download_audio"},
     "write": {"update_recording", "replace_notes", "replace_summary", "assign_speakers", "batch_update_recordings"},
-    "process": {"inquire_v1", "api_regenerate_title", "start_transcription", "start_summarization",
-                "chat_with_recording", "batch_transcribe_recordings"},
+    "process": {"api_regenerate_title", "start_transcription", "start_summarization",
+                "batch_transcribe_recordings"},
     "delete": {"delete_recording", "delete_recording_audio", "batch_delete_recordings"},
     "": {"get_current_token", "revoke_current_token", "get_capabilities", "exchange_sso_token"},      # any valid token
     "public": {"get_sso_status"},   # no authentication; a token sent there is ignored

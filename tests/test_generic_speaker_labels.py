@@ -4,7 +4,7 @@ The rule is src/utils/speaker_labels.py, with a JavaScript twin tested against
 the same table (tests/fixtures/speaker_label_cases.json). The transcript
 keeps its labels; every store and list that holds people leaves them out:
 saved speakers, voice samples, snippets, participants, the Speakers filters,
-speaker search, API v1 and the speaker name of Inquire chunks.
+speaker search and API v1.
 
 SHARED-DB: every assertion is scoped to the user and recordings the test made.
 """
@@ -85,14 +85,6 @@ def test_real_speaker_names_and_participants():
     assert clean_participants('') == ''
 
 
-def test_the_library_helper_follows_the_rule():
-    from src.services.library_labels import is_generic_speaker
-    for label in ('SPEAKER_00', 'Speaker 1', 'unknown', 'spk_2', '', None):
-        assert is_generic_speaker(label)
-    for name in ('Dana', 'Speaker Johnson', 'A'):
-        assert not is_generic_speaker(name)
-
-
 # ---------------------------------------------------------- stores and lists
 
 from src.app import app, db  # noqa: E402
@@ -158,8 +150,6 @@ def world():
         Speaker.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         if ids:
             Recording.query.filter(Recording.id.in_(ids)).delete(synchronize_session=False)
-        from src.models import InquireSession
-        InquireSession.query.filter_by(user_id=user.id).delete(synchronize_session=False)
         User.query.filter_by(id=user.id).delete(synchronize_session=False)
         db.session.commit()
 
@@ -212,34 +202,6 @@ def test_only_the_named_speaker_is_stored(world, route):
     assert by_label['Dana Lee']['identified_name'] == 'Dana Lee' and by_label['Dana Lee']['speaker_id'] == dana.id
     # The unnamed turn is still shown, as a label without a person.
     assert by_label['SPEAKER_01']['identified_name'] is None and by_label['SPEAKER_01']['speaker_id'] is None
-
-
-def test_inquire_chunks_carry_names_only(world):
-    import src.services.embeddings as emb
-    user, rec = world['user'], world['recording']([
-        {'speaker': 'Dana Lee', 'sentence': 'word ' * 200, 'start_time': 0.0, 'end_time': 60.0},
-        {'speaker': 'SPEAKER_01', 'sentence': 'other ' * 200, 'start_time': 60.0, 'end_time': 120.0},
-        {'speaker': 'UNKNOWN_SPEAKER', 'sentence': 'third ' * 200, 'start_time': 120.0, 'end_time': 180.0},
-        {'speaker': 'Speaker 2', 'sentence': 'fourth ' * 200, 'start_time': 180.0, 'end_time': 240.0},
-    ], embeddings=False)
-    with patch.object(emb, 'EMBEDDINGS_AVAILABLE', False), patch.object(emb, 'generate_embeddings', return_value=[]):
-        assert emb.process_recording_chunks(rec.id) is True
-    chunks = TranscriptChunk.query.filter_by(recording_id=rec.id).order_by(TranscriptChunk.chunk_index).all()
-    assert len(chunks) >= 4
-    assert {c.speaker_name for c in chunks} == {'Dana Lee', None}
-    # The text of the chunk keeps the label: it is the transcript.
-    assert any('SPEAKER_01:' in c.content for c in chunks)
-    assert all(c.speaker_name is None for c in chunks if c.content.startswith(('SPEAKER_01', 'UNKNOWN_SPEAKER', 'Speaker 2')))
-
-
-def test_chunk_metadata_rule():
-    from src.transcript_chunking import _finalize_segment_chunk
-    seg = lambda speaker: {'speaker': speaker, 'text': 'hello there', 'start': 0.0, 'end': 1.0}
-    assert _finalize_segment_chunk([seg('Dana'), seg('Dana'), seg('SPEAKER_01')])['speaker_name'] == 'Dana'
-    # The dominant voice is unnamed: no person is credited with the chunk.
-    assert _finalize_segment_chunk([seg('SPEAKER_01'), seg('SPEAKER_01'), seg('Dana')])['speaker_name'] is None
-    assert _finalize_segment_chunk([seg('Speaker 1')])['speaker_name'] is None
-    assert 'SPEAKER_01: hello there' in _finalize_segment_chunk([seg('SPEAKER_01')])['text']
 
 
 @pytest.mark.parametrize('typed', ['Speaker 1', 'SPEAKER_07', 'unknown speaker', 'Sprecher 2'])
@@ -479,28 +441,6 @@ def test_the_recording_list_ignores_a_label_filter(world):
     assert ids('speaker:speaker_1') == everything
     # Beside a real name, only the real name filters.
     assert ids('speaker:SPEAKER_00 speaker:Dana_Lee') == {named.id}
-
-
-def test_inquire_filters_list_people_only(world):
-    import src.api.inquire as inquire_api
-    from src.models import InquireSession
-    from src.services.assistant_events import filters_from_request
-    user = world['user']
-    world['recording'](participants='Dana Lee, SPEAKER_01, UNKNOWN_SPEAKER')
-    world['recording'](participants='Speaker 2, Kim')
-    client = _client(user)
-    with patch.object(inquire_api, 'ENABLE_INQUIRE_MODE', True):
-        body = client.get('/api/inquire/available_filters').get_json()
-        assert body['speakers'] == ['Dana Lee', 'Kim']
-        created = client.post('/api/inquire/sessions', json={'filter_speakers': ['SPEAKER_00', 'Dana Lee']})
-    assert created.status_code in (200, 201), created.data
-    session = InquireSession.query.filter_by(user_id=user.id).order_by(InquireSession.id.desc()).first()
-    assert json.loads(session.filter_speakers) == ['Dana Lee']
-
-    assert filters_from_request({'filter_speakers': ['SPEAKER_00', 'Dana Lee', 'speaker 4']}) == {'speaker_names': ['Dana Lee']}
-    assert filters_from_request({'filter_speakers': ['SPEAKER_00']}) == {}
-    assert filters_from_request({'filter_speakers': ['Dana Lee'], 'filter_tags': [3]}) == \
-        {'tag_ids': [3], 'speaker_names': ['Dana Lee']}
 
 
 def test_api_v1_search_ignores_a_label_as_speaker(world):

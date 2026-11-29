@@ -1,4 +1,4 @@
-"""Date handling fixes from the #412 audit (search, Inquire, edits, watch folder, API v1).
+"""Date handling fixes from the #412 audit (search, edits, watch folder, API v1).
 
 Dates are stored as naive UTC. These tests pin how calendar-day questions are
 answered in the viewer's timezone and that no end day is dropped.
@@ -104,20 +104,6 @@ def test_last_month_includes_its_last_day(world):
         resp = c.get("/api/recordings", query_string={"q": "date:lastmonth", "tz": "UTC"})
     assert "Morning Tokyo" in {r["title"] for r in resp.get_json()["recordings"]}
 
-
-# ------------------------------------------------------- B1: Inquire filters
-
-def test_inquire_filter_dates_are_plain_iso(world):
-    ids = world
-    c = _Client(app, app.response_class, use_cookies=True)
-    with c.session_transaction() as sess:
-        sess["_user_id"] = str(ids["user"])
-    resp = c.get("/api/inquire/available_filters")
-    body = resp.get_json(silent=True) or {}
-    if resp.status_code != 200 or "recordings" not in body:
-        pytest.skip("Inquire mode disabled in this environment")
-    dates = [r["meeting_date"] for r in body["recordings"] if r["id"] in (ids["a"], ids["b"])]
-    assert dates and all(re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$", d) for d in dates)
 
 
 # --------------------------------------------- B5: date-only meeting_date edit

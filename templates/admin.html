@@ -1087,7 +1087,7 @@
                     'admin_default_title_prompt',
                     'admin_default_contextual_speaker_prompt',
                     'llm_temperature_summary', 'llm_temperature_title',
-                    'llm_temperature_chat', 'llm_temperature_event',
+                    'llm_temperature_event',
                     'voice_space_current', 'voice_space_legacy',
                     'voice_embedding_reference',
                 ]);
@@ -1238,7 +1238,7 @@
                 };
                 // A model that costs nothing and runs locally reads "Local", not $0.
                 const formatModelCost = (m) => {
-                    const local = overview.value && (m.kind === 'embedding' ? overview.value.usage.embeddings_local : overview.value.usage.models_local);
+                    const local = overview.value && m.kind !== 'embedding' && overview.value.usage.models_local;
                     return m.cost === 0 && local ? _t('adminDashboard.tokenUsage.local') : formatCost(m.cost);
                 };
                 const formatSeconds = (s) => {

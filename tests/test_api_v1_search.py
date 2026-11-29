@@ -153,25 +153,7 @@ def test_bad_parameters(world, params):
     assert resp.status_code == 400 and resp.get_json()["code"] == "invalid_parameter"
 
 
-def test_semantic_mode(world):
-    from src.services import search_v1
-    with patch.object(search_v1, "semantic_available", return_value=False):
-        resp = _search(world, q="budget", mode="semantic")
-        assert resp.status_code == 409 and resp.get_json()["code"] == "semantic_unavailable"
-        assert _ok(world, q="budget", mode="auto")["mode_used"] == "keyword"
-
-    class Chunk:
-        recording_id = world["sync"]
-        start_time, end_time, speaker_name = 754.2, 761.0, "Dana"
-        content = "So the budget freeze applies to travel only."
-
-        @property
-        def recording(self):
-            return db.session.get(Recording, world["sync"])
-
-    with patch.object(search_v1, "semantic_available", return_value=True), \
-            patch("src.services.embeddings.semantic_search_chunks", return_value=[(Chunk(), 0.82)]) as sem:
-        body = _ok(world, q="spending pause", mode="auto")
-    assert body["mode_used"] == "semantic"
-    assert body["results"][0]["score"] == 0.82 and body["results"][0]["speaker"] == "Dana"
-    assert sem.call_args.args[2]["recording_ids"] and world["theirs"] not in sem.call_args.args[2]["recording_ids"]
+def test_retired_semantic_mode_falls_back_only_in_auto(world):
+    resp = _search(world, q="budget", mode="semantic")
+    assert resp.status_code == 409 and resp.get_json()["code"] == "semantic_unavailable"
+    assert _ok(world, q="budget", mode="auto")["mode_used"] == "keyword"

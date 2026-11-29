@@ -733,7 +733,7 @@
                                             <option value="{{ current_user.output_language }}" selected>{{ current_user.output_language }}</option>
                                             {% endif %}
                                         </select>
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.languageForSummaries">Language for titles, summaries, chat, and translation. Leave on Default to follow the model's own behaviour.</p>
+                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.languageForSummaries">Language for titles, summaries, and translation. Leave on Default to follow the model's own behaviour.</p>
                                     </div>
                                     <div>
                                         <label for="timezone_select" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.timezone">Timezone</label>
@@ -745,20 +745,6 @@
                                         </select>
                                         <input type="hidden" name="detected_timezone" id="detected_timezone" value="">
                                         <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.timezoneHelp">Used for dates in titles from naming templates. Dates shown on pages always follow this device.</p>
-                                    </div>
-                                </div>
-
-                                <!-- The assistant's name (src/utils/assistant_name.py),
-                                     shown in the recording chat and on the Ask
-                                     page; empty means Ambrose. -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="preferences.assistantSection">Assistant</h3>
-                                <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
-                                    <div>
-                                        <label for="assistant_name" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="preferences.assistantName">Assistant's name</label>
-                                        <input type="text" name="assistant_name" id="assistant_name" maxlength="40" autocomplete="off" spellcheck="false"
-                                               value="{{ current_user.assistant_name or '' }}" placeholder="Ambrose"
-                                               class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="preferences.assistantNameHelp">The name you see in the recording chat and on the library page. Leave it empty to use Ambrose.</p>
                                     </div>
                                 </div>
 

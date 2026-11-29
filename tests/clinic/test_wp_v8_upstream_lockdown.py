@@ -32,7 +32,6 @@ HIDDEN = {
     "/admin": {
         "Default prompts tab": ("generative_summary", ["activeTab = 'prompts'", "activeTab !== 'prompts'"]),
         "Groups tab": ("internal_sharing", ["activeTab = 'groups'", "activeTab !== 'groups'"]),
-        "Vector store tab": ("inquire", ["activeTab = 'vectorstore'", "activeTab !== 'vectorstore'"]),
     },
 }
 
@@ -112,6 +111,12 @@ def test_webhooks_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstream_pa
         body = pages["/account"]
         for marker in ('id="tab-webhooks"', 'id="content-webhooks"', "account-webhooks.js"):
             assert marker not in body, marker
+
+
+def test_vector_store_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstream_pages):
+    for pages in (clinic_pages, upstream_pages):
+        for marker in ("activeTab = 'vectorstore'", "activeTab !== 'vectorstore'"):
+            assert marker not in pages["/admin"], marker
 
 
 def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):

@@ -104,4 +104,4 @@ Der Betrieb verwaltet diese Werte ausserhalb der Einstellungsseite:
 | `JOB_MAX_RETRIES` | Verarbeitungsversuche, standardmässig `3` |
 | `SESSION_COOKIE_SECURE`, Trusted-Proxy-Konfiguration | HTTPS-Cookies und vertrauenswürdige Weiterleitungsheader |
 
-Lassen Sie automatische Upstream-Watchfolder-Übernahme, automatische Exporte und Inquire-Indexierung ausgeschaltet. Ihr Vorhandensein im übernommenen Code ist kein freigegebener Klinikworkflow. Lokaler Dateiimport gehört zum Importagenten. Beachten Sie [Migration](migration-guide.md), bevor Sie Umgebungswerte einer Upstream-Installation übernehmen.
+Lassen Sie automatische Upstream-Watchfolder-Übernahme und automatische Exporte ausgeschaltet. Ihr Vorhandensein im übernommenen Code ist kein freigegebener Klinikworkflow. Lokaler Dateiimport gehört zum Importagenten. Beachten Sie [Migration](migration-guide.md), bevor Sie Umgebungswerte einer Upstream-Installation übernehmen.

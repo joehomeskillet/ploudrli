@@ -76,7 +76,8 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
 def test_a_summary_completes_without_a_webhook(rec):
     _, rid = rec
-    with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), \
+         patch.object(proc, "client", MagicMock()), \
          patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
         before = WebhookDelivery.query.count()
         proc.generate_summary_only_task(app.app_context(), rid)
@@ -88,7 +89,8 @@ def test_a_summary_completes_without_a_webhook(rec):
 def test_a_failed_summary_step_raises_without_a_webhook(rec):
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
-    with app.app_context(), patch.object(proc, "queue_inquire_chunks"), patch.object(proc, "client", MagicMock()), \
+    with app.app_context(), \
+         patch.object(proc, "client", MagicMock()), \
          patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
         before = WebhookDelivery.query.count()
         with pytest.raises(SummaryStepFailed):

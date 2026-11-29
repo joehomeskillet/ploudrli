@@ -1,4 +1,4 @@
-{#- The controls on the right of every page header: token budget, Ask Ambrose,
+{#- The controls on the right of every page header: token budget,
     New Recording and the user menu. The main app renders them inside its own
     Vue app; the other pages mount static/js/global-header.js on
     page-header.html, which provides the same state and methods, so every
@@ -131,20 +131,6 @@
 </div>
 {% else %}
     {% include 'components/token_budget_indicator.html' %}
-
-    <!-- Inquire / Install PWA / New Recording header buttons.
-         All three use the .btn .btn--sm primitive so their height
-         + padding + font size are identical; only the colour
-         intent differs (Inquire = quiet/highlighted, PWA Install
-         = primary-success, New Recording = primary). -->
-    <!-- Ask Ambrose: the library page (/inquire), with the assistant's
-         name and monogram (includes/assistant_avatar.html) -->
-    {% if inquire_mode_enabled %}
-    <a href="/inquire" class="btn btn--sm header-action" :aria-label="t('inquire.title', { name: assistantName })" style="background: var(--bg-accent); color: var(--text-accent); border-color: transparent;">
-        {% with avatar_size = 'sm' %}{% include 'includes/assistant_avatar.html' %}{% endwith %}
-        <span class="header-action__label hidden sm:inline" v-text="t('inquire.title', { name: assistantName })"></span>
-    </a>
-    {% endif %}
 
     <!-- Install PWA Button -->
     <button v-if="showInstallButton && !isPWAInstalled"

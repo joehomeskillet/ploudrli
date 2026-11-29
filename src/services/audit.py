@@ -66,6 +66,7 @@ FALLBACK_PREFIX = 'AUDIT-FALLBACK'
 _NONE = frozenset()
 # Keep historical events readable and filterable in the audit log.
 HISTORICAL_EVENTS = {
+    'admin.inquire.processed': ('admin', frozenset({'processed', 'failed', 'total', 'force'})),
     'audit.pruned': ('audit', frozenset({'count', 'cutoff'})),
     'recording.exported': ('access', frozenset({'count'})),
     'auth.sso.unlinked': ('auth', _NONE),
@@ -115,7 +116,6 @@ EVENTS = {
     'admin.user.deleted': ('admin', frozenset({'username', 'recordings_deleted'})),
     'admin.setting.changed': ('admin', frozenset({'key', 'old', 'new'})),
     'admin.retention.run': ('admin', frozenset({'checked', 'archived', 'already_archived', 'deleted_audio_only', 'deleted_full', 'errors'})),
-    'admin.inquire.processed': ('admin', frozenset({'processed', 'failed', 'total', 'force'})),
     # The log itself
     'audit.viewed': ('audit', frozenset({'filters'})),
     'audit.exported': ('audit', frozenset({'filters', 'count', 'format'})),

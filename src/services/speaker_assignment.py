@@ -1,7 +1,6 @@
 """Apply speaker names to a recording: one way for the web app and API v1.
 
-Both routes rebuild the Inquire chunks and keep their own access checks,
-input formats and response shapes.
+Both routes keep their own access checks, input formats and response shapes.
 """
 
 import json
@@ -14,7 +13,7 @@ def apply_speaker_names(recording, user, speaker_map, regenerate_summary=False):
     """Rename speakers in the transcript and run what follows a rename.
 
     speaker_map: {label: {'name': str, 'isMe': bool}}. Updates participants,
-    speaker usage and voice profiles, rebuilds the Inquire chunks, and queues
+    speaker usage and voice profiles, and queues
     a summary when requested. Returns a dict with
     summary_queued, embeddings_updated and snippets_created.
     """
@@ -66,10 +65,6 @@ def apply_speaker_names(recording, user, speaker_map, regenerate_summary=False):
     from src.services import audit
     audit.edited(recording, ['speakers'])
     db.session.commit()
-
-    # The transcript text changed: rebuild the Inquire chunks (background).
-    from src.api import recordings as recordings_api
-    recordings_api.reindex_recording_chunks_async(recording.id)
 
     summary_queued = False
     if regenerate_summary:

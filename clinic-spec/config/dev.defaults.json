@@ -119,8 +119,6 @@
     "user_webhooks": false,
     "auto_deletion": false,
     "email_exports": false,
-    "chat": false,
-    "inquire": false,
     "speaker_identification": false,
     "generative_summary": false,
     "mail_draft_runtime_enabled": false,

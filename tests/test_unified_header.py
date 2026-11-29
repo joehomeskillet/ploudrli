@@ -3,7 +3,7 @@
 The controls on the right of the header are one template,
 components/header-controls.html. The main app renders it in its own Vue app;
 account, admin and group management render it through page-header.html and
-static/js/global-header.js; Inquire includes it in its own header. These tests
+static/js/global-header.js. These tests
 pin that every page carries the shared menu and none keeps an old copy.
 
 SHARED-DB: the test users are removed afterwards.
@@ -82,17 +82,6 @@ def test_pages_outside_the_main_app_mount_the_header_app_and_drop_the_old_contro
     assert 'id="darkModeToggle"' not in html and 'id="userDropdownButton"' not in html
 
 
-def test_the_inquire_page_uses_the_shared_controls(admin_client):
-    from unittest.mock import patch
-    with patch("src.app.ENABLE_INQUIRE_MODE", True):
-        response = admin_client.get("/inquire")
-    if response.status_code != 200:
-        pytest.skip("Inquire mode is not available in this configuration")
-    html = response.get_data(as_text=True)
-    for marker in SHARED_MARKERS:
-        assert marker in html, marker
-
-
 def test_the_page_label_has_no_fallback_text_inside_v_text(admin_client):
     """Vue refuses to compile an element with both v-text and children, and
     the header app then renders nothing."""
@@ -113,7 +102,7 @@ def _source(*parts):
         return f.read()
 
 
-@pytest.mark.parametrize("template", ["inquire.html", "components/page-header.html"])
+@pytest.mark.parametrize("template", ["components/page-header.html"])
 def test_the_page_label_shows_from_768px(template):
     html = _source("templates", *template.split("/"))
     assert 't-meta hidden md:inline' in html and 't-meta hidden sm:inline' not in html

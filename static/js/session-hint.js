@@ -33,7 +33,7 @@
     function isApiRequest(url) {
         return typeof url === 'string' && (
             url.indexOf('/api/') === 0 || url.indexOf('/upload') === 0 || url.indexOf('/save') === 0 ||
-            url.indexOf('/recording/') === 0 || url.indexOf('/chat') === 0 || url.indexOf('/speakers') === 0);
+            url.indexOf('/recording/') === 0 || url.indexOf('/speakers') === 0);
     }
 
     /** True when the response means "your session is gone", not "the app said no". */

@@ -262,7 +262,6 @@ def _ingest(recording, connector, needs_chunking=False, task=None):
          patch.object(proc, 'is_video_file', return_value=False), \
          patch.object(proc, 'convert_if_needed', return_value=converted), \
          patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
          patch.object(proc, 'generate_title_task'), \
          patch.object(proc, 'generate_summary_only_task'), \
          patch.object(proc, 'chunking_service') as chunker:
@@ -305,7 +304,6 @@ def test_reprocessing_stores_normalized_labels(recording):
              patch.object(proc, 'is_video_file', return_value=False), \
              patch.object(proc, 'convert_if_needed', return_value=MagicMock(was_converted=False)), \
              patch.object(proc, 'client', MagicMock()), \
-             patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
              patch.object(proc, 'generate_title_task'), \
              patch.object(proc, 'generate_summary_only_task'), \
              patch.object(proc, 'chunking_service') as chunker:

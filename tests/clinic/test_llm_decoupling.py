@@ -70,7 +70,6 @@ def _transcribe(recording_id, llm):
          patch.object(proc, 'convert_if_needed', return_value=conv), \
          patch.object(proc, 'client', MagicMock()), \
          patch.object(proc, 'call_llm_completion', side_effect=llm), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
          patch.object(proc, 'chunking_service') as chunking:
         chunking.needs_chunking.return_value = False
         chunking.get_audio_duration.return_value = 60.0
@@ -120,8 +119,7 @@ def test_a_hung_llm_does_not_block_the_next_transcription(clinic_on, queue, worl
         try:
             from src.clinic.follow_up import run_follow_up
             with patch.object(proc, 'client', MagicMock(base_url=LOCAL_MODEL)), \
-                 patch.object(proc, 'call_llm_completion', side_effect=hung_llm), \
-                 patch.object(proc, 'ENABLE_INQUIRE_MODE', False):
+                 patch.object(proc, 'call_llm_completion', side_effect=hung_llm):
                 run_follow_up(app.app_context(), world['rec_a'], {'follow_up': True, 'summarize': True})
         except SummaryStepFailed:
             pass
@@ -156,8 +154,7 @@ def test_a_failed_summary_keeps_the_transcript_and_shows_the_failure(clinic_on, 
         raise RuntimeError('LLM unreachable')
 
     with patch.object(proc, 'client', MagicMock(base_url=LOCAL_MODEL)), \
-         patch.object(proc, 'call_llm_completion', side_effect=down), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False):
+         patch.object(proc, 'call_llm_completion', side_effect=down):
         with pytest.raises(SummaryStepFailed):
             run_follow_up(app.app_context(), world['rec_a'], {'follow_up': True, 'summarize': True})
 

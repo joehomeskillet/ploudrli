@@ -262,8 +262,6 @@ def test_the_default_partials_are_parsed():
     assert {'data-start-time', 'data-segment-index'} <= found['data']
     found = behaviours(_read(THEMES_DIR, 'default', 'status-area.html'))
     assert {'data-queue-float', 'data-queue-panel'} <= found['data']
-    found = behaviours(_read(THEMES_DIR, 'default', 'inquire-filters.html'))
-    assert 'inquireFilters.selectedTags' in found['models']
 
 
 # ---------------------------------------------------------------- registry, locales, previews

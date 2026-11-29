@@ -101,8 +101,7 @@ def _add_token(uid, scopes=None):
 # ------------------------------------------------------------ updated_at
 
 def _no_side_effects():
-    return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)))
+    return patch("src.services.speaker.update_voice_profiles", return_value=(0, 0))
 
 
 WRITE_PATHS = {
@@ -125,8 +124,7 @@ WRITE_PATHS = {
 @pytest.mark.parametrize("path", sorted(WRITE_PATHS))
 def test_each_write_path_moves_updated_at(world, path):
     _backdate(world["rec"])
-    index, voices = _no_side_effects()
-    with index, voices:
+    with _no_side_effects():
         resp = WRITE_PATHS[path](world, _session(world["me"]))
     assert resp.status_code in (200, 201), (path, resp.get_data(as_text=True)[:300])
     assert _updated(world["rec"]) > PAST + timedelta(days=1000), path

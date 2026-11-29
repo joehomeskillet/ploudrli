@@ -33,7 +33,6 @@ def test_workflow_schema_on_startup(tmp_path: Path, scenario: str) -> None:
             "TMPDIR": str(tmp_path),
             "CLINIC_MODE": "1",
             "CLINIC_ORIGINALS_ROOT": str(tmp_path / "originals"),
-            "ENABLE_INQUIRE_MODE": "false",
         },
         capture_output=True,
         text=True,

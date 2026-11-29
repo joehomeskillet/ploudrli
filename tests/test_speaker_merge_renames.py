@@ -98,9 +98,8 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
-    with patch("src.api.recordings.reindex_recording_chunks_async") as m_reindex:
-        resp = _client(world["me"]).post("/speakers/merge",
-                                         json={"target_id": world["keep"], "source_ids": [world["old"]]})
+    resp = _client(world["me"]).post("/speakers/merge",
+                                     json={"target_id": world["keep"], "source_ids": [world["old"]]})
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["recordings_updated"] == 2
     with app.app_context():
@@ -118,7 +117,6 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         assert _speakers(world["theirs"])[:2] == (["Murtaza Nasir"], "Murtaza Nasir")   # another user
         assert db.session.get(Speaker, world["old"]) is None
     changed = sorted([world["only_old"], world["both"]])
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == changed
 
 
 def test_a_merge_preview_changes_nothing(world):
@@ -129,12 +127,10 @@ def test_a_merge_preview_changes_nothing(world):
         assert _speakers(world["only_old"])[0] == ["Murtaza Nasir", "Bob"]
 
 
-def test_a_rename_reaches_every_recording_and_rebuilds_their_chunks(world):
-    with patch("src.api.recordings.reindex_recording_chunks_async") as m_reindex:
-        resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
+def test_a_rename_reaches_every_recording(world):
+    resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
     assert resp.status_code == 200 and resp.get_json()["recordings_updated"] == 2
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["M. Nasir", "Bob"]
         assert _speakers(world["both"])[0] == ["M. Nasir", "Murtaza"]
         assert _speakers(world["theirs"])[0] == ["Murtaza Nasir"]
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == sorted([world["only_old"], world["both"]])

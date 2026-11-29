@@ -93,8 +93,7 @@ def test_title_generation_logs_no_title_at_info(world, log):
     with app.app_context():
         with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
              patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
-             patch.object(proc, "call_llm_completion", return_value=_completion(TITLE)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+             patch.object(proc, "call_llm_completion", return_value=_completion(TITLE)):
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).title == TITLE
@@ -111,8 +110,7 @@ def test_user_provided_title_is_not_logged_at_info(world, log):
         db.session.commit()
         with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
              patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
-             patch.object(proc, "call_llm_completion") as call, \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+             patch.object(proc, "call_llm_completion") as call:
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
         call.assert_not_called()
     _assert_only_at_debug(log, TITLE)
@@ -122,8 +120,7 @@ def test_summary_generation_logs_no_summary_at_info(world, log):
     with app.app_context():
         with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
              patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
-             patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+             patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).summary == SUMMARY
@@ -149,47 +146,6 @@ def _stream(texts):
         chunk.choices[0].delta.content = text
         chunks.append(chunk)
     return iter(chunks)
-
-
-def test_inquire_query_is_not_logged_at_info(world, log):
-    from sqlalchemy.orm import joinedload
-
-    def search(*args, **kwargs):
-        chunk = (db.session.query(TranscriptChunk).options(joinedload(TranscriptChunk.recording))
-                 .filter_by(id=world.chunk).first())
-        return [(chunk, 0.8)]
-
-    def llm(messages, **kwargs):
-        if kwargs.get("operation_type") == "query_routing":
-            return _llm_reply("RAG")
-        return _llm_reply(json.dumps(ENRICHED))
-
-    prev = app.config.get("WTF_CSRF_ENABLED")
-    app.config["WTF_CSRF_ENABLED"] = False
-    try:
-        client = app.test_client()
-        with client.session_transaction() as s:
-            s["_user_id"] = str(world.user)
-            s["_fresh"] = True
-        with patch("src.api.inquire.ENABLE_INQUIRE_MODE", True), \
-             patch("src.api.inquire.client", MagicMock()), \
-             patch("src.api.inquire.EMBEDDINGS_AVAILABLE", True), \
-             patch("src.api.inquire.call_llm_completion", side_effect=llm), \
-             patch("src.api.inquire.semantic_search_chunks", side_effect=search), \
-             patch("src.api.inquire.call_chat_completion", return_value=_stream([ANSWER])):
-            resp = client.post("/api/inquire/chat", json={"message": QUERY})
-            assert resp.status_code == 200
-            body = resp.get_data(as_text=True)
-            resp.close()
-    finally:
-        app.config["WTF_CSRF_ENABLED"] = prev
-    assert ANSWER in body
-    # The query, the search terms derived from it and the answer.
-    _assert_only_at_debug(log, QUERY, "xylophone contract")
-    default_log = _messages(log, at_least=logging.INFO)
-    assert "xylophone" not in default_log and "Ottoline" not in default_log
-    assert f"Query: {len(QUERY)} characters" in default_log
-    assert "Router decision: RAG" in default_log
 
 
 # --- transcription request parameters ---------------------------------------
@@ -347,7 +303,6 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
              patch.object(c, "with_options", return_value=c), \
              patch.object(llm, "client", c), patch.object(proc, "client", c), \
              patch.object(llm, "TEXT_MODEL_NAME", "fake-model"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
              pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()

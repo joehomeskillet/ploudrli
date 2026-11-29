@@ -22,7 +22,6 @@ from src.utils.localization import translate, api_error, default_language
 from src.utils.search import contains_pattern, LIKE_ESCAPE
 from src.services.retention import (is_recording_exempt_from_deletion, get_retention_days_for_recording,
                                     process_auto_deletion)
-from src.services.embeddings import EMBEDDINGS_AVAILABLE, process_recording_chunks
 from src.services.token_tracking import token_tracker
 from src.services.transcription_tracking import transcription_tracker
 from src.services.storage_quota import default_quota_mb
@@ -34,7 +33,6 @@ from src.utils.error_text import describe_error
 admin_bp = Blueprint('admin', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 
 # Global helpers (will be injected from app)
@@ -780,8 +778,7 @@ def admin_get_stats():
             'storage_used': storage_used or 0
         })
     
-    # AI requests this month: every model call except embeddings (chat,
-    # summaries, titles, speakers, Inquire). It replaces a "total
+    # AI requests this month exclude historical embedding calls. This replaces a "total
     # queries" figure that was a hard-coded 0.
     from datetime import date as _date
     from src.models import TokenUsage
@@ -849,7 +846,7 @@ def admin_get_token_stats():
         user_stats = token_tracker.get_user_stats()
 
         # Per-operation breakdown for the current month so the UI can show
-        # how the total splits across summarization, chat, embedding, etc.
+        # how the total splits across summarization, historical embedding calls, and other operations.
         today = date.today()
         op_rows = db.session.query(
             TokenUsage.operation_type,
@@ -875,10 +872,8 @@ def admin_get_token_stats():
             for r in op_rows
         ]
 
-        from src.services.embeddings import embeddings_are_local
         return jsonify({
             'today': today_usage,
-            'embeddings_local': embeddings_are_local(),
             'current_month': {
                 'tokens': current_month.get('tokens', 0),
                 'cost': current_month.get('cost', 0),
@@ -1086,7 +1081,7 @@ def admin_get_llm_temperatures():
 @admin_bp.route('/admin/llm-temperatures', methods=['POST'])
 @login_required
 def admin_set_llm_temperatures():
-    """Save or clear admin temperatures. Body: {"values": {"summary": 0.2, "chat": null, ...}}.
+    """Save or clear admin temperatures. Body: {"values": {"summary": 0.2, "title": null, ...}}.
 
     A number between 0 and 2 is saved; null or an empty string clears the admin
     value, so the built-in default applies again.
@@ -1361,12 +1356,6 @@ def get_auto_deletion_stats():
 
 
 
-@admin_bp.route('/api/admin/migrate_recordings', methods=['POST'])
-@login_required
-def migrate_existing_recordings_api():
-    return _retired_admin_feature('generic_admin_content_access')
-
-
 @admin_bp.route('/admin/transcription/discover-models', methods=['GET'])
 @login_required
 def admin_discover_transcription_models():
@@ -1426,285 +1415,6 @@ def admin_get_visible_models():
 def admin_save_visible_models():
     return _retired_admin_feature('cloud_provider_selection')
 
-
-@admin_bp.route('/admin/inquire/process-recordings', methods=['POST'])
-@login_required
-@audit.emits('admin.inquire.processed')
-def admin_process_recordings_for_inquire():
-    """Process recordings for inquire mode (chunk and embed them).
-
-    Default behaviour processes only recordings that do not yet have chunks.
-    Pass ``force=true`` in the JSON body to re-embed every completed
-    recording regardless of existing chunks. This is the migration path after
-    swapping ``EMBEDDING_MODEL`` or ``EMBEDDING_BASE_URL``: the old vectors
-    are deleted and replaced with vectors from the new configuration.
-
-    Body fields:
-        force (bool, optional, default false): re-embed all recordings
-        batch_size (int, optional, default 10): commit cadence
-        max_recordings (int, optional): cap the number processed in one call
-    """
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        data = request.json or {}
-        batch_size = int(data.get('batch_size', 10) or 10)
-        max_recordings = data.get('max_recordings', None)
-        force = bool(data.get('force', False))
-
-        if force:
-            # Re-embed every recording that has a usable transcription, plus
-            # any recording that already has chunks stored. The chunks-already-
-            # stored case matters because a recording can be in a non-COMPLETED
-            # state (PROCESSING, SUMMARIZING, FAILED) while still holding stale
-            # vectors from the previous embedding configuration. Filtering on
-            # status alone leaves those ghost chunks behind and produces the
-            # "X.shape[1] == new while Y.shape[1] == old" warnings on every
-            # subsequent search until they are cleaned up.
-            recordings_with_chunks_subq = db.session.query(
-                TranscriptChunk.recording_id
-            ).distinct()
-            recordings_needing_processing = Recording.query.filter(
-                db.or_(
-                    db.and_(
-                        Recording.status == 'COMPLETED',
-                        Recording.transcription.isnot(None),
-                        Recording.transcription != '',
-                    ),
-                    Recording.id.in_(recordings_with_chunks_subq),
-                )
-            ).all()
-        else:
-            # Only process recordings that have no chunks yet.
-            recordings_with_chunks = db.session.query(TranscriptChunk.recording_id).distinct()
-            recordings_needing_processing = Recording.query.filter(
-                Recording.status == 'COMPLETED',
-                Recording.transcription.isnot(None),
-                Recording.transcription != '',
-                ~Recording.id.in_(recordings_with_chunks)
-            ).all()
-
-        if max_recordings:
-            recordings_needing_processing = recordings_needing_processing[:int(max_recordings)]
-
-        total_to_process = len(recordings_needing_processing)
-
-        if total_to_process == 0:
-            return jsonify({
-                'success': True,
-                'message': translate('server.apiMessage.noRecordingsToReembed' if force
-                                     else 'server.apiMessage.inquireAllProcessed'),
-                'processed': 0,
-                'total': 0,
-                'force': force,
-            })
-
-        processed = 0
-        failed = []
-
-        # Number of times to retry each recording after the first pass. The
-        # underlying _api_embed already retries transient errors; this layer
-        # catches whole-pipeline failures (DB lock contention, partial
-        # provider responses, anything that produced a False return).
-        retry_passes = max(0, int(data.get('retry_passes', 2)))
-
-        def _attempt_recording(recording, attempt_label):
-            """Run process_recording_chunks for one recording.
-
-            Returns ``(success: bool, error: Optional[str])``. Any exception
-            is caught and converted to an error string so a single bad row
-            cannot abort the whole sweep.
-            """
-            try:
-                ok = process_recording_chunks(recording.id)
-            except Exception as exc:
-                current_app.logger.error(
-                    f"Admin API: Failed to process recording {recording.id} "
-                    f"({attempt_label}): {exc}"
-                )
-                # The kind of the error only: its text can quote the transcript.
-                return False, describe_error(exc)
-            if ok:
-                current_app.logger.info(
-                    f"Admin API: {'Re-embedded' if force else 'Processed chunks for'} "
-                    f"recording ({attempt_label}): {recording.id}"
-                )
-                return True, None
-            return False, 'Processing returned false'
-
-        # First pass: try every recording once.
-        retry_queue = []
-        for recording in recordings_needing_processing:
-            ok, err = _attempt_recording(recording, 'pass 1')
-            if ok:
-                processed += 1
-            else:
-                retry_queue.append((recording, err))
-
-            if processed % batch_size == 0:
-                db.session.commit()
-
-        # Subsequent passes: retry any recording that did not succeed.
-        # Backoff between passes lets a temporarily overloaded provider
-        # recover before we hammer it again.
-        for pass_num in range(2, retry_passes + 2):
-            if not retry_queue:
-                break
-            import time as _t
-            _t.sleep(min(15, 2 ** (pass_num - 1)))
-            current_app.logger.info(
-                f"Admin API: retry pass {pass_num} on {len(retry_queue)} recordings"
-            )
-            still_failing = []
-            for recording, prev_err in retry_queue:
-                ok, err = _attempt_recording(recording, f'pass {pass_num}')
-                if ok:
-                    processed += 1
-                else:
-                    still_failing.append((recording, err or prev_err))
-            retry_queue = still_failing
-
-        # Anything still in retry_queue after the last pass is recorded as failed.
-        for recording, err in retry_queue:
-            # Ids and the kind of the error. The recordings belong to other
-            # users, so no title is returned to the administrator.
-            failed.append({
-                'id': recording.id,
-                'reason': err or 'Processing returned false',
-                'attempts': retry_passes + 1,
-            })
-
-        audit.record_in_tx('admin.inquire.processed', details={
-            'processed': processed, 'failed': len(failed),
-            'total': total_to_process, 'force': force})
-        db.session.commit()
-
-        # On a successful force re-embed, refresh the stored identifier so the
-        # mismatch warning clears.
-        if force and processed > 0 and not failed:
-            try:
-                from src.models import SystemSetting
-                from src.services.embeddings import EMBEDDING_IDENTIFIER
-                SystemSetting.set_setting(
-                    key='embedding_identifier',
-                    value=EMBEDDING_IDENTIFIER,
-                    description='Identifier of the embedding provider and model that produced the stored chunk vectors. Used to detect dimensionality and semantic-space mismatches at startup.',
-                    setting_type='string',
-                )
-            except Exception as e:
-                current_app.logger.warning(f"Failed to refresh embedding_identifier after re-embed: {e}")
-
-        if force:
-            message = translate('server.apiMessage.embeddingsReembeddedCount',
-                                processed=processed, total=total_to_process)
-        else:
-            message = translate('server.apiMessage.embeddingsProcessedCount',
-                                processed=processed, total=total_to_process)
-        return jsonify({
-            'success': True,
-            'message': message,
-            'processed': processed,
-            'total': total_to_process,
-            'failed': failed,
-            'force': force,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error in admin process recordings endpoint: {e}")
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-
-
-
-@admin_bp.route('/admin/inquire/status', methods=['GET'])
-@login_required
-def admin_inquire_status():
-    """Get the status of recordings for inquire mode."""
-    if not current_user.is_admin:
-        return jsonify(api_error('unauthorized')), 403
-
-    try:
-        from src.services.embeddings import (
-            EMBEDDING_MODEL, EMBEDDING_BASE_URL, EMBEDDING_IDENTIFIER,
-            USE_API_EMBEDDINGS, EMBEDDING_DIMENSIONS,
-        )
-        from src.models import SystemSetting, TokenUsage
-        from sqlalchemy import func
-
-        # Count total completed recordings
-        total_completed = Recording.query.filter_by(status='COMPLETED').count()
-
-        # Count recordings with transcriptions
-        recordings_with_transcriptions = Recording.query.filter(
-            Recording.status == 'COMPLETED',
-            Recording.transcription.isnot(None),
-            Recording.transcription != ''
-        ).count()
-
-        # Count recordings that have been processed for inquire mode
-        processed_recordings = db.session.query(Recording.id).join(
-            TranscriptChunk, Recording.id == TranscriptChunk.recording_id
-        ).distinct().count()
-
-        # Count recordings that still need processing (have transcription but no chunks)
-        need_processing = db.session.query(func.count(Recording.id)).filter(
-            Recording.status == 'COMPLETED',
-            Recording.transcription.isnot(None),
-            Recording.transcription != '',
-            ~Recording.id.in_(db.session.query(TranscriptChunk.recording_id).distinct())
-        ).scalar() or 0
-
-        # Total chunks across the system
-        total_chunks = TranscriptChunk.query.count()
-
-        # Detect embedded chunks that pre-date the current configuration. The
-        # stored identifier is what produced the existing vectors; if it does
-        # not match the current EMBEDDING_IDENTIFIER, those chunks are stale
-        # and Inquire mode will return wrong results until they are re-embedded.
-        stored_identifier = SystemSetting.get_setting('embedding_identifier', None)
-        if stored_identifier is None:
-            legacy = SystemSetting.get_setting('embedding_model_name', None)
-            stored_identifier = f"local::{legacy}" if legacy else None
-
-        identifier_mismatch = bool(
-            stored_identifier and stored_identifier != EMBEDDING_IDENTIFIER and total_chunks > 0
-        )
-
-        # Embedding-API usage aggregates (lifetime totals across all users).
-        usage_rows = TokenUsage.query.filter_by(operation_type='embedding').all()
-        embedding_usage = {
-            'total_tokens': sum(u.total_tokens for u in usage_rows),
-            'total_cost': sum((u.cost or 0.0) for u in usage_rows),
-            'request_count': sum(u.request_count for u in usage_rows),
-        }
-
-        return jsonify({
-            'total_completed_recordings': total_completed,
-            'recordings_with_transcriptions': recordings_with_transcriptions,
-            'processed_for_inquire': processed_recordings,
-            'need_processing': need_processing,
-            'total_chunks': total_chunks,
-            'embeddings_available': EMBEDDINGS_AVAILABLE,
-            # Embedding configuration surfaced to the UI
-            'embedding_model': EMBEDDING_MODEL,
-            'embedding_provider': 'api' if USE_API_EMBEDDINGS else 'local',
-            # Chunking configuration (segment-aware since the speaker/timestamp
-            # chunk metadata rework; 'legacy' = plain 500-char windows)
-            'chunking_strategy': os.environ.get('CHUNKING_STRATEGY', 'segment').strip().lower(),
-            'chunk_target_chars': int(os.environ.get('CHUNK_TARGET_CHARS', '1400')),
-            'embedding_base_url': EMBEDDING_BASE_URL or None,
-            'embedding_dimensions_override': EMBEDDING_DIMENSIONS,
-            'embedding_identifier': EMBEDDING_IDENTIFIER,
-            'embedding_identifier_stored': stored_identifier,
-            'embedding_identifier_mismatch': identifier_mismatch,
-            # Embedding-API usage (only meaningful in API mode; local mode = 0)
-            'embedding_usage': embedding_usage,
-        })
-
-    except Exception as e:
-        current_app.logger.error(f"Error getting inquire status: {e}")
-        return jsonify({'error': str(e)}), 500
 
 # --- Group Management API (Admin Only) ---
 

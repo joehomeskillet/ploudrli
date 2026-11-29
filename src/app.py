@@ -59,24 +59,6 @@ import time
 from src.audio_chunking import AudioChunkingService, ChunkProcessingError, ChunkingNotSupportedError
 from src.utils.localization import api_error, format_number, translate
 
-# Optional imports for embedding functionality
-try:
-    import numpy as np
-    from sentence_transformers import SentenceTransformer
-    from sklearn.metrics.pairwise import cosine_similarity
-    EMBEDDINGS_AVAILABLE = True
-except ImportError as e:
-    EMBEDDINGS_AVAILABLE = False
-    # Create dummy classes to prevent import errors
-    class SentenceTransformer:
-        def __init__(self, *args, **kwargs):
-            pass
-        def encode(self, *args, **kwargs):
-            return []
-    
-    np = None
-    cosine_similarity = None
-
 # Load environment variables from .env file
 load_dotenv()
 
@@ -90,38 +72,6 @@ _SYSTEM_SETTING_MAP = {
     "VIDEO_RETENTION": ("video_retention", "VIDEO_RETENTION", False),
 }
 _self, __getattr__ = apply_hot_settings(__name__, _SYSTEM_SETTING_MAP)
-
-# Early check for Inquire Mode configuration (needed for startup message)
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
-
-# Auto-deletion and retention configuration
-
-# Permission-based deletion control
-
-# Video retention - when enabled, video files keep their video stream for playback
-
-# Log embedding status on startup. Two paths can power Inquire mode: a local
-# sentence-transformers model (full image) or an OpenAI-compatible HTTP
-# provider (works in the lite image too, as long as scikit-learn is present
-# for cosine similarity, which it is in both images).
-_inquire_uses_api = bool(os.environ.get('EMBEDDING_BASE_URL', '').strip())
-try:
-    from sklearn.metrics.pairwise import cosine_similarity as _has_sklearn  # noqa: F401
-    _SKLEARN_AVAILABLE = True
-except ImportError:
-    _SKLEARN_AVAILABLE = False
-
-if ENABLE_INQUIRE_MODE and EMBEDDINGS_AVAILABLE:
-    print("✅ Inquire Mode: Full semantic search enabled (local embedding model)")
-elif ENABLE_INQUIRE_MODE and _inquire_uses_api and _SKLEARN_AVAILABLE:
-    print("✅ Inquire Mode: Full semantic search enabled (API embedding provider)")
-elif ENABLE_INQUIRE_MODE and _inquire_uses_api and not _SKLEARN_AVAILABLE:
-    print("⚠️  Inquire Mode: Basic text search only (scikit-learn missing, cannot rank API embeddings)")
-elif ENABLE_INQUIRE_MODE and not EMBEDDINGS_AVAILABLE:
-    print("⚠️  Inquire Mode: Basic text search only (embedding dependencies not available)")
-    print("   To enable semantic search, install sentence-transformers locally OR set EMBEDDING_BASE_URL to use an OpenAI-compatible API.")
-elif not ENABLE_INQUIRE_MODE:
-    print("ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)")
 
 # Log auto-deletion status
 if _self.ENABLE_AUTO_DELETION:
@@ -427,7 +377,7 @@ register_change_tracking()
 from src.models import (
     User, Speaker, Recording, TranscriptChunk,
     Group, GroupMembership, Tag, RecordingTag,
-    TranscriptTemplate, InquireSession, SystemSetting, PushSubscription,
+    TranscriptTemplate, SystemSetting, PushSubscription,
     NamingTemplate, Folder, SpeakerSnippet,
     ProcessingJob, TokenUsage, TranscriptionUsage
 )
@@ -440,12 +390,6 @@ from src.utils import (
 )
 
 # Import service layer functions
-from src.services.embeddings import (
-    get_embedding_model, generate_embeddings,
-    serialize_embedding, deserialize_embedding, get_accessible_recording_ids,
-    process_recording_chunks, basic_text_search_chunks, semantic_search_chunks
-)
-from src.transcript_chunking import chunk_transcription
 from src.services.llm import (
     is_gpt5_model, is_using_openai_api, call_llm_completion, format_api_error_message
 )
@@ -764,25 +708,6 @@ def inject_ui_themes():
 
 
 @app.context_processor
-def inject_assistant_name():
-    """The assistant's name (src/utils/assistant_name.py) for the templates,
-    and for scripts through includes/i18n_bootstrap.html
-    (window.speakrAssistantName). The default for a visitor."""
-    from flask import has_request_context
-    from flask_login import current_user
-    from src.utils.assistant_name import assistant_name_of, assistant_initial
-    user = current_user if has_request_context() and current_user.is_authenticated else None
-    name = assistant_name_of(user)
-    return {'assistant_name': name, 'assistant_initial': assistant_initial(name)}
-
-
-@app.context_processor
-def inject_inquire_mode_flag():
-    """The shared header shows the Inquire button on every page."""
-    return {'inquire_mode_enabled': ENABLE_INQUIRE_MODE}
-
-
-@app.context_processor
 def inject_help_center_link():
     """Optional custom help link in the user menu (#371).
 
@@ -872,7 +797,6 @@ def handle_unauthorized():
     return redirect(_login_url(url_for(login_manager.login_view), request.url))
 
 
-# --- Embedding and Chunking Utilities ---
 
 from src.api.auth import auth_bp, init_auth_extensions
 from src.api.recordings import recordings_bp, init_recordings_helpers
@@ -880,7 +804,6 @@ from src.api.tags import tags_bp, init_tags_helpers
 from src.api.folders import folders_bp, init_folders_helpers
 from src.api.admin import admin_bp, can_manage_clinic_team, init_admin_helpers
 from src.api.speakers import speakers_bp, init_speakers_helpers
-from src.api.inquire import inquire_bp, init_inquire_helpers
 from src.api.templates import templates_bp, init_templates_helpers
 from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
@@ -915,7 +838,6 @@ init_tags_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf
 init_folders_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_admin_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_speakers_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
-init_inquire_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_templates_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter)
 init_system_helpers(has_recording_access=has_recording_access, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
 init_api_v1_helpers(has_recording_access=has_recording_access, get_user_recording_status=get_user_recording_status, set_user_recording_status=set_user_recording_status, enrich_recording_dict_with_user_status=enrich_recording_dict_with_user_status, bcrypt=bcrypt, csrf=csrf, limiter=limiter, chunking_service=chunking_service)
@@ -927,7 +849,6 @@ app.register_blueprint(tags_bp)
 app.register_blueprint(folders_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(speakers_bp)
-app.register_blueprint(inquire_bp)
 app.register_blueprint(templates_bp)
 app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)

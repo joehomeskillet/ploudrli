@@ -104,4 +104,4 @@ Operations manages these values outside the settings page:
 | `JOB_MAX_RETRIES` | Processing attempts, default `3` |
 | `SESSION_COOKIE_SECURE`, trusted-proxy configuration | HTTPS cookies and trusted forwarded headers |
 
-Keep upstream automatic watch-folder ingestion, automatic exports and Inquire indexing off. Their presence in inherited code is not an approved clinic workflow. Local file import belongs to the import agent. See [Migration](migration-guide.md) before carrying environment values from an upstream installation forward.
+Keep upstream automatic watch-folder ingestion and automatic exports off. Their presence in inherited code is not an approved clinic workflow. Local file import belongs to the import agent. See [Migration](migration-guide.md) before carrying environment values from an upstream installation forward.

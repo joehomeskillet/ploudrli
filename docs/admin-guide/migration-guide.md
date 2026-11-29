@@ -16,7 +16,7 @@ Verify the restore before applying changes. Retain the pre-upgrade set until acc
 
 Build the selected clinic revision as described in [Installation](../getting-started/installation.md). Preserve database, storage and signing-key mappings. Set `CLINIC_MODE=1` and configure approved local transcription services. If a text model is configured, use an approved local endpoint; do not set only a text-model API key and rely on a default address. See [Model configuration](model-configuration.md).
 
-Use the normal web sign-in with local accounts. Keep Entra and LDAP as prepared, disabled integrations; Windows single sign-on is not offered. Upstream `ENABLE_SSO` settings do not activate the clinic identity adapters. Keep `ENABLE_INQUIRE_MODE=false` for the clinic workspace. See [Sign-in and identity providers](sso-setup.md) and [Vector store](vector-store.md).
+Use the normal web sign-in with local accounts. Keep Entra and LDAP as prepared, disabled integrations; Windows single sign-on is not offered. Upstream `ENABLE_SSO` settings do not activate the clinic identity adapters. See [Sign-in and identity providers](sso-setup.md).
 
 ## 3. Initialize the schema
 

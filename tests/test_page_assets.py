@@ -65,7 +65,7 @@ def _read(rel):
 
 
 def test_page_templates_are_found():
-    assert {"index.html", "account.html", "admin.html", "inquire.html", "login.html"} <= set(PAGES)
+    assert {"index.html", "account.html", "admin.html", "login.html"} <= set(PAGES)
 
 
 @pytest.mark.parametrize("rel", PAGES)
@@ -250,10 +250,9 @@ def english_client():
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/account", "/admin", "/inquire"])
+@pytest.mark.parametrize("path", ["/", "/account", "/admin"])
 def test_rendered_pages_embed_the_users_language_before_i18n(german_client, path):
-    with patch("src.app.ENABLE_INQUIRE_MODE", True), patch("src.api.inquire.ENABLE_INQUIRE_MODE", True):
-        response = german_client.get(path)
+    response = german_client.get(path)
     assert response.status_code == 200, path
     html = response.get_data(as_text=True)
     assert "/static/css/tailwind.css" in html.split("</head>", 1)[0], path
@@ -352,7 +351,7 @@ def test_the_worker_answers_from_its_cache_only_for_its_own_release():
 SERVICE_WORKER_CLIENT = "filename='js/service-worker-client.js', v=app_version) }}\""
 
 
-@pytest.mark.parametrize("page", ["index.html", "account.html", "admin.html", "group-admin.html", "inquire.html"])
+@pytest.mark.parametrize("page", ["index.html", "account.html", "admin.html", "group-admin.html"])
 def test_signed_in_pages_register_the_service_worker(page):
     text = _read(page)
     assert text.count(SERVICE_WORKER_CLIENT + " data-register></script>") == 1, page
@@ -397,7 +396,7 @@ def test_theme_is_applied_before_first_paint(page):
         assert first_css == -1 or head.find(THEME_INCLUDE) < first_css, f"{page}: theme include after a stylesheet"
 
 
-@pytest.mark.parametrize("page", ["index.html", "inquire.html"])
+@pytest.mark.parametrize("page", ["index.html"])
 def test_scripts_follow_the_stylesheets(page):
     """No external script blocks the parser before the stylesheets are known.
 

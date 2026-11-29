@@ -279,10 +279,7 @@ def clinic_guard():
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
-        if request.endpoint == 'inquire.inquire':
-            return _page_refusal(refused)
-        return refused
+        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
 
     if not current_user.is_authenticated:
         return _unauthenticated()
