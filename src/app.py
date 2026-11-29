@@ -1045,17 +1045,10 @@ def handle_unauthorized():
     JSON parse errors — or worse, report an upload as successful after the
     redirect silently dropped the multipart body (issue #333).
 
-    A request is API-shaped when it targets an /api/ path or presented an
-    API token in any of the forms token_auth accepts; a token client
-    deserves a 401 whichever path it hits.
+    Use the same request negotiation as the clinic error pages, including
+    API token headers and clients that explicitly ask for JSON.
     """
-    presented_token = bool(
-        request.headers.get('Authorization', '').startswith('Bearer ')
-        or request.headers.get('X-API-Token')
-        or request.headers.get('API-Token')
-        or request.args.get('token')
-    )
-    if request.path.startswith('/api/') or presented_token:
+    if _clinic_errors.wants_json():
         response = jsonify(api_error('authentication_required'))
         response.status_code = 401
         response.headers['WWW-Authenticate'] = 'Bearer'
@@ -1086,7 +1079,6 @@ from src.api.naming_templates import naming_templates_bp
 from src.api.export_templates import export_templates_bp
 from src.api.initial_prompt_templates import initial_prompt_templates_bp
 from src.api.system import system_bp, init_system_helpers
-from src.api.push_notifications import push_bp
 from src.api.notifications import notifications_bp
 from src.api.api_v1 import api_v1_bp, init_api_v1_helpers
 from src.api.recording_sessions import recording_sessions_bp
@@ -1139,7 +1131,6 @@ app.register_blueprint(naming_templates_bp)
 app.register_blueprint(export_templates_bp)
 app.register_blueprint(initial_prompt_templates_bp)
 app.register_blueprint(system_bp)
-app.register_blueprint(push_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(api_v1_bp)
 csrf.exempt(api_v1_bp)  # token clients only; browser sessions still need CSRF (#478)
@@ -1481,6 +1472,7 @@ def register_clinic_audio(flask_app):
                             routes_correction_documents, routes_dictation_properties, routes_live,
                             routes_live_drafts, routes_output, routes_tts, startup)
     from src.clinic.admin_dictation_access import can_open_content
+    from src.clinic.clipboard_ledger import AuditClipboardLedger
     from src.clinic.draft_store import DraftStore
     from src.clinic.ingest import IngestService
     from src.clinic.live_asr_adapter import LiveAsrAdapter, get_live_asr_config
@@ -1579,7 +1571,7 @@ def register_clinic_audio(flask_app):
         tts_load, os.environ.get('CLINIC_TTS_ENDPOINT', '')).blueprint)
     flask_app.register_blueprint(routes_clipboard.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
-        source_for=routes_output.output_source, ledger={}))
+        source_for=routes_output.output_source, ledger=AuditClipboardLedger()))
     flask_app.register_blueprint(routes_output.create_blueprint(
         authorize=lambda user, name, dictation: may(user.id, name, dictation),
         adapter_for=lambda: routes_output.configured_adapter(flask_app)))
@@ -1598,7 +1590,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1617,7 +1610,11 @@ def register_clinic_operations(flask_app):
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
     agent_bp = routes_agent.create_agent_blueprint(
-        ChannelPolicy(master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)),
+        ChannelPolicy(
+            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
+            may_remove_source=routes_import_sources_web.may_agent_remove_source,
+        ),
         IngestService(startup.originals_root(flask_app)),
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
