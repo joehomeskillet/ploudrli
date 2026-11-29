@@ -1110,6 +1110,7 @@
 .v8-ui .clinic-dictation-protection .protection-code input{border-color:var(--ui-text-muted);min-width:0}
 .v8-ui .clinic-recording-view [data-recording-type]>small{font-size:var(--ui-label-min)}
 .v8-ui .clinic-recording-view .draft-metadata :is(input,textarea,select){border-color:var(--ui-text-muted)}
+.v8-ui .clinic-recording-view :is([data-recording-type],[data-testid^="file-type-"]) small{font-size:max(.8em,var(--ui-label-min))}
 .v8-ui .clinic-recording-view .draft-protection > summary:focus-visible,
 .v8-ui .clinic-dictation-protection :is(input,button):focus-visible{outline:2px solid var(--ui-text);outline-offset:2px}
 .v8-ui .clinic-dictation-protection .inline-label{min-height:44px}
