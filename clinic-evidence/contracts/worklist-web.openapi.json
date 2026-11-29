@@ -37,8 +37,13 @@
     "/api/clinic/v1/worklist/rows": {
       "get": {
         "operationId": "getWorklistRows", "tags": ["worklist-api"], "x-handler": "src.clinic.worklist_filters.query_worklist", "summary": "Berechtigte Arbeitsliste mit Pflichtspalten und Öffnungsmodus",
-        "parameters": [{"$ref": "#/components/parameters/Page"}, {"$ref": "#/components/parameters/PageSize"}, {"name": "search", "in": "query", "schema": {"type": "string", "maxLength": 200}}],
-        "responses": {"200": {"description": "Policy-filtered page; ETag is for read cache validation only", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorklistPage"}}}}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}}
+        "parameters": [
+          {"$ref": "#/components/parameters/Page"},
+          {"$ref": "#/components/parameters/PageSize"},
+          {"name": "search", "in": "query", "schema": {"type": "string", "maxLength": 200}},
+          {"name": "dictation_id", "in": "query", "schema": {"type": "string", "format": "uuid"}, "description": "Exact dictation in the viewer's current authorized worklist scope, including any trusted case view. Ignores pagination, search and saved filters. A match returns one item with total, page and page_size equal to 1. Missing and inaccessible dictations share the same 404 response."}
+        ],
+        "responses": {"200": {"description": "Policy-filtered page; ETag is for read cache validation only", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorklistPage"}}}}, "304": {"description": "The currently authorized response matches the supplied ETag"}, "400": {"$ref": "#/components/responses/Problem"}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}}
       }
     },
     "/api/clinic/v1/worklist/filters": {
