@@ -250,12 +250,9 @@ def test_the_picker_shows_only_available_themes(user, classic_available):
     assert 'data-ui-theme-choice="default" aria-pressed="true"' in account
     assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
     assert "/static/img/themes/default.webp" in account
-    assert "Classic" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
+    assert "Klassisch" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
     assert "?open=appearance" in account
-    # In the main app's appearance dialog the cards follow the reactive value.
-    index = client.get("/").get_data(as_text=True)
-    assert "@click=\"setUiTheme('classic')\"" in index
-    assert ":aria-pressed=\"uiTheme === 'classic' ? 'true' : 'false'\"" in index
+    assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
 
 
 def test_the_picker_text_follows_the_interface_language(user, classic_available):

@@ -17,9 +17,9 @@ _READ = {'GET', 'HEAD'}
 _MOBILE = re.compile(r'Android|iPhone|iPad|iPod|Mobile|Tablet', re.IGNORECASE)
 _DATA_PREFIXES = ('/api/', '/clinic/api/', '/recording/', '/audio/', '/upload/',
                   '/status/', '/speakers/', '/admin/')
-_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/chat', '/speakers'}
+_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/speakers'}
 _START_HINTS = (('user', 120), ('pool', 36))
-_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management', 'inquire.inquire'}
+_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management'}
 _MESSAGES = {
     400: ('Eingaben prüfen', 'Die Anfrage war ungültig. Prüfen Sie Ihre Eingaben.'),
     401: ('Anmeldung erforderlich', 'Melden Sie sich an, bevor Sie die Aktion erneut ausführen.'),
@@ -46,10 +46,7 @@ def wants_json() -> bool:
         view = getattr(view, '__wrapped__', None)
     if (request.path in _DATA_PATHS or request.path.startswith(_DATA_PREFIXES)
             or request.blueprint == 'recording_sessions' or request.is_json
-            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-            or request.headers.get('Authorization', '').startswith('Bearer ')
-            or request.headers.get('X-API-Token') or request.headers.get('API-Token')
-            or request.args.get('token')):
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'):
         return True
     return request.accept_mimetypes.best_match(
         ('text/html', 'application/json', 'application/problem+json')
@@ -217,7 +214,7 @@ def _unexpected_error(error):
 
 def _unauthorized():
     if wants_json():
-        return jsonify(api_error('authentication_required')), 401, {'WWW-Authenticate': 'Bearer'}
+        return jsonify(api_error('authentication_required')), 401
     return '', 401
 
 

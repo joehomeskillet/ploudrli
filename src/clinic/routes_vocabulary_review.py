@@ -10,13 +10,12 @@ import uuid
 from hashlib import sha256
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request
+from flask import Blueprint, jsonify, request
 from flask_login import current_user
 from flask_wtf.csrf import validate_csrf
 from sqlalchemy.sql.elements import ColumnElement
 from wtforms.validators import ValidationError
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch, _problem
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember, ClinicVisibilityGrant
@@ -270,8 +269,6 @@ def undo_review_decision(actor_id: int, proposal_id: str, expected_revision: int
 @vocabulary_review_bp.get("/resources/vocabulary/reviews")
 @vocabulary_review_bp.get("/api/clinic/v1/resources/vocabulary/reviews")
 def list_resource_vocabulary_reviews():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active):
         return _problem("UNAUTHORIZED")
 
@@ -374,8 +371,6 @@ def list_resource_vocabulary_reviews():
 @vocabulary_review_bp.post("/resources/vocabulary/reviews/<proposal_id>/undo")
 @vocabulary_review_bp.post("/api/clinic/v1/resources/vocabulary/reviews/<proposal_id>/undo")
 def undo_resource_vocabulary_review(proposal_id: str):
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active):
         return _problem("UNAUTHORIZED")
     try:

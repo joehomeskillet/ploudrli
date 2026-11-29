@@ -4,7 +4,7 @@
 On the first start after the upgrade, Speakr removes diarization labels
 (SPEAKER_00, "Speaker 1", "Unknown Speaker") from the stores that hold
 people: saved speakers with their voice samples and snippets, participants,
-the speaker name of Inquire chunks and stored Ask filters. Transcripts keep
+the speaker name of historical transcript chunks. Transcripts keep
 their labels. See docs/admin-guide/privacy.md ("Diarization labels").
 
 This command prints the counts of that cleanup for a database. It only

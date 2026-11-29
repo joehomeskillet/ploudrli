@@ -172,8 +172,11 @@ function badgeView({ label, surface }) {
 
 /** W13: only active admins and pool leads see the clarification list. */
 export function mayClarify(user) {
-    const u = user || {};
-    return u.role === 'admin' || u.isAdmin === true || u.is_admin === true || u.isPoolLead === true;
+    return isImportAdmin(user) || user?.isPoolLead === true;
+}
+
+function isImportAdmin(user) {
+    return user?.role === 'admin' || user?.isAdmin === true || user?.is_admin === true;
 }
 
 const idOf = (user) => (user && user.id != null && String(user.id) !== '' ? String(user.id) : null);
@@ -693,7 +696,7 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <import-source-routing :client="client"></import-source-routing>
+    <import-source-routing :client="client" :can-configure-backup="canConfigureBackup"></import-source-routing>
     <details class="panel">
       <summary>Geräteautor am Philips LFH9600 oder LFH9620</summary>
       <p>Wählen Sie am Aufnahmegerät unter «KEYWORD» den Namen im Feld «Author», damit Ploudrli das Diktat zuordnen kann.</p>
@@ -778,7 +781,8 @@ export const ImportView = {
         async function submitCleanup() {
             if (await c.confirmCleanup()) cleanupDialog.value.close();
         }
-        return { c, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
+        const canConfigureBackup = V.computed(() => isImportAdmin(props.currentUser));
+        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
     },
     template: IMPORT_TEMPLATE,
 };

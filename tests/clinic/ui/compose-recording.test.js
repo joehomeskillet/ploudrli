@@ -305,7 +305,7 @@ it('keeps the recording type fixed when appending to a saved draft', async () =>
     const { c, rec } = make({
         options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
     });
-    expect(c.start('notiz')).toMatchObject({ ok: false });
+    expect(await c.start('notiz')).toMatchObject({ ok: false });
     expect(rec.startRecording).not.toHaveBeenCalled();
     expect((await c.start('bericht')).ok).toBe(true);
 });
@@ -657,6 +657,20 @@ describe('recording view controller', () => {
         expect(c.model().defaultNotice).toContain('gespeichert');
         expect(await c.prepare('discard')).toBe(true);
         expect(c.model()).toMatchObject({ defaultNotice: '', audience: null });
+    });
+
+    it('clears a saved report receipt when leaving for the account switch', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'd-7', recording_type: 'bericht' }));
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
+        await toReview(c);
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(c.model().recordingReceipt).not.toBeNull();
+        expect(await c.prepare('leave')).toBe(true);
+        expect(c.model()).toMatchObject({ recordingReceipt: null, plannedDestination: '', audience: null });
     });
 
     it.each(['ok', 'permission'])('restores only confirmed audience data on reload (%s)', async (outcome) => {

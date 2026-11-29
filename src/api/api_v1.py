@@ -1,39 +1,17 @@
-"""
-API v1 - RESTful API for external integrations.
-
-This blueprint provides a comprehensive REST API for:
-- Dashboard widgets (gethomepage.dev, etc.)
-- Automation tools (n8n, Zapier, etc.)
-- Third-party integrations
-
-Most endpoints accept token authentication via:
-- Authorization: Bearer <token>
-- X-API-Token: <token>
-- API-Token: <token>
-- ?token=<token> query parameter (deprecated; GET and HEAD only, #500)
-
-The recording change feed requires a browser session.
-"""
+"""API v1 for authenticated Ploudrli browser sessions."""
 
 import os
-import re
 import json
-import math
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, date, timedelta
 from functools import wraps
 
 from src.utils.dates import to_utc_naive
-from typing import Optional
 
 from flask import Blueprint, jsonify, request, current_app, send_file, redirect, session
 from flask_login import login_required, current_user
-from src.utils.token_auth import public_route, require_scope, session_only_route, token_rate_key
 from src.services import audit
 from src.utils.speaker_labels import clean_participants, is_generic_speaker_label, real_speaker_names
-from sqlalchemy import func, extract, or_, and_
-from sqlalchemy.exc import IntegrityError
-from werkzeug.exceptions import RequestEntityTooLarge
-from werkzeug.utils import secure_filename
+from sqlalchemy import func, extract, or_
 
 from src.database import db
 from src.services.recording_state import (
@@ -46,13 +24,8 @@ from src.models.transcription_usage import TranscriptionUsage
 from src.services.token_tracking import TokenTracker
 from src.services.transcription_tracking import transcription_tracker
 from src.file_exporter import format_transcription_with_template
-from src.api.recordings import (
-    ingest_uploaded_recording,
-    upload_file as _upload_file_ui,
-)
 from src.services.storage import get_storage_service
 from src.utils.mime import served_media_mime, sandbox_media_response
-from src.utils.token_auth import load_user_from_token_value
 from src.utils.localization import api_error, translate
 from src.utils.error_text import log_failure
 
@@ -87,7 +60,7 @@ def init_api_v1_helpers(**kwargs):
     chunking_service = kwargs.get('chunking_service')
 
 
-def rate_limit(limit_string, **limit_options):
+def rate_limit(limit_string):
     """Apply an endpoint limit after the app injects Flask-Limiter."""
     def decorator(f):
         state = {'limited': None}
@@ -96,16 +69,10 @@ def rate_limit(limit_string, **limit_options):
         def wrapper(*args, **kwargs):
             if limiter is not None and getattr(limiter, 'enabled', True):
                 if state['limited'] is None:
-                    state['limited'] = limiter.limit(limit_string, **limit_options)(f)
+                    state['limited'] = limiter.limit(limit_string)(f)
                 return state['limited'](*args, **kwargs)
             return f(*args, **kwargs)
 
-        wrapper._rate_limit = limit_string
-        wrapper._rate_limit_options = limit_options
-        # functools.wraps copies these attributes onto any decorator above;
-        # this one points at this wrapper only, so require_scope can tell it
-        # apart from a decorator that merely inherited them.
-        wrapper._rate_limit_wrapper = wrapper
         return wrapper
     return decorator
 
@@ -129,29 +96,13 @@ OPENAPI_SPEC = {
     "openapi": "3.0.3",
     "info": {
         "title": "Speakr API",
-        "description": "REST API for Speakr - Audio transcription and note-taking application.\n\n## Authentication\nMost endpoints require token authentication via one of:\n- `Authorization: Bearer <token>`\n- `X-API-Token: <token>`\n- `API-Token: <token>`\n- `?token=<token>` query parameter (deprecated, GET only)\n\nA header is the preferred way to send a token. A token in `?token=` is accepted only on GET requests; any other method that carries the token only in the query string gets `401` with the code `query_token_read_only`, and every response to a request that uses `?token=` carries the header `Deprecation: true`.\n\nThe recording change feed requires a signed-in browser session. The ASR Voice Recorder integration uses its required multipart `secret` field for the personal Speakr API token because that client cannot set custom authorization headers. Generate tokens in Settings > API Tokens.",
+        "description": "Use a signed-in Ploudrli browser session. Write requests also require the X-CSRFToken header.",
         "version": "1.0.0"
     },
     "servers": [{"url": "/api/v1", "description": "API v1"}],
     "components": {
         "securitySchemes": {
-            "bearerAuth": {"type": "http", "scheme": "bearer",
-                           "description": "A personal API token or, when the administrator turns on SSO access "
-                                          "tokens, the JWT access token that an allowed app received from the same "
-                                          "OIDC provider as Speakr. Tokens may carry scopes: read, write, upload, "
-                                          "process, delete, webhooks, account. A token with no scopes "
-                                          "(reported as [\"full\"]) has every scope. An SSO access token has the "
-                                          "scopes the administrator sets in SSO_API_SCOPES (default read). Each "
-                                          "operation lists the scopes it needs in x-required-scopes; a scoped token "
-                                          "without them gets 403 insufficient_scope. Scoped tokens work only in a "
-                                          "header."},
-            "apiKeyHeader": {"type": "apiKey", "in": "header", "name": "X-API-Token"},
             "sessionCookie": {"type": "apiKey", "in": "cookie", "name": "session"},
-            "apiKeyQuery": {"type": "apiKey", "in": "query", "name": "token", "x-deprecated": True,
-                            "description": "Deprecated. Accepted only on GET (and HEAD) requests; any other method "
-                                           "that carries the token only here gets 401 query_token_read_only. "
-                                           "Responses carry the header Deprecation: true. Send the token in "
-                                           "the Authorization header instead. Scoped tokens are not accepted here."}
         },
         "schemas": {
             "Recording": {
@@ -204,62 +155,10 @@ OPENAPI_SPEC = {
                     "default_transcription_model": {"type": "string"}
                 }
             },
-            "Folder": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "name": {"type": "string"},
-                    "color": {"type": "string"},
-                    "group_id": {"type": "integer", "nullable": True},
-                    "parent_id": {"type": "integer", "nullable": True, "description": "Parent folder id; null for a top-level folder"},
-                    "is_group_folder": {"type": "boolean"},
-                    "custom_prompt": {"type": "string"},
-                    "title_prompt": {"type": "string"},
-                    "default_language": {"type": "string"},
-                    "default_min_speakers": {"type": "integer"},
-                    "default_max_speakers": {"type": "integer"},
-                    "default_hotwords": {"type": "string"},
-                    "default_initial_prompt": {"type": "string"},
-                    "default_transcription_model": {"type": "string"},
-                    "protect_from_deletion": {"type": "boolean"},
-                    "retention_days": {"type": "integer", "nullable": True},
-                    "recording_count": {"type": "integer", "description": "Recordings assigned directly to this folder"},
-                    "total_recording_count": {"type": "integer", "description": "Direct recordings plus recordings in all descendant folders"}
-                }
-            },
-            "Speaker": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "name": {"type": "string"},
-                    "use_count": {"type": "integer"},
-                    "has_voice_profile": {"type": "boolean"}
-                }
-            },
             "Error": {
                 "type": "object",
                 "properties": {"error": {"type": "string"},
-                               "code": {"type": "string", "description": "Machine-readable error code, e.g. insufficient_scope"}}
-            },
-            "TokenInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "name": {"type": "string"},
-                    "scopes": {"type": "array", "items": {"type": "string"}},
-                    "created_at": {"type": "string", "format": "date-time"},
-                    "expires_at": {"type": "string", "format": "date-time", "nullable": True},
-                    "last_used_at": {"type": "string", "format": "date-time", "nullable": True},
-                    "via": {"type": "string", "enum": ["header", "query"]},
-                    "sso_client_id": {"type": "string", "nullable": True,
-                                      "description": "For an SSO access token: the OIDC client it was issued to; "
-                                                     "id is null then. For an API token created through the "
-                                                     "SSO token exchange: the client that exchanged. Null for "
-                                                     "any other token."},
-                    "sso_client_name": {"type": "string", "nullable": True,
-                                        "description": "The display name of that client from "
-                                                       "sso_api_client_names, or null when it has none."}
-                }
+                               "code": {"type": "string", "description": "Machine-readable error code"}}
             },
             "Capabilities": {
                 "type": "object",
@@ -273,64 +172,22 @@ OPENAPI_SPEC = {
             }
         }
     },
-    "security": [{"bearerAuth": []}, {"apiKeyHeader": []}, {"apiKeyQuery": []}],
+    "security": [{"sessionCookie": []}],
     "paths": {
-        "/tokens/current": {
-            "get": {
-                "tags": ["Tokens"],
-                "summary": "The API token used for this request",
-                "description": "Any valid token, no scope needed. A session request gets 404.",
-                "responses": {"200": {"description": "Token details",
-                                      "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TokenInfo"}}}},
-                              "404": {"description": "No API token in this request"}}
-            },
-            "delete": {
-                "tags": ["Tokens"],
-                "summary": "Revoke the API token used for this request",
-                "description": "Any valid API token, full or scoped, no scope needed. Only the token that "
-                               "authenticates the request is revoked; afterwards it gets 401. A request made "
-                               "with an SSO access token or a browser session gets 400 no_api_token.",
-                "responses": {"200": {"description": "Token revoked"},
-                              "400": {"description": "No API token in this request (no_api_token)"}}
-            }
-        },
         "/capabilities": {
             "get": {
-                "tags": ["Tokens"],
+                "tags": ["Capabilities"],
                 "summary": "Features this instance supports",
-                "description": "Any valid token or session. Clients read features here, never from the version string.",
+                "description": "Clients read features here, never from the version string.",
                 "responses": {"200": {"description": "Capabilities",
                                       "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Capabilities"}}}}}
-            }
-        },
-        "/sso/status": {
-            "get": {
-                "tags": ["Tokens"],
-                "summary": "Whether SSO token exchange is available",
-                "description": "No authentication. An app that signs users in through the same OIDC provider "
-                               "reads here whether it can exchange a user's access token. "
-                               "exchange_client_allowed is null unless client_id is given; it is true only "
-                               "when that client ID is in both sso_api_allowed_clients and "
-                               "sso_api_exchange_clients. Rate-limited per IP address.",
-                "security": [],
-                "parameters": [
-                    {"name": "client_id", "in": "query", "required": False, "schema": {"type": "string"}}
-                ],
-                "responses": {"200": {"description": "SSO status",
-                                      "content": {"application/json": {"schema": {
-                                          "type": "object",
-                                          "properties": {
-                                              "sso_token_exchange": {"type": "boolean"},
-                                              "exchange_client_allowed": {"type": "boolean", "nullable": True},
-                                          }}}}},
-                              "429": {"description": "Too many requests from this address"}}
             }
         },
         "/search": {
             "get": {
                 "tags": ["Recordings"],
                 "summary": "Search titles, participants, notes, summaries and transcripts",
-                "description": "Keyword search over every recording you own, or semantic search through the Inquire index (mode=semantic). Transcript hits carry segment_index, start_time, end_time and speaker.",
+                "description": "Keyword search over every recording you own. Transcript hits carry segment_index, start_time, end_time and speaker.",
                 "parameters": [
                     {"name": "q", "in": "query", "required": True, "schema": {"type": "string"}},
                     {"name": "mode", "in": "query", "required": False, "schema": {"type": "string"}},
@@ -474,17 +331,8 @@ OPENAPI_SPEC = {
         "/recordings/{id}/summarize": {
             "post": {"tags": ["Processing"], "summary": "Queue summarization", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"custom_prompt": {"type": "string"}, "prompt_mode": {"type": "string", "enum": ["replace", "append"], "description": "replace (default): custom_prompt replaces the resolved prompt. append: it is added after the resolved prompt."}, "additional_instructions": {"type": "string", "description": "Added for this run after the prompt that runs."}, "prompt_variables": {"type": "object", "description": "Values for the {{variable}} placeholders; replaces the stored values."}}}}}}, "responses": {"200": {"description": "Job queued"}}}
         },
-        "/recordings/{id}/chat": {
-            "post": {"tags": ["Chat"], "summary": "Chat about recording", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["message"], "properties": {"message": {"type": "string"}, "conversation_history": {"type": "array"}}}}}}, "responses": {"200": {"description": "Chat response"}}}
-        },
         "/recordings/{id}/audio": {
             "get": {"tags": ["Audio"], "summary": "Download audio", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}, {"name": "download", "in": "query", "schema": {"type": "boolean"}}], "responses": {"200": {"description": "Audio file"}}}
-        },
-        "/recordings/{id}/tags": {
-            "post": {"tags": ["Tags"], "summary": "Add tags to recording", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"tag_ids": {"type": "array", "items": {"type": "integer"}}}}}}}, "responses": {"200": {"description": "Tags added"}}}
-        },
-        "/recordings/{id}/tags/{tag_id}": {
-            "delete": {"tags": ["Tags"], "summary": "Remove tag from recording", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}, {"name": "tag_id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Tag removed"}}}
         },
         "/recordings/{id}/speakers": {
             "get": {"tags": ["Speakers"], "summary": "Get speakers in recording", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Speakers with suggestions"}}}
@@ -498,218 +346,33 @@ OPENAPI_SPEC = {
                 "responses": {"200": {"description": "Speakers assigned"}, "404": {"description": "Recording not found"}, "403": {"description": "Permission denied"}}
             }
         },
-        "/recordings/{id}/speakers/identify": {
-            "post": {
-                "tags": ["Speakers"],
-                "summary": "Auto-identify speakers via LLM",
-                "description": "Analyzes transcript context to suggest speaker names. Returns suggestions only - does not modify the recording.",
-                "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}],
-                "responses": {"200": {"description": "Speaker identification suggestions"}, "400": {"description": "Transcription not available or unsupported format"}}
-            }
-        },
         "/recordings/batch": {
             "patch": {"tags": ["Batch"], "summary": "Batch update recordings", "description": "Apply the same set of updates to multiple recordings in one call. Supported fields inside `updates`: `is_inbox`, `is_highlighted`, `is_archived`, `add_tag_ids` (array of tag ids to add), `remove_tag_ids` (array of tag ids to remove), `folder_id` (move all to this folder, or null to remove from any folder).", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["recording_ids", "updates"], "properties": {"recording_ids": {"type": "array", "items": {"type": "integer"}}, "updates": {"type": "object", "properties": {"is_inbox": {"type": "boolean"}, "is_highlighted": {"type": "boolean"}, "is_archived": {"type": "boolean"}, "add_tag_ids": {"type": "array", "items": {"type": "integer"}}, "remove_tag_ids": {"type": "array", "items": {"type": "integer"}}, "folder_id": {"type": "integer", "nullable": True, "description": "Target folder id, or null to remove all selected recordings from their folders. Caller must have access."}}}}}}}}, "responses": {"200": {"description": "Batch results"}, "403": {"description": "No access to target folder"}, "404": {"description": "Target folder not found"}}},
             "delete": {"tags": ["Batch"], "summary": "Batch delete recordings", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["recording_ids"], "properties": {"recording_ids": {"type": "array", "items": {"type": "integer"}}}}}}}, "responses": {"200": {"description": "Batch results"}}}
         },
         "/recordings/batch/transcribe": {
             "post": {"tags": ["Batch"], "summary": "Batch queue transcriptions", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["recording_ids"], "properties": {"recording_ids": {"type": "array", "items": {"type": "integer"}}}}}}}, "responses": {"200": {"description": "Batch results"}}}
-        },
-        "/recordings/upload": {
-            "post": {
-                "tags": ["Recordings"],
-                "summary": "Upload a recording (multipart form-data) and queue transcription",
-                "requestBody": {
-                    "content": {
-                        "multipart/form-data": {
-                            "schema": {
-                                "type": "object",
-                                "required": ["file"],
-                                "properties": {
-                                    "file": {"type": "string", "format": "binary"},
-                                    "notes": {"type": "string"},
-                                    "title": {"type": "string"},
-                                    "meeting_date": {"type": "string", "format": "date-time"},
-                                    "file_last_modified": {"type": "string"},
-                                    "language": {"type": "string"},
-                                    "min_speakers": {"type": "integer"},
-                                    "max_speakers": {"type": "integer"},
-                                    "hotwords": {"type": "string"},
-                                    "initial_prompt": {"type": "string"},
-                                    "transcription_model": {"type": "string"},
-                                    "prompt_variables": {"type": "string", "description": "JSON object of {variable_name: value} substituted into {{name}} placeholders in the summary prompt"},
-                                    "folder_id": {"type": "integer"},
-                                    "tag_id": {"type": "integer"},
-                                    "tag_ids[0]": {"type": "integer"},
-                                    "tag_ids[1]": {"type": "integer"},
-                                    "keep_audio_only": {"type": "boolean", "description": "If true, the server discards the video stream and stores only the extracted audio. Allows uploads up to max_audio_only_video_size_mb (vs max_file_size_mb) for video files, as long as the extracted audio still fits the regular limit."}
-                                }
-                            }
-                        }
-                    }
-                },
-                "responses": {"202": {"description": "Upload accepted and queued"}, "400": {"description": "Invalid parameters, or a file that cannot be ingested (code empty_file or audio_decode_failed)"}, "507": {"description": "The upload would exceed the user's storage quota (code storage_quota_exceeded, with used_bytes, quota_bytes and file_bytes)"}}
-            }
-        },
-        "/integrations/asr-voice-recorder/upload": {
-            "post": {
-                "tags": ["Integrations"],
-                "summary": "Receive a completed ASR Voice Recorder recording",
-                "description": (
-                    "Accepts ASR Voice Recorder's multipart webhook format and queues the "
-                    "recording through Speakr's normal transcription pipeline. It also accepts "
-                    "ASR's authenticated, fileless connection test without creating a recording. "
-                    "The required `secret` field must contain a personal Speakr API token. Session "
-                    "cookies and the API's normal authentication headers do not authenticate this endpoint."
-                ),
-                "security": [],
-                "requestBody": {
-                    "required": True,
-                    "content": {
-                        "multipart/form-data": {
-                            "schema": {
-                                "type": "object",
-                                "required": ["secret"],
-                                "properties": {
-                                    "file": {"type": "string", "format": "binary", "description": "Required for a completed recording upload; omitted by ASR's connection test"},
-                                    "file_name": {"type": "string", "description": "Optional original filename override"},
-                                    "secret": {"type": "string", "format": "password", "writeOnly": True, "description": "A personal Speakr API token"},
-                                    "date": {"type": "integer", "format": "int64", "description": "Recording time as Unix epoch seconds or milliseconds"},
-                                    "duration": {"type": "number", "description": "Accepted for ASR compatibility but ignored; Speakr measures the media duration"},
-                                    "note": {"type": "string", "description": "Stored as the recording notes"},
-                                },
-                            }
-                        }
-                    },
-                },
-                "responses": {
-                    "200": {"description": "Connection test passed, recording accepted, or an idempotent retry matched an existing recording"},
-                    "400": {"description": "Upload metadata was provided without a file, the multipart request is invalid, or the file cannot be ingested (code empty_file or audio_decode_failed)"},
-                    "401": {"description": "Missing, invalid, expired, or revoked API token"},
-                    "413": {"description": "Upload exceeds the configured size limit"},
-                    "429": {"description": "Too many upload attempts"},
-                    "500": {"description": "Upload or queueing failed"},
-                },
-            }
-        },
-        "/tags": {
-            "get": {"tags": ["Tags"], "summary": "List tags", "responses": {"200": {"description": "List of tags"}}},
-            "post": {"tags": ["Tags"], "summary": "Create tag", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "color": {"type": "string"}, "custom_prompt": {"type": "string"}, "title_prompt": {"type": "string"}, "default_language": {"type": "string"}, "default_min_speakers": {"type": "integer"}, "default_max_speakers": {"type": "integer"}}}}}}, "responses": {"201": {"description": "Tag created"}}}
-        },
-        "/tags/{id}": {
-            "put": {"tags": ["Tags"], "summary": "Update tag", "description": "Only an admin of the new group can set group_id.", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "color": {"type": "string"}, "custom_prompt": {"type": "string"}, "title_prompt": {"type": "string"}, "group_id": {"type": "integer", "nullable": True, "description": "Group of the tag; null for a personal tag. Only an admin of the new group can set it."}}}}}}, "responses": {"200": {"description": "Tag updated"}, "403": {"description": "Not an admin of the new group or a recording that does not allow the group tag"}}},
-            "delete": {"tags": ["Tags"], "summary": "Delete tag", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Tag deleted"}}}
-        },
-        "/folders": {
-            "get": {"tags": ["Folders"], "summary": "List folders", "responses": {"200": {"description": "Array of folders the user can access", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Folder"}}}}}}},
-            "post": {"tags": ["Folders"], "summary": "Create folder", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "color": {"type": "string"}, "group_id": {"type": "integer", "nullable": True}, "parent_id": {"type": "integer", "nullable": True}, "custom_prompt": {"type": "string"}, "title_prompt": {"type": "string"}, "default_language": {"type": "string"}, "default_min_speakers": {"type": "integer"}, "default_max_speakers": {"type": "integer"}, "default_hotwords": {"type": "string"}, "default_initial_prompt": {"type": "string"}, "default_transcription_model": {"type": "string"}, "retention_days": {"type": "integer"}}}}}}, "responses": {"201": {"description": "Folder created"}}}
-        },
-        "/folders/{id}": {
-            "get": {"tags": ["Folders"], "summary": "Get folder", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Folder", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Folder"}}}}}},
-            "patch": {"tags": ["Folders"], "summary": "Update folder", "description": "Also accepted as PUT. Only an admin of the new group can set group_id.", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "color": {"type": "string"}, "parent_id": {"type": "integer", "nullable": True}, "group_id": {"type": "integer", "nullable": True, "description": "Group of the folder; null for a personal folder. Only an admin of the new group can set it; a folder with subfolders keeps its group."}, "custom_prompt": {"type": "string"}, "title_prompt": {"type": "string"}, "default_language": {"type": "string"}, "default_min_speakers": {"type": "integer"}, "default_max_speakers": {"type": "integer"}, "default_hotwords": {"type": "string"}, "default_initial_prompt": {"type": "string"}, "default_transcription_model": {"type": "string"}, "retention_days": {"type": "integer"}}}}}}, "responses": {"200": {"description": "Folder updated"}}},
-            "delete": {"tags": ["Folders"], "summary": "Delete folder", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Folder deleted"}}}
-        },
-        "/transcription": {
-            "get": {
-                "tags": ["Transcription"],
-                "summary": "Discover the active transcription connector and its accepted models",
-                "description": "Returns the active connector name, a map of capability flags, the admin-curated model list, and the configured default model. Use this to drive client UIs and to know which values are valid for the `transcription_model` override on /recordings/{id}/transcribe and /recordings/upload.",
-                "responses": {
-                    "200": {
-                        "description": "Connector info",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "connector": {"type": "string", "nullable": True, "description": "Active connector name (e.g. openai_whisper, asr_endpoint)"},
-                                        "capabilities": {
-                                            "type": "object",
-                                            "description": "Boolean flags indicating which optional fields the connector accepts",
-                                            "properties": {
-                                                "diarization": {"type": "boolean"},
-                                                "speaker_count_control": {"type": "boolean"},
-                                                "hotwords": {"type": "boolean"},
-                                                "initial_prompt": {"type": "boolean"},
-                                                "timestamps": {"type": "boolean"},
-                                                "language_detection": {"type": "boolean"},
-                                                "chunking": {"type": "boolean"}
-                                            }
-                                        },
-                                        "models": {
-                                            "type": "array",
-                                            "description": "Models the admin has marked visible to users (or TRANSCRIPTION_MODELS_AVAILABLE entries when no DB list is set)",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "value": {"type": "string"},
-                                                    "label": {"type": "string"}
-                                                }
-                                            }
-                                        },
-                                        "default_model": {"type": "string", "nullable": True}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/speakers": {
-            "get": {"tags": ["Speakers"], "summary": "List speakers", "responses": {"200": {"description": "List of speakers"}}},
-            "post": {"tags": ["Speakers"], "summary": "Create speaker", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}}}}, "responses": {"201": {"description": "Speaker created"}}}
-        },
-        "/speakers/{id}": {
-            "put": {"tags": ["Speakers"], "summary": "Update speaker", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}}}}}}, "responses": {"200": {"description": "Speaker updated"}}},
-            "delete": {"tags": ["Speakers"], "summary": "Delete speaker", "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Speaker deleted"}}}
-        },
-        "/settings/auto-summarization": {
-            "put": {
-                "tags": ["Settings"],
-                "summary": "Toggle auto-summarization",
-                "description": "Enable or disable auto-summarization for the current user.",
-                "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["enabled"], "properties": {"enabled": {"type": "boolean"}}}}}},
-                "responses": {"200": {"description": "Setting updated"}}
-            }
         }
     },
     "tags": [
         {"name": "Stats", "description": "System statistics for dashboards"},
         {"name": "Recordings", "description": "Recording CRUD operations"},
         {"name": "Processing", "description": "Transcription and summarization"},
-        {"name": "Chat", "description": "Chat with recordings"},
         {"name": "Audio", "description": "Audio file operations"},
-        {"name": "Tags", "description": "Tag management"},
-        {"name": "Folders", "description": "Folder management"},
-        {"name": "Transcription", "description": "Transcription connector and model discovery"},
-        {"name": "Speakers", "description": "Speaker management"},
+        {"name": "Speakers", "description": "Recording speaker operations"},
         {"name": "Batch", "description": "Batch operations"},
-        {"name": "Settings", "description": "User settings"},
-        {"name": "Tokens", "description": "Token introspection and instance capabilities"}
+        {"name": "Capabilities", "description": "Instance capabilities"}
     ]
 }
 
 
-# Security requirements without the deprecated ?token= scheme, for operations
-# on methods other than GET and HEAD (#500).
-_HEADER_SECURITY = [{"bearerAuth": []}, {"apiKeyHeader": []}]
-
-
-def _openapi_with_scopes():
-    """OPENAPI_SPEC with x-required-scopes read from the routes' require_scope
-    marks so the document cannot drift from the code.
-
-    Every operation also gets an operationId (#443), which tools that turn
-    an OpenAPI document into LLM tools (Open WebUI, for one) require. It is
-    the view function's name, with the method appended when one function
-    serves several methods, so it stays the same across releases unless the
-    function is renamed."""
+def _openapi_with_operation_ids():
+    """Build the session API document with stable operation IDs."""
     import copy
     import re
     spec = copy.deepcopy(OPENAPI_SPEC)
     spec['components']['securitySchemes']['sessionCookie']['name'] = current_app.config['SESSION_COOKIE_NAME']
     norm = lambda path: re.sub(r'<[^>]+>|\{[^}]+\}', '{}', path)
-    by_route = {}
     view_names = {}
     for rule in current_app.url_map.iter_rules():
         if not rule.rule.startswith('/api/v1/'):
@@ -718,23 +381,11 @@ def _openapi_with_scopes():
         methods = rule.methods - {'HEAD', 'OPTIONS'}
         for method in methods:
             view_names[(norm(rule.rule[len('/api/v1'):]), method.lower())] = (name, len(methods) > 1)
-        view = current_app.view_functions.get(rule.endpoint)
-        scopes = getattr(view, '_required_scopes', None)
-        if scopes is None:
-            continue
-        for method in methods:
-            by_route[(norm(rule.rule[len('/api/v1'):]), method.lower())] = sorted(scopes)
     used_ids = set()
     for path, operations in spec.get('paths', {}).items():
         for method, operation in operations.items():
             if not isinstance(operation, dict):
                 continue
-            scopes = by_route.get((norm(path), method))
-            if scopes is not None:
-                operation['x-required-scopes'] = scopes
-            if method not in ('get', 'head') and 'security' not in operation:
-                # ?token= is accepted only on GET and HEAD (#500).
-                operation['security'] = _HEADER_SECURITY
             if 'operationId' not in operation:
                 name, shared = view_names.get(
                     (norm(path), method),
@@ -747,43 +398,14 @@ def _openapi_with_scopes():
     return spec
 
 
-def _limit_to_scopes(spec, scopes):
-    """Drop the operations a token with these scopes cannot call (#526).
-
-    A tool built from the document (Open WebUI, for one) then offers only
-    what the token can do. An operation with no x-required-scopes is refused
-    for every scoped token, so it is dropped too."""
-    for path in list(spec.get('paths', {})):
-        operations = spec['paths'][path]
-        for method in list(operations):
-            operation = operations[method]
-            if not isinstance(operation, dict):
-                continue
-            required = operation.get('x-required-scopes')
-            if required is None or not set(required) <= scopes:
-                del operations[method]
-        if not any(isinstance(op, dict) for op in operations.values()):
-            del spec['paths'][path]
-    return spec
-
-
 @api_v1_bp.route('/openapi.json', methods=['GET'])
-@require_scope('read')
+@login_required
 def get_openapi_spec():
-    """Return OpenAPI specification.
-
-    Fetched with a scoped token, the document lists only the operations that
-    token may call. Full tokens and browser sessions get every operation."""
-    from src.utils.token_auth import current_api_token
-    spec = _openapi_with_scopes()
-    api_token = None if session.get('_user_id') else current_api_token()
-    if api_token is not None and api_token.scope_set is not None:
-        spec = _limit_to_scopes(spec, api_token.scope_set)
-    return jsonify(spec)
+    return jsonify(_openapi_with_operation_ids())
 
 
 @api_v1_bp.route('/docs', methods=['GET'])
-@require_scope('read')
+@login_required
 def get_docs():
     """Serve Swagger UI documentation.
 
@@ -808,8 +430,7 @@ def get_docs():
             url: "/api/v1/openapi.json",
             dom_id: '#swagger-ui',
             presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.SwaggerUIStandalonePreset],
-            layout: "BaseLayout",
-            persistAuthorization: true
+            layout: "BaseLayout"
         }});
     </script>
 </body>
@@ -822,7 +443,6 @@ def get_docs():
 # =============================================================================
 
 @api_v1_bp.route('/stats', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_stats():
     """
@@ -1013,186 +633,13 @@ def get_stats():
 # Current User
 # =============================================================================
 
-@api_v1_bp.route('/tokens/current', methods=['GET'])
-@require_scope()
-@login_required
-def get_current_token():
-    """The API token of this request: id, name, scopes and times (mailr spec G1)."""
-    from flask import g
-    from src.utils.token_auth import current_api_token
-    from src.utils.token_auth import is_sso_token
-    from src.auth.sso_access_tokens import client_name
-    token = current_api_token()
-    if token is None:
-        return jsonify({'error': translate('server.apiError.no_api_token'), 'code': 'not_found'}), 404
-
-    def _z(dt):
-        return dt.isoformat(timespec='microseconds') + 'Z' if dt else None
-    if is_sso_token(token):
-        return jsonify({
-            'id': None,
-            'name': token.name,
-            'scopes': token.scope_list,
-            'created_at': _z(token.created_at),
-            'expires_at': _z(token.expires_at),
-            'last_used_at': None,
-            'via': 'header',
-            'sso_client_id': token.client_id,
-            'sso_client_name': client_name(token.client_id),
-        })
-    return jsonify({
-        'id': token.id,
-        'name': token.name,
-        'scopes': token.scope_list,
-        'created_at': _z(token.created_at),
-        'expires_at': _z(token.expires_at),
-        'last_used_at': _z(token.last_used_at),
-        'via': 'query' if g.get('api_token_via_query') else 'header',
-        'sso_client_id': token.sso_client_id,
-        'sso_client_name': client_name(token.sso_client_id),
-    })
-
-
-@api_v1_bp.route('/tokens/current', methods=['DELETE'])
-@require_scope()
-@login_required
-def revoke_current_token():
-    """Revoke the API token of this request, and only that one.
-
-    A scoped token cannot reach DELETE /api/tokens/<id> (it has no scope mark),
-    so a client that holds only a scoped token revokes it here, for example
-    when its user signs out. Revoking deletes the row, as Account settings
-    does. An SSO access token or a session has no token row to revoke.
-    """
-    from flask import session
-    from src.utils.token_auth import current_api_token, is_sso_token
-    token = None if session.get('_user_id') else current_api_token()
-    if token is None or is_sso_token(token):
-        return jsonify({'error': translate('server.apiError.no_api_token'), 'code': 'no_api_token'}), 400
-    current_app.logger.info("API token %s of user %s revoked by itself", token.id, token.user_id)
-    from src.services import audit
-    audit.record_in_tx('token.revoked', details={'token_id': token.id})
-    db.session.delete(token)
-    db.session.commit()
-    return jsonify({'message': translate('server.apiMessage.tokenRevoked')}), 200
-
-
-def _sso_account_refusal(f):
-    """Answer the exchange with the refusal code of its SSO token.
-
-    A valid SSO token whose subject has no account is refused here with its
-    code (403 or 409) instead of the 401 of an invalid token
-    (src/auth/sso_access_tokens.py)."""
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        from flask import session
-        from src.utils.token_auth import current_api_token
-        if not session.get('_user_id') and current_api_token() is None:
-            from src.auth.sso_access_tokens import refusal_response
-            refused = refusal_response()
-            if refused is not None:
-                body, status = refused
-                return jsonify(body), status
-        return f(*args, **kwargs)
-    return wrapper
-
-
-@api_v1_bp.route('/tokens/exchange', methods=['POST'])
-@require_scope()
-@rate_limit("10 per hour")
-@_sso_account_refusal
-@login_required
-def exchange_sso_token():
-    """Trade an SSO access token for a scoped API token.
-
-    Accepted only from a request authenticated by an SSO access token
-    (src/auth/sso_access_tokens.py) whose client is in
-    SSO_API_EXCHANGE_CLIENTS: an API token or a browser session is refused,
-    so a leaked API token cannot mint more of itself. The route is left out
-    of the served openapi.json, so a tool server built from the document
-    never offers it to a model; it is documented in the API reference. The scopes are
-    a subset of the ceiling of the exchanging client (its SSO_API_CLIENT_SCOPES
-    entry within SSO_API_SCOPES), and the per-account token cap applies.
-    """
-    from flask import session
-    from src.utils.token_auth import current_api_token, is_sso_token
-    from src.auth.sso_access_tokens import granted_scopes, exchange_client_for
-    from src.api.tokens import issue_token
-    sso_token = None if session.get('_user_id') else current_api_token()
-    if not is_sso_token(sso_token):
-        return jsonify({'error': translate('server.apiError.sso_token_required'),
-                        'code': 'sso_token_required'}), 403
-    # Only the clients in SSO_API_EXCHANGE_CLIENTS may mint a stored token;
-    # a tool server such as Open WebUI is allowed per request only.
-    client_id = exchange_client_for(sso_token)
-    if client_id is None:
-        current_app.logger.info("SSO token exchange refused for user %s: client %s may not exchange",
-                                sso_token.user_id, sso_token.client_id)
-        return jsonify({'error': translate('server.apiError.sso_exchange_not_allowed'),
-                        'code': 'sso_exchange_not_allowed'}), 403
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        data = {}
-    name = data.get('name')
-    if not isinstance(name, str) or not name.strip():
-        return jsonify({'error': translate('server.apiError.name_required'), 'code': 'invalid_parameter'}), 400
-    name = name.strip()
-    if len(name) > 100:
-        return jsonify({'error': translate('server.apiError.token_name_too_long', max=100),
-                        'code': 'invalid_parameter'}), 400
-
-    expires_in_days = data.get('expires_in_days', 0)
-    if not isinstance(expires_in_days, int) or isinstance(expires_in_days, bool) or expires_in_days < 0:
-        return jsonify(api_error('invalid_expires_in_days')), 400
-
-    # The ceiling of the exchanging client (SSO_API_CLIENT_SCOPES within
-    # SSO_API_SCOPES). An empty ceiling refuses every exchange with 400.
-    allowed = granted_scopes(client_id)
-    if not allowed:
-        current_app.logger.info("SSO token exchange refused for user %s: client %s has no scope",
-                                sso_token.user_id, client_id)
-        return jsonify({
-            'error': translate('server.apiError.sso_scopes_not_allowed', allowed=''),
-            'code': 'invalid_parameter',
-            'allowed_scopes': [],
-        }), 400
-    if 'scopes' in data:
-        from src.models.api_token import parse_scopes
-        scopes_value, error = parse_scopes(data.get('scopes'))
-        if error:
-            return jsonify({'error': error, 'code': 'invalid_parameter'}), 400
-        requested = None if scopes_value is None else frozenset(json.loads(scopes_value))
-        if requested is None or not requested <= allowed:
-            return jsonify({
-                'error': translate('server.apiError.sso_scopes_not_allowed', allowed=', '.join(sorted(allowed))),
-                'code': 'invalid_parameter',
-                'allowed_scopes': sorted(allowed),
-            }), 400
-    else:
-        requested = allowed
-    response, status = issue_token(sso_token.user_id, name, expires_in_days,
-                                   json.dumps(sorted(requested)), sso_client_id=client_id)
-    if status == 201:
-        current_app.logger.info("API token created through SSO token exchange for user %s by client %s",
-                                sso_token.user_id, client_id)
-    return response, status
-
-
 # Features this server supports (mailr spec G1). A key appears when the feature
 # ships; a missing key means false.
 CAPABILITY_FEATURES = {
-    'token_scopes': True,
-    'token_self_revoke': True,
     'storage_quota': True,
     'changes_feed': True,
     'etags': True,
-    'webhook_signature_v2': True,
-    'external_refs': True,
-    'upload_idempotency': True,
-    'chat_sources': True,
 }
-# search: {'keyword': True, 'semantic': <Inquire on>} is filled in get_capabilities.
 
 
 def _can_create_groups(user):
@@ -1202,7 +649,6 @@ def _can_create_groups(user):
 
 
 @api_v1_bp.route('/capabilities', methods=['GET'])
-@require_scope()
 @login_required
 def get_capabilities():
     """Feature discovery for API clients; read this instead of the version string."""
@@ -1210,51 +656,17 @@ def get_capabilities():
     features = dict(CAPABILITY_FEATURES)
     from src.models import SystemSetting
     features['can_create_groups'] = _can_create_groups(current_user)
-    from src.services.search_v1 import semantic_available
-    features['search'] = {'keyword': True, 'semantic': semantic_available()}
-    from src.auth.sso_access_tokens import is_enabled as sso_access_tokens_enabled
-    features['sso_token_exchange'] = sso_access_tokens_enabled()
-    features['inquire'] = {
-        'enabled': os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true',
-        'agent': os.environ.get('ENABLE_INQUIRE_AGENT', 'false').lower() == 'true',
-    }
+    features['search'] = {'keyword': True, 'semantic': False}
     return jsonify({
         'speakr_version': get_version(),
         'api_version': '1.1',
         'features': features,
-        # True only when the administrator states that the text, chat and
-        # embedding endpoints all run on machines they control.
+        # True only when the administrator states that the text model endpoints run on machines they control.
         'models_local': os.environ.get('MODELS_ARE_LOCAL', 'false').lower() == 'true',
     })
 
 
-@api_v1_bp.route('/sso/status', methods=['GET'])
-@public_route
-@rate_limit("30 per minute")
-def get_sso_status():
-    """Whether SSO token exchange is available, for apps that have no token yet.
-
-    No authentication and no token handling: a token sent here is ignored,
-    and the per-token limits do not apply. Only a per-IP limit does. Only the
-    two values are returned: no version and no client IDs."""
-    from src.auth.sso_access_tokens import allowed_clients, exchange_available, exchange_clients
-    try:
-        exchange = exchange_available()
-    except Exception:
-        current_app.logger.info("SSO status could not be read", exc_info=True)
-        exchange = False
-    client_id = request.args.get('client_id')
-    allowed = None
-    if client_id is not None:
-        allowed = bool(exchange and client_id in exchange_clients() and client_id in allowed_clients())
-    return jsonify({
-        'sso_token_exchange': exchange,
-        'exchange_client_allowed': allowed,
-    })
-
-
 @api_v1_bp.route('/users/me', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_current_user():
     """
@@ -1379,7 +791,6 @@ def _recording_list_item(r, refs=None):
 
 
 @api_v1_bp.route('/recordings', methods=['GET'])
-@require_scope('read')
 @login_required
 def list_recordings():
     """
@@ -1619,8 +1030,7 @@ def _conditional(prefix):
 
 
 @api_v1_bp.route('/search', methods=['GET'])
-@require_scope('read')
-@rate_limit(os.environ.get('API_SEARCH_RATE_LIMIT', '30 per minute'), key_func=token_rate_key)
+@rate_limit(os.environ.get('API_SEARCH_RATE_LIMIT', '30 per minute'))
 @login_required
 def search_recordings_v1():
     """Search titles, participants, notes, summaries and transcripts (mailr spec G3).
@@ -1672,103 +1082,19 @@ def search_recordings_v1():
     if speaker and is_generic_speaker_label(speaker):
         speaker = None
 
-    use_semantic = mode == 'semantic' or (mode == 'auto' and search_v1.semantic_available())
-    if mode == 'semantic' and not search_v1.semantic_available():
+    if mode == 'semantic':
         return jsonify({'error': translate('server.apiError.semantic_search_unavailable'),
                         'code': 'semantic_unavailable'}), 409
     try:
-        if use_semantic:
-            # The dates are checked the same way in both modes.
-            search_v1.candidate_query(current_user, ['x'], ('title',), **filters)
-            results = search_v1.semantic_search(current_user, q, limit=limit, speaker=speaker, **filters)
-            has_more = False
-        else:
-            results, has_more = search_v1.keyword_search(current_user, q, fields=fields, speaker=speaker,
-                                                         limit=limit, page=page, **filters)
+        results, has_more = search_v1.keyword_search(current_user, q, fields=fields, speaker=speaker,
+                                                     limit=limit, page=page, **filters)
     except search_v1.SearchError as e:
         return jsonify({'error': str(e), 'code': e.code}), e.status
-    return jsonify({'query': q, 'mode_used': 'semantic' if use_semantic else 'keyword',
-                    'results': results, 'page': page if not use_semantic else 1, 'has_more': has_more})
-
-
-def _ref_recording(recording_id, require_edit):
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return None, (jsonify({'error': translate('server.apiError.recording_not_found'), 'code': 'not_found'}), 404)
-    if not has_recording_access(recording, current_user, require_edit=require_edit):
-        return None, (jsonify(api_error('permission_denied')), 403)
-    return recording, None
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/external-refs', methods=['GET'])
-@require_scope('read')
-@login_required
-def list_external_refs(recording_id):
-    """Your external references on a recording (mailr spec G8)."""
-    from src.services.external_refs import refs_for
-    recording, err = _ref_recording(recording_id, require_edit=False)
-    if err:
-        return err
-    return jsonify({'external_refs': [r.to_dict() for r in refs_for(recording.id, current_user.id)]})
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/external-refs', methods=['POST'])
-@require_scope('write')
-@login_required
-def add_external_ref(recording_id):
-    """Add one reference; an existing (system, kind, ref) answers 200 with it."""
-    from src.services import external_refs as xr
-    recording, err = _ref_recording(recording_id, require_edit=True)
-    if err:
-        return err
-    try:
-        row, created = xr.add(recording, current_user.id, xr.validate(request.get_json(silent=True)))
-    except xr.RefError as e:
-        return jsonify({'error': str(e), 'code': e.code}), e.status
-    db.session.commit()
-    return jsonify(row.to_dict()), 201 if created else 200
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/external-refs', methods=['PUT'])
-@require_scope('write')
-@login_required
-def replace_external_refs(recording_id):
-    """Replace your references of one system (?system=) with the given list."""
-    from src.services import external_refs as xr
-    recording, err = _ref_recording(recording_id, require_edit=True)
-    if err:
-        return err
-    system = request.args.get('system', '')
-    body = request.get_json(silent=True) or {}
-    try:
-        if not xr._SLUG.match(system):
-            raise xr.RefError('?system= is required')
-        xr.replace_system(recording, current_user.id, system, xr.validate_list(body.get('external_refs')))
-    except xr.RefError as e:
-        db.session.rollback()
-        return jsonify({'error': str(e), 'code': e.code}), e.status
-    db.session.commit()
-    return jsonify({'external_refs': [r.to_dict() for r in xr.refs_for(recording.id, current_user.id)]})
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/external-refs/<int:ref_id>', methods=['DELETE'])
-@require_scope('write')
-@login_required
-def delete_external_ref(recording_id, ref_id):
-    from src.models import RecordingExternalRef
-    recording, err = _ref_recording(recording_id, require_edit=True)
-    if err:
-        return err
-    row = db.session.get(RecordingExternalRef, ref_id)
-    if row is None or row.recording_id != recording.id or row.user_id != current_user.id:
-        return jsonify({'error': translate('server.apiError.reference_not_found'), 'code': 'not_found'}), 404
-    db.session.delete(row)
-    db.session.commit()
-    return '', 204
+    return jsonify({'query': q, 'mode_used': 'keyword',
+                    'results': results, 'page': page, 'has_more': has_more})
 
 
 @api_v1_bp.route('/recordings/changes', methods=['GET'])
-@session_only_route
 def list_recording_changes():
     """Changes to the browser session user's recordings since a cursor.
 
@@ -1811,7 +1137,6 @@ def list_recording_changes():
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.viewed', dedup=audit.DEDUP_VIEW)
 @_conditional('r')
@@ -1897,7 +1222,6 @@ def get_recording(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/transcript', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'transcript'})
 @_conditional('t')
@@ -2015,7 +1339,6 @@ def get_transcript(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summary', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'summary'})
 @_conditional('s')
@@ -2032,7 +1355,6 @@ def get_summary(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/notes', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'notes'})
 @_conditional('n')
@@ -2055,7 +1377,6 @@ def get_notes(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['PATCH'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def update_recording(recording_id):
@@ -2180,7 +1501,6 @@ def update_recording(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/notes', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def replace_notes(recording_id):
@@ -2207,7 +1527,6 @@ def replace_notes(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summary', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def replace_summary(recording_id):
@@ -2235,7 +1554,6 @@ def replace_summary(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>', methods=['DELETE'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.deleted')
 def delete_recording(recording_id):
@@ -2269,7 +1587,6 @@ def delete_recording(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/delete-audio', methods=['POST'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.audio.deleted')
 def delete_recording_audio(recording_id):
@@ -2298,7 +1615,6 @@ def delete_recording_audio(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/status', methods=['GET'])
-@require_scope('read')
 @login_required
 def get_recording_status(recording_id):
     """Get processing status of a recording."""
@@ -2348,7 +1664,6 @@ def _effective_diarize():
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/regenerate_title', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def api_regenerate_title(recording_id):
@@ -2358,775 +1673,9 @@ def api_regenerate_title(recording_id):
 
 
 # =============================================================================
-# Tag Management
+# Recording Speakers
 # =============================================================================
-
-@api_v1_bp.route('/tags', methods=['GET'])
-@require_scope('read')
-@login_required
-def list_tags():
-    """List available tags (personal + group tags user has access to)."""
-    from src.models.organization import GroupMembership
-
-    # Get user's personal tags
-    user_tags = Tag.query.filter_by(user_id=current_user.id, group_id=None).order_by(Tag.name).all()
-
-    # Get user's team memberships
-    memberships = GroupMembership.query.filter_by(user_id=current_user.id).all()
-    team_roles = {m.group_id: m.role for m in memberships}
-    team_ids = list(team_roles.keys())
-
-    # Get group tags
-    team_tags = []
-    if team_ids:
-        team_tags = Tag.query.filter(Tag.group_id.in_(team_ids)).order_by(Tag.name).all()
-
-    result = []
-
-    # Personal tags
-    for tag in user_tags:
-        result.append({
-            'id': tag.id,
-            'name': tag.name,
-            'color': tag.color,
-            'is_group_tag': False,
-            'group_id': None,
-            'custom_prompt': tag.custom_prompt,
-            'title_prompt': tag.title_prompt,
-            'default_language': tag.default_language,
-            'default_min_speakers': tag.default_min_speakers,
-            'default_max_speakers': tag.default_max_speakers,
-            'protect_from_deletion': tag.protect_from_deletion,
-            'can_edit': True
-        })
-
-    # Group tags
-    for tag in team_tags:
-        user_role = team_roles.get(tag.group_id, 'member')
-        result.append({
-            'id': tag.id,
-            'name': tag.name,
-            'color': tag.color,
-            'is_group_tag': True,
-            'group_id': tag.group_id,
-            'custom_prompt': tag.custom_prompt,
-            'title_prompt': tag.title_prompt,
-            'default_language': tag.default_language,
-            'default_min_speakers': tag.default_min_speakers,
-            'default_max_speakers': tag.default_max_speakers,
-            'protect_from_deletion': tag.protect_from_deletion,
-            'can_edit': (user_role == 'admin')
-        })
-
-    name = (request.args.get('name') or '').strip().lower()
-    if name:
-        result = [t for t in result if (t['name'] or '').strip().lower() == name]
-    return jsonify({'tags': result})
-
-
-@api_v1_bp.route('/tags', methods=['POST'])
-@require_scope('write')
-@login_required
-def create_tag():
-    """Create a new tag."""
-    from src.models.organization import GroupMembership
-
-    data = request.get_json()
-    if not data or not data.get('name'):
-        return jsonify(api_error('tag_name_required')), 400
-
-    group_id = data.get('group_id')
-
-    # If group tag, verify admin permission
-    if group_id:
-        membership = GroupMembership.query.filter_by(
-            group_id=group_id,
-            user_id=current_user.id
-        ).first()
-        if not membership or membership.role != 'admin':
-            return jsonify(api_error('group_tag_create_admin_only')), 403
-
-        # Check for duplicate
-        existing = Tag.query.filter_by(name=data['name'], group_id=group_id).first()
-        if existing:
-            return jsonify(api_error('group_tag_name_exists_for_group')), 400
-    else:
-        # Check for duplicate personal tag
-        existing = Tag.query.filter_by(name=data['name'], user_id=current_user.id, group_id=None).first()
-        if existing:
-            return jsonify(api_error('tag_name_exists')), 400
-
-    tag = Tag(
-        name=data['name'],
-        user_id=current_user.id,
-        group_id=group_id,
-        color=data.get('color', '#3B82F6'),
-        custom_prompt=data.get('custom_prompt'),
-        title_prompt=data.get('title_prompt'),
-        default_language=data.get('default_language'),
-        default_min_speakers=data.get('default_min_speakers'),
-        default_max_speakers=data.get('default_max_speakers'),
-        protect_from_deletion=data.get('protect_from_deletion', False)
-    )
-
-    db.session.add(tag)
-    db.session.commit()
-
-    return jsonify({
-        'id': tag.id,
-        'name': tag.name,
-        'color': tag.color,
-        'is_group_tag': tag.group_id is not None,
-        'group_id': tag.group_id,
-        'custom_prompt': tag.custom_prompt,
-        'title_prompt': tag.title_prompt,
-        'default_language': tag.default_language,
-        'default_min_speakers': tag.default_min_speakers,
-        'default_max_speakers': tag.default_max_speakers,
-        'protect_from_deletion': tag.protect_from_deletion
-    }), 201
-
-
-@api_v1_bp.route('/tags/<int:tag_id>', methods=['PUT'])
-@require_scope('write')
-@login_required
-def update_tag(tag_id):
-    """Update a tag."""
-    from src.models.organization import GroupMembership
-
-    tag = db.session.get(Tag, tag_id)
-    if not tag:
-        return jsonify(api_error('tag_not_found')), 404
-
-    # Check permission
-    if tag.group_id:
-        membership = GroupMembership.query.filter_by(
-            group_id=tag.group_id,
-            user_id=current_user.id
-        ).first()
-        if not membership or membership.role != 'admin':
-            return jsonify(api_error('group_tag_edit_admin_only')), 403
-    else:
-        if tag.user_id != current_user.id:
-            return jsonify(api_error('permission_denied')), 403
-
-    data = request.get_json()
-    if not data:
-        return jsonify(api_error('no_data_provided')), 400
-    from src.services.group_assign import regroup_error, regroup_name_error
-
-    if 'group_id' in data:
-        # The rule of the web app: an admin of the new group, and each
-        # recording that carries the tag allows a group tag (#578, #579)
-        new_group_id = data['group_id'] or None
-        if str(new_group_id or '') != str(tag.group_id or ''):
-            name_error = regroup_name_error(tag, new_group_id, data.get('name') or tag.name)
-            if name_error:
-                return jsonify(api_error(name_error)), 400
-            error_key = regroup_error(tag, new_group_id, current_user, has_recording_access)
-            if error_key:
-                return jsonify(api_error(error_key)), 403
-            tag.group_id = new_group_id
-    if 'name' in data:
-        tag.name = data['name']
-    if 'color' in data:
-        tag.color = data['color']
-    if 'custom_prompt' in data:
-        tag.custom_prompt = data['custom_prompt']
-    if 'title_prompt' in data:
-        tag.title_prompt = data['title_prompt'] or None
-    if 'default_language' in data:
-        tag.default_language = data['default_language']
-    if 'default_min_speakers' in data:
-        tag.default_min_speakers = data['default_min_speakers']
-    if 'default_max_speakers' in data:
-        tag.default_max_speakers = data['default_max_speakers']
-    if 'protect_from_deletion' in data:
-        tag.protect_from_deletion = data['protect_from_deletion']
-
-    try:
-        db.session.flush()
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify(api_error('tag_name_exists')), 400
-
-    return jsonify({'success': True, 'tag': {
-        'id': tag.id,
-        'name': tag.name,
-        'color': tag.color,
-        'is_group_tag': tag.group_id is not None,
-        'group_id': tag.group_id,
-        'custom_prompt': tag.custom_prompt,
-        'title_prompt': tag.title_prompt,
-        'default_language': tag.default_language,
-        'default_min_speakers': tag.default_min_speakers,
-        'default_max_speakers': tag.default_max_speakers,
-        'protect_from_deletion': tag.protect_from_deletion
-    }})
-
-
-@api_v1_bp.route('/tags/<int:tag_id>', methods=['DELETE'])
-@require_scope('delete')
-@login_required
-def delete_tag(tag_id):
-    """Delete a tag."""
-    from src.models.organization import GroupMembership
-
-    tag = db.session.get(Tag, tag_id)
-    if not tag:
-        return jsonify(api_error('tag_not_found')), 404
-
-    # Check permission
-    if tag.group_id:
-        membership = GroupMembership.query.filter_by(
-            group_id=tag.group_id,
-            user_id=current_user.id
-        ).first()
-        if not membership or membership.role != 'admin':
-            return jsonify(api_error('group_tag_delete_admin_only')), 403
-    else:
-        if tag.user_id != current_user.id:
-            return jsonify(api_error('permission_denied')), 403
-
-    # Remove all recording associations
-    recording_ids = [rid for (rid,) in db.session.query(RecordingTag.recording_id).filter_by(tag_id=tag_id)]
-    RecordingTag.query.filter_by(tag_id=tag_id).delete()
-
-    db.session.delete(tag)
-    db.session.commit()
-
-    return jsonify({'success': True, 'message': translate('server.apiMessage.tagDeleted')})
-
-
-
-def _tag_problem(recording, tag):
-    """Why the caller may not apply tag to recording, or None."""
-    from src.models.organization import GroupMembership
-    if tag is None:
-        return 'not found'
-    if tag.group_id:
-        membership = GroupMembership.query.filter_by(group_id=tag.group_id, user_id=current_user.id).first()
-        if not membership:
-            return 'no access'
-        if recording.user_id != current_user.id and membership.role != 'admin':
-            return 'only the recording owner or a group admin can apply group tags'
-        return None
-    return None if tag.user_id == current_user.id else 'no access'
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/tags', methods=['POST'])
-@require_scope('write')
-@login_required
-def add_tags_to_recording(recording_id):
-    """Add tag(s) to a recording. Needs edit access."""
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return jsonify(api_error('recording_not_found')), 404
-
-    if not has_recording_access(recording, current_user, require_edit=True):
-        return jsonify(api_error('permission_denied')), 403
-
-    data = request.get_json() or {}
-    tag_ids = data.get('tag_ids', [])
-    if not tag_ids:
-        # Support single tag_id for backward compatibility
-        tag_id = data.get('tag_id')
-        if tag_id:
-            tag_ids = [tag_id]
-        else:
-            return jsonify(api_error('tag_ids_required')), 400
-
-    errors = []
-    to_add = []
-    present = {rt.tag_id for rt in RecordingTag.query.filter_by(recording_id=recording_id)}
-    for tag_id in tag_ids:
-        tag = db.session.get(Tag, tag_id)
-        problem = _tag_problem(recording, tag)
-        if problem == 'not found':
-            errors.append(f'Tag {tag_id} not found')
-        elif problem:
-            errors.append(f'No access to tag {tag_id}')
-        elif tag.id not in present and tag not in to_add:
-            to_add.append(tag)
-
-    max_order = db.session.query(func.max(RecordingTag.order)).filter_by(recording_id=recording_id).scalar() or 0
-    added_tags = []
-    for offset, tag in enumerate(to_add, 1):
-        db.session.add(RecordingTag(recording_id=recording_id, tag_id=tag.id, order=max_order + offset))
-        added_tags.append({'id': tag.id, 'name': tag.name})
-
-    db.session.commit()
-
-    return jsonify({
-        'success': True,
-        'added_tags': added_tags,
-        'errors': errors if errors else None
-    })
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/tags', methods=['PUT'])
-@require_scope('write')
-@login_required
-def replace_recording_tags(recording_id):
-    """Set the recording's tags to exactly tag_ids, in that order.
-
-    Tags the caller cannot see (another user's personal tags) stay on the
-    recording. An unknown or forbidden id refuses the whole request.
-    """
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return jsonify({'error': translate('server.apiError.recording_not_found'), 'code': 'not_found'}), 404
-    if not has_recording_access(recording, current_user, require_edit=True):
-        return jsonify(api_error('permission_denied')), 403
-    data = request.get_json(silent=True) or {}
-    tag_ids = data.get('tag_ids')
-    if not isinstance(tag_ids, list) or not all(isinstance(t, int) and not isinstance(t, bool) for t in tag_ids):
-        return jsonify({'error': translate('server.apiError.invalid_tag_ids_list'), 'code': 'invalid_parameter'}), 400
-    wanted, bad = [], []
-    for tag_id in dict.fromkeys(tag_ids):
-        tag = db.session.get(Tag, tag_id)
-        if _tag_problem(recording, tag):
-            bad.append(tag_id)
-        else:
-            wanted.append(tag)
-    if bad:
-        return jsonify({'error': translate('server.apiError.forbidden_tag_ids'), 'code': 'invalid_parameter',
-                        'tag_ids': bad}), 400
-
-    visible = {t.id for t in recording.get_visible_tags(current_user)}
-    current = RecordingTag.query.filter_by(recording_id=recording_id).order_by(RecordingTag.order).all()
-    current_ids = [rt.tag_id for rt in current]
-    added = [t for t in wanted if t.id not in current_ids]
-    removed = [rt.tag_id for rt in current if rt.tag_id in visible and rt.tag_id not in {t.id for t in wanted}]
-
-    for rt in current:
-        if rt.tag_id in removed:
-            db.session.delete(rt)
-    db.session.flush()
-    kept_hidden = [rt for rt in current if rt.tag_id not in visible]
-    by_id = {rt.tag_id: rt for rt in current if rt.tag_id not in removed}
-    order = 0
-    for tag in wanted:
-        order += 1
-        if tag.id in by_id:
-            if by_id[tag.id].order != order:
-                by_id[tag.id].order = order
-        else:
-            db.session.add(RecordingTag(recording_id=recording_id, tag_id=tag.id, order=order))
-    for rt in kept_hidden:
-        order += 1
-        rt.order = order
-    db.session.commit()
-    return jsonify({
-        'tags': [{'id': t.id, 'name': t.name, 'color': t.color} for t in wanted],
-        'added': [t.id for t in added],
-        'removed': removed,
-    })
-
-
-@api_v1_bp.route('/recordings/<int:recording_id>/tags/<int:tag_id>', methods=['DELETE'])
-@require_scope('write')
-@login_required
-def remove_tag_from_recording(recording_id, tag_id):
-    """Remove a tag from a recording."""
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return jsonify(api_error('recording_not_found')), 404
-
-    if not has_recording_access(recording, current_user, require_edit=True):
-        return jsonify(api_error('permission_denied')), 403
-
-    recording_tag = RecordingTag.query.filter_by(
-        recording_id=recording_id,
-        tag_id=tag_id
-    ).first()
-
-    if not recording_tag:
-        return jsonify(api_error('tag_not_on_recording')), 404
-
-    db.session.delete(recording_tag)
-    db.session.commit()
-
-    return jsonify({'success': True, 'message': translate('server.apiMessage.tagRemoved')})
-
-
-# =============================================================================
-# Folder Management
-#
-# These endpoints delegate to the existing web handlers in src/api/folders.py
-# so permission semantics (group folders, member vs admin) match the web UI
-# exactly. The web handlers already return jsonified, API-shaped responses
-# (`folder.to_dict()` for success, `{"error": "..."}` for errors), so the
-# delegation produces clean API output.
-#
-# Contract dependency: the v1 API's response shape on these routes is whatever
-# the corresponding handler in folders.py returns. Changing those return
-# shapes silently changes this API. A future cleanup should extract a
-# services/folder.py layer that returns data dicts, with both the web and v1
-# endpoints thin-wrapping with jsonify; that decouples the API contract from
-# the web response framing.
-# =============================================================================
-
-@api_v1_bp.route('/folders', methods=['GET'])
-@require_scope('read')
-@login_required
-def list_folders():
-    """List folders the user can access (personal + group folders)."""
-    from src.api.folders import get_folders as _web_get_folders
-    return _web_get_folders()
-
-
-@api_v1_bp.route('/folders', methods=['POST'])
-@require_scope('write')
-@login_required
-def create_folder():
-    """Create a new folder. Accepts the same JSON body as the web endpoint."""
-    from src.api.folders import create_folder as _web_create_folder
-    return _web_create_folder()
-
-
-@api_v1_bp.route('/folders/<int:folder_id>', methods=['GET'])
-@require_scope('read')
-@login_required
-def get_folder(folder_id):
-    """Get a single folder by id."""
-    from src.models.organization import Folder, GroupMembership
-
-    folder = db.session.get(Folder, folder_id)
-    if not folder:
-        return jsonify(api_error('folder_not_found')), 404
-
-    # Personal folders: must own it. Group folders: must be a member.
-    if folder.group_id is None:
-        if folder.user_id != current_user.id:
-            return jsonify(api_error('permission_denied')), 403
-    else:
-        membership = GroupMembership.query.filter_by(
-            user_id=current_user.id, group_id=folder.group_id
-        ).first()
-        if not membership:
-            return jsonify(api_error('permission_denied')), 403
-
-    from src.services.folder_tree import subtree_recording_count
-    folder_dict = folder.to_dict(total_recording_count=subtree_recording_count(folder))
-    if folder.group_id is None:
-        folder_dict['can_edit'] = True
-    else:
-        membership = GroupMembership.query.filter_by(
-            user_id=current_user.id, group_id=folder.group_id
-        ).first()
-        folder_dict['can_edit'] = bool(membership and membership.role == 'admin')
-    return jsonify(folder_dict)
-
-
-@api_v1_bp.route('/folders/<int:folder_id>', methods=['PATCH', 'PUT'])
-@require_scope('write')
-@login_required
-def update_folder(folder_id):
-    """Update a folder. Same JSON body as the web endpoint."""
-    from src.api.folders import update_folder as _web_update_folder
-    return _web_update_folder(folder_id)
-
-
-@api_v1_bp.route('/folders/<int:folder_id>', methods=['DELETE'])
-@require_scope('delete')
-@login_required
-def delete_folder(folder_id):
-    """Delete a folder. Recordings in it are unassigned."""
-    from src.api.folders import delete_folder as _web_delete_folder
-    return _web_delete_folder(folder_id)
-
-
-# =============================================================================
-# Transcription Connector & Model Discovery
-# =============================================================================
-
-@api_v1_bp.route('/transcription', methods=['GET'])
-@require_scope('read')
-@login_required
-def get_transcription_info():
-    """
-    Return information about the active transcription connector so API
-    clients can know which fields are accepted and which model values are
-    valid for `transcription_model` overrides.
-
-    Response shape:
-      {
-        "connector": "openai_whisper",
-        "capabilities": {
-          "diarization": true,
-          "speaker_count_control": false,
-          "hotwords": true,
-          "initial_prompt": true,
-          "timestamps": true,
-          "language_detection": true,
-          "chunking": false
-        },
-        "models": [
-          {"value": "whisper-1", "label": "Whisper 1"},
-          ...
-        ],
-        "default_model": "whisper-1"
-      }
-    """
-    from src.models import SystemSetting
-    from src.config.app_config import (
-        TRANSCRIPTION_MODEL,
-        USE_NEW_TRANSCRIPTION_ARCHITECTURE,
-        USE_ASR_ENDPOINT,
-    )
-
-    connector_name = None
-    capabilities = {
-        'diarization': USE_ASR_ENDPOINT,
-        'speaker_count_control': USE_ASR_ENDPOINT,
-        'hotwords': USE_ASR_ENDPOINT,
-        'initial_prompt': USE_ASR_ENDPOINT,
-        'timestamps': True,
-        'language_detection': True,
-        'chunking': False,
-    }
-    connector = None
-    if USE_NEW_TRANSCRIPTION_ARCHITECTURE:
-        try:
-            from src.services.transcription import get_registry
-            registry = get_registry()
-            connector_name = registry.get_active_connector_name()
-            connector = registry.get_active_connector()
-            if connector:
-                capabilities = {
-                    'diarization': connector.supports_diarization,
-                    'speaker_count_control': connector.supports_speaker_count_control,
-                    'hotwords': connector.supports_hotwords,
-                    'initial_prompt': connector.supports_initial_prompt,
-                    'timestamps': True,
-                    'language_detection': True,
-                    'chunking': connector.supports_chunking,
-                }
-        except Exception as e:
-            current_app.logger.warning(f"Could not read connector capabilities: {e}")
-
-    # Visible models: admin-curated DB list takes precedence over the
-    # TRANSCRIPTION_MODELS_AVAILABLE env var.
-    models = []
-    raw = SystemSetting.get_setting('transcription_models_visible_json', None)
-    if raw:
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                for item in parsed:
-                    if isinstance(item, dict) and item.get('value'):
-                        models.append({
-                            'value': item['value'],
-                            'label': item.get('label') or item['value'],
-                        })
-                    elif isinstance(item, str) and item:
-                        models.append({'value': item, 'label': item})
-        except Exception:
-            models = []
-    if not models:
-        # TRANSCRIPTION_MODELS_AVAILABLE paired with TRANSCRIPTION_MODEL_LABELS.
-        from src.config.app_config import TRANSCRIPTION_MODEL_OPTIONS
-        models = [dict(option) for option in TRANSCRIPTION_MODEL_OPTIONS]
-
-    # The model a transcription with no tag, folder or request choice uses:
-    # the admin default, else the connector's own configured model.
-    from src.services.transcription_defaults import resolve_transcription_model
-    default_model = (resolve_transcription_model(None)
-                     or (getattr(connector, 'model', None) if connector else None)
-                     or None)
-
-    return jsonify({
-        'connector': connector_name,
-        'capabilities': capabilities,
-        'models': models,
-        'default_model': default_model,
-    })
-
-
-# =============================================================================
-# Speaker Management
-# =============================================================================
-
-@api_v1_bp.route('/speakers', methods=['GET'])
-@require_scope('read')
-@login_required
-def list_speakers():
-    """List all speakers for the current user. ?email= filters by address."""
-    query = Speaker.query.filter_by(user_id=current_user.id)
-    email = (request.args.get('email') or '').strip().lower()
-    if email:
-        query = query.filter(db.func.lower(Speaker.email) == email)
-    speakers = query.order_by(Speaker.use_count.desc(), Speaker.last_used.desc()).all()
-    # A diarization label (SPEAKER_00) is never listed as a speaker.
-    return jsonify({'speakers': [_speaker_item(s) for s in speakers
-                                 if not is_generic_speaker_label(s.name)]})
-
-
-_EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-
-
-def _speaker_item(s):
-    try:
-        aliases = json.loads(s.aliases) if s.aliases else []
-    except (TypeError, ValueError):
-        aliases = []
-    changed = s.updated_at or s.created_at
-    return {
-        'id': s.id,
-        'name': s.name,
-        'use_count': s.use_count,
-        'last_used': s.last_used.isoformat() if s.last_used else None,
-        'confidence_score': s.confidence_score,
-        'has_voice_profile': s.average_embedding is not None,
-        'email': s.email,
-        'aliases': aliases if isinstance(aliases, list) else [],
-        'updated_at': changed.strftime('%Y-%m-%dT%H:%M:%S.%fZ') if changed else None,
-    }
-
-
-def _speaker_contact_fields(data, speaker):
-    """Apply email and aliases from a request body; returns the server.apiError
-    key of the problem, or None."""
-    if 'email' in data:
-        email = data['email']
-        if email is None or (isinstance(email, str) and not email.strip()):
-            speaker.email = None
-        elif isinstance(email, str) and len(email.strip()) <= 320 and _EMAIL.match(email.strip()):
-            speaker.email = email.strip().lower()
-        else:
-            return 'invalid_speaker_email'
-    if 'aliases' in data:
-        aliases = data['aliases']
-        if aliases is None:
-            aliases = []
-        if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
-            return 'invalid_speaker_aliases'
-        clean, seen = [], set()
-        for alias in aliases:
-            alias = alias.strip()
-            if not alias:
-                continue
-            if len(alias) > 100:
-                return 'speaker_alias_too_long'
-            if alias.lower() not in seen:
-                seen.add(alias.lower())
-                clean.append(alias)
-        if len(clean) > 20:
-            return 'too_many_speaker_aliases'
-        speaker.aliases = json.dumps(clean) if clean else None
-    return None
-
-
-@api_v1_bp.route('/speakers', methods=['POST'])
-@require_scope('write')
-@login_required
-def create_speaker():
-    """Create a new speaker (name, optional email and aliases)."""
-    data = request.get_json()
-    if not data or not data.get('name'):
-        return jsonify(api_error('speaker_name_required')), 400
-
-    name = data['name'].strip()
-    if is_generic_speaker_label(name):
-        return jsonify({'error': translate('server.apiError.speaker_name_generic'), 'code': 'invalid_parameter'}), 400
-
-    # Check if already exists
-    existing = Speaker.query.filter_by(user_id=current_user.id, name=name).first()
-    if existing:
-        return jsonify(api_error('speaker_name_taken')), 400
-
-    speaker = Speaker(
-        name=name,
-        user_id=current_user.id,
-        use_count=0,
-        created_at=datetime.utcnow()
-    )
-    problem = _speaker_contact_fields(data, speaker)
-    if problem:
-        return jsonify({'error': translate(f'server.apiError.{problem}'), 'code': 'invalid_parameter'}), 400
-    db.session.add(speaker)
-    db.session.commit()
-
-    item = _speaker_item(speaker)
-    item['created_at'] = speaker.created_at.isoformat()
-    return jsonify(item), 201
-
-
-@api_v1_bp.route('/speakers/<int:speaker_id>', methods=['PUT'])
-@require_scope('write')
-@login_required
-def update_speaker(speaker_id):
-    """Update a speaker's name, email or aliases. A new name reaches every
-    recording the speaker appears in, as in Speaker Management."""
-    speaker = db.session.get(Speaker, speaker_id)
-    if not speaker:
-        return jsonify(api_error('speaker_not_found')), 404
-
-    if speaker.user_id != current_user.id:
-        return jsonify(api_error('permission_denied')), 403
-
-    data = request.get_json()
-    if not data:
-        return jsonify(api_error('no_data_provided')), 400
-
-    problem = _speaker_contact_fields(data, speaker)
-    if problem:
-        db.session.rollback()
-        return jsonify({'error': translate(f'server.apiError.{problem}'), 'code': 'invalid_parameter'}), 400
-
-    renamed = {}
-    if 'name' in data:
-        new_name = (data.get('name') or '').strip()
-        if not new_name:
-            db.session.rollback()
-            return jsonify({'error': translate('server.apiError.speaker_name_empty'), 'code': 'invalid_parameter'}), 400
-        if is_generic_speaker_label(new_name):
-            db.session.rollback()
-            return jsonify({'error': translate('server.apiError.speaker_name_generic'), 'code': 'invalid_parameter'}), 400
-        if new_name != speaker.name:
-            clash = Speaker.query.filter_by(user_id=current_user.id, name=new_name).first()
-            if clash and clash.id != speaker.id:
-                db.session.rollback()
-                return jsonify({'error': translate('server.apiError.speaker_name_exists', name=new_name),
-                                'code': 'conflict'}), 409
-            from src.services.speaker_merge import rename_speaker_in_recordings
-            old_name = speaker.name
-            speaker.name = new_name
-            _, renamed = rename_speaker_in_recordings(current_user.id, old_name, new_name,
-                                                      speaker_id=speaker.id, new_speaker_id=speaker.id)
-    elif not any(k in data for k in ('email', 'aliases')):
-        return jsonify({'error': translate('server.apiError.speaker_nothing_to_change'), 'code': 'invalid_parameter'}), 400
-
-    db.session.commit()
-    if renamed:
-        from src.services.speaker_merge import refresh_renamed_recordings
-        refresh_renamed_recordings(renamed)
-
-    return jsonify({'success': True, 'speaker': _speaker_item(speaker)})
-
-
-@api_v1_bp.route('/speakers/<int:speaker_id>', methods=['DELETE'])
-@require_scope('delete')
-@login_required
-def delete_speaker(speaker_id):
-    """Delete a speaker."""
-    speaker = db.session.get(Speaker, speaker_id)
-    if not speaker:
-        return jsonify(api_error('speaker_not_found')), 404
-
-    if speaker.user_id != current_user.id:
-        return jsonify(api_error('permission_denied')), 403
-
-    db.session.delete(speaker)
-    db.session.commit()
-
-    return jsonify({'success': True, 'message': translate('server.apiMessage.speakerDeleted')})
-
-
 @api_v1_bp.route('/recordings/<int:recording_id>/speakers', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access('recording.content.read', dedup=audit.DEDUP_VIEW, details={'part': 'speakers'})
 @_conditional('k')
@@ -3203,7 +1752,6 @@ def get_recording_speakers(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/speakers/assign', methods=['PUT'])
-@require_scope('write')
 @login_required
 @audit.emits('recording.edited')
 def assign_speakers(recording_id):
@@ -3283,59 +1831,11 @@ def assign_speakers(recording_id):
         return jsonify(api_error('unexpected_error')), 500
 
 
-@api_v1_bp.route('/recordings/<int:recording_id>/speakers/identify', methods=['POST'])
-@require_scope('process')
-@login_required
-def identify_speakers(recording_id):
-    """
-    Trigger LLM-based auto-identification of speakers from transcript context.
-    Returns suggestions only - does not modify the recording.
-
-    Uses the shared identification service with JSON schema support,
-    name sanitization, and fallback logic.
-    """
-    from src.services.speaker_identification import identify_speakers_from_transcript
-    from src.services.llm import LLMNotConfiguredError
-
-    try:
-        recording = db.session.get(Recording, recording_id)
-        if not recording or not has_recording_access(recording, current_user):
-            return jsonify(api_error('recording_not_found')), 404
-
-        if not recording.transcription:
-            return jsonify(api_error('no_transcription_for_identification')), 400
-
-        try:
-            transcription_data = json.loads(recording.transcription)
-        except (json.JSONDecodeError, TypeError):
-            return jsonify(api_error('transcription_format_unsupported_for_identification')), 400
-
-        if not isinstance(transcription_data, list):
-            return jsonify(api_error('transcription_format_unsupported_for_identification')), 400
-
-        speaker_map = identify_speakers_from_transcript(transcription_data, current_user.id)
-
-        if not speaker_map:
-            return jsonify(api_error('no_speakers_in_transcription')), 400
-
-        return jsonify({'success': True, 'speaker_map': speaker_map})
-
-    except LLMNotConfiguredError:
-        return jsonify(api_error('text_model_not_configured')), 503
-    except ValueError as ve:
-        return jsonify({'error': str(ve)}), 503
-    except Exception as e:
-        log_failure(current_app.logger, 'error',
-                    f"Error during auto speaker identification for recording {recording_id}", e, traceback=True)
-        return jsonify(api_error('unexpected_error')), 500
-
-
 # =============================================================================
 # Processing Operations
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/transcribe', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def start_transcription(recording_id):
@@ -3375,7 +1875,6 @@ def start_transcription(recording_id):
 
 
 @api_v1_bp.route('/recordings/<int:recording_id>/summarize', methods=['POST'])
-@require_scope('process')
 @login_required
 @audit.emits('recording.reprocessed')
 def start_summarization(recording_id):
@@ -3410,154 +1909,12 @@ def start_summarization(recording_id):
     })
 
 
-# =============================================================================
-# Chat with Recording
-# =============================================================================
-
-@api_v1_bp.route('/recordings/<int:recording_id>/chat', methods=['POST'])
-@require_scope('process')
-@login_required
-def chat_with_recording(recording_id):
-    """Chat about a recording's content. with_sources: true returns numbered
-    sources with segment, time, speaker and a checked quote (mailr spec G9)."""
-    from src.services.llm import chat_client, call_chat_completion
-    from src.services.citations import parse_sources
-    from src.services.recording_chat import build_chat_messages
-
-    recording = db.session.get(Recording, recording_id)
-    if not recording or not has_recording_access(recording, current_user):
-        return jsonify(api_error('recording_not_found')), 404
-
-    if not recording.transcription:
-        return jsonify(api_error('no_transcription')), 400
-
-    data = request.get_json()
-    if not data or not data.get('message'):
-        return jsonify(api_error('message_required')), 400
-
-    with_sources = data.get('with_sources', False)
-    if not isinstance(with_sources, bool):
-        return jsonify({'error': translate('server.apiError.invalid_with_sources'), 'code': 'invalid_parameter'}), 400
-
-    # Check if chat client is available
-    if chat_client is None:
-        return jsonify(api_error('chat_unavailable')), 503
-
-    messages, segments = build_chat_messages(recording, current_user, data['message'],
-                                             data.get('conversation_history', []), with_sources=with_sources)
-    try:
-        from src.services.llm_settings import get_temperature
-        completion = call_chat_completion(messages, temperature=get_temperature('chat'), user_id=current_user.id)
-        reply = completion.choices[0].message.content
-    except Exception as e:
-        log_failure(current_app.logger, 'error', f"Chat error for recording {recording.id}", e)
-        return jsonify(api_error('chat_failed')), 500
-
-    sources = []
-    if with_sources and segments:
-        reply, sources = parse_sources(reply, segments)
-    return jsonify({'response': reply, 'sources': sources})
-
-
-@api_v1_bp.route('/inquire', methods=['POST'])
-@require_scope('process')
-@login_required
-def inquire_v1():
-    """Ask a question across recordings (mailr spec G9).
-
-    Body: question, filters {recording_ids, tag_ids, folder_ids, speakers,
-    date_from, date_to}, mode (rag|agent|auto), stream, history.
-    """
-    import re as _re
-    from flask import Response, stream_with_context
-    from src.api.inquire import inquire_stream
-    from src.services.inquire_agent import agent_enabled
-    if os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() != 'true':
-        return jsonify({'error': translate('server.apiError.inquire_off'), 'code': 'feature_disabled'}), 403
-    body = request.get_json(silent=True) or {}
-    question = (body.get('question') or '').strip()
-    if not question:
-        return jsonify({'error': translate('server.apiError.question_required'), 'code': 'invalid_parameter'}), 400
-    mode = body.get('mode', 'auto')
-    if mode not in ('rag', 'agent', 'auto'):
-        return jsonify({'error': translate('server.apiError.invalid_inquire_mode'), 'code': 'invalid_parameter'}), 400
-    if mode == 'agent' and not agent_enabled():
-        return jsonify({'error': translate('server.apiError.inquire_agent_off'), 'code': 'feature_disabled'}), 403
-    filters = body.get('filters') or {}
-    if not isinstance(filters, dict):
-        return jsonify({'error': translate('server.apiError.invalid_filters'), 'code': 'invalid_parameter'}), 400
-
-    allowed = [rid for (rid,) in db.session.query(Recording.id).filter(Recording.user_id == current_user.id)]
-    if filters.get('recording_ids'):
-        wanted = {int(r) for r in filters['recording_ids'] if str(r).isdigit()}
-        allowed = [rid for rid in allowed if rid in wanted]
-    if not allowed:
-        return jsonify({'answer': 'There are no recordings to search with these filters.', 'citations': [],
-                        'mode_used': 'rag', 'steps': 0, 'usage': None})
-    data = {
-        'message': question,
-        'message_history': body.get('history') or [],
-        'filter_recording_ids': allowed,
-        'filter_tags': filters.get('tag_ids') or [],
-        'filter_folders': filters.get('folder_ids') or [],
-        'filter_speakers': real_speaker_names(filters.get('speakers')),
-        'filter_date_from': filters.get('date_from'),
-        'filter_date_to': filters.get('date_to'),
-    }
-    mode_used = 'agent' if (mode != 'rag' and agent_enabled()) else 'rag'
-    stream = inquire_stream(current_user, data, mode=mode)
-    if body.get('stream'):
-        return Response(stream_with_context(stream), mimetype='text/event-stream')
-
-    answer, steps, error = [], 0, None
-    for chunk in stream:
-        for line in str(chunk).splitlines():
-            if not line.startswith('data: '):
-                continue
-            try:
-                event = json.loads(line[6:])
-            except ValueError:
-                continue
-            if isinstance(event.get('delta'), str):
-                answer.append(event['delta'])
-            if 'error' in event:
-                error = event['error']
-            summary = event.get('agent_summary')
-            if isinstance(summary, dict) and isinstance(summary.get('steps'), int):
-                steps = summary['steps']
-    text = ''.join(answer)
-    if error and not text:
-        return jsonify({'error': error, 'code': 'inquire_failed'}), 502
-
-    # [Title @ 12:34](/recordings/412?t=754) -> [1], for recordings the caller can read.
-    readable = set(allowed)
-    citations, numbers = [], {}
-    link = _re.compile(r'\[([^\]]+)\]\(/recordings/(\d+)(?:\?t=(\d+(?:\.\d+)?))?\)')
-
-    def _cite(match):
-        rid = int(match.group(2))
-        if rid not in readable:
-            return match.group(1)
-        t = float(match.group(3)) if match.group(3) else None
-        key = (rid, t)
-        if key not in numbers:
-            rec = db.session.get(Recording, rid)
-            numbers[key] = len(citations) + 1
-            citations.append({'n': numbers[key], 'recording_id': rid, 'title': rec.title if rec else None,
-                              'start_time': t, 'quote': None,
-                              'url': f'/recordings/{rid}' + (f'?t={match.group(3)}' if match.group(3) else '')})
-        return f'[{numbers[key]}]'
-
-    text = link.sub(_cite, text)
-    return jsonify({'answer': text, 'citations': citations, 'mode_used': mode_used, 'steps': steps, 'usage': None})
-
 
 # =============================================================================
 # Audio Download
 # =============================================================================
 
 @api_v1_bp.route('/recordings/<int:recording_id>/audio', methods=['GET'])
-@require_scope('read')
 @login_required
 @audit.access(audit.media_event, also=audit.MEDIA_EVENTS)
 def download_audio(recording_id):
@@ -3610,7 +1967,6 @@ def download_audio(recording_id):
 # =============================================================================
 
 @api_v1_bp.route('/recordings/batch', methods=['PATCH'])
-@require_scope('write')
 @login_required
 def batch_update_recordings():
     """Batch update multiple recordings."""
@@ -3767,7 +2123,6 @@ def batch_update_recordings():
 
 
 @api_v1_bp.route('/recordings/batch', methods=['DELETE'])
-@require_scope('delete')
 @login_required
 @audit.emits('recording.deleted')
 def batch_delete_recordings():
@@ -3819,7 +2174,6 @@ def batch_delete_recordings():
 
 
 @api_v1_bp.route('/recordings/batch/transcribe', methods=['POST'])
-@require_scope('process')
 @login_required
 def batch_transcribe_recordings():
     """Batch queue transcriptions for multiple recordings."""
@@ -3861,250 +2215,3 @@ def batch_transcribe_recordings():
         'failed': len(results) - success_count,
         'results': results
     })
-
-
-# =============================================================================
-# Settings
-# =============================================================================
-
-@api_v1_bp.route('/settings/auto-summarization', methods=['PUT'])
-@require_scope('account')
-@login_required
-def update_auto_summarization():
-    """Toggle auto-summarization for the current user."""
-    data = request.get_json()
-
-    if data is None:
-        return jsonify(api_error('invalid_json')), 400
-
-    if 'enabled' not in data:
-        return jsonify(api_error('enabled_field_required')), 400
-
-    current_user.auto_summarization = bool(data['enabled'])
-    db.session.commit()
-
-    return jsonify({
-        'success': True,
-        'auto_summarization': current_user.auto_summarization
-    })
-
-
-def _normalize_asr_filename(file_name, uploaded_file):
-    raw_name = (file_name or uploaded_file.filename or '').strip()
-    raw_name = re.split(r'[/\\]+', raw_name)[-1]
-    normalized = secure_filename(raw_name)
-    if not normalized:
-        normalized = secure_filename(uploaded_file.filename or '') or 'recording.bin'
-
-    stem, extension = os.path.splitext(normalized)
-    extension = extension[:20]
-    max_stem = max(1, 180 - len(extension))
-    return f'{stem[:max_stem]}{extension}'
-
-
-def _asr_meeting_date(raw_date):
-    if raw_date is None or str(raw_date).strip() == '':
-        return None
-    try:
-        timestamp = float(raw_date)
-        if not math.isfinite(timestamp) or timestamp < 0:
-            return None
-        # ASR documents only "epoch time". Accept both common units.
-        if timestamp > 100_000_000_000:
-            timestamp /= 1000
-        parsed = datetime.fromtimestamp(timestamp, tz=timezone.utc)
-        return parsed.isoformat().replace('+00:00', 'Z')
-    except (ValueError, TypeError, OSError, OverflowError):
-        return None
-
-
-_ASR_RATE_UNITS_PER_MINUTE = 520
-_ASR_MIN_REQUEST_COST = 52
-
-
-def _asr_upload_rate_cost():
-    """Bound both requests and declared MiB with one pre-parse IP bucket."""
-    content_length = request.content_length
-    if content_length is None:
-        return _ASR_RATE_UNITS_PER_MINUTE
-    declared_mib = max(1, math.ceil(content_length / (1024 * 1024)))
-    return max(_ASR_MIN_REQUEST_COST, declared_mib)
-
-
-@api_v1_bp.route('/integrations/asr-voice-recorder/upload', methods=['POST'])
-@require_scope('upload')
-@rate_limit(f'{_ASR_RATE_UNITS_PER_MINUTE} per minute', cost=_asr_upload_rate_cost)
-def upload_from_asr_voice_recorder():
-    """Accept an ASR Voice Recorder connection test or completed upload."""
-    try:
-        # ASR sends its token inside the multipart body, so Flask must parse
-        # the request before authentication can complete. Apply the regular
-        # audio-file ceiling to this route before parsing instead of the
-        # larger global video ceiling. The small allowance covers multipart
-        # headers and metadata around a file at the configured limit.
-        from src.models import SystemSetting
-        regular_limit_mb = max(1, int(SystemSetting.get_setting('max_file_size_mb', 250)))
-        # Assigning request.max_content_length requires Flask >= 3.1 /
-        # Werkzeug >= 3.1 (older versions expose it as a read-only property
-        # and this line raises AttributeError, 500ing every upload).
-        # requirements.txt pins flask==3.1.0 / werkzeug==3.1.3.
-        request.max_content_length = regular_limit_mb * 1024 * 1024 + 64 * 1024
-
-        secret = request.form.get('secret', '')
-        owner = load_user_from_token_value(secret)
-        if owner is None:
-            return jsonify(api_error('authentication_failed')), 401
-        # A scoped token must carry 'upload' (mailr spec G1); full tokens pass.
-        _token = request.environ.get('_speakr_secret_token')
-        if _token is not None and _token.scope_set is not None and 'upload' not in _token.scope_set:
-            return jsonify(api_error('authentication_failed')), 401
-
-        uploaded_file = request.files.get('file')
-        if uploaded_file is None:
-            upload_fields = ('file_name', 'date', 'duration', 'note')
-            has_upload_metadata = any(request.form.get(field) for field in upload_fields)
-            if not has_upload_metadata:
-                return jsonify({'status': 'ok', 'connection_test': True}), 200
-            return jsonify(api_error('no_file_provided')), 400
-
-        form = {}
-        note = request.form.get('note')
-        if note is not None:
-            form['notes'] = note
-        meeting_date = _asr_meeting_date(request.form.get('date'))
-        if meeting_date:
-            form['meeting_date'] = meeting_date
-
-        return ingest_uploaded_recording(
-            owner=owner,
-            uploaded_file=uploaded_file,
-            form=form,
-            original_filename=_normalize_asr_filename(
-                request.form.get('file_name'),
-                uploaded_file,
-            ),
-            processing_source='asr_voice_recorder',
-            success_status=200,
-            reuse_duplicate=True,
-        )
-    except RequestEntityTooLarge:
-        return jsonify(api_error('file_too_large')), 413
-
-
-@api_v1_bp.route('/recordings/upload', methods=['POST'])
-@require_scope('upload')
-@login_required
-def upload_recording():
-    """
-    Upload a recording and queue transcription (API).
-
-    Multipart form-data fields:
-      - file (required)
-      - notes (optional)
-      - title (optional)
-      - meeting_date (optional, ISO 8601)
-      - file_last_modified (optional, ms epoch)
-      - language (optional)
-      - min_speakers (optional)
-      - max_speakers (optional)
-      - hotwords (optional)
-      - initial_prompt (optional)
-      - transcription_model (optional, validated against admin-curated list)
-      - prompt_variables (optional, JSON object of `{variable_name: value}`
-        substituted into `{{name}}` placeholders in the resolved summary
-        prompt at summarisation time)
-      - folder_id (optional)
-      - tag_ids[0], tag_ids[1], ... (optional)
-      - tag_id (optional, legacy)
-      - participants (optional, comma-separated, at most 500 characters)
-      - external_refs (optional, JSON array of references)
-      - idempotency_key (optional, 1 to 100 characters)
-      - strict (optional, true: a tag or folder you cannot use is an error)
-    """
-    from src.api.recordings import ingest_uploaded_recording
-    from src.models import Folder, GroupMembership, Tag
-    from src.services import external_refs as xr
-    form = request.form
-
-    participants = form.get('participants')
-    if participants is not None and len(participants) > 500:
-        return jsonify({'error': translate('server.apiError.participants_too_long'), 'code': 'invalid_parameter'}), 400
-    clean_refs = []
-    if form.get('external_refs'):
-        try:
-            clean_refs = xr.validate_list(json.loads(form['external_refs']))
-        except ValueError as e:
-            code = getattr(e, 'code', 'invalid_parameter')
-            status = getattr(e, 'status', 400)
-            return jsonify({'error': str(e) if isinstance(e, xr.RefError) else 'external_refs must be JSON',
-                            'code': code}), status
-    key = (form.get('idempotency_key') or '').strip() or None
-    if key is not None and len(key) > 100:
-        return jsonify({'error': translate('server.apiError.invalid_idempotency_key'), 'code': 'invalid_parameter'}), 400
-    cutoff = datetime.utcnow() - timedelta(hours=24)
-
-    def _replay():
-        earlier = (Recording.query
-                   .filter(Recording.user_id == current_user.id, Recording.upload_idempotency_key == key,
-                           Recording.created_at >= cutoff)
-                   .order_by(Recording.id.desc()).first())
-        if earlier is None:
-            return None
-        data = earlier.to_dict(viewer_user=current_user)
-        data['external_refs'] = [r.to_dict() for r in xr.refs_for(earlier.id, current_user.id)]
-        data['idempotent_replay'] = True
-        return jsonify(data), 200
-
-    if key:
-        replay = _replay()
-        if replay is not None:
-            return replay
-        # The key is unique per user (#476): one older than 24 hours is
-        # cleared so this upload can take it.
-        Recording.query.filter(Recording.user_id == current_user.id, Recording.upload_idempotency_key == key,
-                               Recording.created_at < cutoff).update({'upload_idempotency_key': None},
-                                                                     synchronize_session=False)
-        db.session.commit()
-
-    # Report tags and folders the upload cannot use (the pipeline drops them).
-    def _usable(item):
-        return item is not None and (item.user_id == current_user.id or (
-            item.group_id and GroupMembership.query.filter_by(group_id=item.group_id,
-                                                              user_id=current_user.id).first()))
-    asked_tags = [form.get(f'tag_ids[{i}]') for i in range(100) if form.get(f'tag_ids[{i}]')] \
-        or ([form.get('tag_id')] if form.get('tag_id') else [])
-    ignored_tags = []
-    for raw in asked_tags:
-        tag = db.session.get(Tag, int(raw)) if str(raw).isdigit() else None
-        if not _usable(tag):
-            ignored_tags.append(int(raw) if str(raw).isdigit() else raw)
-    ignored_folder = None
-    if form.get('folder_id'):
-        raw = form.get('folder_id')
-        folder = db.session.get(Folder, int(raw)) if str(raw).isdigit() else None
-        if not _usable(folder):
-            ignored_folder = int(raw) if str(raw).isdigit() else raw
-    if (form.get('strict') or '').lower() == 'true' and (ignored_tags or ignored_folder is not None):
-        return jsonify({'error': translate('server.apiError.upload_tag_or_folder_forbidden'),
-                        'code': 'invalid_parameter',
-                        'ignored': {'tag_ids': ignored_tags, 'folder_id': ignored_folder}}), 400
-
-    def _prepare(recording):
-        if participants is not None:
-            recording.participants = clean_participants(participants.strip()) or None
-        if key:
-            recording.upload_idempotency_key = key
-        db.session.flush()
-        for clean in clean_refs:
-            xr.add(recording, current_user.id, clean)
-
-    response = ingest_uploaded_recording(owner=current_user, uploaded_file=request.files.get('file'),
-                                         form=form, prepare=_prepare, on_conflict=_replay if key else None)
-    body, status = (response if isinstance(response, tuple) else (response, response.status_code))
-    if status in (200, 201, 202):
-        data = body.get_json() or {}
-        if data.get('id'):
-            data['external_refs'] = [r.to_dict() for r in xr.refs_for(data['id'], current_user.id)]
-        data['ignored'] = {'tag_ids': ignored_tags, 'folder_id': ignored_folder}
-        return jsonify(data), status
-    return response

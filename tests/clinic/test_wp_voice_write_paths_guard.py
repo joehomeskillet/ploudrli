@@ -36,11 +36,14 @@ def test_combine_embeddings_writes_nothing_in_clinic_mode(clinic_on):
     assert target.embedding_count == 1
 
 
-def test_combine_embeddings_upstream_unchanged(clinic_off):
+def test_combine_embeddings_writes_nothing_without_clinic_mode(clinic_off):
+    # SA-25: the stock averaging is removed; the retired switch changes nothing.
     target, source = _speakers()
+    before = target.average_embedding
     speaker_merge._combine_embeddings(target, [source])
-    assert np.allclose(deserialize_embedding(target.average_embedding), [0.25, 0.75])
-    assert target.embedding_count == 4
+    assert target.average_embedding == before
+    assert np.allclose(deserialize_embedding(target.average_embedding), [1.0, 0.0])
+    assert target.embedding_count == 1
 
 
 def test_merge_speakers_does_not_call_combine_embeddings():
@@ -87,11 +90,13 @@ def test_create_speaker_snippets_writes_nothing_in_clinic_mode(clinic_on, saved_
     assert Speaker.query.count() == 1
 
 
-def test_create_speaker_snippets_upstream_unchanged(clinic_off, saved_recording):
+def test_create_speaker_snippets_writes_nothing_without_clinic_mode(clinic_off, saved_recording):
+    # SA-25: the stock extraction is removed; the retired switch changes nothing.
     rec_id, old_id = saved_recording
-    assert create_speaker_snippets(rec_id, SPEAKER_MAP) == 2
-    texts = sorted(s.text_snippet for s in SpeakerSnippet.query.all())
-    assert texts == ['Noch ein synthetischer Satz hier.', 'Synthetischer Satz mit genug Text.']
+    assert create_speaker_snippets(rec_id, SPEAKER_MAP) == 0
+    assert old_id is not None
+    assert [s.id for s in SpeakerSnippet.query.all()] == []
+    assert Speaker.query.count() == 1
 
 
 # --- 3. audio_chunking.extract_speaker_samples --------------------------------

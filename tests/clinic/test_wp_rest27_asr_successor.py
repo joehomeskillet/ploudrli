@@ -4,7 +4,6 @@ import json
 
 import pytest
 
-from clinic_support import browser_session
 from src.clinic import alignment, revisions
 from src.clinic.asr_repeat import REPEAT_PARAM
 from src.clinic.audio_revisions import apply_cut, init_audio_revision
@@ -231,7 +230,7 @@ def test_http_repeat_ingress_queues_bound_job_and_rejects_active_duplicate(prepa
     first = revisions.current_revision(dictation)
     client = app.test_client()
     with client.session_transaction() as session:
-        session.update(browser_session(source.user_id))
+        session["_user_id"] = str(source.user_id)
         session["_fresh"] = True
     url = f"/recording/{source.id}/reprocess_transcription"
     assert client.post(url, json={}).status_code == 400

@@ -65,7 +65,7 @@ def _read(rel):
 
 
 def test_page_templates_are_found():
-    assert {"index.html", "account.html", "admin.html", "inquire.html", "login.html"} <= set(PAGES)
+    assert {"index.html", "account.html", "admin.html", "login.html"} <= set(PAGES)
 
 
 @pytest.mark.parametrize("rel", PAGES)
@@ -205,12 +205,12 @@ def test_bootstrap_for_english_has_one_table():
     assert data["translations"]["en"]["nav"]["account"] == "Account"
 
 
-@pytest.mark.parametrize("locale", ["xx", "../en", "en/../de", "", None])
-def test_bootstrap_for_an_unknown_or_invalid_locale_is_english_only(locale):
+@pytest.mark.parametrize("locale,expected", [("xx", "en"), ("../en", "en"), ("en/../de", "en"), ("", "de"), (None, "de")])
+def test_bootstrap_loads_only_the_fallback_locale(locale, expected):
     with app.test_request_context():
         data = i18n_bootstrap(locale)
-    assert data["locale"] == "en"
-    assert list(data["translations"]) == ["en"]
+    assert data["locale"] == expected
+    assert list(data["translations"]) == [expected]
 
 
 # --- Rendered pages -----------------------------------------------------------
@@ -250,10 +250,9 @@ def english_client():
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/account", "/admin", "/inquire"])
+@pytest.mark.parametrize("path", ["/", "/account", "/admin"])
 def test_rendered_pages_embed_the_users_language_before_i18n(german_client, path):
-    with patch("src.app.ENABLE_INQUIRE_MODE", True), patch("src.api.inquire.ENABLE_INQUIRE_MODE", True):
-        response = german_client.get(path)
+    response = german_client.get(path)
     assert response.status_code == 200, path
     html = response.get_data(as_text=True)
     assert "/static/css/tailwind.css" in html.split("</head>", 1)[0], path
@@ -352,7 +351,7 @@ def test_the_worker_answers_from_its_cache_only_for_its_own_release():
 SERVICE_WORKER_CLIENT = "filename='js/service-worker-client.js', v=app_version) }}\""
 
 
-@pytest.mark.parametrize("page", ["index.html", "account.html", "admin.html", "group-admin.html", "inquire.html"])
+@pytest.mark.parametrize("page", ["index.html", "account.html", "admin.html", "group-admin.html"])
 def test_signed_in_pages_register_the_service_worker(page):
     text = _read(page)
     assert text.count(SERVICE_WORKER_CLIENT + " data-register></script>") == 1, page
@@ -397,7 +396,7 @@ def test_theme_is_applied_before_first_paint(page):
         assert first_css == -1 or head.find(THEME_INCLUDE) < first_css, f"{page}: theme include after a stylesheet"
 
 
-@pytest.mark.parametrize("page", ["index.html", "inquire.html"])
+@pytest.mark.parametrize("page", ["index.html"])
 def test_scripts_follow_the_stylesheets(page):
     """No external script blocks the parser before the stylesheets are known.
 
@@ -435,7 +434,7 @@ def test_loading_overlay_hides_the_page_from_the_first_paint():
 
 # --- Sign-in pages (server-side text) ----------------------------------------
 
-@pytest.mark.parametrize("accept, locale", [("fr-FR,fr;q=0.9", "fr"), ("pt", "pt-BR"), (None, "en")])
+@pytest.mark.parametrize("accept, locale", [("fr-FR,fr;q=0.9", "fr"), ("pt", "pt-BR"), (None, "de")])
 @pytest.mark.parametrize("path, key", [("/login", "authPages.loginTitle")])
 def test_sign_in_pages_follow_the_visitors_browser_language(path, key, accept, locale):
     """The forms are rendered on the server in the Accept-Language locale, so

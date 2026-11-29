@@ -291,7 +291,10 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
             assert stored["text"].endswith(WORD)
 
             # Mode switch persists per user across a reload (x36).
-            page.get_by_label("Beim Tippen weiterlaufen").check()
+            mode_url = f"{base}/api/clinic/v1/preferences/correction-mode"
+            with page.expect_response(lambda r: r.url == mode_url and r.request.method == "PUT") as saved_mode:
+                page.get_by_label("Beim Tippen weiterlaufen").check()
+            assert saved_mode.value.ok, saved_mode.value.text()
             page.wait_for_function(
                 "document.querySelector('.clinic-correction-modes').dataset.mode === 'type_while_playing'")
             page.reload()
@@ -380,18 +383,13 @@ def test_user_without_rights_gets_denied_state(live_server):
             browser.close()
 
 
-def test_clinic_page_declares_correction_mount(tmp_path):
-    out = _render(tmp_path, True)
+@pytest.mark.parametrize("clinic", [True, False])
+def test_clinic_page_declares_correction_mount(tmp_path, clinic):
+    out = _render(tmp_path, clinic)
+    assert 'data-clinic-mode="True"' in out
     assert "<clinic-correction-view" in out
     assert "Zurück zur Arbeitsliste" in out
     assert "@open=\"openClinicDictation\"" in out
-
-
-def test_clinic_mode_off_page_is_unchanged(tmp_path):
-    out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "clinic-correction" not in out
-    assert "Zurück zur Arbeitsliste" not in out
 
 
 def test_import_graph_is_clinic_gated_and_dynamic():
@@ -445,7 +443,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
             for theme in ('light', 'dark'):
                 page.evaluate("theme => { document.documentElement.classList.toggle('dark', theme === 'dark');"
                               "document.documentElement.dataset.theme = theme; }", theme)
-                for width, height in ((1440, 900), (1280, 720), (390, 844)):
+                for width, height in ((1440, 900), (1280, 720), (768, 844), (390, 844)):
                     page.set_viewport_size({'width': width, 'height': height})
                     if width == 390:
                         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
@@ -453,7 +451,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
                     else:
                         controls_fit = (
                             """files => {
-                                files.scrollIntoView({ block: 'start', behavior: 'instant' });
+                                files.scrollIntoView({ block: innerWidth <= 768 ? 'center' : 'start', behavior: 'instant' });
                                 return [...files.querySelectorAll('summary, button')].every(control => {
                                     const r = control.getBoundingClientRect();
                                     return r.height >= 48 && r.left >= 0 && r.right <= innerWidth

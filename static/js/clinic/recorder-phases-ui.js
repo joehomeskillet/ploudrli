@@ -34,17 +34,26 @@ function reportUpload(event) {
  * Retries once with a fresh token when the server rejects the CSRF token, like
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
-export async function postClinicUpload(body, size) {
-    const post = (token) => new Promise((resolve, reject) => {
+export async function postClinicUpload(body, size, signal) {
+    const post = async (token) => {
+        signal?.throwIfAborted();
         const xhr = new XMLHttpRequest();
-        if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
-        xhr.open('POST', '/upload');
-        xhr.timeout = computeUploadTimeout(size);
-        if (token) xhr.setRequestHeader('X-CSRFToken', token);
-        xhr.onload = () => resolve(xhr);
-        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
-        xhr.send(body);
-    });
+        const abort = () => xhr.abort();
+        try {
+            return await new Promise((resolve, reject) => {
+                if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
+                xhr.open('POST', '/upload');
+                xhr.timeout = computeUploadTimeout(size);
+                if (token) xhr.setRequestHeader('X-CSRFToken', token);
+                xhr.onload = () => resolve(xhr);
+                xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
+                signal?.addEventListener('abort', abort, { once: true });
+                xhr.send(body);
+            });
+        } finally {
+            signal?.removeEventListener('abort', abort);
+        }
+    };
     let xhr = await post(await getUploadCsrfToken());
     if (isCsrfRejection(xhr.status, xhr.responseText)) xhr = await post(await fetchFreshCsrfToken());
     const ok = xhr.status >= 200 && xhr.status < 300;
@@ -128,6 +137,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
         merged = null;
+        const continuing = recovered !== null;
+        const disclaimer = audio.showRecordingDisclaimerModal;
+        const text = audio.recordingDisclaimer;
+        if (continuing && disclaimer && text) {
+            const shown = disclaimer.value;
+            const notice = text.value;
+            disclaimer.value = false;
+            text.value = '';
+            const started = audio.startRecording();
+            text.value = notice;
+            if (shown) disclaimer.value = true;
+            return started;
+        }
         return audio.startRecording();
     }
 
@@ -232,10 +254,15 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const capture = recordedFile();
             const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             const previous = takes.get(chunks);
-            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
-            const take = previous || { id, title, recordingType, useSpeechRecognition };
+            // Look up the prior receipt only when the recovered bytes are unchanged.
+            const recoveredId = recovery && capture === recovery.file ? recovery.clientUploadId || null : null;
+            const id = previous?.id || recoveredId || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || {
+                id, title, recordingType,
+                useSpeechRecognition: recoveredId ? recovery.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
+            };
             takes.set(chunks, take);
-            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous || recoveredId) };
             if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
@@ -248,7 +275,7 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
-                        binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
+                        binding ||= { dictationId: take.id, sequence: 0 };
                         if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
@@ -580,76 +607,4 @@ export function createRecorderPhases(options) {
         beginning: rewind, end, skip, stopPlayback, pauseActiveMedia, isPlaying: playing, setPlayer, syncPlayback, playbackFailed,
         controls, announcement, surface,
     };
-}
-
-const ACTIONS = ['start', 'pause', 'resume', 'stop', 'rewind', 'play', 'beginning', 'end', 'send', 'cancel'];
-
-/** Vue composable: reactive snapshot plus the phase actions. */
-export function useRecorderPhases(vue, options) {
-    const machine = createRecorderPhases(options);
-    const state = vue.shallowRef(machine.getState());
-    machine.subscribe((next) => { state.value = next; });
-    return {
-        state: state,
-        machine: machine,
-        controls: vue.computed(() => (state.value, machine.controls())),
-        announcement: vue.computed(() => (state.value, machine.announcement())),
-    };
-}
-
-/**
- * Component for the phases. Native inputs and buttons give Tab, Enter and
- * Space; the status line is a polite live region; disabled buttons keep
- * aria-disabled. Styling uses the token surface and the shared focus ring.
- */
-export function createRecorderPhasesComponent(vue) {
-    const h = vue.h;
-    return vue.defineComponent({
-        name: 'RecorderPhasesPanel',
-        props: { options: { type: Object, required: true } },
-        setup(props) {
-            const view = useRecorderPhases(vue, props.options);
-            return () => {
-                const s = view.state.value;
-                const surface = view.machine.surface();
-                const titleLocked = !isTitleEditable(s.phase);
-                // V8 look: a panel with the shared form, button and status classes; the phase colour only tints the status line.
-                return h('section', {
-                    class: 'v8-page panel',
-                    'aria-label': 'Diktat aufnehmen',
-                    'data-phase': s.phase,
-                }, [
-                    h('label', { for: 'recorder-title', style: { display: 'block', marginBottom: '6px', fontSize: '12px', fontWeight: 650 } }, LABELS.title),
-                    h('input', {
-                        id: 'recorder-title',
-                        type: 'text',
-                        required: true,
-                        'aria-required': 'true',
-                        'aria-invalid': !s.title.trim() ? 'true' : 'false',
-                        disabled: titleLocked,
-                        value: s.title,
-                        onInput: (e) => view.machine.setTitle(e.target.value),
-                    }),
-                    h('div', { role: 'group', 'aria-label': 'Aufnahmesteuerung', class: 'actions', style: { margin: '14px 0 12px' } },
-                        view.controls.value.map((c) => h('button', {
-                            key: c.id,
-                            type: 'button',
-                            class: 'button',
-                            style: c.id === 'start' || c.id === 'send'
-                                ? { background: 'var(--ink)', borderColor: 'var(--ink)', color: 'white', fontSize: '13px', fontWeight: 600, padding: '9px 13px' }
-                                : { padding: '9px 13px' },
-                            disabled: c.disabled,
-                            'aria-disabled': c.disabled ? 'true' : 'false',
-                            onClick: () => ACTIONS.includes(c.id) && view.machine[c.id](),
-                        }, c.label))),
-                    h('p', {
-                        role: 'status',
-                        'aria-live': 'polite',
-                        class: 'text-status',
-                        style: { margin: 0, color: surface.status === 'error' ? 'var(--danger)' : undefined },
-                    }, view.announcement.value),
-                ]);
-            };
-        },
-    });
 }

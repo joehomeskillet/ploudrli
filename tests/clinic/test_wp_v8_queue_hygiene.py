@@ -6,7 +6,6 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -47,8 +46,7 @@ def _exercise_training_queue():
         scheduled_id = response.get_json()["job_id"]
 
         summary_jobs = job_queue.jobs_for_queue("summary")
-        with patch.dict(os.environ, {"CLINIC_MODE": "false"}):
-            assert job_queue._claim_next_job(summary_jobs, "summary") is None
+        # Q-STANDALONE: no CLINIC_MODE=false variant exists any more; the claim is unconditional.
         for expected_id in (legacy.id, scheduled_id):
             claimed = job_queue._claim_next_job(summary_jobs, "summary")
             assert claimed is not None, "summary worker did not claim the training intent"

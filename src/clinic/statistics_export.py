@@ -13,7 +13,7 @@ The file is written to a temporary name beside the target and moved into
 place, so a failed write leaves neither a partial file nor a changed target.
 
 Command exit codes: 0 done, 2 invalid arguments, 3 refused (role, scope,
-stale version, clinic mode off), 4 query or write failed.
+stale version), 4 query or write failed.
 """
 
 from __future__ import annotations
@@ -34,7 +34,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.statistics import ZONE, StatisticsError, StatisticsQuery, StatisticsResult
 from src.clinic.statistics_access import StatisticsAccessError, read_aggregates, version_of
@@ -116,8 +115,6 @@ def export_csv(
     expected_version: int | None = None,
 ) -> ExportReceipt:
     """Run the scoped query and write the CSV. Raises before anything is written."""
-    if not clinic_mode_enabled():
-        raise StatisticsAccessError("clinic_mode_off")
     account = session.get(ClinicAccountPolicy, actor_id)
     if account is None or account.status != "active":
         raise StatisticsAccessError("inactive_account")
@@ -236,9 +233,6 @@ def main(argv=None, *, session=None, err=None) -> int:
         return EXIT_INVALID
     if session is not None:
         return _run(session, args, query, err)
-    if not clinic_mode_enabled():
-        print("clinic_mode_off", file=err)
-        return EXIT_REFUSED
     try:
         url = make_url(os.environ.get("SQLALCHEMY_DATABASE_URI", ""))
         if (url.get_backend_name() == "sqlite" and not url.query.get("uri")

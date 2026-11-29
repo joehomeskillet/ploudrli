@@ -20,7 +20,7 @@ def repeat_server(tmp_path_factory):
     yield from _repeat_server(tmp_path_factory)
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=['normal', 'clinic'])
+@pytest.fixture(scope="module", params=[False, True], ids=['flag-off', 'flag-on'])
 def upstream_server(tmp_path_factory, request):
     for server in _repeat_server(tmp_path_factory, clinic=request.param, standalone=True):
         yield (*server, request.param)
@@ -192,7 +192,7 @@ def test_upstream_modal_keeps_unlinked_options_and_real_unleased_route(upstream_
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, 'author213@local.test')
-            expect(page.locator('#app')).to_have_attribute('data-clinic-mode', str(clinic))
+            expect(page.locator('#app')).to_have_attribute('data-clinic-mode', 'True')
             _open_upstream_dialog(page, recording_id)
             page.locator('#asr-language-reprocess').select_option('fr')
             page.locator('#asr-hotwords-reprocess').fill('Synthetischer Hinweis')

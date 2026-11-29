@@ -99,10 +99,6 @@ def test_every_recording_key_a_handler_reads_is_declared(endpoint):
 
 
 @pytest.mark.parametrize('endpoint,keys', [
-    ('recordings.chat_with_transcription', {'recording_id'}),
-    ('inquire.inquire_search', {'filter_recording_ids'}),
-    ('inquire.create_inquire_session', {'filter_recording_ids'}),
-    ('api_v1.inquire_v1', {'recording_ids'}),
     ('api_v1.search_recordings_v1', {'recording_ids'}),
     ('recordings.merge_recordings_endpoint', {'recording_ids', 'notes_source_id', 'delete_originals',
                                               'remove_original_audio'}),

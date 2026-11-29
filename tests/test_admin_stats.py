@@ -127,13 +127,3 @@ def test_stats_report_requests_states_and_queue(world):
     assert after["jobs"]["queued"] - before["jobs"]["queued"] == 1
     assert after["jobs"]["running"] - before["jobs"]["running"] == 1
     assert after["jobs"]["failed_7d"] - before["jobs"]["failed_7d"] == 1
-
-
-@pytest.mark.parametrize("url,local", [
-    ("", True), ("http://192.168.68.85:5010/v1", True), ("http://localhost:8080/v1", True),
-    ("http://embed.lan/v1", True), ("https://openrouter.ai/api/v1", False), ("https://api.openai.com/v1", False),
-])
-def test_embeddings_are_local(url, local):
-    from src.services import embeddings as emb
-    with patch.object(emb, "USE_API_EMBEDDINGS", bool(url)), patch.object(emb, "EMBEDDING_BASE_URL", url):
-        assert emb.embeddings_are_local() is local

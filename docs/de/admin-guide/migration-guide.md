@@ -16,7 +16,7 @@ Prüfen Sie die Wiederherstellung vor Änderungen. Behalten Sie den Sicherungssa
 
 Bauen Sie die gewählte Klinikrevision wie unter [Installation](../getting-started/installation.md) beschrieben. Erhalten Sie Datenbank-, Speicher- und Signaturschlüsselzuordnungen. Setzen Sie `CLINIC_MODE=1` und konfigurieren Sie freigegebene lokale Transkriptionsdienste. Falls ein Textmodell konfiguriert ist, verwenden Sie einen freigegebenen lokalen Endpunkt; setzen Sie nicht nur einen Textmodell-API-Schlüssel im Vertrauen auf eine Standardadresse. Siehe [Modellwahl](model-configuration.md).
 
-Verwenden Sie die normale Web-Anmeldung mit lokalen Konten. Belassen Sie Entra und LDAP als vorbereitete, deaktivierte Integrationen; Windows-Einmalanmeldung wird nicht angeboten. Ursprüngliche `ENABLE_SSO`-Einstellungen aktivieren die Klinik-Identitätsadapter nicht. Belassen Sie `ENABLE_INQUIRE_MODE=false` für den Klinikarbeitsplatz. Siehe [Anmeldung und Identitätsanbieter](sso-setup.md) und [Vektorspeicher](vector-store.md).
+Verwenden Sie die normale Web-Anmeldung mit lokalen Konten. Belassen Sie Entra und LDAP als vorbereitete, deaktivierte Integrationen; Windows-Einmalanmeldung wird nicht angeboten. Ursprüngliche `ENABLE_SSO`-Einstellungen aktivieren die Klinik-Identitätsadapter nicht. Siehe [Anmeldung und Identitätsanbieter](sso-setup.md).
 
 ## 3. Schema initialisieren
 

@@ -226,5 +226,6 @@ def test_session_csrf_and_resource_limits(world, monkeypatch):
         db.session.get(ClinicAccountPolicy, 2).status = "disabled"
         db.session.commit()
     assert actor.get(BLOCKS).status_code == 401
-    monkeypatch.delenv("CLINIC_MODE")
-    assert actor.get(BLOCKS).status_code == 404
+    # Q-STANDALONE: without the removed CLINIC_MODE switch the route still answers (here 401 for the disabled account).
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    assert actor.get(BLOCKS).status_code == 401

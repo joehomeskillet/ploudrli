@@ -1,20 +1,3 @@
-/* ============================================================================
- * Classic theme: the mailr family look.
- *
- * A tinted page, the main pane as a white 16px card, tonal containers for
- * selection and status, a 12/13/14/15/22px type scale with tabular numbers.
- * Every rule is scoped under html[data-ui-theme="classic"] (dark mode under
- * that plus .dark). Neutrals, shapes, type and status tones belong to this
- * theme; the accent comes from the active colour scheme through --bg-button,
- * --text-accent, --border-focus and --ring-focus, which are read here and
- * never set. Every tonal container (selection, pills, chips) is a mix of
- * those variables, so all six colour schemes follow.
- *
- * !important appears where a Tailwind utility on the element or a page-local
- * <style> rule has to be beaten (header height and tint, row typography, status
- * and palette utilities, chat bubbles, single-card pages, Inquire columns).
- * ========================================================================= */
-
 /* ---- 1. Tokens ----------------------------------------------------------- */
 
 html[data-ui-theme="classic"] {
@@ -240,19 +223,19 @@ html[data-ui-theme="classic"] a { color: var(--accent); }
 
 /* ---- 4. Shell: header, rail, main card ----------------------------------- */
 
-html[data-ui-theme="classic"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))),
+html[data-ui-theme="classic"] :is(#app > header, #global-header:where(:not(.clinic-header))),
 html[data-ui-theme="classic"] body > header {
     background: var(--bg) !important;
     border-bottom: 0 !important;
     min-height: 64px !important;
     padding-inline: 16px !important;
 }
-html[data-ui-theme="classic"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-html[data-ui-theme="classic"] :is(#inquire-app > header, #global-header:where(:not(.clinic-header))) .t-meta { font-size: 15px; font-weight: 500; color: var(--text-2); }
+html[data-ui-theme="classic"] :is(#app > header, #global-header:where(:not(.clinic-header))) h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+html[data-ui-theme="classic"] #global-header:where(:not(.clinic-header)) .t-meta { font-size: 15px; font-weight: 500; color: var(--text-2); }
 
 /* Round icon buttons: 40px in the header, 36 elsewhere (see .btn--icon) */
 html[data-ui-theme="classic"] .header-action.btn--icon,
-html[data-ui-theme="classic"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn--icon {
+html[data-ui-theme="classic"] :is(#app > header, #global-header:where(:not(.clinic-header))) .btn--icon {
     width: 40px; height: 40px; min-height: 40px; padding: 0;
 }
 
@@ -286,7 +269,7 @@ html[data-ui-theme="classic"] .main-content > div { border-radius: inherit; }
     html[data-ui-theme="classic"] .sidebar { top: 0; z-index: 60; background: var(--surface); width: min(300px, 85vw); }
     html[data-ui-theme="classic"] .sidebar-content-wrapper { width: 100%; }
     html[data-ui-theme="classic"] .sidebar .sb-head { padding-top: 16px; }
-    html[data-ui-theme="classic"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) { background: var(--surface) !important; border-bottom: 1px solid var(--divider) !important; }
+    html[data-ui-theme="classic"] :is(#app > header, #global-header:where(:not(.clinic-header))) { background: var(--surface) !important; border-bottom: 1px solid var(--divider) !important; }
 }
 
 /* ---- 5. Sidebar: navigation rail + list ---------------------------------- */
@@ -677,9 +660,7 @@ html[data-ui-theme="classic"] .notice { border-radius: 12px; border: 0; }
 html[data-ui-theme="classic"] .notice { background: var(--notice-tint, var(--surface-container)); }
 
 /* Menus 8px, dialogs 24px, scrim without blur */
-html[data-ui-theme="classic"] .surface-raised,
-html[data-ui-theme="classic"] [role='menu'],
-html[data-ui-theme="classic"] .floating-chat-dock-menu {
+html[data-ui-theme="classic"] .surface-raised, html[data-ui-theme="classic"] [role='menu'] {
     background: var(--surface);
     border: 0;
     border-radius: 8px;
@@ -870,49 +851,6 @@ html[data-ui-theme="classic"] [class*='bottom-player'] { background: var(--surfa
 html[data-ui-theme="classic"] .main-content input[type='range'] { height: 4px; }
 
 /* Chat: user bubble tonal, assistant text unboxed, pill composer */
-html[data-ui-theme="classic"] .floating-chat-panel {
-    background: var(--surface);
-    border: 0;
-    border-radius: 16px;
-    box-shadow: var(--shadow-3);
-}
-html[data-ui-theme="classic"] .floating-chat-header { border-bottom: 1px solid var(--divider); background: transparent; }
-html[data-ui-theme="classic"] .floating-chat-fab {
-    width: 56px; height: 56px; border-radius: 16px;
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-    border: 0;
-    box-shadow: var(--shadow-2);
-}
-html[data-ui-theme="classic"] .floating-chat-input textarea,
-html[data-ui-theme="classic"] .floating-chat-input .field { border-radius: 24px; }
-html[data-ui-theme="classic"] .user-message,
-html[data-ui-theme="classic"] .chat-message.user-message {
-    background: var(--primary-container) !important;
-    color: var(--on-primary-container) !important;
-    border: 0 !important;
-    border-radius: 18px 18px 4px 18px !important;
-    box-shadow: none !important;
-    max-width: 85%;
-    padding: 10px 16px;
-}
-html[data-ui-theme="classic"] .ai-message,
-html[data-ui-theme="classic"] .chat-message.ai-message {
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    color: var(--text);
-    max-width: 100%;
-    padding: 4px 2px;
-}
-html[data-ui-theme="classic"] .chat-ts-chip {
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-    border: 0;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-}
 
 /* ---- 8. Pages ------------------------------------------------------------ */
 
@@ -1008,57 +946,13 @@ html[data-ui-theme="classic"] main button[type='submit'].w-full:hover {
 }
 html[data-ui-theme="classic"] main form label.block { font-size: 13px; font-weight: 500; color: var(--text-2); }
 html[data-ui-theme="classic"] footer.border-t { border-top: 0 !important; }
-
-/* Inquire: same shell as the recordings view */
-html[data-ui-theme="classic"] #inquire-app .w-80.flex-shrink-0 {
-    background: transparent;
-    border: 0;
-}
-html[data-ui-theme="classic"] #inquire-app .w-80.flex-shrink-0 .rounded-md.border {
-    background: transparent !important;
-    border: 0 !important;
-    border-bottom: 1px solid var(--divider) !important;
-    border-radius: 0 !important;
-    padding: 12px 8px 16px;
-}
-html[data-ui-theme="classic"] #inquire-app .w-80.flex-shrink-0 .rounded-md.border:last-child { border-bottom: 0 !important; }
-html[data-ui-theme="classic"] #inquire-app .w-80 h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-3); }
-html[data-ui-theme="classic"] #inquire-app .w-80 h3 i { display: none; }
-html[data-ui-theme="classic"] #inquire-app .w-80 label > span.flex-1 { color: var(--text) !important; font-weight: 400; display: inline-flex; align-items: center; gap: 8px; }
-html[data-ui-theme="classic"] #inquire-app .w-80 label > span.flex-1::before {
-    content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tag-dot, transparent); flex: none;
-}
-html[data-ui-theme="classic"] #inquire-app .w-80 label > span.rounded-full { background: transparent !important; font-variant-numeric: tabular-nums; }
 html[data-ui-theme="classic"] .filter-checkbox { border-width: 2px; border-radius: 4px; }
 html[data-ui-theme="classic"] .filter-checkbox:checked::after { color: var(--on-primary); }
-@media (min-width: 1024px) {
-    html[data-ui-theme="classic"] #inquire-app .w-80.flex-shrink-0 + .flex-1 {
-        background: var(--surface);
-        border-radius: 16px;
-        margin: 0 12px 12px 0;
-    }
-}
-@media (max-width: 1023px) {
-    html[data-ui-theme="classic"] #inquire-app .w-80.flex-shrink-0 { background: var(--surface); width: min(300px, 85vw); }
-}
-html[data-ui-theme="classic"] #inquire-app .inquire-conversation-header { background: transparent !important; border-bottom: 1px solid var(--divider) !important; }
-html[data-ui-theme="classic"] #inquire-app textarea.field { border-radius: 24px; padding: 12px 20px; min-height: 48px; }
-html[data-ui-theme="classic"] #inquire-app .btn--lg.btn--icon { width: 44px; height: 44px; }
-html[data-ui-theme="classic"] .chat-message .prose a[href^="/recordings/"] {
-    background-color: var(--primary-container) !important;
-    color: var(--on-primary-container) !important;
-    border: 0 !important;
-    font-variant-numeric: tabular-nums;
-}
-html[data-ui-theme="classic"] .chat-message .citation-refs__label { letter-spacing: 0.03em; }
 
 @media (max-width: 639px) {
-    /* Only the recordings page drops the header's New: its phone list shows the rail's New.
-       Ask Ambrose and the account pages keep it, as they have no other one. */
     html[data-ui-theme="classic"] #app > header .btn--primary.header-action { display: none; }
-    html[data-ui-theme="classic"] :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) { padding-inline: 8px !important; }
+    html[data-ui-theme="classic"] :is(#app > header, #global-header:where(:not(.clinic-header))) { padding-inline: 8px !important; }
 }
-html[data-ui-theme="classic"] .chat-message .prose .citation-refs a[href^="/recordings/"] { background: none !important; color: var(--accent) !important; }
 html[data-ui-theme="classic"] .chip.bg-purple-500,
 html[data-ui-theme="classic"] .chip.bg-indigo-500,
 html[data-ui-theme="classic"] .chip.bg-teal-500 {

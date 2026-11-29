@@ -7,7 +7,6 @@ from wtforms.validators import ValidationError
 
 from src.clinic import task_models
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 
 blueprint = Blueprint('clinic_task_models', __name__)
@@ -15,8 +14,6 @@ blueprint = Blueprint('clinic_task_models', __name__)
 
 @blueprint.route('/api/clinic/v1/admin/task-models', methods=['GET', 'PUT'])
 def settings():
-    if not clinic_mode_enabled():
-        return jsonify(error='not_found'), 404
     if not current_user.is_authenticated or session.get('_user_id') != current_user.get_id():
         return jsonify(error='unauthorized'), 401
     if not _is_active_site_admin(db.session, current_user):

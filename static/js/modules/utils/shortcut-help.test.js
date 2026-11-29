@@ -7,8 +7,8 @@ const win = (speakrShortcuts) => ({ speakrShortcuts, location: { href: '' } });
 
 describe('what the page knows about the account', () => {
     it('is on unless the account turned shortcuts off', () => {
-        expect(shortcutSettings({})).toEqual({ enabled: true, admin: false, inquire: false });
-        expect(shortcutSettings(win({ enabled: false, admin: true, inquire: true }))).toEqual({ enabled: false, admin: true, inquire: true });
+        expect(shortcutSettings({})).toEqual({ enabled: true, admin: false });
+        expect(shortcutSettings(win({ enabled: false, admin: true }))).toEqual({ enabled: false, admin: true });
         expect(shortcutSettings(win({ enabled: true })).enabled).toBe(true);
     });
 });
@@ -19,16 +19,14 @@ describe('the keys of every page', () => {
     it('offer only the pages the account can open', () => {
         const plain = globalBindings({ openHelp() {}, win: win({}), doc });
         expect(keys(plain)).toEqual(['?', 'Escape', 'Escape', 'g r', 'g s']);
-        const admin = globalBindings({ openHelp() {}, win: win({ admin: true, inquire: true }), doc });
-        expect(keys(admin)).toEqual(['?', 'Escape', 'Escape', 'g r', 'g a', 'g s', 'g d']);
+        const admin = globalBindings({ openHelp() {}, win: win({ admin: true }), doc });
+        expect(keys(admin)).toEqual(['?', 'Escape', 'Escape', 'g r', 'g s', 'g d']);
     });
 
     it('open the page of a navigation key', () => {
-        const page = win({ admin: true, inquire: true });
+        const page = win({ admin: true });
         const list = globalBindings({ openHelp() {}, win: page, doc });
         const run = (key) => list.find((binding) => binding.keys.includes(key)).run();
-        run('g a');
-        expect(page.location.href).toBe('/inquire');
         run('g s');
         expect(page.location.href).toBe('/account');
         run('g d');
@@ -45,7 +43,7 @@ describe('the keys of every page', () => {
     });
 
     it('belong to a group of the help', () => {
-        globalBindings({ openHelp() {}, win: win({ admin: true, inquire: true }), doc })
+        globalBindings({ openHelp() {}, win: win({ admin: true }), doc })
             .forEach((binding) => expect(HELP_GROUPS).toContain(binding.group));
     });
 

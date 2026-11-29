@@ -1,17 +1,3 @@
-/* Desk: dense and column-based, for heavy users. A media-library table on the
- * left, an information-dense detail pane on the right, a thin status bar at
- * the bottom. Sharp 4-6px corners, tabular numerals, one restrained accent.
- *
- * Colours follow docs/advanced/ui-themes.md: the accent and focus variables
- * (--bg-accent*, --bg-button*, --text-accent, --border-accent, --border-focus,
- * --ring-focus) come from the active colour scheme and are only read here;
- * this file supplies the neutrals, shapes, type and status tones.
- * Every rule is scoped under html[data-ui-theme="desk"].
- *
- * Sections: tokens / base / controls / layout and status bar / sidebar /
- * header / recording detail / Inquire / sign-in / tables and chat / phones.
- */
-
 /* ---- Tokens ---------------------------------------------------------------- */
 
 html[data-ui-theme="desk"] {
@@ -274,10 +260,7 @@ html[data-ui-theme="desk"] .status-pending { background-color: var(--surface-dim
 html[data-ui-theme="desk"] .pill-status { border-radius: var(--r-2); }
 
 /* Modals, menus and floating surfaces: one 6px radius, one shadow */
-html[data-ui-theme="desk"] .surface-raised,
-html[data-ui-theme="desk"] .modal-panel,
-html[data-ui-theme="desk"] .float-panel,
-html[data-ui-theme="desk"] .floating-chat-panel {
+html[data-ui-theme="desk"] .surface-raised, html[data-ui-theme="desk"] .modal-panel, html[data-ui-theme="desk"] .float-panel {
     border-radius: var(--r-3);
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--line);
@@ -630,7 +613,6 @@ html[data-ui-theme="desk"] header[style*="min-height"] h1.font-bold { font-size:
 html[data-ui-theme="desk"] header[style*="min-height"] img.app-logo { width: 22px; height: 22px; }
 html[data-ui-theme="desk"] header[style*="min-height"] h1.font-semibold { font-size: var(--fs-subhead); line-height: 20px; }
 html[data-ui-theme="desk"] header[style*="min-height"] .btn--icon .text-lg { font-size: 14px; }
-/* The Inquire link carries an inline accent background; the outlined look needs !important */
 html[data-ui-theme="desk"] header[style*="min-height"] a.header-action[style*="--bg-accent"] {
     background: transparent !important;
     color: var(--text-2) !important;
@@ -777,8 +759,6 @@ html[data-ui-theme="desk"] .desk-run .speaker-bubble.active-playing-segment { tr
     html[data-ui-theme="desk"] .desk-run .speaker-segment.desk-segment--timed .speaker-text { grid-column: 2; }
 }
 
-/* ---- Inquire: the filter column as a compact checkbox tree ------------------ */
-
 html[data-ui-theme="desk"] .desk-filters { width: 300px; }
 html[data-ui-theme="desk"] .desk-fstack { display: flex; flex-direction: column; }
 /* The Clear all row is the first child of the stack and has no padding of its own */
@@ -821,49 +801,12 @@ html[data-ui-theme="desk"] .desk-frow__n { font-size: 11px; color: var(--text-3)
 html[data-ui-theme="desk"] .desk-frow .filter-checkbox { width: 14px; height: 14px; border-width: 1px; border-radius: 3px; flex: none; }
 html[data-ui-theme="desk"] .desk-frow .filter-checkbox:checked::after { font-size: 9px; }
 @media (max-width: 1023px) { html[data-ui-theme="desk"] .desk-filters { width: min(320px, 90vw); } }
-html[data-ui-theme="desk"] #inquire-app textarea { border-radius: var(--r-2); font-size: var(--fs-subhead); }
-html[data-ui-theme="desk"] #inquire-app h2.text-2xl,
-html[data-ui-theme="desk"] #inquire-app h2.text-xl { font-size: var(--fs-heading); letter-spacing: -0.01em; }
 
 /* ---- Tables (admin, account) ------------------------------------------------ */
 
 html[data-ui-theme="desk"] table thead th { font-size: 11px; letter-spacing: .05em; padding-block: 6px; background: var(--surface-dim); }
 html[data-ui-theme="desk"] table tbody td { padding-block: 6px; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 html[data-ui-theme="desk"] table tbody tr:hover { background: var(--row-hover); }
-
-/* ---- Chat (recording and Inquire): compact panels, not bubbles -------------- */
-
-html[data-ui-theme="desk"] .message { max-width: 100%; box-shadow: none; line-height: 1.5; margin-bottom: var(--sp-3); font-size: var(--fs-subhead); }
-html[data-ui-theme="desk"] .user-message {
-    background-color: var(--primary-container);
-    color: var(--text-primary);
-    border: 0;
-    border-radius: var(--r-3);
-    padding: 6px var(--sp-3);
-    max-width: 88%;
-}
-/* The answer is a panel like the theme's other panels: the surface colour, a
-   hairline and the small radius. A bare left rule on the grey Inquire canvas
-   left the answer with no surface of its own. */
-html[data-ui-theme="desk"] .ai-message {
-    background-color: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-3);
-    padding: var(--sp-2) var(--sp-3);
-    max-width: 100%;
-}
-/* Inquire answers keep their 48rem column */
-html[data-ui-theme="desk"] .chat-message.max-w-3xl { max-width: 48rem; }
-html[data-ui-theme="desk"] .chat-message .prose a[href^="/recordings/"],
-html[data-ui-theme="desk"] .chat-ts-chip {
-    border-radius: var(--r-2);
-    background: var(--surface-dim);
-    color: var(--on-primary-container);
-    border: 1px solid var(--divider);
-    font-variant-numeric: tabular-nums;
-}
-html[data-ui-theme="desk"] .floating-chat-header { min-height: 36px; padding: 0 var(--sp-3); }
-html[data-ui-theme="desk"] .floating-chat-fab { border-radius: var(--r-3); width: 44px; height: 44px; box-shadow: var(--shadow-md); }
 
 /* ---- Player bar and phones -------------------------------------------------- */
 
@@ -935,12 +878,12 @@ html[data-ui-theme="desk"] { --hdr-icon-w: var(--ctl-h); --hdr-icon-h: var(--ctl
 @media (max-width: 639px) {
     html[data-ui-theme="desk"] { --hdr-icon-w: 32px; --hdr-icon-h: 32px; }
 }
-html[data-ui-theme="desk"] :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
+html[data-ui-theme="desk"] :is(#app > header, #global-header) .btn.header-action[data-user-menu-toggle] {
     background: transparent;
     color: var(--text-2);
     border: 1px solid var(--line);
 }
-html[data-ui-theme="desk"] :is(#app > header, #inquire-app > header, #global-header) .btn.header-action[data-user-menu-toggle]:hover { background: var(--row-hover); color: var(--text-primary); }
+html[data-ui-theme="desk"] :is(#app > header, #global-header) .btn.header-action[data-user-menu-toggle]:hover { background: var(--row-hover); color: var(--text-primary); }
 
 /* ============================================================================
  * Phone layout (below 768px): the recording page and the recording list.

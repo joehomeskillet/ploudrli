@@ -70,71 +70,6 @@
     "blueprint": "admin"
   },
   {
-    "rule": "/admin/auto-process/config",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.admin_update_auto_process_config",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/auto-process/start",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.admin_start_auto_process",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/auto-process/status",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "admin.admin_get_auto_process_status",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/auto-process/stop",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.admin_stop_auto_process",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/auto-process/trigger",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.admin_trigger_auto_process",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/inquire/process-recordings",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.admin_process_recordings_for_inquire",
-    "blueprint": "admin"
-  },
-  {
-    "rule": "/admin/inquire/status",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "admin.admin_inquire_status",
-    "blueprint": "admin"
-  },
-  {
     "rule": "/admin/llm-temperatures",
     "methods": [
       "GET",
@@ -386,86 +321,13 @@
     "blueprint": "auth"
   },
   {
-    "rule": "/api/admin/groups",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "groups.create_team",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups",
+    "rule": "/api/admin/clinic/dictations",
     "methods": [
       "GET",
       "HEAD",
       "OPTIONS"
     ],
-    "endpoint": "groups.get_teams",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "groups.delete_team",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "groups.get_team",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "groups.update_team",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>/members",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "groups.add_team_member",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>/members/<int:user_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "groups.remove_team_member",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/groups/<int:group_id>/members/<int:user_id>",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "groups.update_team_member",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/admin/migrate_recordings",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "admin.migrate_existing_recordings_api",
+    "endpoint": "admin.admin_clinic_dictations",
     "blueprint": "admin"
   },
   {
@@ -487,25 +349,6 @@
     ],
     "endpoint": "system.get_csrf_token",
     "blueprint": "system"
-  },
-  {
-    "rule": "/api/event/<int:event_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "events.delete_event",
-    "blueprint": "events"
-  },
-  {
-    "rule": "/api/event/<int:event_id>/ics",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "events.download_event_ics",
-    "blueprint": "events"
   },
   {
     "rule": "/api/export-templates",
@@ -554,15 +397,6 @@
     "blueprint": "export_templates"
   },
   {
-    "rule": "/api/export/apply-filename-template",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "export_templates.apply_filename_template",
-    "blueprint": "export_templates"
-  },
-  {
     "rule": "/api/folders",
     "methods": [
       "OPTIONS",
@@ -598,53 +432,6 @@
     ],
     "endpoint": "folders.update_folder",
     "blueprint": "folders"
-  },
-  {
-    "rule": "/api/groups/<int:group_id>/folders",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "folders.create_group_folder",
-    "blueprint": "folders"
-  },
-  {
-    "rule": "/api/groups/<int:group_id>/folders",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "folders.get_group_folders",
-    "blueprint": "folders"
-  },
-  {
-    "rule": "/api/groups/<int:group_id>/sync-shares",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "groups.sync_team_tag_shares",
-    "blueprint": "groups"
-  },
-  {
-    "rule": "/api/groups/<int:group_id>/tags",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "tags.create_group_tag",
-    "blueprint": "tags"
-  },
-  {
-    "rule": "/api/groups/<int:group_id>/tags",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "tags.get_group_tags",
-    "blueprint": "tags"
   },
   {
     "rule": "/api/inbox_recordings",
@@ -701,80 +488,6 @@
     ],
     "endpoint": "initial_prompt_templates.create_default_initial_prompt_templates",
     "blueprint": "initial_prompt_templates"
-  },
-  {
-    "rule": "/api/inquire/available_filters",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "inquire.get_available_filters",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/inquire/chat",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "inquire.inquire_chat",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/inquire/download",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "inquire.download_inquire_conversation",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/inquire/search",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "inquire.inquire_search",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/inquire/sessions",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "inquire.create_inquire_session",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/inquire/sessions",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "inquire.get_inquire_sessions",
-    "blueprint": "inquire"
-  },
-  {
-    "rule": "/api/internal-shares/<int:share_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.revoke_internal_share",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/internal-shares/<int:share_id>",
-    "methods": [
-      "OPTIONS",
-      "PATCH"
-    ],
-    "endpoint": "shares.update_internal_share",
-    "blueprint": "shares"
   },
   {
     "rule": "/api/naming-templates",
@@ -899,102 +612,6 @@
     "blueprint": "notifications"
   },
   {
-    "rule": "/api/permissions/can-delete",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "system.check_deletion_permission",
-    "blueprint": "system"
-  },
-  {
-    "rule": "/api/permissions/can-share-publicly",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.can_share_publicly",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/push/config",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "push.get_push_config",
-    "blueprint": "push"
-  },
-  {
-    "rule": "/api/push/subscribe",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "push.subscribe",
-    "blueprint": "push"
-  },
-  {
-    "rule": "/api/push/unsubscribe",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "push.unsubscribe",
-    "blueprint": "push"
-  },
-  {
-    "rule": "/api/recording/<int:recording_id>/events",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "events.get_recording_events",
-    "blueprint": "events"
-  },
-  {
-    "rule": "/api/recording/<int:recording_id>/events/ics",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "events.download_all_events_ics",
-    "blueprint": "events"
-  },
-  {
-    "rule": "/api/recording/<int:recording_id>/process_chunks",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.process_recording_chunks_endpoint",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/api/recording/<int:recording_id>/share",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "shares.create_share",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/recording/<int:recording_id>/share",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_existing_share",
-    "blueprint": "shares"
-  },
-  {
     "rule": "/api/recordings",
     "methods": [
       "GET",
@@ -1022,34 +639,6 @@
     ],
     "endpoint": "folders.assign_recording_folder",
     "blueprint": "folders"
-  },
-  {
-    "rule": "/api/recordings/<int:recording_id>/folder",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "folders.remove_recording_folder",
-    "blueprint": "folders"
-  },
-  {
-    "rule": "/api/recordings/<int:recording_id>/share-internal",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "shares.share_recording_internal",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/recordings/<int:recording_id>/shares-internal",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_internal_shares",
-    "blueprint": "shares"
   },
   {
     "rule": "/api/recordings/<int:recording_id>/tags",
@@ -1117,15 +706,6 @@
     "blueprint": "recordings"
   },
   {
-    "rule": "/api/recordings/bulk",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "recordings.bulk_delete_recordings",
-    "blueprint": "recordings"
-  },
-  {
     "rule": "/api/recordings/bulk-reprocess",
     "methods": [
       "OPTIONS",
@@ -1160,42 +740,6 @@
     ],
     "endpoint": "folders.bulk_assign_folder",
     "blueprint": "folders"
-  },
-  {
-    "rule": "/api/recordings/export-existing",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.export_existing_recordings",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/api/recordings/incognito",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.upload_incognito",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/api/recordings/incognito/chat",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.chat_incognito",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/api/recordings/incognito/summary",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.generate_incognito_summary_endpoint",
-    "blueprint": "recordings"
   },
   {
     "rule": "/api/recordings/job-queue-status",
@@ -1253,54 +797,6 @@
     "blueprint": "recordings"
   },
   {
-    "rule": "/api/recordings/shared-with-me",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_shared_with_me",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/share/<int:share_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.delete_share",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/share/<int:share_id>",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "shares.update_share",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/shares",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_shares",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/api/shares/overview",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_shares_overview",
-    "blueprint": "shares"
-  },
-  {
     "rule": "/api/system/info",
     "methods": [
       "GET",
@@ -1346,43 +842,6 @@
     ],
     "endpoint": "tags.update_tag",
     "blueprint": "tags"
-  },
-  {
-    "rule": "/api/tokens",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "tokens.create_token",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "tokens.list_tokens",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens/<int:token_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "tokens.revoke_token",
-    "blueprint": "tokens"
-  },
-  {
-    "rule": "/api/tokens/<int:token_id>",
-    "methods": [
-      "OPTIONS",
-      "PATCH"
-    ],
-    "endpoint": "tokens.update_token",
-    "blueprint": "tokens"
   },
   {
     "rule": "/api/transcript-templates",
@@ -1477,25 +936,6 @@
     "blueprint": "system"
   },
   {
-    "rule": "/api/user/whats-new/seen",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "system.mark_whats_new_seen",
-    "blueprint": "system"
-  },
-  {
-    "rule": "/api/users/search",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.search_users",
-    "blueprint": "shares"
-  },
-  {
     "rule": "/api/v1/capabilities",
     "methods": [
       "GET",
@@ -1513,72 +953,6 @@
       "OPTIONS"
     ],
     "endpoint": "api_v1.get_docs",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/folders",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.create_folder",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/folders",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.list_folders",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/folders/<int:folder_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.delete_folder",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/folders/<int:folder_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_folder",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/folders/<int:folder_id>",
-    "methods": [
-      "OPTIONS",
-      "PATCH",
-      "PUT"
-    ],
-    "endpoint": "api_v1.update_folder",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/inquire",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.inquire_v1",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/integrations/asr-voice-recorder/upload",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.upload_from_asr_voice_recorder",
     "blueprint": "api_v1"
   },
   {
@@ -1640,78 +1014,12 @@
     "blueprint": "api_v1"
   },
   {
-    "rule": "/api/v1/recordings/<int:recording_id>/chat",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.chat_with_recording",
-    "blueprint": "api_v1"
-  },
-  {
     "rule": "/api/v1/recordings/<int:recording_id>/delete-audio",
     "methods": [
       "OPTIONS",
       "POST"
     ],
     "endpoint": "api_v1.delete_recording_audio",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/events",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_recording_events",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/events/ics",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.download_events_ics",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/external-refs",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.add_external_ref",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/external-refs",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.list_external_refs",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/external-refs",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "api_v1.replace_external_refs",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/external-refs/<int:ref_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.delete_external_ref",
     "blueprint": "api_v1"
   },
   {
@@ -1743,25 +1051,6 @@
     "blueprint": "api_v1"
   },
   {
-    "rule": "/api/v1/recordings/<int:recording_id>/share",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.create_public_share",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/shares",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.list_public_shares",
-    "blueprint": "api_v1"
-  },
-  {
     "rule": "/api/v1/recordings/<int:recording_id>/speakers",
     "methods": [
       "GET",
@@ -1778,15 +1067,6 @@
       "PUT"
     ],
     "endpoint": "api_v1.assign_speakers",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/speakers/identify",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.identify_speakers",
     "blueprint": "api_v1"
   },
   {
@@ -1825,33 +1105,6 @@
       "PUT"
     ],
     "endpoint": "api_v1.replace_summary",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/tags",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.add_tags_to_recording",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/tags",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "api_v1.replace_recording_tags",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/recordings/<int:recording_id>/tags/<int:tag_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.remove_tag_from_recording",
     "blueprint": "api_v1"
   },
   {
@@ -1911,15 +1164,6 @@
     "blueprint": "api_v1"
   },
   {
-    "rule": "/api/v1/recordings/upload",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.upload_recording",
-    "blueprint": "api_v1"
-  },
-  {
     "rule": "/api/v1/search",
     "methods": [
       "GET",
@@ -1927,71 +1171,6 @@
       "OPTIONS"
     ],
     "endpoint": "api_v1.search_recordings_v1",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/settings/auto-summarization",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "api_v1.update_auto_summarization",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/shares/<int:share_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.revoke_public_share",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/speakers",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.create_speaker",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/speakers",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.list_speakers",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/speakers/<int:speaker_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.delete_speaker",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/speakers/<int:speaker_id>",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "api_v1.update_speaker",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/sso/status",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_sso_status",
     "blueprint": "api_v1"
   },
   {
@@ -2005,81 +1184,6 @@
     "blueprint": "api_v1"
   },
   {
-    "rule": "/api/v1/tags",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.create_tag",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tags",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.list_tags",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tags/<int:tag_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.delete_tag",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tags/<int:tag_id>",
-    "methods": [
-      "OPTIONS",
-      "PUT"
-    ],
-    "endpoint": "api_v1.update_tag",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/current",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_current_token",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/current",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.revoke_current_token",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/tokens/exchange",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "api_v1.exchange_sso_token",
-    "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/transcription",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "api_v1.get_transcription_info",
-    "blueprint": "api_v1"
-  },
-  {
     "rule": "/api/v1/users/me",
     "methods": [
       "GET",
@@ -2088,110 +1192,6 @@
     ],
     "endpoint": "api_v1.get_current_user",
     "blueprint": "api_v1"
-  },
-  {
-    "rule": "/api/v1/webhooks",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "webhooks.create_webhook",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "webhooks.list_webhooks",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "webhooks.delete_webhook",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "webhooks.get_webhook",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>",
-    "methods": [
-      "OPTIONS",
-      "PATCH"
-    ],
-    "endpoint": "webhooks.update_webhook",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>/deliveries",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "webhooks.list_deliveries",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>/deliveries/<int:delivery_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "webhooks.get_delivery",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>/deliveries/<int:delivery_id>/replay",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "webhooks.replay_delivery",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>/rotate-secret",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "webhooks.rotate_secret",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/api/v1/webhooks/<int:webhook_id>/test",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "webhooks.test_fire",
-    "blueprint": "webhooks"
-  },
-  {
-    "rule": "/ask",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "inquire.inquire",
-    "blueprint": "inquire"
   },
   {
     "rule": "/audio/<int:recording_id>",
@@ -2214,80 +1214,12 @@
     "blueprint": "recordings"
   },
   {
-    "rule": "/auth/sso/callback",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "auth.sso_callback",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/auth/sso/link",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.sso_link",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/auth/sso/login",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "auth.sso_login",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/auth/sso/unlink",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.sso_unlink",
-    "blueprint": "auth"
-  },
-  {
     "rule": "/change_password",
     "methods": [
       "OPTIONS",
       "POST"
     ],
     "endpoint": "auth.change_password",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/chat",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.chat_with_transcription",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/docs/transcript-templates-guide",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "auth.transcript_templates_guide",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/forgot-password",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.forgot_password",
     "blueprint": "auth"
   },
   {
@@ -2299,16 +1231,6 @@
     ],
     "endpoint": "admin.group_management",
     "blueprint": "admin"
-  },
-  {
-    "rule": "/inquire",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "inquire.inquire",
-    "blueprint": "inquire"
   },
   {
     "rule": "/label/<label_name>",
@@ -2341,39 +1263,12 @@
     "blueprint": "auth"
   },
   {
-    "rule": "/recording/<int:recording_id>",
-    "methods": [
-      "DELETE",
-      "OPTIONS"
-    ],
-    "endpoint": "recordings.delete_recording",
-    "blueprint": "recordings"
-  },
-  {
     "rule": "/recording/<int:recording_id>/auto_identify_speakers",
     "methods": [
       "OPTIONS",
       "POST"
     ],
     "endpoint": "recordings.auto_identify_speakers",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/recording/<int:recording_id>/delete_audio",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.delete_recording_audio",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/recording/<int:recording_id>/download/chat",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.download_chat_word",
     "blueprint": "recordings"
   },
   {
@@ -2564,37 +1459,6 @@
     "blueprint": "recordings"
   },
   {
-    "rule": "/register",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.register",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/resend-verification",
-    "methods": [
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.resend_verification",
-    "blueprint": "auth"
-  },
-  {
-    "rule": "/reset-password/<token>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "auth.reset_password",
-    "blueprint": "auth"
-  },
-  {
     "rule": "/robots.txt",
     "methods": [
       "GET",
@@ -2612,37 +1476,6 @@
     ],
     "endpoint": "recordings.save_metadata",
     "blueprint": "recordings"
-  },
-  {
-    "rule": "/share-target",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS",
-      "POST"
-    ],
-    "endpoint": "recordings.share_target",
-    "blueprint": "recordings"
-  },
-  {
-    "rule": "/share/<string:public_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.view_shared_recording",
-    "blueprint": "shares"
-  },
-  {
-    "rule": "/share/audio/<string:public_id>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "shares.get_shared_audio",
-    "blueprint": "shares"
   },
   {
     "rule": "/speakers",
@@ -2888,15 +1721,5 @@
     ],
     "endpoint": "recording_sessions.finalize_sliced_upload",
     "blueprint": "recording_sessions"
-  },
-  {
-    "rule": "/verify-email/<token>",
-    "methods": [
-      "GET",
-      "HEAD",
-      "OPTIONS"
-    ],
-    "endpoint": "auth.verify_email",
-    "blueprint": "auth"
   }
 ]

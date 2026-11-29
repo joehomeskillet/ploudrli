@@ -16,8 +16,6 @@ import { createAsrEditorPane } from './modules/asr-editor/pane.js';
 import { createAsrEditorTimeline } from './modules/asr-editor/timeline.js';
 import { useSpeakers } from './modules/composables/speakers.js';
 import { useSpeakerModal } from './modules/composables/speaker-modal.js';
-import { useChat } from './modules/composables/chat.js';
-import { createChatThreads, clearThreadsOnSignOut, threadKey } from './modules/composables/chat-threads.js';
 import { useTags } from './modules/composables/tags.js';
 import { usePWA } from './modules/composables/pwa.js';
 import { useNotifications } from './modules/composables/notifications.js';
@@ -781,7 +779,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 pendingClinicNavigation = null;
                 if (attempt.result) pushClinicRoute(attempt.route);
-                else if (attempt.focus?.isConnected) attempt.focus.focus({ preventScroll: true });
+                else {
+                    if (attempt.focus?.isConnected) attempt.focus.focus({ preventScroll: true });
+                    // A history step taken after the choice, before its close event, asks again.
+                    const next = attempt.followUp;
+                    if (next && needsClinicDeparture(next.route)) void checkClinicDeparture(beginClinicDeparture(next.route, next.entry));
+                }
             };
             const checkClinicDeparture = async (attempt) => {
                 if (attempt.checking) return;
@@ -908,6 +911,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                         pendingClinicNavigation = null;
                     } else {
                         if (!sameEntry(entry, clinicEntry)) {
+                            // The departure dialog is closed but its choice is still pending: the step came after it.
+                            if (attempt.checking && attempt.result == null && !clinicDepartureDialog.value?.open
+                                && needsClinicDeparture(route)) attempt.followUp = { route, entry };
                             if (!sameEntry(entry, attempt.restoringFrom)) traverseClinicEntry(entry, clinicEntry);
                             attempt.restoringFrom = entry;
                         } else {
@@ -994,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // the recordings list / empty state, not on an auto-open modal.
             const showUploadModal = ref(false);
             // Set true on mount when arriving via the ?upload=1 deep-link
-            // (inquire mode's "+ New Recording"). The auto-select of the last
+            // The auto-select of the last
             // recording during loadRecordings calls selectRecording(), which
             // resets showUploadModal=false AFTER an awaited fetch — beating any
             // setTimeout race. This flag tells that first selectRecording to
@@ -1640,563 +1646,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 showTranslationModal.value = false;
             });
 
-            // --- Chat State ---
-            const showChat = ref(false);
-            const isChatMaximized = ref(false);
-            // One Ambrose thread per recording, kept in this tab
-            // (composables/chat-threads.js). These three are the open
-            // recording's thread.
-            const chatThreads = createChatThreads({
-                reactive,
-                userId: document.getElementById('app')?.dataset.currentUserId || '',
-            });
-            chatThreads.restore();
-            clearThreadsOnSignOut(() => chatThreads.clearAll());
-            window.addEventListener('pagehide', () => chatThreads.save());
-            const threadField = (name) => computed({
-                get: () => chatThreads.current()[name],
-                set: (value) => { chatThreads.current()[name] = value; },
-            });
-            const chatMessages = threadField('messages');
-            const chatInput = threadField('input');
-            const isChatLoading = threadField('loading');
-            const chatMessagesRef = ref(null);
-            const chatInputRef = ref(null);
-
-            // --- Floating Chat Panel State ---
-            // 'collapsed'    – FAB only (bottom-right of viewport)
-            // 'floating'     – free-positioned panel (user x,y; persisted)
-            // 'dock-left'    – overlays the transcript column
-            // 'dock-right'   – overlays the right rail
-            // 'dock-full'    – overlays both columns (never under the sidebar
-            //                  or bottom audio player)
-            const chatPanelState = ref('collapsed');
-            const chatPanelX = ref(null);
-            const chatPanelY = ref(null);
-            const chatPanelW = ref(480);  // user-resizable default
-            const chatPanelH = ref(640);
-            const chatLayoutTick = ref(0);  // bumped on resize/sidebar-toggle
-            const chatDragActive = ref(false);
-            const chatResizeActive = ref(false);
-            // Last user-chosen dock target — remembered across sessions
-            // so the single dock button can re-dock to wherever the
-            // user prefers without re-picking from the dropdown.
-            const chatLastDock = ref(
-                (typeof localStorage !== 'undefined' && localStorage.getItem('chat_last_dock')) || 'right'
-            );
-            const chatDockMenuOpen = ref(false);
-            const setChatLastDock = (target) => {
-                chatLastDock.value = target;
-                try { localStorage.setItem('chat_last_dock', target); } catch (e) { /* ignore */ }
-            };
-            let chatDragStartX = 0;
-            let chatDragStartY = 0;
-            let chatDragInitialX = 0;
-            let chatDragInitialY = 0;
-
-            // Pull the bounding rect of a target element. Returns null
-            // if the element isn't in the DOM (panel hasn't mounted yet).
-            const _rect = (sel) => {
-                const el = document.querySelector(sel);
-                return el ? el.getBoundingClientRect() : null;
-            };
-
-            // Compute the panel's inline style for the active state.
-            // Position of the collapsed FAB derives from the same
-            // #mainContentColumns rect as the floating/docked panel —
-            // single source of truth — so the FAB sits just inside the
-            // bottom-right corner of the content area regardless of
-            // whether the audio player is docked at the top or bottom.
-            // Falls back to viewport-bottom-right with a small inset
-            // when the rect isn't available yet (initial render).
-            const floatingChatFabStyle = computed(() => {
-                void chatLayoutTick.value;
-                const r = _rect('#mainContentColumns');
-                if (r && r.width > 0) {
-                    return {
-                        position: 'fixed',
-                        top: 'auto',
-                        bottom: (window.innerHeight - r.bottom + 24) + 'px',
-                        left: 'auto',
-                        right: (window.innerWidth - r.right + 24) + 'px',
-                    };
-                }
-                return {};  // falls back to CSS bottom: 84px right: 24px
-            });
-
-            // Height of the strip under the recording view's content columns
-            // (bottom audio player, theme status bars), published on the root
-            // element as --detail-bottom-inset so the processing queue
-            // (progress-popup.html, primitives.css) can sit above it. Removed
-            // outside the recording view. Re-measured on the layout changes the
-            // watcher sees, and by a ResizeObserver for a theme switch, a
-            // breakpoint or the player growing for video.
-            let _detailInsetObserver = null;
-            let _detailInsetObserved = null;
-            const publishDetailBottomInset = () => {
-                const root = document.documentElement;
-                const cols = document.querySelector('#mainContentColumns');
-                if (typeof ResizeObserver !== 'undefined' && cols !== _detailInsetObserved) {
-                    if (!_detailInsetObserver) _detailInsetObserver = new ResizeObserver(() => publishDetailBottomInset());
-                    _detailInsetObserver.disconnect();
-                    if (cols) _detailInsetObserver.observe(cols);
-                    _detailInsetObserved = cols;
-                }
-                const colsRect = cols && cols.getClientRects().length > 0 ? cols.getBoundingClientRect() : null;
-                if (colsRect && colsRect.height > 0) {
-                    root.style.setProperty('--detail-bottom-inset', Math.max(0, Math.round(window.innerHeight - colsRect.bottom)) + 'px');
-                } else {
-                    root.style.removeProperty('--detail-bottom-inset');
-                }
-            };
-            watch(
-                () => [chatLayoutTick.value, currentView.value, selectedRecording.value?.id],
-                publishDetailBottomInset,
-                { flush: 'post' }
-            );
-
-            // Reactive on chatLayoutTick so resize / sidebar toggle
-            // trigger recompute.
-            const floatingChatPanelStyle = computed(() => {
-                // Touch the tick to register reactivity for resize updates.
-                void chatLayoutTick.value;
-
-                if (chatPanelState.value === 'floating' && chatPanelX.value == null) {
-                    const r = _rect('#mainContentColumns');
-                    if (r && r.width > 0) {
-                        return {
-                            top: (r.bottom - chatPanelH.value - 24) + 'px',
-                            left: (r.right - chatPanelW.value - 24) + 'px',
-                            width: chatPanelW.value + 'px',
-                            height: chatPanelH.value + 'px',
-                            right: 'auto',
-                            bottom: 'auto'
-                        };
-                    }
-                }
-                if (chatPanelState.value === 'floating' && chatPanelX.value != null) {
-                    return {
-                        top: chatPanelY.value + 'px',
-                        left: chatPanelX.value + 'px',
-                        width: chatPanelW.value + 'px',
-                        height: chatPanelH.value + 'px',
-                        right: 'auto',
-                        bottom: 'auto'
-                    };
-                }
-                if (chatPanelState.value === 'dock-left') {
-                    const r = _rect('#leftMainColumn');
-                    if (r && r.width > 0) {
-                        return {
-                            left: r.left + 'px',
-                            top: r.top + 'px',
-                            width: r.width + 'px',
-                            height: r.height + 'px',
-                            right: 'auto',
-                            bottom: 'auto',
-                            borderRadius: '0',
-                        };
-                    }
-                }
-                if (chatPanelState.value === 'dock-right') {
-                    const r = _rect('#rightMainColumn');
-                    if (r && r.width > 0) {
-                        return {
-                            left: r.left + 'px',
-                            top: r.top + 'px',
-                            width: r.width + 'px',
-                            height: r.height + 'px',
-                            right: 'auto',
-                            bottom: 'auto',
-                            borderRadius: '0',
-                        };
-                    }
-                }
-                if (chatPanelState.value === 'dock-full') {
-                    // Span both content columns. Use the parent
-                    // #mainContentColumns rect so the panel naturally
-                    // stays within the content area (right of sidebar,
-                    // above bottom audio player).
-                    const r = _rect('#mainContentColumns');
-                    if (r && r.width > 0) {
-                        return {
-                            left: r.left + 'px',
-                            top: r.top + 'px',
-                            width: r.width + 'px',
-                            height: r.height + 'px',
-                            right: 'auto',
-                            bottom: 'auto',
-                            borderRadius: '0',
-                        };
-                    }
-                }
-                return {};
-            });
-
-            // One chat layout for every recording (best-effort; ignores
-            // errors). It used to be stored per recording with absolute
-            // viewport coordinates, so the panel opened on some recordings
-            // only and landed mid-page after the window or sidebar changed.
-            // The floating position is now kept as the gap to the
-            // bottom-right corner of #mainContentColumns, the corner the
-            // panel opens from, and every layout change re-applies that gap.
-            const CHAT_PANEL_KEY = 'chat_panel_layout';
-            let _chatAnchor = null;  // {dx, dy} of the floating panel
-            const saveChatPanelPosition = () => {
-                const data = { state: chatPanelState.value, w: chatPanelW.value, h: chatPanelH.value };
-                const r = _rect('#mainContentColumns');
-                if (chatPanelState.value === 'floating' && chatPanelX.value != null && r && r.width > 0) {
-                    data.dx = Math.round(r.right - (chatPanelX.value + chatPanelW.value));
-                    data.dy = Math.round(r.bottom - (chatPanelY.value + chatPanelH.value));
-                    _chatAnchor = { dx: data.dx, dy: data.dy };
-                } else if (_chatAnchor) {
-                    data.dx = _chatAnchor.dx;
-                    data.dy = _chatAnchor.dy;
-                }
-                try { localStorage.setItem(CHAT_PANEL_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
-            };
-            const _applyChatAnchor = () => {
-                if (!_chatAnchor || chatPanelState.value !== 'floating') return;
-                if (chatDragActive.value || chatResizeActive.value) return;
-                const r = _rect('#mainContentColumns');
-                if (!r || r.width <= 0) return;
-                chatPanelX.value = r.right - chatPanelW.value - _chatAnchor.dx;
-                chatPanelY.value = r.bottom - chatPanelH.value - _chatAnchor.dy;
-            };
-            const restoreChatPanelPosition = () => {
-                const validStates = ['collapsed', 'floating', 'dock-left', 'dock-right', 'dock-full'];
-                let data = null;
-                try {
-                    data = JSON.parse(localStorage.getItem(CHAT_PANEL_KEY) || 'null');
-                    // Drop the old per-recording entries.
-                    for (let i = localStorage.length - 1; i >= 0; i--) {
-                        const k = localStorage.key(i);
-                        if (k && k.startsWith('chat_panel_pos_')) localStorage.removeItem(k);
-                    }
-                } catch (e) { data = null; }
-                if (!data || !validStates.includes(data.state)) {
-                    chatPanelState.value = 'collapsed';
-                    return;
-                }
-                if (data.w) chatPanelW.value = data.w;
-                if (data.h) chatPanelH.value = data.h;
-                chatPanelState.value = data.state;
-                _chatAnchor = Number.isFinite(data.dx) && Number.isFinite(data.dy)
-                    ? { dx: data.dx, dy: data.dy } : null;
-                if (data.state === 'floating') {
-                    if (!_chatAnchor) _chatAnchor = { dx: 24, dy: 24 };
-                    // Placed by the next layout pass, once the detail view
-                    // of this recording has its final size.
-                    chatPanelX.value = null;
-                    chatPanelY.value = null;
-                }
-            };
-
-            const openChatPanel = () => {
-                if (chatPanelState.value === 'collapsed') {
-                    // Use #mainContentColumns as the single bounds
-                    // reference — same as the docked/floating panel
-                    // clamp logic — so the FAB→panel transition lands
-                    // inside the actual content area regardless of
-                    // whether the audio player is docked at the top
-                    // or bottom of the layout.
-                    const r = _rect('#mainContentColumns');
-                    chatPanelState.value = 'floating';
-                    chatPanelX.value = r ? (r.right - chatPanelW.value - 24) : (window.innerWidth - chatPanelW.value - 24);
-                    chatPanelY.value = r ? (r.bottom - chatPanelH.value - 24) : (window.innerHeight - chatPanelH.value - 80);
-                }
-                saveChatPanelPosition();
-                // Focus the input so the user can type immediately, instead of
-                // having to click into it first. nextTick waits for the panel
-                // (v-else of the FAB) to mount. A disabled input (recording not
-                // yet transcribed) just ignores focus, which is fine.
-                nextTick(() => {
-                    try { chatInputRef.value?.focus(); } catch (_) { /* element not mounted */ }
-                });
-            };
-
-            // South-east corner resize handle drag — only active in
-            // floating mode. Touch-friendly.
-            const startChatPanelResize = (event) => {
-                if (chatPanelState.value !== 'floating') return;
-                const isTouch = event.touches != null;
-                const point = isTouch ? event.touches[0] : event;
-                chatResizeActive.value = true;
-                const startW = chatPanelW.value;
-                const startH = chatPanelH.value;
-                const startPX = point.clientX;
-                const startPY = point.clientY;
-
-                const MIN_W = 320, MIN_H = 360;
-                const MAX_W = Math.min(window.innerWidth - chatPanelX.value - 16, 1200);
-                const MAX_H = Math.min(window.innerHeight - chatPanelY.value - 16, 900);
-
-                const moveHandler = (e) => {
-                    const p = e.touches ? e.touches[0] : e;
-                    chatPanelW.value = Math.max(MIN_W, Math.min(MAX_W, startW + (p.clientX - startPX)));
-                    chatPanelH.value = Math.max(MIN_H, Math.min(MAX_H, startH + (p.clientY - startPY)));
-                };
-                const endHandler = () => {
-                    chatResizeActive.value = false;
-                    document.removeEventListener('mousemove', moveHandler);
-                    document.removeEventListener('mouseup', endHandler);
-                    document.removeEventListener('touchmove', moveHandler);
-                    document.removeEventListener('touchend', endHandler);
-                    saveChatPanelPosition();
-                };
-                document.addEventListener('mousemove', moveHandler);
-                document.addEventListener('mouseup', endHandler);
-                document.addEventListener('touchmove', moveHandler, { passive: true });
-                document.addEventListener('touchend', endHandler);
-                event.preventDefault();
-                event.stopPropagation();
-            };
-            const collapseChatPanel = () => {
-                chatPanelState.value = 'collapsed';
-                saveChatPanelPosition();
-            };
-            const dockChatPanel = (target) => {
-                // target: 'left' | 'right' | 'full' | 'floating'
-                if (target === 'floating' && chatPanelX.value == null) {
-                    const panelEl = document.querySelector('.floating-chat-panel');
-                    if (panelEl) {
-                        const rect = panelEl.getBoundingClientRect();
-                        chatPanelX.value = rect.left;
-                        chatPanelY.value = rect.top;
-                    }
-                }
-                chatPanelState.value = target === 'floating' ? 'floating' : ('dock-' + target);
-                // Remember non-floating dock choices for the split button.
-                if (target !== 'floating') setChatLastDock(target);
-                chatDockMenuOpen.value = false;
-                saveChatPanelPosition();
-            };
-            const toggleChatDockToLast = () => {
-                // Primary action of the split button: if currently
-                // docked to chatLastDock, undock back to floating;
-                // otherwise dock to the last-used target.
-                const currentDock = chatPanelState.value.startsWith('dock-')
-                    ? chatPanelState.value.slice(5) : null;
-                if (currentDock === chatLastDock.value) {
-                    dockChatPanel('floating');
-                } else {
-                    dockChatPanel(chatLastDock.value);
-                }
-            };
-            const toggleChatPanelMax = () => {
-                // Backward-compatible alias used by old template; toggle full vs floating
-                if (chatPanelState.value === 'dock-full') {
-                    dockChatPanel('floating');
-                } else {
-                    dockChatPanel('full');
-                }
-            };
-
-            const startChatPanelDrag = (event) => {
-                // Click vs drag: don't enter drag until pointer moves
-                // beyond DRAG_THRESHOLD. A pure click on the header is
-                // a no-op (no accidental docking / floating switch).
-                const DRAG_THRESHOLD = 6;
-                const isTouch = event.touches != null;
-                const point = isTouch ? event.touches[0] : event;
-                const startX = point.clientX;
-                const startY = point.clientY;
-                let dragStarted = false;
-                let startedFromState = chatPanelState.value;
-
-                const ensureDragStarted = (p) => {
-                    if (dragStarted) return;
-                    if (Math.abs(p.clientX - startX) < DRAG_THRESHOLD &&
-                        Math.abs(p.clientY - startY) < DRAG_THRESHOLD) {
-                        return;
-                    }
-                    dragStarted = true;
-                    chatDragActive.value = true;
-
-                    // If panel was docked, pop out into floating mode
-                    // at the cursor position with the user's preferred
-                    // floating size.
-                    if (startedFromState !== 'floating') {
-                        chatPanelX.value = Math.max(0, p.clientX - 100);
-                        chatPanelY.value = Math.max(0, p.clientY - 18);
-                    } else {
-                        // Use current panel rect so it doesn't jump.
-                        const panelEl = document.querySelector('.floating-chat-panel');
-                        if (panelEl) {
-                            const r = panelEl.getBoundingClientRect();
-                            chatPanelX.value = r.left;
-                            chatPanelY.value = r.top;
-                        }
-                    }
-                    chatPanelState.value = 'floating';
-                    chatDragStartX = p.clientX;
-                    chatDragStartY = p.clientY;
-                    chatDragInitialX = chatPanelX.value || 0;
-                    chatDragInitialY = chatPanelY.value || 0;
-                };
-
-                const moveHandler = (e) => {
-                    const p = e.touches ? e.touches[0] : e;
-                    ensureDragStarted(p);
-                    if (!dragStarted) return;
-                    chatPanelX.value = chatDragInitialX + (p.clientX - chatDragStartX);
-                    chatPanelY.value = chatDragInitialY + (p.clientY - chatDragStartY);
-                };
-                const endHandler = () => {
-                    chatDragActive.value = false;
-                    document.removeEventListener('mousemove', moveHandler);
-                    document.removeEventListener('mouseup', endHandler);
-                    document.removeEventListener('touchmove', moveHandler);
-                    document.removeEventListener('touchend', endHandler);
-                    if (!dragStarted) return; // Pure click — no-op.
-
-                    // On release: snap to a corner of the main content
-                    // area if released near one. Otherwise stay floating
-                    // clamped inside the main content rect. We never
-                    // auto-dock to a column on drop — that's an
-                    // explicit user action via the dock buttons.
-                    const main = document.querySelector('main.main-content');
-                    const mainRect = main ? main.getBoundingClientRect() : null;
-                    const w = chatPanelW.value;
-                    const h = chatPanelH.value;
-
-                    // Use the actual #mainContentColumns rect for
-                    // clamping, NOT main.main-content. The <main>
-                    // element has padding-left: 320px when the sidebar
-                    // is open, but getBoundingClientRect includes the
-                    // padding region, so clamping to main.rect.left
-                    // would happily let the panel slip behind the
-                    // sidebar. #mainContentColumns is the column-split
-                    // area only — its left edge is the actual start of
-                    // content, its right is the viewport right edge,
-                    // its top/bottom are below the meta strip and
-                    // above the bottom audio bar.
-                    const cols = _rect('#mainContentColumns');
-                    if (cols) {
-                        const CORNER_SNAP = 80;
-                        const distL = Math.abs(chatPanelX.value - cols.left);
-                        const distR = Math.abs(chatPanelX.value + w - cols.right);
-                        const distT = Math.abs(chatPanelY.value - cols.top);
-                        const distB = Math.abs(chatPanelY.value + h - cols.bottom);
-                        if (distL < CORNER_SNAP) chatPanelX.value = cols.left + 12;
-                        else if (distR < CORNER_SNAP) chatPanelX.value = cols.right - w - 12;
-                        if (distT < CORNER_SNAP) chatPanelY.value = cols.top + 12;
-                        else if (distB < CORNER_SNAP) chatPanelY.value = cols.bottom - h - 12;
-
-                        // Final hard clamp inside the columns area.
-                        chatPanelX.value = Math.max(
-                            cols.left + 8,
-                            Math.min(chatPanelX.value, cols.right - w - 8)
-                        );
-                        chatPanelY.value = Math.max(
-                            cols.top + 8,
-                            Math.min(chatPanelY.value, cols.bottom - h - 8)
-                        );
-                    }
-                    saveChatPanelPosition();
-                };
-                document.addEventListener('mousemove', moveHandler);
-                document.addEventListener('mouseup', endHandler);
-                document.addEventListener('touchmove', moveHandler, { passive: true });
-                document.addEventListener('touchend', endHandler);
-                // Don't preventDefault — we need to allow click on
-                // children (close button etc) to work if the user
-                // didn't actually drag.
-            };
-
-            // Pull a floating panel back inside the content area (#383).
-            // Position and size are persisted per recording and restored
-            // verbatim, and the drag handler only clamps on release, so a
-            // panel saved on a large window came back off-screen on a
-            // smaller one — with its header, and therefore its close and
-            // dock buttons, above the visible area and unreachable. The
-            // only way out was clearing localStorage by hand. Clamping
-            // here covers both the restore (the selectedRecording watch
-            // bumps the layout on the next tick) and a live resize.
-            const clampChatPanelIntoView = () => {
-                if (chatPanelState.value !== 'floating') return;
-                if (chatPanelX.value == null || chatPanelY.value == null) return;
-                // Don't fight the user mid-gesture; the drag and resize
-                // handlers clamp on release.
-                if (chatDragActive.value || chatResizeActive.value) return;
-                const cols = _rect('#mainContentColumns');
-                if (!cols || cols.width <= 0) return;
-
-                // Shrink first: clamping a panel that no longer fits would
-                // otherwise push its left/top edge off the other side.
-                const MIN_W = 320, MIN_H = 360;
-                chatPanelW.value = Math.max(MIN_W, Math.min(chatPanelW.value, cols.width - 16));
-                chatPanelH.value = Math.max(MIN_H, Math.min(chatPanelH.value, cols.height - 16));
-
-                // Math.max last so the top-left corner always wins when the
-                // panel is larger than the area it has to fit into: a
-                // reachable header matters more than a fully visible panel.
-                chatPanelX.value = Math.max(
-                    cols.left + 8,
-                    Math.min(chatPanelX.value, cols.right - chatPanelW.value - 8)
-                );
-                chatPanelY.value = Math.max(
-                    cols.top + 8,
-                    Math.min(chatPanelY.value, cols.bottom - chatPanelH.value - 8)
-                );
-            };
-
-            // Bump the layout tick on window resize / sidebar toggle so
-            // the docked positioning style recomputes.
-            const _bumpChatLayout = () => {
-                _applyChatAnchor();
-                clampChatPanelIntoView();
-                chatLayoutTick.value += 1;
-            };
-            if (typeof window !== 'undefined') {
-                window.addEventListener('resize', _bumpChatLayout);
-                // Close the floating-chat dock dropdown on any outside click.
-                document.addEventListener('click', (e) => {
-                    if (!chatDockMenuOpen.value) return;
-                    if (!e.target.closest('.floating-chat-dock-split')) {
-                        chatDockMenuOpen.value = false;
-                    }
-                });
-            }
-
-            // Single source of truth for chat bounds is the
-            // #mainContentColumns rect (right of sidebar, between
-            // meta strip / top player and bottom audio bar). A
-            // ResizeObserver watching that one element catches every
-            // future layout change automatically — player moved
-            // top↔bottom, sidebar collapsed/expanded, columns resized,
-            // viewport resized, mobile-bottom-nav appearing or not —
-            // so we don't have to add a new bump for every layout
-            // input. Re-attach if/when the detail view re-mounts.
-            let _chatBoundsObserver = null;
-            const _attachChatBoundsObserver = () => {
-                if (typeof ResizeObserver === 'undefined') return;
-                const target = document.getElementById('mainContentColumns');
-                if (!target) return;
-                if (_chatBoundsObserver) _chatBoundsObserver.disconnect();
-                _chatBoundsObserver = new ResizeObserver(_bumpChatLayout);
-                _chatBoundsObserver.observe(target);
-            };
-
-            // Restore chat panel position whenever the selected recording changes.
-            watch(selectedRecording, (newRec) => {
-                if (newRec) {
-                    restoreChatPanelPosition();
-                    nextTick(() => {
-                        _bumpChatLayout();
-                        // The detail view (and #mainContentColumns) just
-                        // mounted/re-mounted; (re-)attach the observer.
-                        _attachChatBoundsObserver();
-                    });
-                }
-            }, { immediate: false });
-
-            // Note: a top↔bottom player swap also changes the height of
-            // #mainContentColumns (because the player occupies space on
-            // a different side of the flex column), so the
-            // ResizeObserver above is the only handler needed for that
-            // case. No explicit watch on audioPlayerPosition required.
-
             // --- Audio Player State (Main Player) ---
             const playerVolume = ref(1.0);
             const audioIsPlaying = ref(false);
@@ -2297,16 +1746,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const leftColumnWidth = ref(60);
             const rightColumnWidth = ref(40);
             const isResizing = ref(false);
-            // Re-flow the docked chat panel whenever the columns resize
-            // (otherwise the chat keeps the previous column width).
-            watch([leftColumnWidth, rightColumnWidth], () => {
-                chatLayoutTick.value += 1;
-            });
-            // Also re-flow when the sidebar toggles, since the main
-            // content area shifts.
-            watch(isSidebarCollapsed, () => {
-                nextTick(() => { chatLayoutTick.value += 1; });
-            });
 
             // --- App Configuration ---
             const useAsrEndpoint = ref(false);
@@ -2677,14 +2116,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 viewingTranslation, showTranslationModal, translationTargetLanguage,
                 openTranslationModal, translationLanguageLabel, translationLanguageOptions,
 
-                // Chat
-                showChat, isChatMaximized, chatMessages, chatInput, isChatLoading, chatMessagesRef, chatInputRef, chatThreads,
-                chatPanelState, chatPanelX, chatPanelY, chatPanelW, chatPanelH,
-                chatDragActive, chatResizeActive, floatingChatPanelStyle, floatingChatFabStyle,
-                chatLastDock, chatDockMenuOpen,
-                openChatPanel, collapseChatPanel, toggleChatPanelMax,
-                startChatPanelDrag, startChatPanelResize, dockChatPanel,
-                toggleChatDockToLast,
 
                 // Audio Player
                 playerVolume, audioIsPlaying, audioCurrentTime, audioDuration, audioIsMuted, audioIsLoading, asrEditorAudio,
@@ -2968,7 +2399,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 formatStatus, getStatusClass, formatTime, formatDuration,
                 getDateForSorting, isToday, isYesterday, isThisWeek, isLastWeek, isThisMonth, isLastMonth, isSameDay,
                 nextTick,
-                onChatComplete: loadTokenBudget,  // Refresh token budget after chat
                 refreshVirtualAudioDevices,        // Re-scan installed BlackHole / VB-Cable / monitor sources
                 refreshInputAudioDevices           // Re-scan all audio inputs for the device picker
             };
@@ -3303,11 +2733,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // recording the same way a sidebar click does (which fetches its
             // full detail). Used by delete-neighbour selection in modals.
             utils.selectRecording = recordingsComposable.selectRecording;
-            // The recording chat's toasts open the recording that answered.
-            utils.openRecordingById = recordingsComposable.selectRecordingById;
-            utils.assistantName = window.speakrAssistantName || 'Ambrose';
-            utils.onRecordingsDeleted = (ids) => chatThreads.drop(ids);
-
             // Hydration safety net: if selectedRecording is ever set to a light
             // sidebar/list object (to_list_dict omits transcription/summary),
             // fetch the full recording so the detail pane never shows a stale
@@ -3468,8 +2893,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (takeId) body.append('clinic_take_id', takeId);
                 if (recording_type) body.append('recording_type', recording_type);
-                // XHR reports the bytes sent, so the view shows progress instead of a spinner.
-                const receipt = await clinicMenu.postClinicUpload(body, file.size);
+                const receipt = await clinicMenu.postClinicUpload(body, file.size, signal);
                 if (receipt?.dictation_id) clinicWorklist?.client.markDictationChanged();
                 return receipt;
             };
@@ -3492,7 +2916,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicListReturn.value = null;
                     clinicWorklistReturn = null;
                     clinicAdminClient?.switchContext();
-                    chatThreads.clearAll();
                     for (const media of appRootElement.querySelectorAll('audio, video')) media.pause();
                 };
                 onMounted(() => {
@@ -3786,9 +3209,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // The transcript's Edit button opens the segment editor through utils.
             utils.openAsrEditorModal = asrEditorComposable.openAsrEditorModal;
             const findReplaceComposable = useFindReplace(state, utils);
-            // The recording chat (shared AssistantChat): it reads the
-            // transcript's error state to disable its composer.
-            const chatComposable = useChat(state, { ...utils, processedTranscription });
             const pwaComposable = usePWA(state, utils);
             const notificationsComposable = useNotifications(state, utils);
             const tagsComposable = useTags({
@@ -3837,7 +3257,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 t,
                 finalizeRecordingMerge: audioComposable.finalizeRecordingMerge,
                 fetchRecordingsPage: recordingsComposable.fetchRecordingsPage,
-                onRecordingsDeleted: (ids) => chatThreads.drop(ids),
                 searchQuery,
                 showArchivedRecordings
             });
@@ -3910,7 +3329,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 filterNeedsTranscription, filterNeedsSummary, filterNeedsSpeakers,
                 parseServerInstant,
                 clinicShell: !!clinicWorklist,
-                composerText: () => chatComposable.assistant.input,
                 locale: () => window.i18n?.getIntlLocale?.(),
             });
             const { phoneListOpen } = phoneLayoutComposable;
@@ -5237,13 +4655,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             });
 
-            // Show the open recording's Ambrose thread. An answer still
-            // arriving elsewhere keeps writing to its own thread.
-            watch(() => threadKey(selectedRecording.value), () => {
-                chatThreads.select(selectedRecording.value);
-                nextTick(() => chatComposable.assistant.jumpToLatest());
-            }, { immediate: true, flush: 'sync' });
-
             // Measure the mobile bottom UI (persistent audio player + bottom
             // nav) and publish it as the --mobile-bottom-inset CSS variable,
             // so the processing-queue bar can anchor just above it regardless
@@ -5251,8 +4662,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // video). This replaces the old magic 60+56px offset that
             // overlapped the player once it grew taller.
             let _mobileInsetObserver = null;
-            // The player strip, the tab bar and, on the assistant's tab, the composer
-            const mobileBottomParts = () => ['[data-mobile-player]', '[data-mobile-bottom-nav]', '[data-phone-composer]']
+            const mobileBottomParts = () => ['[data-mobile-player]', '[data-mobile-bottom-nav]']
                 .map((selector) => document.querySelector(selector)).filter(Boolean);
             // Over the recording list of a phone (a screen of its own) the bar
             // sits at the bottom edge: the player and the tabs are behind the list.
@@ -5262,8 +4672,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const parts = mobileBottomParts();
                 document.documentElement.style.setProperty('--mobile-bottom-inset', mobileBottomHeight(parts) + 'px');
                 // Re-observe the current elements so live height changes
-                // (e.g. toggling video in the player, the composer growing
-                // with its text) keep the inset in sync.
+                // (e.g. toggling video in the player) keep the inset in sync.
                 if (typeof ResizeObserver !== 'undefined') {
                     if (!_mobileInsetObserver) {
                         _mobileInsetObserver = new ResizeObserver(() => {
@@ -5379,8 +4788,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     console.warn('[App] Recording recovery check failed:', error);
                 }
 
-                // Detect the ?upload=1 deep-link (inquire mode's "+ New
-                // Recording") BEFORE loading recordings. loadRecordings
+                // Detect the ?upload=1 deep-link before loading recordings. loadRecordings
                 // auto-selects the last viewed recording via an unawaited
                 // selectRecording(), which sets showUploadModal=false AFTER an
                 // awaited fetch — so a post-load setTimeout race always loses.
@@ -5432,9 +4840,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Deep link to a specific recording: /recordings/<id> (#301).
                 // Captured before load; selected once recordings are in.
                 let deepLinkRecordingId = null;
-                // Optional ?t=<seconds> seek (Inquire citations link to the
-                // cited moment): after the recording opens, seek the main
-                // player there and start playback.
+                // A timed recording link seeks the player after the recording opens.
                 let deepLinkSeekSeconds = null;
                 try {
                     const m = window.location.pathname.match(/^\/recordings\/(\d+)\/?$/);
@@ -5882,7 +5288,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // =========================================================================
             const shortcutsComposable = useAppShortcuts({
                 t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
-                showAdvancedFilters, selectionMode, chatPanelState,
+                showAdvancedFilters, selectionMode,
                 queuePopupShown, queuePanelOpen, videoFullscreen, hasRecordingStats, processedTranscription,
                 viewingTranslation, editingSummary, editingNotes, playbackRate, playbackSpeeds, canDeleteRecordings,
                 transcriptFind: transcriptViewComposable.transcriptFind,
@@ -5905,7 +5311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 toggleEditNotes: uiComposable.toggleEditNotes,
                 openTranscriptionEditor: transcriptionComposable.openTranscriptionEditor,
                 toggleTranscriptionViewMode: uiComposable.toggleTranscriptionViewMode,
-                openChatPanel, collapseChatPanel, toggleQueuePanel,
+                toggleQueuePanel,
                 closeTranscriptFind: transcriptViewComposable.closeTranscriptFind,
             });
 
@@ -5915,9 +5321,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             return {
                 // Translation
                 t, tc,
-                // The assistant's name for {{name}} in its strings
-                // (window.speakrAssistantName, includes/i18n_bootstrap.html)
-                assistantName: window.speakrAssistantName || 'Ambrose',
 
                 // State
                 ...state,
@@ -6081,7 +5484,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ...findReplaceComposable,
                 ...speakersComposable,
                 ...speakerModalComposable,
-                ...chatComposable,
                 ...tagsComposable,
                 ...foldersComposable,
                 ...pwaComposable,

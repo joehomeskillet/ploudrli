@@ -14,7 +14,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, g, jsonify, request, session
+from flask import Flask, g, jsonify, request
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
@@ -46,6 +46,13 @@ def _page_refusal(refused):
     if request.method in {'GET', 'HEAD'} and current_user.is_authenticated:
         g.clinic_desktop_only_hint = True
     return refused
+
+
+def refuse_admin_page():
+    """Brand a page refusal even when the app-wide clinic error hook is absent."""
+    from src.clinic.error_pages import _finish_error
+
+    return _finish_error(_page_refusal(_refuse(403, 'forbidden')))
 
 
 def _protected_not_found():
@@ -253,11 +260,11 @@ def _check_setting_write():
 
 def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
-    if not clinic_mode_enabled():
-        return None
     expired = enforce_clinic_session()
     if expired is not None:
         return expired
+    if not clinic_mode_enabled():
+        return None
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():
@@ -269,18 +276,10 @@ def clinic_guard():
         logger.warning('clinic policy: unclassified route %s %s refused', request.method, request.path)
         return _refuse(403, 'clinic_unclassified_route')
 
-    if rule.kind != PUBLIC and feature_locked('personal_api_tokens') and not session.get('_user_id'):
-        from src.utils.token_auth import resolve_request_token
-        if resolve_request_token()[0] is not None:
-            return _refuse(403, 'clinic_feature_disabled', feature='personal_api_tokens')
-
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
-        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
-            return _page_refusal(refused)
-        return refused
+        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
 
     if not current_user.is_authenticated:
         return _unauthenticated()

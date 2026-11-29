@@ -150,12 +150,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "API upload"
-   }
-  ]
+  "webhooks": []
  },
  "api/idempotency-key-replay": {
   "jobs": [
@@ -364,7 +359,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -411,7 +406,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -502,16 +497,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/ignored-and-strict-tags": {
   "jobs": [
@@ -647,12 +633,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/inline/with-options": {
   "jobs": [
@@ -802,12 +783,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "API upload"
-   }
-  ]
+  "webhooks": []
  },
  "api/on-conflict-race": {
   "jobs": [
@@ -979,12 +955,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   }
-  ]
+  "webhooks": []
  },
  "api/refusals": {
   "jobs": [],
@@ -1471,20 +1442,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - Voice_002.wav"
-   }
-  ]
+  "webhooks": []
  },
  "asr/inline/upload-and-reuse-duplicate": {
   "jobs": [
@@ -1923,20 +1881,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - Voice_001.mp3"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - Voice_002.wav"
-   }
-  ]
+  "webhooks": []
  },
  "asr/refusals": {
   "jobs": [],
@@ -2128,12 +2073,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - Voice_003.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/on-conflict/none": {
   "jobs": [
@@ -2210,6 +2150,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2253,18 +2194,13 @@
    {
     "json": {
      "code": "unexpected_error_upload",
-     "error": "Something went wrong while uploading."
+     "error": "Beim Hochladen ist etwas schiefgelaufen."
     },
     "status": 500
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - first.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/on-conflict/replay": {
   "jobs": [
@@ -2341,6 +2277,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2389,12 +2326,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - first.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/prepare": {
   "jobs": [
@@ -2477,6 +2409,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2519,12 +2452,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Prepared title"
-   }
-  ]
+  "webhooks": []
  },
  "direct/reuse-duplicate-meeting-date": {
   "jobs": [
@@ -2720,6 +2648,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2766,6 +2695,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2789,7 +2719,7 @@
      "prompt_variables": {},
      "resolved_hotwords": null,
      "resolved_initial_prompt": null,
-     "status": "PENDING",
+     "status": "QUEUED",
      "summarization_duration_seconds": null,
      "summary": null,
      "summary_html": "",
@@ -2812,6 +2742,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2874,6 +2805,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -2939,20 +2871,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - a.wav"
-   },
-   {
-    "recording": "R3",
-    "title": "Recording - b.wav"
-   }
-  ]
+  "webhooks": []
  },
  "direct/upload-limits/enforced": {
   "jobs": [],
@@ -2963,7 +2882,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -2973,7 +2892,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -3116,6 +3035,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3161,6 +3081,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 90.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3203,16 +3124,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - long.mkv"
-   }
-  ]
+  "webhooks": []
  },
  "duplicate/deferred/upload-route": {
   "jobs": [
@@ -3298,7 +3210,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "memo.wav",
     "participants": null,
@@ -3327,7 +3239,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "memo-again.wav",
     "participants": null,
@@ -3353,6 +3265,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3366,7 +3279,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "memo.wav",
@@ -3398,6 +3311,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3432,7 +3346,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "memo-again.wav",
@@ -3461,16 +3375,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - memo-again.wav"
-   }
-  ]
+  "webhooks": []
  },
  "duplicate/inline/upload-route": {
   "jobs": [
@@ -3605,6 +3510,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3650,6 +3556,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3713,16 +3620,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - memo-again.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/deferred/all-fields": {
   "jobs": [
@@ -3804,6 +3702,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -3925,12 +3824,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Weekly sync"
-   }
-  ]
+  "webhooks": []
  },
  "form/file-last-modified": {
   "jobs": [
@@ -4004,6 +3898,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4046,12 +3941,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/filename-date/off": {
   "jobs": [
@@ -4125,6 +4015,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4167,12 +4058,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - recording-2024-03-15T09-30-00.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/filename-date/on": {
   "jobs": [
@@ -4246,6 +4132,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4288,12 +4175,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - recording-2024-03-15T09-30-00.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/inline/all-fields": {
   "jobs": [
@@ -4372,6 +4254,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4493,12 +4376,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Weekly sync"
-   }
-  ]
+  "webhooks": []
  },
  "form/legacy-tag-id-and-foreign-tag-folder": {
   "jobs": [
@@ -4635,6 +4513,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4707,6 +4586,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4749,16 +4629,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - legacy.mp3"
-   },
-   {
-    "recording": "R2",
-    "title": "Recording - foreign.wav"
-   }
-  ]
+  "webhooks": []
  },
  "form/tag-and-folder-defaults": {
   "jobs": [
@@ -4834,6 +4705,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -4927,12 +4799,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - call.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "form/unparseable-values": {
   "jobs": [
@@ -5006,6 +4873,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5048,12 +4916,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "join/deferred/two-parts": {
   "after_first_part": {
@@ -5110,7 +4973,7 @@
     "duration": 2.0,
     "filename": "part-a.wav",
     "index": 0,
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "recording": "R1"
    },
    {
@@ -5166,6 +5029,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5239,6 +5103,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5309,12 +5174,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Two halves"
-   }
-  ]
+  "webhooks": []
  },
  "join/inline/two-parts": {
   "after_first_part": {
@@ -5371,7 +5231,7 @@
     "duration": 2.0,
     "filename": "part-a.wav",
     "index": 0,
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "recording": "R1"
    },
    {
@@ -5427,6 +5287,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5500,6 +5361,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 4.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5570,12 +5432,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Two halves"
-   }
-  ]
+  "webhooks": []
  },
  "join/refused": {
   "jobs": [],
@@ -5596,7 +5453,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -5695,6 +5552,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5737,12 +5595,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-named-mp4-over-max": {
   "jobs": [],
@@ -5753,7 +5606,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -5808,7 +5661,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "big.mp4",
     "participants": null,
@@ -5834,6 +5687,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5847,7 +5701,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.mp4",
@@ -5876,12 +5730,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/inline": {
   "jobs": [
@@ -5929,7 +5778,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "big.mp4",
     "participants": null,
@@ -5955,6 +5804,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -5968,7 +5818,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.mp4",
@@ -5997,12 +5847,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/over-video-limit": {
   "jobs": [],
@@ -6013,7 +5858,7 @@
      "audio_only_mode": true,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6137,12 +5982,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/audio-only-video/retention-keep-audio-only": {
   "jobs": [
@@ -6258,12 +6098,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "size/extracted-audio-too-large/chunking-off": {
   "jobs": [],
@@ -6274,7 +6109,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6356,6 +6191,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 90.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6398,12 +6234,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - long.mkv"
-   }
-  ]
+  "webhooks": []
  },
  "size/extracted-audio-too-large/deferred": {
   "jobs": [],
@@ -6414,7 +6245,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "The extracted audio is 1 MB, larger than the 1 MB stored-file limit. Enable chunking in admin settings (ENABLE_CHUNKING=true) or use a shorter / lower-bitrate source video.",
+     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6433,7 +6264,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6514,6 +6345,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6556,12 +6388,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
+  "webhooks": []
  },
  "size/over-max/deferred/chunking-on": {
   "jobs": [
@@ -6612,7 +6439,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "big.wav",
     "participants": null,
@@ -6638,6 +6465,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 11.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6651,7 +6479,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "big.wav",
@@ -6680,12 +6508,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - big.wav"
-   }
-  ]
+  "webhooks": []
  },
  "size/over-wsgi-ceiling/chunking-off": {
   "jobs": [],
@@ -6696,7 +6519,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6714,7 +6537,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6747,7 +6570,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6760,35 +6583,32 @@
   "jobs": [
    {
     "is_new_upload": true,
-    "job_type": "convert",
+    "job_type": "transcribe",
     "params": {
-     "extracted_audio_limit_mb": 250,
-     "transcribe": {
-      "clinic_asr": {
-       "engine": {
-        "actual": null,
-        "fallback": null,
-        "selected": "cpu"
-       },
-       "lang_id": "<rec-id>",
-       "language": "de",
-       "negative_lexicon": {
-        "status": "CAPABILITY_UNAVAILABLE"
-       },
-       "negative_lexicon_audio_pair": null,
-       "profile": null,
-       "profile_version": null,
-       "prompts_enabled": false,
-       "status": "profile_missing"
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
       },
-      "hotwords": null,
-      "initial_prompt": null,
+      "lang_id": "<rec-id>",
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": "T:sliced",
-      "transcription_model": null
-     }
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
+     "language": "de",
+     "max_speakers": null,
+     "min_speakers": null,
+     "tag_id": "T:sliced",
+     "transcription_model": null
     },
     "recording": "R1",
     "status": "queued"
@@ -6805,7 +6625,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "talk.mp4",
     "participants": null,
@@ -6813,11 +6633,10 @@
     "prompt_variables": null,
     "status": "QUEUED",
     "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
+     "content": "<converted>",
+     "ext": ".m4a",
      "size_is_file_size": true,
      "streams": [
-      "video:h264",
       "audio:aac"
      ]
     },
@@ -6834,6 +6653,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6847,7 +6667,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -6906,6 +6726,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -6920,7 +6741,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -6982,12 +6803,7 @@
    "status": "finalized"
   },
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Sliced talk"
-   }
-  ]
+  "webhooks": []
  },
  "sliced/inline/mp4-with-audio": {
   "jobs": [
@@ -7035,7 +6851,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "talk.mp4",
     "participants": null,
@@ -7063,6 +6879,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7076,7 +6893,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -7135,6 +6952,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7149,7 +6967,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "talk.mp4",
@@ -7211,12 +7029,7 @@
    "status": "finalized"
   },
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Sliced talk"
-   }
-  ]
+  "webhooks": []
  },
  "sliced/refused/big_wav": {
   "jobs": [],
@@ -7227,7 +7040,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "File too large. Maximum size is 1 MB.",
+     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7249,7 +7062,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7270,7 +7083,7 @@
    {
     "json": {
      "code": "empty_file",
-     "error": "The uploaded file is empty."
+     "error": "Die hochgeladene Datei ist leer."
     },
     "status": 400
    }
@@ -7353,6 +7166,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7395,12 +7209,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp3-named-mp4": {
   "jobs": [
@@ -7451,7 +7260,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mpeg",
     "notes": null,
     "original_filename": "really-mp3.mp4",
     "participants": null,
@@ -7477,6 +7286,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7490,7 +7300,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mpeg",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-mp3.mp4",
@@ -7519,46 +7329,38 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-mp3.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp4-with-audio": {
   "jobs": [
    {
     "is_new_upload": true,
-    "job_type": "convert",
+    "job_type": "transcribe",
     "params": {
-     "extracted_audio_limit_mb": 250,
-     "transcribe": {
-      "clinic_asr": {
-       "engine": {
-        "actual": null,
-        "fallback": null,
-        "selected": "cpu"
-       },
-       "lang_id": "<rec-id>",
-       "language": "de",
-       "negative_lexicon": {
-        "status": "CAPABILITY_UNAVAILABLE"
-       },
-       "negative_lexicon_audio_pair": null,
-       "profile": null,
-       "profile_version": null,
-       "prompts_enabled": false,
-       "status": "profile_missing"
+     "clinic_asr": {
+      "engine": {
+       "actual": null,
+       "fallback": null,
+       "selected": "cpu"
       },
-      "hotwords": null,
-      "initial_prompt": null,
+      "lang_id": "<rec-id>",
       "language": "de",
-      "max_speakers": null,
-      "min_speakers": null,
-      "tag_id": null,
-      "transcription_model": null
-     }
+      "negative_lexicon": {
+       "status": "CAPABILITY_UNAVAILABLE"
+      },
+      "negative_lexicon_audio_pair": null,
+      "profile": null,
+      "profile_version": null,
+      "prompts_enabled": false,
+      "status": "profile_missing"
+     },
+     "hotwords": null,
+     "initial_prompt": null,
+     "language": "de",
+     "max_speakers": null,
+     "min_speakers": null,
+     "tag_id": null,
+     "transcription_model": null
     },
     "recording": "R1",
     "status": "queued"
@@ -7575,7 +7377,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "clip.mp4",
     "participants": null,
@@ -7583,11 +7385,10 @@
     "prompt_variables": null,
     "status": "QUEUED",
     "stored": {
-     "content": "upload#1",
-     "ext": ".mp4",
+     "content": "<converted>",
+     "ext": ".m4a",
      "size_is_file_size": true,
      "streams": [
-      "video:h264",
       "audio:aac"
      ]
     },
@@ -7602,6 +7403,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7615,7 +7417,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "clip.mp4",
@@ -7644,12 +7446,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/mp4-without-audio": {
   "jobs": [],
@@ -7658,7 +7455,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7673,7 +7470,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7688,7 +7485,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -7745,7 +7542,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-wav",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "voice memo.wav",
     "participants": null,
@@ -7771,6 +7568,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7784,7 +7582,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-wav",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "voice memo.wav",
@@ -7813,12 +7611,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - voice memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/wav-named-mp3": {
   "jobs": [
@@ -7869,7 +7662,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/mpeg",
+    "mime_type": "audio/wav",
     "notes": null,
     "original_filename": "really-wav.mp3",
     "participants": null,
@@ -7895,6 +7688,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -7908,7 +7702,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/mpeg",
+     "mime_type": "audio/wav",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-wav.mp3",
@@ -7937,12 +7731,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-wav.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/deferred/webm-opus": {
   "jobs": [
@@ -8019,6 +7808,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8061,12 +7851,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/empty": {
   "jobs": [],
@@ -8075,7 +7860,7 @@
    {
     "json": {
      "code": "empty_file",
-     "error": "The uploaded file is empty."
+     "error": "Die hochgeladene Datei ist leer."
     },
     "status": 400
    }
@@ -8155,6 +7940,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8197,12 +7983,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - memo.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp3-named-mp4": {
   "jobs": [
@@ -8250,7 +8031,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "video/mp4",
+    "mime_type": "audio/mpeg",
     "notes": null,
     "original_filename": "really-mp3.mp4",
     "participants": null,
@@ -8276,6 +8057,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8289,7 +8071,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "video/mp4",
+     "mime_type": "audio/mpeg",
      "notes": null,
      "notes_html": "",
      "original_filename": "really-mp3.mp4",
@@ -8318,12 +8100,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-mp3.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp4-with-audio": {
   "jobs": [
@@ -8371,7 +8148,7 @@
     "is_inbox": true,
     "keep_audio_only": true,
     "meeting_date": "<now>",
-    "mime_type": "audio/x-m4a",
+    "mime_type": "audio/mp4",
     "notes": null,
     "original_filename": "clip.mp4",
     "participants": null,
@@ -8397,6 +8174,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8410,7 +8188,7 @@
      "is_inbox": true,
      "keep_audio_only": true,
      "meeting_date": "<now>",
-     "mime_type": "audio/x-m4a",
+     "mime_type": "audio/mp4",
      "notes": null,
      "notes_html": "",
      "original_filename": "clip.mp4",
@@ -8439,12 +8217,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/mp4-without-audio": {
   "jobs": [],
@@ -8453,7 +8226,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8468,7 +8241,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8483,7 +8256,7 @@
    {
     "json": {
      "code": "audio_decode_failed",
-     "error": "The uploaded file couldn't be read as audio. It may be corrupt or in an unsupported format."
+     "error": "Die hochgeladene Datei konnte nicht als Audio gelesen werden. Sie ist m\u00f6glicherweise besch\u00e4digt oder hat ein nicht unterst\u00fctztes Format."
     },
     "status": 400
    }
@@ -8563,6 +8336,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8605,12 +8379,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - voice memo.wav"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/wav-named-mp3": {
   "jobs": [
@@ -8684,6 +8453,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8726,12 +8496,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - really-wav.mp3"
-   }
-  ]
+  "webhooks": []
  },
  "upload/inline/webm-opus": {
   "jobs": [
@@ -8805,6 +8570,7 @@
      "audio_available": true,
      "audio_deleted_at": null,
      "audio_duration": 2.0,
+     "can_download_audio": false,
      "completed_at": null,
      "created_at": "<now>",
      "deletion_exempt": false,
@@ -8847,12 +8613,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "upload/no-file": {
   "jobs": [],
@@ -8861,14 +8622,14 @@
    {
     "json": {
      "code": "no_file_provided",
-     "error": "No file provided"
+     "error": "Keine Datei \u00fcbermittelt"
     },
     "status": 400
    },
    {
     "json": {
      "code": "no_file_selected",
-     "error": "No file selected"
+     "error": "Keine Datei ausgew\u00e4hlt"
     },
     "status": 400
    }
@@ -8991,12 +8752,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/passthrough/mp4-with-audio": {
   "jobs": [
@@ -9113,12 +8869,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/passthrough/mp4-without-audio": {
   "jobs": [],
@@ -9253,12 +9004,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/retention/mp4-with-audio": {
   "jobs": [
@@ -9375,12 +9121,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/deferred/retention/mp4-without-audio": {
   "jobs": [],
@@ -9529,12 +9270,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/keep-audio-only": {
   "jobs": [
@@ -9651,12 +9387,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/mp4-with-audio": {
   "jobs": [
@@ -9773,12 +9504,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/passthrough/mp4-without-audio": {
   "jobs": [],
@@ -9909,12 +9635,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/retention/mp4-with-audio": {
   "jobs": [
@@ -10031,12 +9752,7 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - clip.mp4"
-   }
-  ]
+  "webhooks": []
  },
  "video/inline/retention/mp4-without-audio": {
   "jobs": [],
@@ -10182,11 +9898,6 @@
    }
   ],
   "staging_leftovers": 0,
-  "webhooks": [
-   {
-    "recording": "R1",
-    "title": "Recording - browser.webm"
-   }
-  ]
+  "webhooks": []
  }
 }

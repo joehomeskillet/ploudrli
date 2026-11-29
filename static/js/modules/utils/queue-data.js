@@ -31,12 +31,11 @@ const DEFAULT_STAGES = {
     summarize: 'summarizing',
     reprocess_summary: 'summarizing',
     translate_transcription: 'translating',
-    index_chunks: 'indexing',
 };
 
 /**
  * The stage code of a job: queued, converting, assembling, joining,
- * transcribing, titling, summarizing, translating, indexing, completed or
+ * transcribing, titling, summarizing, translating, completed or
  * failed. The server sends it as `stage`; for a server that does not, the
  * code follows from the status and the job type.
  */

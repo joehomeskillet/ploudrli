@@ -164,11 +164,11 @@ def test_no_event_allows_a_content_key():
 def test_a_queued_event_is_written_by_the_writer_thread():
     with app.app_context():
         start = _max_id()
-        assert audit.record('recording.exported', details={'count': 3}) is True
+        assert audit.record('recording.downloaded', details={'part': 'transcript', 'format': 'txt'}) is True
         assert audit.flush()
-        row = _rows_after(start, 'recording.exported')[0]
+        row = _rows_after(start, 'recording.downloaded')[0]
         assert row.event_group == 'access' and row.actor_kind == 'system'
-        assert row.outcome == 'success' and row.details == {'count': 3}
+        assert row.outcome == 'success' and row.details == {'part': 'transcript', 'format': 'txt'}
         assert row.ip is None and row.dedup_key is None
         assert abs((datetime.utcnow() - row.created_at).total_seconds()) < 60
 
@@ -282,7 +282,7 @@ def test_off_records_nothing_except_the_log_itself_and_forced_events():
     with app.app_context():
         _set('audit_log_enabled', 'false')
         start = _max_id()
-        assert audit.record('recording.exported', details={'count': 1}) is False
+        assert audit.record('recording.downloaded', details={'part': 'transcript', 'format': 'txt'}) is False
         assert audit.record_in_tx('admin.user.unlocked') is None
         audit.record_in_tx('audit.viewed', details={'filters': []})
         audit.record_in_tx('admin.setting.changed', force=True,
@@ -301,10 +301,9 @@ def test_views_off_drops_views_and_plays_only():
         audit.record('recording.media.downloaded', recording_id=8300001)
         audit.record('recording.downloaded', recording_id=1, details={'part': 'transcript', 'format': 'docx'})
         audit.record('recording.content.read', recording_id=1, details={'part': 'transcript'})
-        audit.record('recording.exported', recording_id=1, details={'count': 1})
         audit.flush()
         assert sorted(r.event for r in _rows_after(start)) == [
-            'recording.content.read', 'recording.downloaded', 'recording.exported',
+            'recording.content.read', 'recording.downloaded',
             'recording.media.downloaded']
 
 
@@ -326,25 +325,22 @@ def _old_row(days, marker):
                        created_at=datetime.utcnow() - timedelta(days=days))
 
 
-def test_pruning_respects_the_cutoff_and_records_the_run(monkeypatch):
+def test_pruning_reports_the_cutoff_without_removing_rows():
     with app.app_context():
         start = _max_id()
+        now = datetime.utcnow()
+        previous = audit.retention_boundary(now)['withheld']
         _old_row(400, 111)
         _old_row(366, 112)
         _old_row(364, 113)
         _old_row(1, 114)
         db.session.commit()
-        monkeypatch.setattr(audit, 'PRUNE_BATCH', 1)
-        removed = audit.prune_audit_events()
-        assert removed >= 2
-        rows = _rows_after(start)
-        assert [r.target_user_id for r in rows if r.event == 'admin.user.unlocked'] == [113, 114]
-        pruned = [r for r in rows if r.event == 'audit.pruned']
-        assert len(pruned) == 1 and pruned[0].details['count'] == removed
-        assert pruned[0].actor_kind == 'system' and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', pruned[0].details['cutoff'])
-        # Nothing left to remove: no further row.
-        assert audit.prune_audit_events() == 0
-        assert len([r for r in _rows_after(start) if r.event == 'audit.pruned']) == 1
+        report = audit.retention_boundary(now)
+        assert report['cutoff'] == (now - timedelta(days=365)).strftime('%Y-%m-%dT%H:%M:%S')
+        assert report['withheld'] == previous + 2
+        assert audit.prune_audit_events(now) == audit.prune_audit_events(now) == 0
+        assert [r.target_user_id for r in _rows_after(start)] == [111, 112, 113, 114]
+        assert audit.retention_boundary(now) == report
 
 
 def test_retention_zero_keeps_everything():
@@ -356,8 +352,9 @@ def test_retention_zero_keeps_everything():
         assert audit.prune_audit_events() == 0
         assert [r.target_user_id for r in _rows_after(start)] == [121]
         _set('audit_log_retention_days', '30')
-        assert audit.prune_audit_events() >= 1
-        assert [r.event for r in _rows_after(start)] == ['audit.pruned']
+        assert audit.retention_boundary()['withheld'] >= 1
+        assert audit.prune_audit_events() == 0
+        assert [r.target_user_id for r in _rows_after(start)] == [121]
 
 
 def test_the_daily_maintenance_prunes_the_audit_log(monkeypatch):
@@ -389,8 +386,7 @@ def test_the_orm_refuses_update_and_delete():
         assert db.session.get(AuditEvent, row.id).outcome == 'success'
 
 
-def test_no_other_code_updates_or_deletes_the_table():
-    """The only delete is the pruning statement; nothing updates a row."""
+def test_no_app_code_updates_or_deletes_the_table():
     offenders = []
     patterns = [
         re.compile(r'AuditEvent\.query[^\n]*\.(delete|update)\('),
@@ -406,7 +402,7 @@ def test_no_other_code_updates_or_deletes_the_table():
                 offenders.append(f'{path.relative_to(ROOT)}: {pattern.pattern}')
     assert offenders == []
     service = (ROOT / 'src' / 'services' / 'audit.py').read_text(encoding='utf-8')
-    assert service.count('delete(table)') == 1
+    assert 'delete(table)' not in service
     assert 'update(' not in service
     routes = (ROOT / 'src' / 'api' / 'admin.py').read_text(encoding='utf-8')
     for line in routes.splitlines():
@@ -442,11 +438,11 @@ def test_a_locked_database_does_not_hold_the_request_and_the_row_follows(monkeyp
         start = _max_id()
         with _locked_by_another_writer():
             began = time.monotonic()
-            assert audit.record('recording.exported', details={'count': 9}) is True
+            assert audit.record('recording.downloaded', details={'part': 'transcript', 'format': 'txt'}) is True
             assert time.monotonic() - began < 0.5
             time.sleep(0.5)
         assert audit.flush(timeout=15)
-        assert [r.details for r in _rows_after(start, 'recording.exported')] == [{'count': 9}]
+        assert [r.details for r in _rows_after(start, 'recording.downloaded')] == [{'part': 'transcript', 'format': 'txt'}]
         assert _rows_after(start, 'audit.write_failed') == []
         audit._engines.clear()
 
@@ -460,24 +456,24 @@ def test_after_the_retries_the_fallback_line_and_the_write_failed_row_appear(mon
         start = _max_id()
         with caplog.at_level(logging.ERROR, logger='speakr.audit'):
             with _locked_by_another_writer():
-                audit.record('recording.exported', details={'count': 11})
-                audit.record('recording.exported', details={'count': 12})
+                audit.record('recording.downloaded', details={'part': 'transcript', 'format': 'a'})
+                audit.record('recording.downloaded', details={'part': 'summary', 'format': 'b'})
                 assert audit.flush(timeout=15)
         lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith('AUDIT-FALLBACK ')]
         assert len(lines) == 2
         payloads = [json.loads(line[len('AUDIT-FALLBACK '):]) for line in lines]
-        assert sorted(p['details']['count'] for p in payloads) == [11, 12]
-        assert all(p['event'] == 'recording.exported' for p in payloads)
+        assert sorted(p['details']['format'] for p in payloads) == ['a', 'b']
+        assert all(p['event'] == 'recording.downloaded' for p in payloads)
         assert _rows_after(start) == []
         # The next batch that is written records the gap.
-        audit.record('recording.exported', details={'count': 13})
+        audit.record('recording.downloaded', details={'part': 'notes', 'format': 'c'})
         assert audit.flush(timeout=15)
         rows = _rows_after(start)
-        assert sorted(r.event for r in rows) == ['audit.write_failed', 'recording.exported']
+        assert sorted(r.event for r in rows) == ['audit.write_failed', 'recording.downloaded']
         failed = [r for r in rows if r.event == 'audit.write_failed'][0]
         assert failed.details == {'count': 2} and failed.outcome == 'failed'
         # Counted once.
-        audit.record('recording.exported', details={'count': 14})
+        audit.record('recording.downloaded', details={'part': 'transcript', 'format': 'd'})
         assert audit.flush(timeout=15)
         assert len(_rows_after(start, 'audit.write_failed')) == 1
         audit._engines.clear()

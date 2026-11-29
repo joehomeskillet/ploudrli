@@ -69,7 +69,7 @@ def _select_pool(page: Page, pool_id: str) -> None:
 
 def _assert_words(page: Page, pool_id: str, spoken: str) -> None:
     view = page.locator('.vocabulary-ui')
-    picker = view.get_by_label('Wortliste', exact=True)
+    picker = view.get_by_role('combobox', name='Wortliste', exact=True)
     expect(picker).to_have_value(pool_id)
     assert picker.evaluate('(el) => el.getBoundingClientRect().height') >= 48
     rows = view.locator('tbody tr')
@@ -107,7 +107,7 @@ def _assert_effective_resources(page: Page, base: str, *, pool: str | None, prev
 
 def _assert_empty_words(page: Page, *, revoked_pool: str) -> None:
     view = page.locator('.vocabulary-ui')
-    picker = view.get_by_label('Wortliste', exact=True)
+    picker = view.get_by_role('combobox', name='Wortliste', exact=True)
     expect(picker).to_have_value('')
     expect(picker.get_by_role('option', name=revoked_pool, exact=True)).to_have_count(0)
     expect(view.get_by_text('Noch keine Wörter für diese Auswahl.' if page.url.endswith('/admin#/wortschatz')
@@ -277,7 +277,7 @@ def _exercise_active_pool(browser: Browser, base: str, db_path: Path) -> None:
         denied = _upload_dictation(alpha, base, 2, expected_status=403)
         assert denied['code'] == 'clinic_author_pool_reselection_required'
         _open_view(alpha, base, 'ressourcen')
-        expect(alpha.locator('.vocabulary-ui').get_by_label('Wortliste', exact=True)).to_have_value('')
+        expect(alpha.locator('.vocabulary-ui').get_by_role('combobox', name='Wortliste', exact=True)).to_have_value('')
         expect(alpha.get_by_role('option', name=POOL_A, exact=True)).to_have_count(0)
         expect(alpha.get_by_role('cell', name='Mein Wort', exact=True)).to_be_visible()
         expect(alpha.get_by_role('cell', name=SHARED_WORD, exact=True)).to_have_count(0)

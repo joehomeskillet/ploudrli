@@ -73,7 +73,6 @@ describe('stageLabel', () => {
         expect(key('titling')).toBe('progressQueue.stage.titling');
         expect(key('summarizing')).toBe('status.summarizing');
         expect(key('translating', 'translating')).toBe('progressQueue.translating');
-        expect(key('indexing')).toBe('progressQueue.stage.indexing');
     });
 
     it('falls back to the status when the stage code is not known', () => {

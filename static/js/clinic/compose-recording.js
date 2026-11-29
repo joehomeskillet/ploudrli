@@ -1180,6 +1180,7 @@ export function createRecordingViewController(options) {
         const result = machine.restoreTake(take);
         if (result.ok) {
             recordingType = REPORT;
+            useSpeechRecognition = take.useSpeechRecognition ?? true;
             notify();
         }
         return result;
@@ -1627,7 +1628,7 @@ export function createRecordingViewController(options) {
                 } else {
                     // The app calls this only after the user confirms discard.
                     if (state.mode === 'file' && state.filePhase !== 'sent' && state.file && !cancelFile().ok) return false;
-                    if (p !== 'sent' && !(await cancelRecording()).ok) return false;
+                    if (state.mode === 'record' && p !== 'sent' && !(await cancelRecording()).ok) return false;
                 }
             }
             if (state.disposed) return false;
@@ -1705,11 +1706,13 @@ export function createRecordingViewController(options) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
             selectedTarget = -1;
+            recordingType = null;
+            retriedAutomatically = false;
             confirmedAudience = null;
-            confirmedTarget = submitError = defaultNotice = '';
+            confirmedTarget = submitError = defaultNotice = localMessage = '';
             plannedServices = [];
-            plannedDirectDestination = defaultNotice = '';
-            confirmedAudience = null;
+            plannedDirectDestination = '';
+            resetUploadChoice();
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);

@@ -26,17 +26,17 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from unittest import mock
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db  # noqa: E402
+from src.clinic.identity import ClinicAccountPolicy, ClinicLocalRecovery  # noqa: E402
 from src.models import SystemSetting, User  # noqa: E402
 from src.config import ui_themes  # noqa: E402
 from src.api import auth as auth_mod  # noqa: E402
-from src.auth import sso  # noqa: E402
+from tests.clinic.clinic_support import csrf_header, local_session  # noqa: E402
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -96,8 +96,11 @@ def cleanup():
     created = []
     yield created
     with app.app_context():
-        for u in User.query.filter(db.or_(User.email.in_(created or [""]),
-                                          User.username.in_(created or [""]))).all():
+        users = User.query.filter(db.or_(User.email.in_(created or [""]),
+                                        User.username.in_(created or [""]))).all()
+        ClinicLocalRecovery.query.filter(ClinicLocalRecovery.user_id.in_([u.id for u in users])).delete()
+        for u in users:
+            ClinicAccountPolicy.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
         db.session.commit()
 
@@ -291,13 +294,23 @@ def test_the_old_helper_name_applies_every_default():
 # ---------------------------------------------------------------- every way an account is created
 
 
-def test_an_admin_created_user_gets_the_defaults(cleanup):
-    admin = _user(cleanup, is_admin=True)
+def _create_pending_user(cleanup):
+    admin_id = _user(cleanup, is_admin=True)
     name = "nt_" + uuid.uuid4().hex[:10]
     cleanup.append(name)
-    resp = _client(admin).post("/admin/users", json={"username": name, "email": f"{name}@local.test",
-                                                     "password": PW})
-    assert resp.status_code in (200, 201), resp.data
+    email = f"{name}@local.test"
+    with app.app_context():
+        admin = db.session.get(User, admin_id)
+        client = local_session(admin, ClinicAccountPolicy(user_id=admin_id, status="active", is_identity_admin=True))
+    resp = client.post("/admin/users", json={"username": name, "email": email})
+    assert resp.status_code == 201, resp.data
+    assert resp.json["status"] == "pending_activation"
+    return client, resp.json
+
+
+def test_an_admin_created_user_gets_the_defaults(cleanup):
+    _, user = _create_pending_user(cleanup)
+    name = user["username"]
     assert _look(username=name) == ("cards", "emerald", None)
     assert _player(username=name) == "top"
 
@@ -305,39 +318,10 @@ def test_an_admin_created_user_gets_the_defaults(cleanup):
 def test_an_admin_created_user_follows_the_system_setting(cleanup):
     _setting("default_color_scheme", "rose")
     _setting("default_audio_player_position", "bottom")
-    admin = _user(cleanup, is_admin=True)
-    name = "nt_" + uuid.uuid4().hex[:10]
-    cleanup.append(name)
-    _client(admin).post("/admin/users", json={"username": name, "email": f"{name}@local.test", "password": PW})
+    _, user = _create_pending_user(cleanup)
+    name = user["username"]
     assert _look(username=name) == ("cards", "rose", None)
     assert _player(username=name) == "bottom"
-
-
-def _sso_env():
-    return mock.patch.dict(os.environ, {"SSO_AUTO_REGISTER": "true", "SSO_ALLOWED_DOMAINS": ""})
-
-
-def test_an_sso_first_sign_in_gets_the_defaults(cleanup):
-    sub = "sub-" + uuid.uuid4().hex
-    email = f"sso_{uuid.uuid4().hex[:8]}@example.com"
-    cleanup.append(email)
-    with _sso_env(), app.app_context():
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True,
-                                        "preferred_username": "nt_sso"})
-    assert _look(sso_subject=sub) == ("cards", "emerald", None)
-    assert _player(sso_subject=sub) == "top"
-
-
-def test_sso_linking_an_existing_account_keeps_its_look(cleanup):
-    uid = _user(cleanup, null_player=True)
-    with app.app_context():
-        email = db.session.get(User, uid).email
-    sub = "sub-" + uuid.uuid4().hex
-    with _sso_env(), app.app_context():
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True})
-        sso.create_or_update_sso_user({"sub": sub, "email": email, "email_verified": True})
-    assert _look(id=uid) == (None, None, None)
-    assert _player(id=uid) is None
 
 
 def _admin_env(work, **extra):
@@ -438,13 +422,17 @@ def test_an_existing_account_with_no_player_position_shows_it_at_the_bottom(clea
 
 
 def test_a_new_account_shows_the_player_at_the_top(cleanup):
-    admin = _user(cleanup, is_admin=True)
-    name = "nt_" + uuid.uuid4().hex[:10]
-    cleanup.append(name)
-    _client(admin).post("/admin/users", json={"username": name, "email": f"{name}@local.test", "password": PW})
-    with app.app_context():
-        uid = User.query.filter_by(username=name).first().id
-    assert 'data-audio-player-position="top"' in _client(uid).get("/").get_data(as_text=True)
+    admin, user = _create_pending_user(cleanup)
+    issued = admin.put(f"/admin/users/{user['id']}", json={"issue_recovery": True, "expected_version": user["version"]})
+    assert issued.status_code == 201
+    client = app.test_client()
+    activated = client.post("/login", headers=csrf_header(client), json={
+        "code": issued.json["code"], "purpose": "activate_local", "new_password": PW, "confirmation": PW,
+    })
+    assert activated.status_code == 204
+    signed_in = client.post("/login", headers=csrf_header(client), data={"email": user["email"], "password": PW})
+    assert signed_in.status_code == 302
+    assert 'data-audio-player-position="top"' in client.get("/").get_data(as_text=True)
 
 
 def test_an_existing_account_keeps_its_saved_values(cleanup):

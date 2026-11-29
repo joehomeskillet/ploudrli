@@ -13,7 +13,6 @@ from src.app import app, db
 from src.clinic import config, guard, policy
 from src.clinic.guard import clinic_guard
 from src.clinic.policy import Grant
-from src.clinic.route_policy import ROUTE_POLICY
 from src.models import ProcessingJob, Recording, User
 
 
@@ -29,9 +28,8 @@ def _code(response):
 
 @pytest.fixture
 def local_models(monkeypatch):
-    """Chat, inquire and summaries are open: every model URL is local."""
-    for name in ('CHAT_MODEL_BASE_URL', 'TRANSLATION_MODEL_BASE_URL', 'EMBEDDING_BASE_URL',
-                 'CLINIC_LOCAL_MODEL_HOSTS'):
+    """The text-model route can use local endpoints."""
+    for name in ('TRANSLATION_MODEL_BASE_URL', 'CLINIC_LOCAL_MODEL_HOSTS'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'http://localhost:11434/v1')
 
@@ -73,58 +71,19 @@ def test_1_merge_without_a_flag_still_passes_the_guard(clinic_on, world):
     assert _guard(world['user_a'], 'POST', '/api/recordings/merge', json=body) is None
 
 
-# --- 2, 3: the singular recording_id and the filter ids ----------------------------
-
-def test_2_chat_with_a_foreign_singular_recording_id_is_denied(clinic_on, world, local_models):
-    client = login(world['user_a'])
-    response = client.post('/chat', json={'recording_id': world['rec_b'], 'message': 'hi'})
-    assert response.status_code == 404
-    assert SECRET_MARKER not in dump(response)
-    assert _guard(world['user_a'], 'POST', '/chat', json={'recording_id': world['rec_a']}) is None
-
-
-@pytest.mark.parametrize('method,url,body', [
-    ('POST', '/api/inquire/search', {'query': 'x', 'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/chat', {'message': 'x', 'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/sessions', {'filter_recording_ids': ['B']}),
-    ('POST', '/api/inquire/search', {'query': 'x', 'filters': {'recording_ids': ['B']}}),
-    ('POST', '/api/v1/inquire', {'question': 'x', 'filters': {'recording_ids': ['B']}}),
-])
-def test_3_inquire_filter_ids_are_checked(clinic_on, world, local_models, method, url, body):
-    def fill(node, rid):
-        if node == 'B':
-            return rid
-        if isinstance(node, list):
-            return [fill(n, rid) for n in node]
-        if isinstance(node, dict):
-            return {k: fill(v, rid) for k, v in node.items()}
-        return node
-
-    response = login(world['user_a']).open(url, method=method, json=fill(body, world['rec_b']))
-    assert response.status_code == 404, url
-    assert SECRET_MARKER not in dump(response)
-    assert _guard(world['user_a'], method, url, json=fill(body, world['rec_a'])) is None
-
 
 # --- 4: every model URL counts ------------------------------------------------------
 
-@pytest.mark.parametrize('name', ['CHAT_MODEL_BASE_URL', 'TRANSLATION_MODEL_BASE_URL', 'EMBEDDING_BASE_URL'])
-def test_4_one_public_model_url_locks_the_text_features(clinic_on, local_models, monkeypatch, name):
+def test_4_one_public_model_url_locks_the_text_features(clinic_on, local_models, monkeypatch):
+    name = 'TRANSLATION_MODEL_BASE_URL'
     assert config.text_model_is_local() is True
     monkeypatch.setenv(name, 'https://api.openai.com/v1')
     assert config.text_model_is_local() is False
-    for feature in ('chat', 'inquire', 'generative_summary'):
-        assert config.feature_locked(feature) is True
+    assert config.feature_locked('generative_summary') is True
     monkeypatch.setenv(name, 'http://10.0.0.5:8000/v1')
     assert config.text_model_is_local() is True
     monkeypatch.setenv(name, '')
     assert config.text_model_is_local() is True  # unset: it falls back to the text model
-
-
-def test_4_a_public_chat_model_keeps_chat_closed_end_to_end(clinic_on, world, local_models, monkeypatch):
-    monkeypatch.setenv('CHAT_MODEL_BASE_URL', 'https://api.openai.com/v1')
-    response = login(world['user_a']).post('/chat', json={'recording_id': world['rec_a']})
-    assert response.status_code == 403 and _code(response) == 'clinic_feature_disabled'
 
 
 def test_4_the_text_model_itself_must_be_set_and_local(clinic_on, monkeypatch):
@@ -169,49 +128,43 @@ def test_5_deleting_a_failed_new_upload_is_a_hard_delete(clinic_on, world):
         assert db.session.get(ProcessingJob, world['job_a_new']) is not None
 
 
-# --- 6: export-existing has no ids ---------------------------------------------------
+# --- 6: retired stock export mutations ----------------------------------------------
 
-def test_6_export_existing_needs_the_export_grant(clinic_on, world, features_open):
-    url = '/api/recordings/export-existing'
-    response = _guard(world['user_a'], 'POST', url)
-    assert response is not None and response.status_code == 403  # no export grant
-    policy.register_grant_provider(lambda uid: [Grant('own', actions=frozenset({'export'}))])
-    assert _guard(world['user_a'], 'POST', url) is None
+@pytest.mark.parametrize('url', ['/api/recordings/export-existing', '/api/export/apply-filename-template'])
+def test_6_stock_export_mutations_are_unregistered(clinic_on, world, monkeypatch, url):
+    assert all(rule.rule != url for rule in app.url_map.iter_rules())
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
+    client = login(world['user_a'])
+    csrf = client.get('/api/csrf-token').get_json()['csrf_token']
+    response = client.post(url, headers={'X-CSRF-Token': csrf})
+    assert response.status_code == 404
 
+# --- 8, 9: retired routes and guard fallback -----------------------------------------
 
-def test_6_export_existing_with_no_recording_is_refused(clinic_on, world, features_open):
-    response = _guard(world['user_admin'], 'POST', '/api/recordings/export-existing')
-    assert response is not None and _code(response) == 'clinic_no_target'
-
-
-def test_6_export_existing_is_closed_by_default(clinic_on, world):
-    response = login(world['user_a']).post('/api/recordings/export-existing')
-    assert response.status_code == 403 and _code(response) == 'clinic_feature_disabled'
-
-
-# --- 8, 9: disabled group routes -------------------------------------------------------
-
-@pytest.mark.parametrize('endpoint', sorted(
-    e for e, r in ROUTE_POLICY.items() if r.kind == 'disabled' and r.feature == 'internal_sharing'))
-def test_8_group_routes_are_denied_before_any_id_is_read(clinic_on, world, endpoint):
-    from test_s01_routes import _url
-    url, method = _url(endpoint, world, 'rec_a')
-    for args in ({'query_string': {'recording_id': 'not-a-number'}}, {'json': {'recording_ids': [None, 'x']}},
-                 {'json': ['junk']}, {}):
-        for user in (world['user_a'], world['user_admin']):
-            response = _guard(user, method, url, **args)
-            assert response is not None and response.status_code == 403, (endpoint, args)
-            assert _code(response) == 'clinic_feature_disabled'
-
-
-def test_9_a_group_route_that_gets_enabled_without_a_recording_id_is_refused(clinic_on, world, features_open):
-    """group_id names no recording: with the lock lifted the guard
-    still cannot decide, so it refuses instead of letting the request through."""
-    from test_s01_routes import _url
-    for endpoint in ('groups.get_team', 'groups.update_team'):
-        url, method = _url(endpoint, world)
-        response = _guard(world['user_a'], method, url, json={})
-        assert response is not None and _code(response) == 'clinic_feature_unsupported', endpoint
+@pytest.mark.parametrize('method, url, status', [
+    ('GET', '/api/admin/groups', 404),
+    ('POST', '/api/admin/groups', 404),
+    ('GET', '/api/admin/groups/1', 404),
+    ('PUT', '/api/admin/groups/1', 404),
+    ('DELETE', '/api/admin/groups/1', 404),
+    ('POST', '/api/admin/groups/1/members', 404),
+    ('PUT', '/api/admin/groups/1/members/1', 404),
+    ('DELETE', '/api/admin/groups/1/members/1', 404),
+    ('GET', '/api/groups/1/tags', 404),
+    ('POST', '/api/groups/1/tags', 404),
+    ('GET', '/api/groups/1/folders', 404),
+    ('POST', '/api/groups/1/folders', 404),
+    ('DELETE', '/api/recordings/1/folder', 405),  # PUT still owns this path
+    ('GET', '/api/permissions/can-delete', 404),
+])
+def test_8_retired_stock_routes_have_no_handler(clinic_on, world, method, url, status):
+    for user in (world['user_a'], world['user_admin']):
+        response = login(user).open(url, method=method, json={'recording_ids': [None, 'x']},
+                                    query_string={'recording_id': 'not-a-number'})
+        assert response.status_code == status, (method, url, response.get_data(as_text=True)[:200])
+        if status == 405:
+            assert 'PUT' in response.headers['Allow']
+            assert 'DELETE' not in response.headers['Allow']
 
 
 # --- 10: the guard is the first hook of the built app ------------------------------------

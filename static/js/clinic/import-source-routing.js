@@ -27,6 +27,7 @@ export const ImportSourceRouting = {
     props: {
         client: { type: Object, required: true },
         vue: { type: Object, default: null },
+        canConfigureBackup: { type: Boolean, default: false },
     },
     setup(props) {
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
@@ -89,6 +90,10 @@ export const ImportSourceRouting = {
                 autosend_enabled: item.autosend_enabled === true,
                 eol_filter_enabled: item.eol_filter_enabled !== false,
                 allow_source_delete: item.allow_source_delete === true,
+                backup_enabled: item.backup_enabled === true,
+                backup_folder: item.backup_folder ?? '',
+                backup_filename_template: item.backup_filename_template ?? '',
+                backup_retention_days: item.backup_retention_days ?? '',
             });
             if (button) nextTick(() => formElement.value?.querySelector('input, select')?.focus());
         }
@@ -201,6 +206,7 @@ export const ImportSourceRouting = {
                 });
             }
             if (folderChanged) Object.assign(body, folderOptions);
+            let backupChanged = false;
             let url = SOURCES_URL;
             const options = { method: isCreate ? 'POST' : 'PUT', body };
             if (isCreate) {
@@ -213,6 +219,29 @@ export const ImportSourceRouting = {
                 if (draft.eol_filter_enabled !== (item.eol_filter_enabled !== false)) {
                     body.eol_filter_enabled = draft.eol_filter_enabled;
                 }
+                const fieldCount = Object.keys(body).length;
+                if (props.canConfigureBackup) {
+                    if (draft.backup_enabled !== (item.backup_enabled === true)) body.backup_enabled = draft.backup_enabled;
+                    if (draft.backup_enabled) {
+                        const folder = draft.backup_folder.trim();
+                        if (!item.backup_folder) {
+                            if (!folder) {
+                                showError('Bitte geben Sie einen freigegebenen Ordner für die Sicherungskopien ein.');
+                                return;
+                            }
+                            body.backup_folder = folder;
+                        }
+                        const days = draft.backup_retention_days === '' ? null : Number(draft.backup_retention_days);
+                        if (days !== null && (!Number.isInteger(days) || days < 1 || days > 36500)) {
+                            showError('Bitte geben Sie eine ganze Zahl von 1 bis 36 500 Tagen ein oder lassen Sie das Feld leer.');
+                            return;
+                        }
+                        const template = draft.backup_filename_template.trim();
+                        if (template !== (item.backup_filename_template ?? '')) body.backup_filename_template = template;
+                        if (days !== (item.backup_retention_days ?? null)) body.backup_retention_days = days;
+                    }
+                }
+                backupChanged = Object.keys(body).length > fieldCount;
                 if (!Object.keys(body).length) {
                     notice.value = 'Keine Änderungen zum Speichern.';
                     return;
@@ -232,7 +261,8 @@ export const ImportSourceRouting = {
                     sources.value = isCreate ? [...sources.value, saved.data]
                         : sources.value.map((source) => source.id === item.id ? saved.data : source);
                     await load();
-                    notice.value = (isCreate ? 'Ordner angelegt.'
+                    notice.value = backupChanged && !(targetChanged || folderChanged || cleanupChanged)
+                        ? 'Sicherungseinstellungen gespeichert.' : (isCreate ? 'Ordner angelegt.'
                         : isFolder ? 'Ordnerkonfiguration gespeichert.' : 'Importzuordnung gespeichert.')
                         + (cleanupChanged ? ' Einstellung zum Löschen gespeichert.' : '');
                 } else if (saved.outcome === 'conflict') {
@@ -241,7 +271,8 @@ export const ImportSourceRouting = {
                     } else {
                         close = true;
                         await load();
-                        showError('Die Zuordnung wurde inzwischen geändert. Bitte erneut auswählen.');
+                        showError(backupChanged ? 'Die Quelle wurde inzwischen geändert. Bitte erneut auswählen.'
+                            : 'Die Zuordnung wurde inzwischen geändert. Bitte erneut auswählen.');
                     }
                 } else if (saved.outcome === 'permission') {
                     showError(isFolder ? 'Der Ordnerpfad ist nicht freigegeben oder Ihnen fehlt die Berechtigung.'
@@ -373,6 +404,33 @@ export const ImportSourceRouting = {
                    v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
           </label>
         </div>
+        <fieldset v-if="choice && canConfigureBackup" :disabled="busy" class="mt-3 min-w-0">
+          <legend class="font-semibold">Sicherungskopien</legend>
+          <label class="inline-label min-h-12">
+            <input v-model="form.backup_enabled" type="checkbox" name="backup_enabled" data-testid="backup-enabled" class="focus-visible:!outline-ui-text">
+            Beim Import eine Sicherungskopie erstellen
+          </label>
+          <div v-if="form.backup_enabled" class="field-grid items-start">
+            <div v-if="!choice.backup_folder" class="field min-w-0 full">
+              <label for="source-backup-folder">Freigegebener Ordner für Sicherungskopien</label>
+              <input id="source-backup-folder" v-model="form.backup_folder" type="text" name="backup_folder" data-testid="backup-folder" :class="fieldStyle"
+                     maxlength="1024" autocomplete="off" aria-describedby="source-backup-folder-help" required>
+              <small id="source-backup-folder-help">Pfad zu einem freigegebenen Ordner ausserhalb des Importordners.</small>
+            </div>
+            <div class="field min-w-0">
+              <label for="source-backup-template">Muster für den Dateinamen</label>
+              <input id="source-backup-template" v-model="form.backup_filename_template" type="text" name="backup_filename_template" data-testid="backup-template" :class="fieldStyle"
+                     maxlength="255" placeholder="%A_%T" aria-describedby="source-backup-template-help">
+              <small id="source-backup-template-help">%A steht für Autor, %T für Titel. Leer lassen, um den Originalnamen als Grundlage zu verwenden.</small>
+            </div>
+            <div class="field min-w-0">
+              <label for="source-backup-days">Aufbewahrungsfrist in Tagen</label>
+              <input id="source-backup-days" v-model.number="form.backup_retention_days" type="number" name="backup_retention_days" data-testid="backup-days" :class="fieldStyle"
+                     min="1" max="36500" step="1" aria-describedby="source-backup-days-help">
+              <small id="source-backup-days-help">Leer lassen für keine Frist.</small>
+            </div>
+          </div>
+        </fieldset>
         <div class="actions">
           <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
@@ -412,6 +470,12 @@ export const ImportSourceRouting = {
         <template v-if="choice?.id !== source.id">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
           <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
+          <p v-if="canConfigureBackup" class="note" data-testid="backup-expiry">
+            <strong>Nächster Ablauf</strong>
+            <span v-if="!source.backup_enabled">Sicherungskopien ausgeschaltet.</span>
+            <span v-else-if="source.backup_retention_days == null">Keine Aufbewahrungsfrist festgelegt.</span>
+            <span v-else>Datum nicht verfügbar. Aufbewahrungsfrist: {{ source.backup_retention_days }} {{ source.backup_retention_days === 1 ? 'Tag' : 'Tage' }}.</span>
+          </p>
           <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>

@@ -178,10 +178,18 @@ def test_category_writes_reject_unauthorized_callers(world):
     assert forged.status_code == 400
 
 
-def test_unauthorized_csrf_and_clinic_mode(world, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_category_access_and_csrf(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE")
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     assert world["flask"].test_client().get(PREFIX).status_code == 401
-    c, h = world["client"](world["author"])
+    c, _ = world["client"](world["author"])
     no_csrf = c.post(PREFIX + "/check", json={"selections": []})
     assert (no_csrf.status_code, no_csrf.mimetype) == (403, "application/problem+json")
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX).status_code == 404
+    listed = c.get(PREFIX)
+    assert listed.status_code == 200
+    ids = {row["id"] for row in listed.json["sets"]}
+    assert {world["system"].id, world["pool_set"].id} <= ids
+    assert world["foreign_set"].id not in ids

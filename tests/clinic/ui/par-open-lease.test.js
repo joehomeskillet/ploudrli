@@ -72,8 +72,26 @@ function correction(server, id, options = {}) {
     });
 }
 
+function bindPlayableAudio(controller) {
+    const audio = Object.assign(new EventTarget(), { readyState: 1 });
+    audio.getAttribute = () => controller.editor.audio.value.src;
+    Object.defineProperties(audio, {
+        src: { get: () => new URL(audio.getAttribute('src'), 'http://localhost').href },
+        currentSrc: { get: () => audio.src },
+    });
+    controller.bindAudio(audio);
+}
+
 function writes(server) {
     return server.calls.filter(([, method]) => method === 'POST');
+}
+
+function bindLoadedAudio(controller) {
+    const source = controller.editor.audio.value.src;
+    const url = new URL(source, 'http://localhost').href;
+    controller.bindAudio(Object.assign(new EventTarget(), {
+        readyState: 1, currentSrc: url, src: url, getAttribute: () => source,
+    }));
 }
 
 function detail(server, id, options = {}) {
@@ -88,8 +106,10 @@ describe('PAR-WF-007 edit lease lifecycle', () => {
             await c.start();
             expect(c.editor.canEdit.value).toBe(true);
             expect(server.calls).toContainEqual([1, 'GET', base + '/alignment?audio_revision_id=audio1&transcript_revision_id=r0']);
+            bindLoadedAudio(c);
             expect(writes(server)).toEqual([[1, 'POST', leases]]);
 
+            bindPlayableAudio(c);
             await c.load();
             expect(writes(server)).toEqual([[1, 'POST', leases], [1, 'POST', base + '/alignment']]);
         } finally {
@@ -104,9 +124,11 @@ describe('PAR-WF-007 edit lease lifecycle', () => {
             await a.start();
             expect(a.editor.canEdit.value).toBe(true);
             expect(server.calls).toContainEqual([1, 'GET', base + '/alignment?audio_revision_id=audio1&transcript_revision_id=r0']);
+            bindLoadedAudio(a);
             expect(writes(server)).toEqual([[1, 'POST', leases]]);
 
             expect(a.setText('Neue gespeicherte Fassung')).toBe(true);
+            bindPlayableAudio(a);
             expect((await a.save()).ok).toBe(true);
             expect(writes(server)).toEqual([
                 [1, 'POST', leases], [1, 'POST', base + '/correction/save'], [1, 'POST', base + '/alignment'],

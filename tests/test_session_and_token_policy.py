@@ -30,7 +30,7 @@ from src.models import APIToken, SystemSetting, User
 from src.services import session_policy
 from src.config import outbound_warnings as ow
 from src.utils.system_settings import ENV_BACKED_SETTINGS
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -55,7 +55,7 @@ def world(monkeypatch):
         db.session.add(user)
         db.session.commit()
         plain = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add(APIToken(user_id=user.id, token_hash=hash_token(plain), name="t"))
+        db.session.add(APIToken(user_id=user.id, token_hash=hash_legacy_token(plain), name="t"))
         db.session.commit()
         ids = dict(user=user.id, session_id=user.get_id(), plain=plain)
     yield ids
@@ -162,12 +162,11 @@ def test_passive_paths_are_real_routes():
     assert session_policy.PASSIVE_PATHS <= rules
 
 
-def test_api_tokens_are_not_affected_by_the_timeout(world):
+def test_legacy_tokens_do_not_create_idle_sessions(world):
     _timeout(1)
     headers = {'Authorization': f"Bearer {world['plain']}"}
     with app.test_client() as c:
-        assert c.get('/api/v1/recordings', headers=headers).status_code == 200
-        assert c.get('/api/v1/recordings', headers=headers).status_code == 200
+        assert c.get('/api/v1/recordings', headers=headers).status_code == 401
         with c.session_transaction() as s:
             assert session_policy.LAST_ACTIVITY_KEY not in s
 
@@ -180,8 +179,10 @@ def _remembered(world):
     return client
 
 
-def test_remember_me_cookie_is_accepted_without_a_timeout(world):
-    assert _remembered(world).get(ACTIVE).status_code == 200
+def test_retired_remember_cookie_is_refused_without_a_timeout(world):
+    client = _remembered(world)
+    assert client.get(ACTIVE).status_code == 401
+    assert client.get_cookie('remember_token') is None
 
 
 def test_remember_me_cookie_is_not_accepted_with_a_timeout(world):
@@ -194,43 +195,7 @@ def test_remember_me_cookie_is_not_accepted_with_a_timeout(world):
     assert cleared and ('Max-Age=0' in cleared[0] or 'Expires=Thu, 01 Jan 1970' in cleared[0])
 
 
-# --- ?token= ------------------------------------------------------------------
-
-def _query_tokens(value):
-    with app.app_context():
-        SystemSetting.set_setting('api_query_tokens_enabled', value, setting_type='boolean')
-
-
-def test_query_token_is_accepted_on_get_by_default(world):
-    with app.test_client() as c:
-        resp = c.get(f"/api/v1/recordings?token={world['plain']}")
-    assert resp.status_code == 200 and resp.headers.get('Deprecation') == 'true'
-
-
-@pytest.mark.parametrize("how", ["setting", "env"])
-def test_query_token_is_refused_on_every_method_when_turned_off(world, monkeypatch, how):
-    if how == "env":
-        monkeypatch.setenv('API_QUERY_TOKENS_ENABLED', 'false')
-    else:
-        _query_tokens('false')
-    with app.test_client() as c:
-        for method, path in (('get', '/api/v1/recordings'), ('head', '/api/v1/recordings'),
-                             ('post', '/api/v1/tags'), ('delete', '/api/v1/tags/999999')):
-            resp = getattr(c, method)(f"{path}?token={world['plain']}")
-            assert resp.status_code == 401, method
-            assert resp.headers.get('WWW-Authenticate', '').startswith('Bearer')
-            if method != 'head':
-                assert resp.get_json()['code'] == 'query_token_disabled'
-        # The audio route a media element would call with ?token=.
-        assert c.get(f"/api/v1/recordings/1/audio?token={world['plain']}").status_code == 401
-        # A header still works, and an unknown token is answered as before.
-        assert c.get('/api/v1/recordings', headers={'Authorization': f"Bearer {world['plain']}"}).status_code == 200
-        unknown = c.get('/api/v1/recordings?token=not-a-token')
-        assert unknown.status_code == 401 and unknown.get_json()['code'] == 'authentication_required'
-
-
-def test_a_browser_session_is_not_affected_by_the_token_switch(world):
-    _query_tokens('false')
+def test_a_browser_session_ignores_the_legacy_query_credential(world):
     client = _signed_in(world)
     assert client.get(f"{ACTIVE}?token={world['plain']}").status_code == 200
 
@@ -309,8 +274,6 @@ def test_one_line_per_service_with_the_host_only():
     environ = {
         'ASR_BASE_URL': 'http://192.168.1.20:9000  # the GPU box',
         'TEXT_MODEL_BASE_URL': 'http://user:secret-password@llm.example.com/v1/private-path?api_key=sk-secret',
-        'CHAT_MODEL_BASE_URL': 'https://openrouter.ai/api/v1',
-        'EMBEDDING_BASE_URL': 'http://embeddings:8080',
         'TRANSLATION_MODEL_BASE_URL': '',
     }
     lines = ow.plain_http_warnings(environ)
@@ -325,8 +288,8 @@ def test_one_line_per_service_with_the_host_only():
 
 def test_the_warnings_are_logged_at_startup(caplog):
     caplog.set_level(logging.WARNING)
-    lines = ow.log_plain_http_warnings(app, {'EMBEDDING_BASE_URL': 'http://172.16.4.4:8080/v1'})
+    lines = ow.log_plain_http_warnings(app, {'TRANSLATION_MODEL_BASE_URL': 'http://172.16.4.4:8080/v1'})
     assert len(lines) == 1
-    assert any('embedding service (EMBEDDING_BASE_URL)' in r.getMessage() and r.levelno == logging.WARNING
+    assert any('translation model (TRANSLATION_MODEL_BASE_URL)' in r.getMessage() and r.levelno == logging.WARNING
                for r in caplog.records)
     assert ow.log_plain_http_warnings(app, {}) == []

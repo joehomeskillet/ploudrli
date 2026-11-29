@@ -26,7 +26,7 @@ from src.app import app, db
 from src.models import (APIToken, Recording, RecordingTag, RecordingTombstone,
                         Speaker, SystemSetting, Tag, User)
 from src.services import recording_changes as rc
-from src.utils.token_auth import find_api_token, hash_token
+from tests.clinic.clinic_support import hash_legacy_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 PAST = datetime(2020, 1, 1, 12, 0, 0)
@@ -91,13 +91,9 @@ def _session(uid):
     return c
 
 
-def _api(world):
-    return {"Authorization": f"Bearer {world['token']}"}
-
-
 def _add_token(uid, scopes=None):
     plain = f"tok-{secrets.token_urlsafe(16)}"
-    db.session.add(APIToken(user_id=uid, token_hash=hash_token(plain), name="chg",
+    db.session.add(APIToken(user_id=uid, token_hash=hash_legacy_token(plain), name="chg",
                             scopes=json.dumps(scopes) if scopes else None))
     return plain
 
@@ -105,16 +101,15 @@ def _add_token(uid, scopes=None):
 # ------------------------------------------------------------ updated_at
 
 def _no_side_effects():
-    return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.file_exporter.export_recording"),
-            patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)))
+    return patch("src.services.speaker.update_voice_profiles", return_value=(0, 0))
 
 
 WRITE_PATHS = {
-    "v1 PATCH": lambda w, c: c.patch(f"/api/v1/recordings/{w['rec']}", json={"title": "New"}, headers=_api(w)),
-    "v1 PUT notes": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/notes", json={"notes": "n"}, headers=_api(w)),
-    "v1 PUT summary": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/summary", json={"summary": "s"}, headers=_api(w)),
-    "v1 tag add": lambda w, c: c.post(f"/api/v1/recordings/{w['rec']}/tags", json={"tag_ids": [w["tag"]]}, headers=_api(w)),
+    "v1 PATCH": lambda w, c: c.patch(f"/api/v1/recordings/{w['rec']}", json={"title": "New"}),
+    "v1 PUT notes": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/notes", json={"notes": "n"}),
+    "v1 PUT summary": lambda w, c: c.put(f"/api/v1/recordings/{w['rec']}/summary", json={"summary": "s"}),
+    "v1 batch tag add": lambda w, c: c.patch("/api/v1/recordings/batch",
+                                             json={"recording_ids": [w["rec"]], "updates": {"add_tag_ids": [w["tag"]]}}),
     "web /save": lambda w, c: c.post("/save", json={"id": w["rec"], "title": "Saved"}),
     "web update_speakers": lambda w, c: c.post(f"/recording/{w['rec']}/update_speakers",
                                                json={"speaker_map": {"SPEAKER_00": {"name": "Jane", "isMe": False}}}),
@@ -129,8 +124,7 @@ WRITE_PATHS = {
 @pytest.mark.parametrize("path", sorted(WRITE_PATHS))
 def test_each_write_path_moves_updated_at(world, path):
     _backdate(world["rec"])
-    a, b, d = _no_side_effects()
-    with a, b, d:
+    with _no_side_effects():
         resp = WRITE_PATHS[path](world, _session(world["me"]))
     assert resp.status_code in (200, 201), (path, resp.get_data(as_text=True)[:300])
     assert _updated(world["rec"]) > PAST + timedelta(days=1000), path
@@ -141,7 +135,7 @@ def test_tag_removal_moves_updated_at(world):
         db.session.add(RecordingTag(recording_id=world["rec"], tag_id=world["tag"], order=0))
         db.session.commit()
     _backdate(world["rec"])
-    resp = _session(world["me"]).delete(f"/api/v1/recordings/{world['rec']}/tags/{world['tag']}", headers=_api(world))
+    resp = _session(world["me"]).delete(f"/api/recordings/{world['rec']}/tags/{world['tag']}")
     assert resp.status_code == 200
     assert _updated(world["rec"]) > PAST + timedelta(days=1000)
 
@@ -224,17 +218,15 @@ def test_feed_ignores_personal_token_credentials(world, transport, scopes, clini
         with app.app_context():
             plain = _add_token(world["me"], scopes)
             db.session.commit()
-    with patch("src.utils.token_auth.find_api_token", wraps=find_api_token) as lookup:
-        if transport == "query":
-            response = _feed(_Client(app), token=plain)
-        else:
-            value = f"Bearer {plain}" if transport == "Authorization" else plain
-            response = _feed(_Client(app), headers={transport: value})
+    if transport == "query":
+        response = _feed(_Client(app), token=plain)
+    else:
+        value = f"Bearer {plain}" if transport == "Authorization" else plain
+        response = _feed(_Client(app), headers={transport: value})
     assert response.status_code == 401
     assert response.get_json()["code"] == "authentication_required"
     assert "changes" not in response.get_json()
     assert "Deprecation" not in response.headers
-    lookup.assert_not_called()
 
 
 def test_the_feed_returns_each_change_once(world, no_settle):
@@ -252,12 +244,12 @@ def test_the_feed_returns_each_change_once(world, no_settle):
     idle = _feed(c, cursor=first["next_cursor"]).get_json()
     assert idle["changes"] == [] and idle["next_cursor"]
 
-    c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Edited"}, headers=_api(world))
+    c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Edited"})
     edited = _feed(c, cursor=idle["next_cursor"]).get_json()
     assert [(ch["type"], ch["recording"]["title"]) for ch in edited["changes"]] == [("upsert", "Edited")]
 
     with patch("src.services.storage.get_storage_service"):
-        assert c.delete(f"/api/v1/recordings/{second_id}", headers=_api(world)).status_code == 200
+        assert c.delete(f"/api/v1/recordings/{second_id}").status_code == 200
     gone = _feed(c, cursor=edited["next_cursor"]).get_json()
     assert gone["changes"] == [{"type": "delete", "id": second_id, "deleted_at": gone["changes"][0]["deleted_at"],
                                 "reason": "deleted"}]
@@ -304,7 +296,7 @@ def test_a_change_inside_the_settle_window_waits(world):
     first = _feed(c)
     assert first.status_code == 200, first.get_json()
     cursor = first.get_json()["next_cursor"]
-    c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Fresh"}, headers=_api(world))
+    c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Fresh"})
     waiting = _feed(c, cursor=cursor)
     assert waiting.status_code == 200, waiting.get_json()
     assert waiting.get_json()["changes"] == []
@@ -346,9 +338,7 @@ def test_another_users_changes_never_appear(world, no_settle, monkeypatch):
         db.session.commit()
         theirs = r.id
     headers = {"Authorization": f"Bearer {foreign_token}"}
-    with patch("src.utils.token_auth.find_api_token", wraps=find_api_token) as lookup:
-        changes = _feed(c, cursor=cursor, headers=headers).get_json()["changes"]
-    lookup.assert_not_called()
+    changes = _feed(c, cursor=cursor, headers=headers).get_json()["changes"]
     assert [(ch["type"], ch["recording"]["id"]) for ch in changes] == [("upsert", world["rec"])]
     assert [ch["recording"]["id"] for ch in _feed(other, cursor=cursor).get_json()["changes"]] == [theirs]
 
@@ -392,15 +382,14 @@ def test_list_filters_updated_since_and_date_field(world):
         db.session.add(fresh)
         db.session.commit()
         fresh_id = fresh.id
-    c = app.test_client()
-    since = c.get("/api/v1/recordings?updated_since=2025-01-01T00:00:00Z", headers=_api(world)).get_json()
+    c = _session(world["me"])
+    since = c.get("/api/v1/recordings?updated_since=2025-01-01T00:00:00Z").get_json()
     ids = [r["id"] for r in since["recordings"]]
     assert fresh_id in ids and world["rec"] in ids          # the meeting_date edit moved it
-    by_meeting = c.get("/api/v1/recordings?date_field=meeting_date&date_from=2021-06-01&date_to=2021-06-01",
-                       headers=_api(world)).get_json()
+    by_meeting = c.get("/api/v1/recordings?date_field=meeting_date&date_from=2021-06-01&date_to=2021-06-01").get_json()
     assert [r["id"] for r in by_meeting["recordings"]] == [world["rec"]]
-    assert c.get("/api/v1/recordings?date_field=bogus", headers=_api(world)).status_code == 400
-    assert c.get("/api/v1/recordings?updated_since=nope", headers=_api(world)).status_code == 400
-    ordered = c.get("/api/v1/recordings?sort_by=updated_at&sort_order=desc", headers=_api(world)).get_json()
+    assert c.get("/api/v1/recordings?date_field=bogus").status_code == 400
+    assert c.get("/api/v1/recordings?updated_since=nope").status_code == 400
+    ordered = c.get("/api/v1/recordings?sort_by=updated_at&sort_order=desc").get_json()
     stamps = [r["updated_at"] for r in ordered["recordings"]]
     assert stamps == sorted(stamps, reverse=True)

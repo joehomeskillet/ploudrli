@@ -302,9 +302,8 @@ def test_clinic_page_renders_the_menu_entries(tmp_path):
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 
-def test_upstream_page_has_no_menu_markup(tmp_path):
+def test_standalone_page_has_menu_markup_without_mode_flag(tmp_path):
     out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
+    assert 'data-clinic-mode="True"' in out
     for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+        assert needle in out, needle
