@@ -10,6 +10,7 @@ finish_processing marks the recording COMPLETED and builds the Inquire chunks. B
 SHARED-DB: the users and recordings created here are removed afterwards.
 """
 
+import json
 import os
 import sys
 import time
@@ -21,7 +22,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Recording, User
+from src.clinic.follow_up import run_follow_up
+from src.models import ProcessingJob, Recording, User
 import src.tasks.processing as proc
 
 
@@ -85,8 +87,9 @@ def test_short_transcription_still_runs_the_finishing_steps(made):
         u = _user(made)
         r = _rec(made, u.id, transcription="hi")
         chunks, inquire = _side_effects()
-        with chunks as m_chunks, inquire, \
-             patch.object(proc, "client", MagicMock()):
+        url = "http://127.0.0.1:1/v1"
+        with chunks as m_chunks, inquire, patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+             patch.object(proc, "client", MagicMock(base_url=url)):
             proc.generate_summary_only_task(app.app_context(), r.id)
         db.session.expire_all()
         out = db.session.get(Recording, r.id)
@@ -100,8 +103,9 @@ def test_normal_summary_runs_each_finishing_step_once(made):
         u = _user(made)
         r = _rec(made, u.id)
         chunks, inquire = _side_effects()
-        with chunks as m_chunks, inquire, \
-             patch.object(proc, "client", MagicMock()), \
+        url = "http://127.0.0.1:1/v1"
+        with chunks as m_chunks, inquire, patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+             patch.object(proc, "client", MagicMock(base_url=url)), \
              patch.object(proc, "call_llm_completion", return_value=_completion("## Summary\nDone.")):
             proc.generate_summary_only_task(app.app_context(), r.id)
         db.session.expire_all()
@@ -158,6 +162,9 @@ def test_without_an_llm_client_the_recording_is_completed_not_stuck(made):
                 svc.get_audio_duration.return_value = 60.0
                 proc.transcribe_with_connector(app.app_context(), r.id, path, "fin.mp3", time.time(),
                                                mime_type="audio/mpeg")
+                follow_up = ProcessingJob.query.filter_by(recording_id=r.id, job_type="summarize").one()
+                assert follow_up.status == "queued"
+                run_follow_up(app.app_context(), r.id, json.loads(follow_up.params))
         finally:
             if os.path.exists(path):
                 os.remove(path)

@@ -21,6 +21,7 @@ from openai import OpenAI
 
 from src.services.llm_settings import get_temperature
 from src.clinic import recognition_state
+from src.clinic.llm_limits import local_text_client_ready
 from src.database import db
 from src.models import Recording, Tag, TranscriptChunk, SystemSetting, GroupMembership, RecordingTag, User, NamingTemplate
 from src.services.llm import is_using_openai_api, call_llm_completion, format_api_error_message, TEXT_MODEL_NAME, client, http_client_no_proxy, TokenBudgetExceeded
@@ -139,12 +140,10 @@ def _fail_without_retry(recording, message):
     """
     recording.status = 'FAILED'
     recording.error_message = message
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        from src.clinic.web_ingest import dictation_for_recording
-        dictation = dictation_for_recording(recording.id)
-        if dictation is not None:
-            recognition_state.settle(db.session, dictation.id)
+    from src.clinic.web_ingest import dictation_for_recording
+    dictation = dictation_for_recording(recording.id)
+    if dictation is not None:
+        recognition_state.settle(db.session, dictation.id)
     db.session.commit()
     return recording.error_message
 
@@ -274,13 +273,6 @@ def _end_transaction_before_external_call(*instances):
         session.expire_on_commit = previous
 
 
-def _end_transaction_in_clinic_mode(*instances):
-    """Same as above, for call sites upstream leaves open; CLINIC_MODE only."""
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        _end_transaction_before_external_call(*instances)
-
-
 def _connector_specs_log(specs):
     """The worker's "Connector specs" log line; an unset cap is unlimited (#588)."""
     def _seconds(value):
@@ -306,12 +298,10 @@ def finish_processing(recording_id):
         return
     recording.status = 'COMPLETED'
     recording.completed_at = datetime.utcnow()
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        from src.clinic.web_ingest import dictation_for_recording
-        dictation = dictation_for_recording(recording_id)
-        if dictation is not None:
-            recognition_state.mirror_recording(dictation, recording)
+    from src.clinic.web_ingest import dictation_for_recording
+    dictation = dictation_for_recording(recording_id)
+    if dictation is not None:
+        recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
     if ENABLE_INQUIRE_MODE:
         try:
@@ -367,12 +357,13 @@ def generate_title_task(app_context, recording_id, will_auto_summarize=False):
         # given to a new upload, by the time it returns (#597).
         _stop_if_recording_replaced(recording_id, loaded_created_at)
 
-        if final_title:
+        db.session.refresh(recording, with_for_update=True)
+        if final_title and not title_is_user_chosen(recording):
             recording.title = final_title
             recording.title_source = 'auto'
             current_app.logger.info(f"Title set for recording {recording_id} ({len(final_title)} characters)")
             current_app.logger.debug(f"Title of recording {recording_id}: {final_title}")
-        else:
+        elif not final_title:
             current_app.logger.warning(f"Could not generate title for recording {recording_id}")
 
         db.session.commit()
@@ -463,6 +454,12 @@ def resolve_title_instructions(recording, viewer=None):
     return user_title_instructions(recording.owner)
 
 
+def _local_text_completion(**kwargs):
+    # Neither environment proxies nor redirects may forward a transcript.
+    with httpx.Client(trust_env=False, follow_redirects=False) as transport:
+        return call_llm_completion(model_client=client.with_options(http_client=transport), **kwargs)
+
+
 def _generate_ai_title(recording):
     """Generate an AI title for a recording using LLM.
 
@@ -472,6 +469,9 @@ def _generate_ai_title(recording):
     Returns:
         Generated title string, or None if generation fails
     """
+    if not local_text_client_ready(client):
+        return None
+
     # Get configurable transcript length limit and format transcription for LLM.
     # Format first, then truncate — slicing the raw JSON can cut a unicode escape
     # mid-sequence, which makes json.loads() fail and leaves the literal `\uXXXX`
@@ -516,7 +516,7 @@ def _generate_ai_title(recording):
     try:
         llm_temperature = get_temperature('title')  # read before the transaction ends
         _end_transaction_before_external_call(recording)
-        completion = call_llm_completion(
+        completion = _local_text_completion(
             messages=[
                 {"role": "system", "content": system_message_content},
                 {"role": "user", "content": build_user_content(
@@ -598,6 +598,11 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             db.session.commit()
             # enqueue set SUMMARIZING; like the other exits, finish_processing
             # sets COMPLETED and runs the steps that follow it (#412).
+            finish_processing(recording_id)
+            return
+        if not local_text_client_ready(client):
+            current_app.logger.warning("Skipping summary for %s: local text model required", recording_id)
+            recording.summary = "[Summary skipped: local text model required]"
             finish_processing(recording_id)
             return
 
@@ -757,7 +762,7 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             llm_temperature = get_temperature('summary')  # read before the transaction ends
             job_control.current().check_cancel()  # a safe point before the LLM call
             _end_transaction_before_external_call(recording)
-            completion = call_llm_completion(
+            completion = _local_text_completion(
                 messages=[
                     {"role": "system", "content": system_message_content},
                     {"role": "user", "content": build_user_content(
@@ -1300,7 +1305,7 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                                 )
 
                             # Chunks are the long ASR calls: no transaction across them.
-                            _end_transaction_in_clinic_mode()
+                            _end_transaction_before_external_call()
                             response = connector.transcribe(request)
                             if engines is not None:
                                 engines.append(getattr(response, 'engine_actual', None))
@@ -1460,10 +1465,7 @@ def _clinic_job_params():
 
 
 def _clinic_asr_record():
-    """The ``clinic_asr`` record of the running job; CLINIC_MODE only, else None."""
-    from src.clinic.config import clinic_mode_enabled
-    if not clinic_mode_enabled():
-        return None
+    """The ``clinic_asr`` record of the running job."""
     from src.clinic.asr_job_profile import CLINIC_ASR_PARAM
     record = _clinic_job_params().get(CLINIC_ASR_PARAM)
     return record if isinstance(record, dict) else None
@@ -1568,13 +1570,8 @@ def _plain_transcript_text(stored):
     return stored
 
 
-_TRANSCRIPT_STATE_FIELDS = (
-    'transcription', 'transcription_language', 'speaker_embeddings', 'speaker_embeddings_space_id',
-)
-
-
 def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, **binding):
-    """CLINIC_MODE: store the ASR revision and its timed segment links; never fails the ASR run.
+    """store the ASR revision and its timed segment links; never fails the ASR run.
 
     Returns True when stored, False when the step failed (logged without transcript text).
     """
@@ -1590,7 +1587,7 @@ def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, **bindi
 
 
 def _handle_late_asr(recording, prior, model_ref, *, attempt=None, recognition_segments=None):
-    """CLINIC_MODE: an ASR result that arrives after a human revision is a side revision.
+    """An ASR result that arrives after a human revision is a side revision.
 
     With a human head the visible transcript fields go back to what they were
     before this run and the result is appended through ``add_asr_revision``.
@@ -1709,34 +1706,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             connector_name = connector.PROVIDER_NAME
             current_app.logger.info(f"Using transcription connector: {connector_name}")
 
-            # Clinic mode: the job's resolver already settled prompt and hotwords
+            # The job's resolver already settled prompt and hotwords
             # (off by default, one 55-word cap). Its values stay as they are,
             # None included; the admin defaults are not added back.
             clinic_asr = _clinic_asr_record()
 
-            from src.clinic.config import clinic_mode_enabled as _clinic_on
-            if clinic_asr is None and _clinic_on():
-                # No job record (direct caller): prompts and hotwords stay OFF.
+            if clinic_asr is None:
+                # No job record (direct caller): prompts and hotwords stay off.
                 hotwords = None
                 initial_prompt = None
-            elif clinic_asr is None:
-                # Fall back to admin default hotwords if none provided
-                resolved_hotwords = resolve_hotwords(
-                    hotwords, SystemSetting.get_setting('admin_default_hotwords', '')
-                )
-                if resolved_hotwords != hotwords:
-                    hotwords = resolved_hotwords
-                    current_app.logger.debug(f"Using admin default hotwords: {hotwords}")
-
-                # Fall back to admin default initial prompt if none provided (mirrors
-                # the hotwords fallback above; resolve_hotwords is a generic
-                # "explicit value wins, else admin default" helper).
-                resolved_initial_prompt = resolve_hotwords(
-                    initial_prompt, SystemSetting.get_setting('admin_default_initial_prompt', '')
-                )
-                if resolved_initial_prompt != initial_prompt:
-                    initial_prompt = resolved_initial_prompt
-                    current_app.logger.debug("Using admin default initial prompt")
 
             # Persist the effective hints actually used for this transcription so
             # the UI can surface them and pre-fill them on reprocess (issue #309).
@@ -1773,10 +1751,8 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     current_app.logger.warning(
                         f"Dictation decode failed for recording {recording_id}: status={decode_error.status}")
                     return _fail_without_retry(recording, str(decode_error))
-                from src.clinic.config import clinic_mode_enabled
-                if clinic_mode_enabled():
-                    from src.clinic import dictation_playback
-                    dictation_playback.ensure_playback(filepath, wav=dictation_wav)
+                from src.clinic import dictation_playback
+                dictation_playback.ensure_playback(filepath, wav=dictation_wav)
                 audio_filepath = dictation_wav
                 actual_filepath = dictation_wav
                 actual_content_type = 'audio/wav'
@@ -1887,18 +1863,11 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # 'transcribing' is the stage of a transcription job until its
             # worker reports another one, so nothing is written here.
             job = job_control.current()
-            # Clinic mode: what the visible transcript looked like before this run,
-            # so a late result can leave it alone behind a human revision.
-            clinic_prior = None
-            clinic_attempt = None
-            from src.clinic.config import clinic_mode_enabled
-            if clinic_mode_enabled():
-                from src.clinic.asr_repeat import attempt_identity
-                clinic_attempt = attempt_identity(job.job_id)
-                clinic_prior = {field: getattr(recording, field) for field in _TRANSCRIPT_STATE_FIELDS}
+            from src.clinic.asr_repeat import attempt_identity, lock_projection
+            clinic_attempt = attempt_identity(job.job_id)
             for attempt in range(max_attempts):
                 ran_engines = []
-                model_refs = set() if clinic_prior is not None else None
+                model_refs = set()
                 try:
                     # A safe point: nothing was sent to the service yet.
                     job.check_cancel()
@@ -1922,9 +1891,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
-                        if clinic_prior is not None:
-                            from src.clinic.asr_repeat import lock_projection
-                            clinic_prior = lock_projection(recording)
+                        clinic_prior = lock_projection(recording)
                         recording.transcription_language = normalize_language_code(
                             getattr(chunk_result, 'language', None))
 
@@ -1978,15 +1945,12 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                             response = connector.transcribe(request)
                             recognition_result = response
                             ran_engines.append(getattr(response, 'engine_actual', None))
-                            if model_refs is not None:
-                                model_refs.add(_response_model_ref(response))
+                            model_refs.add(_response_model_ref(response))
 
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
-                        if clinic_prior is not None:
-                            from src.clinic.asr_repeat import lock_projection
-                            clinic_prior = lock_projection(recording)
+                        clinic_prior = lock_projection(recording)
                         # Record the language the service reported for this
                         # audio. Normalised because backends differ on whether
                         # they return 'en' or 'english', and normalisation
@@ -2145,17 +2109,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             if not has_asr_text:
                 recording.transcription = None
 
-            dictation = None
-            if clinic_prior is not None:
-                if len(model_refs) > 1:
-                    model_ref = f"{connector_name}:mixed"
-                else:
-                    model_ref = next(iter(model_refs), None)
-                if not model_ref:
-                    model_ref = f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}"
-                dictation = _handle_late_asr(
-                    recording, clinic_prior, model_ref, attempt=clinic_attempt,
-                    recognition_segments=getattr(recognition_result, 'segments', None))
+            if len(model_refs) > 1:
+                model_ref = f"{connector_name}:mixed"
+            else:
+                model_ref = next(iter(model_refs), None)
+            if not model_ref:
+                model_ref = f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}"
+            dictation = _handle_late_asr(
+                recording, clinic_prior, model_ref, attempt=clinic_attempt,
+                recognition_segments=getattr(recognition_result, 'segments', None))
             if not has_asr_text:
                 current_app.logger.warning(
                     f"Transcription for recording {recording_id} returned no text; marking it failed")
@@ -2248,7 +2210,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     try:
                         from src.services.speaker_identification import apply_contextual_auto_labels
                         current_app.logger.info(f"Applying contextual auto speaker labelling for recording {recording.id}")
-                        _end_transaction_in_clinic_mode(recording)  # the labelling calls the LLM
+                        _end_transaction_before_external_call(recording)  # the labelling calls the LLM
                         contextual_map = apply_contextual_auto_labels(recording, label_user)
                         if not contextual_map:
                             current_app.logger.info(f"No saved speaker matched recording {recording.id} contextually")
@@ -2268,52 +2230,17 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             no_client = client is None
             will_auto_summarize = not admin_disabled and not user_disabled and not no_client
 
-            # Generate title immediately. A cancel from here on keeps the
-            # transcript, which is complete, and skips the title and the summary.
+            # The transcript is committed before the summary workers can pick up the title.
             _stop_if_recording_replaced(recording_id, loaded_created_at)
             job.check_cancel()
-            # The speaker labels above are written before the stage is: the
-            # stage goes through another connection, which on SQLite would
-            # wait for this session's open write.
             db.session.commit()
-            from src.clinic.config import clinic_mode_enabled
-            follow_up = clinic_mode_enabled()
-            if follow_up:
-                # The LLM never runs on a transcription worker: the title and the
-                # summary are a job of the summary queue (src/clinic/follow_up.py).
-                from src.clinic.follow_up import enqueue_follow_up
-                # The linked clinic summary is already bound to its first ASR revision.
-                # The original title worker still completes the source recording.
-                enqueue_follow_up(recording, will_auto_summarize, dictation=dictation)
-                if dictation is not None and dictation.recording_id != recording.id:
-                    db.session.refresh(recording, with_for_update=True)
-                    recognition_state.mirror_recording(dictation, recording)
-                    db.session.commit()
-            else:
-                job.stage('titling')
-                generate_title_task(app_context, recording_id, will_auto_summarize=will_auto_summarize)
+            from src.clinic.follow_up import enqueue_follow_up
 
-            if follow_up:
-                pass
-            elif not will_auto_summarize:
-                # generate_title_task has already finished the recording
-                # (finish_processing: status, export, Inquire chunks).
-                reason = "admin setting" if admin_disabled else ("user preference" if user_disabled else "no LLM client")
-                current_app.logger.info(f"Auto-summarization disabled ({reason}), skipping summary for recording {recording_id}")
-            else:
-                # Auto-generate summary for all recordings
-                current_app.logger.info(f"Auto-generating summary for recording {recording_id}")
-                from src.services.error_classification import SummaryStepFailed
-                _stop_if_recording_replaced(recording_id, loaded_created_at)
-                job.check_cancel()
-                try:
-                    generate_summary_only_task(app_context, recording_id)
-                except SummaryStepFailed as summary_err:
-                    # The transcript is saved, so the transcription job still
-                    # completes; the recording stays FAILED with the summary
-                    # error, and a summary reprocess recovers it (#583).
-                    log_failure(current_app.logger, logging.ERROR,
-                                f"Auto-summary failed for recording {recording_id}; transcript kept", summary_err)
+            enqueue_follow_up(recording, will_auto_summarize, dictation=dictation)
+            if dictation is not None and dictation.recording_id != recording.id:
+                db.session.refresh(recording, with_for_update=True)
+                recognition_state.mirror_recording(dictation, recording)
+                db.session.commit()
 
             # Auto-translation: admin setting prevails over the user preference.
             # Both must allow it; the recording status stays untouched.

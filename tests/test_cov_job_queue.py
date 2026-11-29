@@ -31,6 +31,7 @@ from src.services.job_queue import (
     jobs_for_queue,
     JOB_RUNNERS,
     QUEUES,
+    RETIRED_KIS_OUTPUT_JOB,
 )
 
 
@@ -816,7 +817,9 @@ def _summary_job_with_real_task(track, job_type):
 @contextmanager
 def _real_summary_step(llm):
     import src.tasks.processing as proc
-    with patch.object(proc, "client", MagicMock()), \
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
          patch.object(proc, "call_llm_completion", llm), \
          patch.object(proc, "queue_inquire_chunks"):
         yield None
@@ -857,6 +860,7 @@ def test_failed_summary_job_can_be_retried(track):
     assert resp.status_code == 200, resp.get_json()
     db.session.expire_all()
     assert db.session.get(ProcessingJob, jid).status == "queued"
+    assert _claim(rid, SUMMARY_JOBS, "summary").id == jid
 
 
 def test_transient_summary_error_requeues_job(track):
@@ -869,10 +873,12 @@ def test_transient_summary_error_requeues_job(track):
     refreshed = db.session.get(ProcessingJob, jid)
     assert refreshed.status == "queued"
     assert refreshed.retry_count == 1
+    assert refreshed.claimed_by is None and refreshed.heartbeat_at is None
     rec = db.session.get(Recording, rid)
     assert rec.summary.startswith("[Summary generation failed:")
     assert rec.status == "SUMMARIZING"          # still pending, not FAILED
     assert rec.transcription == _KEPT_TRANSCRIPT
+    assert _claim(rid, SUMMARY_JOBS, "summary").id == jid
 
 
 def test_reprocess_summary_success_stays_completed(track):
@@ -931,6 +937,12 @@ def test_the_queue_method_delegates():
 
 def test_job_runners_covers_every_queued_job_type():
     queued = {jt for jts in QUEUES.values() for jt in jts}
+    # Persisted KIS rows stay on the summary queue so a worker can claim them,
+    # and they have no runner: refusal happens before dispatch.
+    assert RETIRED_KIS_OUTPUT_JOB in queued
+    assert RETIRED_KIS_OUTPUT_JOB in SUMMARY_JOBS
+    assert RETIRED_KIS_OUTPUT_JOB not in JOB_RUNNERS
+    queued.discard(RETIRED_KIS_OUTPUT_JOB)
     assert set(JOB_RUNNERS.keys()) == queued
     assert not (set(JOB_RUNNERS.keys()) - queued)
     assert not (queued - set(JOB_RUNNERS.keys()))
@@ -1157,7 +1169,8 @@ def test_an_empty_transcript_completes_the_job_as_failed(track, job_type, saved_
     rid, jid = _empty_transcript_job(track, job_type, saved_mail_opt_in)
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message, rec.transcription) == ("FAILED", EMPTY_TRANSCRIPT_MESSAGE, None)
-    assert db.session.get(ProcessingJob, jid).status == "completed"
+    job = db.session.get(ProcessingJob, jid)
+    assert (job.status, job.error_message, job.retry_count) == ("failed", EMPTY_TRANSCRIPT_MESSAGE, 0)
 
 
 OVER_BUDGET = "Monthly transcription budget exceeded (120 of 100 minutes used)."
@@ -1170,7 +1183,8 @@ def test_an_exhausted_budget_completes_the_job_as_failed(track, job_type, saved_
                                      returns_message=True, transcript="Old words.")
     rec = db.session.get(Recording, rid)
     assert (rec.status, rec.error_message) == ("FAILED", OVER_BUDGET)
-    assert db.session.get(ProcessingJob, jid).status == "completed"
+    job = db.session.get(ProcessingJob, jid)
+    assert (job.status, job.error_message, job.retry_count) == ("failed", OVER_BUDGET, 0)
 
 
 def test_a_failed_recording_with_an_unreturned_message_gets_no_failure_notices(track):

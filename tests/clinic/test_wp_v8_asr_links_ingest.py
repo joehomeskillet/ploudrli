@@ -131,12 +131,13 @@ def test_processing_hook_without_times_adds_no_links(ctx):
     assert _links(dictation) == []
 
 
-def test_clinic_mode_off_leaves_processing_untouched(ctx, monkeypatch):
+def test_revision_is_recorded_without_legacy_flag(ctx, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     rec, dictation, _original = _dictation(ctx)
     _run(rec, _connector(text="Nur Text."))
     db.session.expire_all()
-    assert revisions.history(dictation) == []
+    (head,) = revisions.history(dictation)
+    assert head.kind == revisions.KIND_ASR and head.body == "Nur Text."
     assert _links(dictation) == []
     assert db.session.get(Recording, rec.id).transcription == "Nur Text."
 

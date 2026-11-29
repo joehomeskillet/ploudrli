@@ -36,7 +36,8 @@ from zoneinfo import ZoneInfo
 from flask import current_app
 
 from src.clinic import (
-    policy, pool_policy, recognition_state, recording_type, routes_worklist, web_ingest, workflow, workflow_actions, worklist_entries,
+    policy, pool_policy, recognition_state, recording_type, routes_worklist, web_ingest, workflow,
+    workflow_actions, worklist_entries,
 )
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, PolicyError
 from src.clinic.acceptance_rules import can_decide
@@ -200,6 +201,7 @@ def list_recordings(
             raise RecordingsQueryError("archive_month")
         if archive_month != "all":
             parse_day(f"{archive_month}-01", "archive_month")
+        pending_first = False
     pending_cursor = bool(pending_first and cursor and cursor.startswith("p."))
     after = None if cursor is None else (pending_cursor, *decode_cursor(cursor[2:] if pending_cursor else cursor))
 
@@ -302,7 +304,7 @@ def list_recordings(
                              .filter(ClinicArchiveEntry.dictation_id.in_(page_ids)))
     stored = _stored_original_ids(page_ids)
     flow = workflow.ClinicWorkflowDictation
-    in_progress = [item[2].id for item in page if item[3].row['status'] == workflow.IN_PROGRESS]
+    in_progress = [item[3].id for item in page if item[4].row['status'] == workflow.IN_PROGRESS]
     resuming_correction = {did for (did,) in db.session.query(flow.id).filter(
         flow.id.in_(in_progress), flow.resume_status == workflow.TO_CORRECT)} if in_progress else set()
     routed = {row.id: row for row in db.session.query(flow).filter(
@@ -345,6 +347,8 @@ def list_recordings(
             "case_display": contexts.get(dictation_id),
             "own_title": (recording.title or None) if dictation.author_user_id == subject.user_id else None,
         })
+        if attention:
+            items[-1]["send_attention"] = attention
         if archive_month is not None:
             items[-1].update(archive_author_id=str(dictation.author_user_id), archive_month=month)
             if (pool_policy.decide(subject, 'reopen', dictation).allowed

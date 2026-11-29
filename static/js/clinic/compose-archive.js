@@ -473,7 +473,7 @@ export const ArchiveView = {
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-month">{{ c.text.month }}</label><input style="${INPUT}" id="cav-month" type="month" v-model="c.filters.archiveMonth" aria-describedby="cav-month-hint" pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="JJJJ-MM" data-testid="filter-archive-month"></div>
       <div style="${FIELD}; flex: 1 1 12rem; margin: 0"><label style="${LABEL}" for="cav-author">{{ c.text.author }}</label><select style="${INPUT}" id="cav-author" v-model="c.filters.authorId" data-testid="filter-author"><option value="">Alle Diktierenden</option><option v-for="o in c.choices.authors" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Schreibdienste</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
-      <p id="cav-month-hint" class="hint">Auswahl aus den geladenen Archivaufnahmen. Weitere Aufnahmen können unten geladen werden.</p>
+      <p id="cav-month-hint" class="hint">Ohne Monat sehen Sie alle Monate. Die Auswahl der Personen stammt aus den geladenen Aufnahmen.</p>
       <div class="actions text-sm">
         <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: var(--v8-on-ink)">{{ c.text.apply }}</button>
         <button type="button" class="button" @click="c.resetFilters()">{{ c.text.reset }}</button>

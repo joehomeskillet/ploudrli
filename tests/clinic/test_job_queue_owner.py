@@ -180,11 +180,12 @@ def test_no_transaction_is_open_during_a_chunked_asr_call(clinic_on, world, tmp_
     assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
 
 
-def test_upstream_keeps_its_transaction_with_clinic_mode_off(clinic_off, world, tmp_path):
-    assert _chunked_run(tmp_path, world['rec_a']) == [True, True]
+def test_chunked_asr_releases_transactions_without_legacy_flag(clinic_off, world, tmp_path):
+    assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
 
 
-def test_the_chunked_call_site_ends_the_transaction_first(clinic_on):
-    with patch.object(proc, '_end_transaction_before_external_call') as end:
-        proc._end_transaction_in_clinic_mode('x')
-    end.assert_called_once_with('x')
+def test_the_chunked_call_site_ends_the_transaction_for_each_request(clinic_on, world, tmp_path):
+    with patch.object(proc, '_end_transaction_before_external_call',
+                      wraps=proc._end_transaction_before_external_call) as end:
+        assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
+    assert end.call_count == 2
