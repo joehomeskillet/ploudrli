@@ -158,11 +158,11 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
-        expect(view.get_by_test_id("send-default")).to_have_text(
-            "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)")
-        view.get_by_role("button", name="Jetzt einreichen").click()
-        expect(view.get_by_test_id("status")).to_have_text(
-            "Eingereicht. Ziel: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)")
+        preview = view.get_by_test_id("send-preview")
+        label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+        expect(preview.get_by_test_id("send-default")).to_have_text(label)
+        preview.get_by_role("button", name="Jetzt einreichen").click()
+        expect(view.get_by_test_id("status")).to_have_text(f"Eingereicht. Ziel: {label}")
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
         expect(view.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
         expect(view.get_by_role("link", name="Diktat öffnen")).to_be_visible()
@@ -891,6 +891,9 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         view.get_by_test_id('rec-stop').click()
+        send = view.get_by_test_id('rec-send')
+        send.scroll_into_view_if_needed()
+        expect(send).to_be_in_viewport(ratio=1)
         uploads = []
         sends = []
 
@@ -909,7 +912,6 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             else:
                 route.fulfill(status=503)
 
-        send = view.get_by_test_id('rec-send')
         page.route('**/upload', lose_upload)
         page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2)
         send.click()
