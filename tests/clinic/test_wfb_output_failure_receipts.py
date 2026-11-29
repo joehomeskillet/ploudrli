@@ -2,7 +2,7 @@
 
 TXT and DOCX are separate receipts. A forced DOCX render error does not
 erase the TXT success, and a later retry runs only the chosen format.
-An unknown KIS delivery is never sent again.
+Requests for the retired KIS format do not affect file receipts.
 """
 
 import uuid
@@ -16,7 +16,6 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 from src.app import app as real_app
 from src.clinic import routes_output as ro
 from src.clinic.export import render_text
-from src.clinic.kis import MockKisAdapter
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal
 from src.clinic.release import create_release
 from src.clinic.revisions import add_human_revision
@@ -76,14 +75,13 @@ def web(case):
 
     flask.register_blueprint(ro.create_blueprint(
         authorize=lambda user, action, d: action == 'export' and user.id == d.author_user_id,
-        adapter_for=lambda: case['adapter'], jobs=case['jobs']))
+        jobs=case['jobs']))
 
     def client(uid):
         http = flask.test_client()
         token = http.get(f'/login/{uid}').json['csrf']
         return http, {'X-CSRF-Token': token}
 
-    case['adapter'] = MockKisAdapter()
     with flask.app_context():
         yield client, case
 
@@ -134,7 +132,7 @@ def test_docx_failure_stays_visible_while_txt_stays_ready(web, legacy_kis_delive
     reopened, _ = client(c['actor'])
     targets = _targets(reopened, c)
     assert targets['txt']['status'] == 'ready' and targets['docx']['status'] == 'failed'
-    assert 'status' not in targets['kis']
+    assert 'kis' not in targets
     failed = reopened.get(base + f"/exports/{targets['docx']['job_id']}")
     ready = reopened.get(base + f"/exports/{targets['txt']['job_id']}")
     assert failed.status_code == 200 and failed.json['status'] == 'failed'
@@ -152,11 +150,7 @@ def test_docx_failure_stays_visible_while_txt_stays_ready(web, legacy_kis_delive
     assert _targets(reopened, c)['txt']['status'] == 'ready'
     assert _targets(reopened, c)['docx']['status'] == 'failed'
 
-    c['adapter'] = adapter = MockKisAdapter(script=['timeout'])
-    unknown = cl.post(base + '/exports', headers=_key() | csrf, json=_body(c, 'kis'))
-    assert unknown.json['status'] == 'unknown' and adapter.deliver_calls == 1
-    again = cl.post(base + '/exports', headers=_key() | csrf, json=_body(c, 'kis'))
-    assert again.json['status'] == 'unknown' and again.json['replayed'] is True
-    assert again.json['id'] == unknown.json['id'] and adapter.deliver_calls == 1
+    refused = cl.post(base + '/exports', headers=_key() | csrf, json=_body(c, 'kis'))
+    assert (refused.status_code, refused.json['code']) == (400, 'INVALID_PAYLOAD')
     cl.post(base + '/exports', headers=_key() | csrf, json=_body(c, 'docx'))
-    assert calls['docx'] == 3 and calls['txt'] == 1 and adapter.deliver_calls == 1
+    assert calls['docx'] == 3 and calls['txt'] == 1

@@ -122,8 +122,7 @@ def world(monkeypatch):
         return pool_policy.decide(
             policy.build_subject(user.id, is_admin=user.is_admin), action, dictation).allowed
 
-    flask.register_blueprint(routes_output.create_blueprint(
-        authorize=authorize, adapter_for=lambda: None))
+    flask.register_blueprint(routes_output.create_blueprint(authorize=authorize))
     with flask.app_context():
         pools.create_tables()
         presets.ClinicTemplate.__table__.create(db.engine, checkfirst=True)
