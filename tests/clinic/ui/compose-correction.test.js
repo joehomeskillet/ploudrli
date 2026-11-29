@@ -596,6 +596,8 @@ describe('loading and shared state', () => {
             await c.start();
             expect(c.editor.canEdit.value).toBe(true);
             expect(count(client, 'POST', '/alignment')).toBe(0);
+            await c.load();
+            expect(count(client, 'POST', '/alignment')).toBe(0);
 
             audio.src = new URL(c.editor.audio.value.src, 'http://localhost').href;
             audio.getAttribute = () => c.editor.audio.value.src;
