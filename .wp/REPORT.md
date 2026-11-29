@@ -1199,3 +1199,76 @@ ESCALATE · Beide Läufe zeigen dieselben drei Fehler wie SB-01. Deren Assertion
 Der Brief begrenzt die Prüfungen auf JavaScript-Syntax und die Klinik-UI-Suite. Pytest einschliesslich des neuen Browser-Upload-Vertragstests, CSS-Build, Paketvalidator, vollständige npm-Suite, Browser und Dark Mode, Live-ASR, echter Versand, erneuter Persona-Panel-Lauf, Lint, Typprüfung und OCR wurden nicht ausgeführt. Die Umsetzung verwendet das bereitgestellte Panel mit zwölf Personas.
 
 WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
+
+## SB-04 · Aufnahme-Ablauf nach Persona-Runde 2
+
+Worktree `/nvmetank1/projects/speakr/.claude/worktrees/sb-04`  
+Branch `clinic/sb-04-recorder-polish`  
+Basis `fork/dev` bei `0fd858678d6de04f72f5244723a9fdb47963eef9`
+
+- Auf dem Telefon steht beim Bericht der aufgelöste Standard-Schreibpool vor «Aufnahme starten». Ohne Standard oder nach einem Wechsel der Standardversion bleibt die Aufnahme ein Entwurf. Der Abschluss verweist auf «Aufnahmen» am Computer, weil die Telefonansicht keinen Bericht im Schreibplatz oder in Statusdetails öffnet.
+- Der bestehende GET `/api/clinic/v1/recording-takes/preflight` liefert bei einem aufgelösten Standard `default_secretariat` mit Poolnamen und Standardversion. `can_save_report` unterscheidet einen berechtigten Autor ohne routbaren Schreibpool von einem Konto ohne Autorenpool. Der GET schreibt keine Daten. Der Schreibplatz bezieht Poolnamen und Zugriffe aus den bestehenden Detail- und Vorschauantworten. Ein separat gepflegtes Standortfeld gibt es im Poolmodell nicht. Ortsnamen im Poolnamen werden angezeigt.
+- Neben der Auswahl zur Textumwandlung steht genau ein Standort-Hinweis. `docs/recorder/PLAN.md` (FR-07) dokumentiert den bestehenden Status als unbestätigt. Der Zustand bleibt ohne bestätigte Standortquelle auf «Verarbeitungsort noch nicht bestätigt.».
+- Speichern und Transkript-Wartezustand erläutern die Hintergrundverarbeitung. Der Recorder und der Schreibplatz verwenden die vereinfachten Hinweise und die Bezeichnung «Schreibplatz». Die Gerätebox wurde aus den betroffenen Ansichten entfernt. Die Einstellung «Automatisch» steht im Formatmenü.
+- Die private Leseansicht erklärt den Zugriff in Ploudrli und weist auf die lokale Datei beim Download hin. «Aufnahme löschen» verwendet den vorhandenen Bestätigungsdialog und `POST /recordings/<id>/trash`. Die Aktion ist auf geladene eigene private Aufnahmen beschränkt. Die serverseitige Zugriffsaussage stammt aus `src/clinic/policy.py::recording_type_denial`.
+
+### JavaScript-Syntax
+
+Alle folgenden Befehle lieferten Exit `0` bei leerer Ausgabe. `compose-recording.js` wurde nach der letzten Änderung erneut geprüft.
+
+```text
+rtk node --check static/js/clinic/compose-recording.js
+rtk node --check static/js/clinic/recorder-phases-ui.js
+rtk node --check static/js/clinic/record-level-ui.js
+rtk node --check static/js/clinic/private-recording-view.js
+rtk node --check static/js/clinic/compose-correction.js
+rtk node --check tests/clinic/ui/compose-recording.test.js
+rtk node --check tests/clinic/ui/compose-correction.test.js
+rtk node --check tests/clinic/ui/par-open-dispatch.test.js
+rtk node --check tests/clinic/ui/record-level-ui.test.js
+rtk node --check tests/clinic/ui/session-transport-ui.test.js
+```
+
+### Klinik-UI-Suite
+
+`rtk npx vitest run tests/clinic/ui`, erster Lauf, Exit `1`. Auszug aus der Tool-Ausgabe. Die Tool-Ausgabe hat den grossen Diff der Shell-Assertion gekürzt.
+
+```text
+ Test Files  6 failed | 139 passed (145)
+      Tests  4 failed | 2008 passed (2012)
+ FAIL  tests/clinic/ui/session-transport-ui.test.js [ tests/clinic/ui/session-transport-ui.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/worklist-load-states.test.js [ tests/clinic/ui/worklist-load-states.test.js ]
+Error: ENOENT: no such file or directory, open '/nvmetank1/projects/speakr/.claude/worktrees/sb-04/static/vendor/js/vue.global.js'
+ FAIL  tests/clinic/ui/compose-correction.test.js > compose-correction contract > composes the editor and finish building blocks and reuses tokens, api-client and key bindings
+AssertionError: expected [ './api-client.js', …(20) ] to deeply equal [ './api-client.js', …(20) ]
+```
+
+Für die Wiederholung wurde die vorhandene Vue-Datei 3.5.43 im ignorierten Vendor-Verzeichnis des Worktrees verlinkt. Die Import-Assertion wurde an den geänderten Import angepasst.
+
+`rtk npx vitest run tests/clinic/ui`, Wiederholung, Exit `1`. Vollständige [Ausgabe der Wiederholung](/tmp/sb-04-vitest-retry.log).
+
+```text
+ ✓ tests/clinic/ui/record-level-ui.test.js (6 tests) 7ms
+ ✓ tests/clinic/ui/compose-correction.test.js (56 tests) 222ms
+ ❯ tests/clinic/ui/par-open-dispatch.test.js (9 tests | 1 failed) 52ms
+ ✓ tests/clinic/ui/worklist-load-states.test.js (1 test) 217ms
+ ✓ tests/clinic/ui/compose-recording.test.js (115 tests) 568ms
+ ✓ tests/clinic/ui/session-transport-ui.test.js (8 tests) 22ms
+ Test Files  3 failed | 142 passed (145)
+      Tests  3 failed | 2018 passed (2021)
+   Start at  12:03:48
+   Duration  3.50s (transform 19.02s, setup 0ms, collect 79.22s, tests 5.80s, environment 29ms, prepare 13.30s)
+ FAIL  tests/clinic/ui/par-open-dispatch.test.js > PAR-WF-001 open dispatch > marks the player and the editor on the correction view and wires the shell
+AssertionError: expected 'const { createApp, ref, shallowRef, r…' to contain 'currentView.value = \'clinic-detail\''
+ FAIL  tests/clinic/ui/par-open-lease.test.js > PAR-WF-007 edit lease lifecycle > acquires on writable open, excludes another writer, and saves before releasing and closing
+AssertionError: expected 1 to be null
+ FAIL  tests/clinic/ui/recorder-phases-ui.test.js > recorder phases > uploads the successfully started type across retries without changing VOX options
+AssertionError: expected [ [ { title: 'Test', …(1) } ], …(1) ] to deeply equal [ [ { title: 'Test', …(1) } ], …(1) ]
+```
+
+ESCALATE — Die Wiederholung enthält dieselben drei Fehler wie der SB-02-Bericht auf der Basis. Ihre Assertions blieben erhalten. Die beiden neuen Mobilfälle und die Prüfung der Papierkorb-Aktion bestanden.
+
+Der Brief beschränkt die Gates auf die JavaScript-Syntax und die Klinik-UI-Suite. Der Python-Vertragstest zur Vorabprüfung, die übrigen Python- und npm-Gates, der CSS-Build, der Paketvalidator, Lint, Typprüfung und OCR wurden nicht ausgeführt. Browser, Staging, tatsächlicher Versand, Verarbeitungsort und Live-ASR wurden nicht geprüft. Die vorgelegte Persona-Runde 2 war Grundlage der Änderungen.
+
+WP-REPORT: BLOCKED — Drei geerbte Vitest-Fehler halten das Klinik-UI-Gate rot.
