@@ -60,9 +60,9 @@ describe('V8 work pages: prototype structure', () => {
         }
     });
 
-    it('keeps the archive open button in its own trailing column', () => {
+    it('keeps archive actions in the trailing column and gates reopening', () => {
         expect(templates.archive).toMatch(/<th scope="col"><span class="sr-only">Aktion<\/span><\/th>\s*<\/tr>/);
-        expect(templates.archive).toMatch(/<td><button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button><\/td>\s*<\/tr>/);
+        expect(templates.archive).toMatch(/<td>\s*<button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button>\s*<archive-resume-action v-if="canResume\(row\)"[^>]*><\/archive-resume-action>\s*<\/td>\s*<\/tr>/);
     });
 
     it('distinguishes playback from resuming a recording', () => {
