@@ -57,9 +57,9 @@ def browser():
 def test_recorder_stores_private_notes_without_handoff(browser, app_base):
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES["author"]))
     page = context.new_page()
-    page.goto(app_base + "/#/aufnahme")
+    support._open_shell_view(page, app_base, "#/aufnahme")
     view = page.get_by_test_id("clinic-recording-view")
-    expect(view.get_by_test_id("rec-start")).to_be_enabled()
+    expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
     expect(view.locator("input")).to_have_count(0)
     expect(view.locator('[data-recording-type]')).to_have_count(4)
     expect(view.get_by_role("button", name=re.compile("Patientengespräch"))).to_contain_text("Einverständnis")
@@ -877,5 +877,110 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         assert sends == [{'expected_version': 0, 'take_id': uploads[0]['take_id']}] * 2
         page.get_by_test_id('nav-recordings').click()
         expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+    finally:
+        context.close()
+
+
+# PB-02: the clinic upload runs through XMLHttpRequest. This fake holds the /upload request back so the
+# test can feed upload events, then lets the real request go to the server.
+_HOLD_UPLOADS = '''() => {
+    const Real = window.XMLHttpRequest;
+    window.__heldUploads = [];
+    window.XMLHttpRequest = class extends Real {
+        open(method, url, ...rest) { this.__url = url; return super.open(method, url, ...rest); }
+        send(body) {
+            if (this.__url !== '/upload') return super.send(body);
+            window.__heldUploads.push({ xhr: this, release: () => Real.prototype.send.call(this, body) });
+        }
+    };
+}'''
+_UPLOAD_EVENT = '''([type, loaded]) => {
+    const { xhr } = window.__heldUploads.at(-1);
+    xhr.upload['on' + type]({ type, loaded, total: 100, lengthComputable: true });
+}'''
+_SLOW = 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.'
+
+
+@pytest.mark.parametrize('theme', support.THEMES)
+@pytest.mark.parametrize('size', support.VIEWPORTS)
+def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base, size, theme):
+    width, height = support.VIEWPORTS[size]
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
+                                  viewport={'width': width, 'height': height}, **support.theme_context_options(theme))
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        support._open_shell_view(page, app_base, '#/neu')
+        view = page.get_by_test_id('clinic-recording-view')
+        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        support.OUT_DIR.mkdir(parents=True, exist_ok=True)
+        static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
+
+        def capture(state):
+            stem = support.OUT_DIR / f'pb-02-{state}-{size}-{theme}'
+            page.screenshot(path=stem.with_suffix('.png'), animations='disabled')
+            html = page.evaluate("""staticPath => {
+                const copy = document.documentElement.cloneNode(true);
+                copy.querySelectorAll('script, [name="csrf-token"], [name="csrf_token"]')
+                    .forEach(node => node.remove());
+                copy.querySelectorAll('[href^="/static/"], [src^="/static/"]').forEach(node => {
+                    for (const name of ['href', 'src']) {
+                        const value = node.getAttribute(name);
+                        if (value?.startsWith('/static/')) node.setAttribute(name, staticPath + value.slice(7));
+                    }
+                });
+                copy.querySelectorAll('[src^="blob:"]').forEach(node => node.removeAttribute('src'));
+                return '<!doctype html>\\n' + copy.outerHTML;
+            }""", static_path)
+            stem.with_suffix('.html').write_text(html, encoding='utf-8')
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow['document'] or overflow['body']), overflow
+
+        view.get_by_test_id('rec-start').click()
+        view.get_by_test_id('rec-begin').click()
+        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
+        view.get_by_test_id('rec-stop').click()
+        page.evaluate(_HOLD_UPLOADS)
+        page.clock.install()
+        # Freeze the page clock so only run_for() moves the 10 s watch.
+        page.clock.pause_at(page.evaluate('Date.now()') + 1_000)
+        status = view.get_by_test_id('status')
+        spinners = page.locator('.fa-spin, .fa-spinner, .fa-circle-notch, .animate-spin, [class*="spinner"]')
+        view.get_by_test_id('rec-send').click()
+        page.wait_for_function('window.__heldUploads.length === 1')
+
+        page.evaluate(_UPLOAD_EVENT, ['loadstart', 0])
+        page.evaluate(_UPLOAD_EVENT, ['progress', 60])
+        expect(status).to_have_text('Wird gesendet … 60 %')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('progress')
+
+        page.clock.run_for(9_999)
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        page.clock.run_for(1)
+        expect(view.get_by_test_id('upload-slow')).to_have_text(_SLOW)
+        expect(status).to_have_text('Wird gesendet … 60 %' + _SLOW)
+        expect(spinners.filter(visible=True)).to_have_count(0)
+        capture('slow')
+
+        page.evaluate(_UPLOAD_EVENT, ['progress', 80])
+        expect(status).to_have_text('Wird gesendet … 80 %')
+        page.evaluate(_UPLOAD_EVENT, ['load', 100])
+        expect(status).to_have_text('Empfang wird bestätigt …')
+        page.clock.resume()
+        with page.expect_response(app_base + '/upload') as upload:
+            page.evaluate('window.__heldUploads[0].release()')
+        assert upload.value.status == 202, upload.value.text()
+        expect(status).to_contain_text('Noch nicht eingereicht')
+        view.get_by_test_id('save-draft').click()
+        view.get_by_test_id('submit-draft').click()
+        target = view.get_by_test_id('send-default')
+        expect(target).not_to_be_empty()
+        label = target.inner_text()
+        view.get_by_role('button', name='Jetzt einreichen').click()
+        expect(status).to_have_text(f'Eingereicht. Ziel: {label}')
+        expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        assert page.evaluate('window.__heldUploads.length') == 1
     finally:
         context.close()

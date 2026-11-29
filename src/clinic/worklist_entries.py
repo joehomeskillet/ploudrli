@@ -247,7 +247,8 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
 
     found = []
     for dictation, row, recording in query:
-        if (not admin and actor not in (dictation.author_user_id, row.assignee_user_id)
+        if (row is not None and not admin
+                and actor not in (dictation.author_user_id, row.assignee_user_id)
                 and dictation.id not in review):
             target = workflow.read_routing_target(row)
             if target is not None and target.mode == 'self_correction':

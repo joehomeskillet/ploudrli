@@ -28,7 +28,9 @@
 
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
-import { createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable, LABELS, receiptDictationId } from './recorder-phases-ui.js';
+import {
+    createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable, LABELS, receiptDictationId, UPLOAD_PROGRESS,
+} from './recorder-phases-ui.js';
 import { createRecordLevelController } from './record-level-ui.js';
 import { createPedalController } from './pedal-ui.js';
 import { CATEGORIES, RequiredCategories } from './categories-ui.js';
@@ -50,6 +52,7 @@ const FIELD_TOUCH = `${TOUCH}; border-color: var(--ui-text-muted)`;
 const LINK = `${TOUCH}; display: inline-flex; align-items: center; text-decoration: underline`;
 const MICROPHONE_ICON = 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M8 22h8';
 const DRAFT_EDIT_ACTION = { title: 'rename', notes: 'rename', priority: 'priority', deadline_date: 'priority' };
+const UPLOAD_STALL_MS = 10_000;
 
 export const TEXT = Object.freeze({
     title: 'Neue Aufnahme',
@@ -69,6 +72,9 @@ export const TEXT = Object.freeze({
     localDenied: 'Dateien auf diesem Gerät zu speichern oder hier zu öffnen ist nicht freigegeben.',
     upload: LABELS.send,
     uploading: LABELS.sending,
+    sendingBytes: 'Wird gesendet …',
+    awaitingReceipt: 'Empfang wird bestätigt …',
+    slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
     recordingControls: 'Aufnahmesteuerung',
     pairHandmic: 'Handmikrofon koppeln',
     startFailed: 'Prüfen Sie Ihr Mikrofon oder wählen Sie „oder Datei hochladen“.',
@@ -277,6 +283,53 @@ export function createRecordingViewController(options) {
         notify();
     });
 
+    // Upload progress of the running attempt: real bytes sent, and a calm note after 10 s without progress.
+    let uploadProgress = null;
+    async function trackUpload(run) {
+        if (uploadProgress) return run();
+        const attempt = { started: false, loaded: 0, percent: null, awaitingReceipt: false, slow: false, timer: null };
+        const watch = () => {
+            clearTimeout(attempt.timer);
+            attempt.slow = false;
+            attempt.timer = attempt.awaitingReceipt ? null : setTimeout(() => {
+                attempt.slow = true;
+                notify();
+            }, UPLOAD_STALL_MS);
+        };
+        const onEvent = ({ type, detail = {} }) => {
+            if (uploadProgress !== attempt || state.disposed) return;
+            attempt.started = true;
+            if (type === 'loadstart') {
+                Object.assign(attempt, { loaded: 0, percent: null, awaitingReceipt: false });
+            } else if (type === 'load') {
+                Object.assign(attempt, { percent: null, awaitingReceipt: true });
+            } else if (!attempt.awaitingReceipt && detail.loaded > attempt.loaded) {
+                attempt.loaded = detail.loaded;
+                attempt.percent = detail.lengthComputable && detail.total > 0
+                    ? Math.min(100, Math.floor(100 * detail.loaded / detail.total)) : null;
+            } else {
+                return;
+            }
+            watch();
+            notify();
+        };
+        const types = ['loadstart', 'progress', 'load'];
+        uploadProgress = attempt;
+        for (const type of types) UPLOAD_PROGRESS.addEventListener(type, onEvent);
+        watch();
+        try {
+            return await run();
+        } finally {
+            for (const type of types) UPLOAD_PROGRESS.removeEventListener(type, onEvent);
+            clearTimeout(attempt.timer);
+            if (uploadProgress === attempt) {
+                uploadProgress = null;
+                if (!state.disposed) notify();
+            }
+        }
+    }
+    const transfer = () => (phase() === 'sending' && allowed() && !state.disposed ? uploadProgress : null);
+
     const denied = (code) => ({ ok: false, code: code });
     const recorderIdle = () => ['title', 'ready'].includes(machine.getState().phase);
     const recorderBusy = () => starting || !recorderIdle();
@@ -393,7 +446,8 @@ export function createRecordingViewController(options) {
         notify();
         let receipt = null;
         try {
-            receipt = await opts.uploadFile(state.file, undefined, { ...uploadOptions(), recordingType });
+            const file = state.file;
+            receipt = await trackUpload(() => opts.uploadFile(file, undefined, { ...uploadOptions(), recordingType }));
         } catch (e) {
             receipt = null;
         }
@@ -763,7 +817,8 @@ export function createRecordingViewController(options) {
     }
 
     function send() {
-        return machine.send(opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : undefined);
+        const options = opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : undefined;
+        return trackUpload(() => machine.send(options));
     }
 
     function start(kind = null) {
@@ -992,6 +1047,8 @@ export function createRecordingViewController(options) {
         if (localMessage) return routing ? `${localMessage} ${TEXT[routing]}` : localMessage;
         if (submission) return TEXT[submission];
         if (sendPreview) return '';
+        const upload = transfer();
+        if (upload?.started) return upload.awaitingReceipt ? TEXT.awaitingReceipt : TEXT.sendingBytes;
         if (!privateTake() && created() && categoryLoad === 'failed') return TEXT.categoriesFailed;
         if (!privateTake() && created() && categoryLoad === 'loading') return TEXT.categoriesLoading;
         const s = machine.getState();
@@ -1133,6 +1190,8 @@ export function createRecordingViewController(options) {
             canSaveRecording: !opts.draftMetadata && !privateTake() && !routing && state.mode === 'record'
                 && !categorySets.length && !s.receipt && ['review', 'failed'].includes(s.phase),
             message: message() || (created() && s.phase === 'sent' ? TEXT.sent : ''),
+            uploadPercent: transfer()?.percent ?? null,
+            slowUpload: transfer()?.slow ? TEXT.slowUpload : '',
             surface: surface(),
         };
     }
@@ -1185,6 +1244,8 @@ export function createRecordingViewController(options) {
         retryTimer = null;
         clearMicrophoneChoice();
         pedal?.detach();
+        clearTimeout(uploadProgress?.timer);
+        uploadProgress = null;
         fileGeneration += 1;
         unsubscribeMachine();
         listeners.clear();
@@ -1295,8 +1356,11 @@ export const RECORDING_TEMPLATE = `
     </p>
     <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
        :class="{ 'recorder-status-live': m.phase === 'recording' }"
-       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}
-      <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">Ziel: {{ m.confirmedTarget }}</span>
+       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}<span
+         v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
+         style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
+         v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span>
+      <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span>
     </p>
     <div v-if="selectedType && m.mode === 'record' && !choosingRecording"
          :class="{ 'recorder-template': recorderScreen }" style="margin-bottom: var(--ui-space-4)">
