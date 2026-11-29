@@ -331,7 +331,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const [{ registerRecordingView }, { registerLiveView }, { registerArchiveView }, { registerImportView },
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
-                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder },
+                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder, postClinicUpload },
                 { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
@@ -358,6 +358,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 createTooltip,
                 getUploadCsrfToken,
                 createClinicRecorder,
+                postClinicUpload,
                 createManagedRecorderDrafts,
             };
         } catch (error) {
@@ -1238,8 +1239,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const deferredInstallPrompt = ref(null);
             const showInstallButton = ref(false);
             const isPWAInstalled = ref(false);
-            const notificationPermission = ref('default');
-            const pushSubscription = ref(null);
             const appBadgeCount = ref(0);
             const currentMediaMetadata = ref(null);
             const isMediaSessionActive = ref(false);
@@ -2591,7 +2590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 // PWA Features
                 deferredInstallPrompt, showInstallButton, isPWAInstalled,
-                notificationPermission, pushSubscription, appBadgeCount,
+                appBadgeCount,
                 currentMediaMetadata, isMediaSessionActive,
 
                 videoRetentionEnabled, keepAudioOnly, maxAudioOnlyVideoSizeMB,
@@ -3426,10 +3425,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (takeId) body.append('clinic_take_id', takeId);
                 if (recording_type) body.append('recording_type', recording_type);
-                const token = clinicMenu ? await clinicMenu.getUploadCsrfToken() : null;
-                const response = await fetch('/upload', { method: 'POST', headers: token ? { 'X-CSRFToken': token } : {}, body, signal });
-                if (!response.ok) throw new Error('upload_failed');
-                const receipt = await response.json();
+                // XHR reports the bytes sent, so the view shows progress instead of a spinner.
+                const receipt = await clinicMenu.postClinicUpload(body, file.size);
                 if (receipt?.dictation_id) clinicWorklist?.client.markDictationChanged();
                 return receipt;
             };
@@ -3578,7 +3575,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicOffline.value?.dispose();
                 });
             }
-            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value);
+            const clinicRecorder = clinicMenu?.createClinicRecorder(audioComposable, state, clinicUploadFile, () => clinicOffline.value, clinicFormats);
             const clinicRecorderMount = ref(null);
             const clinicRecorderTake = ref(false);
             const clinicRecorderCanSend = ref(false);

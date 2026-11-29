@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { createClinicRecorder, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
     registerRecordingView,
@@ -1232,5 +1232,110 @@ describe('view registration and setup', () => {
     it('throws without Vue', () => {
         expect(() => RecordingView.setup({ currentUser: { id: 1 }, recorder: recorder(), uploadFile() {} }, {}))
             .toThrow('Vue is required');
+    });
+});
+
+describe('upload progress (PB-02)', () => {
+    const emit = (type, detail = {}) => UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(type, { detail }));
+
+    function pendingUploads() {
+        const attempts = [];
+        const uploadFile = vi.fn(() => new Promise((resolve, reject) => { attempts.push({ resolve, reject }); }));
+        return { attempts, uploadFile };
+    }
+
+    async function fileSending(uploadFile) {
+        const made = make({ uploadFile });
+        made.c.setMode('file');
+        made.c.selectFile(audio());
+        made.c.selectFileType('bericht');
+        return { ...made, sending: made.c.sendFile() };
+    }
+
+    it('shows the real percentage and the calm note only after 10 s without new bytes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null, slowUpload: '' });
+        emit('loadstart', { loaded: 0, total: 100, lengthComputable: true });
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: 60, slowUpload: '' });
+        vi.advanceTimersByTime(9_999);
+        emit('progress', { loaded: 60, total: 100, lengthComputable: true });
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model()).toMatchObject({
+            uploadPercent: 60, slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
+        });
+        emit('progress', { loaded: 61, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ uploadPercent: 61, slowUpload: '' });
+        emit('load', { loaded: 100, total: 100, lengthComputable: true });
+        expect(c.model()).toMatchObject({ message: 'Empfang wird bestätigt …', uploadPercent: null, slowUpload: '' });
+        vi.advanceTimersByTime(30_000);
+        expect(c.model().slowUpload).toBe('');
+        attempts[0].resolve({ dictation_id: 'd-9' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the calm note when no progress event arrives at all, without a percentage for unknown sizes', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        vi.advanceTimersByTime(9_999);
+        expect(c.model().slowUpload).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        emit('progress', { loaded: 10, total: 0, lengthComputable: false });
+        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: null, slowUpload: '' });
+        attempts[0].reject(new Error('timeout'));
+        expect((await sending).code).toBe('no_receipt');
+        expect(c.model()).toMatchObject({ message: TEXT.fileFailed, uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('starts each retry fresh and drops progress after leaving the view', async () => {
+        vi.useFakeTimers();
+        const { attempts, uploadFile } = pendingUploads();
+        const { c, sending } = await fileSending(uploadFile);
+        emit('progress', { loaded: 90, total: 100, lengthComputable: true });
+        attempts[0].reject(new Error('error'));
+        expect((await sending).code).toBe('no_receipt');
+        const retry = c.sendFile();
+        expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null });
+        emit('progress', { loaded: 20, total: 100, lengthComputable: true });
+        expect(c.model().uploadPercent).toBe(20);
+        await c.dispose();
+        emit('progress', { loaded: 75, total: 100, lengthComputable: true });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+        attempts[1].resolve({ dictation_id: 'd-9' });
+        expect((await retry).code).toBe('stale');
+    });
+
+    it('tracks the microphone take upload the same way', async () => {
+        vi.useFakeTimers();
+        let finish;
+        const rec = recorder(() => new Promise((resolve) => { finish = resolve; }));
+        const { c } = make({ recorder: rec });
+        await toReview(c);
+        const sending = c.send();
+        emit('loadstart', { loaded: 0, total: 200, lengthComputable: true });
+        emit('progress', { loaded: 120, total: 200, lengthComputable: true });
+        expect(c.model()).toMatchObject({ phase: 'sending', message: 'Wird gesendet …', uploadPercent: 60 });
+        vi.advanceTimersByTime(10_000);
+        expect(c.model().slowUpload).toBe(TEXT.slowUpload);
+        finish({ id: 'rec-1' });
+        expect((await sending).ok).toBe(true);
+        expect(c.model()).toMatchObject({ uploadPercent: null, slowUpload: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shows the percentage and the note in the status line, without a spinner', () => {
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-percent"');
+        expect(RECORDING_TEMPLATE).toContain('data-testid="upload-slow"');
+        expect(RECORDING_TEMPLATE).not.toMatch(/spinner|animate-spin|fa-circle-notch/);
     });
 });

@@ -623,7 +623,7 @@ export function createCorrectionViewController(options) {
     }
 
     /** Element holding the aligned words; the highlighter marks [data-link] children and follows them. */
-            function bindAlignmentRoot(node) {
+    function bindAlignmentRoot(node) {
         const root = isNode(node) ? node : null;
         if (root === alignmentRoot) return;
         alignmentRoot = root;
@@ -2079,9 +2079,9 @@ export const CorrectionBody = {
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             ...entryModal, entryAllowed: canAddPhrase, entryListName: 'Eigene Liste', addSelectedPhrase, canAddPhrase,
+            SessionTransportNotice,
             onQuery, onReplacement, onCase, onSelectionCase, countLabel, SHORTCUTS, toolStatus, workerLabel, templatesOpen, pickTemplate, drawer, drawerTitle, drawerClose, closeDrawer, toggleDrawer, unsavedSuffix,
             repeatState: c.repeat.state, REPEAT_TEXT,
-            SessionTransportNotice,
             documentMode, doc, setRunRoot, currentRun, selectedNodeIndex, canSeekRun, currentLink, historyState, historyAction,
             FORMATS, formatName, runLabel, insertParagraph, insertManualRun, moveParagraph, documentFeedback, replaceMatches, onRunSelection, onRunInput, onRunPaste, activatePassage,
             text: e.text, canEdit, editAllowed: e.canEdit, dirty: e.dirty, textRevisionId: e.textRevisionId,
@@ -2191,8 +2191,8 @@ export const CorrectionBody = {
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
-      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']"
-              :style="[FOCUS, b.id === 'release' && { minHeight: '48px' }]" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
+      <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' ? 'primary' : '']" :style="FOCUS" style="min-height: 48px"
+              :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
