@@ -32,14 +32,16 @@ from src.clinic.models import (
 )
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
 from src.clinic.routes_recordings import PREFIX, create_blueprint
+from src.clinic.worklist_filters import WorklistFilterStore
 from src.clinic.worklist_layout import LayoutStore
 from src.models import AuditEvent, Group, GroupMembership, Recording, User
 from src.services import audit
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKLIST_ROWS = routes_worklist.PREFIX + "/rows"
 ITEM_KEYS = {"dictation_id", "recording_id", "recording_type", "recorded_at", "time_source", "sort_time", "day", "dictated_by",
              "staff_pools", "lease_holder", "processing_status", "workflow_status", "duration_ms",
-             "case_display", "archived_at", "own_title"}
+             "case_display", "archived_at", "own_title", "in_worklist"}
 
 
 @pytest.fixture(autouse=True)
@@ -113,6 +115,9 @@ def scene():
         login.user_loader(lambda uid: db.session.get(User, int(uid)))
         flask.register_blueprint(create_blueprint(
             lambda actor: worklist_entries.load_entries(actor, include_own_private=True)))
+        flask.register_blueprint(routes_worklist.create_blueprint(
+            worklist_entries.load_entries, WorklistFilterStore(), LayoutStore(),
+            load_case_displays=worklist_entries.case_displays))
 
         @flask.get("/synthetic-login/<int:uid>")
         def browser(uid):
@@ -159,6 +164,7 @@ def test_unauthenticated_is_401_and_contract_shape(scene):
     assert row["processing_status"] == "COMPLETED" and row["workflow_status"] == workflow.TO_WRITE
     assert row["duration_ms"] == 42000
     assert row["archived_at"] is None and row["own_title"] == "Eigener Titel"
+    assert row["in_worklist"] is True
     text = json.dumps(body)
     assert "PATIENT-TITLE-SECRET" not in text and "PAT-SECRET" not in text and "patient" not in text.lower()
 
@@ -216,8 +222,10 @@ def test_recording_type_filters_before_pending_and_paging(scene):
         unknown = _dictation(author, pool_id=scene.pool_a, kind="future-type", status=workflow.DRAFT,
                              meeting=datetime(2026, 1, 2)).id
     client = client_for(scene, scene.a)
-    assert {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]} == {
-        report_id: recording_type.REPORT, sent_report: recording_type.REPORT, unknown: "future-type",
+    listed = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
+    assert unknown not in listed
+    assert listed == {
+        report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
         **{did: kind for kind, did in private_ids.items()},
     }
     query = "?pending_first=1&limit=1&from=2026-11-01"
@@ -275,6 +283,44 @@ def test_invalid_recording_type_filter_returns_problem(scene, kind):
     assert response.status_code == 400
     assert response.mimetype == "application/problem+json"
     assert response.json["code"] == "INVALID_PAYLOAD"
+
+
+def test_membership_matches_worklist_across_pages_and_roles(scene):
+    with app.app_context():
+        author = db.session.get(User, scene.a)
+        typist = db.session.get(User, scene.typist)
+        own = _dictation(author, pool_id=scene.pool_a)
+        assigned = _dictation(author, pool_id=scene.pool_a, assignee=typist)
+        archived = _dictation(author, pool_id=scene.pool_a, status=workflow.TO_ARCHIVE)
+        private = Recording(user_id=author.id, title="Private Aufnahme", status="COMPLETED")
+        db.session.add(private)
+        db.session.flush()
+        note = ClinicDictation(recording_id=private.id, author_user_id=author.id, configured_recording_type="notiz")
+        db.session.add(note)
+        db.session.commit()
+        own_id, assigned_id, archived_id, note_id = own.id, assigned.id, archived.id, note.id
+
+    author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
+    for client, expected in ((author_client, {own_id: True, assigned_id: True, note_id: False}),
+                             (typist_client, {assigned_id: True})):
+        cards = {row["dictation_id"]: row["in_worklist"] for row in get(client).json["items"]}
+        assert cards == expected
+        members = {did for did, member in cards.items() if member is True}
+        first = client.get(WORKLIST_ROWS, query_string={"page_size": 1}).json
+        assert first["total"] == len(members)
+        for did in members:
+            exact = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
+            assert exact.status_code == 200 and exact.json["items"][0]["dictation_id"] == did
+        if client is author_client:
+            later = client.get(WORKLIST_ROWS, query_string={"page_size": 1, "page": 2}).json["items"][0]
+            assert later["dictation_id"] != first["items"][0]["dictation_id"]
+            assert cards[later["dictation_id"]] is True
+
+    assert get(author_client, "?status=zu_archivieren").json["items"][0]["in_worklist"] is False
+    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, own_id)):
+        miss = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
+        assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
+        assert did not in miss.get_data(as_text=True)
 
 
 def test_assignee_and_asr_confirmed_text_are_optional_list_fields(scene):
@@ -506,19 +552,31 @@ def test_admin_list_equals_the_worklist_and_foreign_loads_are_audited(scene):
     with app.app_context():
         own = _dictation(db.session.get(User, scene.admin), pool_id=scene.pool_a, meeting=datetime(2026, 5, 1, 9))
         foreign = _dictation(db.session.get(User, scene.b), pool_id=scene.pool_b, meeting=datetime(2026, 5, 2, 9))
-        own_id, foreign_recording = own.id, foreign.recording_id
+        _dictation(db.session.get(User, scene.b), pool_id=scene.pool_b, meeting=datetime(2026, 5, 3, 9))
+        own_id, foreign_id, foreign_recording = own.id, foreign.id, foreign.recording_id
         baseline = db.session.execute(select(func.max(AuditEvent.id))).scalar_one() or 0
-    response = get(client_for(scene, scene.admin), f"?recording_type={recording_type.REPORT}")
-    listed = {row["dictation_id"] for row in response.json["items"]}
+    exact = client_for(scene, scene.admin).get(WORKLIST_ROWS, query_string={"dictation_id": foreign_id})
+    assert exact.status_code == 200
+    audit.flush()
+    with app.app_context():
+        rows = AuditEvent.query.filter(AuditEvent.id > baseline, AuditEvent.actor_user_id == scene.admin,
+                                       AuditEvent.event == "recording.content.read").all()
+        assert [row.recording_id for row in rows] == [foreign_recording]
+    client = client_for(scene, scene.admin)
+    listed = {row["dictation_id"] for row in get(client).json["items"]}
+    filtered = get(client, f"?recording_type={recording_type.REPORT}")
+    assert filtered.status_code == 200
+    report_ids = {row["dictation_id"] for row in filtered.json["items"]}
     assert own_id in listed
     audit.flush()
     with app.app_context():
         snapshot = routes_worklist.get_worklist(
             worklist_entries.load_entries(scene.admin), policy.build_subject(scene.admin), LayoutStore(),
             page_size=100)
-        assert listed == {row["dictation_id"] for row in snapshot.page.items
-                          if db.session.get(ClinicDictation, row["dictation_id"]).recording_type
-                          == recording_type.REPORT}
+        assert listed == {row["dictation_id"] for row in snapshot.page.items}
+        assert report_ids == {row["dictation_id"] for row in snapshot.page.items
+                              if db.session.get(ClinicDictation, row["dictation_id"]).recording_type
+                              == recording_type.REPORT}
         rows = AuditEvent.query.filter(AuditEvent.id > baseline, AuditEvent.actor_user_id == scene.admin,
                                        AuditEvent.event == "recording.content.read").all()
         assert foreign_recording in {row.recording_id for row in rows}  # W12 audit of the foreign load

@@ -35,7 +35,7 @@ export const TEXT = Object.freeze({
     pendingSaved: 'Diese Aufnahmen sind gespeichert.',
     checkReceipt: 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.',
     searchLabel: 'Aufnahmen durchsuchen',
-    searchPlaceholder: 'Person, Gruppe, Fallnummer',
+    searchPlaceholder: 'Person, Schreibdienst, Fallnummer',
     periodAny: 'Alle Zeiten',
     periodToday: 'Heute',
     period7: 'Letzte 7 Tage',
@@ -88,13 +88,13 @@ export const TEXT = Object.freeze({
     reset: 'Zurücksetzen',
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
-    roleFilters: 'Gruppe und Diktierende',
+    roleFilters: 'Schreibdienst und Diktierende',
     filtersShow: 'Filter anzeigen',
     filtersHide: 'Filter ausblenden',
     authorId: 'Diktiert von',
-    poolId: 'Gruppe',
+    poolId: 'Schreibdienst',
     authorAny: 'Alle Diktierenden',
-    poolAny: 'Alle Gruppen',
+    poolAny: 'Alle Schreibdienste',
     statusAny: 'Alle Status',
     range: 'Zeitraum',
     activeFilters: 'Aktive Filter',
@@ -209,6 +209,12 @@ export function statusBadge(status) {
     }
 }
 
+const PROCESSING_DETAIL = Object.freeze({
+    QUEUED: 'Transkription wartet', PENDING: 'Transkription wartet',
+    PROCESSING: 'Transkription läuft', RUNNING: 'Transkription läuft',
+    FAILED: 'Transkription fehlgeschlagen',
+});
+
 function nextStep(item, pools, userId) {
     const mine = (person) => userId != null && person?.id != null && String(person.id) === String(userId);
     const wait = (label) => ({ label: label + ' – Sie müssen nichts tun', needsAction: false });
@@ -256,14 +262,6 @@ const STATUS_TINT = Object.freeze({
     abgenommen: 'erledigt', fertiggestellt: 'erledigt', zu_archivieren: 'erledigt', zu_loeschen: 'erledigt',
 });
 
-const TRANSCRIPTION_PHASE = Object.freeze({
-    QUEUED: 'Transkription wartet',
-    PENDING: 'Transkription wartet',
-    PROCESSING: 'Transkription läuft',
-    RUNNING: 'Transkription läuft',
-    FAILED: 'Transkription fehlgeschlagen',
-});
-
 /** One contract item to the flat shape the template renders. Reads contract fields only. */
 export function toViewRow(item, userId) {
     const source = item && item.time_source;
@@ -279,14 +277,14 @@ export function toViewRow(item, userId) {
     if (!isReport) next = { label: typeLabel ? TEXT.privateRecording : 'Der nächste Schritt ist nicht bekannt', needsAction: false };
     else if (sendAttention === 'unconfirmed') next = { label: TEXT.checkReceipt, needsAction: true };
     else next = nextStep(item, pools, userId);
-    const processingState = String(item.processing_status || '').toUpperCase();
-    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingState);
+    const processingStatus = String(item.processing_status || '').toUpperCase();
+    const processingActive = ['QUEUED', 'PENDING', 'PROCESSING', 'RUNNING'].includes(processingStatus);
     let processing = '';
     if (item.text_created === true) processing = 'Text erstellt';
     else if (processingActive) processing = 'Text wird erstellt';
-    else if (processingState === 'FAILED') processing = 'Text konnte nicht erstellt werden';
-    const transcriptionPhase = item.text_created !== true && Object.hasOwn(TRANSCRIPTION_PHASE, processingState)
-        ? TRANSCRIPTION_PHASE[processingState] : '';
+    else if (processingStatus === 'FAILED') processing = 'Text konnte nicht erstellt werden';
+    const preparing = ['vorbereitung_offline', 'vorbereitung_online'].includes(item.workflow_status);
+    const processingDetail = !preparing && item.text_created !== true ? (PROCESSING_DETAIL[processingStatus] || '') : null;
     const seconds = Number.isFinite(item.duration_ms) ? Math.round(item.duration_ms / 1000) : null;
     const time = formatTime(item.sort_time || item.recorded_at);
     const heading = item.case_display ? TEXT.caseId + ' ' + item.case_display : item.capture_label || TEXT.dictation;
@@ -320,7 +318,7 @@ export function toViewRow(item, userId) {
         needsAction: next.needsAction,
         sendAttention,
         processing,
-        transcriptionPhase,
+        processingDetail,
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),
         caseDisplay: item.case_display || '',

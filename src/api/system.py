@@ -272,7 +272,6 @@ def get_config():
             from src.clinic import pools, recipient_defaults, web_ingest
 
             pool_id = web_ingest.author_pool_for(actor.id)
-            staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
             target = None
             if pool_id:
                 try:
@@ -280,7 +279,8 @@ def get_config():
                 except recipient_defaults.RecipientDefaultError:
                     target = None
             self_correction = target is not None and target.mode == 'self_correction'
-            if staff_pools and not self_correction:
+            staff_pools = pools.routable_staff_pools(pool_id) if pool_id and not self_correction else []
+            if staff_pools:
                 response = jsonify(routable=True, staff_service_names=pools.staff_service_names(staff_pools))
             else:
                 response = jsonify(routable=self_correction)

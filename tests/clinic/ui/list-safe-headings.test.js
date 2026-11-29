@@ -47,8 +47,10 @@ describe('safe primary list headings', () => {
         expect(RecordingsView.template).toContain(`:id="'crv-next-' + r.key"`);
         expect(RecordingsView.template).toContain('{{ r.nextStep }}');
         expect(RecordingsView.template).toContain('data-testid="recording-text-state">{{ r.processing }}</span>');
-        expect(RecordingsView.template).not.toContain('Arbeitsstand:');
-        expect(RecordingsView.template).not.toContain('Spracherkennung:');
+        expect(RecordingsView.template.match(/Arbeitsstand:/g)).toHaveLength(1);
+        expect(RecordingsView.template).toContain(`class="cl-sr-only">Arbeitsstand:</span>`);
+        expect(RecordingsView.template.match(/Spracherkennung:/g)).toHaveLength(1);
+        expect(RecordingsView.template).toContain(`class="cl-sr-only">Spracherkennung: </span>`);
         expect(RecordingsView.template).toContain(':aria-describedby=');
         expect(dictationLabel({ ...item, created_at: item.sort_time })).toBe('Diktat vom 20.11.2026, 09:30');
         expect(dictationLabel(item)).toBe('Diktat');
