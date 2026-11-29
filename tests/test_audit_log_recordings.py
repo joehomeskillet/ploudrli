@@ -283,7 +283,7 @@ def test_web_and_api_deletion_are_recorded_once_and_the_rows_survive(created):
     assert SENTINEL not in _dump(rows)
 
 
-def test_rows_survive_the_deletion_of_the_account(created):
+def test_account_deletion_refusal_preserves_content_and_audit_rows(created):
     admin = make_user(created, prefix='adm', is_admin=True)
     user = make_user(created)
     recording = make_recording(user)
@@ -293,11 +293,10 @@ def test_rows_survive_the_deletion_of_the_account(created):
     viewed = rows_after(0, 'recording.viewed', recording_id=recording_id, actor_user_id=user_id)
     assert viewed
     resp = client_for(admin).delete(f'/admin/users/{user_id}')
-    assert resp.status_code == 200, resp.data[:300]
-    created.remove(user_id)
-    rows = rows_after(start, 'recording.deleted')
-    assert [(r.recording_id, r.recording_owner_id, r.details, r.actor_user_id) for r in rows] == [
-        (recording_id, user_id, {'reason': 'account_deleted'}, admin.id)]
+    assert resp.status_code == 403, resp.data[:300]
+    assert resp.json['code'] == 'disable_instead'
+    assert rows_after(start, 'recording.deleted') == []
+    assert db.session.get(Recording, recording_id).user_id == user_id
     assert db.session.get(AuditEvent, viewed[-1].id) is not None
 
 

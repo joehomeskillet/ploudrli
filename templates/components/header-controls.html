@@ -3,7 +3,7 @@
     Vue app; the other pages mount static/js/global-header.js on
     page-header.html, which provides the same state and methods, so every
     page shows the same header. Vue delimiters are ${ }. -#}
-{% if clinic_mode %}
+{% if clinic_admin_header or clinic_mode %}
 {#- CLINIC_MODE (v8-110): the header controls of the V8 prototype (03_Prototyp/index.html topbar): the menu
     "Verwaltung & Seiten", the accent button "Neue Aufnahme", the connection indicator and the avatar with the
     account menu. The wrapper carries the root class so the controls are styled on every page that includes
@@ -118,8 +118,8 @@
             </a>
             {% if current_user.is_admin %}
             <a href="/admin" role="menuitem"><i class="fas fa-user-shield" aria-hidden="true"></i><span v-text="t('admin.title')"></span></a>
-            {% elif is_group_admin or can_create_groups %}
-            <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span v-text="t('nav.groupManagement')"></span></a>
+            {% elif can_manage_clinic_team %}
+            <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span>Team verwalten</span></a>
             {% endif %}
             {% if current_user.keyboard_shortcuts is not sameas false %}
             <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()" class="v8-item hidden md:flex">
@@ -252,10 +252,10 @@
                 <i class="fas fa-user-shield mr-2 w-4 text-center"></i>
                 <span v-text="t('admin.title')"></span>
             </a>
-            {% elif is_group_admin or can_create_groups %}
+            {% elif can_manage_clinic_team %}
             <a href="/group-management" class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
                 <i class="fas fa-users-cog mr-2 w-4 text-center"></i>
-                <span v-text="t('nav.groupManagement')"></span>
+                <span>Team verwalten</span>
             </a>
             {% endif %}
             {#- The keyboard shortcuts help (static/js/modules/utils/shortcut-help.js).

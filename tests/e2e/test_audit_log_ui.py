@@ -24,6 +24,8 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -37,6 +39,15 @@ playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("S
 
 from browser_checks import PageProblems, check_common, en, login, open_page  # noqa: E402
 from smoke_env import read_example  # noqa: E402
+
+if playwright_api is not None:
+    sys.path.insert(0, str(Path(HERE).parent / "clinic"))
+    from test_wp_mount_admin import (  # noqa: F401
+        ADMIN_EMAIL as CLINIC_ADMIN_EMAIL,
+        PASSWORD as CLINIC_PASSWORD,
+        browser as clinic_browser,
+        live_server,
+    )
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
 _example = read_example()
@@ -59,12 +70,14 @@ CHANGES = 55
 class Admin:
     """The seeded admin in one browser context."""
 
-    def __init__(self, browser):
-        self.context = browser.new_context(viewport=DESKTOP, locale="en-US",
-                                           service_workers="block")
+    def __init__(self, browser, *, base=BASE, email=ADMIN_EMAIL, password=ADMIN_PASSWORD, context=None):
+        self.base = base
+        self.context = context if context is not None else browser.new_context(
+            viewport=DESKTOP, locale="en-US", service_workers="block"
+        )
         self.page = self.context.new_page()
-        self.problems = PageProblems(self.page, BASE)
-        login(self.page, BASE, ADMIN_EMAIL, ADMIN_PASSWORD)
+        self.problems = PageProblems(self.page, base)
+        login(self.page, base, email, password)
         # The account bootstrap populates this fresh browser's storage from the
         # server. Keep the original choices across all parametrized theme visits.
         theme, dark = self.page.evaluate("() => [localStorage.getItem('uiTheme'), localStorage.getItem('darkMode')]")
@@ -78,7 +91,7 @@ class Admin:
 
     def api(self, method, path, data=None):
         headers = {"X-CSRFToken": self.csrf(), "Content-Type": "application/json"}
-        return self.page.request.fetch(f"{BASE}{path}", method=method, headers=headers,
+        return self.page.request.fetch(f"{self.base}{path}", method=method, headers=headers,
                                        data=json.dumps(data) if data is not None else None)
 
     def setting(self, key, value, setting_type="string"):
@@ -86,7 +99,7 @@ class Admin:
         assert response.ok, f"could not save {key}: HTTP {response.status}"
 
     def open_admin(self):
-        open_page(self.page, self.problems, BASE, "/admin")
+        open_page(self.page, self.problems, self.base, "/admin")
 
     def open_tab(self):
         page = self.page
@@ -192,7 +205,7 @@ def admin(browser):
 def test_the_tab_lists_events_newest_first(admin):
     page = admin.page
     tab = page.locator("[data-audit-tab]")
-    assert tab.inner_text().strip() == en("auditLog.tab")
+    assert tab.inner_text().strip() == "System-Auditprotokoll"
     admin.open_tab()
     heads = [text.strip().lower() for text in page.locator(f"{TAB} [data-audit-table] thead th").all_inner_texts()]
     assert heads == [en(f"auditLog.{key}").lower() for key in ("time", "user", "event", "recording", "address", "result")]
@@ -382,23 +395,49 @@ def test_export_links_carry_the_filters(admin):
     admin.check("export")
 
 
-def test_view_activity_opens_the_tab_for_one_user(admin):
+@pytest.fixture
+def activity_admin(live_server, clinic_browser):
+    base, _ = live_server
+    with clinic_browser.new_context(viewport=DESKTOP, locale="en-US", service_workers="block") as context:
+        context.route(re.compile(r"^https?://"), lambda route: (
+            route.continue_() if route.request.url.startswith(f"{base}/") else route.abort()
+        ))
+        refused = context.new_page()
+        refused.goto(f"{base}/login")
+        refused.fill("input[name=email]", CLINIC_ADMIN_EMAIL)
+        refused.fill("input[name=password]", "not-the-password")
+        refused.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
+        refused.wait_for_load_state("load")
+        assert refused.url.startswith(f"{base}/login")
+        refused.close()
+        yield Admin(clinic_browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)
+
+
+@pytest.mark.parametrize("live_server", ["paged_accounts"], indirect=True)
+def test_view_activity_opens_the_tab_for_one_user(activity_admin):
+    admin = activity_admin
     page = admin.page
-    page.locator("nav.tabs button.tab").first.click()
-    row = page.locator("tbody tr", has=page.locator("td", has_text=re.compile(rf"^{re.escape(ADMIN_EMAIL)}$"))).first
-    row.wait_for(state="visible", timeout=10000)
-    user_id = row.locator("td").first.inner_text().strip()
-    username = row.locator("td").nth(1).inner_text().strip()
-    action = row.locator("[data-audit-view-activity]")
-    assert action.get_attribute("title") == en("auditLog.viewActivity")
-    action.click()
+    # This synthetic admin has no statistics grant or staging collection.
+    admin.problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+    admin.problems.expect(404, "/api/clinic/v1/statistics/collection")
+    assert page.goto(f"{admin.base}/admin").status == 200
+    response = admin.api("GET", "/admin/users?search=" + quote(CLINIC_ADMIN_EMAIL))
+    assert response.ok
+    user = next(row for row in response.json()["users"] if row["email"] == CLINIC_ADMIN_EMAIL)
+    user_id, username = str(user["id"]), user["username"]
+    accounts = page.get_by_test_id("clinic-users-view")
+    accounts.locator("#usr-login-account").select_option(user_id)
+    accounts.get_by_role("button", name="Anmelderichtlinie öffnen").click()
+    activity = accounts.get_by_role("link", name="Systemaktivität dieses Kontos")
+    assert activity.get_attribute("href") == f"/admin#/system/audit?konto={user_id}"
+    activity.click()
     page.locator(f"{TAB} [data-audit-table]").wait_for(state="visible", timeout=10000)
     admin.loaded()
     assert page.locator(f'{TAB} [data-audit-filter="user"]').input_value() == user_id
     rows = admin.rows()
     # The account as actor, or as the target of an event without an account
     # (the refused sign-in).
-    assert rows and all(row["user"] in (username, en("auditLog.actors.anonymous")) for row in rows), rows[:3]
+    assert rows and all(row["user"] in (username, "Nicht angemeldet") for row in rows), rows[:3]
     assert all(row["event"] == "auth.login.failed" for row in rows if row["user"] != username)
     admin.filter("outcome", "failed")
     assert {row["event"] for row in admin.rows()} == {"auth.login.failed"}

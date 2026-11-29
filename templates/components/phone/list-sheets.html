@@ -45,9 +45,9 @@
     <a href="/admin" class="ph-row" data-phone-menu-item="admin">
         <i class="fas fa-user-shield" aria-hidden="true"></i><span class="ph-row__label" v-text="t('admin.title')"></span>
     </a>
-    {% elif is_group_admin or can_create_groups %}
+    {% elif can_manage_clinic_team %}
     <a href="/group-management" class="ph-row" data-phone-menu-item="groups">
-        <i class="fas fa-users-cog" aria-hidden="true"></i><span class="ph-row__label" v-text="t('nav.groupManagement')"></span>
+        <i class="fas fa-users-cog" aria-hidden="true"></i><span class="ph-row__label">Team verwalten</span>
     </a>
     {% endif %}
     {% endif %}
