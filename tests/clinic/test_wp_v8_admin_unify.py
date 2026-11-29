@@ -51,6 +51,7 @@ def test_navigation_lists_every_function_once_and_lands_on_users(live_server, br
     base, _ids = live_server
     page, js_errors = _open_admin(browser, base)
     page.locator("[data-testid=clinic-v8-view-users]").wait_for(state="visible", timeout=20000)
+    page.get_by_test_id("clinic-v8-nav").locator("summary", has_text="Weitere Einstellungen").click()
     labels = _nav_labels(page)
     assert sorted(labels) == sorted(set(labels)), labels  # no label twice
     # Statistics requires a separate grant. Directory status remains available to

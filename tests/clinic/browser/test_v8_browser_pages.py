@@ -120,6 +120,7 @@ def _case_id(case) -> str:
 @pytest.mark.parametrize("case", MOUNTED, ids=_case_id)
 def test_mounted_page(case, browser, app_base, role_states, axe_js, commit, strict):
     page_entry, role, size, theme = case
+    width, _ = support.RECORDER_VIEWPORTS[size]
     stem = f"{commit}__{_case_id(case)}"
     state = {"cookies": [], "origins": []} if role == "anonymous" else role_states[role]
     context = browser.new_context(storage_state=state, **support.recorder_context_options(size),
@@ -228,11 +229,14 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         capture("_drawer")
         return
 
-    row = page.locator(".worktable tr[data-row]" if page_id == "P02" else ".recording-row").first
+    row = page.locator(".recording-row").first
     row.scroll_into_view_if_needed()
     capture("_rows")
 
     if page_id == "P02":
+        table_toggle = page.get_by_test_id("worklist-table-toggle")
+        touch_target(table_toggle)
+        table_toggle.click()
         touch_target(page.locator(".worktable th.check label"))
         touch_target(page.locator(".worktable td.check label").first)
         for name in ("filter", "view"):
@@ -267,10 +271,10 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
         page.v8_notes = []
         next(entry for entry in support.PAGES if entry.page_id == page_id).show(page, app_base)
         if page_id == "P04":
-            # Q-RD: recording settings belong to the recorder after template selection.
+            # RX-152 places the settings beside the recording purpose controls.
             recorder = page.get_by_test_id("clinic-recording-view")
             recorder.get_by_test_id("rec-start-notiz").click()
-            recorder.get_by_text("Aufnahmeeinstellungen", exact=True).click()
+            recorder.get_by_text("Weitere Einstellungen", exact=True).click()
             label = recorder.get_by_test_id("vox-status")
             expect(label).to_be_visible()
         else:
@@ -504,7 +508,7 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         config = page.get_by_role("region", name="Profilkonfiguration")
         settings = config.get_by_text("Quellen und Speichern einstellen", exact=True)
         mode = config.get_by_label("Quellenzuordnung", exact=True)
-        batch_source = config.get_by_label("Quelle für Hintergrund-Erkennung", exact=True)
+        batch_source = config.get_by_label("Gerät für nachträgliche Erkennung", exact=True)
         rule = config.get_by_label("Speicherregel", exact=True)
         settings.click()
         expect(mode).to_have_value("shared")

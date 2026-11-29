@@ -51,7 +51,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.locator("[data-user-menu-toggle]").first.click()
     menu = page.locator("[data-user-menu-dropdown]")
     menu.locator('a[href="/admin"]').click()
-    nav.get_by_role("button", name="Schreibkräfte-Pools").click()
+    nav.get_by_role("button", name="Schreibpools", exact=True).click()
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibpools"]
     page.goto(base + "/admin")
@@ -88,7 +88,7 @@ def test_account_actions_and_active_pool_group_have_clear_context(live_server, b
     user_region = users.get_by_role("region", name="Konten", exact=True)
     user_region.get_by_label("Anmelderichtlinie für").wait_for()
     assert user_region.get_by_role("button", name="Anmelderichtlinie öffnen").is_visible()
-    role_note = users.get_by_text("Eine Identitätsrolle gibt keinen Diktatzugriff.", exact=False)
+    role_note = users.get_by_text("Administrationsrollen geben keinen Zugriff auf Diktate.", exact=True)
     assert not role_note.is_visible()
     users.get_by_role("button", name="Fachrechte", exact=True).click()
     assert role_note.is_visible()

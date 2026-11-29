@@ -193,12 +193,11 @@ def _export(page: Page, path: str, dialog: Locator, submit: Locator, revision: s
 def _close_finished(page: Page, dialog: Locator, mount: str) -> None:
     dialog.get_by_role("button", name="Schliessen", exact=True).click()
     expect(dialog).not_to_be_visible()
-    status = _recording(page).get_by_test_id("recording-next-step")
+    status = _recording(page).get_by_test_id("recording-status")
     _dismiss_session_review(page, status)
     expect(page.get_by_test_id(f"clinic-{mount}-view")).not_to_be_visible()
     expect(page).to_have_url(re.compile(r"/#/aufnahmen$"))
-    expect(status).to_have_text("Fertig – Sie müssen nichts tun")
-    expect(status).to_have_attribute("data-action-needed", "false")
+    expect(status).to_have_text("Arbeitsstand: Fertiggestellt")
 
 
 @pytest.mark.parametrize(("mount", "output"), [("review", False), ("correction", True)])

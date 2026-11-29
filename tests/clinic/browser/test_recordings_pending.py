@@ -73,13 +73,19 @@ def test_p01_pending_start_page(browser, pending_base, author_states, scenario, 
             assert shortcut.bounding_box()["height"] >= 48
             expect(view.get_by_test_id("scroller").locator("section").first).to_have_attribute("id", "crv-pending")
             pending = view.locator("#crv-pending")
-            expect(pending.get_by_test_id("recording-next-step")).to_have_text([
-                "Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.",
-                "Sie sind dran: Diktat an den Schreibdienst senden",
+            expect(pending.get_by_test_id("recording-status")).to_have_text([
+                "Arbeitsstand: Empfang offen",
+                "Arbeitsstand: Nicht gesendet",
             ])
             expect(view.locator("[data-row]")).to_have_count(3)
             expect(pending.get_by_test_id("own-title")).to_contain_text(["PB03 Eingang", "PB03 Testtitel"])
-            expect(pending).to_contain_text("PB03-FALL")
+            search = view.get_by_test_id("filter-search")
+            expect(pending).not_to_contain_text("PB03-FALL")
+            search.fill("PB03-FALL")
+            expect(view.locator("[data-row]")).to_have_count(2)
+            expect(pending.get_by_test_id("own-title")).to_have_text(["PB03 Eingang", "PB03 Testtitel"])
+            search.clear()
+            expect(view.locator("[data-row]")).to_have_count(3)
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         assert not support.horizontal_overflow(page)["document"]
         assert not errors
@@ -94,7 +100,7 @@ def test_p01_pending_start_page(browser, pending_base, author_states, scenario, 
             expect(heading).to_be_focused()
             assert heading.evaluate("el => getComputedStyle(el).outlineStyle !== 'none'")
             if size == "390x844":
-                for step in view.locator("#crv-pending").get_by_test_id("recording-next-step").all():
+                for step in view.locator("#crv-pending").get_by_test_id("recording-status").all():
                     expect(step).to_be_in_viewport(ratio=1)
                 page.screenshot(path=str(stem.with_name(stem.name + "-focused").with_suffix(".png")),
                                 animations="disabled")
