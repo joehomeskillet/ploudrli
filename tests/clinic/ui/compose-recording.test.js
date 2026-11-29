@@ -190,7 +190,7 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(false);
         await vi.runAllTimersAsync();
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: true,
-            message: 'Aufnahme gespeichert. Senden hat nicht geklappt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
+            message: 'Aufnahme gespeichert. Einreichung nicht bestätigt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
         expect(await c.submit()).toEqual({ ok: true });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         expect(client.request.mock.calls.slice(1)).toEqual(Array(3).fill([
@@ -254,6 +254,7 @@ describe('recording view controller', () => {
 
     it('reports the saved recording separately from the confirmed destination and visibility', async () => {
         const saved = { dictation_id: 'd-7', title: 'Diktat 27.11.2026 09:05', audio_duration: 65.8 };
+        const audience = [{ name: 'Mira Schreib', teams: ['Nord'], audio: false, text: true }];
         const rec = recorder(async () => saved);
         rec.uploadRecordedAudio.mockRejectedValueOnce(new Error('offline'));
         const client = { request: vi.fn()
@@ -262,7 +263,7 @@ describe('recording view controller', () => {
             .mockResolvedValueOnce({ outcome: 'ok', data: { dictation_id: 'd-7', etag: 'draft', default_version: 0, default_label: 'Schreibdienst Süd', options: [] } })
             .mockResolvedValueOnce({ outcome: 'ok', data: {
                 dictation_id: 'd-7', status: 'zu_schreiben', staff_service_names: ['Nord'],
-                routing_target: { label: 'Schreibdienst Nord' },
+                routing_target: { label: 'Schreibdienst Nord' }, audience,
             } }) };
         const fetchPreflight = async () => ({ ok: true, json: async () => ({
             routable: true, staff_service_names: ['Süd'],
@@ -294,7 +295,7 @@ describe('recording view controller', () => {
         expect((await c.prepareSubmit()).ok).toBe(true);
         expect(c.model().sendPreview.default_label).toBe('Schreibdienst Süd');
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
-        expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '', availableServices: '' });
+        expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', availableServices: '' });
         expect(c.model()).toMatchObject({
             localVisibility: '', submittedVisibility: '', showStatusBySend: true, plannedDestination: '',
         });
@@ -304,17 +305,17 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
         expect(await retry).toEqual({ ok: true });
         expect(c.model().recordingReceipt).toEqual({
-            title: saved.title, duration: '01:05', arrived: '', availableServices: 'Für diesen Bericht verfügbar: Schreibdienst Nord',
+            title: saved.title, duration: '01:05', availableServices: 'Für diesen Bericht verfügbar: Schreibdienst Nord',
         });
         expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
-            localVisibility: '',
-            submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
+            localVisibility: '', submittedVisibility: TEXT.submittedVisibility, audience, confirmedTarget: 'Schreibdienst Nord',
         });
+        expect(RECORDING_TEMPLATE).not.toContain('angekommen');
         expect(rec.uploadRecordedAudio).toHaveBeenCalledTimes(2);
         c.another();
         expect(c.model().recordingReceipt).toBeNull();
-        expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
+        expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '', audience: null });
     });
 
     it('does not claim confirmed visibility when sending returns NOT_DRAFT', async () => {
@@ -358,6 +359,7 @@ describe('recording view controller', () => {
         expect(await c.sendRecording()).toEqual({ ok: true, receipt: { dictation_id: id } });
         expect(c.model()).toMatchObject({
             phase: 'sent', localVisibility: '', submittedVisibility: '',
+            draftVisibility: 'Entwurf gespeichert. Noch nicht eingereicht.', audience: null,
             plannedDestination: 'Für diesen Bericht verfügbar: Schreibdienst Süd',
         });
         expect(request.mock.calls.map(([path]) => path)).toEqual([
@@ -371,7 +373,59 @@ describe('recording view controller', () => {
             '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
             '/dictations/draft-7/send-preview', '/dictations/draft-7/send',
         ]);
-        expect(c.model()).toMatchObject({ phase: 'submitted', localVisibility: '', submittedVisibility: TEXT.submittedVisibility });
+        expect(c.model()).toMatchObject({ phase: 'submitted', localVisibility: '', submittedVisibility: '',
+            draftVisibility: '', audience: null });
+        expect(RECORDING_TEMPLATE).toContain('c.text.audienceUnknown');
+    });
+
+    it.each(['ok', 'conflict', 'permission'])('saves the default separately from sending (%s)', async (outcome) => {
+        const north = { name: 'Mira', teams: ['Nord'], audio: false, text: true };
+        const target = { mode: 'staff_pool', target_ids: ['team-north'], label: 'Nord', audience: [north] };
+        const id = 'draft-7';
+        const preview = { dictation_id: id, etag: 'version', default_version: 1, default_label: 'Süd', options: [target] };
+        let finishSave;
+        const saved = new Promise(resolve => { finishSave = resolve; });
+        const request = vi.fn().mockResolvedValueOnce({ outcome: 'ok', data: preview })
+            .mockReturnValueOnce(saved)
+            .mockResolvedValueOnce({ outcome: 'ok', data: { ...preview, default_version: 2,
+                default_label: outcome === 'ok' ? 'Nord' : 'West', options: [] } });
+        const rec = recorder();
+        const { c, uploadFile } = make({ recorder: rec, options: { draftId: id, client: { request } } });
+        expect((await c.prepareSubmit()).ok).toBe(true);
+        expect(c.model()).toMatchObject({ audience: null, canSaveDefault: false });
+        c.selectTarget(0);
+        expect(c.model()).toMatchObject({ audience: [north], canSaveDefault: true });
+        c.selectTarget(-1);
+        expect(c.model().audience).toBeNull();
+        c.selectTarget(0);
+        const saving = c.saveRecipientDefault();
+        expect(c.model().canConfirm).toBe(false);
+        expect(await c.submit()).toEqual({ ok: false, code: 'invalid_phase' });
+        finishSave({ outcome, data: outcome === 'ok' ? { version: 2, mode: target.mode, target_ids: target.target_ids } : null });
+        expect((await saving).ok).toBe(outcome === 'ok');
+        expect(request.mock.calls).toEqual([
+            ['/dictations/draft-7/send-preview'],
+            ['/preferences/recipient-default', { method: 'PUT', body: { mode: 'staff_pool', target_ids: ['team-north'], expected_version: 1 } }],
+            ['/dictations/draft-7/send-preview'],
+        ]);
+        expect(c.model()).toMatchObject({ audience: null, selectedTarget: -1, sendPreview: { default_version: 2 } });
+        expect(c.model().defaultNotice).toContain(outcome === 'ok' ? 'gespeichert' : 'nicht');
+        expect(uploadFile).not.toHaveBeenCalled();
+        expect(rec.uploadRecordedAudio).not.toHaveBeenCalled();
+    });
+
+    it.each(['ok', 'permission'])('restores only confirmed audience data on reload (%s)', async (outcome) => {
+        const dictation_id = 'draft-7';
+        const result = { audience: [{ name: 'Mira', teams: ['Nord'], audio: false, text: true }],
+            routing_target: { label: 'Nord' } };
+        const request = vi.fn().mockResolvedValueOnce({ outcome, data: {
+            dictation_id, etag: 'v2', status_axes: { workflow: 'zu_schreiben' }, ...result,
+        } }).mockResolvedValueOnce({ outcome: 'ok', data: { acceptance_required: false } });
+        const { c } = make({ options: { draftId: dictation_id, client: { request } } });
+        await c.loadDraft();
+        expect(c.model()).toMatchObject(outcome === 'ok'
+            ? { phase: 'submitted', confirmedTarget: 'Nord', audience: result.audience }
+            : { confirmedTarget: '', audience: null });
     });
 
     it('requires a user id, a recorder and an upload function', () => {
