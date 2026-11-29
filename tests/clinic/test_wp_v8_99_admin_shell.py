@@ -127,7 +127,7 @@ def test_accounts_search_and_composed_create_action(live_server, browser):
     expect(page.locator("#acc-username")).to_have_value(username)
     page.locator("#acc-email").fill("username-length@example.invalid")
     with page.expect_response(lambda r: r.url == base + "/admin/users" and r.request.method == "POST") as saved:
-        view.get_by_role("button", name="Speichern und schließen").click()
+        view.get_by_role("button", name="Speichern und schliessen").click()
     assert saved.value.status == 201, saved.value.json()
     assert saved.value.json()["username"] == username
     assert not js_errors, js_errors
