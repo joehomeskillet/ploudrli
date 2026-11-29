@@ -686,6 +686,8 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             view = page.get_by_test_id('clinic-recording-view')
             expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
+            if mobile:
+                expect(view.get_by_test_id('mode-file')).to_have_count(0)
             payload = wav.getvalue()[:-2] + bytes((list(support.RECORDER_VIEWPORTS).index(size), support.THEMES.index(theme)))
             recording = {'name': f'schutz-{size}-{theme}.wav', 'mimeType': 'audio/wav', 'buffer': payload}
             errors = []
@@ -795,6 +797,8 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         out = os.environ.get('P04_ARTIFACTS')
         if out:
             page.screenshot(path=Path(out) / f'p04-empty-{size}-{theme}.png', full_page=True, animations='disabled')
+        if mobile:
+            expect(view.get_by_test_id('mode-file')).to_have_count(0)
         audio = io.BytesIO()
         with wave.open(audio, 'wb') as wav:
             wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))

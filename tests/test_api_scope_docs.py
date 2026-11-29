@@ -42,7 +42,8 @@ def test_every_documented_request_states_its_scope():
     session = _marked_routes('_session_only_route')
     text = open(os.path.join(ROOT, 'docs/user-guide/api-reference.md'), encoding='utf-8').read()
     blocks = re.findall(r'```http\n(GET|POST|PUT|PATCH|DELETE) (/api/v1\S*)\n```\n\n(\*\*Scope:\*\* [^\n]*)?', text)
-    assert len(blocks) > 40
+    # Keep checking the full set of examples that survived the v1 retirement.
+    assert len(blocks) >= 39
     problems = []
     for method, path, line in blocks:
         route = (method, _norm(path))

@@ -43,7 +43,7 @@ def test_sign_in_lists_iwa_unavailable_and_negotiate_never_signs_in(clinic_on):
     flask_app = Flask(__name__)
     flask_app.secret_key = "synthetic-iwa-contract"
     LoginManager(flask_app)
-    # Same wiring as register_clinic_identity in src/app.py: default (disabled) providers only.
+    # Mount the prepared adapter only in this isolated test app.
     flask_app.register_blueprint(IdentityProvidersApi(entra.EntraConfig(), disabled_exchange).blueprint)
     client = flask_app.test_client()
     discovery = client.get(BASE)

@@ -306,8 +306,8 @@ def test_a_request_refused_for_its_scope_still_counts(accounts):
 
         # A write route with a read-only token: the request is authenticated,
         # then refused before the view runs.
-        resp = app.test_client().post(
-            '/api/v1/recordings/999999/external-refs',
+        resp = app.test_client().patch(
+            '/api/v1/recordings/999999',
             headers={'Authorization': f'Bearer {token}'}, json={})
         assert resp.status_code == 403
 

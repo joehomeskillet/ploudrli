@@ -91,18 +91,11 @@ NOT_AUDITED = {
     'recordings.add_tag_to_recording': 'tag assignment',
     'recordings.remove_tag_from_recording': 'tag assignment',
     'recordings.reorder_recording_tags': 'tag order',
-    'api_v1.add_tags_to_recording': 'tag assignment',
-    'api_v1.replace_recording_tags': 'tag assignment',
-    'api_v1.remove_tag_from_recording': 'tag assignment',
     'folders.assign_recording_folder': 'folder assignment',
     'folders.remove_recording_folder': 'folder assignment',
     'recordings.toggle_inbox': 'personal state of the viewer',
     'recordings.toggle_highlight': 'personal state of the viewer',
     'recordings.toggle_archive': 'personal state of the viewer',
-    'api_v1.list_external_refs': 'ids of an integration, no content',
-    'api_v1.add_external_ref': 'ids of an integration, no content',
-    'api_v1.replace_external_refs': 'ids of an integration, no content',
-    'api_v1.delete_external_ref': 'ids of an integration, no content',
     # Processing helpers that store no content of their own
     'recordings.get_summary_prompt': 'the prompt of the owner, not the recording',
     'recordings.save_summary_prompt_route': 'the prompt of the owner, not the recording',
@@ -111,7 +104,6 @@ NOT_AUDITED = {
     'speakers.get_speaker_suggestions': 'names of saved speakers for the dialog',
     # Later phase: questions to a model about a recording
     'recordings.auto_identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
-    'api_v1.identify_speakers': 'phase 2, with chat: a suggestion from the model, nothing is stored',
     'api_v1.chat_with_recording': 'phase 2: chat events',
 }
 

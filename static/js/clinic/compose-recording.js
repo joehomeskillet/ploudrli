@@ -868,12 +868,7 @@ export function createRecordingViewController(options) {
     }
 
     function restoreTake(take) {
-        const result = machine.restoreTake(take);
-        if (result.ok) {
-            recordingType = REPORT;
-            notify();
-        }
-        return result;
+        return machine.restoreTake(take);
     }
 
     function saveRecording() {
@@ -1151,6 +1146,7 @@ export function createRecordingViewController(options) {
             starting,
             captureAvailable: captureAvailable(),
             canStart: canStart(),
+            recoveredAudio: canResumeRecovery(),
             privateSaved: privateTake() && Boolean(created()),
             retryingTake: retry,
             canSubmit: canSubmit(),
@@ -1497,6 +1493,8 @@ export const RECORDING_TEMPLATE = `
                   :disabled="!m.canStart || !!m.routing" @click="c.start(m.recordingType)">Weiter aufnehmen</button>
           <p v-if="m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
           <p v-if="m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
+          <button v-if="m.recoveredAudio" type="button" class="button" style="${TOUCH}; width: 100%"
+                  :disabled="!m.authorized || !m.canStart || !!m.routing" @click="c.start('bericht')">Weiter aufnehmen</button>
           <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
             {{ m.recordActionLabel }}
           </button>
@@ -1603,7 +1601,7 @@ export const RECORDING_TEMPLATE = `
         </div>
         <div v-if="m.file" class="actions">
           <button type="button" class="button primary" style="${TOUCH}" data-testid="file-upload"
-                  :disabled="!m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
+                  :disabled="!selectedType || !m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
                   :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
         </div>
@@ -1962,8 +1960,7 @@ export const RecordingView = {
         let doc;
         const { state: keyBindings } = useKeyBindings(V, props.client, () => props.currentUser.id);
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
-        const canUseShortcuts = () => !editingDraft.value && m.value.mode === 'record' && m.value.authorized !== false
-            && props.authorized?.() !== false;
+        const canUseShortcuts = () => props.active !== false && !editingDraft.value && m.value.mode === 'record' && authorized();
         const finishAction = () => {
             const { phase, created, canSubmit, categoriesLoading, routing, privateTake, sendPreview, canConfirm } = m.value;
             if (protecting() || privateTake) return null;

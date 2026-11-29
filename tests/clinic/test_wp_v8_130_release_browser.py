@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import test_wp_mount_correction as mount
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_wp_mount_correction import live_server  # noqa: F401
 
 
@@ -205,6 +206,8 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
         browser = mount._launch(playwright)
         try:
             page = mount._login(browser, base, mount.TYPIST)
+            page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
+            page.reload()
             admin = mount._login(browser, base, "admin213@local.test")
             output_page = mount._login(browser, base, 'author213@local.test')
             output_page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)

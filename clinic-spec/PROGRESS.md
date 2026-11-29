@@ -68,6 +68,8 @@ Die Schreibweise benennt die Tabellenzelle auch in bearbeitbaren Listen. Das Aus
 ## FX-0ac108 – Tablet-Layout der Aufnahmeansicht
 Der P04-Browsertest folgt der Vorlagenwahl gemäss Q-RD und öffnet die Aufnahmeeinstellungen. Er prüft den langen Text der Stimmsteuerung und die Kopfleiste bei geschlossenem und geöffnetem Seitenmenü, ohne eine Aufnahme zu starten.
 
+## SA-16 – Lokale Anmeldung
+Ploudrli verwendet die lokale Anmeldeseite mit Klinik-Kontorichtlinien. Der Passwortwechsel bestätigt die Änderung und beendet die anderen Sitzungen des Kontos. Die vorbereiteten Anbieter-Routen sind in der Standardanwendung nicht registriert. Die Prüfung mit einem echten Anbieter und der Staging-Durchlauf stehen aus.
 ## FX-4c70e5 – Synthetische ASR-HTTP-Tests
 Die gemeinsame Loopback-Fixture setzt ihren eigenen Testschlüssel. Beide Fälle prüfen nach dem Zurücksetzen der Transkriptionsumgebung die Übereinstimmung von HTTP-Aufrufen, Job und Sprachprofil-API für GPU-Erfolg und CPU-Ausweichlösung.
 ## FX-f7da61 – Browserregression bei der Live-Übergabe

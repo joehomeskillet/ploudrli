@@ -1015,7 +1015,7 @@ def test_merge_terminal_failure_marks_the_recording_failed(track):
     assert stored["m"] == _MERGE_MSG
 
 
-def test_merge_job_success_completes_without_failure_notice(track):
+def test_merge_job_success_completes(track):
     rid, jid, job = _merge_job(track)
     with patch("src.services.recording_merge.run_merge_job", return_value=None):
         job_queue._process_job(job)

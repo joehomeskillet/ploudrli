@@ -375,9 +375,6 @@ def test_folder_payloads_keep_their_fields(owner):
     assert listed[root["id"]]["recording_count"] == 0
     assert listed[root["id"]]["total_recording_count"] == 1
 
-    single = client.get(f"/api/v1/folders/{root['id']}").get_json()
-    assert single["recording_count"] == 0 and single["total_recording_count"] == 1
-
     updated = client.put(f"/api/folders/{root['id']}", json={"color": "#654321"}).get_json()
     assert updated["total_recording_count"] == 1
 

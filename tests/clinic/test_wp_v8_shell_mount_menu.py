@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from clinic_support import ALLOW_NARROW_DESKTOP_COMPONENTS
 from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
 from test_wp_mount_correction import _login as _login_author
 
@@ -72,6 +73,8 @@ def _hash(page):
 
 def _start(browser, base, dictation, width, height):
     page = _login(browser, base, width, height)
+    if width == 390:
+        page.add_init_script(ALLOW_NARROW_DESKTOP_COMPONENTS)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -217,6 +220,7 @@ def test_recordings_reachable_while_live_drafts_load(live_server):
             page = _login(browser, base, 1280, 720)
             _stub(page, dictation)
             page.goto(base + "/#/aufnahmen")
+            page.reload()
             _mounted(page)
             held = []
             drafts_url = "**/api/clinic/v1/live/drafts"

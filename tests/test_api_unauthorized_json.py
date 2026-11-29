@@ -25,7 +25,7 @@ def _client():
 
 def test_api_v1_with_invalid_bearer_token_gets_json_401():
     r = _client().get(
-        "/api/v1/tags",
+        "/api/v1/stats",
         headers={"Authorization": "Bearer definitely-not-a-real-token"},
     )
     assert r.status_code == 401
@@ -35,7 +35,7 @@ def test_api_v1_with_invalid_bearer_token_gets_json_401():
 
 
 def test_api_v1_with_no_credentials_gets_json_401():
-    r = _client().get("/api/v1/tags")
+    r = _client().get("/api/v1/stats")
     assert r.status_code == 401
     assert r.is_json
     assert "error" in r.get_json()
