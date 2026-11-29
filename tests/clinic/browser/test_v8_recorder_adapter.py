@@ -159,6 +159,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
 
         page.goto(app_base + "/#/neu")
         view.get_by_test_id("rec-start-notiz").click()
+        view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)

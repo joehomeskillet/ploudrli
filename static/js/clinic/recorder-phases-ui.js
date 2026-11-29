@@ -135,6 +135,19 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     function startRecording({ voxEnabled = false } = {}) {
         takeVoxEnabled = voxEnabled;
         gatedTake = null;
+        const continuing = recovered !== null;
+        const disclaimer = audio.showRecordingDisclaimerModal;
+        const text = audio.recordingDisclaimer;
+        if (continuing && disclaimer && text) {
+            const shown = disclaimer.value;
+            const notice = text.value;
+            disclaimer.value = false;
+            text.value = '';
+            const started = audio.startRecording();
+            text.value = notice;
+            if (shown) disclaimer.value = true;
+            return started;
+        }
         return audio.startRecording();
     }
 

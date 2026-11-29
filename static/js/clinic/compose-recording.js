@@ -1460,8 +1460,9 @@ export const RECORDING_TEMPLATE = `
        :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}<span
          v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
          style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
-         v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span><span
-         v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span></p>
+         v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span></p>
+    <p v-if="!m.showStatusBySend && m.confirmedTarget" role="status" data-testid="send-receipt"
+       style="margin: 0 0 var(--ui-space-3); font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ 'Ziel: ' + m.confirmedTarget }}</p>
     <button v-if="!recorderScreen && !choosingRecording && m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
             class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
             :aria-checked="m.useSpeechRecognition" @click="c.toggleSpeechRecognition()"
