@@ -190,18 +190,25 @@ describe('dictation files', () => {
             ['POST ' + importPath]: () => pendingImport,
             ['POST ' + confirmPath]: ok({ id: 'm1', text_revision_id: 'r1', confirmed: true }),
         }));
-        const c = await openForEdit(client, { confirm: () => true });
+        const onSessionEnd = vi.fn();
+        const c = await openForEdit(client, { confirm: () => true, onSessionEnd });
         const opening = c.openSession({ name: 'test.txt' });
         try {
             await vi.waitFor(() => expect(count(client, 'POST', importPath)).toBe(1));
             expect(c.setText('Änderung während des Ladens')).toBe(false);
             expect(await c.close()).toBe(false);
+            expect(await c.leaseRun.release()).toBe(false);
+            expect(count(client, 'POST', '/leases/release')).toBe(0);
+            expect(onSessionEnd).not.toHaveBeenCalled();
             expect(await c.confirmReview('m1')).toMatchObject({ ok: false, code: 'readOnly' });
             expect(count(client, 'POST', confirmPath)).toBe(0);
 
             finishImport(fail('validation', 400, ''));
             expect(await opening).toBe(false);
             expect(await c.confirmReview('m1')).toEqual({ ok: true });
+            expect(await c.leaseRun.release()).toBe(true);
+            expect(count(client, 'POST', '/leases/release')).toBe(1);
+            expect(onSessionEnd.mock.calls).toEqual([[false]]);
         } finally {
             finishImport(fail('validation', 400, ''));
             c.dispose();
@@ -247,13 +254,15 @@ describe('dictation files', () => {
 });
 
 describe('compose-correction contract', () => {
-    it.each([false, true])('opens an editable draft and writes only on submit (document payload: %s)', async (documentMode) => {
-        const text = 'Hallo   Welt heute';
-        const nodes = documentMode ? [{ id: 'p1', kind: 'paragraph', level: 0, runs: [
+    it.each([
+        [null, ''], [null, 'Erste Zeile\n'], ['graphic', ''], ['paragraph', ''],
+    ])('opens an editable draft from the hotkey and writes only on submit (%s, prefix: %j)', async (documentPayload, prefix) => {
+        const text = prefix + 'Hallo   Welt heute';
+        const nodes = documentPayload === 'paragraph' ? [{ id: 'p1', kind: 'paragraph', level: 0, runs: [
             { id: 'r1', text, bold: false, italic: false, underline: false, audio_anchor_id: null },
         ] }] : [{ kind: 'graphic' }];
         const client = fakeClient(base({
-            'GET /dictations/d1/correction': ok(correction({ text, document: { schema_version: 1, nodes } })),
+            'GET /dictations/d1/correction': ok(correction({ text, ...(documentPayload && { document: { schema_version: 1, nodes } }) })),
         }));
         const vue = {
             ref: (value) => ({ value }), shallowRef: (value) => ({ value }),
@@ -265,12 +274,12 @@ describe('compose-correction contract', () => {
         // Owner 2026-11-28 (emergency): the mounted editor stays on the word-aligned text view even when the
         // correction carries a document (P-085 rich-text mode dropped), so both payloads use the plain text field.
         expect(ui.documentMode.value).toBe(false);
-        const area = { selectionStart: 0, selectionEnd: 0, focus: vi.fn() };
+        const area = { selectionStart: prefix.length, selectionEnd: prefix.length, focus: vi.fn() };
         ui.setTextEl(area);
         const press = (extra = {}) => ui.onTextKeydown({ ctrlKey: true, altKey: true, key: 'p', preventDefault: vi.fn(), ...extra });
         press();
         expect(ui.entryDraft.value).toBeNull();
-        area.selectionEnd = 12;
+        area.selectionEnd += 'Hallo   Welt'.length;
         press({ repeat: true });
         press({ isComposing: true });
         expect(ui.entryDraft.value).toBeNull();
@@ -283,7 +292,7 @@ describe('compose-correction contract', () => {
         expect(client.calls.find(({ path }) => path === '/vocabulary/additions').options.body).toEqual({
             scope: 'user', create_only: true, written: 'Hallo Erde', spoken: 'hallo er de',
         });
-        expect(ui.c.editor.text.value).toBe('Hallo   Welt heute');
+        expect(ui.c.editor.text.value).toBe(text);
         expect(area.focus).toHaveBeenCalledOnce();
         await ui.c.dispose();
     });
@@ -344,6 +353,29 @@ describe('compose-correction contract', () => {
 });
 
 describe('session-end review', () => {
+    it('waits for an opening edit lease before releasing it and reviewing', async () => {
+        let allowOpen;
+        const opening = new Promise((resolve) => { allowOpen = resolve; });
+        const onSessionEnd = vi.fn();
+        const onClose = vi.fn();
+        const client = fakeClient(base({ 'GET /dictations/d1/leases': () => opening }));
+        const c = controllerFor(client, { openMode: 'correction', contract: 'v8', onSessionEnd, onClose, pedal: false });
+        try {
+            const started = c.start();
+            const closed = c.close();
+            expect(onClose).not.toHaveBeenCalled();
+            allowOpen(ok({ may_acquire: true }));
+            await started;
+            expect(await closed).toBe(true);
+            const writes = client.calls.filter((call) => call.method === 'POST');
+            expect(writes.map((call) => call.path)).toEqual(['/dictations/d1/leases', '/dictations/d1/leases/release']);
+            expect(onSessionEnd.mock.calls).toEqual([[true]]);
+            expect(onSessionEnd.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0]);
+        } finally {
+            c.dispose();
+        }
+    });
+
     it('waits for save and verified release, replays an unknown release, then waits for dismissal', async () => {
         let dismiss;
         const dialog = new Promise((resolve) => { dismiss = resolve; });

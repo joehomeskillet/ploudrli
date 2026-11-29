@@ -861,7 +861,8 @@
 @media (max-width: 760px) {
     .v8-ui .voc-entry-table :is(th, td) { padding: var(--sp-1); }
     .v8-ui .voc-entry-table th { text-transform: none; letter-spacing: normal; }
-    .v8-ui .voc-entry-table .actions { gap: var(--sp-1); }
+    .v8-ui .voc-entry-table th:last-child { width: 1%; }
+    .v8-ui .voc-entry-table .actions { flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
     .v8-ui .voc-entry-table .actions button.small { padding-inline: var(--sp-1); }
 }
 .v8-ui .voc-editor {
