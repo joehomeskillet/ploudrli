@@ -529,12 +529,18 @@ def create_blueprint(
     def recording_take_preflight():
         author_id = current_user.id
         pool_id = web_ingest.author_pool_for(author_id)
-        staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
-        if not staff_pools:
+        if not pool_id:
             return jsonify(routable=False)
         try:
             target = rd.submit(author_id, pool_id, actor_id=author_id)
         except rd.RecipientDefaultError:
+            target = None
+        if target is not None and target.mode == 'self_correction':
+            return jsonify(routable=True, **take_destination(target, []))
+        staff_pools = pools.routable_staff_pools(pool_id)
+        if not staff_pools:
+            return jsonify(routable=False)
+        if target is None:
             return jsonify(routable=True)
         return jsonify(routable=True, **take_destination(target, staff_pools))
 
@@ -669,9 +675,11 @@ def create_blueprint(
                 db.session(), row.id, actor_id=current_user.id,
                 override=override, expected_version=default_version,
             )
-            staff_pools = pools.routable_staff_pools(row.pool_id, now)
-            if target.mode != 'self_correction' and not staff_pools:
-                raise workflow.WorkflowError('no_staff_pool')
+            staff_pools = []
+            if target.mode != 'self_correction':
+                staff_pools = pools.routable_staff_pools(row.pool_id, now)
+                if not staff_pools:
+                    raise workflow.WorkflowError('no_staff_pool')
             check_submission(current_user.id, selections)
             note = selection_notes(current_user.id, selections)
             fields = ['workflow_status', 'workflow_send']

@@ -930,8 +930,10 @@
   .v8-chrome.page-header__brand {
     min-width:var(--ui-touch-min)!important;min-height:var(--ui-touch-min)!important
   }
+  /* The touch target overlaps the gaps around the crumb line instead of growing it (FX-9b6bb0). */
   .v8-ui :is(.breadcrumb,.cadm-crumb) a {
-    display:inline-flex;align-items:center;min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)
+    display:inline-flex;align-items:center;min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);
+    margin-block:calc((1lh - var(--ui-touch-min)) / 2)
   }
   .v8-ui :is(.record-search,.searchwrap){height:auto;min-height:var(--ui-touch-min)}
   .v8-ui .clinic-worklist-view .worktable tr[data-row]{grid-template-columns:var(--ui-touch-min) minmax(0,1fr)}
