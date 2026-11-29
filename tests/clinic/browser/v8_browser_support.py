@@ -31,10 +31,12 @@ PASSWORD = "Synthetic-pass-v860!"
 LOGIN_TIMEOUT_MS = 30000
 SHOW_TIMEOUT_MS = 30000
 
-# The full clinic app has desktop cases. Login and recording are also exercised with touch.
+# The full clinic matrix stays on desktop. Phones use the recorder. Header checks also use the narrow HM-20 size.
 VIEWPORTS = {"1440x900": (1440, 900), "1280x720": (1280, 720)}
 MOBILE_VIEWPORTS = {"390x844": (390, 844), "820x1180": (820, 1180)}
+NARROW_VIEWPORTS = {"320x568": (320, 568)}
 RECORDER_VIEWPORTS = {**VIEWPORTS, **MOBILE_VIEWPORTS}
+HEADER_VIEWPORTS = {**VIEWPORTS, "768x1024": (768, 1024), "390x844": (390, 844), **NARROW_VIEWPORTS}
 THEMES = ("light", "dark")
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 
@@ -353,11 +355,104 @@ def run_axe(page, axe_js: str) -> dict:
         AXE_TAGS)
 
 
+def assert_label_floor(page, case: str) -> None:
+    too_small = page.evaluate(r"""() => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const findings = [];
+        while (walker.nextNode()) {
+            const {parentElement: el, textContent} = walker.currentNode;
+            const text = textContent.trim();
+            if (!text || el.closest('script,style,svg,[aria-hidden=true],.sr-only,.cl-sr-only,.mini-avatar')) continue;
+            if (!el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) {
+                if (getComputedStyle(el).display !== 'contents') continue;
+                const range = document.createRange();
+                range.selectNode(walker.currentNode);
+                if (!range.getClientRects().length) continue;
+            }
+            const size = parseFloat(getComputedStyle(el).fontSize);
+            if (size < 11) findings.push({text: text.slice(0, 80), size, className: el.className});
+        }
+        for (const cell of document.querySelectorAll('td[data-label]')) {
+            if (!cell.checkVisibility()) continue;
+            const {content, fontSize} = getComputedStyle(cell, '::before');
+            if (content !== 'none' && content !== 'normal' && parseFloat(fontSize) < 11) {
+                findings.push({text: content, size: fontSize});
+            }
+        }
+        for (const el of document.querySelectorAll('input[placeholder],textarea[placeholder]')) {
+            if (!el.matches(':placeholder-shown') || !el.checkVisibility()) continue;
+            const size = parseFloat(getComputedStyle(el, '::placeholder').fontSize);
+            if (size < 11) findings.push({text: el.placeholder, size});
+        }
+        return findings;
+    }""")
+    assert not too_small, f"{case}: {too_small}"
+
+
+def assert_touch_target(target) -> None:
+    box = target.bounding_box()
+    assert box and box["width"] >= 48 and box["height"] >= 48, (target, box)
+    target.tap(trial=True)
+
+
+def assert_phone_control_floor(page, case: str) -> None:
+    too_small = page.evaluate("""() => {
+        const controls = document.querySelectorAll(
+            '.v8-page, .cadm, body.v8-focus:has(#accountInfoForm) main'
+        );
+        const findings = new Set();
+        for (const root of controls) {
+            for (const el of root.querySelectorAll(
+                'button:not(:disabled), select:not(:disabled), summary, input:not(:disabled,[type=hidden]), a.button'
+            )) {
+                if (!el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) ||
+                    el.closest('[aria-hidden=true],.sr-only,.cl-sr-only,.v8-quick')) continue;
+                const targets = ['checkbox', 'radio'].includes(el.type) ? [...el.labels, el] : [el];
+                if (targets.some(target => {
+                    const {width, height} = target.getBoundingClientRect();
+                    return width >= 48 && height >= 48;
+                })) continue;
+                const {width, height} = el.getBoundingClientRect();
+                findings.add(`${el.getAttribute('aria-label') || el.dataset.testid || el.id || el.innerText ||
+                    el.tagName} (${width} × ${height})`);
+            }
+        }
+        return [...findings];
+    }""")
+    assert not too_small, f"{case}: {too_small}"
+
+
 def horizontal_overflow(page) -> dict:
     return page.evaluate(
         "() => ({document: document.documentElement.scrollWidth > innerWidth + 1,"
         " body: document.body.scrollWidth > innerWidth + 1,"
         " scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth})")
+
+
+def save_rendered_dom(page, path: Path) -> None:
+    # Preserve the rendered styles when Hallmark opens the snapshot without the app server.
+    html = page.evaluate(r"""repo => {
+        const root = document.documentElement.cloneNode(true);
+        for (const node of root.querySelectorAll('script, link[rel=stylesheet], style, meta[name=csrf-token], input[name=csrf_token]')) node.remove();
+        for (const link of root.querySelectorAll('link[href^="/static/"]')) {
+            link.setAttribute('href', repo + link.getAttribute('href'));
+        }
+        const style = document.createElement('style');
+        style.textContent = Array.from(document.styleSheets).map(sheet => {
+            try {
+                const css = Array.from(sheet.cssRules).map(rule => rule.cssText).join('\n');
+                return css.replaceAll(/url\("([^"]+)"\)/g, (match, src) => {
+                    const url = new URL(src, sheet.href || document.baseURI);
+                    return url.origin === location.origin && url.pathname.startsWith('/static/')
+                        ? 'url("' + repo + url.pathname + '")' : match;
+                });
+            }
+            catch { return ''; }
+        }).join('\n');
+        root.querySelector('head').append(style);
+        return '<!doctype html>\n' + root.outerHTML;
+    }""", os.path.relpath(ROOT, path.parent))
+    path.write_text(html, encoding="utf-8")
 
 
 def write_result(stem: str, payload: dict) -> Path:

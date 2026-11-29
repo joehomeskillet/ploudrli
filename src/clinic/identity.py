@@ -88,6 +88,14 @@ class AuthenticationFailed(IdentityError):
         super().__init__("authentication_failed")
 
 
+class PasswordChangeDenied(AuthenticationFailed):
+    """Reason for a signed-in user's password change rejection."""
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
+
+
 class InvalidRecoveryCode(IdentityError):
     """Unknown, expired, used or superseded code: not distinguishable."""
 
@@ -780,17 +788,19 @@ def change_password(user_id, current_password, new_password, *, now=None, expect
         user, policy = _locked_account(user_id)
     except IdentityDenied:
         raise AuthenticationFailed() from None
-    if (not _local_eligible(policy, user) or (expected_security_version is not None
-            and (policy.must_change_password or policy.security_version != expected_security_version))):
+    if not _local_eligible(policy, user):
         raise AuthenticationFailed()
+    if expected_security_version is not None and (
+            policy.must_change_password or policy.security_version != expected_security_version):
+        raise PasswordChangeDenied('session_expired')
     if account_locked(user.id):
-        raise AuthenticationFailed()
+        raise PasswordChangeDenied('locked')
     if not verify_password(user.password, current_password)[0]:
         audit.record_in_tx('auth.login.failed', actor_user_id=user.id, target_user_id=user.id, outcome='failed',
                            details={'reason': 'bad_current_password', 'method': 'password_change'})
         db.session.commit()
         record_account_failure(user.id)
-        raise AuthenticationFailed()
+        raise PasswordChangeDenied('bad_current_password')
     _apply_new_password(user, policy, new_password, now)
     audit.record_in_tx('auth.password.changed', target_user_id=user.id)
     security_version = policy.security_version

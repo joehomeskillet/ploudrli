@@ -40,12 +40,12 @@ def _contrast(text, background):
 @pytest.mark.parametrize("path,role", [
     ("/", "admin"), ("/account", "admin"), ("/admin", "admin"), ("/", "author"),
 ])
-@pytest.mark.parametrize("size", ["1440x900", "1280x720"])
+@pytest.mark.parametrize("size", list(support.HEADER_VIEWPORTS))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_header_menus(browser, app_base, role_states, commit, path, role, size, theme):
-    width, height = support.VIEWPORTS[size]
+    width, height = support.HEADER_VIEWPORTS[size]
     context = browser.new_context(viewport={"width": width, "height": height},
-                                  storage_state=role_states[role], **support.theme_context_options(theme))
+                                  storage_state=role_states[role], has_touch=width <= 390, **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
@@ -56,19 +56,41 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(root).to_have_attribute("data-v-app", "")
         if path == "/":
             support._wait_loading_overlay_gone(page)
+        elif width == 320:
+            assert root.locator(".page-header__brand h1").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        if path == "/account" and width <= 390:
+            tabs = page.locator("#tabs-container > .tab:visible")
+            assert tabs.evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth + 1)")
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
 
-        stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{size}_{theme}"
+        stem = f"{commit}__header_{path.strip('/') or 'recordings'}_{role}_{size}_{theme}"
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}.png"), animations="disabled")
+        (support.OUT_DIR / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
-        # LY-01: no management trigger and no Wi-Fi indicator in the header; flat light header.
+        # Pages live in the profile menu. The old header trigger and the Wi-Fi indicator stay gone.
         expect(root.get_by_test_id("clinic-pages-menu").locator("summary")).to_have_count(0)
-        assert page.locator("details.v6-admin").count() == 0
         assert page.locator("[data-clinic-connection], .fa-wifi").count() == 0
+        if path == "/" and width < 768:
+            expect(page.locator("[data-testid='clinic-recorder-header'] details.v6-admin summary")).to_be_visible()
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow["document"] or overflow["body"]), overflow
+            assert not errors, errors
+            return
+        if width < 768:
+            # Account and admin are desktop pages. A phone shows the recorder hint, not the profile menu.
+            expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow["document"] or overflow["body"]), overflow
+            assert not errors, errors
+            return
+        assert page.locator("header.topbar details.v6-admin").count() == 0
         if path == "/":
             header = page.locator("header.topbar").first
             _contrast(header.locator(".topnav button").first, header)
+        if width <= 768:
+            overflow = support.horizontal_overflow(page)
+            assert not (overflow["document"] or overflow["body"]), overflow
 
         avatar = root.locator("[data-user-menu-toggle]")
         account = root.locator("[data-user-menu-dropdown]")
@@ -103,14 +125,29 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(account).to_be_visible()
         bounds = avatar.bounding_box()
         menu_bounds = account.bounding_box()
-        assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        menu_right = menu_bounds["x"] + menu_bounds["width"]
+        if width >= 1024:
+            assert menu_right == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        else:
+            # Below 1024px the bar wraps and the menu is pinned 12px from the header edge.
+            assert menu_right == pytest.approx(width - 12, abs=2)
+            assert menu_bounds["x"] >= 0
         for item in (account.locator("[data-notifications-toggle]"), account.locator('a[href="/account"]')):
             item.hover()
             _contrast(item.locator("span").first, item)
         page.screenshot(path=str(support.OUT_DIR / f"{stem}_account.png"), animations="disabled")
+        (support.OUT_DIR / f"{stem}_account.html").write_text(page.content(), encoding="utf-8")
 
+        support.assert_label_floor(page, stem + "_account")
+        if width <= 390:
+            support.assert_phone_control_floor(page, stem)
+            for target in account.locator(":is(a,button):visible").all():
+                support.assert_touch_target(target)
         if path == "/":
-            link.click()
+            if width <= 390:
+                link.tap()
+            else:
+                link.click()
             expect(page).to_have_url(f"{app_base}/#/neu")
             expect(account).to_be_hidden()
         assert not errors, errors

@@ -20,7 +20,9 @@ from flask_login import current_user
 from src.clinic import lease, live_session, policy
 from src.clinic.config import clinic_mode_enabled, feature_locked, setting_ceiling
 from src.clinic.request_ids import as_id, body_flag, request_ids
+from src.services.session_policy import enforce_clinic_session
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY, RouteRule
+from src.clinic.route_policy_admin import TEXT_BLOCK_WRITES
 
 logger = logging.getLogger(__name__)
 
@@ -257,6 +259,9 @@ def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
     if not clinic_mode_enabled():
         return None
+    expired = enforce_clinic_session()
+    if expired is not None:
+        return expired
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():
@@ -290,6 +295,13 @@ def clinic_guard():
 
         if not content_unlocked(current_user.id, str(target)):
             return _protected_not_found()
+    if rule.kind == AUTH and request.endpoint in TEXT_BLOCK_WRITES:
+        # These strict resource payloads never address recordings. Leave their
+        # body unread and cap it before the app's CSRF hook can read any form.
+        from src.clinic.text_blocks import MAX_BODY_BYTES
+
+        request.max_content_length = min(MAX_BODY_BYTES, request.max_content_length or MAX_BODY_BYTES)
+        return None
     if rule.kind == ADMIN:
         if not current_user.is_admin:
             if request.endpoint == 'admin.admin':

@@ -482,17 +482,17 @@ export function cellText(row, key) {
 /**
  * Client for the detail modules. Context switches are ignored so a detail
  * module cannot abort the list requests that share the real client, and a
- * successful write is reported to `onWrite`.
+ * successful write is reported to `onWrite`, with its path for requests.
  */
 export function createDetailClient(client, onWrite) {
-    const after = (res, isWrite) => {
-        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res);
+    const after = (res, isWrite, path) => {
+        if (isWrite && res && res.outcome === 'ok' && typeof onWrite === 'function') onWrite(res, path);
         return res;
     };
     return {
         async request(path, options) {
             const method = String((options && options.method) || 'GET').toUpperCase();
-            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD');
+            return after(await client.request(path, options), method !== 'GET' && method !== 'HEAD', path);
         },
         async command(body, options) {
             return after(await client.command(body, options), true);
@@ -1098,7 +1098,7 @@ export const WorklistView = {
   </div>
   <template v-else>
     <div v-if="c.view.assignmentNotice && !c.selectedId.value">
-      <p role="status" aria-live="polite">{{ c.view.assignmentNotice }}</p>
+      <p role="status">{{ c.view.assignmentNotice }}</p>
       <a v-if="c.view.assignmentTarget" class="secondary clinic-assignment-followup" :href="c.view.assignmentTarget">Diktatdetails öffnen</a>
     </div>
     <p v-if="c.view.metadataNotice && !c.selectedId.value" role="status">{{ c.view.metadataNotice }}</p>
@@ -1156,7 +1156,7 @@ export const WorklistView = {
             <table v-else class="worktable" data-layout="cl-table" role="grid" aria-label="Arbeitsliste" aria-describedby="cwv-keys" :style="c.tableStyle()">
               <thead>
                 <tr>
-                  <th class="check"><input type="checkbox" :checked="c.allChecked()" :aria-label="c.text.selectAll" @change="c.toggleAll()"></th>
+                  <th class="check"><label><input type="checkbox" :checked="c.allChecked()" :aria-label="c.text.selectAll" @change="c.toggleAll()"></label></th>
                   <th class="titlecol" scope="col">{{ c.text.dictation }}</th>
                   <th v-for="col in c.scopedMetadataColumns" :key="col.key" scope="col" class="cl-scoped-metadata">{{ col.label }}</th>
                   <th v-for="col in c.columns()" :key="col.key" scope="col" v-bind="c.headerAttrs(col.key)"
@@ -1173,7 +1173,7 @@ export const WorklistView = {
                   <tr v-else tabindex="0" :class="c.selectedId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
                       :aria-selected="c.selectedId.value === c.key(item.row) ? 'true' : 'false'"
                       @click="c.open(item.row)" @keydown.self="c.onRowKey($event, item.row)">
-                    <td class="check" @click.stop><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></td>
+                    <td class="check" @click.stop><label><input type="checkbox" class="rowcheck" :checked="c.isChecked(item.row)" :aria-label="c.text.selectRow + ': ' + c.dictationLabel(item.row)" @change="c.toggleChecked(item.row)" @keydown.stop></label></td>
                     <td>
                       <div class="titlecell">
                         <span class="mini-rec" aria-hidden="true">
