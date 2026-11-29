@@ -27,7 +27,6 @@ from ..base import (
     ConnectorSpecifications,
 )
 from ..exceptions import TranscriptionError, ConfigurationError, ProviderError
-from src.clinic.config import clinic_mode_enabled
 from src.config.app_config import ASR_ENABLE_CHUNKING, ASR_MAX_DURATION_SECONDS
 from src.utils.error_body import summarize_error_body
 from src.utils.log_filters import loggable_params
@@ -74,7 +73,7 @@ class ASREndpointConnector(BaseTranscriptionConnector):
         """
         super().__init__(config)
 
-        self.base_url = config['base_url'].rstrip('/')
+        self.base_url = config['base_url'].strip().rstrip('/')
         self._config_timeout = config.get('timeout', 1800)  # 30 minutes default
         self.return_embeddings = config.get('return_speaker_embeddings', False)
         self.default_diarize = config.get('diarize', True)
@@ -134,6 +133,8 @@ class ASREndpointConnector(BaseTranscriptionConnector):
         """Validate required configuration."""
         if not self.config.get('base_url'):
             raise ConfigurationError("base_url is required for ASR endpoint connector")
+        from ..local_only import validate_clinic_base_url
+        validate_clinic_base_url(self.config.get('base_url'))
 
     def transcribe(self, request: TranscriptionRequest) -> TranscriptionResponse:
         """
@@ -309,7 +310,7 @@ class ASREndpointConnector(BaseTranscriptionConnector):
     # -- Asynchronous jobs (WhisperX ASR service 0.5.0 and later) -----------
 
     def _http_client(self, **kwargs) -> httpx.Client:
-        return httpx.Client(**kwargs)
+        return httpx.Client(trust_env=False, follow_redirects=False, **kwargs)
 
     def _async_jobs_enabled(self) -> bool:
         """The asr_async_jobs setting (ASR_ASYNC_JOBS in .env, default on)."""
@@ -673,7 +674,6 @@ class ASREndpointConnector(BaseTranscriptionConnector):
         if 'segments' in data and isinstance(data['segments'], list):
             logger.info(f"Number of segments: {len(data['segments'])}")
 
-            include_words = clinic_mode_enabled()
             for seg in data['segments']:
                 speaker = seg.get('speaker')
 
@@ -690,7 +690,7 @@ class ASREndpointConnector(BaseTranscriptionConnector):
                 speakers.add(speaker)
                 full_text_parts.append(f"[{speaker}]: {text}")
 
-                words = seg.get('words') if include_words else None
+                words = seg.get('words')
                 segments.append(TranscriptionSegment(
                     text=text,
                     speaker=speaker,
@@ -735,7 +735,7 @@ class ASREndpointConnector(BaseTranscriptionConnector):
         not, in which case we return an empty list.
         """
         try:
-            with httpx.Client(timeout=10.0) as client:
+            with self._http_client(timeout=10.0) as client:
                 resp = client.get(f"{self.base_url}/v1/models")
                 if resp.status_code != 200:
                     return []
@@ -755,7 +755,7 @@ class ASREndpointConnector(BaseTranscriptionConnector):
     def health_check(self) -> bool:
         """Check if ASR endpoint is reachable."""
         try:
-            with httpx.Client(timeout=10.0) as client:
+            with self._http_client(timeout=10.0) as client:
                 # Try common health check endpoints
                 for endpoint in ['/health', '/']:
                     try:
@@ -962,9 +962,15 @@ def cancel_remote_job(base_url: str, job_id: str, timeout: float = CANCEL_TIMEOU
     """
     if not _valid_job_id(job_id) or not base_url:
         return False
+    from ..local_only import validate_clinic_base_url
     try:
-        with httpx.Client(timeout=timeout) as client:
-            response = client.delete(f"{base_url.rstrip('/')}/jobs/{job_id}")
+        validate_clinic_base_url(base_url)
+    except ConfigurationError:
+        logger.warning(f"ASR job {job_id}: not cancelled, the stored service URL is not local")
+        return False
+    try:
+        with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
+            response = client.delete(f"{base_url.strip().rstrip('/')}/jobs/{job_id}")
         logger.info(f"ASR job {job_id}: cancel answered {response.status_code}")
         return response.status_code in (200, 404)
     except Exception as e:

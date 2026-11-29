@@ -10,8 +10,8 @@
  *   - Audio and title stay in memory. The recorder reports if a managed
  *     staging browser retained an encrypted copy after a failed upload.
  *   - A dictation counts as created only when the upload resolves with a server
- *     receipt (an object carrying an id). The view shows the dictation id only
- *     (W16: no patient name, no title).
+ *     receipt (an object carrying an id). The microphone receipt displays the
+ *     generated timestamp title and duration. It does not display patient data.
  *   - Leaving the view (dispose) discards an unsent recording; an upload in
  *     flight is not cancelled and its late result is ignored.
  *
@@ -26,6 +26,7 @@
  * dictation_id); it is supplied by the mount package together with the recorder.
  */
 
+import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable, LABELS, receiptDictationId } from './recorder-phases-ui.js';
 import { createRecordLevelController } from './record-level-ui.js';
@@ -70,6 +71,7 @@ export const TEXT = Object.freeze({
     upload: LABELS.send,
     uploading: LABELS.sending,
     recordingControls: 'Aufnahmesteuerung',
+    pairHandmic: 'Handmikrofon koppeln',
     startFailed: 'Prüfen Sie Ihr Mikrofon oder wählen Sie „oder Datei hochladen“.',
     noCaptureFormat: 'Dieser Browser kann hier keine Aufnahme starten. Sie können eine Audiodatei hochladen.',
     microphoneDenied: 'Erlauben Sie den Mikrofonzugriff in den Website-Einstellungen Ihres Browsers und starten Sie die Aufnahme erneut.',
@@ -201,7 +203,7 @@ function displayName(user) {
 /**
  * Framework-free controller. Subscribers are called after every state change.
  * @param {{client?: object, currentUser: {id: *}, recorder: object, uploadFile: Function,
- *   player?: object, authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
+ *   player?: object, hid?: object, authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
  */
 export function createRecordingViewController(options) {
     const opts = options || {};
@@ -267,8 +269,13 @@ export function createRecordingViewController(options) {
     let voxEnabled = false;
     let takeVoxEnabled = false;
 
-    const notify = () => { for (const listener of listeners) listener(); };
-    machine.subscribe(({ phase }) => {
+    const notifyUi = () => { for (const listener of listeners) listener(); };
+    const handmic = createHandmicView(opts.hid, { feedback: handmicFeedback, onCommand: onHandmicCommand, onChange: notifyUi });
+    const notify = () => {
+        handmic.sync();
+        notifyUi();
+    };
+    const unsubscribeMachine = machine.subscribe(({ phase }) => {
         if (!['title', 'ready', 'recording'].includes(phase)) releasePedalCapture = null;
         if (phase !== 'review' || !machine.isPlaying()) pedalPlayback = false;
         notify();
@@ -287,11 +294,10 @@ export function createRecordingViewController(options) {
     const desktopFile = () => opts.recorderOnly?.() !== true;
     const canUploadFile = () => desktopFile() && canSelectFile() && recordingType !== null && !reportBlocked()
         && state.filePhase !== 'idle';
-
     const recognitionRequired = () => ['sitzung', 'patientengespraech'].includes(recordingType);
 
     function canChangeSpeechRecognition() {
-        return allowed() && !state.disposed && (!routing || privateTake()) && !created() && !recognitionRequired()
+        return allowed() && !state.disposed && (!routing || privateTake()) && !starting && !created() && !recognitionRequired()
             && ['title', 'ready', 'review', 'idle', 'selected'].includes(phase());
     }
 
@@ -324,7 +330,7 @@ export function createRecordingViewController(options) {
             const response = await (opts.fetchPreflight || globalThis.fetch)(path, { cache: 'no-store' });
             if (response.ok) preflight = await response.json();
         } catch {
-            // A failed preflight must never enable the report tile.
+            // A failed preflight must never enable the report flow.
         }
         if (state.disposed || !allowed() || generation !== routingGeneration) return;
         const available = preflight?.routable;
@@ -363,6 +369,7 @@ export function createRecordingViewController(options) {
         if (!validType(type)) return denied('invalid_recording_type');
         if (!desktopFile() || !canSelectFile() || state.file) return denied('invalid_phase');
         if (type === REPORT && routing) return denied(routing);
+        if (recordingType !== type) clientUploadId = null;
         recordingType = type;
         notify();
         return { ok: true };
@@ -719,7 +726,7 @@ export function createRecordingViewController(options) {
         }
     }
 
-    const localReady = () => allowed() && !state.disposed && state.mode === 'record' && !created() && !privateTake()
+    const localReady = () => allowed() && !state.disposed && state.mode === 'record' && !created() && !privateTake() && !starting
         && opts.recorder.canUseLocalFiles?.() === true;
     const canOpenLocal = () => localReady() && ['title', 'ready', 'review', 'failed'].includes(phase());
     const canSaveLocal = () => localReady() && ['review', 'failed'].includes(phase());
@@ -761,7 +768,10 @@ export function createRecordingViewController(options) {
     }
 
     function send() {
-        return machine.send(opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : undefined);
+        return machine.send({
+            ...(opts.oneButton || opts.draftMetadata || !useSpeechRecognition ? uploadOptions() : {}),
+            ...(recordingType ? { recordingType } : {}),
+        });
     }
 
     function start(type = null) {
@@ -845,7 +855,7 @@ export function createRecordingViewController(options) {
         const done = created();
         if (!done || typeof opts.onOpen !== 'function') return false;
         const target = { dictationId: done.dictationId };
-        if (privateTake()) Object.assign(target, { mode: 'author_case', authorUserId: user.id });
+        if (isPrivate()) Object.assign(target, { mode: 'author_case', authorUserId: user.id });
         opts.onOpen(target);
         return true;
     }
@@ -874,6 +884,8 @@ export function createRecordingViewController(options) {
         draft = null;
         resumedDraftId = null;
         recordingType = null;
+        localMessage = '';
+        usedLocalFile = false;
         opts.onDraft?.(null);
         categoryValues = {};
         Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
@@ -888,6 +900,44 @@ export function createRecordingViewController(options) {
 
     function phase() {
         return state.mode === 'file' ? state.filePhase : machine.getState().phase;
+    }
+
+    const canUseRecorder = () => opts.isActive?.() !== false && !state.disposed && state.mode === 'record'
+        && !reportBlocked() && allowed() && !(opts.draftMetadata && created());
+    const enabled = (id) => machine.controls().some((control) => control.id === id && !control.disabled);
+    const { pause, resume, play, skip, stopPlayback } = machine;
+
+    function handmicFeedback() {
+        if (!canUseRecorder()) return { message: 'Handmikrofon inaktiv.', led: 'off' };
+        const p = phase();
+        if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
+        if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
+        if (enabled('start')) return { message: 'Bereit zur Aufnahme.', led: 'standby' };
+        if (p === 'review' || p === 'failed') return { message: 'Aufnahme beendet.', led: 'off' };
+        return { message: 'Handmikrofon inaktiv.', led: 'off' };
+    }
+
+    function onHandmicCommand(command, fromSlide) {
+        if (!canUseRecorder()) return;
+        const p = phase();
+        switch (command) {
+            case 'record':
+                if (!opts.oneButton && enabled('start')) return start(REPORT);
+                if (!fromSlide && enabled('stop')) return stop();
+                return fromSlide && p === 'paused' ? resume() : undefined;
+            case 'play':
+                if (p === 'recording') return pause();
+                if (p === 'paused') return resume();
+                return enabled('play') ? play() : undefined;
+            case 'stop':
+                if (enabled('stop')) return stop();
+                return enabled('play') ? stopPlayback() : undefined;
+            case 'eol':
+                if (opts.draftMetadata) return enabled('send') ? saveRecording() : undefined;
+                return (p === 'sent' ? canSubmit() : enabled('send')) ? sendRecording() : undefined;
+            case 'rewind': return enabled('rewind') ? skip(-REVIEW_SKIP_SECONDS) : undefined;
+            case 'forward': return enabled('play') ? skip(REVIEW_SKIP_SECONDS) : undefined;
+        }
     }
 
     function microphoneOptions() {
@@ -966,7 +1016,7 @@ export function createRecordingViewController(options) {
         if (retryingTake()) return TEXT.takeSendFailed;
         if (submitError) return submitError;
         if (state.mode === 'record' && machine.getState().error === 'playback_failed') return LABELS.playbackFailed;
-        if (localMessage) return routing ? `${localMessage} ${TEXT[routing]}` : localMessage;
+        if (localMessage) return reportBlocked() ? `${localMessage} ${TEXT[routing]}` : localMessage;
         if (reportBlocked() && !draft) return TEXT[routing];
         if (isPrivate()) {
             const privatePhase = phase();
@@ -1034,7 +1084,7 @@ export function createRecordingViewController(options) {
         const fileBusy = state.filePhase === 'sending' || state.filePhase === 'sent';
         const oneButtonRecording = opts.oneButton && s.recordingType === REPORT && state.mode === 'record' && allowed();
         const saved = oneButtonRecording && created() ? s.receipt : null;
-        const retry = s.phase === 'failed' || (s.phase === 'sent' && canSubmit() && (!draft || retryingTake()));
+        const retry = retryingTake();
         const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
         let recordActionLabel = s.phase === 'review' ? 'Entwurf sichern' : TEXT.retrySave;
@@ -1069,7 +1119,7 @@ export function createRecordingViewController(options) {
             author: displayName(user),
             authorId: String(user.id),
             title: s.title,
-            plannedDestination: oneButtonRecording && (s.phase === 'review' || retry || (saved && !submission)) && destination
+            plannedDestination: oneButtonRecording && (retry || (!submitError && (s.phase === 'review' || (saved && !submission)))) && destination
                 ? 'Vorgesehen: ' + destination : '',
             localVisibility: oneButtonRecording && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
@@ -1079,7 +1129,10 @@ export function createRecordingViewController(options) {
                 arrived: confirmedDirectDestination || (confirmedServices.length === 1 ? 'Beim ' + singleService(confirmedServices[0]) + ' angekommen'
                     : confirmedServices.length ? 'Bei den Schreibdiensten ' + confirmedServices.join(', ') + ' angekommen' : ''),
             } : null,
+            showStatusBySend: Boolean(saved && submitError && !submission),
             titleLocked: !isTitleEditable(s.phase),
+            handmic: handmic.model(),
+            authorized: allowed(),
             microphoneOptions: microphoneOptions(),
             selectedMicrophoneId: selectedMicrophone(),
             pendingMicrophone: pendingMicrophone?.id ?? null,
@@ -1166,20 +1219,20 @@ export function createRecordingViewController(options) {
         clearTimeout(retryTimer);
         retryTimer = null;
         fileGeneration += 1;
+        unsubscribeMachine();
         listeners.clear();
+        const releasingHandmic = handmic.dispose();
         const p = machine.getState().phase;
-        if (p !== 'sending' && p !== 'sent') {
-            try {
-                await machine.cancel();
-            } catch (e) {
-                // The managed offline view owns any encrypted copy.
-            }
-        }
+        const discard = p !== 'sending' && p !== 'sent' ? machine.cancel().catch(() => {
+            // The managed offline view owns any encrypted copy.
+        }) : undefined;
+        await Promise.all([releasingHandmic, discard]);
     }
 
     const controller = {
         text: TEXT,
         machine,
+        handmic,
         model,
         saveRecording,
         subscribe(listener) {
@@ -1189,8 +1242,7 @@ export function createRecordingViewController(options) {
         setMode, setTitle: (value) => machine.setTitle(value),
         toggleVox,
         start, chooseMicrophone, cancelMicrophone, confirmMicrophone,
-        pause: () => machine.pause(), resume: () => machine.resume(),
-        stop, rewind: () => machine.rewind(), play: () => machine.play(),
+        pause, resume, stop, rewind: machine.rewind, play,
         beginning: machine.beginning, end: machine.end,
         send, cancel: cancelRecording, restoreTake, toggleSpeechRecognition,
         canOpenLocal, saveLocal, openLocal,
@@ -1274,7 +1326,7 @@ export const RECORDING_TEMPLATE = `
        data-testid="recognition-status" style="margin: 0 0 var(--ui-space-3)">
       {{ c.text.recognition }} {{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}
     </p>
-    <p v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
+    <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
        :class="{ 'recorder-status-live': m.phase === 'recording' }"
        :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}
       <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">Ziel: {{ m.confirmedTarget }}</span>
@@ -1438,7 +1490,7 @@ export const RECORDING_TEMPLATE = `
             </div>
           </div>
         </div>
-        <details v-if="!m.routing && (m.phase === 'title' || m.phase === 'ready') && microphone?.formats?.length > 1"
+        <details v-if="choosingRecording && microphone?.formats?.length > 1"
                  data-testid="capture-format" style="width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary class="focus-visible:outline-ui-text" style="${TOUCH}; align-content: center; cursor: pointer">
             Aufnahmeformat ({{ microphone.formats.find(format => format.mimeType === microphone.mimeType)?.label || 'Automatisch' }})
@@ -1516,6 +1568,7 @@ export const RECORDING_TEMPLATE = `
                      :client="client" :dictation-id="m.created.dictationId" />
         </details>
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
+        <p v-if="m.showStatusBySend" role="alert" tabindex="-1" data-testid="status" class="recorder-status">{{ m.message }}</p>
         <div v-if="m.sendPreview" data-testid="send-preview" style="display: grid; gap: var(--ui-space-3); margin-bottom: var(--ui-space-3)">
           <h2 ref="previewHeading" tabindex="-1" style="margin: 0">Diktat einreichen</h2>
           <p v-if="m.sendPreview.default_label" style="margin: 0; overflow-wrap: anywhere">
@@ -1549,6 +1602,11 @@ export const RECORDING_TEMPLATE = `
         </fieldset>
         <p v-if="m.submittedVisibility" role="status" data-testid="submitted-visibility">{{ m.submittedVisibility }}</p>
       </div>
+    <div v-if="m.mode === 'record'" style="margin-block-start: var(--ui-space-3); font-size: .875rem">
+      <button v-if="!m.created && m.handmic.available" type="button" class="button quiet" style="${TOUCH}" data-testid="handmic-pair"
+              :disabled="!m.authorized || !m.handmic.canPair" @click="c.handmic.pair()">{{ c.text.pairHandmic }}</button>
+      <p role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
+    </div>
     <div v-if="m.canSaveRecording" style="margin-top: var(--ui-space-3)">
       <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" @click="c.saveRecording()">
         {{ m.phase === 'review' ? c.text.upload : c.text.retrySave }}
@@ -1594,6 +1652,8 @@ export const RecordingView = {
             recorder: props.recorder,
             uploadFile: props.uploadFile,
             player: props.player,
+            hid: globalThis.navigator?.hid,
+            isActive: () => props.active,
             microphone: props.microphone,
             recorderOnly: () => props.recorderOnly || recorderMedia?.matches === true,
             authorized: () => props.currentUser?.id === accountId && props.authorized?.() !== false,
@@ -1629,6 +1689,7 @@ export const RecordingView = {
         });
         V.watch?.(() => props.active, (active) => {
             if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
+            c.handmic.sync();
         });
         ctx?.expose?.({
             resumeTake: (send) => {
@@ -1637,6 +1698,7 @@ export const RecordingView = {
             restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
+        V.watch?.(() => props.authorized?.() !== false, () => c.handmic.sync());
         const root = V.ref(null);
         const filePicker = V.ref(null);
         const fileHeading = V.ref(null);
@@ -1859,10 +1921,7 @@ export const RecordingView = {
             if (!event.repeat) return action();
         }
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
-        const elapsed = V.computed(() => {
-            const seconds = props.recorder.elapsedSeconds || 0;
-            return [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
-        });
+        const elapsed = V.computed(() => formatRecordingDuration(props.recorder.elapsedSeconds || 0));
         const previewUrl = V.computed(() => (tick.value, props.recorder.previewUrl));
         function recheckRouting() {
             if (m.value.routing) void c.checkRouting();

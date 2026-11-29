@@ -65,8 +65,13 @@ it('requires one of four templates and saves private recordings without sending 
         privateRecorder.canUseLocalFiles = () => true;
         const { c, rec, onOpen } = make({
             recorder: privateRecorder,
-            options: { oneButton: true, preflightOnMount: true, client: { request } },
+            options: { oneButton: true, preflightOnMount: true, client: { request },
+                fetchPreflight: async () => ({ ok: true, json: async () => ({
+                    routable: true, staff_service_names: ['Nord'],
+                }) }),
+            },
         });
+        await c.checkRouting();
         expect(c.model().recordingType).toBeNull();
         expect((await c.start()).code).toBe('recording_type_required');
         expect(rec.startRecording).not.toHaveBeenCalled();
@@ -76,11 +81,12 @@ it('requires one of four templates and saves private recordings without sending 
         const requiresRecognition = kind !== 'notiz';
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
             useSpeechRecognition: requiresRecognition, canChangeSpeechRecognition: !requiresRecognition });
+        expect(c.model().plannedDestination).toBe('');
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
             recordingType: kind, useSpeechRecognition: requiresRecognition,
         }));
-        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false });
+        expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
         expect(c.openCreated()).toBe(true);
         expect(onOpen).toHaveBeenCalledWith({ dictationId: 'private', mode: 'author_case', authorUserId: 4 });
@@ -279,6 +285,10 @@ describe('recording view controller', () => {
         expect((await c.prepareSubmit()).ok).toBe(true);
         expect(await c.submit()).toEqual({ ok: false, code: 'NO_STAFF_POOL' });
         expect(c.model().recordingReceipt).toEqual({ title: saved.title, duration: '01:05', arrived: '' });
+        expect(c.model()).toMatchObject({
+            showStatusBySend: true,
+            plannedDestination: '',
+        });
         expect(c.model()).toMatchObject({ localVisibility: '', submittedVisibility: '' });
 
         expect((await c.prepareSubmit()).ok).toBe(true);
@@ -288,6 +298,7 @@ describe('recording view controller', () => {
         expect(c.model().recordingReceipt).toEqual({
             title: saved.title, duration: '01:05', arrived: 'Beim Schreibdienst Nord angekommen',
         });
+        expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
             localVisibility: '',
             submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
@@ -977,7 +988,10 @@ describe('managed take files', () => {
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).rejects.toThrow('offline');
         expect(rec.recordedFile()).toBe(take);
         await expect(rec.uploadRecordedAudio({ title: 'Test' })).resolves.toEqual({ dictation_id: 'd-9' });
-        expect(upload.mock.calls).toEqual([[take, 'Test'], [take, 'Test']]);
+        expect(upload.mock.calls).toEqual([
+            [take, 'Test', { id: expect.any(String), retry: false }],
+            [take, 'Test', { id: upload.mock.calls[0][2].id, retry: true }],
+        ]);
     });
 });
 

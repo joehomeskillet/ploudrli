@@ -64,14 +64,16 @@ def test_create_connector_wraps_asr_endpoint(env, stubs):  # noqa: F811
     assert connector.PROVIDER_NAME == "asr_endpoint"
 
 
-def test_create_connector_leaves_stub_and_non_clinic_alone(env, stubs):  # noqa: F811
+def test_create_connector_leaves_stub_alone_and_wraps_regardless_of_clinic_mode(env, stubs):  # noqa: F811
     env.setenv("CLINIC_GPU_ASR_BASE_URL", stubs("gpu").url)
     reg = registry_module.ConnectorRegistry()
     stub = reg.create_connector("clinic_stub", {"profile": "default"})
     assert not isinstance(stub, FallbackTranscriptionConnector)
+    # SA-24: the retired CLINIC_MODE switch no longer turns the GPU wrapper off.
     env.setenv("CLINIC_MODE", "0")
-    whisper = reg.create_connector("openai_whisper", {"api_key": "k", "model": "m"})
-    assert not isinstance(whisper, FallbackTranscriptionConnector)
+    whisper = reg.create_connector("openai_whisper", {"api_key": "k", "model": "m",
+                                                      "base_url": "http://127.0.0.1:9/v1"})
+    assert isinstance(whisper, FallbackTranscriptionConnector)
 
 
 def test_gpu_model_pin_replaces_request_override(env):
