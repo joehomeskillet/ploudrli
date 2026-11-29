@@ -1,6 +1,7 @@
 """Display policy and synthetic recording flow at phone and touch-tablet widths."""
 
 import os
+import re
 
 import pytest
 from playwright.sync_api import expect
@@ -91,9 +92,9 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible(
-                timeout=support.SHOW_TIMEOUT_MS
-            )
+            report = recorder.get_by_test_id("rec-start")
+            expect(report).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+            expect(report).to_have_accessible_name(re.compile("Bericht"))
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             expect(recorder.get_by_test_id("mode-file")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
@@ -121,8 +122,13 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
             page.get_by_role("button", name="Neue Aufnahme").click()
             start = page.get_by_test_id("rec-start")
             expect(start).to_be_enabled()
-            support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
+            support.capture_recorder_only(page, f"recorder-picker-{size}-{theme}")
             start.click()
+            expect(page.get_by_test_id("mode-file")).to_have_count(0)
+            begin = page.get_by_test_id("rec-begin")
+            expect(begin).to_have_accessible_name("Aufnahme starten")
+            support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
+            begin.click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -147,7 +153,11 @@ def test_pause_leave_resume_and_send(browser, app_base, role_states, size, theme
                 send.click()
             assert receipt.value.ok, receipt.value.text()
             expect(page.get_by_text("Eingereicht.", exact=True)).to_be_visible()
-            expect(page.get_by_test_id("receipt-arrived")).to_be_visible()
+            assert receipt.value.json()["staff_service_names"] == ["Schreibdienst V860"]
+            expect(page.get_by_test_id("receipt-services")).to_have_text(
+                "Für diesen Bericht verfügbar: Schreibdienst V860"
+            )
+            expect(page.get_by_test_id("receipt-arrived")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
             support.capture_recorder_only(page, f"recorder-sent-{size}-{theme}")
 
@@ -160,6 +170,7 @@ def test_private_recording_can_resume_without_forwarding(browser, app_base, role
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
+            page.get_by_test_id("rec-begin").click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -229,5 +240,9 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             context.add_init_script(support.theme_init_script(theme))
             page = context.new_page()
             page.goto(app_base + "/#/neu")
-            expect(page.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+            report = page.get_by_test_id("rec-start")
+            expect(report).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"desktop-recorder-{size}-{theme}")
+            report.click()
+            expect(page.get_by_test_id("rec-begin")).to_be_enabled()
+            support.capture_recorder_only(page, f"desktop-recorder-ready-{size}-{theme}")

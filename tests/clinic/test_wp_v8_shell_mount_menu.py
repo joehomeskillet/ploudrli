@@ -206,6 +206,35 @@ def test_archive_back_returns_to_aufnahmen(live_server):
             browser.close()
 
 
+def test_desktop_can_return_to_recordings_while_live_drafts_load(live_server):
+    from playwright.sync_api import expect, sync_playwright
+
+    base, dictation = live_server
+    with sync_playwright() as p:
+        browser = _launch(p)
+        try:
+            page = _login(browser, base, 1280, 720)
+            _stub(page, dictation)
+            page.goto(base + "/#/aufnahmen")
+            _mounted(page)
+            held = []
+            drafts_url = "**/api/clinic/v1/live/drafts"
+            page.route(drafts_url, lambda route: held.append(route))
+            with page.expect_request(drafts_url):
+                _open_entry(page, "menu-live")
+            try:
+                expect(page.get_by_text("Entwürfe werden geladen …", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Aufnahmen", exact=True).click()
+                expect(page.get_by_test_id("clinic-recordings-view")).to_be_visible()
+                assert _hash(page) == "#/aufnahmen"
+            finally:
+                for route in held:
+                    route.fulfill(json={"drafts": []})
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
 def test_icon_only_entries_have_a_tooltip(live_server):
     from playwright.sync_api import sync_playwright
 

@@ -272,6 +272,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                             if width == 1280 and visible:
                                 rows.last.scroll_into_view_if_needed()
                             page.screenshot(path=Path(output) / f"{stem}.png", animations="disabled")
+                            (Path(output) / f"{stem}.html").write_text(page.content(), encoding="utf-8")
 
                     search = view.get_by_role("searchbox", name="Suchen nach Name, Team oder Fallnummer", exact=True)
                     empty_state = view.get_by_test_id("empty-state")
@@ -294,6 +295,7 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         expected = visible & matches
                         assert_items(pending.value, expected)
                         expect(rows).to_have_count(len(expected))
+                        expect(rows.locator(".titletext strong")).to_have_count(len(expected))
                         for case in expected:
                             label = f"Fallnummer {case}"
                             expect(rows.locator(".titletext strong", has_text=label)).to_have_text(label)
