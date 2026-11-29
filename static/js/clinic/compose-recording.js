@@ -52,6 +52,7 @@ export const COMPOSE_RECORDING_VERSION = 1;
 
 const TOUCH = 'min-height: 2.75rem; min-block-size: max(2.75rem, 48px)';
 const LINK = `${TOUCH}; display: inline-flex; align-items: center; text-decoration: underline`;
+const MICROPHONE_ICON = 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M8 22h8';
 const DRAFT_EDIT_ACTION = { title: 'rename', notes: 'rename', priority: 'priority', deadline_date: 'priority' };
 const UPLOAD_STALL_MS = 10_000;
 
@@ -1205,6 +1206,8 @@ export function createRecordingViewController(options) {
             pendingMicrophoneLabel: pendingMicrophone?.label || '',
             canSwitchMicrophone: canSwitchMicrophone(),
             microphoneSwitching: microphoneSwitch !== null,
+            activeMicrophone: microphoneLabel(selectedMicrophone()),
+            startError: ['microphone_denied', 'microphone_unavailable', 'start_failed'].includes(s.error) ? s.error : null,
             needsMicrophoneAccess: !opts.microphone?.inputs?.some(({ deviceId, label }) => deviceId && deviceId !== 'default' && label),
             voxEnabled,
             voxStatus: ['recording', 'paused', 'review', 'failed'].includes(s.phase) && takeVoxEnabled
@@ -1447,30 +1450,30 @@ export const RECORDING_TEMPLATE = `
     <button type="button" class="button" style="${TOUCH}" data-testid="close" @click="close()">Zurück zur Aufnahme</button>
   </template>
 </CorrectionView>
-<section v-else ref="root" class="clinic-recording-view v8-page" data-testid="clinic-recording-view" aria-labelledby="crv-title"
-         style="display: grid; place-items: center; min-height: min(56dvh, 30rem); padding: var(--ui-space-6) var(--ui-space-4); color: var(--ui-text)">
-  <h1 id="crv-title" class="sr-only">{{ c.text.title }}</h1>
-  <div style="width: 100%; max-width: 32rem; text-align: center">
+<section v-else ref="root" class="clinic-recording-view v8-page" :class="{ 'ploudrli-recorder': recorderScreen }" data-testid="clinic-recording-view" aria-labelledby="crv-title">
+  <div class="clinic-recording-body">
     <component v-if="!recorderOnly" :is="SessionTransportNotice" :client="client" :vue="vue" class="mb-3" />
-    <button v-if="m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
+    <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
+    <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
+    <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
+       :class="{ 'recorder-status-live': m.phase === 'recording' }"
+       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}<span
+         v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
+         style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
+         v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span><span
+         v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span></p>
+    <button v-if="!recorderScreen && !choosingRecording && m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
             class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
             :aria-checked="m.useSpeechRecognition" @click="c.toggleSpeechRecognition()"
             style="${TOUCH}; border-color: var(--ui-border); margin-bottom: var(--ui-space-3)">
       {{ c.text.recognition }} <span aria-hidden="true">{{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}</span>
     </button>
-    <p v-else-if="m.useSpeechRecognition !== null && (m.created || m.canContinueRecovered || (!m.routing && ['sending', 'failed'].includes(m.phase)))"
+    <p v-else-if="!recorderScreen && m.useSpeechRecognition !== null && (m.created || m.canContinueRecovered || (!m.routing && ['sending', 'failed'].includes(m.phase)))"
        data-testid="recognition-status" style="margin: 0 0 var(--ui-space-3)">
       {{ c.text.recognition }} {{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}
     </p>
-    <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-3)"
-       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">
-      <span>{{ status }}</span><span
-         v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
-         style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
-         v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span>
-      <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span>
-    </p>
-    <div v-if="selectedType && m.mode === 'record' && !choosingRecording" style="margin-bottom: var(--ui-space-4)">
+    <div v-if="selectedType && m.mode === 'record' && !choosingRecording"
+         :class="{ 'recorder-template': recorderScreen }" style="margin-bottom: var(--ui-space-4)">
       <p data-testid="recording-type" style="margin: 0; font-weight: 650">{{ selectedType.label }}</p>
       <p v-if="selectedType.hint" style="margin: var(--ui-space-2) 0 0">{{ selectedType.hint }}</p>
     </div>
@@ -1482,65 +1485,87 @@ export const RECORDING_TEMPLATE = `
       <p v-if="m.recordingReceipt.arrived" data-testid="receipt-arrived" style="margin: var(--ui-space-2) 0 0">{{ m.recordingReceipt.arrived }}</p>
     </div>
     <template v-if="m.mode === 'record' && !m.created">
-        <div v-if="!m.created" class="vox-control" style="display: grid; justify-items: center; gap: var(--ui-space-2); margin: 0 auto var(--ui-space-4); max-width: 100%">
-          <button type="button" role="switch" class="button" :class="{ accent: m.voxEnabled }" data-testid="vox-toggle"
-                  aria-label="Stimmsteuerung" aria-describedby="vox-status" :aria-checked="m.voxEnabled"
-                  :disabled="!m.canToggleVox" @click="c.toggleVox()" style="${TOUCH}; font-size: .875rem">
-            {{ c.text.vox }}: {{ m.voxEnabled ? 'Ein' : 'Aus' }}
-          </button>
-          <small id="vox-status" class="hint" data-testid="vox-status" style="text-align: center">{{ m.voxStatus }}</small>
-        </div>
         <div v-if="choosingRecording" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
           <h2 id="crv-record-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was möchten Sie aufnehmen?</h2>
-          <p v-if="m.captureAvailable" id="crv-record-help" style="margin: 0">Die Aufnahme startet, sobald Sie eine Vorlage wählen.</p>
           <p v-if="routingHint" id="crv-record-routing" role="status" style="margin: 0">{{ routingHint }}</p>
           <p v-if="!m.captureAvailable" style="margin: 0">Aufnehmen ist hier nicht möglich.<template v-if="!recorderOnly"> Sie können eine Audiodatei hochladen.</template></p>
-          <div class="grid equal" role="group" aria-labelledby="crv-record-types"
-               :aria-describedby="m.captureAvailable ? 'crv-record-help' : undefined" style="${TYPE_GRID}">
-            <div v-for="type in recordingTypes" :key="type.id" style="display: grid">
-              <div v-if="type.id === 'bericht'" id="crv-report-type"
-                   style="display: grid; gap: var(--ui-space-1); margin-bottom: var(--ui-space-1)">${TYPE_COPY}</div>
-              <button v-if="type.id === 'bericht'" type="button" class="button accent" data-testid="rec-start"
-                      :aria-describedby="routingHint ? 'crv-report-type crv-record-routing' : 'crv-report-type'"
-                      :disabled="!captureReady || !!m.routing" :aria-disabled="m.starting || undefined"
-                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.start" @click="startType(type.id)"
-                      style="width: 10rem; height: 10rem; margin-inline: auto; border-radius: 50%; flex-direction: column;
-                             gap: var(--ui-space-2); padding-inline: var(--ui-space-1); font-size: 1rem; white-space: nowrap">
-                <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path :d="icons.start"></path></svg>
-                Aufnahme starten
-              </button>
-              <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id"
-                      :disabled="!captureReady" :aria-disabled="m.starting || undefined"
-                      :data-recording-type="type.id" :aria-keyshortcuts="shortcuts.privateStart" @click="startType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
-            </div>
+          <div class="grid equal" role="group" aria-labelledby="crv-record-types" style="${TYPE_GRID}">
+            <template v-for="type in recordingTypes" :key="type.id">
+              <button v-if="type.id === 'bericht'" type="button" class="button" data-testid="rec-start" :data-recording-type="type.id"
+                      :aria-describedby="routingHint ? 'crv-record-routing' : undefined"
+                      :disabled="!captureReady || !!m.routing" :aria-keyshortcuts="shortcuts.reportType"
+                      @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
+              <button v-else type="button" class="button" :data-testid="'rec-start-' + type.id" :data-recording-type="type.id"
+                      :disabled="!captureReady" :aria-keyshortcuts="shortcuts.privateStart"
+                      @click="chooseType(type.id)" style="${TYPE_TILE}">${TYPE_COPY}</button>
+            </template>
           </div>
           <a v-if="!recorderOnly" href="#/neu" data-testid="mode-file" :aria-disabled="!m.canSwitchMode || m.starting || undefined"
              @click.prevent="openFileMode" style="${LINK}; font-size: .875rem">oder Datei hochladen</a>
-          <div v-if="microphone" role="group" aria-labelledby="crv-microphone-label"
-               style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-2); width: 100%; max-width: 20rem; text-align: left">
-            <span id="crv-microphone-label">Mikrofon</span>
-            <button v-for="device in [{ deviceId: '', label: 'Standardmikrofon' }, ...m.microphoneOptions]" :key="device.deviceId"
-                    type="button" class="button" :class="{ accent: device.deviceId === m.selectedMicrophoneId }"
-                    :aria-pressed="device.deviceId === m.selectedMicrophoneId" :disabled="!captureReady || m.starting"
-                    @click="microphone.select(device.deviceId)" style="${TOUCH}; white-space: normal; overflow-wrap: anywhere">
-              {{ device.label }}
-            </button>
-            <button v-if="m.needsMicrophoneAccess" type="button" class="button quiet"
-                    :disabled="!captureReady || m.starting" @click="microphone.requestAccess()" style="${TOUCH}">
-              Mikrofonzugriff erlauben
-            </button>
-          </div>
         </div>
-        <div v-else-if="m.phase === 'recording' || m.phase === 'paused'" style="display: grid; justify-items: center; gap: var(--ui-space-4)">
-          <p role="status" data-testid="capture-status" style="margin: 0">{{ captureCaption[m.phase] }}</p>
-          <output aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed" style="font-size: 2.75rem; font-variant-numeric: tabular-nums">{{ elapsed }}</output>
-          ${RECORD_LEVEL_TEMPLATE}
-          <div class="actions" style="justify-content: center">
-            <button v-if="m.phase === 'recording'" type="button" class="button" style="${TOUCH}" data-testid="rec-pause" :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">Pause</button>
-            <button v-else type="button" class="button" style="${TOUCH}" data-testid="rec-resume" :aria-keyshortcuts="shortcuts.resume" @click="c.resume()">Fortsetzen</button>
-            <button type="button" class="button" :class="{ accent: m.pendingMicrophone === null }" style="${TOUCH}" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">Stopp</button>
+        <template v-else-if="recorderScreen">
+          <template v-if="preparingRecording">
+            <template v-if="m.startError && !m.starting">
+              <span class="recorder-mic-error" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24"><path :d="microphoneIcon" /></svg>
+              </span>
+              <p class="recorder-mic-help" aria-live="polite">{{ m.message }}</p>
+            </template>
+            <button type="button" class="button recorder-primary" :class="{ 'recorder-start': !m.startError || m.starting }"
+                    data-testid="rec-begin" :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
+                    :aria-disabled="m.starting || undefined" @click="beginRecording">
+              <svg v-if="!m.startError || m.starting" class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.start" /></svg>
+              <span>{{ m.startError && !m.starting ? (m.startError === 'start_failed' ? 'Aufnahme erneut starten' : 'Mikrofon prüfen und starten') : labels.start }}</span>
+            </button>
+            <div v-if="microphone" class="recorder-device" role="group" aria-labelledby="crv-microphone-label">
+              <span id="crv-microphone-label">Mikrofon</span>
+              <details class="recorder-devices" @keydown.esc.stop="closeMicrophones">
+                <summary class="button" aria-labelledby="crv-microphone-label crv-microphone-choice">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="microphoneIcon" /></svg>
+                  <span id="crv-microphone-choice">{{ microphoneLabel }}</span>
+                </summary>
+                <button v-for="device in [{ deviceId: '', label: 'Standardmikrofon' }, ...m.microphoneOptions]" :key="device.deviceId"
+                        type="button" class="button" :aria-pressed="device.deviceId === m.selectedMicrophoneId"
+                        :disabled="!captureReady || m.starting" @click="selectMicrophone(device.deviceId, $event)">
+                  <span>{{ device.label }}</span>
+                </button>
+                <button v-if="m.needsMicrophoneAccess" type="button" class="button quiet"
+                        :disabled="!captureReady || m.starting" @click="microphone.requestAccess()">
+                  Mikrofonzugriff erlauben
+                </button>
+              </details>
+            </div>
+          </template>
+          <output v-else class="recorder-elapsed" aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed">{{ elapsed }}</output>
+          <div v-if="!m.startError || !preparingRecording" class="recorder-signal" :class="{ 'recorder-signal-active': !preparingRecording }">
+            <span v-if="preparingRecording" aria-hidden="true">Mikrofonpegel</span>
+            <div class="recorder-meter" aria-hidden="true" data-testid="recorder-meter-bars">
+              <span v-for="step in 24" :key="step" :class="{ 'is-lit': filledMeter >= step }"
+                    :style="!preparingRecording && filledMeter >= step ? { blockSize: (4 + step * 2) + 'px' } : null"></span>
+            </div>
+            <div class="recorder-level-source">${RECORD_LEVEL_TEMPLATE}</div>
           </div>
-        </div>
+          <a v-if="preparingRecording" href="#/neu" class="button recorder-upload" data-testid="mode-file"
+             :aria-disabled="!m.canSwitchMode || undefined" @click.prevent="openFileMode">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5l5-5 5 5M4 15v5h16v-5" /></svg>{{ c.text.modeFile }}
+          </a>
+          <template v-else>
+            <div class="recorder-actions">
+              <button v-if="m.phase === 'paused'" type="button" class="button recorder-primary" data-testid="rec-resume" :aria-keyshortcuts="shortcuts.resume" @click="c.resume()">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.resume" /></svg>{{ labels.resume }}
+              </button>
+              <button type="button" class="button" :class="{ 'recorder-primary': m.phase === 'recording' }" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.stop" /></svg>{{ labels.stop }}
+              </button>
+              <button v-if="m.phase === 'recording'" type="button" class="button" data-testid="rec-pause" :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.pause" /></svg>{{ labels.pause }}
+              </button>
+            </div>
+            <p class="recorder-device-in-use">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="microphoneIcon" /></svg>{{ m.activeMicrophone }}
+            </p>
+          </template>
+        </template>
         <div v-else-if="m.phase === 'review' || m.phase === 'failed'"
              style="display: grid; justify-items: center; gap: var(--ui-space-3)">
           <audio v-if="!m.created && previewUrl" :key="previewUrl" :ref="bindReview" controls controlslist="nodownload" preload="metadata" :src="previewUrl" aria-label="Aufnahme anhören"
@@ -1576,8 +1601,9 @@ export const RECORDING_TEMPLATE = `
           <input v-if="m.canOpenLocal" ref="localPicker" type="file" accept="audio/*,.webm" hidden @change="pickLocal" />
         </div>
         <p v-if="!recorderOnly && m.canSaveLocal" id="crv-local-hint" style="margin-top: var(--ui-space-2); font-size: .875rem">{{ c.text.localFileHint }}</p>
-        <div v-if="microphone && m.canSwitchMicrophone"
+        <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
+          <summary>Mikrofon wechseln</summary>
           <div ref="microphonePicker" role="group" aria-labelledby="crv-active-microphone-label"
                style="display: grid; gap: var(--ui-space-2)">
             <span id="crv-active-microphone-label">Mikrofon</span>
@@ -1601,20 +1627,39 @@ export const RECORDING_TEMPLATE = `
               <button type="button" class="button quiet" :disabled="m.microphoneSwitching" @click="finishMicrophoneChoice(false)" style="${TOUCH}">Abbrechen</button>
             </div>
           </div>
-        </div>
-        <details v-if="choosingRecording && microphone?.formats?.length > 1"
+        </details>
+        <details v-if="!choosingRecording" class="recorder-settings">
+          <summary>Aufnahmeeinstellungen</summary>
+          <div class="recorder-settings-fields">
+            <button type="button" role="switch" class="button" :class="{ accent: m.voxEnabled }" data-testid="vox-toggle"
+                    aria-label="Stimmsteuerung" aria-describedby="vox-status" :aria-checked="m.voxEnabled"
+                    :disabled="!m.canToggleVox" @click="c.toggleVox()" style="${TOUCH}">
+              {{ c.text.vox }}: {{ m.voxEnabled ? 'Ein' : 'Aus' }}
+            </button>
+            <small id="vox-status" class="hint" data-testid="vox-status">{{ m.voxStatus }}</small>
+            <button v-if="preparingRecording && m.canChangeSpeechRecognition && !['sitzung', 'patientengespraech'].includes(chosenType)"
+                    type="button" role="switch" class="button quiet" data-testid="recognition-switch"
+                    :disabled="m.starting" :aria-checked="m.useSpeechRecognition" @click="c.toggleSpeechRecognition()" style="${TOUCH}">
+              {{ c.text.recognition }} <span aria-hidden="true">{{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}</span>
+            </button>
+        <details v-if="preparingRecording && !choosingRecording && microphone?.formats?.length > 1"
                  data-testid="capture-format" style="width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
           <summary class="focus-visible:outline-ui-text" style="${TOUCH}; align-content: center; cursor: pointer">
             Aufnahmeformat ({{ microphone.formats.find(format => format.mimeType === microphone.mimeType)?.label || 'Automatisch' }})
           </summary>
           <div class="actions" role="group" aria-label="Aufnahmeformat" style="margin-top: var(--ui-space-2)">
-            <button type="button" class="button" :aria-pressed="!microphone.mimeType" :disabled="!enabled('start')"
+            <button type="button" class="button" :aria-pressed="!microphone.mimeType" :disabled="!captureReady || m.starting"
                     @click="microphone.selectFormat('')" style="${TOUCH}">Automatisch</button>
             <button v-for="format in microphone.formats" :key="format.mimeType" type="button" class="button"
-                    :aria-pressed="format.mimeType === microphone.mimeType" :disabled="!enabled('start')"
+                    :aria-pressed="format.mimeType === microphone.mimeType" :disabled="!captureReady || m.starting"
                     @click="microphone.selectFormat(format.mimeType)" style="${TOUCH}">{{ format.label }}</button>
           </div>
         </details>
+            <button v-if="preparingRecording" type="button" class="button quiet" :disabled="m.starting"
+                    @click="chosenType = null">Vorlage ändern</button>
+          </div>
+        </details>
+        <p v-if="recorderScreen" class="recorder-location">Verarbeitungsort nicht bestätigt</p>
       </template>
       <div v-else-if="!recorderOnly && !m.created" style="display: grid; gap: var(--ui-space-3); text-align: left">
         <h2 id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
@@ -1814,16 +1859,38 @@ export const RecordingView = {
         const protecting = () => protection.value?.model.state.status === 'busy';
         const editingDraft = V.ref(null);
         const audioEditButton = V.ref(null);
-        const selectedType = V.computed(() => RECORDING_TYPES.find(({ id }) => id === m.value.recordingType));
-        const choosingRecording = V.computed(() => ['title', 'ready'].includes(m.value.phase));
+        const chosenType = V.ref(null);
+        const selectedType = V.computed(() => RECORDING_TYPES.find(({ id }) => id === (m.value.recordingType || chosenType.value)));
+        const preparingRecording = V.computed(() => ['title', 'ready'].includes(m.value.phase));
+        const choosingRecording = V.computed(() => preparingRecording.value && !selectedType.value);
+        const recorderScreen = V.computed(() => m.value.mode === 'record' && !m.value.created
+            && (preparingRecording.value ? !choosingRecording.value : ['recording', 'paused'].includes(m.value.phase)));
+        const recorderTitle = V.computed(() => {
+            if (!recorderScreen.value) return TEXT.title;
+            if (m.value.phase === 'paused') return 'Aufnahme pausiert';
+            if (m.value.phase === 'recording') return PHASE_CAPTIONS.recording;
+            if (!m.value.startError || m.value.starting) return PHASE_CAPTIONS.ready;
+            return m.value.startError === 'start_failed' ? 'Aufnahme konnte nicht starten' : 'Mikrofon nicht verfügbar';
+        });
+        const microphoneLabel = V.computed(() => m.value.microphoneOptions.find(({ deviceId }) => deviceId === m.value.selectedMicrophoneId)?.label
+            || 'Standardmikrofon');
         const captureReady = V.computed(() => m.value.captureAvailable !== false
-            && (m.value.starting || (m.value.canStart ?? enabled('start'))));
+            && (m.value.starting || m.value.canStart)
+            && (chosenType.value !== REPORT || !m.value.routing));
         const routingHint = V.computed(() => m.value.routing ? `Bericht: ${c.text[m.value.routing]}` : '');
         const status = V.computed(() => {
             const { mode, routing, message, starting, privateSaved, created } = m.value;
             if (privateSaved || (routing && message === c.text[routing]
                 && (!created && (mode === 'file' || choosingRecording.value)))) return '';
-            if (starting && choosingRecording.value) return 'Mikrofon wird gestartet …';
+            if (recorderScreen.value) {
+                if (starting) return 'Mikrofon wird geprüft …';
+                if (message && (!m.value.startError || message === TEXT.denied || (routing && message === TEXT[routing]))) return message;
+                if (m.value.phase === 'recording') return 'Mikrofon zeichnet auf';
+                if (m.value.phase === 'paused') return 'Die Aufnahme ist unterbrochen.';
+                if (chosenType.value === REPORT && routing) return TEXT[routing];
+                return m.value.startError ? 'Aufnahmen sind noch nicht möglich.' : 'Mikrofon wird beim Start geprüft.';
+            }
+            if (choosingRecording.value && m.value.startError) return '';
             return message;
         });
         const focusTarget = V.computed(() => {
@@ -1834,6 +1901,7 @@ export const RecordingView = {
             if (created) return '[data-testid="submit-draft"]:not(:disabled), [data-testid="open-created"]';
             if (mode === 'file' && phase !== 'sending') return '#crv-file-types';
             if (mode === 'record' && choosingRecording.value) return '#crv-record-types';
+            if (mode === 'record' && preparingRecording.value) return '[data-testid="rec-begin"]';
             if (phase === 'recording') return '[data-testid="rec-pause"]';
             if (phase === 'paused') return '[data-testid="rec-resume"]';
             return '[data-testid="status"]';
@@ -1854,11 +1922,29 @@ export const RecordingView = {
         });
         const canStartCapture = () => captureReady.value && !m.value.starting;
         const canStartType = (type) => validType(type) && canStartCapture() && (type !== REPORT || !m.value.routing);
-        function startType(type) {
-            if (canStartType(type)) return c.start(type);
+        function chooseType(type) {
+            if (choosingRecording.value && canStartType(type)) chosenType.value = type;
+        }
+        async function beginRecording() {
+            const type = selectedType.value?.id;
+            if (!preparingRecording.value || !canStartType(type)) return;
+            const result = await c.start(type);
+            if (result.ok) chosenType.value = null;
+        }
+        function closeMicrophones(event) {
+            const details = event.currentTarget.closest('details');
+            details.open = false;
+            details.querySelector('summary').focus();
+        }
+        function selectMicrophone(deviceId, event) {
+            props.microphone.select(deviceId);
+            closeMicrophones(event);
         }
         function openFileMode() {
-            if (m.value.canSwitchMode && !m.value.starting) c.setMode('file');
+            if (m.value.canSwitchMode && !m.value.starting) {
+                chosenType.value = null;
+                c.setMode('file');
+            }
         }
         function openAudioEdits() {
             editingDraft.value = c.model().editableDraftId;
@@ -1931,6 +2017,7 @@ export const RecordingView = {
         let doc;
         const { state: keyBindings } = useKeyBindings(V, props.client, () => props.currentUser.id);
         const enabled = (id) => m.value.controls.some((control) => control.id === id && !control.disabled);
+        const filledMeter = V.computed(() => Math.ceil(Math.sqrt(level.value) * 24));
         const canUseShortcuts = () => props.active !== false && !editingDraft.value
             && m.value.mode === 'record' && m.value.authorized;
         const finishAction = () => {
@@ -1951,8 +2038,9 @@ export const RecordingView = {
             const withSpace = (chord) => [chord, hasSpaceFallback() ? 'Space' : null].filter(Boolean).join(' ') || null;
             const toggle = ariaChord('record_toggle');
             return {
-                start: canStartType(REPORT) ? toggle : null,
-                privateStart: canStartCapture() ? toggle : null,
+                start: preparingRecording.value && canStartType(selectedType.value?.id) ? toggle : null,
+                reportType: choosingRecording.value && canStartType(REPORT) ? toggle : null,
+                privateStart: choosingRecording.value && canStartCapture() ? toggle : null,
                 pause: enabled('pause') ? toggle : null,
                 resume: enabled('resume') ? toggle : null,
                 stop: enabled('stop') ? withSpace(ariaChord('stop')) : null,
@@ -1969,7 +2057,8 @@ export const RecordingView = {
             let result;
             const bind = (id, action) => { actions[id] = () => { result = action(); }; };
             if (toggle && enabled(toggle)) bind('record_toggle', c[toggle]);
-            else if (!created && choosingRecording.value && canStartType(kind)) bind('record_toggle', () => startType(kind));
+            else if (!created && choosingRecording.value && canStartType(kind)) bind('record_toggle', () => chooseType(kind));
+            else if (!created && preparingRecording.value && canStartType(selectedType.value?.id)) bind('record_toggle', beginRecording);
             if (!created && enabled('stop')) bind('stop', c.stop);
             else if (review) bind('stop', c.machine.stopPlayback);
             if (review) {
@@ -2023,7 +2112,9 @@ export const RecordingView = {
             root,
             previewHeading, submitOpener,
             recordingTypes: props.target?.append ? RECORDING_TYPES.filter(({ id }) => id === REPORT) : RECORDING_TYPES,
-            selectedType, choosingRecording, captureReady, startType, openFileMode, routingHint, status,
+            selectedType, chosenType, choosingRecording, preparingRecording,
+            recorderScreen, recorderTitle, captureReady, chooseType, beginRecording, openFileMode, routingHint, status,
+            microphoneLabel, microphoneIcon: MICROPHONE_ICON, selectMicrophone, closeMicrophones,
             microphonePicker, finishMicrophoneChoice,
             Protection, protection, protecting,
             editingDraft, audioEditButton, openAudioEdits, closeAudioEdits,
@@ -2033,9 +2124,9 @@ export const RecordingView = {
             loadReview,
             finishDurationProbe,
             shortcuts,
-            captureCaption: PHASE_CAPTIONS,
+            labels: LABELS,
             icons: ICON_PATHS,
-            enabled, level, elapsed, previewUrl, localPicker,
+            enabled, level, filledMeter, elapsed, previewUrl, localPicker,
             chooseLocal() {
                 if (!c.canOpenLocal()) return;
                 if (m.value.canSaveLocal && !window.confirm('Die aktuelle Aufnahme durch eine Datei ersetzen?')) return;
