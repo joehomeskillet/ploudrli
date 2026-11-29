@@ -59,6 +59,7 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
             'Text wird geprüft', 'Text wartet auf Prüfung',
         }
         expect(records.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
+        expect(records.locator('[data-row-action="correction"], [data-row-action="details"]')).to_have_count(0)
         card = records.locator('.cl-reference-row').filter(has=page.get_by_text(title, exact=True))
         row = card.get_by_role('button', name=re.compile(f'^{re.escape(title)},'))
         expect(row).to_be_visible()
@@ -85,6 +86,9 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
         expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
         assert page.evaluate('history.state.dictationId') == dictation
         expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+        page.get_by_test_id('clinic-dictation-back').click()
+        page.get_by_test_id('clinic-correction-back').click()
+        expect(records).to_be_visible()
     finally:
         context.close()
 
@@ -116,6 +120,7 @@ def _check_view_only_correction(browser, app_base):
         expect(card.get_by_role('button', name='Text prüfen', exact=True)).to_have_count(0)
         assert item.get('viewer_can_correct', False) is False
         opener = card.get_by_test_id('open-link')
+        expect(card.get_by_role('button')).to_have_count(1)
         expect(opener).to_be_visible()
         opener.press('Enter')
         editor = page.get_by_test_id('clinic-correction-view')
@@ -123,6 +128,7 @@ def _check_view_only_correction(browser, app_base):
         text = editor.get_by_test_id('text')
         expect(text).to_be_visible()
         expect(text).not_to_be_editable()
+        expect(page.locator('[data-action="acquire"]')).to_have_count(0)
         details_button = page.get_by_role('navigation', name='Diktat', exact=True).get_by_role(
             'button', name='Details', exact=True)
         expect(details_button).to_be_visible()

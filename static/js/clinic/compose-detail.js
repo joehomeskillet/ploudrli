@@ -560,6 +560,7 @@ const DetailBody = {
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
           <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
                   data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
+          <slot v-if="status === 'ready'" name="recording-worklist" />
         </div>
         <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
@@ -647,7 +648,9 @@ export const DetailView = {
     emits: ['back', 'open-editor'],
     template: `<DetailBody :key="dictationId" :client="client" :dictation-id="dictationId" :current-user="currentUser"
         :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" :return-to-editor="returnToEditor"
-        :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)" />`,
+        :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)">
+        <template #recording-worklist><slot name="recording-worklist" /></template>
+        </DetailBody>`,
 };
 
 export function registerDetailView(app) {

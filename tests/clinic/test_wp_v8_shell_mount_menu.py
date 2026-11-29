@@ -134,11 +134,12 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            # RX-152: four recording purposes in the recorder setup.
+            # Starting and choosing the recording purpose are separate actions.
             templates = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
             expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             expect(new).to_be_hidden()
             page.reload()
             _mounted(page)
