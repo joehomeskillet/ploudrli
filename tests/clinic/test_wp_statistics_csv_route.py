@@ -102,7 +102,8 @@ def test_download_requires_active_session_and_current_grant(world, client, tmp_p
     assert client.get(PATH).status_code == 403
 
     monkeypatch.setenv("CLINIC_MODE", "false")
-    assert client.get(PATH).status_code == 404
+    response = client.get(PATH)
+    assert (response.status_code, response.json["code"]) == (403, "FORBIDDEN")
     run = _cli(session, actor, out, clinic_mode="false")
     assert run.returncode == 3
     assert run.stderr.splitlines()[-1] == b"no_grant"

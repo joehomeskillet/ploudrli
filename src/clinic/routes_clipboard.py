@@ -259,8 +259,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not config.clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

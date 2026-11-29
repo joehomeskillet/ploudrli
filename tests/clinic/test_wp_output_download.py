@@ -121,12 +121,14 @@ def _post(http, c, csrf, fmt, key=None):
     )
 
 
-def test_clinic_mode_accepts_rtf_and_odt_without_listing_them(case):
+def test_rtf_and_odt_are_supported_without_listing_them_by_default(case, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     assert list(ro.file_formats()) == ['txt', 'docx', 'rtf', 'odt']
     assert list(ro.FILE_FORMATS) == ['txt', 'docx']
 
 
-def test_output_page_can_list_all_file_formats_with_ready_job(web):
+def test_output_page_can_list_all_file_formats_with_ready_job(web, monkeypatch):
+    monkeypatch.setenv('CLINIC_MODE', '0')
     client, c = web
     _release(c)
     http, csrf = client(c['actor'])
@@ -185,7 +187,8 @@ def test_download_matches_the_release_render(web, fmt):
     ({'filename_pattern': 'Bericht %%'}, 'Bericht %.txt'),
     ({'manual_name': 'Ärztlicher Bericht'}, "filename*=UTF-8''%C3%84rztlicher%20Bericht.txt"),
 ])
-def test_named_browser_download_keeps_the_release_bytes_and_binds_the_key(web, name, expected):
+def test_named_browser_download_keeps_the_release_bytes_and_binds_the_key(web, name, expected, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     client, c = web
     release = _release(c)
     http, csrf = client(c['actor'])
