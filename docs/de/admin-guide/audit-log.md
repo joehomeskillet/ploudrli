@@ -60,6 +60,7 @@ Das Register enthält weiterhin übernommene Upstream-Ereignisse. Sie sind veral
 | `recording.deleted`, `recording.audio.deleted` | Veraltet: Löschung; der Klinik-Fork archiviert statt zu löschen, siehe [Aufbewahrung](retention.md) |
 | `admin.user.created`, `admin.user.changed`, `admin.user.password_set`, `admin.user.unlocked`, `admin.user.role_changed`, `admin.user.deleted` | Ereignisse der Kontoverwaltung (die Gruppe `admin.user.*` oben) |
 | `admin.retention.run` | Veraltet: übernommener Aufbewahrungslauf |
+| `admin.inquire.processed` | Veraltet: Anfragen an den entfernten Inquire-Assistenten |
 | `group.created`, `group.changed`, `group.deleted`, `group.member.added`, `group.member.role_changed`, `group.member.removed` | Übernommene Gruppenverwaltung; die Poolverwaltung hat eigene Verlaufstabellen |
 | `audit.pruned` | Veraltet: Bereinigungsnachweis; der Klinik-Bereinigungsjob löscht keine Zeilen (siehe unten) |
 

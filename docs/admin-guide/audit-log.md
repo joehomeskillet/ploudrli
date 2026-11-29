@@ -60,6 +60,7 @@ The registry still contains inherited upstream events. They are legacy: the clin
 | `recording.deleted`, `recording.audio.deleted` | Legacy: deletion; the clinic fork archives instead of deleting, see [Retention](retention.md) |
 | `admin.user.created`, `admin.user.changed`, `admin.user.password_set`, `admin.user.unlocked`, `admin.user.role_changed`, `admin.user.deleted` | Account administration events (the `admin.user.*` group above) |
 | `admin.retention.run` | Legacy: inherited retention run |
+| `admin.inquire.processed` | Legacy: requests to the retired Inquire assistant |
 | `group.created`, `group.changed`, `group.deleted`, `group.member.added`, `group.member.role_changed`, `group.member.removed` | Inherited group administration; pool administration has its own history tables |
 | `audit.pruned` | Legacy: pruning evidence; the clinic pruning job deletes no rows (see below) |
 

@@ -241,7 +241,6 @@ def test_every_current_event_of_the_registry_is_recorded_somewhere():
     historical = {
         'admin.user.deleted',        # account hard-delete is refused
         'admin.user.password_set',  # direct password edits use recovery instead
-        'recording.exported',       # unversioned export was retired
     }
     sources = '\n'.join(path.read_text(encoding='utf-8') for path in (ROOT / 'src').rglob('*.py')
                         if path.name != 'audit.py' or path.parent.name != 'services')

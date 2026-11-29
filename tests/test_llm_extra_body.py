@@ -19,6 +19,7 @@ def _completion(content="ok"):
 def _client(monkeypatch, *names, **kwargs):
     create = MagicMock(return_value=_completion(), **kwargs)
     fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    fake.with_options = MagicMock(return_value=fake)
     for name in names:
         monkeypatch.setattr(llm, name, fake)
     return create

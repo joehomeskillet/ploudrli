@@ -115,13 +115,20 @@ def test_users_me_reports_unset_auto_summarization_as_enabled():
 def test_openapi_documents_users_me():
     with app.app_context():
         client = app.test_client()
-        resp = client.get("/api/v1/openapi.json")
-        assert resp.status_code == 200
-        schema = resp.get_json()
-        assert "/users/me" in schema["paths"]
-        path = schema["paths"]["/users/me"]
-        assert "get" in path
-        assert "Users" in path["get"]["tags"]
+        assert client.get("/api/v1/openapi.json").status_code == 401
+        user = _setup_user("me_schema")
+        try:
+            _login(client, user)
+            resp = client.get("/api/v1/openapi.json")
+            assert resp.status_code == 200
+            schema = resp.get_json()
+            assert "/users/me" in schema["paths"]
+            path = schema["paths"]["/users/me"]
+            assert "get" in path
+            assert "Users" in path["get"]["tags"]
+        finally:
+            db.session.delete(user)
+            db.session.commit()
 
 
 def teardown_module(module):

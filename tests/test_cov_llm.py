@@ -77,6 +77,9 @@ class FakeClient:
             completions=SimpleNamespace(create=self.create)
         )
 
+    def with_options(self, **options):
+        return self
+
 
 def install_client(monkeypatch, **kwargs):
     fake = FakeClient(**kwargs)
