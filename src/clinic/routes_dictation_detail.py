@@ -159,7 +159,7 @@ def create_blueprint(
         snap = dictation_snapshot(dictation)
         flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
         if not content_unlocked(current_user.id, dictation.id):
-            if not authorize(current_user, 'listen', dictation):
+            if metadata or not authorize(current_user, 'listen', dictation):
                 abort(404)
             return jsonify(dictation_id=dictation.id, etag=snap['etag'], protection_required=True)
         wait = None

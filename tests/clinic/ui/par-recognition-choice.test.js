@@ -51,8 +51,9 @@ describe('P04 speech recognition choice', () => {
 
         expect(uploadFile).toHaveBeenCalledTimes(2);
         const [, , firstOptions] = uploadFile.mock.calls[0];
-        expect(firstOptions).toEqual({ recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
-            id: expect.any(String), retry: false, });
+        expect(firstOptions).toEqual({ recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+            id: expect.any(String), retry: false });
+        expect(firstOptions.id).toBe(firstOptions.clientUploadId);
         expect(uploadFile.mock.calls[1][2]).toEqual({ ...firstOptions, retry: true });
         expect(client.request).toHaveBeenNthCalledWith(2, '/dictations/synthetic-draft/send', {
             method: 'POST', body: { expected_version: 3 }, ifMatch: '"v1"', idempotencyKey: expect.any(String),
@@ -80,11 +81,11 @@ describe('P04 speech recognition choice', () => {
         expect(c.selectFile(audio).ok).toBe(true);
         expect((await c.sendFile()).ok).toBe(true);
         expect(uploadFile).toHaveBeenNthCalledWith(1, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: false, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[1]).toEqual(uploadFile.mock.calls[0]);
         expect(uploadFile).toHaveBeenNthCalledWith(3, audio, undefined, {
-            recording_type: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
+            recordingType: 'bericht', useSpeechRecognition: true, clientUploadId: expect.any(String),
         });
         expect(uploadFile.mock.calls[2][2].clientUploadId).not.toBe(uploadFile.mock.calls[0][2].clientUploadId);
     });

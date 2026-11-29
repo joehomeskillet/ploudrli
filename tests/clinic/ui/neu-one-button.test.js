@@ -28,7 +28,9 @@ describe('Neue Aufnahme', () => {
         expect(controller.model().message).toBe('Der Schreibdienst ist für Ihr Konto nicht eingerichtet. Bitte wenden Sie sich an die Verwaltung.');
         expect(controller.text[controller.model().routing]).toBe(controller.model().message);
         expect(RECORDING_TEMPLATE).toContain('{{ routingHint }}');
+        expect((await controller.start()).ok).toBe(false);
         expect((await controller.start('bericht')).ok).toBe(false);
+        expect((await controller.start()).ok).toBe(false);
         expect(recorder.startRecording).not.toHaveBeenCalled();
         expect((await controller.start('notiz')).ok).toBe(true);
         expect(controller.model()).toMatchObject({ recordingType: 'notiz', isPrivate: true });
@@ -59,7 +61,7 @@ describe('Neue Aufnahme', () => {
         expect(controller.model().phase).toBe('submitted');
         expect(recorder.uploadRecordedAudio.mock.calls).toEqual([[{
             title: 'Diktat 27.11.2026 09:03',
-            recording_type: 'bericht',
+            recordingType: 'bericht',
             useSpeechRecognition: true,
             clientUploadId: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i),
         }]]);

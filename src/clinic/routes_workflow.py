@@ -76,7 +76,7 @@ _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
-    'no_staff_pool': 'Kein Schreibkräfte-Pool zugeordnet.',
+    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404, 'clinic_disabled': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
@@ -519,14 +519,9 @@ def create_blueprint(
     def send_preview(dictation_id: UUID):
         actor = current_user.id
         row = db.session.get(ClinicDictation, str(dictation_id))
-        if row is not None and row.private_purge_at is not None:
-            abort(404)
         if (row is None or row.author_user_id != actor or authorize(actor, 'clinic.dictate', row) is not True
                 or row.pool_id not in author_pool_ids(actor)):
             abort(403)
-        if not row.is_report:
-            return _problem(409, 'not_sendable_type',
-                            detail='Nur Berichte können an den Schreibdienst gesendet werden.')
         item = db.session.get(workflow.ClinicWorkflowDictation, row.id)
         if item is None or item.status != workflow.DRAFT:
             return _problem(409, 'NOT_DRAFT')
@@ -587,16 +582,22 @@ def create_blueprint(
     def recording_take_preflight():
         author_id = current_user.id
         pool_id = web_ingest.author_pool_for(author_id)
-        staff_pools = pools.routable_staff_pools(pool_id) if pool_id else []
         if not pool_id:
             return jsonify(routable=False)
         try:
             target = rd.submit(author_id, pool_id, actor_id=author_id)
         except rd.RecipientDefaultError:
-            return jsonify(routable=bool(staff_pools))
-        if not staff_pools and target.mode != 'self_correction':
+            target = None
+        self_correction = target is not None and target.mode == 'self_correction'
+        staff_pools = [] if self_correction else pools.routable_staff_pools(pool_id)
+        if not (self_correction or staff_pools):
             return jsonify(routable=False)
-        return jsonify(routable=True, **take_destination(target, staff_pools))
+        if target is None:
+            return jsonify(routable=True)
+        destination = take_destination(target, staff_pools)
+        if target.recipient_user_ids:
+            destination['file_target'] = {'mode': target.mode, 'label': workflow.routing_target_label(target)}
+        return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
     def recording_take(take_id: UUID):
@@ -611,7 +612,7 @@ def create_blueprint(
         if body is None and not request.get_data():
             body = {}
         if not isinstance(body, dict) or body.keys() - {
-            'categories', 'override', 'expected_version', 'take_id', 'live_revision',
+            'categories', 'override', 'expected_version', 'live_revision', 'take_id',
         }:
             abort(400)
         selections = body.get('categories', [])
@@ -676,9 +677,11 @@ def create_blueprint(
                 db.session(), row.id, actor_id=current_user.id,
                 override=override, expected_version=default_version,
             )
-            staff_pools = pools.routable_staff_pools(row.pool_id, now)
-            if target.mode != 'self_correction' and not staff_pools:
-                raise workflow.WorkflowError('no_staff_pool')
+            staff_pools = []
+            if target.mode != 'self_correction':
+                staff_pools = pools.routable_staff_pools(row.pool_id, now)
+                if not staff_pools:
+                    raise workflow.WorkflowError('no_staff_pool')
             check_submission(current_user.id, selections)
             note = selection_notes(current_user.id, selections)
             fields = ['workflow_status', 'workflow_send']
@@ -702,9 +705,10 @@ def create_blueprint(
                       'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
                 result['routing_target'] = workflow.routing_public(item, named=True)
+            if 'take_id' in body:
+                result.update(take_destination(target, staff_pools))
             else:
-                result.update(take_destination(target, staff_pools) if 'take_id' in body
-                              else {'staff_service_names': pools.staff_service_names(staff_pools)})
+                result['staff_service_names'] = pools.staff_service_names(staff_pools)
             return result
 
         return command(dictation_id, 'send', 'clinic.dictate', body, apply, author_only=True)
