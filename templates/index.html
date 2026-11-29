@@ -121,7 +121,7 @@
          data-recording-max-hours="{{ recording_max_hours }}"
          data-recording-chunk-seconds="{{ recording_chunk_seconds }}"
          data-recording-video-kbps="{{ recording_video_kbps }}"
-         class="h-full flex flex-col opacity-0 transition-opacity duration-500{% if clinic_mode %} v8-ui{% endif %}">
+         class="h-full flex flex-col opacity-0 transition-opacity duration-500 motion-reduce:transition-none{% if clinic_mode %} v8-ui{% endif %}">
 
         <!-- Header -->
         {% if clinic_mode %}

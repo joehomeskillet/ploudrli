@@ -60,7 +60,7 @@ def browser():
 
 @pytest.fixture
 def recorder_retry_base(tmp_path):
-    # Chromium can produce identical takes that resolve to a previously submitted draft.
+    # Chromium's synthetic takes can be identical and resolve to a previously submitted draft.
     with _serve_p04_app(tmp_path) as base:
         yield base
 
@@ -80,6 +80,23 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         page = context.new_page()
         support._open_shell_view(page, app_base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
+        def capture(state):
+            if out := os.environ.get("P04_ARTIFACTS"):
+                page.wait_for_function(
+                    "dark => document.documentElement.classList.contains('dark') === dark",
+                    arg=theme == "dark",
+                )
+                if state == "review":
+                    page.wait_for_function("""() => {
+                        const audio = document.querySelector('[data-testid="clinic-recording-view"] audio');
+                        return audio?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                            && Number.isFinite(audio.duration) && !audio.seeking && audio.currentTime === 0;
+                    }""")
+                    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                stem = Path(out) / f"pb03-p04-{state}-{size}-{theme}"
+                page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
+                support.save_rendered_dom(page, stem.with_suffix(".html"))
+
         expect(view.get_by_test_id("rec-start")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(view.locator("input")).to_have_count(0)
         tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
@@ -94,6 +111,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
         page.goto(app_base + "/#/neu")
         expect(view.get_by_test_id("rec-start")).to_be_enabled()
+        capture("empty")
         posts = []
         page.on("request", lambda req: posts.append(req.url)
                 if req.method == "POST" and req.url.startswith(app_base + "/upload") else None)
@@ -108,7 +126,12 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("send-destination")).to_have_text("Wird gesendet an: Schreibdienst V860")
+        expect(view.get_by_test_id("rec-save-draft")).to_be_enabled()
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
+        expect(view.get_by_test_id("local-visibility")).to_have_text(
+            "Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät.")
+        assert not posts
+        capture("review")
         page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
         view.get_by_test_id("rec-save-draft").click()
         expect(view.get_by_test_id("status")).to_contain_text("Speichern nicht bestätigt")
@@ -130,6 +153,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("draft-metadata")).to_be_visible()
         expect(view.get_by_test_id("open-created")).to_have_attribute(
             "href", f'#/diktat/{receipt["dictation_id"]}')
+        capture("saved")
         view.get_by_test_id("save-draft").click()
         expect(view.get_by_test_id("submit-draft")).to_be_enabled()
         view.get_by_test_id("submit-draft").click()
@@ -140,7 +164,9 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(view.get_by_test_id("status")).to_have_text("Eingereicht. Ziel: " + default_target)
         expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + default_target)
         expect(view.get_by_test_id("receipt-arrived")).to_have_text("Beim Schreibdienst V860 angekommen")
+        expect(view.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
         expect(view.get_by_role("button", name="Diktat öffnen")).to_be_visible()
+        capture("submitted")
         assert page.url.endswith("/#/neu")
         assert page.evaluate("window.stockUploadUsed") is False
         assert posts == [app_base + "/upload"] * 2
@@ -190,6 +216,7 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
         save = view.get_by_test_id("rec-send")
         expect(save).to_have_text("Speichern")
         with page.expect_response(app_base + "/upload") as upload:
@@ -212,7 +239,8 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, app_base):
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
-        expect(row.get_by_test_id("recording-next-step")).to_have_text("Privat gespeichert – Sie müssen nichts tun")
+        expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
+        expect(row.get_by_test_id("recording-next-step")).to_have_text("Nur für Sie")
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()

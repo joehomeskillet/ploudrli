@@ -15,6 +15,7 @@ from flask import Flask, jsonify
 from flask_login import LoginManager, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
+from src.api.recordings import recordings_bp
 from src.clinic import parity_receipts, pools  # noqa: F401 - tables for create_all
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
@@ -60,6 +61,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(jq.job_queue, "_app", flask)
     monkeypatch.setattr(jq.job_queue, "_is_owner", False)
     flask.register_blueprint(create_blueprint(run_once=parity_receipts.run_once))
+    flask.register_blueprint(recordings_bp)
     with flask.app_context():
         db.create_all()
         admin, alice, bob = _user("ops", True), _user("alice"), _user("bob")
@@ -246,6 +248,28 @@ def test_unknown_outcome_and_keyed_jobs_are_not_retried_blindly(world):
     res = _retry(c, h, keyed)
     assert res.status_code == 422 and res.json["code"] == "NOT_RETRYABLE"
     assert _new_jobs(unknown) == [] and _new_jobs(keyed) == []
+
+
+def test_operations_cannot_enqueue_a_retired_output_job(world, legacy_kis_delivery):
+    job = _job(world.alice, world.rec_a, job_type="clinic_output", params="{}")
+    c, h = world.client(world.admin)
+    result = _retry(c, h, job)
+    assert (result.status_code, result.json["code"]) == (422, "NOT_RETRYABLE")
+    assert _new_jobs(job) == []
+
+
+@pytest.mark.parametrize("params", ["{}", '{"delivery_started": true}'])
+def test_recordings_retry_cannot_reset_a_retired_output_job(world, legacy_kis_delivery, params):
+    job = _job(world.alice, world.rec_a, job_type="clinic_output", params=params,
+               retry_count=2, error_message="synthetic failure", completed_at=datetime.utcnow())
+    finished_at = job.completed_at
+    c, h = world.client(world.alice)
+    result = c.post(f"/api/recordings/jobs/{job.id}/retry", headers=h)
+    assert result.status_code == 422
+    db.session.refresh(job)
+    assert (job.status, job.retry_count, job.error_message, job.completed_at, job.params) == (
+        "failed", 2, "synthetic failure", finished_at, params)
+    assert _new_jobs(job) == []
 
 
 def test_malformed_retry_requests_are_rejected(world):

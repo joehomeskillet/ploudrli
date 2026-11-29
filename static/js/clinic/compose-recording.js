@@ -104,7 +104,7 @@ export const TEXT = Object.freeze({
     targetUnavailable: 'Die Vorgabe ist nicht verfügbar.',
     previewFailed: 'Das vorgesehene Ziel konnte nicht geladen werden. Bitte erneut versuchen.',
     submitted: 'Eingereicht.',
-    localVisibility: 'Noch nicht gesendet. Die Aufnahme ist nur in diesem Browser auf diesem Gerät.',
+    localVisibility: 'Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät.',
     submittedVisibility: 'Die Standortverwaltung kann die Aufnahme anhören und den Text lesen, sobald er vorliegt. Für alle anderen gelten getrennte Zugriffsrechte für Aufnahme und Text.',
     submitUnknown: 'Einreichung nicht bestätigt. Bitte erneut versuchen.',
     recognition: 'Spracherkennung',
@@ -255,6 +255,11 @@ export function createRecordingViewController(options) {
     const serviceNames = (names) => Array.isArray(names)
         ? names.filter((name) => typeof name === 'string' && name.trim()) : [];
     const singleService = (name) => /\bSchreibdienst\b/i.test(name) ? name : 'Schreibdienst ' + name;
+    const availableServicesLabel = (names) => {
+        if (!names.length) return '';
+        const services = names.length === 1 ? singleService(names[0]) : 'Schreibdienste ' + names.join(', ');
+        return 'Für diesen Bericht verfügbar: ' + services;
+    };
     const directDestination = (data) => typeof data?.direct_destination === 'string' ? data.direct_destination : '';
     let localMessage = '';
     let usedLocalFile = false;
@@ -714,6 +719,7 @@ export function createRecordingViewController(options) {
     const canConfirm = () => canSubmit() && !!(sendPreview?.options[selectedTarget] || sendPreview?.default_label);
 
     async function submit(useSavedDefault = false) {
+        if (useSavedDefault === false && opts.draftMetadata && !sendPreview && canSubmit()) useSavedDefault = true;
         if (useSavedDefault ? !canSubmit() || sendPreview : !canConfirm()) return denied('invalid_phase');
         if (useSavedDefault && (categoryLoad === 'loading' || categoryLoad === 'failed' || categorySets.some((set) => !categoryValues[set.id]))) {
             return denied('invalid_phase');
@@ -893,7 +899,7 @@ export function createRecordingViewController(options) {
             if (savingTakeAsDraft || (separateSubmit() && opts.draftMetadata)
                 || (opts.draftMetadata && !opts.oneButton)) return saveRecording();
             const uploaded = await send();
-            if (!uploaded.ok || separateSubmit()) return uploaded;
+            if (!uploaded.ok || separateSubmit() || savingTakeAsDraft) return uploaded;
         }
         if (usedLocalFile || (opts.oneButton && !savingTakeAsDraft && !separateSubmit() && !draft && !sendPreview)) return submit(true);
         return { ok: true };
@@ -1165,6 +1171,8 @@ export function createRecordingViewController(options) {
         const saved = oneButtonRecording && created() ? s.receipt : null;
         const retry = retryingTake();
         const review = s.phase === 'review';
+        const directReview = review && !savingTakeAsDraft && !separateSubmit()
+            && (!opts.draftMetadata || opts.oneButton);
         const showStatusBySend = Boolean(created() && submitError && !submission && retryTimer === null);
         const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
@@ -1205,15 +1213,17 @@ export function createRecordingViewController(options) {
             authorId: String(user.id),
             title: s.title,
             plannedDestination: oneButtonRecording && !routing && destination
-                && (review || retry || (saved && !submission && !submitError))
-                ? (retry || saved || plannedDirectDestination ? 'Vorgesehen: ' : 'Wird gesendet an: ') + destination : '',
-            localVisibility: oneButtonRecording && !usedLocalFile && !state.disposed && s.phase === 'review' ? TEXT.localVisibility : '',
+                && (directReview || retry || (saved && !submission && !submitError))
+                ? (retry || plannedDirectDestination ? 'Vorgesehen: ' + destination : availableServicesLabel(plannedServices)) : '',
+            localVisibility: opts.oneButton && recordingType && state.mode === 'record' && allowed() && !usedLocalFile
+                && !state.disposed && review ? TEXT.localVisibility : '',
             submittedVisibility: !state.disposed && submission === 'submitted' && saved ? TEXT.submittedVisibility : '',
             recordingReceipt: saved ? {
                 title: typeof saved.title === 'string' && /^Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(saved.title) ? saved.title : '',
                 duration: formatRecordingDuration(saved.audio_duration),
                 arrived: confirmedDirectDestination || (confirmedServices.length === 1 ? 'Beim ' + singleService(confirmedServices[0]) + ' angekommen'
                     : confirmedServices.length ? 'Bei den Schreibdiensten ' + confirmedServices.join(', ') + ' angekommen' : ''),
+                availableServices: confirmedDirectDestination ? '' : availableServicesLabel(confirmedServices),
             } : null,
             showStatusBySend,
             titleLocked: !isTitleEditable(s.phase),
@@ -1497,6 +1507,7 @@ export const RECORDING_TEMPLATE = `
         <span v-if="m.recordingReceipt.title" data-testid="receipt-title">{{ m.recordingReceipt.title }}</span><template v-if="m.recordingReceipt.title && m.recordingReceipt.duration"> · </template><span v-if="m.recordingReceipt.duration" data-testid="receipt-duration" :aria-label="'Aufnahmedauer ' + m.recordingReceipt.duration">{{ m.recordingReceipt.duration }}</span>
       </p>
       <p v-if="m.recordingReceipt.arrived" data-testid="receipt-arrived" style="margin: var(--ui-space-2) 0 0">{{ m.recordingReceipt.arrived }}</p>
+      <p v-if="m.recordingReceipt.availableServices" data-testid="receipt-services" style="margin: var(--ui-space-2) 0 0">{{ m.recordingReceipt.availableServices }}</p>
     </div>
     <template v-if="m.mode === 'record' && !m.created">
         <div v-if="choosingRecording" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
@@ -1587,6 +1598,13 @@ export const RECORDING_TEMPLATE = `
                  @loadedmetadata="loadReview" @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe"
                  @play="c.machine.syncPlayback()" @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()"
                  @error="c.machine.playbackFailed()" style="width: 100%; min-height: 3rem"></audio>
+          <p v-if="m.plannedDestination && !m.canSaveRecording" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
+          <p v-if="m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
+          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
+            {{ m.recordActionLabel }}
+          </button>
+          <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
+                  data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>
           <div v-if="!m.created && previewUrl" style="display: grid; gap: var(--ui-space-1); width: 100%; text-align: left; font-size: .875rem">
             <span id="crv-output-label">Wiedergabegerät</span>
             <div role="group" aria-labelledby="crv-output-label" data-testid="rec-output" style="display: grid; gap: var(--ui-space-1)">
@@ -1599,13 +1617,6 @@ export const RECORDING_TEMPLATE = `
             <p v-if="!outputSupported" data-testid="rec-output-note" style="margin: 0; color: var(--ui-text-muted, var(--ui-text))">Dieser Browser verwendet für die Wiedergabe immer den Systemausgang.</p>
           </div>
           <button v-if="m.phase === 'review' && recorder.hasRecoveredAudio?.()" type="button" class="button" style="${TOUCH}" @click="c.start(m.recordingType)">Weiter aufnehmen</button>
-          <p v-if="!m.isPrivate && m.plannedDestination" data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
-          <p v-if="!m.isPrivate && m.localVisibility" data-testid="local-visibility" style="margin: 0">{{ m.localVisibility }}</p>
-          <button type="button" class="button primary" style="${TOUCH}; width: 100%; font-size: 1rem" data-testid="rec-send" :disabled="!!m.routing && !m.isPrivate" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">
-            {{ m.recordActionLabel }}
-          </button>
-          <button v-if="!m.created" type="button" class="button quiet" style="${TOUCH}; font-size: .875rem"
-                  data-testid="rec-cancel" @click="discard">Neu aufnehmen</button>
         </div>
         <div v-if="!recorderOnly && (m.canOpenLocal || m.canSaveLocal)" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
           <button v-if="m.canSaveLocal" type="button" class="button" style="${TOUCH}" data-testid="rec-save-file"

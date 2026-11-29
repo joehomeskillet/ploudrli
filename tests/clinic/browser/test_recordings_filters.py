@@ -13,7 +13,7 @@ from v8_browser_support import OUT_DIR, _wait_loading_overlay_gone, theme_init_s
 
 
 FILTERS = {
-    "search": "Suche",
+    "search": "Aufnahmen durchsuchen",
     "status": "Status",
     "period": "Zeitraum",
     "pool": "Schreibteam",
@@ -136,7 +136,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             date = listing.get_by_label(label, exact=True)
             date.fill(first["day"])
             assert date.bounding_box()["height"] >= 48
-        search = listing.get_by_label("Suche", exact=True)
+        search = listing.get_by_label("Aufnahmen durchsuchen", exact=True)
         search.fill(first["own_title"] + " " + author["display_name"])
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as filtered:
             listing.get_by_test_id("apply").click()
