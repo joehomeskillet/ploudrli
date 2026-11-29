@@ -175,24 +175,11 @@
                 <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
             </form>
         </dialog>
-        {% else %}
-        {% include 'components/header.html' %}
         {% endif %}
         {% include 'modals/global-error.html' %}
 
         <div class="flex-1 flex overflow-hidden relative">
-            <!-- Sidebar (renders its own mobile backdrop as its first element) -->
-            {#- CLINIC_MODE: the recording sidebar, its column and the phone list are not rendered at all. -#}
-            {% if not clinic_mode %}
-            {% include 'components/sidebar.html' %}
-            {% endif %}
-
-            <!-- Main Content Area -->
-            {% if clinic_mode %}
             <main class="flex-1 flex flex-col overflow-hidden main-content">
-            {% else %}
-            <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
-            {% endif %}
                 <!-- Custom Banner -->
                 {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
@@ -398,10 +385,6 @@
                 <!-- Recording View -->
                 {% include 'components/recording-view.html' %}
 
-                <!-- Detail View (upstream; its only entry point is the recording sidebar, so CLINIC_MODE does not render it) -->
-                {% if not clinic_mode %}
-                {% include 'components/detail-view.html' %}
-                {% endif %}
             </main>
         </div>
 
@@ -412,8 +395,6 @@
         {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
         {% include 'components/upload-view.html' %}
 
-        <!-- The processing queue over the page (the indicator and the docked
-             panel are in the sidebar, the header and the phone layout) -->
         {% with ui_slot = 'status-area' %}{% include 'themes/slot.html' %}{% endwith %}
         {% if clinic_mode %}</div>{% endif %}
 
@@ -454,8 +435,6 @@
 
     {% if clinic_mode %}
     <style>
-        /* No sidebar in the clinic shell: its toggle in the header has nothing to open. */
-        #app[data-clinic-mode="True"] > header > div:first-child > button:first-child:has(> i.fa-bars) { display: none; }
         /* Administration pages (v8-114): the element and class rules of clinic-v8.css that are written at zero specificity
            (:where(.v8-page ...)) lose to the preflight and to the app classes (.field, .grid, .tabs, .empty). The same rules,
            raised to the specificity of an element selector, for the pages that mark their root with .v8-admin-page. */

@@ -91,7 +91,9 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
         for reload in (False, True):
             if reload:
                 page.reload()
-            expect(recorder.get_by_role("button", name="Aufnahme starten", exact=True)).to_be_visible()
+            expect(recorder.get_by_role("heading", name="Was möchten Sie aufnehmen?", exact=True)).to_be_visible()
+            expect(recorder.get_by_role("button", name="Bericht Sie diktieren allein", exact=True)).to_be_visible()
+            expect(recorder.get_by_test_id("rec-start")).to_be_enabled()
             expect(recorder.get_by_test_id("author")).to_have_count(0)
             shell = page.locator("[data-clinic-shell-view]:visible")
             expect(shell).to_have_count(1)
