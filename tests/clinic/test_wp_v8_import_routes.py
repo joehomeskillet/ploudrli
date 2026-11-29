@@ -59,6 +59,8 @@ def _items(client, path):
 def scene(env, monkeypatch):
     admin, author, lead = (env[key] for key in ("admin", "author", "other"))
     admin.is_admin = True
+    # The shared import fixture makes author and other site admins; these routes need plain accounts.
+    author.is_admin = lead.is_admin = False
     db.session.add_all([ClinicAccountPolicy(user_id=user.id, status="active") for user in (admin, author, lead)])
     db.session.commit()
     author_pool = pools.create_author_pool("Synthetic authors", actor_id=admin.id)
@@ -86,6 +88,7 @@ def test_real_app_requires_browser_session_and_import_rights(path, legacy_flag, 
         monkeypatch.delenv("CLINIC_MODE")
     _assert_problem(_get(app.test_client(), path), 401)
     author = env["author"]
+    author.is_admin = False
     db.session.add(ClinicAccountPolicy(user_id=author.id, status="active"))
     db.session.commit()
     _assert_problem(_get(_client(author), path), 403)
