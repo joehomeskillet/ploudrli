@@ -1706,11 +1706,13 @@ export function createRecordingViewController(options) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
             selectedTarget = -1;
+            recordingType = null;
+            retriedAutomatically = false;
             confirmedAudience = null;
-            confirmedTarget = submitError = defaultNotice = '';
+            confirmedTarget = submitError = defaultNotice = localMessage = '';
             plannedServices = [];
-            plannedDirectDestination = defaultNotice = '';
-            confirmedAudience = null;
+            plannedDirectDestination = '';
+            resetUploadChoice();
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);

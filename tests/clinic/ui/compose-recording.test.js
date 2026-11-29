@@ -659,6 +659,20 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({ defaultNotice: '', audience: null });
     });
 
+    it('clears a saved report receipt when leaving for the account switch', async () => {
+        const rec = recorder(async () => ({ dictation_id: 'd-7', recording_type: 'bericht' }));
+        const fetchPreflight = async () => ({ ok: true, json: async () => ({
+            routable: true, staff_service_names: ['Süd'],
+        }) });
+        const { c } = make({ recorder: rec, options: { oneButton: true, fetchPreflight } });
+        await c.checkRouting();
+        await toReview(c);
+        expect((await c.sendRecording()).ok).toBe(true);
+        expect(c.model().recordingReceipt).not.toBeNull();
+        expect(await c.prepare('leave')).toBe(true);
+        expect(c.model()).toMatchObject({ recordingReceipt: null, plannedDestination: '', audience: null });
+    });
+
     it.each(['ok', 'permission'])('restores only confirmed audience data on reload (%s)', async (outcome) => {
         const dictation_id = 'draft-7';
         const result = { audience: [{ name: 'Mira', teams: ['Nord'], audio: false, text: true }],
