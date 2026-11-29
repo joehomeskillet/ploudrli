@@ -18,6 +18,14 @@ export function activeRepeatSession(recordingId) {
     return [...sessions].find((session) => session.recordingId() === recordingId) || null;
 }
 
+export function postTranscription(id, generation, token, fetchFn = (...args) => fetch(...args)) {
+    return fetchFn(`/recording/${id}/reprocess_transcription`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({ lease_generation: generation }),
+    });
+}
+
 export function createRepeatTranscription({ editor, ref, fetchFn = (...args) => fetch(...args), csrf = getUploadCsrfToken }) {
     const state = ref({ phase: 'idle', message: '', confirming: false });
     let disposed = false;
@@ -46,11 +54,7 @@ export function createRepeatTranscription({ editor, ref, fetchFn = (...args) => 
                 || !Number.isSafeInteger(lease.generation) || lease.generation < 1) {
                 throw new Error(REPEAT_TEXT.unavailable);
             }
-            const response = await fetchFn(`/recording/${id}/reprocess_transcription`, {
-                method: 'POST', credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
-                body: JSON.stringify({ lease_generation: lease.generation }),
-            });
+            const response = await postTranscription(id, lease.generation, token, fetchFn);
             let data;
             try { data = await response.json(); } catch { data = null; }
             if (!response.ok) {
