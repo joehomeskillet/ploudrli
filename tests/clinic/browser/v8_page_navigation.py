@@ -67,7 +67,10 @@ def show_review(page, base):
     view = page.get_by_test_id("clinic-review-view")
     expect(view.get_by_test_id("dictation-id")).to_contain_text(page.v8_dictation_id)
     expect(view.get_by_test_id("review-text")).to_contain_text("Anamnese Husten seit drei Tagen.")
-    expect(view.get_by_test_id("reviewed")).to_contain_text(data["binding"]["text_revision_id"])
+    revision = data["binding"]["text_revision_id"]
+    reviewed = view.get_by_test_id("reviewed")
+    expect(reviewed).to_have_attribute("title", revision)
+    expect(reviewed).to_have_text(f"Text {revision[:8]}…")
 
 
 def show_output(page, base):
@@ -112,22 +115,24 @@ def show_recording(page, base, *, recorder_only=False):
     support._open_shell_view(page, base, "#/neu")
     view = page.get_by_test_id("clinic-recording-view")
     expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
+    expect(view.get_by_test_id("status")).to_have_text("Bereit zur Aufnahme")
     expect(view.get_by_test_id("author")).to_have_count(0)
-    upload = view.get_by_role("link", name="Datei hochladen", exact=True).and_(view.get_by_test_id("mode-file"))
+    upload = view.get_by_role("link", name="Datei hochladen", exact=True)
     narrow = page.evaluate("matchMedia('(width < 768px)').matches")
     short_touch = page.evaluate(
         "matchMedia('(hover: none) and (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)').matches"
     )
     if recorder_only or narrow or short_touch:
-        expect(upload).to_have_count(0)
+        expect(upload).to_be_hidden()
     else:
         expect(upload).to_be_visible()
     expect(view.get_by_test_id("rec-begin")).to_be_visible()
     purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
     expect(purposes.get_by_role("radio")).to_have_count(4)
     expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+    expect(view.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
     for kind in ("sitzung", "patientengespraech", "notiz"):
-        expect(purposes.locator(f'[data-recording-type="{kind}"]')).to_be_visible()
+        expect(view.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_visible()
 
 
 def show_live(page, base):
@@ -167,7 +172,7 @@ def show_archive(page, base):
 def show_import(page, base):
     support._open_shell_view(page, base, "#/import")
     view = page.get_by_test_id("clinic-import-view")
-    expect(view.get_by_role("heading", name="Dateien und Geräteimport", exact=False)).to_be_visible()
+    expect(view.get_by_role("heading", name="Import", exact=True)).to_be_visible()
     expect(view.get_by_test_id("intents-empty")).to_be_visible()
     expect(view.get_by_test_id("inventory-empty")).to_be_visible()
 

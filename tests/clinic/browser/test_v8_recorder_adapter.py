@@ -87,7 +87,6 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id("clinic-recording-view")
-
         def capture(state):
             if out := os.environ.get("P04_ARTIFACTS"):
                 page.wait_for_function(
@@ -105,26 +104,26 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
                 page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
                 support.save_rendered_dom(page, stem.with_suffix(".html"))
 
-        start = view.get_by_test_id("rec-begin")
-        expect(start).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
-        expect(view.locator('input[type="file"]')).to_have_count(0)
-        purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
-        expect(purposes.get_by_role("radio")).to_have_count(4)
-        expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
+        expect(view.get_by_test_id("rec-begin")).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.locator('input:not([type="radio"][name="crv-recording-purpose"], [type="radio"][name="crv-recognition"])')).to_have_count(0)
+        expect(view.get_by_role("textbox")).to_have_count(0)
+        tiles = view.get_by_role("group", name="Was möchten Sie aufnehmen?")
+        expect(tiles.get_by_role("radio")).to_have_count(4)
+        expect(tiles.locator('[data-recording-type]')).to_have_count(4)
         for kind in ("sitzung", "patientengespraech", "notiz"):
-            expect(purposes.locator(f'[data-recording-type="{kind}"]')).to_be_enabled()
-        note = view.locator("#crv-purpose-note")
-        purposes.get_by_role("radio", name="Patientengespräch", exact=True).check()
-        expect(note).to_contain_text("holen Sie die Einwilligung ein")
-        purposes.get_by_role("radio", name="Persönliche Notizen", exact=True).check()
-        expect(note).to_contain_text("Nur für Sie sichtbar. Bitte keine Patientendaten.")
-        purposes.get_by_role("radio", name="Bericht", exact=True).check()
+            expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
+        # Each purpose radio is named by its type; its routing is the accessible description.
+        patient = tiles.get_by_role("radio", name="Patientengespräch", exact=True)
+        expect(patient).to_have_accessible_description("Nur für mich · wird nicht gesendet")
+        patient.check()
+        expect(view.locator("#crv-purpose-note")).to_have_text(
+            "Informieren Sie die Patientin oder den Patienten vor der Aufnahme und holen Sie die Einwilligung ein.")
+        notes = tiles.get_by_role("radio", name="Persönliche Notizen", exact=True)
+        expect(notes).to_have_accessible_description("Nur für mich · wird nicht gesendet")
+        notes.check()
+        expect(view.locator("#crv-purpose-note")).to_have_text("Für Ihre eigenen Gedanken. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
-        support._open_shell_view(page, app_base, "#/aufnahme")
-        expect(view.get_by_test_id("rec-begin")).to_be_enabled()
-        support._open_shell_view(page, app_base, "#/neu")
-        expect(view.get_by_test_id("rec-begin")).to_be_enabled()
         capture("empty")
         posts = []
         page.on("request", lambda req: posts.append(req.url)
@@ -132,23 +131,22 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         page.evaluate("""() => {
             const app = document.querySelector('#app').__vue_app__._instance.proxy;
             window.stockUploadUsed = false;
-            app.$watch(() => Boolean(app.showUploadModal || app.uploadQueue?.length), used => {
+            app.$watch(() => app.showUploadModal || app.uploadQueue.length > 0, used => {
                 if (used) window.stockUploadUsed = true;
             }, { flush: 'sync', immediate: true });
         }""")
         view.get_by_test_id("rec-start").click()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
+        assert not posts
+        page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
-        expect(view.get_by_test_id("local-visibility")).to_have_text(
-            "Noch nicht gesendet. Die Aufnahme ist nur auf diesem Gerät.")
-        assert not posts
+        # SA-22: the one-button recorder keeps the unconfirmed take in this page for the retry.
+        expect(view.get_by_test_id("status")).to_have_text(
+            "Speichern nicht bestätigt. Die Aufnahme ist weiterhin in diesem Browser verfügbar.")
         capture("review")
-        page.route("**/upload", lambda route: route.fulfill(status=503), times=1)
-        view.get_by_test_id("rec-send").click()
-        expect(view.get_by_test_id("status")).to_contain_text("Speichern nicht bestätigt")
-        expect(view.get_by_test_id("rec-send")).to_have_text("Erneut sichern")
+        expect(view.get_by_test_id("rec-send")).to_have_text("Erneut speichern")
         expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
         assert page.url.endswith("/#/neu")
 
@@ -157,79 +155,37 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         assert upload.value.status == 202, upload.value.text()
         receipt = upload.value.json()
         assert re.fullmatch(r"Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", receipt["title"]), receipt
-        expect(view.get_by_test_id("created-id")).to_have_text(receipt["dictation_id"])
-        expect(view.get_by_test_id("submit-draft")).to_be_disabled()
-        expect(view.get_by_test_id("receipt-saved")).to_have_text("Aufnahme gespeichert")
-        expect(view.get_by_test_id("receipt-title")).to_have_text(receipt["title"])
-        expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
-        expect(view.get_by_test_id("receipt-services")).to_have_count(0)
-        expect(view.get_by_test_id("draft-metadata")).to_be_visible()
-        expect(view.get_by_test_id("status")).to_contain_text("Gespeichert.")
-        expect(view.get_by_test_id("open-created")).to_have_attribute(
-            "href", f'#/diktat/{receipt["dictation_id"]}')
+        did = receipt["dictation_id"]
+        expect(page).to_have_url(app_base + f"/#/diktat/{did}")
+        expect(view).to_be_hidden()
+        editor = page.get_by_test_id("clinic-correction-view")
+        expect(editor.get_by_role("heading", name="Schreibplatz", exact=True)).to_be_visible()
+        report = editor.get_by_role("region", name="Versand ans Sekretariat", exact=True)
+        expect(report.get_by_text("Aufnahme gespeichert", exact=True)).to_be_visible()
+        expect(report.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+        expect(report.get_by_test_id("send-destination")).to_have_text("Geht an: Schreibdienst V860")
+        assert page.request.get(app_base + f"/api/clinic/v1/dictations/{did}/detail").json()["status_axes"]["workflow"] == "neu_angelegt"
         capture("saved")
-        view.get_by_test_id("save-draft").click()
-        submit = view.get_by_test_id("submit-draft")
-        expect(submit).to_be_enabled()
-        expect(submit).to_have_attribute("aria-keyshortcuts", "Alt+Shift+Enter")
-        send_requests = []
-        page.on("request", lambda request: send_requests.append(request.url)
-                if request.method == "POST" and request.url.endswith("/send") else None)
-        submit.focus()
-        page.keyboard.press("Alt+Shift+Enter")
-        preview = view.get_by_test_id("send-preview")
-        target = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
-        expect(preview.get_by_test_id("send-default")).to_have_text(target)
-        expect(preview.get_by_test_id("send-default")).to_be_visible()
-        page.keyboard.press("Alt+Shift+Enter")
-        assert not send_requests
-        preview.get_by_role("button", name="Abbrechen", exact=True).click()
-        expect(submit).to_be_focused()
-        submit.click()
-        expect(preview.get_by_test_id("send-default")).to_have_text(target)
-        preview.get_by_role("button", name="Jetzt einreichen").click()
-        expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
-        expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + target)
-        expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
-        expect(view.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
-        expect(view.get_by_role("link", name="Diktat öffnen")).to_be_visible()
-        assert len(send_requests) == 1
+        audience = report.get_by_test_id("recipient-audience")
+        expect(audience.get_by_role("listitem")).to_have_count(2)
+        for actor in ("lead-v860", "typist-v860"):
+            expect(audience.get_by_text(actor, exact=True)).to_be_visible()
+        label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+        with page.expect_response(lambda res: res.url.endswith(f"/{did}/send")) as sent:
+            report.get_by_role("button", name="An Schreibdienst V860 senden", exact=True).click()
+        assert sent.value.status == 200, sent.value.text()
+        done = report.get_by_test_id("report-sent")
+        expect(done.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+        expect(done.get_by_test_id("saved-routing")).to_have_text("Beim Sekretariat eingegangen")
+        expect(done.get_by_text(label, exact=True)).to_be_visible()
         capture("submitted")
-        support.capture_recorder_only(page, "desktop-recorder-sent-1280x720-light")
-        assert page.url.endswith("/#/neu")
+        expect(page).to_have_url(app_base + f"/#/diktat/{did}")
         assert page.evaluate("window.stockUploadUsed") is False
         assert posts == [app_base + "/upload"] * 2
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{receipt["dictation_id"]}"]')
         expect(row).to_be_visible()
         expect(row).to_contain_text(receipt["title"])
-
-        page.goto(app_base + "/#/neu")
-        view.get_by_test_id("rec-start-notiz").click()
-        view.get_by_test_id("rec-begin").click()
-        page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-        view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("send-destination")).to_have_count(0)
-        with page.expect_response(app_base + "/upload") as upload:
-            view.get_by_role("button", name="Aufnahme speichern", exact=True).click()
-        assert upload.value.status == 202, upload.value.text()
-        private = upload.value.json()
-        assert private["recording_type"] == "notiz"
-        expect(view.get_by_test_id("private-saved")).to_have_text("Gespeichert – nur für Sie sichtbar")
-        view.get_by_test_id("open-created").click()
-        trash_url = f'{app_base}/api/clinic/v1/recordings/{private["dictation_id"]}/trash'
-        with page.expect_response(trash_url) as trashed:
-            page.get_by_role("button", name="In den Papierkorb").click()
-        assert trashed.value.status == 204
-        page.get_by_test_id("nav-recordings").click()
-        row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
-        expect(row).to_have_count(0)
-        page.get_by_role("button", name="Papierkorb", exact=True).click()
-        expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
-        page.get_by_role("button", name="Wiederherstellen").click()
-        expect(row).to_be_visible()
-        _expect_restored_private_note(page, app_base, row, private["dictation_id"])
-        expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
 
@@ -346,19 +302,17 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
         context.close()
 
 
-def test_short_touch_tablet_has_no_file_picker(browser, app_base, recorder_author):
-    context = browser.new_context(viewport={'width': 1023, 'height': 500}, has_touch=True, storage_state=recorder_author)
+def test_wide_touch_tablet_has_no_file_picker(browser, app_base, recorder_author):
+    context = browser.new_context(viewport={'width': 1024, 'height': 768}, has_touch=True, storage_state=recorder_author)
     try:
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
-        assert page.evaluate("matchMedia('(pointer: coarse)').matches && innerWidth === 1023")
+        assert page.evaluate("matchMedia('(pointer: coarse)').matches && innerWidth === 1024")
         view = page.get_by_test_id('clinic-recording-view')
         view.get_by_test_id('rec-start').tap()
         expect(view.get_by_test_id('rec-begin')).to_be_visible()
         expect(view.get_by_test_id('mode-file')).to_have_count(0)
         expect(view.locator('#crv-file')).to_have_count(0)
-        page.set_viewport_size({'width': 1024, 'height': 500})
-        expect(view.get_by_test_id('mode-file')).to_be_visible()
     finally:
         context.close()
 
@@ -373,32 +327,24 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         view.get_by_test_id("rec-start-notiz").click()
         view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-        sends = []
-        page.on("request", lambda request: sends.append(request.url) if request.url.endswith("/send") else None)
+        expect(view.get_by_test_id("send-destination")).to_have_count(0)
         with page.expect_response(app_base + "/upload") as upload:
             view.get_by_test_id("rec-stop").click()
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
-        expect(view.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
-        expect(view.get_by_test_id("saved-routing")).to_have_text("Nur für mich sichtbar · nicht gesendet")
-        expect(view.get_by_test_id("send-destination")).to_have_count(0)
-        expect(view.get_by_test_id("receipt-saved")).to_have_count(0)
-        expect(view.get_by_test_id("submit-draft")).to_have_count(0)
-        expect(page).to_have_url(app_base + "/#/diktat/privat")
-        private_view = page.get_by_test_id("clinic-private-recording")
-        expect(private_view.get_by_text("Nur für mich", exact=True)).to_be_visible()
-        expect(private_view.get_by_role("heading", name="Transkript", exact=True)).to_be_visible()
-        expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)
-        expect(page.get_by_role("region", name="Versand ans Sekretariat")).to_have_count(0)
-        trash_button = private_view.get_by_role("button", name="Aufnahme löschen")
-        trash_button.click()
-        confirmation = page.get_by_role("alertdialog", name="Aufnahme löschen?")
-        confirmation.get_by_role("button", name="Abbrechen").click()
-        expect(private_view).to_be_visible()
-        trash_button.click()
+        expect(page).to_have_url(app_base + '/#/diktat/privat')
+        expect(view).to_be_hidden()
+        details = page.get_by_test_id("clinic-private-recording")
+        expect(details.get_by_role("heading", name=private["title"], exact=True)).to_be_visible()
+        expect(details.get_by_text("Nur für mich", exact=True)).to_be_visible()
+        expect(details.get_by_test_id("confirm-send")).to_have_count(0)
+        assert page.evaluate("history.state.dictationId") == private["dictation_id"]
+        details.get_by_role("button", name="Aufnahme löschen", exact=True).click()
+        confirmation = page.get_by_role("alertdialog", name="Aufnahme löschen?", exact=True)
+        expect(confirmation).to_be_visible()
         with page.expect_response(app_base + f'/api/clinic/v1/recordings/{private["dictation_id"]}/trash') as trash:
-            confirmation.get_by_role("button", name="In den Papierkorb").click()
+            confirmation.get_by_role("button", name="In den Papierkorb", exact=True).click()
         assert trash.value.status == 204, trash.value.text()
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
@@ -407,21 +353,18 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
-        _expect_restored_private_note(page, app_base, row, private["dictation_id"])
+        restored = page.request.get(app_base + '/api/clinic/v1/recordings?recording_type=notiz')
+        assert restored.ok
+        restored_types = [item['recording_type'] for item in restored.json()['items']
+                          if item['dictation_id'] == private['dictation_id']]
+        assert restored_types == ['notiz']
+        recording_type = row.get_by_test_id("recording-type")
+        expect(recording_type).to_be_visible()
+        expect(recording_type).to_have_text("Persönliche Notizen")
+        expect(row.get_by_test_id("recording-status")).to_have_text("Arbeitsstand: Nur für Sie")
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
-        assert sends == []
     finally:
         context.close()
-
-
-def _expect_restored_private_note(page, base, row, dictation_id):
-    expect(row.get_by_test_id("recording-status")).to_contain_text("Nur für Sie")
-    expect(row).to_have_accessible_description(re.compile("Nur für Sie"))
-    response = page.request.get(base + "/api/clinic/v1/recordings", params={"recording_type": "notiz"})
-    assert response.ok, response.text()
-    restored = next(item for item in response.json()["items"] if item["dictation_id"] == dictation_id)
-    assert restored["recording_type"] == "notiz"
-    assert restored["in_worklist"] is False
 
 
 @pytest.fixture(scope="module")
@@ -469,15 +412,16 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
         bars = view.get_by_test_id("recorder-meter-bars")
         microphone = view.get_by_label("Mikrofon", exact=True)
-        settings = view.locator(".recorder-setup .recorder-settings")
+        settings = view.locator(".recorder-settings")
         out = os.environ.get("RD01_ARTIFACTS")
 
         def capture(state):
             overflow = support.horizontal_overflow(page)
             assert not (overflow["document"] or overflow["body"]), overflow
-            for target in view.locator("button:visible, summary:visible, a:visible").all():
+            targets = view.locator("button:visible, summary:visible, a:visible, label.recorder-purpose:visible")
+            for target in targets.or_(microphone.filter(visible=True)).all():
                 box = target.bounding_box()
-                assert box and box["width"] >= 48 and box["height"] >= 48, target.inner_text()
+                assert box and box["width"] >= 48 and box["height"] >= 48, target.evaluate("el => el.outerHTML")
             if not out:
                 return
             stem = Path(out) / f"rd01-{state}-{size}-{theme}"
@@ -500,16 +444,21 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
 
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b" if theme == "dark" else r"^(?!.*\bdark\b)"))
         capture("vorlagen")
-        report = view.get_by_role("radio", name="Bericht", exact=True)
-        report.focus()
+        view.get_by_test_id("rec-start").get_by_role("radio").focus()
         page.keyboard.press("Tab")
+        recognition = view.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True)
+        default_recognition = recognition.get_by_role("radio", name="Ja", exact=True)
+        expect(default_recognition).to_be_checked()
+        expect(default_recognition).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(view.get_by_role("heading", name="Neue Aufnahme", exact=True)).to_be_visible()
         expect(start).to_be_focused()
         assert start.evaluate("(el) => getComputedStyle(el).outlineStyle") == "solid"
         assert page.evaluate("window.microphoneRequests") == 0
         expect(status).to_have_text("Bereit zur Aufnahme")
         expect(settings).not_to_have_attribute("open", "")
         expect(meter).to_have_count(0)
-        expect(bars.locator(".is-lit")).to_have_count(0)
+        expect(bars).to_have_count(0)
         capture("bereit")
 
         if size == "390x844":
@@ -518,16 +467,19 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
             expect(start).to_be_in_viewport()
             page.set_viewport_size({"width": width, "height": height})
 
-        microphone.focus()
-        expect(microphone).to_be_focused()
+        expect(microphone).to_be_visible()
         expect(microphone.locator('option[value="synthetic-desk"]')).to_contain_text("Synthetisches Tischmikrofon")
-        microphone.select_option("synthetic-desk")
-        expect(microphone).to_have_value("synthetic-desk")
         capture("geraetewahl")
-        microphone.select_option(label="Standardmikrofon")
+        page.keyboard.press("Tab")
+        expect(microphone).to_be_focused()
+        page.keyboard.press("End")
+        expect(microphone).to_have_value("synthetic-desk")
+        expect(microphone).to_be_focused()
+        page.keyboard.press("Home")
         expect(microphone).to_have_value("")
+        expect(microphone.locator("option:checked")).to_have_text("Standardmikrofon")
+        expect(microphone).to_be_focused()
         assert page.evaluate("window.microphoneRequests") == 0
-        microphone.select_option("synthetic-desk")
 
         for error in ("NotAllowedError", "NotFoundError"):
             page.evaluate("error => { window.microphoneError = error; }", error)
@@ -546,7 +498,6 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
                 expect(view.get_by_text("Schliessen Sie es erneut an", exact=False)).to_be_visible()
 
         page.evaluate("window.microphoneError = null")
-        microphone.select_option(label="Standardmikrofon")
         start.click()
         expect(view.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
         expect(status).to_have_text("Mikrofon zeichnet auf")
@@ -565,6 +516,7 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         expect(view.get_by_role("heading", name="Aufnahme pausiert")).to_be_visible()
         expect(meter).to_have_attribute("aria-valuenow", "0")
         expect(meter).to_have_attribute("aria-valuetext", "Inaktiv")
+        expect(bars.locator(".is-lit")).to_have_count(0)
         frozen = elapsed.inner_text()
         resume = view.get_by_test_id("rec-resume")
         expect(resume).to_be_focused()
@@ -574,9 +526,13 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         page.keyboard.press("Space")
         expect(pause).to_be_focused()
         expect(elapsed).not_to_have_text(frozen)
-        view.get_by_test_id("rec-stop").click()
-        expect(view.get_by_test_id("rec-send")).to_be_visible()
         assert posts == []
+        with page.expect_response(app_base + "/upload") as saved:
+            view.get_by_test_id("rec-stop").click()
+        assert saved.value.status == 202, saved.value.text()
+        expect(page).to_have_url(app_base + f'/#/diktat/{saved.value.json()["dictation_id"]}')
+        expect(page.get_by_role("heading", name="Schreibplatz", exact=True)).to_be_visible()
+        assert len(posts) == 1
         assert errors == []
     finally:
         context.close()
@@ -618,16 +574,15 @@ def _check_offline_take(context, base, managed):
     if managed:
         unlock(page)
     else:
-        expect(page.get_by_test_id('notice')).to_contain_text('nicht freigegeben')
+        expect(page.get_by_test_id('notice')).to_contain_text('Für dieses Gerät sind lokale Entwürfe gesperrt.')
 
     page.evaluate("location.hash = '#/neu'")
     view = page.get_by_test_id('clinic-recording-view')
     view.get_by_test_id('rec-start').click()
     view.get_by_test_id('rec-begin').click()
     page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
-    view.get_by_test_id('rec-stop').click()
     context.set_offline(True)
-    view.get_by_test_id('rec-send').click()
+    view.get_by_test_id('rec-stop').click()
     expect(view.get_by_test_id('created-id')).to_have_count(0)
     if not managed:
         expect(view.get_by_test_id('status')).to_contain_text('wird nicht lokal gespeichert')
@@ -673,8 +628,6 @@ def _check_offline_take(context, base, managed):
                                              **support.theme_context_options(theme)) as mobile:
                 mobile.add_init_script(support.theme_init_script(theme))
                 recovery = mobile.new_page()
-                if size == "820x1180":
-                    recovery.set_viewport_size({"width": 820, "height": 480})
                 errors = []
                 recovery.on('pageerror', lambda error: errors.append(str(error)))
                 attest(recovery)
@@ -682,7 +635,7 @@ def _check_offline_take(context, base, managed):
                 support._wait_loading_overlay_gone(recovery)
                 assert recovery.evaluate("matchMedia('(pointer: coarse)').matches")
                 password = recovery.get_by_label('Passwort für gesicherte Aufnahmen')
-                expect(password).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+                expect(password).to_be_visible()
                 support.capture_recorder_only(recovery, f'recovery-locked-{size}-{theme}')
                 password.fill('synthetic offline passphrase')
                 recovery.get_by_role('button', name='Aufnahmen öffnen', exact=True).click()
@@ -702,7 +655,6 @@ def _check_offline_take(context, base, managed):
                 }""")
                 continue_capture = recovery.get_by_role('button', name='Weiter aufnehmen', exact=True)
                 expect(continue_capture).to_be_visible()
-                expect(continue_capture).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
                 expect(recovery.get_by_test_id('rec-open-file')).to_have_count(0)
                 expect(recovery.get_by_test_id('rec-save-file')).to_have_count(0)
                 support.capture_recorder_only(recovery, f'recovery-audio-{size}-{theme}')
@@ -710,14 +662,13 @@ def _check_offline_take(context, base, managed):
                 expect(recovery.get_by_test_id('rec-pause')).to_be_visible()
                 recovery.get_by_test_id('rec-stop').click()
 
-    page.route('**/upload', lambda route: route.fulfill(status=503), times=1)
-    view.get_by_test_id('rec-send').click()
     expect(view.get_by_test_id('status')).to_contain_text('liegt verschlüsselt')
     expect(view.get_by_test_id('created-id')).to_have_count(0)
     with page.expect_response(base + '/upload') as upload:
         view.get_by_test_id('rec-send').click()
     assert upload.value.status == 202, upload.value.text()
-    expect(view.get_by_test_id('created-id')).to_have_text(upload.value.json()['dictation_id'])
+    expect(page).to_have_url(base + f'/#/diktat/{upload.value.json()["dictation_id"]}')
+    expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
     page.evaluate("location.hash = '#/offline'")
     expect(page.get_by_test_id('no-drafts')).to_be_visible()
 
@@ -756,45 +707,55 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
 
     for size in support.RECORDER_VIEWPORTS if out else ('1440x900', *support.MOBILE_VIEWPORTS):
         for theme in support.THEMES if out else ('light',):
-            mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
+            mobile = size in support.MOBILE_VIEWPORTS
             author, page = open_page('author', size, theme)
             page.goto(app_base + '/#/neu')
             view = page.get_by_test_id('clinic-recording-view')
-            expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+            expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
             capture(page, 'recording-empty', size, theme)
-            if mobile:
-                expect(view.get_by_test_id('mode-file')).to_have_count(0)
             payload = wav.getvalue()[:-2] + bytes((list(support.RECORDER_VIEWPORTS).index(size), support.THEMES.index(theme)))
             recording = {'name': f'schutz-{size}-{theme}.wav', 'mimeType': 'audio/wav', 'buffer': payload}
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('console', lambda msg: errors.append(msg.text) if msg.type in ('warning', 'error') else None)
             receipt = _prepare_draft(page, app_base, view, recording, mobile)
-            if not mobile:
-                expect(view.get_by_test_id('status')).to_contain_text('Gespeichert')
-            expect(view.get_by_test_id('created-id')).to_have_text(receipt['dictation_id'])
-            assert not any('Vue warn' in error for error in errors), errors
             did = receipt['dictation_id']
             path = app_base + f'/api/clinic/v1/dictations/{did}'
-            if mobile:
-                view.get_by_label('Titel', exact=True).fill('Synthetische geschützte Aufnahme')
-            view.get_by_test_id('save-draft').click()
-            expect(view.get_by_test_id('submit-draft')).to_be_enabled()
-            view.get_by_text('Diktat-Schutz (optional)', exact=True).click()
+            if not mobile:
+                expect(view.get_by_test_id('status')).to_contain_text('Gespeichert')
+                expect(view.get_by_test_id('created-id')).to_have_text(did)
+                view.get_by_test_id('save-draft').click()
+                expect(view.get_by_test_id('submit-draft')).to_be_enabled()
+            else:
+                capture(page, 'recording-draft', size, theme)
+                author.close()
+                author, page = open_page('author', '1440x900', theme)
+                view = _open_report_draft(page, app_base, did)
+            assert not any('Vue warn' in error for error in errors), errors
+            if not mobile:
+                view.get_by_text('Diktat-Schutz (optional)', exact=True).click()
             enable = view.get_by_role('button', name='Schutz aktivieren')
             expect(enable).to_be_enabled()
-            capture(page, 'recording-draft', size, theme)
+            if not mobile:
+                capture(page, 'recording-draft', size, theme)
             view.get_by_label('Schutzcode', exact=True).fill(code)
-            view.get_by_role('checkbox').check()
+            view.get_by_role('checkbox', name='Ich bestätige, dass der Schutz für dieses Diktat gesetzt wird.', exact=True).check()
             enable.click()
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
-            view.get_by_test_id('submit-draft').click()
-            preview = view.get_by_test_id('send-preview')
-            default_target = 'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)'
-            expect(preview.get_by_test_id('send-default')).to_have_text(default_target)
-            preview.get_by_role('button', name='Jetzt einreichen').click()
-            expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
-            expect(view.get_by_test_id('send-receipt')).to_have_text('Ziel: ' + default_target)
+            if mobile:
+                expect(view.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
+                view.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+                expect(view.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
+            else:
+                view.get_by_test_id('submit-draft').click()
+                preview = view.get_by_test_id('send-preview')
+                default = preview.get_by_test_id('send-default')
+                expect(default).not_to_be_empty()
+                label = default.inner_text()
+                preview.get_by_role('button', name='Jetzt einreichen').click()
+                # The confirmed target is a separate receipt line below the status.
+                expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
+                expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
             author.close()
 
             detail_size = '1440x900' if mobile else size
@@ -838,7 +799,14 @@ def _prepare_draft(page, base, view, wav, mobile):
         assert upload.status == 202, upload.text()
         receipt = upload.json()
         page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
-        page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
+        row = page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]')
+        expect(row.get_by_test_id('recording-type')).to_have_text('Bericht')
+        row.get_by_role('button', name='Senden', exact=True).click()
+        expect(page).to_have_url(base + '/#/neu')
+        expect(page.get_by_role('heading', name='Aufnahme beendet', exact=True)).to_be_visible()
+        expect(page.get_by_test_id('draft-metadata')).to_have_count(0)
+        expect(page.get_by_test_id('edit-created-audio')).to_have_count(0)
+        expect(page.get_by_test_id('clinic-correction-view')).to_have_count(0)
         return receipt
     view.get_by_test_id('mode-file').click()
     tiles = view.get_by_role('group', name='Was enthält die Audiodatei?')
@@ -853,11 +821,22 @@ def _prepare_draft(page, base, view, wav, mobile):
     return upload.value.json()
 
 
+def _open_report_draft(page, base, did):
+    support._show_recordings(page, base)
+    page.locator(f'[data-row][data-id="{did}"]').click()
+    expect(page).to_have_url(base + f'/#/diktat/{did}')
+    expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
+    report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
+    report.get_by_text('Details (optional)', exact=True).click()
+    expect(report.get_by_test_id('draft-metadata')).to_be_visible()
+    return report
+
+
 @pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
 @pytest.mark.parametrize('theme', support.THEMES)
 def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
     width, height = support.RECORDER_VIEWPORTS[size]
-    mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
+    mobile = size in support.MOBILE_VIEWPORTS
     author = browser.new_context(**support.recorder_context_options(size),
                                  storage_state=role_states['author'], **support.theme_context_options(theme))
     admin = browser.new_context(storage_state=role_states['admin'])
@@ -880,47 +859,43 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
             wav.writeframes(bytes([width % 256, height % 256, len(theme), 0]) * 8000)
         recording = dict(name=f'synthetic-{size}-{theme}.wav', mimeType='audio/wav', buffer=audio.getvalue())
         receipt = _prepare_draft(page, app_base, view, recording, mobile)
-        expect(view.get_by_test_id('created-id')).to_have_text(receipt['dictation_id'])
-        form = view.get_by_test_id('draft-metadata')
-        expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
-        expect(view.get_by_test_id('submit-draft')).to_be_disabled()
-        audio_edit = view.get_by_test_id('edit-created-audio')
+        did = receipt['dictation_id']
         if mobile:
-            expect(audio_edit).to_have_count(0)
+            author.close()
+            author = browser.new_context(viewport={'width': 1440, 'height': 900},
+                                         storage_state=role_states['author'], **support.theme_context_options(theme))
+            author.add_init_script(support.theme_init_script(theme))
+            page = author.new_page()
+            page.on('pageerror', lambda error: errors.append(str(error)))
         else:
-            expect(audio_edit).to_be_enabled()
+            expect(view.get_by_test_id('created-id')).to_have_text(did)
+            expect(view.get_by_test_id('edit-created-audio')).to_be_enabled()
+            expect(view.get_by_test_id('submit-draft')).to_be_disabled()
+        report = _open_report_draft(page, app_base, did)
+        form = report.get_by_test_id('draft-metadata')
+        send = report.get_by_test_id('confirm-send')
+        expect(report.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Nicht erforderlich')
         form.get_by_label('Titel').fill('Synthetischer P04-Entwurf')
         form.get_by_label('Anmerkung').fill('Synthetische Anmerkung für den Versand.')
         form.get_by_label('Priorität').select_option(label='Dringend')
-        form.get_by_label('Frist').fill('2026-07-20')
-        path = app_base + '/api/clinic/v1/dictations/' + receipt['dictation_id']
+        form.get_by_label('Frist').fill('20.07.2026')
+        expect(send).to_be_disabled()
+        path = app_base + '/api/clinic/v1/dictations/' + did
         with page.expect_response(path + '/metadata') as save:
-            view.get_by_test_id('save-draft').click()
+            form.get_by_test_id('save-draft').click()
         assert save.value.ok, save.value.text()
-        expect(view.get_by_test_id('submit-draft')).to_be_enabled()
-        if mobile:
-            expect(audio_edit).to_have_count(0)
-        else:
-            expect(audio_edit).to_be_enabled()
+        expect(send).to_be_enabled()
         policy = admin.request.put(path + '/acceptance-policy', headers={
             'X-CSRF-Token': admin.request.get(app_base + '/api/csrf-token').json()['csrf_token'],
             'If-Match': '0', 'Idempotency-Key': str(uuid.uuid4()),
         }, data=dict(acceptance_required=True, approver_ids=[]))
         assert policy.ok, policy.text()
-        if mobile:
-            expect(view.get_by_test_id('open-created')).to_be_hidden()
-            page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
-            page.locator(f'[data-draft-id="{receipt["dictation_id"]}"]').get_by_role('button', name='Senden').click()
-        else:
-            view.get_by_test_id('open-created').click()
-            expect(page.get_by_role('heading', name='Schreibplatz')).to_be_visible()
-            page.go_back()
-        expect(form).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        report = _open_report_draft(page, app_base, did)
         expect(form.get_by_label('Titel')).to_have_value('Synthetischer P04-Entwurf')
         expect(form.get_by_label('Anmerkung')).to_have_value('Synthetische Anmerkung für den Versand.')
         expect(form.get_by_label('Priorität')).to_have_value('128')
-        expect(form.get_by_label('Frist')).to_have_value('2026-07-20')
-        expect(view.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Erforderlich')
+        expect(form.get_by_label('Frist')).to_have_value('20.07.2026')
+        expect(report.get_by_test_id('draft-acceptance')).to_have_text('Abnahme: Erforderlich')
         assert author.request.get(path + '/detail').json()['deadline_at'] == '2026-07-20T21:59:59Z'
         assert not errors, errors
         overflow = support.horizontal_overflow(page)
@@ -932,34 +907,19 @@ def test_saved_draft_round_trip(browser, app_base, role_states, size, theme):
         admin.close()
 
 
-@pytest.fixture(scope='module')
-def lost_confirmation_base(tmp_path_factory):
-    seed = support.SERVER.replace(
-        'server = make_server',
-        '    from src.clinic import recipient_defaults\n'
-        '    recipient_defaults.set_default(author.id, "staff_pool", actor_id=author.id,\n'
-        '                                   expected_version=0, target_ids=[staff.id])\n'
-        'server = make_server',
-        1,
-    )
-    with support.serve_app(tmp_path_factory.mktemp('lost-confirmation'), seed) as base:
-        yield base
-
-
 @pytest.mark.parametrize('theme', support.THEMES)
-@pytest.mark.parametrize('size', support.RECORDER_VIEWPORTS)
-def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, lost_confirmation_base, size, theme):
-    app_base = lost_confirmation_base
-    mobile = size in support.MOBILE_VIEWPORTS and size != "820x1180"
+@pytest.mark.parametrize('size', support.VIEWPORTS)
+def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_base, size, theme):
+    width, height = support.VIEWPORTS[size]
     context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']),
-                                  **support.recorder_context_options(size), **support.theme_context_options(theme))
+                                  viewport={'width': width, 'height': height}, **support.theme_context_options(theme))
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         page.goto(app_base + '/#/neu')
         view = page.get_by_test_id('clinic-recording-view')
         support._wait_loading_overlay_gone(page)
-        expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         expect(page.locator('html')).to_have_class(re.compile(r'\bdark\b' if theme == 'dark' else r'^(?!.*\bdark\b)'))
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
@@ -986,15 +946,14 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, lost
 
         capture('empty')
         view.get_by_test_id('rec-start').click()
-        recognition = view.get_by_role('group', name='Automatisch in Text umwandeln?').get_by_role('radio', name='Nein')
-        recognition.check()
-        expect(recognition).to_be_checked()
+        recognition = view.get_by_role('group', name='Automatisch in Text umwandeln?', exact=True)
+        recognition.get_by_role('radio', name='Nein', exact=True).check()
+        expect(recognition.get_by_role('radio', name='Nein', exact=True)).to_be_checked()
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
         send = view.get_by_test_id('rec-send')
         uploads = []
         sends = []
-        send_keys = []
 
         def lose_upload(route):
             response = route.fetch()
@@ -1003,17 +962,13 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, lost
             route.abort()
 
         def lose_send(route):
-            sends.append(route.request.post_data_json)
-            send_keys.append(route.request.headers['idempotency-key'])
-            if len(sends) == 1:
-                response = route.fetch()
-                assert response.status == 200, response.text()
-                route.abort()
-            else:
-                route.fulfill(status=503)
+            sends.append((route.request.post_data_json, route.request.headers['idempotency-key']))
+            response = route.fetch()
+            assert response.status == 200, response.text()
+            route.abort()
 
         page.route('**/upload', lose_upload)
-        page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=2 if mobile else 1)
+        page.route('**/api/clinic/v1/dictations/*/send', lose_send, times=1)
         view.get_by_test_id('rec-stop').click()
         expect(view.get_by_test_id('status')).to_contain_text('Speichern nicht bestätigt')
         expect(send).to_have_text('Erneut speichern')
@@ -1021,60 +976,50 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, lost
         expect(send).to_be_in_viewport(ratio=1)
         capture('unconfirmed-upload')
         detail_path = app_base + f'/api/clinic/v1/dictations/{uploads[0]["dictation_id"]}/detail'
-        with page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup:
+        with (
+            page.expect_response(re.compile('/api/clinic/v1/recording-takes/')) as lookup,
+            page.expect_response(detail_path) as draft_detail,
+        ):
             send.click()
         assert lookup.value.json() == uploads[0]
-        assert page.request.get(detail_path).json()['use_speech_recognition'] is False
-        if mobile:
-            expect(view.get_by_test_id('status')).to_have_text('Sie müssen nichts tun – es wird automatisch erneut gesendet.')
-            expect(view.get_by_test_id('status')).to_have_text('Aufnahme gespeichert. Einreichung nicht bestätigt.')
-            expect(send).to_have_count(0)
-            panel = view
-        else:
-            panel = page.get_by_role('region', name='Versand ans Sekretariat')
-            expect(panel.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-            assert sends == []
-            panel.get_by_role('button', name='An Schreibdienst V860 senden').click()
-            expect(panel.get_by_role('status').filter(has_text='Einreichung nicht bestätigt')).to_be_visible()
-        retry = panel.get_by_role('button', name='Erneut senden', exact=True)
+        did = uploads[0]['dictation_id']
+        expect(page).to_have_url(app_base + f'/#/diktat/{did}')
+        expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
+        assert sends == []
+        report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
+        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
+        report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+        expect(report.get_by_text('Einreichung nicht bestätigt. Bitte erneut versuchen.', exact=True)).to_be_visible()
+        # After an unconfirmed send the same button offers the retry and keeps the focus.
+        retry = report.get_by_role('button', name='Erneut senden', exact=True)
+        expect(send).to_have_count(0)
         expect(retry).to_have_count(1)
-        expect(retry).to_be_enabled()
-        assert retry.bounding_box()['height'] >= 48
-        expect(panel.get_by_text('Diktat-Schutz (optional)', exact=True)).not_to_be_visible()
-        capture('failure')
-        submitted = []
-        page.on('request', lambda request: submitted.append(request) if request.url.endswith('/send') else None)
-
-        if mobile:
-            page.evaluate('document.activeElement.blur()')
-            for _ in range(32):
-                page.keyboard.press('Tab')
-                if retry.evaluate('node => node === document.activeElement'):
-                    break
         expect(retry).to_be_focused()
-        page.keyboard.press('Enter')
-        expect(panel.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
+        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
+        assert retry.bounding_box()['height'] >= 48
+        report.get_by_text('Details (optional)', exact=True).click()
+        expect(report.get_by_role('button', name='Schutz aktivieren', exact=True)).to_have_count(0)
+        assert draft_detail.value.json()['use_speech_recognition'] is False
+        capture('failure')
+
+        page.evaluate('document.activeElement.blur()')
+        for _ in range(32):
+            page.keyboard.press('Tab')
+            if retry.evaluate('node => node === document.activeElement'):
+                break
+        expect(retry).to_be_focused()
+        with page.expect_response(lambda res: res.url.endswith(f'/{did}/send')) as repeated:
+            page.keyboard.press('Enter')
+        assert repeated.value.status == 200, repeated.value.text()
+        done = report.get_by_test_id('report-sent')
+        expect(done.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
+        expect(done.get_by_text('Alle berechtigten Schreibkräfte (lead-v860, typist-v860)', exact=True)).to_be_visible()
         assert len(uploads) == 1
-        assert len(sends) == (2 if mobile else 1)
-        assert len(submitted) == 1
-        expected = {'expected_version': 1}
-        if mobile:
-            expected['take_id'] = uploads[0]['take_id']
-            assert all(key == expected['take_id'] for key in send_keys)
-        assert sends == [expected] * len(sends)
-        assert submitted[0].post_data_json == expected
-        assert submitted[0].headers['idempotency-key'] == send_keys[0]
-        if mobile:
-            expect(view.get_by_test_id('open-created')).to_have_count(0)
-            page.get_by_role('button', name='Zu meinen offenen Aufnahmen').click()
-            recordings = page.get_by_role('region', name='Meine Aufnahmen')
-            expect(recordings.get_by_role('heading', name='Meine Aufnahmen')).to_be_visible()
-            expect(recordings.get_by_text('Keine offenen Aufnahmen.', exact=True)).to_be_visible()
-            expect(recordings.locator(f'[data-draft-id="{uploads[0]["dictation_id"]}"]')).to_have_count(0)
-        else:
-            panel.get_by_role('button', name='Zur Übersicht', exact=True).click()
-            listing = page.get_by_test_id('clinic-recordings-view')
-            expect(listing.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+        assert len(sends) == 1
+        assert sends[0][0] == repeated.value.request.post_data_json == {'expected_version': 0}
+        assert sends[0][1] == repeated.value.request.header_value('idempotency-key')
+        done.get_by_role('button', name='Zur Übersicht', exact=True).click()
+        expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
     finally:
         context.close()
 
@@ -1110,7 +1055,7 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         page = context.new_page()
         support._open_shell_view(page, app_base, '#/neu')
         view = page.get_by_test_id('clinic-recording-view')
-        expect(view.get_by_test_id('rec-begin')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+        expect(view.get_by_test_id('rec-start')).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
         support.OUT_DIR.mkdir(parents=True, exist_ok=True)
         static_path = os.path.relpath(support.ROOT / 'static', support.OUT_DIR)
 
@@ -1137,14 +1082,13 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         view.get_by_test_id('rec-start').click()
         view.get_by_test_id('rec-begin').click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 2")
-        view.get_by_test_id('rec-stop').click()
         page.evaluate(_HOLD_UPLOADS)
         page.clock.install()
         # Freeze the page clock so only run_for() moves the 10 s watch.
         page.clock.pause_at(page.evaluate('Date.now()') + 1_000)
         status = view.get_by_test_id('status')
         spinners = page.locator('.fa-spin, .fa-spinner, .fa-circle-notch, .animate-spin, [class*="spinner"]')
-        view.get_by_test_id('rec-send').click()
+        view.get_by_test_id('rec-stop').click()
         page.wait_for_function('window.__heldUploads.length === 1')
 
         page.evaluate(_UPLOAD_EVENT, ['loadstart', 0])
@@ -1158,7 +1102,7 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         page.clock.run_for(1)
         expect(view.get_by_test_id('upload-slow')).to_have_text(_SLOW)
-        expect(status).to_have_text('Wird gesendet … 60 %' + _SLOW)
+        expect(status).to_have_text('Wird gesendet … 60 %')
         expect(spinners.filter(visible=True)).to_have_count(0)
         capture('slow')
 
@@ -1170,15 +1114,15 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         with page.expect_response(app_base + '/upload') as upload:
             page.evaluate('window.__heldUploads[0].release()')
         assert upload.value.status == 202, upload.value.text()
-        expect(status).to_contain_text('Noch nicht eingereicht')
-        view.get_by_test_id('save-draft').click()
-        view.get_by_test_id('submit-draft').click()
-        target = view.get_by_test_id('send-default')
-        expect(target).not_to_be_empty()
-        label = target.inner_text()
-        view.get_by_role('button', name='Jetzt einreichen').click()
-        expect(status).to_have_text('Eingereicht.')
-        expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
+        did = upload.value.json()['dictation_id']
+        expect(page).to_have_url(app_base + f'/#/diktat/{did}')
+        report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
+        expect(report.get_by_test_id('saved-routing')).to_have_text('Versand ans Sekretariat ausstehend')
+        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
+        report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+        done = report.get_by_test_id('report-sent')
+        expect(done.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
+        expect(done.get_by_text('Alle berechtigten Schreibkräfte (lead-v860, typist-v860)', exact=True)).to_be_visible()
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         assert page.evaluate('window.__heldUploads.length') == 1
     finally:

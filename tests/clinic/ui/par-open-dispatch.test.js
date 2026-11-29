@@ -74,6 +74,7 @@ describe('PAR-WF-001 open dispatch', () => {
         expect(app).toContain('resolveClinicOpenTarget');
         expect(app).toContain("const viewOnly = locked || target.surface === 'details'");
         expect(app).toContain("navigateClinic(viewOnly ? { view: 'clinic-detail', id, origin, context, listOpener }");
+        expect(app).toContain(": { view: 'clinic-correction', id, origin, mode: openMode, context, listOpener });");
         expect(html).toContain('@open="openClinicDictation"');
         expect(app).toContain("typeof source === 'string' ? source : currentView.value");
         expect(html).toContain(':open-mode="clinicOpenMode"');

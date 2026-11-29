@@ -124,17 +124,20 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             page.goto(base if mobile else base + "/#/aufnahmen")
             _mounted(page)
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
-            expect(new).to_have_count(0)
+            expect(new).to_be_hidden()
             start = (page.get_by_role("button", name="Neue Aufnahme", exact=True) if mobile
                      else page.get_by_role("link", name="Aufnahme starten", exact=True))
             expect(start).to_have_count(1)
             if width == 820:
                 page.get_by_test_id("nav-clinic-worklist").click()
-                expect(new).to_be_visible()
-                new.click()
-            else:
-                start.click()
+                expect(new).to_be_hidden()
+                start = page.get_by_test_id("clinic-worklist-view").get_by_role("link", name="Aufnahme starten", exact=True)
+            start.click()
             _mounted(page)
+            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
+            expect(recorder_start).to_be_visible()
+            expect(recorder_start).to_be_enabled()
+            # RX-152: four recording purposes in the recorder setup.
             purposes = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
@@ -143,25 +146,23 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(session).to_be_enabled()
             expect(purposes.get_by_role("radio")).to_have_count(4)
             expect(purposes.get_by_role("radio", name="Bericht", exact=True)).to_be_checked()
-            recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
-            expect(recorder_start).to_be_visible()
-            expect(recorder_start).to_be_enabled()
-            expect(new).to_have_count(0)
+            expect(new).to_be_hidden()
             page.reload()
             _mounted(page)
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            expect(new).to_have_count(0)
+            expect(new).to_be_hidden()
             if mobile:
-                page.get_by_role("button", name="Zu meinen offenen Aufnahmen", exact=True).click()
+                page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True).click()
                 expect(start).to_be_visible()
             else:
                 page.get_by_test_id("nav-recordings").click()
-                expect(start).to_be_visible()
+                recordings = page.get_by_test_id("clinic-recordings-view")
+                expect(recordings.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
                 page.get_by_test_id("nav-clinic-worklist").click()
-                expect(new).to_be_visible()
-                new.focus()
-                expect(page.get_by_role("tooltip")).to_have_text("Neue Aufnahme")
+                worklist = page.get_by_test_id("clinic-worklist-view")
+                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
+                expect(new).to_be_hidden()
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
@@ -273,6 +274,10 @@ def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, wid
             page = _start(browser, base, dictation, width, 844)
             new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
             page.get_by_test_id("nav-clinic-worklist").click()
+            worklist_start = page.get_by_test_id("clinic-worklist-view").get_by_test_id("start-recording")
+            worklist_start.wait_for(state="visible")
+            assert worklist_start.get_attribute("href") == "/#/neu"
+            page.goto(base + "/#/live")
             header_new = page.get_by_test_id("nav-clinic-new")
             header_new.wait_for(state="visible")
             assert header_new.get_attribute("aria-label") == "Neue Aufnahme"
@@ -308,8 +313,10 @@ def test_icon_only_entries_have_a_tooltip(live_server):
         browser = _launch(p)
         try:
             page = _start(browser, base, dictation, 1280, 720)
-            page.get_by_test_id("nav-clinic-worklist").click()
+            page.goto(base + "/#/live")
+            _mounted(page)
             new = page.locator("[data-testid=nav-clinic-new]")
+            new.wait_for(state="visible")
             assert new.get_attribute("aria-label") == "Neue Aufnahme"
             new.focus()
             tip = page.locator("[role=tooltip]")

@@ -211,7 +211,7 @@ def _show_recordings(page, base: str) -> None:
 def _show_worklist(page, base: str) -> None:
     _open_shell_view(page, base, "#/arbeitsliste")
     page.locator("[data-testid=clinic-worklist-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
-    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("status-totals")).to_be_visible()
+    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("result-count")).to_be_visible()
 
 
 def _click_noting(page, locator, label: str) -> None:
@@ -229,7 +229,7 @@ def _show_correction(page, base: str) -> None:
     expect(row).to_have_count(1, timeout=SHOW_TIMEOUT_MS)
     row.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.v8_dictation_id = row.get_attribute("data-id")
-    _click_noting(page, row.get_by_test_id("open-row-title"), "worklist row title")
+    _click_noting(page, row, "worklist row")
     page.locator("[data-testid=clinic-correction-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     page.locator("[data-testid=text]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")

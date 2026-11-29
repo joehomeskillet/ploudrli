@@ -3090,14 +3090,6 @@
     "storageTooltip": "Armazenamento: {{used}} de {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "Em caso de dúvidas, fale com o seu administrador.",
-        "footer": "Enviado pelo Speakr. Em caso de dúvidas, fale com o seu administrador.",
-        "tagline": "Transcrição de áudio e anotações",
-        "textFooter": "Enviado pelo Speakr ({{tagline}})."
-      }
-    },
     "flash": {
       "accountUpdated": "Dados da conta salvos",
       "adminAccessDenied": "Você não pode abrir a página de administração.",
@@ -3163,7 +3155,6 @@
       "auto_deletion_disabled": "O arquivamento automático não está ativado",
       "auto_export_disabled": "A exportação automática não está ativada neste servidor",
       "auto_processing_disabled": "O processamento automático não está ativado",
-      "auto_processing_not_running": "O processamento automático não está em execução",
       "batch_limit_50": "Máximo de 50 gravações por lote",
       "bulk_delete_limit": "Não é possível excluir mais de 100 gravações de uma vez",
       "bulk_reprocess_limit": "Não é possível reprocessar mais de 50 gravações de uma vez",
@@ -3201,7 +3192,6 @@
       "external_ref_pair_required": "external_system e external_ref devem ser informados juntos",
       "extracted_audio_too_large": "O áudio extraído tem {{size}} MB, acima do limite de {{limit}} MB para arquivos armazenados. Ative a divisão em partes nas configurações de administração (ENABLE_CHUNKING=true) ou use um vídeo de origem mais curto ou com taxa de bits menor.",
       "ffmpeg_missing": "FFmpeg não encontrado no servidor",
-      "file_monitor_unavailable": "Módulo de monitoramento de arquivos não disponível",
       "file_too_large": "Arquivo grande demais",
       "file_too_large_max": "Arquivo grande demais. O tamanho máximo é {{maxSize}} MB.",
       "filename_too_long": "filename deve ter no máximo 255 caracteres",
@@ -3329,7 +3319,6 @@
       "naming_template_not_found": "Modelo de nomenclatura não encontrado",
       "no_audio_file": "Nenhum arquivo de áudio",
       "no_chunks_uploaded": "Nenhum chunk enviado ainda",
-      "no_configuration_data": "Nenhum dado de configuração fornecido",
       "no_data_provided": "Nenhum dado fornecido",
       "no_fields_given": "Nenhum campo informado",
       "no_file_provided": "Nenhum arquivo fornecido",
@@ -3486,10 +3475,7 @@
     },
     "apiMessage": {
       "accountUpdated": "Dados da conta atualizados",
-      "autoProcessingStarted": "Processamento automático iniciado",
-      "autoProcessingStopped": "Processamento automático interrompido",
       "chunksProcessed": "Partes processadas",
-      "configUpdatedRestartRequired": "Configuração atualizada. É necessário reiniciar para aplicar as alterações.",
       "embeddingsProcessedCount": "{{processed}} de {{total}} gravações processadas.",
       "embeddingsReembeddedCount": "Embeddings gerados novamente para {{processed}} de {{total}} gravações.",
       "inquireAllProcessed": "Todas as gravações já estão preparadas para a busca na biblioteca",
@@ -3504,7 +3490,6 @@
       "preferencesSaved": "Preferências salvas",
       "recordingDeleted": "Gravação excluída",
       "recordingStatusReset": "O status da gravação foi redefinido.",
-      "scanTriggered": "Verificação iniciada",
       "speakerDeleted": "Orador excluído",
       "speakersMerged": "{{count}} orador(es) mesclado(s) em {{name}}",
       "speakersUpdated": "Oradores atualizados.",

@@ -1177,7 +1177,7 @@ export function createCorrectionViewController(options) {
             if (disposed) return false;
             const reviewOnClose = typeof opts.onSessionEnd === 'function';
             // A manual save can still be in flight even when the text is clean.
-            if ((!notify || reviewOnClose) && saver.state.value === 'saving'
+            if (saver.state.value === 'saving'
                 && (action !== 'save' || !editor.dirty.value)) {
                 await saver.whenSettled();
                 if (disposed) return false;
@@ -1188,9 +1188,8 @@ export function createCorrectionViewController(options) {
             }
             if (action === 'leave' && hasDraft()) return false;
             if (action === 'save' && !(await saveBeforeClose(allowSuspended))) return false;
-            if ((!navigate || reviewOnClose || !notify) &&
-                (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed)) {
-                const result = await editor.release({ confirm: reviewOnClose || !notify }).catch(() => null);
+            if (editor.lease.value.status === 'held' || editor.lease.value.releaseUnconfirmed) {
+                const result = await editor.release({ confirm: true }).catch(() => null);
                 if (disposed) return false;
                 if (!result?.released) {
                     closeMessage.value = TEXT.closeReleaseFailed;
@@ -1199,7 +1198,7 @@ export function createCorrectionViewController(options) {
                 closeMessage.value = '';
                 if (reviewOnClose && review && !allowSuspended) await opts.onSessionEnd(navigate);
                 if (disposed) return false;
-            } else if (editor.lease.value.status === 'held') {
+            } else if (navigate && editor.lease.value.status === 'held') {
                 await editor.release();
                 if (disposed) return false;
             }

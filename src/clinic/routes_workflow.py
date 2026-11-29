@@ -671,7 +671,7 @@ def create_blueprint(
                 teams = [pool for pool in staff_pools if pool.id in target.target_ids]
             elif target.mode == 'person':
                 recipient = target.recipient_user_ids[0]
-                teams = [pool for pool in staff_pools if recipient in rd._member_ids(pool.id)]
+                teams = [pool for pool in staff_pools if recipient in recipient_defaults._member_ids(pool.id)]
             else:
                 teams = staff_pools
             names = pools.staff_service_names(teams)

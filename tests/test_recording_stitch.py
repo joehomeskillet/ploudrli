@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -51,17 +52,20 @@ app.config["WTF_CSRF_ENABLED"] = False
 def _have_webm_encoder():
     """True if this ffmpeg build can mux WebM/Opus (it can in CI + the app
     image; guard defensively so a minimal build skips rather than fails)."""
+    probe = Path(tempfile.gettempdir()) / f'_webmprobe_{uuid.uuid4().hex}.webm'
     try:
         r = subprocess.run(
             ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
              '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
              '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-f', 'webm',
-             os.path.join(tempfile.gettempdir(), f'_webmprobe_{uuid.uuid4().hex}.webm')],
+             probe],
             capture_output=True,
         )
         return r.returncode == 0
     except FileNotFoundError:
         return False
+    finally:
+        probe.unlink(missing_ok=True)
 
 
 _WEBM_OK = _have_webm_encoder()
@@ -72,17 +76,20 @@ def _have_webm_video_encoder():
     """True if this ffmpeg build can mux VP8/VP9 video WebM (guards the
     video-capture stitch tests the same way _have_webm_encoder guards
     the audio ones)."""
+    probe = Path(tempfile.gettempdir()) / f'_webmvprobe_{uuid.uuid4().hex}.webm'
     try:
         r = subprocess.run(
             ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
              '-f', 'lavfi', '-i', 'testsrc=duration=1:size=160x120:rate=10',
              '-c:v', 'libvpx', '-f', 'webm',
-             os.path.join(tempfile.gettempdir(), f'_webmvprobe_{uuid.uuid4().hex}.webm')],
+             probe],
             capture_output=True,
         )
         return r.returncode == 0
     except FileNotFoundError:
         return False
+    finally:
+        probe.unlink(missing_ok=True)
 
 
 _WEBM_VIDEO_OK = _have_webm_video_encoder()

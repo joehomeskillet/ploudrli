@@ -3090,14 +3090,6 @@
     "storageTooltip": "Almacenamiento: {{used}} de {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "Si tiene preguntas, póngase en contacto con su administrador.",
-        "footer": "Enviado por Speakr. Si tiene preguntas, póngase en contacto con su administrador.",
-        "tagline": "Transcripción de audio y notas",
-        "textFooter": "Enviado por Speakr ({{tagline}})."
-      }
-    },
     "flash": {
       "accountUpdated": "Datos de la cuenta guardados",
       "adminAccessDenied": "No puede abrir la página de administración.",
@@ -3163,7 +3155,6 @@
       "auto_deletion_disabled": "El archivado automático no está activado",
       "auto_export_disabled": "La exportación automática no está habilitada en este servidor",
       "auto_processing_disabled": "El procesamiento automático no está habilitado",
-      "auto_processing_not_running": "El procesamiento automático no está en ejecución",
       "batch_limit_50": "Máximo 50 grabaciones por lote",
       "bulk_delete_limit": "No se pueden eliminar más de 100 grabaciones a la vez",
       "bulk_reprocess_limit": "No se pueden reprocesar más de 50 grabaciones a la vez",
@@ -3201,7 +3192,6 @@
       "external_ref_pair_required": "external_system y external_ref deben indicarse juntos",
       "extracted_audio_too_large": "El audio extraído ocupa {{size}} MB, más que el límite de {{limit}} MB para archivos almacenados. Active la división en fragmentos en la configuración de administración (ENABLE_CHUNKING=true) o use un vídeo de origen más corto o con menor tasa de bits.",
       "ffmpeg_missing": "No se encontró FFmpeg en el servidor",
-      "file_monitor_unavailable": "El módulo de supervisión de archivos no está disponible",
       "file_too_large": "Archivo demasiado grande",
       "file_too_large_max": "Archivo demasiado grande. El tamaño máximo es {{maxSize}} MB.",
       "filename_too_long": "filename debe tener 255 caracteres o menos",
@@ -3329,7 +3319,6 @@
       "naming_template_not_found": "Plantilla de nombrado no encontrada",
       "no_audio_file": "No hay archivo de audio",
       "no_chunks_uploaded": "Aún no se han subido fragmentos",
-      "no_configuration_data": "No se proporcionaron datos de configuración",
       "no_data_provided": "No se proporcionaron datos",
       "no_fields_given": "No se indicó ningún campo",
       "no_file_provided": "No se proporcionó ningún archivo",
@@ -3486,10 +3475,7 @@
     },
     "apiMessage": {
       "accountUpdated": "Datos de la cuenta actualizados",
-      "autoProcessingStarted": "Procesamiento automático iniciado",
-      "autoProcessingStopped": "Procesamiento automático detenido",
       "chunksProcessed": "Fragmentos procesados",
-      "configUpdatedRestartRequired": "Configuración actualizada. Es necesario reiniciar para aplicar los cambios.",
       "embeddingsProcessedCount": "Se procesaron {{processed}} de {{total}} grabaciones.",
       "embeddingsReembeddedCount": "Se volvieron a generar los embeddings de {{processed}} de {{total}} grabaciones.",
       "inquireAllProcessed": "Todas las grabaciones ya están preparadas para la búsqueda en la biblioteca",
@@ -3504,7 +3490,6 @@
       "preferencesSaved": "Preferencias guardadas",
       "recordingDeleted": "Grabación eliminada",
       "recordingStatusReset": "El estado de la grabación se ha restablecido.",
-      "scanTriggered": "Escaneo iniciado",
       "speakerDeleted": "Hablante eliminado",
       "speakersMerged": "Se combinaron {{count}} hablante(s) en {{name}}",
       "speakersUpdated": "Hablantes actualizados.",

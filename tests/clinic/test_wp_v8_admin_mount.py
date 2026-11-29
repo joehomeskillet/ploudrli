@@ -32,7 +32,7 @@ V8_PAGES = {
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
-    "import": ("Import", "Dateien und Geräteimport"),
+    "import": ("Import", "Import"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
@@ -51,12 +51,13 @@ def test_site_admin_sees_every_v8_page_and_its_module_root_renders(live_server, 
     page.locator("[data-testid=clinic-admin]").wait_for(state="visible", timeout=20000)
 
     # Both module families share one navigation; every granted route is reachable once.
+    nav = page.get_by_test_id("clinic-v8-nav")
+    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="Protokolle").click()
     assert _panel_names(page) == PANELS
     assert _v8_names(page) == [label for label, _ in V8_PAGES.values()]
 
     for page_id, (_label, heading) in V8_PAGES.items():
-        if page_id == "activity":
-            page.get_by_test_id("clinic-v8-nav").locator("summary", has_text="Protokolle").click()
         page.locator(f"[data-testid=clinic-v8-panel-{page_id}]").click()
         view = page.locator(f"[data-testid=clinic-v8-view-{page_id}]")
         view.wait_for(state="visible", timeout=20000)

@@ -3090,14 +3090,6 @@
     "storageTooltip": "Stockage : {{used}} sur {{quota}}"
   },
   "server": {
-    "email": {
-      "common": {
-        "contactAdmin": "Pour toute question, contactez votre administrateur.",
-        "footer": "Envoyé par Speakr. Pour toute question, contactez votre administrateur.",
-        "tagline": "Transcription audio et notes",
-        "textFooter": "Envoyé par Speakr ({{tagline}})."
-      }
-    },
     "flash": {
       "accountUpdated": "Informations du compte enregistrées",
       "adminAccessDenied": "Vous ne pouvez pas ouvrir la page d'administration.",
@@ -3163,7 +3155,6 @@
       "auto_deletion_disabled": "L’archivage automatique est désactivé",
       "auto_export_disabled": "L'export automatique n'est pas activé sur ce serveur",
       "auto_processing_disabled": "Le traitement automatique n'est pas activé",
-      "auto_processing_not_running": "Le traitement automatique n'est pas en cours d'exécution",
       "batch_limit_50": "50 enregistrements maximum par lot",
       "bulk_delete_limit": "Impossible de supprimer plus de 100 enregistrements à la fois",
       "bulk_reprocess_limit": "Impossible de retraiter plus de 50 enregistrements à la fois",
@@ -3201,7 +3192,6 @@
       "external_ref_pair_required": "external_system et external_ref doivent être fournis ensemble",
       "extracted_audio_too_large": "L'audio extrait fait {{size}} Mo, ce qui dépasse la limite de {{limit}} Mo pour les fichiers stockés. Activez le découpage en segments dans les paramètres d'administration (ENABLE_CHUNKING=true) ou utilisez une vidéo source plus courte ou à débit plus faible.",
       "ffmpeg_missing": "FFmpeg introuvable sur le serveur",
-      "file_monitor_unavailable": "Module de surveillance des fichiers non disponible",
       "file_too_large": "Fichier trop volumineux",
       "file_too_large_max": "Fichier trop volumineux. La taille maximale est de {{maxSize}} Mo.",
       "filename_too_long": "filename doit comporter 255 caractères au maximum",
@@ -3329,7 +3319,6 @@
       "naming_template_not_found": "Modèle de nommage introuvable",
       "no_audio_file": "Aucun fichier audio",
       "no_chunks_uploaded": "Aucun segment téléversé pour le moment",
-      "no_configuration_data": "Aucune donnée de configuration fournie",
       "no_data_provided": "Aucune donnée fournie",
       "no_fields_given": "Aucun champ indiqué",
       "no_file_provided": "Aucun fichier fourni",
@@ -3486,10 +3475,7 @@
     },
     "apiMessage": {
       "accountUpdated": "Informations du compte mises à jour",
-      "autoProcessingStarted": "Traitement automatique démarré",
-      "autoProcessingStopped": "Traitement automatique arrêté",
       "chunksProcessed": "Segments traités",
-      "configUpdatedRestartRequired": "Configuration mise à jour. Un redémarrage est nécessaire pour appliquer les modifications.",
       "embeddingsProcessedCount": "{{processed}} enregistrements traités sur {{total}}.",
       "embeddingsReembeddedCount": "Embeddings régénérés pour {{processed}} enregistrements sur {{total}}.",
       "inquireAllProcessed": "Tous les enregistrements sont déjà prêts pour la recherche dans la bibliothèque",
@@ -3504,7 +3490,6 @@
       "preferencesSaved": "Préférences enregistrées",
       "recordingDeleted": "Enregistrement supprimé",
       "recordingStatusReset": "Le statut de l'enregistrement a été réinitialisé.",
-      "scanTriggered": "Analyse déclenchée",
       "speakerDeleted": "Orateur supprimé",
       "speakersMerged": "{{count}} orateur(s) fusionné(s) dans {{name}}",
       "speakersUpdated": "Orateurs mis à jour.",

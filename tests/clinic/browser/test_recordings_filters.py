@@ -159,6 +159,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
+        expect(count).to_be_visible()
         expect(count).to_have_text("1")
         expect(count).to_have_accessible_name("1 Aufnahme")
         expect(listing.get_by_test_id("own-title")).to_contain_text(first["own_title"])
@@ -182,6 +183,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             view = page.get_by_test_id("clinic-recording-view")
             purposes = view.get_by_role("group", name="Was möchten Sie aufnehmen?", exact=True)
             expect(purposes).to_be_visible()
+            expect(purposes.get_by_role("radio")).to_have_count(4)
             for name in ("Sitzung", "Patientengespräch", "Bericht", "Persönliche Notizen"):
                 purpose = purposes.get_by_role("radio", name=name, exact=True)
                 expect(purpose).to_be_enabled()
@@ -245,6 +247,7 @@ def _expect_rt04_rows(listing, kinds, items):
     for item in items:
         kind = item["recording_type"]
         row = listing.locator(f'[data-row][data-id="{item["dictation_id"]}"]')
+        expect(row).to_be_visible()
         type_label = row.get_by_test_id("recording-type")
         expect(type_label).to_be_visible()
         expect(type_label).to_have_text(RT04_TYPES[kind])
@@ -258,7 +261,7 @@ def _expect_rt04_rows(listing, kinds, items):
         if kind == "bericht":
             expect(status).not_to_contain_text("Nur für Sie")
         else:
-            expect(status).to_contain_text("Nur für Sie")
+            expect(status).to_have_text("Arbeitsstand: Nur für Sie")
             expect(row).to_have_accessible_description(re.compile("Nur für Sie"))
             assert item["in_worklist"] is False
     for marker in ("pending-heading", "pending-shortcut"):
@@ -315,7 +318,9 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
             "", *RT04_TYPES,
         }
         expect(control.locator("option")).to_have_count(5)
-        items = page.request.get(rt04_base + "/api/clinic/v1/recordings").json()["items"]
+        initial = page.request.get(rt04_base + "/api/clinic/v1/recordings")
+        assert initial.ok
+        items = initial.json()["items"]
         if scenario == "rows":
             _expect_rt04_rows(listing, RT04_TYPES, items)
         else:

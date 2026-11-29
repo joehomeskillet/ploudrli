@@ -153,6 +153,8 @@
 .v8-ui .ploudrli-recorder{align-items:start;padding:clamp(10px,5.5vh,54px) 10px var(--ui-space-6);background:var(--canvas)}
 .v8-ui .ploudrli-recorder .clinic-recording-body{display:grid;justify-items:stretch;max-width:420px}
 .v8-ui .recorder-preparation .clinic-recording-body{max-width:80rem;text-align:start}
+.v8-ui .recorder-overview{display:inline-flex;align-items:center;justify-self:start;gap:var(--ui-space-2);min-block-size:48px;margin-block-end:var(--ui-space-2);font-size:.875rem;font-weight:600;color:var(--ui-text-muted);text-decoration:none}
+.v8-ui .recorder-overview:hover{text-decoration:underline}
 .v8-ui .ploudrli-recorder h1{font-size:clamp(25px,4vw,34px);font-weight:600;margin:0 0 var(--ui-space-3)}
 .v8-ui .ploudrli-recorder .recorder-status{font-size:.9375rem;color:var(--ui-text-muted)}
 .v8-ui .ploudrli-recorder .recorder-status-live{color:var(--brand-accent)}
@@ -170,6 +172,7 @@
 .v8-ui .recorder-purpose{position:relative;min-inline-size:0;cursor:pointer}
 .v8-ui .recorder-purpose input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:inherit}
 .v8-ui .recorder-purpose>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ui-space-2);height:100%;min-block-size:104px;padding:var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:8px;background:var(--surface);color:var(--v8-text);text-align:center;font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose-label{max-inline-size:100%;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:normal;word-break:normal}
 .v8-ui .recorder-purpose svg{flex:none}
 .v8-ui .recorder-purpose:hover>span{background:var(--v8-s1)}
 .v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline:2px solid var(--v8-text);outline-offset:-2px;background:var(--v8-s2);font-weight:650}
@@ -238,7 +241,7 @@
 .v8-ui .recorder-complete h2{font-size:clamp(25px,4vw,34px);font-weight:600}
 .v8-ui .recorder-check{display:grid;place-items:center;inline-size:5.625rem;block-size:5.625rem;border-radius:50%;background:var(--ui-success-bg);color:var(--ui-success)}
 .v8-ui .recorder-complete-actions{display:grid;gap:var(--ui-space-2);inline-size:min(100%,27.5rem)}
-.v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:44px}
+.v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px}
 .v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
 .v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow-wrap:anywhere}
 .v8-ui .clinic-report-send :is(.recorder-destination,.field){display:grid;gap:var(--ui-space-2);justify-items:start}
@@ -781,7 +784,7 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
-.v8-ui .dictation-chrome > .button { flex: none; }
+.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); min-inline-size: 12rem; }
 .v8-ui .dictation-chrome .record-tabs {
   flex: 1;
   min-width: 0;
@@ -996,7 +999,9 @@
 /* Standalone admin views set a header-wide outline colour. Keep menu links on their surface token. */
 .v8-ui:is(#global-header *) :is(.v6-menu,.v8-usermenu) a:focus-visible{outline-color:var(--border-focus)!important}
 
-:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) :is(.wf-panel,[aria-labelledby="login-panel-title"]){--v8-input-line:var(--v8-input-outline)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) .wf-panel{--v8-input-line:var(--v8-input-outline)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) [aria-labelledby="login-panel-title"]{--v8-input-line:var(--ui-input-border-strong)}
+:where(.v8-ui):is(.dark .v8-ui,[data-theme="dark"] .v8-ui) [aria-labelledby="login-panel-title"] input:is([type=text],[type=email],[type=password]){background-color:var(--brand-primary)}
 .v8-ui :is(.v8-page,.v8-chrome) :where(input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset]),select,textarea){border-color:var(--v8-input-line)}
 /* These views carry inline field borders from their component styles. */
 .v8-ui .record-role-filters input[list],
