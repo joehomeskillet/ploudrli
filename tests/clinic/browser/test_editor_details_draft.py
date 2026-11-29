@@ -85,6 +85,32 @@ def test_details_return_and_reload_draft(browser, app_base, role_states):
         assert writes == []
 
 
+def test_word_dialog_suspends_with_editor(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720}) as context:
+        context.add_init_script(POINTER)
+        page = context.new_page()
+        support._show_recordings(page, app_base)
+        _open_editor(page)
+        text = page.get_by_test_id("text")
+        original = text.input_value()
+        text.select_text()
+        text.press("Control+Alt+p")
+        dialog = page.get_by_role("dialog", name="Wort hinzufügen")
+        expect(dialog).to_be_visible()
+        written = dialog.get_by_label("Schreibweise")
+        written.fill("Synthetisches Wort")
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_role("link", name="Zur Aufnahme")).to_be_enabled()
+        page.set_viewport_size({"width": 1280, "height": 720})
+        expect(dialog).to_be_visible()
+        expect(written).to_have_value("Synthetisches Wort")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(text).to_be_focused()
+        expect(text).to_have_value(original)
+
+
 def test_details_explicit_edit_waits_for_save(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720}) as context:
         page = context.new_page()
