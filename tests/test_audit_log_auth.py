@@ -15,10 +15,10 @@ from tests.clinic.clinic_support import csrf_header
 from src.clinic import identity
 
 from tests.audit_log_support import (  # noqa: E402
-    PASSWORD, anonymous_client, api_token, app, audit, bearer, client_for, db, make_user, max_id,
+    PASSWORD, anonymous_client, app, audit, client_for, db, make_user, max_id,
     names, remove_users, reset_audit_settings, rows_after,
 )
-from src.models import APIToken, LoginFailure, SystemSetting, User  # noqa: E402
+from src.models import LoginFailure, SystemSetting, User  # noqa: E402
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -155,50 +155,6 @@ def test_password_change_is_recorded_with_the_change_only(created):
     assert rows[0].actor_user_id == rows[0].target_user_id == user.id and rows[0].details is None
 
 
-def test_token_lifecycle_records_the_id_and_scopes_and_never_the_name(created):
-    user = _local_user(created)
-    client = client_for(user)
-    start = max_id()
-    resp = client.post('/api/tokens', json={'name': 'SENTINELNAME', 'scopes': ['read', 'write'], 'expires_in_days': 30})
-    assert resp.status_code == 201, resp.data
-    body = resp.get_json()
-    token_id, plain = body['id'], body['token']
-    assert client.patch(f'/api/tokens/{token_id}', json={'scopes': ['read']}).status_code == 200
-    assert client.patch(f'/api/tokens/{token_id}', json={'name': 'SENTINELNAME2'}).status_code == 200
-    # First use, then a second use.
-    fresh = anonymous_client()
-    assert fresh.get('/api/v1/users/me', headers=bearer(plain)).status_code == 200
-    assert anonymous_client().get('/api/v1/users/me', headers=bearer(plain)).status_code == 200
-    client = client_for(user)
-    assert client.delete(f'/api/tokens/{token_id}').status_code == 200
-    rows = rows_after(start)
-    # The first use goes through the queue, so its id is not in sequence.
-    assert sorted(names(rows)) == ['token.changed', 'token.changed', 'token.created', 'token.first_used', 'token.revoked']
-    rows = [r for r in rows if r.event != 'token.first_used'] + [r for r in rows if r.event == 'token.first_used']
-    rows = [rows[0], rows[1], rows[2], rows[4], rows[3]]
-    assert rows[0].details == {'token_id': token_id, 'scopes': ['read', 'write'], 'expires': True}
-    assert rows[0].target_user_id == user.id and rows[0].actor_kind == 'session'
-    assert rows[1].details == {'token_id': token_id, 'scopes': ['read']}
-    assert rows[2].details == {'token_id': token_id}
-    assert rows[3].actor_kind == 'api_token' and rows[3].actor_token_id == token_id
-    assert rows[3].actor_user_id == user.id
-    assert rows[4].details == {'token_id': token_id}
-    dump = json.dumps([r.to_dict() for r in rows])
-    assert 'SENTINEL' not in dump and plain not in dump
-
-
-def test_a_token_revokes_itself(created):
-    user = _local_user(created)
-    plain, token_id = api_token(user, scopes='["read"]')
-    start = max_id()
-    resp = anonymous_client().delete('/api/v1/tokens/current', headers=bearer(plain))
-    assert resp.status_code == 200, resp.data
-    rows = sorted(rows_after(start), key=lambda r: r.event)
-    assert names(rows) == ['token.first_used', 'token.revoked']
-    assert rows[1].actor_kind == 'api_token' and rows[1].actor_token_id == token_id
-    assert db.session.get(APIToken, token_id) is None
-
-
 def test_nothing_is_recorded_while_the_log_is_off(created):
     from tests.audit_log_support import set_setting
     user = _local_user(created)
@@ -207,6 +163,5 @@ def test_nothing_is_recorded_while_the_log_is_off(created):
     client = anonymous_client()
     _post_login(client, user.email, 'wrong')
     _post_login(client, user.email, PASSWORD)
-    client.post('/api/tokens', json={'name': 'x'})
     client.post('/logout', headers=csrf_header(client))
     assert rows_after(start) == []

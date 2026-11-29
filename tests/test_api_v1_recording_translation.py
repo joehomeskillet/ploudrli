@@ -18,9 +18,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.api.api_v1 import _openapi_with_scopes
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.api.api_v1 import _openapi_with_operation_ids
+from src.models import Recording, User
+from tests.clinic.clinic_support import login as session_client
 
 SEGMENTS = json.dumps([{"speaker": "SPEAKER_00", "sentence": "Hello everyone", "start_time": 0.0, "end_time": 1.5}])
 TRANSLATED = json.dumps([{"speaker": "SPEAKER_00", "sentence": "Bonjour tout le monde", "start_time": 0.0,
@@ -41,21 +41,18 @@ def world():
                                transcription_translation=TRANSLATED,
                                transcription_translation_language="French", translation_duration_seconds=4)
         db.session.add_all([plain, translated])
-        token = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add(APIToken(user_id=user.id, token_hash=hash_token(token), name="tr"))
         db.session.commit()
-        ids = dict(user=user.id, plain=plain.id, translated=translated.id, token=token)
+        ids = dict(user=user.id, plain=plain.id, translated=translated.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter_by(user_id=ids["user"]).delete(synchronize_session=False)
-        APIToken.query.filter_by(user_id=ids["user"]).delete(synchronize_session=False)
         User.query.filter_by(id=ids["user"]).delete(synchronize_session=False)
         db.session.commit()
 
 
 def _get(world, path):
-    response = app.test_client().get(path, headers={"Authorization": f"Bearer {world['token']}"})
+    response = session_client(world["user"]).get(path)
     assert response.status_code == 200, response.get_data(as_text=True)
     return response.get_json()
 
@@ -119,7 +116,7 @@ def test_transcript_endpoint_still_serves_the_translation(world):
 
 def test_openapi_documents_the_fields():
     with app.app_context():
-        spec = _openapi_with_scopes()
+        spec = _openapi_with_operation_ids()
     text = json.dumps(spec)
     for name in ("has_translation", "transcription_translation_language", "transcription_translation"):
         assert f'"{name}"' in text

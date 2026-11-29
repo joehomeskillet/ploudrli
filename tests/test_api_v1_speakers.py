@@ -14,8 +14,8 @@ from unittest.mock import patch, MagicMock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, APIToken, Recording, Speaker
-from src.utils.token_auth import hash_token
+from src.models import User, Recording, Speaker
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 # ---------------------------------------------------------------------------
 # Test data constants
@@ -58,19 +58,6 @@ def _get_or_create_test_user(suffix=""):
         db.session.commit()
         created = True
     return user, created
-
-
-def _create_api_token(user):
-    """Create a fresh API token. Returns (token_record, plaintext)."""
-    plaintext = f"test-token-{secrets.token_urlsafe(16)}"
-    token = APIToken(
-        user_id=user.id,
-        token_hash=hash_token(plaintext),
-        name="test-api-token",
-    )
-    db.session.add(token)
-    db.session.commit()
-    return token, plaintext
 
 
 def _create_test_recording(user, transcription=None, speaker_embeddings=None, status="COMPLETED"):
@@ -135,15 +122,13 @@ def test_assign_recording_not_found():
     """Nonexistent recording ID -> 404."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put("/api/v1/recordings/999999/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {}})
             assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
         finally:
-            _cleanup(token_rec)
             if cu:
                 _cleanup(user)
 
@@ -153,16 +138,15 @@ def test_assign_wrong_user_recording():
     with app.app_context():
         owner, co = _get_or_create_test_user("_owner")
         other, cu = _get_or_create_test_user("_other")
-        token_rec, token = _create_api_token(other)
         rec = _create_test_recording(owner, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(other.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "Alice"}})
             assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(other)
             if co:
@@ -173,18 +157,17 @@ def test_assign_missing_speaker_map():
     """Body {} -> 400 'speaker_map is required'."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={})
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
             body = resp.get_json()
             assert "speaker_map" in body.get("error", "").lower(), f"Unexpected error: {body}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -193,16 +176,15 @@ def test_assign_invalid_speaker_map_type():
     """speaker_map: 'string' -> 400."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": "not a dict"})
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -211,12 +193,11 @@ def test_assign_string_value_json_transcript():
     """Happy path: string names update JSON segments + participants."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -230,7 +211,7 @@ def test_assign_string_value_json_transcript():
             assert segments[0]["speaker"] == "Alice"
             assert segments[1]["speaker"] == "Bob"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -239,12 +220,11 @@ def test_assign_object_value_with_name():
     """Happy path: {name, isMe} object format."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {
                                   "SPEAKER_00": {"name": "Alice", "isMe": False},
                               }})
@@ -253,7 +233,7 @@ def test_assign_object_value_with_name():
             segments = json.loads(rec.transcription)
             assert segments[0]["speaker"] == "Alice"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -262,12 +242,11 @@ def test_assign_is_me_flag_with_user_name():
     """isMe: true resolves to user.name."""
     with app.app_context():
         user, cu = _get_or_create_test_user()  # user.name == "Test User"
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {
                                   "SPEAKER_00": {"name": "", "isMe": True},
                               }})
@@ -276,7 +255,7 @@ def test_assign_is_me_flag_with_user_name():
             segments = json.loads(rec.transcription)
             assert segments[0]["speaker"] == "Test User", f"Got {segments[0]['speaker']}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -288,12 +267,11 @@ def test_assign_is_me_flag_without_user_name():
         # Ensure user.name is None
         user.name = None
         db.session.commit()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {
                                   "SPEAKER_00": {"name": "", "isMe": True},
                               }})
@@ -302,7 +280,7 @@ def test_assign_is_me_flag_without_user_name():
             segments = json.loads(rec.transcription)
             assert segments[0]["speaker"] == "Me", f"Got {segments[0]['speaker']}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -311,12 +289,11 @@ def test_assign_plain_text_transcript():
     """Replaces [SPEAKER_XX] in plain text format."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_TEXT)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             db.session.refresh(rec)
@@ -324,7 +301,7 @@ def test_assign_plain_text_transcript():
             assert "[Bob]" in rec.transcription
             assert "[SPEAKER_00]" not in rec.transcription
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -333,13 +310,12 @@ def test_assign_speaker_xx_filtered_from_participants():
     """Unresolved SPEAKER_XX labels excluded from participants."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             # Only assign one speaker - SPEAKER_01 stays unresolved
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "Alice"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -347,7 +323,7 @@ def test_assign_speaker_xx_filtered_from_participants():
             assert "SPEAKER_01" not in participants, f"SPEAKER_01 should be filtered: {participants}"
             assert "Alice" in participants
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -356,18 +332,17 @@ def test_assign_invalid_value_type():
     """Array value -> 400 'Invalid value type'."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": [1, 2, 3]}})
             assert resp.status_code == 400, f"Expected 400, got {resp.status_code}"
             body = resp.get_json()
             assert "invalid value type" in body.get("error", "").lower(), f"Unexpected: {body}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -376,12 +351,11 @@ def test_assign_empty_speaker_map():
     """Empty speaker_map {} -> 200 with no changes."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -391,7 +365,7 @@ def test_assign_empty_speaker_map():
             segments = json.loads(rec.transcription)
             assert segments[0]["speaker"] == "SPEAKER_00"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -400,15 +374,14 @@ def test_assign_regenerate_summary():
     """regenerate_summary: true -> job_queue.enqueue called, summary_queued: true."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             mock_jq = MagicMock()
             mock_jq.enqueue = MagicMock(return_value="job-123")
             with patch("src.services.job_queue.job_queue", mock_jq):
                 resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                                  headers={"X-API-Token": token},
+                                  headers=csrf_header(client),
                                   json={
                                       "speaker_map": {"SPEAKER_00": "Alice"},
                                       "regenerate_summary": True,
@@ -418,7 +391,7 @@ def test_assign_regenerate_summary():
             assert body.get("summary_queued") is True
             mock_jq.enqueue.assert_called_once()
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -427,14 +400,13 @@ def test_assign_embeddings_updated():
     """With speaker_embeddings -> update_speaker_embedding called, counts returned."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(
             user,
             transcription=SAMPLE_TRANSCRIPTION_JSON,
             speaker_embeddings=SAMPLE_EMBEDDINGS,
         )
         speaker = _create_test_speaker(user, "Alice")
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             from src.models import SpeakerVoiceSample
             mock_snippets = MagicMock(return_value=2)
@@ -442,7 +414,7 @@ def test_assign_embeddings_updated():
             with patch("src.services.voice_profiles.MIN_SPEECH_SECONDS", 0.0), \
                  patch("src.services.speaker_snippets.create_speaker_snippets", mock_snippets):
                 resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                                  headers={"X-API-Token": token},
+                                  headers=csrf_header(client),
                                   json={"speaker_map": {"SPEAKER_00": "Alice"}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
@@ -452,7 +424,7 @@ def test_assign_embeddings_updated():
             SpeakerVoiceSample.query.filter_by(recording_id=rec.id).delete()
             db.session.commit()
         finally:
-            _cleanup(rec, speaker, token_rec)
+            _cleanup(rec, speaker)
             if cu:
                 _cleanup(user)
 
@@ -461,17 +433,16 @@ def test_assign_no_transcription():
     """Recording without transcription -> speakers applied to empty content gracefully."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=None)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "Alice"}})
             # Should succeed (or at least not 500)
             assert resp.status_code in (200, 400), f"Expected 200/400, got {resp.status_code}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -480,19 +451,18 @@ def test_assign_whitespace_name_trimmed():
     """Names with leading/trailing whitespace get trimmed."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.put(f"/api/v1/recordings/{rec.id}/speakers/assign",
-                              headers={"X-API-Token": token},
+                              headers=csrf_header(client),
                               json={"speaker_map": {"SPEAKER_00": "  Alice  "}})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             db.session.refresh(rec)
             segments = json.loads(rec.transcription)
             assert segments[0]["speaker"] == "Alice", f"Name not trimmed: '{segments[0]['speaker']}'"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -588,19 +558,17 @@ def test_regression_get_recording_speakers():
     """GET /recordings/<id>/speakers still returns transcript speakers."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(user, transcription=SAMPLE_TRANSCRIPTION_JSON)
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             with patch("src.services.speaker_embedding_matcher.find_matching_speakers", return_value={}):
-                resp = client.get(f"/api/v1/recordings/{rec.id}/speakers",
-                                  headers={"X-API-Token": token})
+                resp = client.get(f"/api/v1/recordings/{rec.id}/speakers")
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
             labels = [s["label"] for s in body.get("speakers", [])]
             assert "SPEAKER_00" in labels and "SPEAKER_01" in labels, f"Labels: {labels}"
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -614,13 +582,12 @@ def test_regression_get_recording_speakers_voice_suggestions():
     """
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = _create_test_recording(
             user,
             transcription=SAMPLE_TRANSCRIPTION_JSON,
             speaker_embeddings=SAMPLE_EMBEDDINGS,
         )
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             fake_matches = [
                 {"speaker_id": 7, "name": "Alice", "similarity": 91.2, "confidence": 0.9},
@@ -628,8 +595,7 @@ def test_regression_get_recording_speakers_voice_suggestions():
             ]
             with patch("src.services.speaker_embedding_matcher.find_matching_speakers",
                        return_value=fake_matches) as mock_find:
-                resp = client.get(f"/api/v1/recordings/{rec.id}/speakers",
-                                  headers={"X-API-Token": token})
+                resp = client.get(f"/api/v1/recordings/{rec.id}/speakers")
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
             body = resp.get_json()
             suggestions = body.get("suggestions", {})
@@ -642,7 +608,7 @@ def test_regression_get_recording_speakers_voice_suggestions():
             assert isinstance(first_call_args[0], list) and len(first_call_args[0]) == 256
             assert first_call_args[1] == user.id
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 

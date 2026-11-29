@@ -34,13 +34,6 @@ from .database import (
     run_once
 )
 
-from .token_auth import (
-    extract_token_from_request,
-    hash_token,
-    load_user_from_token,
-    load_user_from_token_headers_only,
-)
-
 from .error_formatting import (
     is_transcription_error,
     format_error_for_user,
@@ -67,11 +60,6 @@ __all__ = [
     'drop_not_null',
     'migration_lock',
     'run_once',
-    # Token authentication
-    'extract_token_from_request',
-    'hash_token',
-    'load_user_from_token',
-    'load_user_from_token_headers_only',
     # Error formatting
     'is_transcription_error',
     'format_error_for_user',

@@ -207,29 +207,20 @@ def test_retention_audio_only_path_uses_the_shared_helper(ctx):
 
 # -------------------------------------------------------------------- API v1
 
-def _token_client(user):
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
-    return app.test_client(), {"Authorization": f"Bearer {raw}"}
-
-
 def test_api_v1_archive_and_delete_audio(ctx):
     user = _user()
     rec = _rec(user)
-    c, h = _token_client(user)
-    r = c.patch(f'/api/v1/recordings/{rec.id}', json={'is_archived': True}, headers=h)
+    c = _client(user)
+    r = c.patch(f'/api/v1/recordings/{rec.id}', json={'is_archived': True})
     assert r.status_code == 200, r.get_data(as_text=True)
-    listed = c.get('/api/v1/recordings', query_string={'archived': 'true', 'per_page': 100}, headers=h).get_json()
+    listed = c.get('/api/v1/recordings', query_string={'archived': 'true', 'per_page': 100}).get_json()
     rows = listed.get('recordings', listed.get('data', []))
     assert any(row['id'] == rec.id and row['is_archived'] for row in rows)
-    unarchived = c.get('/api/v1/recordings', query_string={'archived': 'false', 'per_page': 100}, headers=h).get_json()
+    unarchived = c.get('/api/v1/recordings', query_string={'archived': 'false', 'per_page': 100}).get_json()
     assert all(row['id'] != rec.id for row in unarchived.get('recordings', unarchived.get('data', [])))
 
     with patch("src.services.retention.get_storage_service", return_value=_fake_storage()):
-        r = c.post(f'/api/v1/recordings/{rec.id}/delete-audio', headers=h)
+        r = c.post(f'/api/v1/recordings/{rec.id}/delete-audio')
     assert r.status_code == 200 and r.get_json()['audio_deleted_at']
 
 

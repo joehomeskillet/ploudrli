@@ -23,9 +23,8 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import (User, Recording, Speaker, SpeakerVoiceSample, SystemSetting, APIToken, Tag, Folder)
+from src.models import (User, Recording, Speaker, SpeakerVoiceSample, SystemSetting, Tag, Folder)
 from src.services import voice_profiles as vp
-from src.utils.token_auth import hash_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 RNG = np.random.default_rng(11)
@@ -98,13 +97,6 @@ def _client(user):
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
     return c
-
-
-def _token(user):
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
-    return {"Authorization": f"Bearer {raw}"}
 
 
 # ------------------------------------------------------- voice_profiles
@@ -216,10 +208,10 @@ def test_suggestions_survive_an_unreadable_transcript(ctx):
 def test_api_v1_delete_audio_refusals(ctx):
     owner, other = _user(), _user()
     done, busy = _rec(owner), _rec(owner, status="PROCESSING")
-    c, h = _Client(app, app.response_class), _token(owner)
-    assert c.post('/api/v1/recordings/99999999/delete-audio', headers=h).status_code == 404
-    assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=_token(other)).status_code == 404
-    assert c.post(f'/api/v1/recordings/{busy.id}/delete-audio', headers=h).status_code == 409
+    c = _client(owner)
+    assert c.post('/api/v1/recordings/99999999/delete-audio').status_code == 404
+    assert _client(other).post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 404
+    assert c.post(f'/api/v1/recordings/{busy.id}/delete-audio').status_code == 409
     with patch.dict(os.environ, {"USERS_CAN_DELETE": "false"}):
         from src.models import SystemSetting
         from src.app import db
@@ -227,7 +219,7 @@ def test_api_v1_delete_audio_refusals(ctx):
         saved = row.value if row else None
         SystemSetting.set_setting('users_can_delete', 'false', setting_type='boolean')
         try:
-            assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 403
+            assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 403
         finally:
             if saved is None:
                 SystemSetting.query.filter_by(key='users_can_delete').delete()
@@ -235,15 +227,15 @@ def test_api_v1_delete_audio_refusals(ctx):
                 SystemSetting.set_setting('users_can_delete', saved, setting_type='boolean')
             db.session.commit()
     with patch("src.services.retention.get_storage_service", return_value=MagicMock()):
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 200
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 409
+        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 200
+        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 409
 
 
 def test_api_v1_batch_archives(ctx):
     user = _user()
     a, b = _rec(user), _rec(user)
-    c, h = _Client(app, app.response_class), _token(user)
-    r = c.patch('/api/v1/recordings/batch', headers=h,
+    c = _client(user)
+    r = c.patch('/api/v1/recordings/batch',
                 json={"recording_ids": [a.id, b.id], "updates": {"is_archived": True}})
     assert r.status_code == 200, r.get_data(as_text=True)
     db.session.expire_all()

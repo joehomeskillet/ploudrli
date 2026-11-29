@@ -1043,11 +1043,9 @@ def ingest(
 
         # Storage quota (#413). A recording made in this browser was checked
         # when it started and is not refused at the end, so it is never lost;
-        # only a signed-in browser can say so, never an API token.
+        # this path requires a signed-in browser.
         from src.services.storage_quota import check_room, StorageQuotaExceeded
-        from src.utils.token_auth import current_api_token
-        recorded_in_app = (str(form.get('from_recorder', '')).lower() == 'true'
-                           and current_api_token() is None)
+        recorded_in_app = str(form.get('from_recorder', '')).lower() == 'true'
         take_id = None
         if clinic_mode and not join and recorded_in_app and processing_source == web_ingest.WEB_SOURCE:
             take_id = web_ingest.take_id_from(form)
