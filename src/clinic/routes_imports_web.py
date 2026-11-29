@@ -71,7 +71,7 @@ def _response(response):
 
 def _can_import(actor):
     try:
-        import_centre._may_import(actor, enforce_policy=True)
+        import_centre._may_import(actor)
     except agent_channel.AgentChannelError as error:
         if error.code != "forbidden":
             raise

@@ -17,6 +17,7 @@ from src.app import app, db
 from src.clinic import agent_channel as ch
 from src.clinic import agent_channel_ingest as ing
 from src.clinic import import_centre as ic
+from src.clinic import policy as clinic_policy
 from src.clinic.agent_channel import AgentChannelError, ChannelPolicy
 from src.clinic.import_visibility import ClarificationPolicy
 from src.clinic.ingest import IngestError, IngestService, storage_key_for
@@ -44,17 +45,30 @@ def _env():
         yield
 
 
-def _user(prefix="ic", *, is_admin=False):
-    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x", is_admin=is_admin)
+def _user(prefix="ic"):
+    row = User(username=prefix + uuid.uuid4().hex[:8], email=uuid.uuid4().hex[:8] + "@example.invalid", password="x")
     db.session.add(row)
     db.session.commit()
     return row
 
 
+@pytest.fixture(autouse=True)
+def _import_rights(request):
+    """Grant the synthetic author and colleague the central-policy right ``import`` in this module only.
+
+    ``env`` is shared with route tests that check refusals for users without that right.
+    """
+    if "env" in request.fixturenames:
+        actors = set(request.getfixturevalue("env")["actor_ids"].values())
+        clinic_policy.register_grant_provider(
+            lambda uid: [clinic_policy.Grant("own", frozenset({"import"}))] if uid in actors else [])
+    yield
+
+
 @pytest.fixture
 def env(tmp_path):
     policy = _policy()
-    admin, author, other = _user(), _user("au", is_admin=True), _user("ot", is_admin=True)
+    admin, author, other = _user(), _user("au"), _user("ot")
     reg = ch.register_agent(policy, actor_user_id=admin.id, display_name="Agent",
                             allowed_sources=["usb-1", "usb-2"], credential_fingerprint="aa" * 20)
     principal = ch.authenticate_agent("aa" * 20)
