@@ -210,7 +210,8 @@ function displayName(user) {
 /**
  * Framework-free controller. Subscribers are called after every state change.
  * @param {{client?: object, currentUser: {id: *}, recorder: object, uploadFile: Function,
- *   player?: object, hid?: object, authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
+ *   player?: object, hid?: object, focusedRecordingType?: () => string,
+ *   authorized?: () => boolean, onOpen?: Function, onWorklist?: Function}} options
  */
 export function createRecordingViewController(options) {
     const opts = options || {};
@@ -941,7 +942,7 @@ export function createRecordingViewController(options) {
         return state.mode === 'file' ? state.filePhase : machine.getState().phase;
     }
 
-    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && (!routing || privateTake()) && allowed()
+    const canUseRecorder = () => !state.disposed && !switchingUser && state.mode === 'record' && allowed()
         && !(opts.draftMetadata && created());
     // The mounted compose view requires an explicit template; direct controllers can start a report.
     const canStartReportFromHandmic = () => !opts.preflightOnMount && !routing && canStart() && !noCaptureFormat();
@@ -949,7 +950,7 @@ export function createRecordingViewController(options) {
     const { pause, resume, play, skip, stopPlayback } = machine;
 
     function handmicFeedback() {
-        if (!canUseRecorder()) return { message: 'Handmikrofon inaktiv.', led: 'off' };
+        if (!canUseRecorder() || (routing && !privateTake())) return { message: 'Handmikrofon inaktiv.', led: 'off' };
         const p = phase();
         if (p === 'recording') return { message: 'Aufnahme läuft.', led: 'recording' };
         if (p === 'paused') return { message: 'Aufnahme pausiert.', led: 'standby' };
@@ -960,6 +961,12 @@ export function createRecordingViewController(options) {
 
     function onHandmicCommand(command, fromSlide) {
         if (!canUseRecorder()) return;
+        if (command === 'record' && canStart()) {
+            // Like the keyboard shortcut, the hand microphone can start the focused recording type.
+            const kind = opts.focusedRecordingType?.() ?? null;
+            if (kind) return start(kind);
+        }
+        if (routing && !privateTake()) return;
         const p = phase();
         switch (command) {
             case 'record':
@@ -1759,6 +1766,7 @@ export const RecordingView = {
             player: props.player,
             authorized,
             hid: globalThis.navigator?.hid,
+            focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
             recorderOnly: () => recorderOnly.value,
             oneButton: true,

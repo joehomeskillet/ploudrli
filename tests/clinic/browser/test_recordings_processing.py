@@ -16,13 +16,19 @@ def test_open_recordings_follows_recognition(browser, tmp_path):
     ).replace('status=workflow.TO_WRITE, audio_seconds=4', 'status=workflow.PREP_ONLINE, audio_seconds=4')
     worker = '''
 import sys
+from datetime import datetime
 from src.app import app, db
 from src.models import ProcessingJob
+from src.clinic.job_lease import claim_values
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.revisions import add_asr_revision
 with app.app_context():
     job = ProcessingJob.query.filter_by(job_type="transcribe").one()
     job.status = sys.argv[1]
+    if job.status == "processing":
+        # A live job has a fresh lease; recovery would requeue an unleased row.
+        for column, value in claim_values(datetime.utcnow()).items():
+            setattr(job, column, value)
     if job.status == "completed":
         add_asr_revision(ClinicDictation.query.one(), ClinicOriginal.query.one(), "Synthetischer Satz.", "local")
     db.session.commit()
