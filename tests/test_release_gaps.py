@@ -239,7 +239,7 @@ def test_api_v1_delete_audio_refusals(ctx):
         assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 409
 
 
-def test_api_v1_batch_archives_and_tag_title_prompt(ctx):
+def test_api_v1_batch_archives(ctx):
     user = _user()
     a, b = _rec(user), _rec(user)
     c, h = _Client(app, app.response_class), _token(user)
@@ -248,12 +248,16 @@ def test_api_v1_batch_archives_and_tag_title_prompt(ctx):
     assert r.status_code == 200, r.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(Recording, a.id).is_archived and db.session.get(Recording, b.id).is_archived
+
+
+def test_web_tag_title_prompt(ctx):
+    user = _user()
     tag = Tag(name=f"t_{uuid.uuid4().hex[:6]}", user_id=user.id)
     db.session.add(tag)
     db.session.commit()
-    r = c.put(f'/api/v1/tags/{tag.id}', headers=h, json={"title_prompt": "- Name the court"})
+    r = _client(user).put(f'/api/tags/{tag.id}', json={"title_prompt": "- Name the court"})
     assert r.status_code == 200
-    assert r.get_json()["tag"]["title_prompt"] == "- Name the court"
+    assert r.get_json()["title_prompt"] == "- Name the court"
 
 
 def test_web_refusals_for_the_new_routes(ctx):
