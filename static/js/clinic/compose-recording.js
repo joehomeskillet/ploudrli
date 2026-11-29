@@ -559,6 +559,7 @@ export function createRecordingViewController(options) {
                     submitError = 'Die gespeicherten Versanddaten sind nicht verfügbar.';
                 }
                 target.saved = false;
+                target.dirty = false;
                 target.stale = false;
             } else {
                 submitError = 'Der aktuelle Entwurf konnte nicht geladen werden.';
@@ -575,6 +576,7 @@ export function createRecordingViewController(options) {
         if (!editableDraft() || !draft.editActions.includes(DRAFT_EDIT_ACTION[field]) || draft.fields[field] === value) return;
         draft.fields[field] = value;
         draft.saved = false;
+        draft.dirty = true;
         pendingMetadata = null;
         submitError = '';
         notify();
@@ -619,6 +621,7 @@ export function createRecordingViewController(options) {
             }
             target.etag = res.data.etag;
             target.saved = true;
+            target.dirty = false;
             pendingMetadata = null;
             return { ok: true };
         } catch {
@@ -1320,7 +1323,7 @@ export function createRecordingViewController(options) {
                 } else {
                     // The app calls this only after the user confirms discard.
                     if (state.mode === 'file' && state.filePhase !== 'sent' && state.file && !cancelFile().ok) return false;
-                    if (p !== 'sent' && !(await cancelRecording()).ok) return false;
+                    if (state.mode === 'record' && p !== 'sent' && !(await cancelRecording()).ok) return false;
                 }
             }
             if (state.disposed) return false;

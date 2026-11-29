@@ -33,17 +33,26 @@ function reportUpload(event) {
  * Retries once with a fresh token when the server rejects the CSRF token, like
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
-export async function postClinicUpload(body, size) {
-    const post = (token) => new Promise((resolve, reject) => {
+export async function postClinicUpload(body, size, signal) {
+    const post = async (token) => {
+        signal?.throwIfAborted();
         const xhr = new XMLHttpRequest();
-        if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
-        xhr.open('POST', '/upload');
-        xhr.timeout = computeUploadTimeout(size);
-        if (token) xhr.setRequestHeader('X-CSRFToken', token);
-        xhr.onload = () => resolve(xhr);
-        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
-        xhr.send(body);
-    });
+        const abort = () => xhr.abort();
+        try {
+            return await new Promise((resolve, reject) => {
+                if (xhr.upload) xhr.upload.onloadstart = xhr.upload.onprogress = xhr.upload.onload = reportUpload;
+                xhr.open('POST', '/upload');
+                xhr.timeout = computeUploadTimeout(size);
+                if (token) xhr.setRequestHeader('X-CSRFToken', token);
+                xhr.onload = () => resolve(xhr);
+                xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('upload_failed'));
+                signal?.addEventListener('abort', abort, { once: true });
+                xhr.send(body);
+            });
+        } finally {
+            signal?.removeEventListener('abort', abort);
+        }
+    };
     let xhr = await post(await getUploadCsrfToken());
     if (isCsrfRejection(xhr.status, xhr.responseText)) xhr = await post(await fetchFreshCsrfToken());
     const ok = xhr.status >= 200 && xhr.status < 300;
@@ -244,10 +253,15 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const capture = recordedFile();
             const file = recovery ? (merged ||= await combineWithRecovery(recovery.file, capture)) : capture;
             const previous = takes.get(chunks);
-            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
-            const take = previous || { id, title, recordingType, useSpeechRecognition };
+            // Look up the prior receipt only when the recovered bytes are unchanged.
+            const recoveredId = recovery && capture === recovery.file ? recovery.clientUploadId || null : null;
+            const id = previous?.id || recoveredId || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || {
+                id, title, recordingType,
+                useSpeechRecognition: recoveredId ? recovery.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
+            };
             takes.set(chunks, take);
-            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous || recoveredId) };
             if (take.recordingType !== undefined) metadata.recordingType = take.recordingType;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
