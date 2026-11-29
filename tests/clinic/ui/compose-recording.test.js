@@ -101,7 +101,7 @@ it('keeps the recording type fixed when appending to a saved draft', async () =>
     const { c, rec } = make({
         options: { appendDraftId: 'd-9', oneButton: true, preflightOnMount: true },
     });
-    expect(c.start('notiz')).toMatchObject({ ok: false });
+    expect(await c.start('notiz')).toMatchObject({ ok: false });
     expect(rec.startRecording).not.toHaveBeenCalled();
     expect((await c.start('bericht')).ok).toBe(true);
 });

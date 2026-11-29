@@ -183,10 +183,15 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             const capture = recordedFile();
             const file = recoveredTake ? (merged ||= await combineWithRecovery(recoveredTake.file, capture)) : capture;
             const previous = takes.get(chunks);
-            const id = previous?.id || clientUploadId || globalThis.crypto.randomUUID();
-            const take = previous || { id, title, recording_type, useSpeechRecognition };
+            // Look up the prior receipt only when the recovered bytes are unchanged.
+            const recoveredId = capture === recoveredTake?.file ? recoveredTake.clientUploadId : null;
+            const id = previous?.id || recoveredId || clientUploadId || globalThis.crypto.randomUUID();
+            const take = previous || {
+                id, title, recording_type,
+                useSpeechRecognition: recoveredId ? recoveredTake.useSpeechRecognition ?? useSpeechRecognition : useSpeechRecognition,
+            };
             takes.set(chunks, take);
-            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous) };
+            const metadata = { id: take.id, clientUploadId: take.id, retry: Boolean(previous || recoveredId) };
             if (take.recording_type !== undefined) metadata.recording_type = take.recording_type;
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
@@ -199,8 +204,8 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
-                        binding ||= { dictationId: crypto.randomUUID(), sequence: 0 };
-                        if (await drafts.saveTake(binding, file, take.title)) retained.set(chunks, binding);
+                        binding ||= { dictationId: take.id, sequence: 0 };
+                        if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');

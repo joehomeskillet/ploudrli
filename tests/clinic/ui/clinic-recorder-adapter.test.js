@@ -108,6 +108,21 @@ describe('clinic recorder upload', () => {
         expect(stock.clearRecording).toHaveBeenCalledOnce();
     });
 
+    it('checks the original receipt when retrying an unchanged recovered take', async () => {
+        const { recorder, upload } = stoppedTake();
+        const file = new File(['synthetic'], 'take.webm', { type: 'audio/webm' });
+        const onSaved = vi.fn();
+        recorder.restoreRecoveredFile({ file, title: 'Test', clientUploadId: 'stored-id', useSpeechRecognition: false, onSaved });
+        const receipt = { id: 42, dictation_id: 'synthetic-dictation', recording_type: 'bericht' };
+        upload.mockResolvedValue(receipt);
+        await expect(recorder.uploadRecordedAudio({ title: 'Test', recordingType: 'bericht', clientUploadId: 'new-id' }))
+            .resolves.toBe(receipt);
+        expect(upload).toHaveBeenCalledWith(file, 'Test', {
+            id: 'stored-id', clientUploadId: 'stored-id', retry: true, recording_type: 'bericht', useSpeechRecognition: false,
+        });
+        expect(onSaved).toHaveBeenCalledOnce();
+    });
+
     it.each(['sitzung', 'patientengespraech', 'notiz'])('keeps a failed %s upload out of the managed report drafts', async (recordingType) => {
         const drafts = { saveTake: vi.fn(), removeTake: vi.fn() };
         const { recorder, stock, upload } = stoppedTake(() => drafts);

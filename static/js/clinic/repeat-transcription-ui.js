@@ -8,11 +8,24 @@ export const REPEAT_TEXT = Object.freeze({
     explanation: 'Die Aufnahme wird erneut erkannt. Ein neues Ergebnis liegt erst nach erfolgreicher Verarbeitung vor.',
     unavailable: 'Zum Wiederholen ein bestehendes Transkript mit Audio öffnen, Bearbeiten wählen und Änderungen speichern.',
     leaseRequired: 'Das verknüpfte Diktat im Schreibplatz öffnen, „Bearbeiten“ wählen und Änderungen speichern. Danach die erneute Transkription anfordern.',
+    audioUnavailable: 'Die aktuelle Aufnahme kann nicht gelesen werden. Bitte öffnen Sie das Diktat erneut und prüfen Sie die Aufnahme.',
+    sourceInvalid: 'Die Aufnahme passt nicht zum aktuellen Diktatstand. Bitte laden Sie das Diktat neu.',
     queued: 'Erneute Transkription zur Warteschlange hinzugefügt.',
     unknown: 'Das Ergebnis ist unbekannt. Bitte zuerst den Verarbeitungsstatus prüfen.',
     denied: 'Die erneute Transkription wurde abgelehnt. Bitte Berechtigung und Bearbeitungssperre prüfen.',
     failed: 'Die erneute Transkription wurde nicht angenommen. Bitte den aktuellen Stand laden.',
 });
+
+export function repeatErrorMessage(code) {
+    if (['invalid_lease_generation', 'stale_generation', 'expired', 'foreign_holder'].includes(code)) {
+        return REPEAT_TEXT.leaseRequired;
+    }
+    if (['reprocess_audio_unavailable', 'reprocess_audio_not_found', 'reprocess_audio_integrity_failed'].includes(code)) {
+        return REPEAT_TEXT.audioUnavailable;
+    }
+    if (code === 'reprocess_source_invalid') return REPEAT_TEXT.sourceInvalid;
+    return null;
+}
 
 export function activeRepeatSession(recordingId) {
     return [...sessions].find((session) => session.recordingId() === recordingId) || null;
@@ -54,7 +67,8 @@ export function createRepeatTranscription({ editor, ref, fetchFn = (...args) => 
             let data;
             try { data = await response.json(); } catch { data = null; }
             if (!response.ok) {
-                const message = [401, 403, 409, 423].includes(response.status) ? REPEAT_TEXT.denied : REPEAT_TEXT.failed;
+                const message = repeatErrorMessage(data?.code)
+                    || ([401, 403, 409, 423].includes(response.status) ? REPEAT_TEXT.denied : REPEAT_TEXT.failed);
                 if (!disposed) state.value = { phase: 'error', message, confirming: false };
                 return { ok: false, message };
             }

@@ -78,6 +78,7 @@ export const TEXT = Object.freeze({
     routingError: 'Der Zugang zum Schreibdienst konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
     recordFailed: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
     takeNotConfirmed: 'Senden fehlgeschlagen. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
+    draftNotConfirmed: 'Speichern nicht bestätigt. Die Aufnahme ist weiterhin in diesem Browser verfügbar.',
     takeSendFailed: 'Aufnahme gespeichert. Senden hat nicht geklappt.',
     retryPending: 'Sie müssen nichts tun – es wird automatisch erneut gesendet.',
     recordRetry: 'Senden fehlgeschlagen. Der Entwurf wurde nicht gesendet. Sie können es erneut versuchen.',
@@ -296,6 +297,7 @@ export function createRecordingViewController(options) {
 
     function canChangeSpeechRecognition() {
         return allowed() && !state.disposed && !reportBlocked() && !starting && !created() && !recognitionRequired()
+            && !opts.recorder.hasRecoveredAudio?.()
             && ['title', 'ready', 'review', 'idle', 'selected'].includes(phase());
     }
 
@@ -1039,6 +1041,7 @@ export function createRecordingViewController(options) {
         if (s.phase === 'failed') {
             if (s.error === 'offline_retained') return TEXT.recordRetained;
             if (usedLocalFile) return TEXT.recordRetry;
+            if (savingTakeAsDraft) return TEXT.draftNotConfirmed;
             if (opts.oneButton && globalThis.navigator?.onLine !== false) return TEXT.takeNotConfirmed;
             return s.title.trim() ? TEXT.recordFailed : LABELS.titleHint;
         }
@@ -1082,7 +1085,7 @@ export function createRecordingViewController(options) {
         const oneButtonRecording = opts.oneButton && recordingType === REPORT && state.mode === 'record' && allowed();
         const saved = oneButtonRecording && created() ? s.receipt : null;
         const retry = retryingTake();
-        const directReview = s.phase === 'review' && !opts.draftMetadata && !separateSubmit();
+        const directReview = s.phase === 'review' && !opts.recorderOnly?.() && !separateSubmit();
         const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
             : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
         let recordActionLabel = s.phase === 'review' ? (opts.recorderOnly?.() ? 'Entwurf sichern' : 'Senden') : 'Erneut senden';
@@ -1312,7 +1315,11 @@ export function createRecordingViewController(options) {
         toWorklist: () => !state.disposed && !switchingUser && toWorklist(), another: whileActive(another), dispose,
         restoreTake: whileActive((take) => {
             const result = machine.restoreTake(take);
-            if (result.ok) { recordingType = REPORT; notify(); }
+            if (result.ok) {
+                recordingType = REPORT;
+                useSpeechRecognition = take.useSpeechRecognition ?? true;
+                notify();
+            }
             return result;
         }),
         attachPedal, hasDraft, prepare,
@@ -1389,7 +1396,7 @@ export const RECORDING_TEMPLATE = `
             style="${TOUCH}; border-color: var(--ui-border); margin-bottom: var(--ui-space-3)">
       {{ c.text.recognition }} <span aria-hidden="true">{{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}</span>
     </button>
-    <p v-else-if="m.useSpeechRecognition !== null && (m.created || (!m.routing && ['sending', 'failed'].includes(m.phase)))"
+    <p v-else-if="m.useSpeechRecognition !== null && (m.created || m.canContinueRecovered || (!m.routing && ['sending', 'failed'].includes(m.phase)))"
        data-testid="recognition-status" style="margin: 0 0 var(--ui-space-3)">
       {{ c.text.recognition }} {{ m.useSpeechRecognition ? c.text.recognitionOn : c.text.recognitionOff }}
     </p>
