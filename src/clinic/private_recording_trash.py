@@ -10,7 +10,6 @@ from sqlalchemy.sql.ddl import sort_tables
 
 from src.clinic import startup, web_ingest, workflow
 from src.clinic.audio_revisions import ClinicAudioSegment
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.recording_type import PRIVATE_TYPES
 from src.database import db
@@ -43,7 +42,7 @@ def _trash_link(recording_id, outer_table):
 @event.listens_for(Session, 'do_orm_execute')
 def _hide_trashed_recordings(state):
     """Apply before search, pagination and projections of stock recording APIs."""
-    if (not state.is_select or not has_request_context() or not clinic_mode_enabled()
+    if (not state.is_select or not has_request_context()
             or state.execution_options.get('clinic_trash_list')):
         return
     state.statement = state.statement.options(

@@ -410,12 +410,12 @@ describe('compose-correction contract', () => {
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
             'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'recorder-phases-ui', 'handmic-webhid',
-            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui',
+            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui', 'correction-vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
-        expect(imports).toHaveLength(21);
+        expect(imports).toHaveLength(22);
         expect(imports.sort()).toEqual(expected);
     });
 
@@ -439,6 +439,91 @@ describe('compose-correction contract', () => {
         expect(event.preventDefault).toHaveBeenCalledOnce();
         expect(view.SHORTCUTS.value).toContainEqual(['Fertigstellen (wenn verfügbar)', 'F5']);
         view.c.dispose();
+    });
+
+    it('does not propose from a different saved body or after its view has closed', async () => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        const text = c.editor.text.value;
+        await c.vocabulary.propose({ text: text + 'ä', start: 0, end: 2 });
+        expect(c.vocabulary.feedback.value).toMatchObject({ error: true });
+        expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+
+        let confirm;
+        client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+        const marking = c.vocabulary.propose({ text, start: 0, end: 2 });
+        c.dispose();
+        confirm(ok(correction()));
+        await marking;
+        expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+        expect(c.vocabulary.pending.value).toBe(false);
+    });
+
+    it('ignores repeated activation and drops a selection when the editor reloads during confirmation', async () => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        try {
+            let confirm;
+            client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+            const selection = { text: c.editor.text.value, start: 0, end: 5 };
+            const marking = c.vocabulary.propose(selection);
+            const requests = client.request.mock.calls.length;
+            await c.vocabulary.propose(selection);
+            expect(client.request).toHaveBeenCalledTimes(requests);
+            const loaded = c.loadGeneration.value;
+            expect((await c.load()).ok).toBe(true);
+            expect(c.loadGeneration.value).toBeGreaterThan(loaded);
+            expect(c.editor.canEdit.value).toBe(true);
+            confirm(ok(correction()));
+            await marking;
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+            expect(c.vocabulary.pending.value).toBe(false);
+            expect(c.vocabulary.feedback.value).toBeNull();
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it.each([
+        ['further edits', (c) => c.setText('Hallo neue Welt')],
+        ['release of the edit lock', (c) => c.editor.release()],
+    ])('does not propose if confirmation is overtaken by %s', async (_, change) => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        try {
+            let confirm;
+            client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+            const marking = c.vocabulary.propose({ text: c.editor.text.value, start: 0, end: 5 });
+            await change(c);
+            confirm(ok(correction()));
+            await marking;
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it('maps both ends into the saved NFC text only when normalization preserves the selection boundaries', async () => {
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({ text: 'Ä 🩺 Übung heute' })),
+            'POST /dictations/d1/correction/vocabulary-proposal': ok({
+                id: 'v1', status: 'PENDING', text_revision_id: 'r1', written: 'Übung', published: false,
+            }),
+        }));
+        const c = await openForEdit(client);
+        try {
+            const text = 'A\u0308 🩺 U\u0308bung heute';
+            await c.vocabulary.propose({ text, start: 7, end: 12 });
+            expect(c.vocabulary.feedback.value).toMatchObject({ error: true });
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+            await c.vocabulary.propose({ text, start: 6, end: 12 });
+            expect(client.calls.find(({ path }) => path.endsWith('/vocabulary-proposal'))?.options.body).toEqual({
+                expected_text_revision_id: 'r1', selection_start: 5, selection_end: 10, lease_generation: 1,
+            });
+            expect(c.vocabulary.feedback.value).toMatchObject({ error: false });
+        } finally {
+            c.dispose();
+        }
     });
 
     it('uses German labels, tokens only, keyboard-operable native controls and no browser storage', () => {

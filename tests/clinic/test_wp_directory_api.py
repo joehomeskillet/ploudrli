@@ -188,7 +188,8 @@ def test_invalid_selection_link_requirement_and_self_deactivation(world):
     assert rd._authorize(world["admin"].id, dd.Action("deactivate", "o", world["leaver"].id, "")) is True
 
 
-def test_unauthorized_actors_csrf_untrusted_body_and_clinic_mode(world, monkeypatch):
+def test_directory_keeps_role_csrf_and_payload_checks_without_legacy_flag(world, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     body = {"managed_pools": []}
     assert world["flask"].test_client().get(P + "/capability").status_code == 401
     c, h = world["client"](world["plain"])  # administrator without identity administration
@@ -200,8 +201,9 @@ def test_unauthorized_actors_csrf_untrusted_body_and_clinic_mode(world, monkeypa
     for key in ("actor_id", "user_id", "role", "is_identity_admin"):
         assert c.post(P + "/preview", headers=h, json=dict(body, **{key: 1})).status_code == 400
     assert c.post(P + "/preview", headers=h, json={"managed_pools": [{"kind": "x", "id": "y"}]}).status_code == 400
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(P + "/capability").status_code == 404
+    capability = c.get(P + "/capability")
+    assert capability.status_code == 200
+    assert capability.json["directory_available"] is True
 
 
 def test_provider_unavailable_keeps_local_account_management(world):

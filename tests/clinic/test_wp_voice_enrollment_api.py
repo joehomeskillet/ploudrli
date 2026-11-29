@@ -392,16 +392,36 @@ def test_speaker_service_failure_returns_503(client, stub_speaker, world):
     assert resp.get_json()["code"] == "DEPENDENCY_UNAVAILABLE"
 
 
-def test_clinic_mode_disabled_returns_404(endpoint_app, monkeypatch, world):
-    monkeypatch.delenv("CLINIC_MODE", raising=False)
+@pytest.mark.parametrize("mode", [None, "0", "1"])
+def test_routes_ignore_the_retired_switch(endpoint_app, monkeypatch, world, mode):
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
     client = endpoint_app.test_client()
     with client.session_transaction() as sess:
         sess["_user_id"] = str(world["user_a"])
+        sess["_fresh"] = True
 
-    assert client.get("/api/clinic/v1/voice/enrollment").status_code == 404
-    assert client.post("/api/clinic/v1/voice/enrollment").status_code == 404
-    assert client.post("/api/clinic/v1/voice/consent").status_code == 404
-    assert client.post("/api/clinic/v1/voice/consent/revoke").status_code == 404
+    current = client.get("/api/clinic/v1/voice/enrollment")
+    assert current.status_code == 200 and current.get_json()["state"] == "none"
+    headers = {
+        "X-CSRFToken": "synthetic-csrf-token",
+        "Idempotency-Key": f"switch-enroll-{mode}",
+        "If-Match": '"voice-consent:0"',
+        "Content-Type": "audio/wav",
+    }
+    early = client.post("/api/clinic/v1/voice/enrollment", headers=headers, data=make_test_wav(seconds=4.0))
+    assert (early.status_code, early.get_json()["code"]) == (403, "CONSENT_REQUIRED")
+    granted = client.post(
+        "/api/clinic/v1/voice/consent",
+        headers=dict(headers, **{"Idempotency-Key": f"switch-grant-{mode}", "Content-Type": "application/json"}),
+        json={"statement_text": "Einwilligung fuer Stimmbiometrie"},
+    )
+    assert granted.status_code == 200 and granted.get_json()["state"] == "granted"
+    with speakr_app.app_context():
+        assert vc.embedding_count(world["user_a"]) == 0
+        assert vc.consent_state(world["user_b"]).state == "none"
 
 
 def test_real_csrf_validation_when_enabled(monkeypatch, world):

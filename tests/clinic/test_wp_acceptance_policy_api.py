@@ -95,15 +95,18 @@ def test_read_default_and_hidden_for_other_actor(world):
     assert hidden.get(w['url'].replace('1111', '2222')).status_code == 404
 
 
-def test_guards_login_csrf_and_clinic_mode(world, monkeypatch):
+def test_guards_login_csrf_and_scope_without_mode_flag(world, monkeypatch):
     w = world
+    monkeypatch.setenv('CLINIC_MODE', '0')
     with w['app'].test_client() as anonymous:
         assert anonymous.get(w['url']).status_code == 401
     body = {'acceptance_required': True, 'approver_ids': []}
     assert _put(w, w['author'], body, 0, token=False).status_code == 403
-    monkeypatch.setenv('CLINIC_MODE', '0')
     client, _ = w['client_for'](w['author'])
-    assert client.get(w['url']).status_code == 404
+    assert client.get(w['url']).json == {'version': 0, **body}
+    assert _put(w, w['outsider'], body, 0).status_code == 404
+    saved = _put(w, w['author'], body, 0)
+    assert saved.status_code == 200 and saved.json == {'version': 1, **body}
 
 
 def test_save_then_read_audited_and_stale_version(world):

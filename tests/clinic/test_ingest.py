@@ -162,7 +162,12 @@ def test_database_error_leaves_no_row_and_retry_reuses_the_file(opened, monkeypa
     receipt = _deliver(service, author)
     assert ClinicOriginal.query.filter_by(id=receipt.original_id).count() == 1
     assert ClinicDictation.query.count() == 1
-    assert Recording.query.filter_by(user_id=author).count() == 1
+    recordings = Recording.query.filter_by(user_id=author).all()
+    assert len(recordings) == 2
+    assert {row.id for row in recordings if row.processing_source == "import"}.isdisjoint(
+        {db.session.get(ClinicDictation, receipt.dictation_id).recording_id}
+    )
+    assert sum(row.processing_source == "import" for row in recordings) == 1
     assert files[0].stat().st_ino == inode
     assert files[0].read_bytes() == PAYLOAD
     assert _files(service.root) == files

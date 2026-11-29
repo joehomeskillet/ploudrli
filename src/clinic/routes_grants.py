@@ -31,7 +31,7 @@ import logging
 from collections import defaultdict
 from typing import Any
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy import text
@@ -39,7 +39,6 @@ from wtforms.validators import ValidationError as CsrfValidationError
 
 from src.clinic import pools, recipient_defaults as rd
 from src.clinic.admin_dictation_access import _is_active_site_admin
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import CommandProblem, _problem
 from src.database import db
@@ -174,8 +173,6 @@ class GrantsApi:
 
     @staticmethod
     def _actor():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             return None

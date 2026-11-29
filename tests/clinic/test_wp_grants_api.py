@@ -126,9 +126,10 @@ def test_read_scope_and_unknown_user(grants_app):
     assert admin_client.post(missing, headers=headers, json=_change()).status_code == 404
 
 
-def test_invalid_csrf_anonymous_and_mode_off(grants_app, monkeypatch):
+def test_grants_keep_session_and_csrf_checks_with_legacy_flag_off(grants_app, monkeypatch):
     admin, typist = _account(_user(admin=True)), _user()
     pool = pools.create_author_pool(f'A-{_suffix()}', actor_id=admin.id)
+    monkeypatch.setenv('CLINIC_MODE', '0')
     client, headers = _login(grants_app, admin)
     before = _writes()
     for body in (_change(actions=()), _change(actions=('delete_all',)), _change(scope='pool'),
@@ -141,8 +142,9 @@ def test_invalid_csrf_anonymous_and_mode_off(grants_app, monkeypatch):
     anonymous = grants_app.test_client().post(_url(typist), json=_change())
     assert (anonymous.status_code, anonymous.json['code']) == (401, 'UNAUTHORIZED')
     assert _writes() == before
-    monkeypatch.setenv('CLINIC_MODE', '0')
-    assert client.get(_url(typist)).status_code == 404
+    response = client.get(_url(typist))
+    assert response.status_code == 200
+    assert response.json['items'] == []
 
 
 def test_store_failure_then_retry(grants_app, monkeypatch):

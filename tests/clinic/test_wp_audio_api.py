@@ -172,8 +172,18 @@ def test_authentication_csrf_and_object_policy(scene, monkeypatch):
     assert edit(stranger, stranger_headers, data, operation='undo').status_code == 404
     assert stranger.get(BASE.format(data.dictation) + '/audio/derived').status_code == 404
     assert head_of(data) == data.head
-    monkeypatch.delenv('CLINIC_MODE')
-    assert client.get(current).status_code == 404
+    # Standalone clinic app: the adapter serves and refuses the same way whatever the retired switch says.
+    for mode in (None, '0', '1'):
+        if mode is None:
+            monkeypatch.delenv('CLINIC_MODE', raising=False)
+        else:
+            monkeypatch.setenv('CLINIC_MODE', mode)
+        assert client.get(current).status_code == 200
+        assert anonymous.get(current).status_code == 401
+        assert stranger.get(current).status_code == 404
+        assert edit(stranger, stranger_headers, data, operation='undo').status_code == 404
+        assert client.post(BASE.format(data.dictation) + '/audio-edits', json={}).status_code == 403
+    assert head_of(data) == data.head
 
 
 def test_current_revision_and_derived_audio(scene):

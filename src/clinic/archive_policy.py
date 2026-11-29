@@ -30,7 +30,6 @@ from sqlalchemy import event, update
 from sqlalchemy.exc import IntegrityError
 
 from src.clinic import archive, policy, release, revisions, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicContextRevision, ClinicDictation
 from src.database import db
 from src.services import retention
@@ -108,11 +107,9 @@ def archive_slot(user_id: int, when: datetime) -> str:
 
 
 def trigger_for(action: str) -> str:
-    """Workflow trigger for a request. Clinic mode archives an ordinary delete."""
-    if action == ARCHIVE:
+    """Workflow trigger for an archive or ordinary delete."""
+    if action in (ARCHIVE, DELETE):
         return "report_archive"
-    if action == DELETE:
-        return "report_archive" if clinic_mode_enabled() else "report_delete"
     raise ArchivePolicyError("unknown_action")
 
 

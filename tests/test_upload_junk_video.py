@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,6 +19,7 @@ from src.utils.ffprobe import (
     probe, probe_rejected_input,
 )
 import src.tasks.processing as proc
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -59,6 +61,12 @@ class _Storage:
         self.uploaded.append((local_path, key))
         return MagicMock(locator=f"local://{key}", key=key)
 
+    @contextmanager
+    def materialize(self, locator):
+        """The clinic intake hashes the stored file; serve it from the unmoved staging path."""
+        path = next(p for p, key in reversed(self.uploaded) if f"local://{key}" == locator)
+        yield MagicMock(local_path=path)
+
 
 @pytest.fixture
 def user():
@@ -68,8 +76,10 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
     yield uid
     with app.app_context():
+        drop_clinic_intake([uid])
         Recording.query.filter_by(user_id=uid).delete()
         db.session.delete(db.session.get(User, uid))
         db.session.commit()
@@ -113,7 +123,7 @@ def _assert_refused(resp, enqueue, leftovers, user_id):
     assert leftovers == []
     assert enqueue.call_count == 0
     with app.app_context():
-        assert Recording.query.filter_by(user_id=user_id).count() == 0
+        assert Recording.query.filter_by(user_id=user_id).filter(not_dictation_anchor()).count() == 0
 
 
 # --- helpers ---------------------------------------------------------------
@@ -182,7 +192,7 @@ def test_real_video_with_audio_is_extracted_even_with_retired_settings(user, tmp
     assert len(storage.uploaded) == 1
     assert not storage.uploaded[0][0].endswith(".mp4")
     with app.app_context():
-        assert Recording.query.filter_by(user_id=user).one().mime_type.startswith("audio/")
+        assert Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).one().mime_type.startswith("audio/")
 
 
 @needs_ffmpeg
@@ -222,7 +232,7 @@ def test_mp3_with_cover_art_is_kept_as_audio_under_retention(user, tmp_path):
     assert resp.status_code in (200, 202), resp.get_data(as_text=True)
     assert enqueue.call_count == 1
     with app.app_context():
-        rec = Recording.query.filter_by(user_id=user).one()
+        rec = Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).one()
         assert not (rec.mime_type or "").startswith("video/"), rec.mime_type
 
 @needs_ffmpeg

@@ -48,7 +48,6 @@ from src.clinic import acceptance_rules, archive_policy, lease, live_session, po
 from src.clinic import pools, recipient_defaults as rd, recognition_state, revisions, workflow
 from src.clinic import web_ingest, workflow_actions, workflow_finalize, workflow_metadata
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, AcceptancePolicyVersion, PolicyError
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.dictation_roles import display_name
 from src.clinic.routes_categories import CategoryError, check_submission, selection_notes
 from src.clinic.metadata_changes import ChangeError
@@ -78,7 +77,7 @@ _SEND_CONFLICTS = {
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
 }
-_STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404, 'clinic_disabled': 404,
+_STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
            'person_not_allowed': 403}
 _CATEGORY_STATUS = {
@@ -89,7 +88,7 @@ _TITLES = {400: 'Ungültige Anfrage', 401: 'Anmeldung erforderlich', 403: 'Zugri
            404: 'Diktat nicht gefunden', 409: 'Versionskonflikt', 422: 'Aktion nicht zulässig',
            423: 'Diktat ist gesperrt', 428: 'Version erforderlich', 503: 'Dienst nicht verfügbar'}
 _PARITY = {'forbidden': 'POLICY_DENIED', 'not_found': 'POLICY_DENIED',
-           'clinic_disabled': 'CAPABILITY_UNAVAILABLE', 'audit_unavailable': 'DEPENDENCY_UNAVAILABLE'}
+           'audit_unavailable': 'DEPENDENCY_UNAVAILABLE'}
 
 
 def _etag(dictation: ClinicDictation) -> str:
@@ -387,8 +386,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)

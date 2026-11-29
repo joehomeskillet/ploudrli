@@ -4,7 +4,7 @@ Thin layer over ``live_session`` (holder, speech lock, receipts),
 ``live_phrases`` (durable final phrases) and ``live_drafts`` (draft switch).
 Start and stop use the public parity command contract through
 ``ParityDispatch``. Pause, continue, phrase append and resume are
-browser-session POSTs under ``PREFIX`` with the same guards: CLINIC_MODE, an
+browser-session POSTs under ``PREFIX`` with the same guards: an
 authenticated session, a CSRF token and an explicit per-dictation policy
 callback.
 
@@ -31,7 +31,6 @@ from sqlalchemy.orm import aliased
 from wtforms.validators import ValidationError
 
 from src.clinic import live_phrases, live_session, vocabulary, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.draft_registry import DraftError
 from src.clinic.draft_store import ClinicDraft, DraftStore
 from src.clinic.ingest import IngestError, IngestService, storage_key_for
@@ -71,8 +70,6 @@ def _utcnow() -> datetime:
 
 
 def _guard():
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         return _problem("UNAUTHORIZED")

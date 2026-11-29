@@ -524,6 +524,91 @@ describe('import view composition', () => {
         expect(client.switchContext).toHaveBeenLastCalledWith({ accountId: null, dictationId: null });
     });
 
+    it('uses device observations, not file counts, and filters without changing the server count', async () => {
+        const last_report_at = '2026-11-20T08:00:00Z';
+        const devices = [
+            { agent_id: 'a', root_id: 'r', device_id: 'philips-lfh9600', driver_status: 'missing', last_report_at },
+            { agent_id: 'a', root_id: 'r', device_id: 'serial-9620', driver_status: 'unknown', last_report_at },
+        ];
+        let observation = { items: devices, device_count: 2, last_report_at };
+        const client = fakeClient({ [ENDPOINTS.devices]: () => ok(observation) });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        expect(c.state.deviceCount).toBe(2);
+        expect(c.agentReport('a')).toBe(last_report_at);
+        expect(c.agentReport('another-agent')).toBeNull();
+        expect(c.driverLabel(devices[0])).toBe('Treiber fehlt');
+        expect(c.driverLabel(devices[1])).toBe('Treiberstatus unbekannt');
+        expect(c.deviceModel(devices[1])).toBe('Modell nicht gemeldet');
+        expect(c.deviceModel({ device_id: '9620' })).toBe('Modell nicht gemeldet');
+        c.state.model = 'Philips LFH9600';
+        expect(c.visibleDevices).toEqual([devices[0]]);
+        expect(c.state.deviceCount).toBe(2);
+        c.state.model = '';
+        expect(c.visibleDevices).toEqual(devices);
+        observation = { items: [], device_count: 0, last_report_at };
+        await c.load();
+        expect(c.state.deviceCount).toBe(0);
+        expect(c.state.lastReport).toBe(last_report_at);
+        observation = { items: [], device_count: null, last_report_at: null };
+        await c.load();
+        expect(c.state.deviceCount).toBeNull();
+        expect(c.state.lastReport).toBeNull();
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(0);
+    });
+
+    it('accepts only the explicit site-admin flag and refreshes the registry on enablement', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        let enabled = false;
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [{ ...agent, enabled }] }),
+            [ENDPOINTS.agent('a')]: () => { enabled = true; return ok({}); },
+        });
+        const lead = createImportController({ client, currentUser: { id: 2, role: 'admin', isPoolLead: true } });
+        await lead.load();
+        await lead.enableAgent(agent);
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(0);
+        expect(calls(client, ENDPOINTS.agent('a'))).toHaveLength(0);
+        const admin = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await admin.load();
+        await Promise.all([admin.enableAgent(agent), admin.enableAgent(agent)]);
+        expect(calls(client, ENDPOINTS.agent('a'))).toEqual([[ENDPOINTS.agent('a'), { method: 'PATCH', body: { enabled: true } }]]);
+        expect(admin.state.agents).toEqual([{ ...agent, enabled: true }]);
+        expect(admin.state.agentNotice).toBe('Die Importstation wurde aktiviert.');
+    });
+
+    it('does not show stale device or registry data after a failed refresh or a permission refusal', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [agent] }),
+            [ENDPOINTS.devices]: () => ({ outcome: 'network' }),
+            [ENDPOINTS.agent('a')]: () => ({ outcome: 'permission' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await c.load();
+        expect(c.state.devicesError).toContain('konnten nicht geladen werden');
+        expect(c.state.deviceCount).toBeNull();
+        await c.enableAgent(agent);
+        expect(c.state.agents).toEqual([]);
+        expect(c.state.canManageAgents).toBe(false);
+        expect(c.state.agentsError).toBe(c.text.denied);
+    });
+
+    it('refreshes the registry without showing a successful activation after a lost response', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [agent] }),
+            [ENDPOINTS.agent('a')]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await c.load();
+        await c.enableAgent(agent);
+        expect(c.state.agents).toEqual([agent]);
+        expect(c.state.agentNotice).toBe('');
+        expect(c.state.agentError).toContain('Aktivierung nicht bestätigt');
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(2);
+    });
+
     it('uses no browser storage and no patient fields', () => {
         const src = readFileSync(new URL('../../../static/js/clinic/compose-import.js', import.meta.url), 'utf8');
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB/);
