@@ -119,8 +119,7 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
         try:
             page = _login(browser, base, width, height)
             _stub(page, dictation)
-            page.route(lambda url: url.endswith("/api/config?recording_preflight=1"),
-                       lambda route: route.fulfill(json={"routable": True}))
+            page.route("**/api/clinic/v1/recording-takes/preflight", lambda route: route.fulfill(json={"routable": True}))
             mobile = width < 768
             page.goto(base if mobile else base + "/#/aufnahmen")
             _mounted(page)

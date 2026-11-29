@@ -87,6 +87,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         page = context.new_page()
         support._open_shell_view(page, app_base, "#/aufnahme")
         view = page.get_by_test_id("clinic-recording-view")
+
         def capture(state):
             if out := os.environ.get("P04_ARTIFACTS"):
                 page.wait_for_function(
@@ -162,17 +163,31 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
             "href", f'#/diktat/{receipt["dictation_id"]}')
         capture("saved")
         view.get_by_test_id("save-draft").click()
-        expect(view.get_by_test_id("submit-draft")).to_be_enabled()
-        view.get_by_test_id("submit-draft").click()
+        submit = view.get_by_test_id("submit-draft")
+        expect(submit).to_be_enabled()
+        expect(submit).to_have_attribute("aria-keyshortcuts", "Alt+Shift+Enter")
+        send_requests = []
+        page.on("request", lambda request: send_requests.append(request.url)
+                if request.method == "POST" and request.url.endswith("/send") else None)
+        submit.focus()
+        page.keyboard.press("Alt+Shift+Enter")
         preview = view.get_by_test_id("send-preview")
-        label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
-        expect(preview.get_by_test_id("send-default")).to_have_text(label)
+        target = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
+        expect(preview.get_by_test_id("send-default")).to_have_text(target)
         expect(preview.get_by_test_id("send-default")).to_be_visible()
+        page.keyboard.press("Alt+Shift+Enter")
+        assert not send_requests
+        preview.get_by_role("button", name="Abbrechen", exact=True).click()
+        expect(submit).to_be_focused()
+        submit.click()
+        expect(preview.get_by_test_id("send-default")).to_have_text(target)
         preview.get_by_role("button", name="Jetzt einreichen").click()
-        expect(view.get_by_test_id("status")).to_have_text(f"Eingereicht. Ziel: {label}")
+        expect(view.get_by_test_id("status")).to_have_text("Eingereicht.")
+        expect(view.get_by_test_id("send-receipt")).to_have_text("Ziel: " + target)
         expect(view.get_by_test_id("receipt-arrived")).to_have_count(0)
         expect(view.get_by_test_id("receipt-services")).to_have_text("Für diesen Bericht verfügbar: Schreibdienst V860")
         expect(view.get_by_role("link", name="Diktat öffnen")).to_be_visible()
+        assert len(send_requests) == 1
         capture("submitted")
         support.capture_recorder_only(page, "desktop-recorder-sent-1280x720-light")
         assert page.url.endswith("/#/neu")
@@ -185,11 +200,12 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
 
         page.goto(app_base + "/#/neu")
         view.get_by_test_id("rec-start-notiz").click()
+        view.get_by_test_id("rec-begin").click()
         page.wait_for_function("document.querySelector('#app').__vue_app__._instance.proxy.recordingTime >= 5")
         view.get_by_test_id("rec-stop").click()
         expect(view.get_by_test_id("send-destination")).to_have_count(0)
         with page.expect_response(app_base + "/upload") as upload:
-            view.get_by_role("button", name="Speichern", exact=True).click()
+            view.get_by_role("button", name="Aufnahme speichern", exact=True).click()
         assert upload.value.status == 202, upload.value.text()
         private = upload.value.json()
         assert private["recording_type"] == "notiz"
@@ -374,7 +390,9 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         page.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
         expect(row.get_by_test_id("recording-type")).to_have_text("Persönliche Notiz")
-        expect(row.get_by_test_id("recording-next-step")).to_have_text("Nur für Sie")
+        step = row.get_by_test_id("recording-next-step")
+        expect(step).to_have_text("Nur für Sie")
+        expect(step).to_have_attribute("data-action-needed", "false")
         expect(page.get_by_test_id("pending-shortcut")).to_have_count(0)
     finally:
         context.close()
@@ -748,12 +766,11 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
             view.get_by_test_id('submit-draft').click()
             preview = view.get_by_test_id('send-preview')
-            default = preview.get_by_test_id('send-default')
-            expect(default).not_to_be_empty()
-            label = default.inner_text()
+            default_target = 'Alle berechtigten Schreibkräfte (lead-v860, typist-v860)'
+            expect(preview.get_by_test_id('send-default')).to_have_text(default_target)
             preview.get_by_role('button', name='Jetzt einreichen').click()
-            expect(view.get_by_test_id('status')).to_have_text(f'Eingereicht. Ziel: {label}')
-            expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
+            expect(view.get_by_test_id('status')).to_have_text('Eingereicht.')
+            expect(view.get_by_test_id('send-receipt')).to_have_text('Ziel: ' + default_target)
             author.close()
 
             detail_size = '1440x900' if mobile else size
@@ -1113,7 +1130,8 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         expect(target).not_to_be_empty()
         label = target.inner_text()
         view.get_by_role('button', name='Jetzt einreichen').click()
-        expect(status).to_have_text(f'Eingereicht. Ziel: {label}')
+        expect(status).to_have_text('Eingereicht.')
+        expect(view.get_by_test_id('send-receipt')).to_have_text(f'Ziel: {label}')
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         assert page.evaluate('window.__heldUploads.length') == 1
     finally:

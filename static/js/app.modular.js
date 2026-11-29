@@ -3425,8 +3425,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (takeId) body.append('clinic_take_id', takeId);
                 if (recording_type) body.append('recording_type', recording_type);
-                // XHR reports the bytes sent, so the view shows progress instead of a spinner.
-                const receipt = await clinicMenu.postClinicUpload(body, file.size);
+                const receipt = await clinicMenu.postClinicUpload(body, file.size, signal);
                 if (receipt?.dictation_id) clinicWorklist?.client.markDictationChanged();
                 return receipt;
             };

@@ -601,7 +601,10 @@
 .v8-ui .topnote{display:none}}
 @media(max-width:520px){.v8-ui .topbar{padding:0 12px}
 .v8-ui .brand{font-size:15px}
-.v8-ui .content{padding:10px}}
+.v8-ui .content{padding:10px}
+.v8-ui .wf-panel.workspace-top{padding:var(--ui-space-3)}
+.v8-ui .wf-panel .searchwrap{max-width:none;min-width:100%;min-height:var(--ui-touch-min);gap:var(--ui-space-1)}
+.v8-ui .wf-panel .searchwrap input::placeholder{font-size:.875em}}
 .v8-ui .skip-link{position:fixed;left:16px;top:-100px;background:var(--surface);color:var(--v8-text);padding:12px;z-index:20;border-radius:8px}
 .v8-ui .skip-link:focus{top:12px}
 .v8-ui .topbar{gap:20px;padding:0 30px;box-shadow:none}
@@ -847,6 +850,19 @@
 .v8-ui .v6-preview-note strong{color:var(--v8-text)}
 @media(max-width:760px){.v8-ui .v6-admin summary{font-size:11px;padding:7px}
 .v8-ui .topbar{gap:8px;padding:0 12px}}
+@media(max-width:340px){
+  .v8-ui .v6-menu{grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);padding:var(--ui-space-3)}
+  .v8-ui .v6-admin summary{gap:var(--ui-space-1);padding-inline:var(--ui-space-1)}
+  .v8-ui .topbar .brand-link{gap:var(--ui-space-1)}
+  .v8-ui .topbar .topspacer{min-width:0}
+  .v8-ui .editor-page .editor-find .find-row{grid-template-columns:repeat(3,var(--ui-touch-min)) minmax(0,1fr)}
+  .v8-ui .editor-page .find-row>:is(input,.case-option){grid-column:1/-1}
+  .v8-ui .clinic-live-view .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .v8-ui .clinic-live-view .document-title{display:block}
+  .v8-ui .clinic-live-view .document-title :is(h2,.document-id){white-space:normal;overflow-wrap:anywhere}
+  .v8-ui .clinic-worklist-view .cl-popover{max-height:65dvh}
+}
+
 .v8-ui .ui-icon{width:20px;height:20px;display:block;flex:none;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;flex:none}
 .v8-ui .icon-button{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--v8-text-2)}

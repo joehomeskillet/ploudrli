@@ -132,7 +132,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         else:
             expect(page.locator("html")).not_to_have_class(re.compile(r"\bdark\b"))
         capture(page, view, stem, "empty")
-        if mobile:
+        if desktop is not context:
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         upload_page = desktop.new_page() if desktop is not context else page
         if upload_page is not page:
@@ -145,6 +145,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             upload_view.get_by_test_id("file-upload").click()
         assert upload.value.ok, upload.value.text()
         did = upload.value.json()["dictation_id"]
+        expect(upload_view.get_by_test_id("created-id")).to_have_text(did)
         if upload_page is not page:
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             page.locator(f'[data-draft-id="{did}"]').get_by_role("button", name="Senden").click()
@@ -240,6 +241,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             support._show_recordings(upload_page, base)
             expect(open_details(upload_page, did)).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         upload_page.reload()
+        support._show_recordings(upload_page, base)
         target = open_details(upload_page, did)
         expect(target).to_have_text(label, timeout=support.SHOW_TIMEOUT_MS)
         capture(upload_page, target, stem, "detail-filled")
