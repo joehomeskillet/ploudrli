@@ -10,6 +10,7 @@ import wave
 from src.app import app, db
 from src.clinic import import_centre as imports
 from src.clinic import import_source_config, pools, speaker_client, voice_consent, workflow
+from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
 from src.models import GroupMembership, ProcessingJob, VoiceEmbeddingSpace
@@ -19,7 +20,8 @@ from test_wp_v8_import_routes import _client, _get
 
 
 def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch, request):
-    if 'clinic_imports_web' not in app.blueprints:
+    # SA-29: the blueprint mounts at every start, so the legacy flag decides the in-process run.
+    if not clinic_mode_enabled():
         result = subprocess.run(
             [sys.executable, '-m', 'pytest', request.node.nodeid, '-q', '-p', 'no:cacheprovider', '--timeout=120'],
             env={**os.environ, 'CLINIC_MODE': '1', 'PYTEST_DATABASE_URI': ''},

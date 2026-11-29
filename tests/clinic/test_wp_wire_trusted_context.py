@@ -36,8 +36,8 @@ out = {}
 FIELDS = "/api/clinic/v1/metadata-fields"
 rules = {r.rule for r in app.url_map.iter_rules()}
 out["fields_rule_mounted"] = FIELDS in rules
+out["clinic_endpoints"] = sorted(r.endpoint for r in app.url_map.iter_rules() if r.endpoint.startswith("clinic_"))
 if mode == "off":
-    out["clinic_endpoints"] = sorted(r.endpoint for r in app.url_map.iter_rules() if r.endpoint.startswith("clinic_"))
     print("RESULT:" + json.dumps(out)); sys.exit(0)
 
 out["field_kinds"] = {e: ROUTE_POLICY[e].kind for e in ("clinic_metadata_fields.list_fields", "clinic_metadata_fields.save_field")}
@@ -219,6 +219,7 @@ def production(tmp_path_factory):
 def test_url_map_is_the_same_without_the_legacy_flag(tmp_path, staging):
     """SA-29: the clinic routes mount at every start."""
     result = _run("off", tmp_path)
+    assert staging["clinic_endpoints"]
     assert set(staging["clinic_endpoints"]) <= set(result["clinic_endpoints"])
     assert result["fields_rule_mounted"] is True
 
