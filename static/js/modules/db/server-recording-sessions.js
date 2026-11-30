@@ -22,6 +22,9 @@
 
 const SESSION_BASE = '/upload/session';
 
+// Kept from before the Ploudrli rename (SA-49), so a session started by an
+// earlier release is still resumed after the upgrade. It holds a server
+// session id only, never audio.
 const PENDING_KEY = 'speakr.serverRecordingSession';
 
 /** Read the CSRF token written into the page by Flask-WTF. */

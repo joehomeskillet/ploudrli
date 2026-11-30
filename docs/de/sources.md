@@ -2,7 +2,7 @@
 
 [English](../sources.md)
 
-Das deutsche und das englische Klinikhandbuch beschreiben, wie Sie auf dieser Plattform mit Diktaten im Browser arbeiten. Das englische Originalhandbuch beschreibt das Upstream-Projekt Speakr. Es behandelt auch Funktionen außerhalb der Klinikedition, darunter Cloud-Transkription und Begleitanwendungen. Welche Funktionen hier zur Verfügung stehen, lesen Sie im Klinikhandbuch.
+Das deutsche und das englische Handbuch zu Ploudrli beschreiben, wie Sie mit Ploudrli im Browser mit Diktaten arbeiten. Das englische Originalhandbuch beschreibt das Upstream-Projekt Speakr. Es behandelt auch Funktionen, die Ploudrli nicht enthält, darunter Cloud-Transkription und Begleitanwendungen. Welche Funktionen hier zur Verfügung stehen, lesen Sie im Handbuch zu Ploudrli.
 
 ## Originalhandbuch
 
@@ -20,6 +20,8 @@ python -m mkdocs build
 python -m mkdocs serve
 ```
 
-## Klinikedition
+## Ploudrli
 
-Das veröffentlichte Handbuch folgt dem Hauptzweig der Klinikedition. Änderungen in Entwicklung stehen im Zweig dev. [Veröffentlichter Stand (main)](https://github.com/joehomeskillet/speakr/tree/main/docs) · [Entwicklungsstand (dev)](https://github.com/joehomeskillet/speakr/tree/dev/docs)
+Ploudrli ist aus Speakr v0.11.1 hervorgegangen (Commit [`48d3018fb7d80b77f897bedd86bcc89b5034d1f5`](https://github.com/murtaza-nasir/speakr/commit/48d3018fb7d80b77f897bedd86bcc89b5034d1f5)) und enthält nur den Klinikablauf. Ein Abgleich mit dem Originalprojekt findet nicht statt. Ploudrli steht unter der [GNU Affero General Public License v3](https://github.com/joehomeskillet/ploudrli/blob/main/LICENSE); die Urheber- und Herkunftshinweise von Speakr bleiben erhalten. Wer eine laufende Ploudrli-Instanz nutzt, erhält den vollständigen Quellcode der veröffentlichten Version im unten verlinkten Repository (AGPL Abschnitt 13). Wer eine geänderte Fassung betreibt, muss deren Quellcode ebenso anbieten.
+
+Das veröffentlichte Handbuch folgt dem Hauptzweig main. Änderungen in Entwicklung stehen im Zweig dev. [Repository](https://github.com/joehomeskillet/ploudrli) · [Veröffentlichter Stand (main)](https://github.com/joehomeskillet/ploudrli/tree/main/docs) · [Entwicklungsstand (dev)](https://github.com/joehomeskillet/ploudrli/tree/dev/docs)

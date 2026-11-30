@@ -2,7 +2,7 @@
 
 [Deutsch](de/sources.md)
 
-The English and German clinic guides describe the browser-based dictation workflow in this fork. The original English handbook documents upstream Speakr. It also covers options outside the clinic edition, including cloud transcription and companion apps. Use the clinic guides to determine which options are available here.
+The English and German Ploudrli guides describe the browser-based dictation workflow of Ploudrli. The original English handbook documents upstream Speakr. It also covers options that Ploudrli does not contain, including cloud transcription and companion apps. Use the Ploudrli guides to determine which options are available here.
 
 ## Original handbook
 
@@ -20,6 +20,8 @@ python -m mkdocs build
 python -m mkdocs serve
 ```
 
-## Clinic edition
+## Ploudrli
 
-The published handbook follows the clinic fork's main branch. Changes in development are available on the dev branch. [Published source (main)](https://github.com/joehomeskillet/speakr/tree/main/docs) · [Development source (dev)](https://github.com/joehomeskillet/speakr/tree/dev/docs)
+Ploudrli is derived from Speakr v0.11.1 (commit [`48d3018fb7d80b77f897bedd86bcc89b5034d1f5`](https://github.com/murtaza-nasir/speakr/commit/48d3018fb7d80b77f897bedd86bcc89b5034d1f5)) and contains only the clinic workflow. It is not synchronized with the original project. Ploudrli is licensed under the [GNU Affero General Public License v3](https://github.com/joehomeskillet/ploudrli/blob/main/LICENSE); the Speakr copyright and attribution notices are retained. Users of a running Ploudrli instance can obtain the complete source code of the published version from the repository below (AGPL section 13). An operator who runs a modified version must offer its source in the same way.
+
+The published handbook follows the main branch. Changes in development are available on the dev branch. [Repository](https://github.com/joehomeskillet/ploudrli) · [Published source (main)](https://github.com/joehomeskillet/ploudrli/tree/main/docs) · [Development source (dev)](https://github.com/joehomeskillet/ploudrli/tree/dev/docs)

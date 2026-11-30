@@ -1,10 +1,10 @@
-# Migrate an existing Speakr installation
+# Upgrade an existing Speakr installation to Ploudrli
 
 [Deutsch](../de/admin-guide/migration-guide.md)
 
 Rehearse migration on a restored copy before an upgrade. Record the database engine, application revision, volume mappings, account IDs, recording counts and ownership. Use synthetic material for functional checks. This procedure does not provide production or clinical acceptance.
 
-The clinic fork publishes releases on `main`; `dev` is the development and integration branch. Select the intended clinic revision explicitly. Upstream Speakr configuration and behavior are not sufficient to operate the clinic build.
+Ploudrli publishes releases on `main`; `dev` is the development and integration branch. Select the intended revision explicitly. Ploudrli is derived from Speakr v0.11.1 and contains only the clinic workflow. Upstream Speakr configuration and behavior are not sufficient to operate it. The same steps apply to an earlier build of the clinic fork.
 
 ## 1. Back up and verify restoration
 
@@ -12,19 +12,35 @@ Back up a consistent database, uploads, the separate `CLINIC_ORIGINALS_ROOT`, th
 
 Verify the restore before applying changes. Retain the pre-upgrade set until acceptance. Changing the application image alone cannot undo schema or accepted data changes.
 
-## 2. Configure the clinic application
+## 2. Provide the database on PostgreSQL
 
-Build the selected clinic revision as described in [Installation](../getting-started/installation.md). Preserve database, storage and signing-key mappings. Set `CLINIC_MODE=1` and configure approved local transcription services. If a text model is configured, use an approved local endpoint; do not set only a text-model API key and rely on a default address. See [Model configuration](model-configuration.md).
+Ploudrli runs on PostgreSQL only. With any other database URL, startup stops with an error before it touches data.
+
+**Installation already on PostgreSQL.** Keep the database. Set `SQLALCHEMY_DATABASE_URI` to the restored copy for the rehearsal and to the production database for the switch. The [Compose example](https://github.com/joehomeskillet/ploudrli/blob/main/config/docker-compose.example.yml) keeps the database and user name `speakr` and the `./pgdata` volume of a Speakr setup.
+
+**Installation on SQLite.** The old image stored the database in `/data/instance/transcriptions.db`. Ploudrli does not open it. Move the data to PostgreSQL first. Ploudrli ships no converter, and the project has not verified a conversion path, so treat the transfer as a rehearsed operation of its own:
+
+1. Stop the old application. Copy `transcriptions.db` together with the uploads and instance directory of the same moment.
+2. Create an empty PostgreSQL database and a login that owns it, as in [Installation](../getting-started/installation.md).
+3. Copy schema and rows from the SQLite copy with a reviewed transfer tool, for example [pgloader](https://pgloader.io/). Keep the tool's report.
+4. Compare the row count of every table in the SQLite copy and in PostgreSQL. Check boolean and date columns and that the ID sequences continue after the highest existing ID.
+5. Continue with the next step. The first Ploudrli start adds the missing tables and columns.
+
+Keep the SQLite copy until the whole acceptance sequence below succeeds.
+
+## 3. Configure the application
+
+Build the selected revision as described in [Installation](../getting-started/installation.md). Preserve database, storage and signing-key mappings. There is no mode switch; an old `CLINIC_MODE` setting has no effect and can be removed. Configure approved local transcription services. If a text model is configured, use an approved local endpoint; do not set only a text-model API key and rely on a default address. See [Model configuration](model-configuration.md).
 
 Use the normal web sign-in with local accounts. Keep Entra and LDAP as prepared, disabled integrations; Windows single sign-on is not offered. Upstream `ENABLE_SSO` settings do not activate the clinic identity adapters. See [Sign-in and identity providers](sso-setup.md).
 
-## 3. Initialize the schema
+## 4. Initialize the schema
 
-Start one normal application process against the restored database. Normal startup initializes the clinic tables and migrations. A `CLINIC_WEB_ONLY=1` process assumes that schema and storage already exist; it does not perform this initialization. Check startup errors before proceeding or adding web-only workers.
+Start one normal application process against the restored PostgreSQL database. Normal startup initializes the clinic tables and migrations; the container log reports `Database schema is ready.` A `CLINIC_WEB_ONLY=1` process assumes that schema and storage already exist; it does not perform this initialization. Check startup errors before proceeding or adding web-only workers.
 
-The account and recording takeover steps below are explicit; enabling clinic mode does not automatically adopt existing users or turn every recording into a clinic dictation.
+The account and recording takeover steps below are explicit; the upgrade does not automatically adopt existing users or turn every recording into a clinic dictation.
 
-## 4. Establish identity administration
+## 5. Establish identity administration
 
 Create the first clinic administrator with the application environment and database:
 
@@ -42,11 +58,11 @@ An existing local account without policy can be adopted by a freshly authenticat
 
 Adoption preserves the internal ID, password, recording ownership and existing site-admin flag. It requires a supported local password hash and no external identity or link request. Review existing administrative flags before activation. Do not merge accounts based on matching email addresses. There is no adoption control in the UI; [User management](user-management.md) describes restrictions, activation codes and recovery gaps.
 
-## 5. Set author pools and routing
+## 6. Set author pools and routing
 
 Create author pools, add the intended authors and link them to staffed, currently valid writing teams. An owner without a routable author pool is skipped during takeover. Existing upstream groups do not automatically become clinic pools. Keep author resources and writing-team responsibility separate. See [Pools and permissions](group-management.md), including the API-only author-pool and routing operations.
 
-## 6. Preview and take over recordings
+## 7. Preview and take over recordings
 
 Run inside the application environment:
 
@@ -68,7 +84,7 @@ The script stores a clinic original, creates an anchor and a draft workflow entr
 
 A source summary is not a current, revision-bound clinic summary. Where it is displayed as legacy material, it remains outdated. Existing dictations do not receive a new automatic summary merely because the application was upgraded.
 
-## 7. Repair missing initial audio revisions
+## 8. Repair missing initial audio revisions
 
 Some existing dictations need an initial audio revision for playback. Preview this separately:
 
@@ -84,7 +100,7 @@ python scripts/clinic_backfill_dictations.py --init-audio --apply
 
 This path checks the original file and hash, probes real audio duration and creates a revision only where one is missing. It needs the actual stored media and decoder support. A missing, empty or unreadable original is not a successful repair. Retain the per-dictation result, including skip and error reasons.
 
-## 8. Verify operation and counts
+## 9. Verify operation and counts
 
 1. Run `python scripts/clinic_roles_report.py` for a read-only snapshot of IDs, roles, policies, pools, grants, dictation state and jobs.
 2. Sign in as an authorized synthetic user. Verify worklist and recording visibility within the intended scope.
@@ -103,7 +119,7 @@ Automatic summaries are tied to the first ASR revision of eligible new dictation
 
 ## Removed upstream functions
 
-The clinic fork does not offer event/calendar extraction, public share links, internal shares, webhooks, general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification mail, no EML download), password reset by email, Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA, the What's-New popup or hard automatic deletion. API tokens remain only for the import agent. Historical database rows do not restore these functions. Retention archives instead of deleting; see [Retention](retention.md).
+Ploudrli does not offer event/calendar extraction, public share links, internal shares, webhooks, general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification mail, no EML download), password reset by email, Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA, the What's-New popup or hard automatic deletion. API tokens remain only for the import agent. Historical database rows do not restore these functions. Retention archives instead of deleting; see [Retention](retention.md).
 
 ## Connector and storage compatibility
 
@@ -111,4 +127,4 @@ Supported transcription connectors are `openai_whisper` against a local compatib
 
 The legacy tools `migrate_local_paths_to_local_locator.py`, `migrate_local_recordings_to_s3.py` and `backfill_audio_duration_seconds.py` act on ordinary recording media, not the clinic originals store. New clinic storage uses persistent local originals. A migration of the ordinary backend is a separate reviewed operation and does not complete clinic-original migration.
 
-For rollback, restore the matching database, files, keys and application version. A successful clinic login can replace a legacy bcrypt hash with scrypt; do not assume the original application can authenticate the changed database. Keep the pre-upgrade restore set until the whole acceptance sequence succeeds.
+For rollback, restore the matching database, files, keys and application version. After a move from SQLite, the old version needs the retained SQLite copy; Ploudrli does not write back to it. A successful clinic login can replace a legacy bcrypt hash with scrypt; do not assume the original application can authenticate the changed database. Keep the pre-upgrade restore set until the whole acceptance sequence succeeds.
