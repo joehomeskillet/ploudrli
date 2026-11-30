@@ -28,6 +28,11 @@ Ploudrli: standalone web-only clinic dictation app for Klinik Südhang. Historic
 - A test is marked passed only with real execution evidence (verbatim command output). Mocks are not evidence for Philips devices, Entra, KIS or foot pedals.
 - No production deploy. No push or merge without explicit authorization. No data deletion.
 
+## UI rules (owner)
+
+- Every action is visibly a button (border or fill, at least 44 px, 48 px on touch, visible focus). Never style an action as plain text or as a link. Real page navigation may stay a link (owner Q-BUTTONS, 2026-11-30: «alle Knöpfe als Knöpfe, kein Text als Link»).
+- One clear primary action per screen; plain Swiss High German with «ss», never «ß».
+
 ## Persona panel
 
 Klinik Südhang is an addiction clinic. Most users have limited technical experience. Run the panel once per new or changed author, typist or team lead flow before the owner makes UX decisions. One run covers the flow change across its commits. Budget about 120,000 tokens per run on the subscription.
