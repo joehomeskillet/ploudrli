@@ -155,17 +155,21 @@ def test_removing_a_failed_reprocess_row_leaves_the_recording():
     assert _recording_exists(recording_id)
 
 
-def test_removing_a_failed_new_upload_row_deletes_its_recording_as_before():
+def test_removing_a_failed_new_upload_row_is_a_refused_hard_delete():
+    """Removing that row would delete its recording: the hard delete is locked."""
     me = _user()
     recording_id = _recording(me, 'FAILED')
     job_id = _job(me, recording_id, 'failed', is_new_upload=True)
     sibling = _job(me, recording_id, 'completed', job_type='convert')
     storage = MagicMock()
     with patch('src.api.recordings.get_storage_service', return_value=storage):
-        assert _client(me).delete(f'/api/recordings/jobs/{job_id}').status_code == 200
-    storage.delete.assert_called_once_with('local://w.wav', missing_ok=True)
-    assert _status(job_id) is None and _status(sibling) is None
-    assert not _recording_exists(recording_id)
+        response = _client(me).delete(f'/api/recordings/jobs/{job_id}')
+    assert response.status_code == 403
+    assert response.get_json()['code'] == 'clinic_feature_disabled'
+    assert response.get_json()['feature'] == 'clinical_user_hard_delete'
+    storage.delete.assert_not_called()
+    assert _status(job_id) == 'failed' and _status(sibling) == 'completed'
+    assert _recording_exists(recording_id)
 
 
 def test_removing_a_row_twice_answers_404_the_second_time():
@@ -175,14 +179,14 @@ def test_removing_a_row_twice_answers_404_the_second_time():
     assert client.delete(f'/api/recordings/jobs/{job_id}').status_code == 200
     second = client.delete(f'/api/recordings/jobs/{job_id}')
     assert second.status_code == 404
-    assert second.get_json()['code'] == 'job_not_found'
+    assert second.get_json()['code'] == 'not_found'  # the clinic guard resolves the job first
 
 
-def test_a_finished_row_of_another_user_is_refused():
+def test_a_finished_row_of_another_user_is_not_found():
     me, other = _user(), _user()
     job_id = _job(me, _recording(me), 'completed')
     response = _client(other).delete(f'/api/recordings/jobs/{job_id}')
-    assert response.status_code == 403
+    assert response.status_code == 404  # clinic: a foreign recording is not revealed
     assert _status(job_id) == 'completed'
 
 

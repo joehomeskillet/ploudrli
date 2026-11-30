@@ -163,7 +163,7 @@ def endpoint(monkeypatch):
 
 def test_http_scoped_search_filter_and_refresh(endpoint, monkeypatch):
     app, entries, filters, _ = endpoint
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     with app.test_client() as client:
         assert client.get(ROWS).status_code == 401
         assert client.get(ROWS, headers={'Authorization': 'synthetic'}).status_code == 401

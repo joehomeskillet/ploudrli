@@ -70,14 +70,16 @@ def _client_for(user_id):
     return client
 
 
-def test_delete_all_removes_snippets_and_voice_samples(world):
+def test_the_locked_delete_all_removes_nothing(world):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
     with app.app_context():
         resp = _client_for(world['owner']).delete('/speakers/delete_all')
-        assert resp.status_code == 200, resp.data
-        assert resp.get_json()['deleted_count'] == 1
+        assert resp.status_code == 403, resp.data
+        assert resp.get_json()['feature'] == 'speaker_identification'
         db.session.expire_all()
-        assert SpeakerSnippet.query.filter_by(speaker_id=world['mine']).count() == 0
-        assert SpeakerVoiceSample.query.filter_by(speaker_id=world['mine']).count() == 0
+        assert db.session.get(Speaker, world['mine']) is not None
+        assert SpeakerSnippet.query.filter_by(speaker_id=world['mine']).count() == 1
+        assert SpeakerVoiceSample.query.filter_by(speaker_id=world['mine']).count() == 1
         # Another user's speaker and rows are untouched.
         assert db.session.get(Speaker, world['theirs']) is not None
         assert SpeakerSnippet.query.filter_by(speaker_id=world['theirs']).count() == 1

@@ -158,6 +158,13 @@ def _names(user):
     return sorted(s.name for s in Speaker.query.filter_by(user_id=user.id).all())
 
 
+def _speaker_routes_locked(resp):
+    """The stock saved-speaker routes are locked (SA-25/SA-53, speaker_identification)."""
+    assert resp.status_code == 403, resp.data
+    body = resp.get_json()
+    return body['code'] == 'clinic_feature_disabled' and body['feature'] == 'speaker_identification'
+
+
 def _segments(rec):
     db.session.expire_all()
     return json.loads(db.session.get(Recording, rec.id).transcription)
@@ -192,9 +199,10 @@ def test_only_the_named_speaker_is_stored(world, route):
 
     # Participants, the Filters panel source, speaker search, API v1.
     assert db.session.get(Recording, rec.id).participants == 'Dana Lee'
-    assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
-    assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
-    assert client.get('/speakers/search?q=speaker').get_json() == []
+    # The saved-speaker list and search are locked; the stored rows are checked above.
+    assert _speaker_routes_locked(client.get('/speakers'))
+    assert _speaker_routes_locked(client.get('/speakers/search?top=1'))
+    assert _speaker_routes_locked(client.get('/speakers/search?q=speaker'))
     in_recording = client.get(f'/api/v1/recordings/{rec.id}/speakers').get_json()['speakers']
     by_label = {s['label']: s for s in in_recording}
     # SA-25: no label map is kept (it only served voice training), so the named
@@ -222,7 +230,7 @@ def test_a_label_typed_as_a_name_is_not_a_speaker(world, route, typed):
     # SA-25: no voice sample and no snippet is kept for anyone.
     assert SpeakerVoiceSample.query.filter_by(user_id=user.id).count() == 0
     assert SpeakerSnippet.query.filter_by(recording_id=rec.id).count() == 0
-    assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
+    assert _speaker_routes_locked(client.get('/speakers'))
 
 
 def test_a_label_typed_as_a_name_in_a_plain_text_transcript(world):
@@ -289,29 +297,30 @@ def test_api_v1_assign_stores_real_names_only(world):
 
 @pytest.mark.parametrize('name', ['SPEAKER_00', 'Speaker 1', 'unknown', 'spk_3'])
 def test_a_label_cannot_be_created_or_given_as_a_saved_speaker(world, name):
+    """The saved-speaker create and rename routes are locked: nothing is stored."""
     user = world['user']
     client = _client(user)
-    resp = client.post('/speakers', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
+    assert _speaker_routes_locked(client.post('/speakers', json={'name': name}))
     assert _names(user) == []
 
     real = Speaker(name='Dana Lee', user_id=user.id)
     db.session.add(real)
     db.session.commit()
-    resp = client.put(f'/speakers/{real.id}', json={'name': name})
-    assert resp.status_code == 400 and resp.get_json()['code'] == 'speaker_name_generic'
+    assert _speaker_routes_locked(client.put(f'/speakers/{real.id}', json={'name': name}))
     db.session.expire_all()
     assert _names(user) == ['Dana Lee']
 
 
-def test_real_names_are_still_created_and_renamed(world):
+def test_saved_speakers_cannot_be_created_or_renamed_through_the_stock_routes(world):
     user = world['user']
     client = _client(user)
-    assert client.post('/speakers', json={'name': 'Speaker Johnson'}).status_code == 201
-    created = client.post('/speakers', json={'name': 'A'})
-    assert created.status_code == 201
-    assert client.put(f"/speakers/{created.get_json()['id']}", json={'name': 'Guest 1'}).status_code == 200
-    assert _names(user) == ['Guest 1', 'Speaker Johnson']
+    assert _speaker_routes_locked(client.post('/speakers', json={'name': 'Speaker Johnson'}))
+    real = Speaker(name='A', user_id=user.id)
+    db.session.add(real)
+    db.session.commit()
+    assert _speaker_routes_locked(client.put(f'/speakers/{real.id}', json={'name': 'Guest 1'}))
+    db.session.expire_all()
+    assert _names(user) == ['A']
 
 
 def test_a_stored_label_row_is_never_listed_matched_or_linked(world):
@@ -333,9 +342,10 @@ def test_a_stored_label_row_is_never_listed_matched_or_linked(world):
     db.session.commit()
     client = _client(user)
 
-    assert [s['name'] for s in client.get('/speakers').get_json()] == ['Dana Lee']
-    assert [s['name'] for s in client.get('/speakers/search?top=1').get_json()] == ['Dana Lee']
-    assert client.get('/speakers/search?q=SPEAKER').get_json() == []
+    # The saved-speaker list and search are locked (speaker_identification).
+    assert _speaker_routes_locked(client.get('/speakers'))
+    assert _speaker_routes_locked(client.get('/speakers/search?top=1'))
+    assert _speaker_routes_locked(client.get('/speakers/search?q=SPEAKER'))
 
     # Not a voice-match target, not a saved speaker to find, link or count.
     assert [sp.name for sp, _, _ in vp._user_profiles(user.id, None)] == ['Dana Lee']

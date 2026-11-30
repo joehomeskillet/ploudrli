@@ -13,7 +13,7 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
 from src.app import app, db
-from src.clinic import archive
+from src.clinic import archive, lease
 from src.clinic.models import (
     ClinicArchiveEvent, ClinicAudioRevision, ClinicContextRevision, ClinicDelivery,
     ClinicDictation, ClinicOriginal, ClinicRelease, ClinicTranscriptRevision,
@@ -160,7 +160,11 @@ def test_retention_retry_is_idempotent_and_owner_restore_is_audited(scene):
     assert retention.process_auto_deletion()['archived'] == 1
     assert retention.process_auto_deletion()['archived'] == 0
     assert len(events(recording)) == 1
-    response = client_for(recording.user_id).post('/save', json={'id': recording.id, 'is_archived': False})
+    # SA-47: the clinic policy always applies; editing a dictation needs the author's lease.
+    held = lease.acquire(scene['children'][0].id, recording.user_id, datetime.now(timezone.utc))
+    db.session.commit()
+    response = client_for(recording.user_id).post(
+        '/save', json={'id': recording.id, 'is_archived': False, 'lease_generation': held.generation})
     assert response.status_code == 200, response.get_data(as_text=True)
     assert snapshot(recording)['retention_archived_at'] is None
     evidence = events(recording)
@@ -296,7 +300,12 @@ def test_invalid_folder_rolls_back_staged_api_archive(scene):
 
 @pytest.mark.parametrize('entry', ['bulk', 'api-batch'])
 def test_batch_failure_keeps_successful_item_and_rolls_back_failed_item(scene, monkeypatch, entry):
-    failed = scene['recording']
+    # SA-47: the clinic guard refuses a batch with a foreign id as a whole, so the
+    # failing item is a second recording of the same user.
+    failed = Recording(user_id=scene['user_a'], title='Synthetic second', status='COMPLETED',
+                       original_filename='synthetic-second.wav')
+    db.session.add(failed)
+    db.session.commit()
     before = snapshot(failed)
     fail_after_evidence(monkeypatch, failed.id)
     client = client_for(scene['user_a'])

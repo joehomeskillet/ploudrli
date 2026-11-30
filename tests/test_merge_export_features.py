@@ -60,47 +60,21 @@ def _mk_recording(user, **kwargs):
 # #322 — Markdown transcript export
 # --------------------------------------------------------------------------- #
 
-def test_transcript_download_markdown_format():
+def test_transcript_download_is_refused_in_every_format():
+    # Ploudrli locks the unversioned stock download (stock_unversioned_export):
+    # neither ?format=md nor the txt default serves a file.
     with app.app_context():
         user = _mk_user()
         rec = _mk_recording(user, title="Weekly Sync", transcription="Alice: hello\nBob: hi")
         client = app.test_client()
         _login(client, user)
 
-        resp = client.get(f"/recording/{rec.id}/download/transcript?format=md")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/markdown")
-        assert resp.headers["Content-Disposition"].endswith('.md"')
-        body = resp.get_data(as_text=True)
-        assert body.startswith("# Weekly Sync")
-        assert "Alice: hello" in body
-
-
-def test_transcript_download_txt_default_unchanged():
-    with app.app_context():
-        user = _mk_user()
-        rec = _mk_recording(user, title="Plain One", transcription="just some text")
-        client = app.test_client()
-        _login(client, user)
-
-        resp = client.get(f"/recording/{rec.id}/download/transcript")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/plain")
-        assert resp.headers["Content-Disposition"].endswith('.txt"')
-        body = resp.get_data(as_text=True)
-        # No markdown heading injected in txt mode
-        assert not body.startswith("# ")
-
-
-def test_transcript_download_invalid_format_falls_back_to_txt():
-    with app.app_context():
-        user = _mk_user()
-        rec = _mk_recording(user, title="X", transcription="text")
-        client = app.test_client()
-        _login(client, user)
-        resp = client.get(f"/recording/{rec.id}/download/transcript?format=bogus")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/plain")
+        for query in ("?format=md", "", "?format=bogus"):
+            resp = client.get(f"/recording/{rec.id}/download/transcript{query}")
+            assert resp.status_code == 403, query
+            assert resp.get_json()["code"] == "clinic_feature_disabled"
+            assert resp.get_json()["feature"] == "stock_unversioned_export"
+            assert "Alice: hello" not in resp.get_data(as_text=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -243,7 +217,9 @@ def test_merge_endpoint_rejects_other_users_recording():
         with _endpoint_mocks():
             resp = client.post("/api/recordings/merge",
                                json={"recording_ids": [mine.id, theirs.id]})
-        assert resp.status_code == 400
+        # Ploudrli: the guard hides a foreign recording (404), as for a missing one.
+        assert resp.status_code == 404
+        assert resp.get_json()["code"] == "not_found"
 
 
 def test_merge_endpoint_custom_title_applied():

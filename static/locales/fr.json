@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "Informations du compte enregistrées",
-      "loginRequired": "Connectez-vous pour voir cette page.",
-      "pageExpired": "La page avait expiré. Réessayez."
+      "loginRequired": "Connectez-vous pour voir cette page."
     },
     "password": {
       "needsLowercase": "Le mot de passe doit contenir au moins une lettre minuscule.",
