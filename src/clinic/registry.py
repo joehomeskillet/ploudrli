@@ -59,6 +59,8 @@ MODEL_MODULES = (
     "draft_store",
     "bundle_store",
     "text_blocks",
+    "recording_templates",
+    "dictation_documents",
 )
 
 
