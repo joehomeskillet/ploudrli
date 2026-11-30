@@ -44,6 +44,7 @@ const refused = (status, outcome) => ({ outcome, status, code: null });
 
 const row = (type, label, version, markdown, extra = {}) => ({
     recording_type: type, label, version, markdown, letterhead_template_id: null, letterhead_name: null,
+    summary_markdown: null, default_summary_markdown: '### Standard für ' + label,
     updated_at: version > 1 ? '2026-11-29T10:15:00Z' : null, updated_by: version > 1 ? 'QA Admin' : null, ...extra,
 });
 const ITEMS = [
@@ -123,10 +124,37 @@ describe('admin recording templates', () => {
         expect(m.byTestId('rt-save').props.disabled).toBe(false);
         await click(m, 'rt-save');
         const put = m.calls.find((c) => c.method === 'PUT');
-        expect(put.body).toEqual({ expected_version: 3, markdown: '## Anlass\n## Verlauf\n## Befund\n', letterhead_template_id: 'lh-1' });
+        expect(put.body).toEqual({ expected_version: 3, markdown: '## Anlass\n## Verlauf\n## Befund\n',
+            letterhead_template_id: 'lh-1', summary_markdown: null });
         expect(textOf(m.byTestId('rt-saved'))).toBe('Gespeichert als Version 4.');
         expect(textOf(m.byTestId('rt-type-bericht'))).toContain('Version 4');
         expect(m.byTestId('rt-save').props.disabled).toBe(true);
+    });
+
+    it('edits and restores the summary without changing the document template', async () => {
+        let version = 1;
+        const m = await loaded({
+            ['PUT ' + PATH + '/sitzung']: ({ body }) => ok(row('sitzung', 'Sitzung', ++version, body.markdown,
+                { summary_markdown: body.summary_markdown })),
+        });
+        await click(m, 'rt-type-sitzung');
+        const field = () => m.byTestId('rt-summary-markdown');
+        expect(field().props.value).toBe('### Standard für Sitzung');
+        expect(m.byTestId('rt-summary-restore').props.disabled).toBe(true);
+        field().props.onInput({ target: { value: '### Eigene Stichpunkte' } });
+        await Vue.nextTick();
+        await click(m, 'rt-save');
+        expect(m.calls.at(-1).body).toEqual({ expected_version: 1, markdown: '## Teilnehmende\n',
+            letterhead_template_id: null, summary_markdown: '### Eigene Stichpunkte' });
+        expect(field().props.value).toBe('### Eigene Stichpunkte');
+        await click(m, 'rt-summary-restore');
+        expect(field().props.value).toBe('### Standard für Sitzung');
+        expect(textOf(m.byTestId('rt-saved'))).toContain('Speichern Sie die Änderung als neue Version');
+        expect(m.calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+        await click(m, 'rt-save');
+        expect(m.calls.at(-1).body).toEqual({ expected_version: 2, markdown: '## Teilnehmende\n',
+            letterhead_template_id: null, summary_markdown: null });
+        expect(textOf(m.byTestId('rt-saved'))).toBe('Gespeichert als Version 3.');
     });
 
     it('explains a 409 conflict and offers reloading; the typed text stays until then', async () => {
@@ -195,7 +223,7 @@ describe('admin recording templates', () => {
                 { version: 2, created_at: '2026-11-28T09:00:00Z', created_by: 'QA Admin' },
             ] }),
             ['GET ' + PATH + '/bericht/versions/2']: () => ok(row('bericht', 'Bericht', 2, '## Alt\n',
-                { letterhead_template_id: 'lh-1', letterhead_name: 'Klinik Briefkopf' })),
+                { letterhead_template_id: 'lh-1', letterhead_name: 'Klinik Briefkopf', summary_markdown: '### Alte Zusammenfassung' })),
             ['PUT ' + PATH + '/bericht']: (opts) => ok(row('bericht', 'Bericht', 4, opts.body.markdown,
                 { letterhead_template_id: opts.body.letterhead_template_id })),
         });
@@ -211,7 +239,8 @@ describe('admin recording templates', () => {
         expect(textOf(old)).toContain('Alt');
         await click(m, 'rt-adopt');
         const put = m.calls.find((c) => c.method === 'PUT');
-        expect(put.body).toEqual({ expected_version: 3, markdown: '## Alt\n', letterhead_template_id: 'lh-1' });
+        expect(put.body).toEqual({ expected_version: 3, markdown: '## Alt\n', letterhead_template_id: 'lh-1',
+            summary_markdown: '### Alte Zusammenfassung' });
         expect(textOf(m.byTestId('rt-saved'))).toBe('Version 2 wurde als neue Version 4 übernommen.');
         expect(m.ask).not.toHaveBeenCalled();
     });
