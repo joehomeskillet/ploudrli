@@ -88,17 +88,14 @@ def test_account_wide_cap_blocks_distributed_guessing_and_success_resets():
         assert login_lock.is_locked(uid, identity.ACCOUNT_LOCK_KEY)
 
 
-def test_create_user_requires_recent_reauthentication():
+def test_create_user_needs_no_recent_reauthentication():
+    # Rewritten for owner Q-ACCOUNTS (2026-11-30): the 5-minute step-up rule is removed.
     make_admin('review_create')
     client = app.test_client()
     assert sign_in(client, 'review_create').status_code == 302
     body = {'username': 'review_new', 'email': 'review-new@example.invalid'}
     with client.session_transaction() as state:
         state['clinic_reauth_at'] = time.time() - 3600
-    stale = client.post('/admin/users', json=body, headers={'X-CSRFToken': csrf(client)})
-    assert stale.status_code == 403 and stale.json['code'] == 'reauth_required'
-    with client.session_transaction() as state:
-        state['clinic_reauth_at'] = time.time()
     assert client.post('/admin/users', json=body, headers={'X-CSRFToken': csrf(client)}).status_code == 201
 
 

@@ -95,7 +95,9 @@ def test_invalid_note_rolls_back_entire_edit(admin_client, target, note):
         assert AuditEvent.query.filter_by(event='admin.user.changed', target_user_id=uid).count() == 0
 
 
-@pytest.mark.parametrize('missing_right', ['is_identity_admin', 'is_admin'])
+# Owner Q-ACCOUNTS (2026-11-30): the administrator role is the management right;
+# the identity-admin flag no longer is.
+@pytest.mark.parametrize('missing_right', ['is_admin'])
 def test_missing_management_right_cannot_write_or_read_note(admin_client, target, missing_right):
     client, actor = admin_client
     _uid, path, *_ = target
@@ -114,18 +116,19 @@ def test_missing_management_right_cannot_write_or_read_note(admin_client, target
     assert_stored(target, 'Admin note', 2)
 
 
-def test_csrf_recent_auth_and_expected_version_required(admin_client, target):
+def test_csrf_and_expected_version_required(admin_client, target):
+    # Rewritten for owner Q-ACCOUNTS (2026-11-30): no 5-minute step-up; a stale sign-in still saves.
     client, _actor = admin_client
     _uid, path, *_ = target
     assert client.put(path, json={'expected_version': 1, 'account_note': 'Forbidden'}).status_code == 400
     for extra in ({}, {'expected_version': True}, {'expected_version': 0}):
         response = command(client, 'PUT', path, account_note='Forbidden', **extra)
         assert response.status_code == 400 and response.json['code'] == 'expected_version_required'
+    assert_stored(target, '', 1)
     with client.session_transaction() as session:
         session['clinic_reauth_at'] -= 301
-    response = command(client, 'PUT', path, expected_version=1, account_note='Forbidden')
-    assert response.status_code == 403 and response.json['code'] == 'reauth_required'
-    assert_stored(target, '', 1)
+    assert command(client, 'PUT', path, expected_version=1, account_note='Stale sign-in').status_code == 200
+    assert_stored(target, 'Stale sign-in', 2)
 
 
 def test_note_not_silently_ignored_by_other_commands(admin_client, target):

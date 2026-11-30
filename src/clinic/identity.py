@@ -475,7 +475,8 @@ def _locked_account(user_id, *, protect_admins=False, actor_id=None):
 def _authorize_admin(actor_id, security_version):
     policy = db.session.get(ClinicAccountPolicy, actor_id, populate_existing=True)
     user = db.session.get(User, actor_id, populate_existing=True)
-    if (not _local_eligible(policy, user) or not policy.is_identity_admin or not user.is_admin
+    # Owner Q-ACCOUNTS 2026-11-30: any locally eligible administrator manages accounts.
+    if (not _local_eligible(policy, user) or not user.is_admin
             or policy.must_change_password or policy.security_version != security_version):
         raise IdentityDenied('unauthorized')
 
