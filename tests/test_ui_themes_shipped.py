@@ -114,12 +114,6 @@ def test_the_header_controls_are_styled_on_every_page_header(theme_id):
             raise AssertionError(f"{name}: unexpected page-header scope for shared controls: {part!r}")
 
 
-def test_the_picker_offers_all_six(user):
-    client = _client(user)
-    account = client.get("/account").get_data(as_text=True)
-    assert re.findall(r'data-ui-theme-choice="([^"]+)"', account) == SHIPPED
-
-
 @pytest.mark.parametrize("theme_id", SHIPPED)
 def test_a_saved_theme_is_returned_on_every_page(user, theme_id):
     client = _client(user)

@@ -163,7 +163,7 @@ def test_a_stored_theme_that_is_not_available_is_shown_as_the_default(user, clas
     # for an id that is not in its list of available themes.
     assert _saved(page)["ui_theme"] == "cards"
     assert "cards" not in _themes_json(page)
-    assert 'data-ui-theme-choice="default" aria-pressed="true"' in page
+    # The account picker card check left with the picker (owner Q-ACCOUNT-SIMPLE).
 
 
 # ---------------------------------------------------------------- before the first paint
@@ -241,18 +241,20 @@ def test_no_picker_while_only_the_default_is_available(user):
     assert "ui-theme-card" not in client.get("/").get_data(as_text=True)
 
 
-def test_the_picker_shows_only_available_themes(user, classic_available):
-    client = _client(user)
-    account = client.get("/account").get_data(as_text=True)
-    assert 'id="account-appearance"' in account
-    assert re.findall(r'data-ui-theme-choice="([^"]+)"', account) == ["default", "classic"]
-    # The default is selected while nothing is saved.
-    assert 'data-ui-theme-choice="default" aria-pressed="true"' in account
-    assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
-    assert "/static/img/themes/default.webp" in account
-    assert "Klassisch" in account and "workspace" not in account.split('id="account-appearance"', 1)[1].split("</section>", 1)[0]
-    assert "?open=appearance" in account
-    assert 'data-ui-theme-choice="classic" aria-pressed="false"' in account
+def test_the_account_page_has_no_theme_collection(user, classic_available):
+    # Owner Q-ACCOUNT-SIMPLE (2026-11-30): the account settings show only
+    # light/dark and font size, so the theme cards left the account page
+    # even when more than one theme is available.
+    account = _client(user).get("/account").get_data(as_text=True)
+    assert 'id="account-appearance"' not in account
+    assert 'data-ui-theme-choice="' not in account
+    assert "ui-theme-card" not in account
+    assert "?open=appearance" not in account
+    assert "/static/img/themes/default.webp" not in account
+    settings = account.split('id="content-preferences"', 1)[1].split('id="content-about"', 1)[0]
+    assert re.findall(r'name="settings_mode" value="([^"]+)"', settings) == ["light", "dark"]
+    assert re.findall(r'name="settings_font_size" value="([^"]+)"', settings) == ["normal", "large", "larger"]
+    assert re.findall(r'<input type="radio" name="([^"]+)"', settings) == ["settings_mode"] * 2 + ["settings_font_size"] * 3
 
 
 def test_the_picker_text_follows_the_interface_language(user, classic_available):
