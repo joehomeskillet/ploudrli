@@ -787,7 +787,7 @@ def create_blueprint(
             result = {'dictation_id': row.id, 'status': settled.status,
                       'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
-                result['routing_target'] = workflow.routing_public(item, named=True)
+                result['routing_target'] = workflow.routing_public(item)
                 # Access confirmed at submission. A replay returns the same facts; the detail view rechecks.
                 result['audience'] = recipient_audience(row, item)
             if 'take_id' in body:

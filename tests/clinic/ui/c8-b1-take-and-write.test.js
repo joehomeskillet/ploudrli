@@ -118,6 +118,6 @@ describe('C8-B1 take and write', () => {
         expect(TEXT.readOnlyMember).toBe('Sie dürfen dieses Diktat nur lesen. Bitte melden Sie sich bei der Leitung Sekretariat.');
         expect(source).toContain('data-testid="take-and-write"');
         expect(source).toContain('take.member ? TEXT.readOnlyMember : TEXT.readOnlyAccess');
-        expect(source).toContain(`<details v-if="!authorView && currentUser?.role === 'admin'" class="document-id">`);
+        expect(source).toContain('<details v-if="!authorView && isAdmin" class="document-id">');
     });
 });

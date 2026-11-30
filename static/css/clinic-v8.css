@@ -776,6 +776,7 @@
 .v8-ui .clinic-summary-text ol{list-style:decimal}
 .v8-ui .clinic-correction-view>.clinic-dictation-summary{margin-bottom:12px}
 .v8-ui .record-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px}
+.v8-ui [data-clinic-shell-view]:has(> .clinic-detail-view:is([data-sent-report],[aria-busy="true"])) > .dictation-chrome .record-tabs{display:none}
 .v8-ui .transcript-panel,.v8-ui .record-metadata{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden;align-self:start}
 .v8-ui .record-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 20px}
 /* Origin-aware controls shared by the six hosted dictation views. */

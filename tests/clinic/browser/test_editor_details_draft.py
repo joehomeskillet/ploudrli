@@ -33,7 +33,7 @@ def test_details_return_and_reload_draft(browser, app_base, role_states):
         trigger.click()
         expect(back).to_be_focused()
         expect(editor).to_have_attribute("inert", "")
-        expect(details.get_by_test_id("full-dictation-id")).to_have_text(dictation)
+        expect(details.get_by_test_id("full-dictation-id")).to_have_count(0)
         expect(text).to_have_value(DRAFT)
         back.click()
         expect(trigger).to_be_focused()
