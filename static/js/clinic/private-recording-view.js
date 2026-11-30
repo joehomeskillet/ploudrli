@@ -3,6 +3,7 @@ import { confirmDialog } from '../modules/utils/dialogs.js';
 import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
+import { DocumentTabs, saveTextFile } from './document-ui.js';
 import { createLeaseController } from './lease-ui.js';
 import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICONS } from './recordings-ui.js';
@@ -106,12 +107,7 @@ export function createPrivateRecordingController({ client, dictationId, userId, 
     function download() {
         if (disposed || !state.text || !state.detail) return;
         const date = formatRecordingTime(state.detail.recording_time).text.replace(', ', ' ').replace(':', '-');
-        const url = URL.createObjectURL(new Blob([state.text], { type: 'text/plain;charset=utf-8' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = RECORDING_TYPES[state.detail.recording_type] + ' ' + date + '.txt';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveTextFile(RECORDING_TYPES[state.detail.recording_type] + ' ' + date + '.txt', state.text, 'text/plain;charset=utf-8');
     }
 
     async function trash() {
@@ -165,14 +161,19 @@ export const PrivateRecordingView = {
         });
         V.onMounted(controller.load);
         V.onBeforeUnmount(controller.dispose);
+        const tabs = V.ref(null);
         async function trash() {
             if (await controller.trash()) emit('back');
         }
-        return { state, controller, type, title, icon, date, duration, trash, Protection: DictationProtectionComponent(V) };
+        async function back() {
+            if (!tabs.value || await tabs.value.confirmLeave()) emit('back');
+        }
+        return { state, controller, type, title, icon, date, duration, trash, back, tabs, Protection: DictationProtectionComponent(V) };
     },
+    components: { DocumentTabs },
     template: `
       <section class="v8-page mx-auto max-w-3xl space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
-        <button class="button !min-h-12" type="button" @click="$emit('back')">Zurück zu Aufnahmen</button>
+        <button class="button !min-h-12" type="button" @click="back()">Zurück zu Aufnahmen</button>
         <header>
           <h1 id="private-recording-title" class="break-words">{{ title }}</h1>
           <div v-if="state.detail" class="flex flex-wrap gap-x-4 gap-y-1">
@@ -196,7 +197,9 @@ export const PrivateRecordingView = {
         </div>
         <component v-if="state.protected" :is="Protection" :client="client" :dictation-id="dictationId"
                    unlock-only @unlocked="controller.load()" />
-        <template v-if="state.detail">
+        <DocumentTabs v-if="state.detail" ref="tabs" :client="client" :dictation-id="dictationId"
+                      :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
+                      first-label="Aufnahme" id-prefix="private-doc">
           <audio v-if="state.audio?.src" class="w-full" controls controlslist="nodownload noremoteplayback"
                  disableremoteplayback preload="metadata" aria-label="Aufnahme anhören" :src="state.audio.src"></audio>
           <p v-else class="hint">Wiedergabe momentan nicht verfügbar.</p>
@@ -220,7 +223,7 @@ export const PrivateRecordingView = {
           <button class="button quiet !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>
           <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>
-        </template>
+        </DocumentTabs>
       </section>`,
 };
 
