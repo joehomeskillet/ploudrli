@@ -38,7 +38,8 @@ def _upgrade(db_path):
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=[f[:-4] for f in FIXTURES])
-def test_api_token_scopes_column(tmp_path, fixture):
+def test_api_token_table_is_dropped_on_upgrade(tmp_path, fixture):
+    """DB-03: the retired api_token table goes on upgrade; the user row stays."""
     db_path, con = _load(tmp_path, fixture)
     if "api_token" not in {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
         con.close()
@@ -54,11 +55,11 @@ def test_api_token_scopes_column(tmp_path, fixture):
     _upgrade(db_path)   # second start: no-op, no error
 
     con = sqlite3.connect(db_path)
-    assert "scopes" in _columns(con, "api_token")
-    row = con.execute("SELECT token_hash, name, expires_at, revoked, scopes FROM api_token WHERE id = 5").fetchone()
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    user = con.execute('SELECT id, username FROM "user" WHERE id = 1').fetchone()
     con.close()
-    assert row[:4] == ("abc123", "n8n", "2027-01-01 00:00:00", 1)
-    assert row[4] is None, "existing tokens keep full access (scopes NULL)"
+    assert "api_token" not in tables
+    assert user == (1, "u")
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=[f[:-4] for f in FIXTURES])

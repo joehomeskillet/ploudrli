@@ -41,6 +41,9 @@ from src.models import User  # noqa: F401  (resolves the user.id foreign key)
 INTENT_KIND = "import_snapshot"
 POST_STEPS = ("none", "move_backup", "delete")
 OUTCOMES = ("stored", "moved", "deleted", "conflict", "refused")
+# Protocol and key-derivation inputs, not product names: the installed import
+# agent (IntentBinding.cs) signs these bytes and stored agent keys derive from
+# the label. Renaming either breaks every enrolled agent, so both stay.
 SIGNATURE_VERSION = "speakr-import-intent-v2"
 _KEY_LABEL = "speakr-agent-intent-key-v1"
 _SHA = re.compile(r"^[a-f0-9]{64}$")
