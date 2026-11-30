@@ -53,6 +53,15 @@ describe('preferences ui', () => {
         expect(v.labels.save).toBe('Übernehmen');
     });
 
+    it('labels unnamed recipient options without showing their ids', async () => {
+        const c = createPreferencesController({ client: makeClient(standardRoutes()), workstationId: 'ws1' });
+        await c.load();
+        expect(c.view().targets).toEqual([
+            { value: '7', name: 'Unbekannter Empfänger', selected: true },
+            { value: '8', name: 'Unbekannter Empfänger', selected: false },
+        ]);
+    });
+
     it('saves person, staff pool and self-correction with the expected version', async () => {
         const puts = [];
         const client = makeClient(standardRoutes({

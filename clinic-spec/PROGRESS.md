@@ -6,16 +6,16 @@ Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automati
 ## SA-43 – Klinikressourcen und ASR-Administration
 Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherigen Modusschalter. Die Freigabe für echtes ASR-Training und die Prüfung auf Staging bleiben offen.
 ## SA-44 – Ausgabe und Statistik ohne Modusschalter
-Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
+Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-40 – Identitäts-, Pool- und Importadapter
 Registrierte Klinikadapter prüfen die Maschinenidentität, Rollen, Anbieterfreigaben und Einstellungsbereiche unabhängig vom alten Modusschalter. Lesezugriff auf Diktatinhalte in der Administration setzt einen gespeicherten Audit-Eintrag voraus. Die Staging-Prüfung der Simulatorregistrierung und des Imports steht aus.
 
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
-Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
+Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-20 – Konto und Anmeldung
-Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Die Staging-Abnahme steht aus.
+Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-26 – Klinikverarbeitung und Aufbewahrung
 
@@ -31,14 +31,14 @@ Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionier
 Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
 ## SA-56 – Assistent und semantischer Index
 
-Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Die Staging-Abnahme steht aus.
+Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-46 – Unbenutzte Oberflächenbausteine
 
-Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Die Staging-Abnahme steht aus.
+Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-45 – Organizer- und System-API
-Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Die Staging-Abnahme steht aus.
+Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
@@ -96,7 +96,7 @@ Der Chromium-Test mit synthetischem Ton prüft nach «Stopp» den lokalen Gerät
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
 
 ## LY-10 – Arbeitsliste und Schreibplatz
-Ein Klick oder eine Tastaturaktivierung auf einer Diktatzeile öffnet am Computer den vorhandenen Schreibplatz. In der Tabellenansicht haben Vorschau und Mehrfachauswahl eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Die lokalen Browsertests prüfen den bereits integrierten Öffnungsweg. Die Staging-Abnahme steht aus.
+Ein Klick oder eine Tastaturaktivierung auf einer Diktatzeile öffnet am Computer den vorhandenen Schreibplatz. In der Tabellenansicht haben Vorschau und Mehrfachauswahl eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Die lokalen Browsertests prüfen den bereits integrierten Öffnungsweg. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## LY-11 – Aufnahmen in der Arbeitsliste finden
 Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
@@ -161,4 +161,4 @@ Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabh�
 Elf HTTP-Adapter wenden die Klinikregeln unabhängig vom Modusschalter an. Die lokalen Tests prüfen Anmeldung, Objekt- und Feldrechte, Versionsbindung und Eingabevalidierung. Chromium hat mit synthetischen Konten die Arbeitslisten von Autor, Schreibkraft und Teamleitung sowie die Ablehnung fremder Pool-Diktate geprüft. Das flagfreie App-Startup und die Staging-Abnahme folgen separat.
 
 ## SA-55 – Betriebsdokumentation und Paketinventar
-Das Administrationshandbuch, die Seiten zu Systemeinstellungen und Modellwahl sowie die Fehlersuche beschreiben Ploudrli ohne Modusschalter. `CLINIC_MODE` wirkt nicht mehr. Die Aufnahmemodellliste in den Systemeinstellungen ist nur lesbar, und das KIS erhält keine Lieferungen. Doppelte Einträge in dieser Datei sind zusammengeführt. Das Paketmanifest entspricht den geänderten Dateien. WG- und Hardwarestatus bleiben unverändert. Die Staging-Abnahme steht aus.
+Das Administrationshandbuch, die Seiten zu Systemeinstellungen und Modellwahl sowie die Fehlersuche beschreiben Ploudrli ohne Modusschalter. `CLINIC_MODE` wirkt nicht mehr. Die Aufnahmemodellliste in den Systemeinstellungen ist nur lesbar, und das KIS erhält keine Lieferungen. Doppelte Einträge in dieser Datei sind zusammengeführt. Das Paketmanifest entspricht den geänderten Dateien. WG- und Hardwarestatus bleiben unverändert. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
