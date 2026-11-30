@@ -554,10 +554,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             let clinicInputVersion = 0;
             const noteClinicInput = () => { clinicInputVersion += 1; };
             // Names come from the row opened on this page and stay in memory.
+            // Without a row (e.g. right after saving a recording) the editor reads them from the dictation detail.
             const clinicOpenedRows = reactive(new Map());
             const clinicCorrectionRow = computed(() => clinicOpenedRows.get(clinicCorrectionId.value) || {
-                dictator: 'Nicht angegeben',
-                pool: 'Nicht angegeben',
+                dictator: null,
+                pool: null,
             });
             const clinicViewMount = ref(null);
             const clinicLiveMount = ref(null);

@@ -371,6 +371,8 @@ export function createCorrectionViewController(options) {
     const dictationPath = '/dictations/' + encodeURIComponent(dictationId);
     const asrWait = shallowRef(null);
     const ownReportDraft = ref(false);
+    // Author and Schreibdienst from the detail payload, for opens without a list row (e.g. right after saving a recording).
+    const detailPeople = shallowRef(null);
     const asrSkipBusy = ref(false);
     const asrSkipError = ref('');
     const asrSkipStatus = ref('');
@@ -719,6 +721,8 @@ export function createCorrectionViewController(options) {
             const data = res.data;
             const axes = data?.status_axes;
             const isAuthor = data?.author?.user_id != null && String(data.author.user_id) === String(user.id);
+            const pools = (Array.isArray(data?.staff_pools) ? data.staff_pools : []).map((p) => p?.name).filter(Boolean);
+            detailPeople.value = { dictator: data?.author?.display_name || null, pool: pools.length ? pools.join(', ') : null };
             ownReportDraft.value = isAuthor && data.recording_type === 'bericht' && axes?.workflow === 'neu_angelegt';
             const pendingAsr = axes?.processing === 'RUNNING' || (axes?.processing === 'PENDING'
                 && (data?.use_speech_recognition === true || ['sitzung', 'patientengespraech'].includes(data?.recording_type)));
@@ -1334,7 +1338,7 @@ export function createCorrectionViewController(options) {
         peaksKey, peaksFetch, playRange,
         stepSeconds, togglePlayback,
         leaseRun, leaseButtons,
-        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft,
+        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft, detailPeople,
         pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, finishReport, dispose, syncRevision,
         hasDraft, depart, prepare, switchingUser,
@@ -2310,7 +2314,7 @@ export const CorrectionBody = {
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
             ...playbackOutput, bindEditorAudio,
-            ownReportDraft: c.ownReportDraft, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
+            ownReportDraft: c.ownReportDraft, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
@@ -2427,8 +2431,8 @@ export const CorrectionBody = {
     </div>
 
     <dl class="document-context">
-      <div><dt>{{ TEXT.dictatedBy }}</dt><dd data-dictator-name>{{ dictator || TEXT.openAssignment }}</dd></div>
-      <div><dt>{{ TEXT.pool }}</dt><dd data-pool-name>{{ pool || TEXT.noPool }}</dd></div>
+      <div><dt>{{ TEXT.dictatedBy }}</dt><dd data-dictator-name>{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}</dd></div>
+      <div><dt>{{ TEXT.pool }}</dt><dd data-pool-name>{{ pool || detailPeople?.pool || TEXT.noPool }}</dd></div>
       <div><dt>{{ TEXT.editing }}</dt><dd data-worker-name>{{ workerLabel() }}</dd></div>
     </dl>
 
@@ -2777,8 +2781,8 @@ export const CorrectionBody = {
     <div v-show="!drawer || drawer === 'assignment'" style="display: grid; gap: 14px; min-width: 0">
       <p class="hint" style="margin: 0">{{ lease.message }}</p>
       <dl class="keyvalues">
-        <div><dt>{{ TEXT.dictatedBy }}</dt><dd>{{ dictator || TEXT.openAssignment }}</dd></div>
-        <div><dt>{{ TEXT.pool }}</dt><dd>{{ pool || TEXT.noPool }}</dd></div>
+        <div><dt>{{ TEXT.dictatedBy }}</dt><dd>{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}</dd></div>
+        <div><dt>{{ TEXT.pool }}</dt><dd>{{ pool || detailPeople?.pool || TEXT.noPool }}</dd></div>
         <div><dt>{{ TEXT.editing }}</dt><dd>{{ workerLabel() }}</dd></div>
       </dl>
     </div>
