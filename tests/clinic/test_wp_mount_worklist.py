@@ -65,8 +65,8 @@ with app.app_context():
     add_user("stranger207", stranger_email, "Unbeteiligte Person")
     author_pool_ids = []
     for case, title, notes, assignee, team in (
-        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist, "Schreibteam Limmat"),
-        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author, "Schreibteam Aare"),
+        ("SYN-2071", "Stimmprobe", "Rückfrage vor Abschluss <b>Probe</b>", typist, "Sekretariat Limmat"),
+        ("SYN-2072", "Kontrollbefund", "Interne Zweitlesung", author, "Sekretariat Aare"),
     ):
         pool = pools.ClinicAuthorPool(name=f"Synthetischer Autorenpool {assignee.username}", created_by=admin.id)
         group = Group(name=team, created_by=admin.id)
@@ -409,8 +409,8 @@ def test_worklist_scoped_columns_search_and_refresh(live_server, theme):
                         ("Zweitlesung", {"SYN-2072"}),
                         ("Schreibkraft Nord", {"SYN-2071"}),
                         ("Autor Beispiel", set(cases)),
-                        ("Schreibteam Limmat", {"SYN-2071"}),
-                        ("Schreibteam Aare", {"SYN-2072"}),
+                        ("Sekretariat Limmat", {"SYN-2071"}),
+                        ("Sekretariat Aare", {"SYN-2072"}),
                         ("SYN-2071", {"SYN-2071"}),
                         ("SYN-2072", {"SYN-2072"}),
                     ):

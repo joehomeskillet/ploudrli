@@ -113,7 +113,7 @@ export const TEXT = Object.freeze({
     status: 'Status',
     duration: 'Dauer',
     caseId: 'Fallnummer',
-    noPool: 'Kein Schreibteam zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     noAuthor: 'Unbekannt',
     none: '–',
     apply: 'Filter anwenden',
@@ -353,7 +353,7 @@ export function toViewRow(item, userId) {
         poolText,
         originalStored: item.original_stored === true,
         audience: sharedTeams.length ? (own ? 'Sie' : 'Diktierende Person')
-            + ' und ' + (sharedTeams.length === 1 ? 'Schreibteam ' : 'Schreibteams ') + sharedTeams.join(', ') : '',
+            + ' und ' + (sharedTeams.length === 1 ? 'Sekretariat ' : 'Sekretariate ') + sharedTeams.join(', ') : '',
         leaseHolder: nameOf(item.lease_holder) || TEXT.none,
         status: Object.hasOwn(STATUS_LABELS, item.workflow_status) ? badge.label : TEXT.unknownStatus,
         statusStyle: badge.style,

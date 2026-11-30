@@ -594,7 +594,7 @@ def routing_target_label(target: RoutingTarget | Assignment) -> str:
 
     if target.mode == "staff_pool":
         team = db.session.get(ClinicStaffPool, target.target_ids[0]) if target.target_ids else None
-        return (team.name if team else None) or "Schreibteam nicht mehr verfügbar"
+        return (team.name if team else None) or "Sekretariat nicht mehr verfügbar"
     users = User.query.filter(User.id.in_(target.recipient_user_ids)).all()
     names = sorted(filter(None, map(display_name, users)), key=str.casefold)
     if target.mode == "person":
