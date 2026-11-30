@@ -8,10 +8,10 @@ import httpx
 from flask import abort, jsonify, request
 from flask_login import current_user
 from flask_wtf.csrf import validate_csrf
-from sqlalchemy.exc import MultipleResultsFound
+from sqlalchemy.exc import IntegrityError, MultipleResultsFound
 from wtforms.validators import ValidationError
 
-from src.clinic import policy, pool_policy, recording_templates, revisions
+from src.clinic import policy, pool_policy, presets, recording_templates, revisions, workflow
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.llm_limits import local_text_client_ready
 from src.clinic.models import ClinicDictation, ClinicDictationSummary, ClinicOriginal
@@ -57,6 +57,62 @@ def auto_author(dictation):
     return None
 
 
+def global_template(kind: str) -> str:
+    template = recording_templates.current(kind)
+    if template is not None and template.summary_markdown is not None:
+        return template.summary_markdown
+    return SUMMARY_TEMPLATES[kind]
+
+
+def personal_template_key(kind: str) -> str:
+    return f'summary_template.{kind}'
+
+
+def personal_template_row(user_id: int, kind: str) -> presets.ClinicPreset | None:
+    return presets.ClinicPreset.query.filter_by(
+        scope='user', scope_id=str(user_id), key=personal_template_key(kind),
+    ).one_or_none()
+
+
+def _routed_to_typists(dictation: ClinicDictation) -> bool:
+    flow = db.session.get(workflow.ClinicWorkflowDictation, dictation.id, populate_existing=True)
+    if flow is None:
+        return False
+    target = workflow.read_routing_target(flow)
+    if target is not None:
+        return target.mode != 'self_correction'
+    # Offline imports and older sent reports may not have a routing snapshot.
+    return dictation.is_report and flow.pool_id is not None and flow.status != workflow.DRAFT
+
+
+def _add_job(dictation, head, user_id, **options):
+    db.session.add(ProcessingJob(user_id=user_id, recording_id=dictation.recording_id,
+                                 job_type=DICTATION_SUMMARY_JOB, params=json.dumps({
+                                     'dictation_id': dictation.id, 'revision_id': head.id, **options,
+                                 })))
+
+
+def queue_routed_replacement(dictation: ClinicDictation) -> None:
+    """Queue in the send transaction, while the caller holds the dictation lock."""
+    saved = db.session.get(ClinicDictationSummary, dictation.id)
+    if saved is None or not saved.used_personal_template:
+        return
+    head = revisions.current_revision(dictation)
+    if head is None or not usable(head.body):
+        return
+    active = ProcessingJob.query.filter_by(recording_id=dictation.recording_id, job_type=DICTATION_SUMMARY_JOB
+                                           ).filter(ProcessingJob.status.in_(('queued', 'processing')))
+    if active.first() is not None:
+        return  # The worker rechecks routing before publishing.
+    try:
+        with db.session.begin_nested():
+            _add_job(dictation, head, dictation.author_user_id)
+    except IntegrityError:
+        # A manual request may have won the active-job uniqueness race.
+        if active.first() is None:
+            raise
+
+
 def queue_first_asr_summary(dictation, source_recording_id, job, attempt):
     """Publish the existing summary job with the first ASR revision, under the dictation lock."""
     if (job is None or job.recording_id != source_recording_id
@@ -70,10 +126,7 @@ def queue_first_asr_summary(dictation, source_recording_id, job, attempt):
     if (head is None or head.kind != revisions.KIND_ASR or not usable(head.body)
             or len(head.body.strip()) < 10):
         return
-    db.session.add(ProcessingJob(user_id=user.id, recording_id=dictation.recording_id,
-                                 job_type=DICTATION_SUMMARY_JOB, params=json.dumps({
-                                     'dictation_id': dictation.id, 'revision_id': head.id, 'automatic': True,
-                                 })))
+    _add_job(dictation, head, user.id, automatic=True)
 
 
 def source_recording(dictation, head):
@@ -112,8 +165,9 @@ def summary_state(dictation, head, may_generate):
     text = None
     status = 'empty'
     if saved:
-        text = saved.body
-        status = 'ready' if head and head.id == saved.revision_id else 'stale'
+        if not (saved.used_personal_template and _routed_to_typists(dictation)):
+            text = saved.body
+            status = 'ready' if head and head.id == saved.revision_id else 'stale'
     else:
         anchor = db.session.get(Recording, dictation.recording_id)
         legacy = anchor and anchor.summary
@@ -182,26 +236,55 @@ def _authorized_input(job, params, *, lock=False):
             or (params.get('automatic') and not auto_enabled(user))):
         raise SummaryUnavailable('Summary unavailable')
     head = revisions.current_revision(row)
-    if head is None or head.id != params['revision_id'] or not usable(head.body):
+    if head is None or not usable(head.body):
         raise SummaryUnavailable('Summary text revision changed')
     return row, head, user
 
 
 def run_summary(job, params, current_attempt):
+    attempt = (job.status, job.retry_count, job.started_at, job.created_at)
+    job_id = job.id
+    row, head, user = _authorized_input(job, params)
+    for _ in range(2):
+        routed = _routed_to_typists(row)
+        saved = db.session.get(ClinicDictationSummary, row.id) if routed else None
+        replacing = saved is not None and saved.used_personal_template
+        if head.id != params['revision_id'] and not replacing:
+            raise SummaryUnavailable('Summary text revision changed')
+        kind = row.recording_type
+        personal = personal_template_row(row.author_user_id, kind) if kind in SUMMARY_TEMPLATES and not routed else None
+        revision_id = head.id
+        body = _generate(row, head, user, personal)
+        job = current_attempt(job_id, attempt, lock=True)
+        if job is None:
+            return
+        job_control.current().check_cancel()
+        row, head, user = _authorized_input(job, params, lock=True)
+        if not routed and _routed_to_typists(row) and (personal is not None or
+                (saved := db.session.get(ClinicDictationSummary, row.id)) is not None and saved.used_personal_template):
+            # A send committed during inference. Retry with the global template
+            # without holding the dictation or job lock across the model call.
+            db.session.rollback()
+            continue
+        if head.id != revision_id:
+            raise SummaryUnavailable('Summary text revision changed')
+        db.session.merge(ClinicDictationSummary(dictation_id=row.id, revision_id=head.id, body=body,
+                                                used_personal_template=personal is not None))
+        # The parent worker commits this write with its own terminal job status.
+        return
+    raise SummaryUnavailable('Summary routing changed')
+
+
+def _generate(row, head, user, personal):
     from src.clinic.task_models import override
     from src.tasks import processing
     from src.services.llm_settings import get_temperature
     from src.transcription_prompts import build_summary_prompt, build_user_content, clean_llm_response
 
-    attempt = (job.status, job.retry_count, job.started_at, job.created_at)
-    job_id, user_id = job.id, job.user_id
-    row, head, user = _authorized_input(job, params)
+    user_id = user.id
     kind = row.recording_type
     if kind in SUMMARY_TEMPLATES:
-        instructions = SUMMARY_TEMPLATES[kind]
-        template = recording_templates.current(kind)
-        if template is not None and template.summary_markdown is not None:
-            instructions = template.summary_markdown
+        instructions = json.loads(personal.value_json) if personal is not None else global_template(kind)
     else:
         rec = db.session.get(Recording, row.recording_id)
         instructions, _ = processing.resolve_summary_instructions(rec, user)
@@ -229,10 +312,4 @@ def run_summary(job, params, current_attempt):
     body = clean_llm_response(choice.message.content or '') if choice else ''
     if not usable(body) or choice.finish_reason != 'stop':
         raise RuntimeError('Summary provider returned an incomplete result')
-    job = current_attempt(job_id, attempt, lock=True)
-    if job is None:
-        return
-    job_control.current().check_cancel()
-    row, head, _ = _authorized_input(job, params, lock=True)
-    db.session.merge(ClinicDictationSummary(dictation_id=row.id, revision_id=head.id, body=body))
-    # The parent worker commits this write with its own terminal job status.
+    return body

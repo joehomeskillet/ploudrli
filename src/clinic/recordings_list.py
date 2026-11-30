@@ -152,13 +152,7 @@ def _stored_original_ids(dictation_ids: list[str]) -> set[str]:
     return stored
 
 
-def _shared_staff_pools(dictation, flow, linked_pools, members_by_pool) -> list[dict]:
-    if flow is None or not dictation.is_report or flow.status == workflow.DRAFT:
-        return []
-    try:
-        target = workflow.read_routing_target(flow)
-    except (ValueError, AttributeError, workflow.WorkflowError):
-        return []
+def _shared_staff_pools(dictation, target, linked_pools, members_by_pool) -> list[dict]:
     if target is None or target.mode not in ("all_eligible", "staff_pool"):
         return []
     recipients = {uid for uid in target.recipient_user_ids if type(uid) is int}
@@ -354,12 +348,21 @@ def list_recordings(
         })
         if dictation_id in stored:
             items[-1]["original_stored"] = True
-        shared = _shared_staff_pools(dictation, routed.get(dictation_id), roles[dictation_id]["staff_pools"],
-                                     members_by_pool)
+        target = None
+        routed_flow = routed.get(dictation_id)
+        if dictation.is_report and routed_flow is not None and routed_flow.status != workflow.DRAFT:
+            try:
+                target = workflow.read_routing_target(routed_flow)
+            except (ValueError, AttributeError, workflow.WorkflowError):
+                pass  # As before, invalid routing does not prevent the list from opening.
+        shared = _shared_staff_pools(dictation, target, roles[dictation_id]["staff_pools"], members_by_pool)
         if shared:
             items[-1]["shared_with_staff_pools"] = shared
         if attention:
             items[-1]["send_attention"] = attention
+        if (target is not None and target.mode != "self_correction"
+                and dictation.author_user_id == subject.user_id):
+            items[-1]["sent_to_staff"] = True
         if assignees[dictation_id] is not None:
             items[-1]["assignee"] = assignees[dictation_id]
         if outcomes[dictation_id] == "completed":

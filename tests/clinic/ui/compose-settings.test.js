@@ -52,8 +52,8 @@ const routes = (path) => {
 describe('settings view composition', () => {
     it('orders the visible cards by author-pool membership and opens only one section', async () => {
         for (const [overrides, expected] of [
-            [{}, ['recipient', 'notices', 'devices', 'shortcuts']],
-            [null, ['devices', 'shortcuts', 'notices']],
+            [{}, ['recipient', 'summaries', 'notices', 'devices', 'shortcuts']],
+            [null, ['summaries', 'devices', 'shortcuts', 'notices']],
         ]) {
             const vue = fakeVue();
             const client = fakeClient(() => ok({ mode: 'staff_pool', target_ids: ['pool-1'], overrides,
