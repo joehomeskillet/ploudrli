@@ -691,7 +691,7 @@ def test_role_projection_lease_pools_and_no_pool(scene):
 
 
 def test_recordings_enforce_session_and_scope_without_mode_flag(scene, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     with app.app_context():
         own = _dictation(db.session.get(User, scene.a), pool_id=scene.pool_a).id
         _dictation(db.session.get(User, scene.b), pool_id=scene.pool_b)

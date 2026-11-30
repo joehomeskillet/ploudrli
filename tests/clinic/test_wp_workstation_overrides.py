@@ -155,7 +155,7 @@ def test_lock_rejects_nonscalar_value_without_changing_the_existing_lock():
     assert store.effective(user, workstation_id).values == {"audio_player_position": "bottom"}
 
 
-def test_setting_ceiling_wins_after_a_policy_change_and_is_off_without_clinic_mode(clinic, monkeypatch):
+def test_setting_ceiling_wins_after_a_policy_change_also_without_the_legacy_flag(clinic, monkeypatch):
     store, user, workstation_id = _store_for()
     store.apply(user, workstation_id, {"ui_theme": "cards"}, expected_version=0)
     store.lock("ui_theme", "desk")
@@ -164,10 +164,11 @@ def test_setting_ceiling_wins_after_a_policy_change_and_is_off_without_clinic_mo
     assert forced.values["ui_theme"] == "focus"
     assert forced.origins["ui_theme"] == "ceiling"
     assert store.stored(user, workstation_id)["ui_theme"] == "cards"
-    monkeypatch.delenv("CLINIC_MODE")
-    inert = store.effective(user, workstation_id)
-    assert inert.values["ui_theme"] == "desk"
-    assert inert.origins["ui_theme"] == "central"
+    # SA-47: no mode switch; the retired flag unset keeps the ceiling.
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    still = store.effective(user, workstation_id)
+    assert still.values["ui_theme"] == "focus"
+    assert still.origins["ui_theme"] == "ceiling"
 
 
 def test_client_cannot_select_managed_or_offline_capabilities(clinic):

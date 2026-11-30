@@ -120,7 +120,7 @@ def test_unknown_target_oversize_and_extra_keys_rejected(api):
 @pytest.mark.parametrize('legacy_mode', ['1', None, '0'])
 def test_unauthenticated_csrf_and_object_policy(api, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv('CLINIC_MODE')
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
     else:
         monkeypatch.setenv('CLINIC_MODE', legacy_mode)
     client, headers, state = api

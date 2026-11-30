@@ -31,6 +31,14 @@ def _every_progress_write(monkeypatch):
     monkeypatch.setattr(job_control, 'PROGRESS_WRITE_INTERVAL', 0)
 
 
+@pytest.fixture(autouse=True)
+def _local_text_model(monkeypatch):
+    # Ploudrli offers translation (generative_summary) only against a local
+    # text model (src/clinic/config.py LOCAL_MODEL_FEATURES).
+    monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'http://localhost:8000/v1')
+    monkeypatch.delenv('TRANSLATION_MODEL_BASE_URL', raising=False)
+
+
 @pytest.fixture
 def ctx():
     with app.app_context():

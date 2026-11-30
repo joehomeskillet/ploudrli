@@ -166,10 +166,15 @@ def test_flash_follows_the_users_interface_language(make_user):
     assert _flashes(client) == ['Kontodaten gespeichert']
 
 
-def test_flash_for_anonymous_visitor_uses_accept_language():
+def test_anonymous_visitor_is_sent_to_the_clinic_sign_in_without_a_flash():
+    # Clinic answer (the clinic unauthorized handler always applies): the
+    # browser goes to the sign-in page with the page to return to; the stock
+    # "please sign in" flash is not set.
     client = app.test_client()
-    client.get('/account', headers={'Accept-Language': 'es-MX,es;q=0.9'})
-    assert _flashes(client) == ['Inicie sesión para ver esta página.']
+    r = client.get('/account', headers={'Accept-Language': 'es-MX,es;q=0.9'})
+    assert r.status_code == 302
+    assert r.headers['Location'] == '/login?next=/account'
+    assert _flashes(client) == []
 
 
 # ---------------------------------------------------------------------------
@@ -231,31 +236,44 @@ def _session_client(uid):
 
 
 @pytest.mark.parametrize('lang,text', [
-    ('de', 'Aufnahme nicht gefunden'), ('fr', 'Enregistrement introuvable'),
-    (None, 'Aufnahme nicht gefunden'),
+    ('de', 'Keine Sprecherzuordnung übermittelt'), ('fr', "Aucune correspondance d'orateurs fournie"),
+    (None, 'Keine Sprecherzuordnung übermittelt'),
     # An unknown saved language falls back to Accept-Language (ru here).
-    ('xx', 'Запись не найдена'),
+    ('xx', 'Карта спикеров не передана'),
 ])
 def test_api_error_follows_the_users_language_with_a_stable_code(make_user, lang, text):
+    # A handler error on an own recording. A missing or foreign id never reaches
+    # the handler: the clinic guard answers it first (next test).
     uid = make_user(lang)
+    with app.app_context():
+        from src.models import Recording
+        recording = Recording(user_id=uid, title='i18n', status='COMPLETED', original_filename='a.wav')
+        db.session.add(recording)
+        db.session.commit()
+        recording_id = recording.id
     prev = app.config.get('WTF_CSRF_ENABLED')
     app.config['WTF_CSRF_ENABLED'] = False
     try:
-        resp = _session_client(uid).post('/recording/999999999/update_speakers', json={},
+        resp = _session_client(uid).post(f'/recording/{recording_id}/update_speakers', json={},
                                          headers={'Accept-Language': 'ru'} if lang else {})
     finally:
         app.config['WTF_CSRF_ENABLED'] = prev
-    assert resp.status_code == 404
-    assert resp.get_json() == {'error': text, 'code': 'recording_not_found'}
+        with app.app_context():
+            db.session.delete(db.session.get(Recording, recording_id))
+            db.session.commit()
+    assert resp.status_code == 400
+    assert resp.get_json() == {'error': text, 'code': 'no_speaker_map'}
 
 
-def test_api_v1_recording_detail_error_is_localized(make_user):
+def test_api_v1_missing_recording_gets_the_guard_not_found(make_user):
+    # Clinic answer: the guard refuses a missing recording before the handler,
+    # with the same 404 body as a foreign one.
     from tests.clinic.clinic_support import login
 
     uid = make_user('de')
     resp = login(uid).get('/api/v1/recordings/999999999')
     assert resp.status_code == 404
-    assert resp.get_json() == {'error': 'Aufnahme nicht gefunden', 'code': 'recording_not_found'}
+    assert resp.get_json() == {'error': 'not found', 'code': 'not_found'}
 
 
 def test_api_error_for_anonymous_request_uses_accept_language():

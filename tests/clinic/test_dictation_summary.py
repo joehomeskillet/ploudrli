@@ -113,7 +113,7 @@ def test_unlinked_follow_up_local_transport_and_fallback(scene, monkeypatch, pub
                           transcription='Ein neutraler synthetischer Text.', status='SUMMARIZING')
     db.session.add(recording)
     db.session.commit()
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     client = Mock(base_url='https://example.invalid/v1') if public_client else llm.client
     monkeypatch.setattr(processing, 'client', client)
 

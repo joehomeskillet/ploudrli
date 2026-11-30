@@ -118,9 +118,7 @@ def _render(status: int) -> str:
     # the failure), so it gets the versioned stylesheet URL's value directly.
     from src.app import _app_version
     from src.clinic.asset_version import clinic_asset_version
-    from src.clinic.config import clinic_mode_enabled
-    view['app_version'] = (clinic_asset_version(_app_version, current_app.static_folder)
-                           if clinic_mode_enabled() else _app_version)
+    view['app_version'] = clinic_asset_version(_app_version, current_app.static_folder)
     if not server_error:
         try:
             return render_template('errors/page.html', **view)

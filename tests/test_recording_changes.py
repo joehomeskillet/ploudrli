@@ -248,11 +248,13 @@ def test_the_feed_returns_each_change_once(world, no_settle):
     edited = _feed(c, cursor=idle["next_cursor"]).get_json()
     assert [(ch["type"], ch["recording"]["title"]) for ch in edited["changes"]] == [("upsert", "Edited")]
 
+    # SA-47: the clinic policy always applies and locks the hard delete, so the
+    # refused DELETE adds no change. Delete entries: test_retention_deletes_are_marked.
     with patch("src.services.storage.get_storage_service"):
-        assert c.delete(f"/api/v1/recordings/{second_id}").status_code == 200
-    gone = _feed(c, cursor=edited["next_cursor"]).get_json()
-    assert gone["changes"] == [{"type": "delete", "id": second_id, "deleted_at": gone["changes"][0]["deleted_at"],
-                                "reason": "deleted"}]
+        refused = c.delete(f"/api/v1/recordings/{second_id}")
+    assert refused.status_code == 403
+    assert refused.get_json()["code"] == "clinic_feature_disabled"
+    assert _feed(c, cursor=edited["next_cursor"]).get_json()["changes"] == []
 
 
 def test_retention_deletes_are_marked(world, no_settle):

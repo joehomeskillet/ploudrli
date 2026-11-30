@@ -30,7 +30,7 @@ def _tables(pool_db):
 
 
 def _world():
-    admin = _user()
+    admin = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     other = _user()
     typist = _user()
