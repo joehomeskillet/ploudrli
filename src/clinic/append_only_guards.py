@@ -20,10 +20,15 @@ APPEND_ONLY_TABLES: dict[str, str] = {
     "clinic_asr_training_run": "clinic ASR training run",
     "clinic_voice_consent": "clinic voice consent",
     "clinic_voice_consent_audit": "clinic voice consent audit",
+    "clinic_recording_template": "clinic recording template",
+    "clinic_dictation_document": "clinic dictation document",
 }
 
 _PG_FUNCTION = "clinic_append_only"
-_PRIVATE_CONTENT_TABLES = {"clinic_output_receipt", "clinic_marker_event", "clinic_recognition_mark"}
+_PRIVATE_CONTENT_TABLES = {
+    "clinic_output_receipt", "clinic_marker_event", "clinic_recognition_mark",
+    "clinic_dictation_document",
+}
 
 
 def trigger_names(table: str) -> tuple[str, str]:
