@@ -1,15 +1,29 @@
+{% from 'components/brand-lockup.html' import brand_images -%}
 {% if desktop_only_inline %}
 <div v-if="currentView === 'clinic-desktop-only'" data-clinic-shell-view class="flex-1 overflow-y-auto">
+    <div class="flex min-h-full flex-col">
 {% else %}
 {% if not v8_css_linked %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">{% endif %}
 <style>
     body[data-recorder-only] > :not([data-recorder-only-hint]) { display: none !important; }
 </style>
-<main hidden data-recorder-only-hint class="v8-ui v8-focus flex-1 overflow-y-auto">
+{#- No display utility on the hidden element itself: it would override the hidden attribute.
+    col-span-full and !max-w-none undo the error-page grid column and main width. -#}
+<main hidden data-recorder-only-hint class="v8-ui v8-focus col-span-full !max-w-none flex-1 overflow-y-auto">
+    <div class="flex min-h-screen flex-col">
 {% endif %}
-    <div class="v8-page px-4 py-8 text-center">
-        <h1 tabindex="-1" class="mb-6 text-xl font-semibold">Diese Seite ist nur am Computer verfügbar.</h1>
-        <a class="button primary !min-h-12" href="{{ url_for('recordings.index', _anchor='/aufnahme') }}">Zur Aufnahme</a>
+        <header class="topbar v8-chrome recorder-header" data-testid="clinic-desktop-only-header">
+            <span class="brand-link">
+                {{ brand_images('lockup-compact', 'w-28', 'Ploudrli') }}
+            </span>
+        </header>
+        <div class="v8-page flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+            <div class="w-full max-w-md">
+                <h1 tabindex="-1" class="mb-3 text-balance !text-2xl font-semibold">Diese Seite ist nur am Computer verfügbar.</h1>
+                <p class="mb-8 !text-base">Auf dem Handy und dem Tablet können Sie hier nur aufnehmen. Bitte öffnen Sie diese Seite am Computer.</p>
+                <a class="button primary !min-h-12 w-full !text-base" href="{{ url_for('recordings.index', _anchor='/aufnahme') }}">Zur Aufnahme</a>
+            </div>
+        </div>
     </div>
 {% if desktop_only_inline %}
 </div>
