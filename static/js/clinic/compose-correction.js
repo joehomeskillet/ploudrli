@@ -1629,6 +1629,9 @@ export const CorrectionBody = {
         }
         const reportSend = V.ref(null);
         const reportSubmitted = V.ref(false);
+        // Owner Q-UX-PANEL B4/B8: the author's own view stays calm; the hand-mic line only after a pairing attempt.
+        const handmicTried = V.ref(false);
+        const authorView = V.computed(() => c.ownReportDraft.value || props.currentUser?.role === 'author');
         let reportRelease;
         const sendShortcut = V.computed(() => {
             const binding = keyBindings.bindings.finish;
@@ -2314,7 +2317,7 @@ export const CorrectionBody = {
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
             ...playbackOutput, bindEditorAudio,
-            ownReportDraft: c.ownReportDraft, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
+            ownReportDraft: c.ownReportDraft, handmicTried, authorView, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
@@ -2398,7 +2401,7 @@ export const CorrectionBody = {
       <div class="document-title">
         <UiIcon name="snippet" />
         <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
-        <details class="document-id">
+        <details v-if="!authorView" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
           <span class="document-id-full">{{ dictationId }}</span>
         </details>
@@ -2430,7 +2433,7 @@ export const CorrectionBody = {
       <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
 
-    <dl class="document-context">
+    <dl v-if="!authorView" class="document-context">
       <div><dt>{{ TEXT.dictatedBy }}</dt><dd data-dictator-name>{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}</dd></div>
       <div><dt>{{ TEXT.pool }}</dt><dd data-pool-name>{{ pool || detailPeople?.pool || TEXT.noPool }}</dd></div>
       <div><dt>{{ TEXT.editing }}</dt><dd data-worker-name>{{ workerLabel() }}</dd></div>
@@ -2447,15 +2450,15 @@ export const CorrectionBody = {
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-      <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
+      <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ ownReportDraft && !lease.writable ? '' : lease.message }}</span>
       <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' && !ownReportDraft ? 'primary' : '']"
               :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
-              @click="c.handmic.pair()">Handmikrofon koppeln</button>
+              @click="handmicTried = true; c.handmic.pair()">Handmikrofon koppeln</button>
     </div>
-    <p v-if="openMode !== 'player' && handmicModel" role="status" aria-live="polite" data-testid="handmic-status"
+    <p v-if="openMode !== 'player' && handmicModel && (handmicTried || !handmicModel.canPair)" role="status" aria-live="polite" data-testid="handmic-status"
        style="margin: 0 0 var(--ui-space-2); color: var(--v8-text)">{{ handmicModel.message }}</p>
 
     <template v-if="ready">
@@ -2471,7 +2474,7 @@ export const CorrectionBody = {
           <input ref="fileInput" type="file" accept=".sdict,.rtf,.txt" hidden data-testid="session-file-input" @change="onSessionFile">
         </div>
         <p id="ccv-session-hint" class="template-meta">Diktatdatei: Text und Ton, hier wieder zu öffnen. TXT: nur Text, ohne Ton und Wortmarkierung beim Abspielen.</p>
-        <p v-if="!canEdit && !fileAction && !asrWait" class="template-meta">Wählen Sie zuerst «Bearbeiten», um eine Datei zu laden.</p>
+        <p v-if="!canEdit && !fileAction && !asrWait" class="template-meta">Wählen Sie zuerst «Übernehmen und bearbeiten», um eine Datei zu laden.</p>
       </details>
       <p role="status" :class="{ note: fileMessage }" :style="fileError ? box('error') : {}" data-testid="session-file-status">{{ fileMessage }}</p>
       <div class="player-dock" ref="playerDock">

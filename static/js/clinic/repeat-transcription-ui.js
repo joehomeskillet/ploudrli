@@ -7,7 +7,7 @@ export const REPEAT_TEXT = Object.freeze({
     confirm: 'Erneute Transkription anfordern',
     explanation: 'Die Aufnahme wird erneut erkannt. Ein neues Ergebnis liegt erst nach erfolgreicher Verarbeitung vor.',
     unavailable: 'Zum Wiederholen ein bestehendes Transkript mit Audio öffnen, Bearbeiten wählen und Änderungen speichern.',
-    leaseRequired: 'Das verknüpfte Diktat im Schreibplatz öffnen, „Bearbeiten“ wählen und Änderungen speichern. Danach die erneute Transkription anfordern.',
+    leaseRequired: 'Das verknüpfte Diktat im Schreibplatz öffnen, „Übernehmen und bearbeiten“ wählen und Änderungen speichern. Danach die erneute Transkription anfordern.',
     audioUnavailable: 'Die aktuelle Aufnahme kann nicht gelesen werden. Bitte öffnen Sie das Diktat erneut und prüfen Sie die Aufnahme.',
     sourceInvalid: 'Die Aufnahme passt nicht zum aktuellen Diktatstand. Bitte laden Sie das Diktat neu.',
     queued: 'Erneute Transkription zur Warteschlange hinzugefügt.',
