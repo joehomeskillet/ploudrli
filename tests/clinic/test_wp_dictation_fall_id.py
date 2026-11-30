@@ -162,7 +162,8 @@ def test_open_mode_per_actor():
 
         assert modes(author.id) == {write.id: "author_case", pooled.id: "author_case",
                                     correct.id: "author_case"}
-        assert modes(typist.id) == {write.id: "player", correct.id: "correction"}
+        # Owner Q-WORKLIST-POOL (C8-B1): the member also lists the untaken pool dictation, opened in the player.
+        assert modes(typist.id) == {write.id: "player", pooled.id: "player", correct.id: "correction"}
         assert modes(lead.id) == {pooled.id: "player"}
         admin_modes = modes(admin.id)
         assert admin_modes[write.id] == "player" and admin_modes[correct.id] == "correction"

@@ -49,6 +49,10 @@ AUTH: tuple[str, ...] = (
     'clinic_regex.apply',
     'clinic_assignment.assign',
     'clinic_assignment.candidates',
+    # C8-B1 (Q-WORKLIST-POOL): a Sekretariat member reads and takes an untaken dictation. AUTH: the handlers
+    # authenticate the session, check CSRF on the write and decide view, membership and edit themselves.
+    'clinic_assignment.take_state',
+    'clinic_assignment.take',
     # v8-74: acceptance policy read/publish and the acceptance-state read (P07), mounted by
     # register_clinic_worklist in clinic mode only. All three are AUTH: the handlers authenticate the session,
     # check CSRF on writes and decide the object themselves (policy action 'view'; publishing needs an active

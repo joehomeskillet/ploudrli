@@ -252,7 +252,9 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
 
             # The worklist is replaced by the editor; the mount is the normal page, not a test page.
             worklist.wait_for(state="detached", timeout=20000)
-            assert dictation in page.locator("[data-testid=clinic-correction-view]").inner_text()
+            # C8-B1 M5 (owner): the typist opens this dictation, but its technical id is not shown to non-admins.
+            assert page.url.endswith(f"#/diktat/{dictation}")
+            assert dictation not in page.locator("[data-testid=clinic-correction-view]").inner_text()
             assert page.locator("[data-testid=clinic-correction-mount]").count() == 1
 
             # Editing needs the lease: it starts read-only, "Bearbeiten" takes it.

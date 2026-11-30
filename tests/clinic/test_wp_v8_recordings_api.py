@@ -185,8 +185,9 @@ def test_membership_matches_worklist_across_pages_and_roles(scene):
         own_id, assigned_id, archived_id, note_id = own.id, assigned.id, archived.id, note.id
 
     author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
+    # Owner Q-WORKLIST-POOL (C8-B1): the Sekretariat member also lists the untaken pool dictation.
     for client, expected in ((author_client, {own_id: True, assigned_id: True, note_id: False}),
-                             (typist_client, {assigned_id: True})):
+                             (typist_client, {own_id: True, assigned_id: True})):
         cards = {row["dictation_id"]: row["in_worklist"] for row in get(client).json["items"]}
         assert cards == expected
         members = {did for did, member in cards.items() if member is True}
@@ -201,7 +202,8 @@ def test_membership_matches_worklist_across_pages_and_roles(scene):
             assert cards[later["dictation_id"]] is True
 
     assert get(author_client, "?status=zu_archivieren").json["items"][0]["in_worklist"] is False
-    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, own_id)):
+    # C8-B1: the untaken own_id is now on the member's list; an archived pool dictation is still not.
+    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, archived_id)):
         miss = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
         assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
         assert did not in miss.get_data(as_text=True)
@@ -497,7 +499,8 @@ def test_foreign_dictation_is_never_listed_for_an_unauthorised_user(scene):
     seen = {uid: {row["dictation_id"] for row in get(client_for(scene, uid)).json["items"]}
             for uid in (scene.a, scene.b, scene.typist)}
     assert seen[scene.a] == {ids[0]} and seen[scene.b] == {ids[1]}
-    assert seen[scene.typist] == set()  # in the staff pool, but nothing assigned and not a lead
+    # Owner Q-WORKLIST-POOL (C8-B1): the untaken dictation of her Sekretariat, never the unrouted pool's.
+    assert seen[scene.typist] == {ids[0]}
     with app.app_context():
         flow = db.session.get(workflow.ClinicWorkflowDictation, ids[0])
         flow.assignee_user_id = scene.typist
