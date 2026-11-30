@@ -77,6 +77,7 @@ export const DictationDocument = {
         dictationId: { type: String, required: true },
         recordingType: { type: String, default: '' },
         recordingTime: { type: Object, default: null },
+        readOnly: Boolean,
     },
     emits: ['dirty', 'has-document'],
     setup(props, { emit }) {
@@ -138,7 +139,7 @@ export const DictationDocument = {
         }
 
         function edit() {
-            if (!data.value?.may_edit) return;
+            if (props.readOnly || !data.value?.may_edit) return;
             const text = doc.value ? doc.value.markdown : (data.value.template?.markdown || '');
             draft.value = text;
             original.value = text;
@@ -160,7 +161,7 @@ export const DictationDocument = {
         }
 
         async function save() {
-            if (busy.value || !editing.value || disposed) return;
+            if (props.readOnly || busy.value || !editing.value || disposed) return;
             busy.value = true;
             actionError.value = '';
             notice.value = '';
@@ -191,7 +192,7 @@ export const DictationDocument = {
         }
 
         async function generate() {
-            if (busy.value || !data.value?.may_generate || editing.value || disposed) return;
+            if (props.readOnly || busy.value || !data.value?.may_generate || editing.value || disposed) return;
             busy.value = true;
             actionError.value = '';
             notice.value = '';
@@ -274,28 +275,29 @@ export const DictationDocument = {
       <p v-if="status === 'stale'" class="note warning" data-testid="document-stale">Der Diktattext wurde seither geändert.</p>
       <div data-testid="document-view"><SummaryText :text="doc.markdown" /></div>
       <div class="flex flex-wrap gap-3">
-        <a class="button primary !min-h-12" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
-        <button v-if="data.may_edit" type="button" class="button !min-h-12" :disabled="busy" @click="edit()">Bearbeiten</button>
-        <button type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
-        <button v-if="status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
+        <a class="button !min-h-12" :class="{ primary: !readOnly }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
+        <button v-if="!readOnly && data.may_edit" type="button" class="button !min-h-12" :disabled="busy" @click="edit()">Bearbeiten</button>
+        <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
+        <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
                 @click="generate()">Neu ausfüllen</button>
       </div>
     </template>
 
     <template v-else>
       <p v-if="status === 'failed'">Das Dokument konnte nicht erstellt werden.</p>
+      <p v-else-if="readOnly">Für diesen Bericht liegt noch kein Word-Dokument vor.</p>
       <p v-else-if="data.may_generate">Noch kein Dokument. Die Vorlage «{{ label }}» hat die Abschnitte: {{ headings.join(', ') }}.</p>
       <template v-else>
         <p>Noch kein Dokument. So sieht die Vorlage «{{ label }}» aus:</p>
         <div class="panel" data-testid="document-template"><SummaryText :text="data.template?.markdown || ''" /></div>
       </template>
-      <div class="flex flex-wrap gap-3">
+      <div v-if="!readOnly" class="flex flex-wrap gap-3">
         <button v-if="data.may_generate" type="button" class="button primary !min-h-12" :disabled="busy"
                 data-testid="document-generate" @click="generate()">{{ status === 'failed' ? 'Erneut versuchen' : 'Mit KI ausfüllen' }}</button>
         <button v-if="data.may_edit" type="button" class="button !min-h-12" :class="{ primary: !data.may_generate }"
                 data-testid="document-fill" @click="edit()">{{ data.may_generate ? 'Selbst ausfüllen' : 'Ausfüllen' }}</button>
       </div>
-      <p v-if="data.may_generate" class="hint" data-testid="document-local-ai">{{ LOCAL_AI }}</p>
+      <p v-if="!readOnly && data.may_generate" class="hint" data-testid="document-local-ai">{{ LOCAL_AI }}</p>
     </template>
   </template>
 </section>`,

@@ -101,7 +101,10 @@ def test_default_person_pool_and_all_survive_reload(world):
         assert row.assignee_user_id is None
         public = workflow.routing_public(row)
         assert public["mode"] == mode and public["default_version"] == 1
-        assert "Default v1" in public["label"]
+        assert public["label"] == {
+            "default": "first", "person": "second", "pool": "Schreib",
+            "all": "Alle berechtigten Schreibkräfte (first, second)",
+        }[name]
 
     rd.set_default(author_id, "all_eligible", actor_id=author_id, expected_version=1)
     db.session.remove()

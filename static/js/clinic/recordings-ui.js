@@ -333,6 +333,7 @@ export function toViewRow(item, userId) {
         key: String(item.dictation_id),
         dictationId: item.dictation_id == null ? '' : String(item.dictation_id),
         canCorrect: item.viewer_can_correct === true,
+        sentToStaff: isReport && own && item.sent_to_staff === true,
         inWorklist,
         worklistReason,
         reference,
@@ -735,10 +736,11 @@ export function createRecordingsController(options) {
     /** Reports the row to the page with the same payload the worklist uses. */
     function open(row, mode) {
         if (disposed || !row || !row.dictationId) return false;
-        if (mode === 'correction' && !row.canCorrect) return false;
+        if (mode === 'correction' && (!row.canCorrect || row.sentToStaff)) return false;
         persist();
         if (typeof options.onOpen === 'function') {
-            const payload = { dictationId: row.dictationId, mode: mode ?? getOpenMode({ status: row.workflowStatus }, user.role) };
+            const payload = { dictationId: row.dictationId, mode: row.sentToStaff ? 'details'
+                : mode ?? getOpenMode({ status: row.workflowStatus }, user.role) };
             if (isPrivateRecordingType(row.recordingType)) Object.assign(payload, {
                 mode: 'private', recordingType: row.recordingType, authorUserId: row.authorId,
             });

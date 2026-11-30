@@ -532,10 +532,6 @@ def _flag(value: bool, code: str) -> bool:
 
 
 _ROUTING_MODES = frozenset(("all_eligible", "person", "staff_pool", "self_correction"))
-_ROUTING_LABELS = {
-    "all_eligible": "Alle berechtigten", "person": "Person",
-    "staff_pool": "Schreibdienst", "self_correction": "Selbstkorrektur",
-}
 
 
 @dataclass(frozen=True)
@@ -587,7 +583,7 @@ def read_routing_target(row: ClinicWorkflowDictation) -> RoutingTarget | None:
 
 
 def routing_target_label(target: RoutingTarget | Assignment) -> str:
-    """Name the recipients of a resolved target for its author."""
+    """Name the recipients of a resolved target for display."""
     from src.clinic.dictation_roles import display_name
     from src.clinic.pools import ClinicStaffPool
     from src.models import User
@@ -603,15 +599,12 @@ def routing_target_label(target: RoutingTarget | Assignment) -> str:
     return f"{label} ({', '.join(names)})" if names else label
 
 
-def routing_public(row: ClinicWorkflowDictation | None, *, named: bool = False) -> dict | None:
+def routing_public(row: ClinicWorkflowDictation | None) -> dict | None:
     target = None if row is None else read_routing_target(row)
     if target is None:
         return None
-    name = _ROUTING_LABELS[target.mode]
-    if target.mode in ("person", "staff_pool") and target.target_ids:
-        name = f"{name} {target.target_ids[0]}"
     return {
         "mode": target.mode, "target_ids": list(target.target_ids),
         "recipient_user_ids": list(target.recipient_user_ids), "default_version": target.default_version,
-        "label": routing_target_label(target) if named else f"{name} (Default v{target.default_version})",
+        "label": routing_target_label(target),
     }
