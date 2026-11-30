@@ -273,7 +273,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.get_by_test_id("clinic-dictation-link-detail").click()
             session_review = page.get_by_role("dialog", name="Wörter und Sprachbefehle prüfen")
             edit = page.get_by_test_id("clinic-detail-view").locator(".clinic-lease").get_by_role(
-                "button", name="Bearbeiten", exact=True
+                "button", name="Übernehmen und bearbeiten", exact=True
             )
             expect(edit).to_be_visible()
             expect(edit).to_be_enabled()

@@ -54,6 +54,7 @@ export const TEXT = Object.freeze({
     pool: 'Schreibdienst',
     takeover: 'Übernahme',
     target: 'Versandziel',
+    goesTo: 'Geht an',
     noPool: 'Kein Schreibdienst zugeordnet',
     noTakeover: 'Nicht übernommen',
     noTarget: 'Kein Versandziel',
@@ -315,6 +316,8 @@ export function createDetailViewController(options) {
             pool: pools.length ? pools.join(', ') : TEXT.noPool,
             takeover: personText(d.takeover) || TEXT.noTakeover,
             target: routingLabel(d.routing_target),
+            // «Geht an» falls back to the assigned Schreibdienst once the dictation is no longer a draft.
+            goesTo: d.routing_target?.label || (pools.length ? pools.join(', ') : TEXT.noTarget),
             recordingTime: time.text,
             recordingFallback: time.fallback,
             duration: d.duration_seconds === null || d.duration_seconds === undefined ? TEXT.notAvailable : formatAudioDuration(d.duration_seconds),
@@ -529,7 +532,9 @@ const DetailBody = {
         // Header pill: the workflow status axis in the colour of the V8 status pills.
         const tone = (axes) => statusTone(workflowAxis(axes).value);
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
-        return { c, parts, TEXT, box, tone, axisText, root, shellBack, historySummary, assignmentVersion, metadataDone,
+        // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
+        const authorView = props.currentUser?.role === 'author';
+        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, assignmentVersion, metadataDone,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
@@ -559,7 +564,8 @@ const DetailBody = {
       <div>
         <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
         <p>{{ c.header().recordingTime }}</p>
-        <p>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
+        <p v-if="authorView" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>
+        <p v-else>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
         <div class="head-actions">
           <button v-if="!returnToEditor" type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>

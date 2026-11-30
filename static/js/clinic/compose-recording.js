@@ -1015,6 +1015,8 @@ export function createRecordingViewController(options) {
 
     function scheduleMobileReset() {
         if (mobileDelivery === null || mobileBusy() || mobileResetTimer !== null || state.disposed || !allowed()) return;
+        // Owner Q-UX-PANEL B3: «Noch nicht gesendet …» stays until the author taps «Weitere Aufnahme starten».
+        if (mobileDelivery === 'missing' || mobileDelivery === 'refused') return;
         mobileResetTimer = setTimeout(() => {
             mobileResetTimer = null;
             if (opts.active?.() !== false) another();
@@ -2807,7 +2809,7 @@ export const ReportSend = {
     <div class="actions">
       <button v-if="m.draft?.canSend" type="button" class="button primary" data-testid="confirm-send"
               :disabled="!canSend" :aria-keyshortcuts="canSend ? shortcut : null"
-              @click="sendReviewed">{{ m.targetTeam ? 'An ' + m.targetTeam + ' senden' : 'Ans Sekretariat senden' }}</button>
+              @click="sendReviewed">Ans Sekretariat senden</button>
       <button type="button" class="button quiet" data-testid="send-later" :disabled="!canLeave" @click="$emit('later')">Später senden</button>
     </div>
   </template>

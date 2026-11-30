@@ -119,7 +119,7 @@ def test_details_explicit_edit_waits_for_save(browser, app_base, role_states):
         text = page.get_by_test_id("text")
         trigger = page.get_by_test_id("clinic-dictation-link-detail")
         details = page.get_by_test_id("clinic-dictation-mount")
-        edit = details.locator('.clinic-lease').get_by_role('button', name='Bearbeiten', exact=True)
+        edit = details.locator('.clinic-lease').get_by_role('button', name='Übernehmen und bearbeiten', exact=True)
         writes = []
         api = f"/dictations/{dictation}"
         page.on("request", lambda req: writes.append(req.url.split(api)[1]) if req.method == "POST"
