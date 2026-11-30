@@ -29,6 +29,8 @@ def test_app_without_the_legacy_flag_mounts_dropfolder_routes_closed():
 @pytest.fixture
 def client_for(monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", ROOT)
+    # Other modules switch CSRF off at import; this file runs in-process now (SA-47).
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
 
     def make(role):
         name = uuid4().hex[:16]
