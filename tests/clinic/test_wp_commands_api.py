@@ -143,7 +143,7 @@ def test_commands_resource_positive_etag_and_precedence(client_session, app):
 @pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
 def test_commands_resource_requires_a_session(app, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     client = app.test_client()

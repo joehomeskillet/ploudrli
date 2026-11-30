@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "Dados da conta salvos",
-      "loginRequired": "Entre para ver esta página.",
-      "pageExpired": "A página havia expirado. Tente novamente."
+      "loginRequired": "Entre para ver esta página."
     },
     "password": {
       "needsLowercase": "A senha deve conter pelo menos uma letra minúscula.",

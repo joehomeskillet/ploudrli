@@ -397,7 +397,7 @@ def test_payload_too_large_and_sha_mismatch(world):
 @pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
 def test_template_access_and_csrf(world, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     anon = world["flask"].test_client()

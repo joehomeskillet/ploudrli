@@ -32,7 +32,7 @@ PROBLEM = {"type": "about:blank", "title": "Conflict", "status": 409, "code": "p
 @pytest.fixture
 def client() -> FlaskClient:
     # Isolate probe routes from the shared app's route policy and registration state.
-    app = Flask(__name__, template_folder=str(ROOT / "templates"))
+    app = Flask(__name__, template_folder=str(ROOT / "templates"), static_folder=str(ROOT / "static"))
     app.config["TESTING"] = True
     login = LoginManager(app)
 
@@ -273,8 +273,9 @@ def test_both_broken_templates_keep_safe_error_response(client, monkeypatch):
     assert '<a href="/">Zur Startseite</a>' in body
 
 
-@pytest.mark.parametrize("clinic_mode", ["0", "1"], ids=["upstream", "clinic"])
-def test_real_app_startup_respects_clinic_mode(tmp_path, clinic_mode):
+@pytest.mark.parametrize("clinic_mode", [None, "0", "1"], ids=["flag-unset", "flag-false", "flag-true"])
+def test_real_app_startup_is_the_clinic_product_for_every_legacy_flag(tmp_path, clinic_mode):
+    # SA-47: there is no mode switch; unset, old false and old true give the same product.
     # A fresh interpreter exercises the one-time registration without changing the suite app.
     script = """
 import os
@@ -293,50 +294,42 @@ assert login.path == '/login', login
 assert missing.headers['X-Content-Type-Options'] == 'nosniff'
 assert missing.headers['Content-Security-Policy'] == "default-src 'self'"
 assert 'noindex' in missing.headers['X-Robots-Tag']
-if os.environ['CLINIC_MODE'] == '1':
-    assert b'Ploudrli' in missing.data and b'Referenz:' in missing.data
-    assert missing.headers['X-Request-ID'].encode() in missing.data
-    assert missing.headers['Cache-Control'] == api.headers['Cache-Control'] == 'no-store'
-    assert api.is_json and api.get_json()['error']
-    assert parse_qs(login.query) == {'next': ['/account']}, login
-    form = client.get(protected.headers['Location'], headers=html)
-    assert b'action="/login?next=/account"' in form.data
-    assert b'action="/login?next=/fall"' in client.get('/login?next=/fall', headers=html).data
-    for unsafe in ('//foreign.invalid', '/%2Fforeign.invalid', '/not-a-route', '/login'):
-        form = client.get('/login', query_string={'next': unsafe}, headers=html)
-        assert b'action="/login"' in form.data
-        assert b'action="/login?next=' not in form.data
-    start = client.get('/?user=synthetic&private=not-for-login', headers=html)
-    assert parse_qs(urlsplit(start.headers['Location']).query) == {'next': ['/?user=synthetic']}
-    csrf = client.post('/login', headers=html, data={'username': 'synthetic'})
-    assert csrf.status_code == 400, csrf.status_code
-    assert b'Formular nicht gesendet' in csrf.data
-    assert b'Es wurde nichts gespeichert' in csrf.data
-    assert b'CSRF token' not in csrf.data
-    for headers in (html, {'Accept': 'application/json'}):
-        stale = app.test_client()
-        with stale.session_transaction() as state:
-            state['_user_id'] = '2147483647:1'
-        response = stale.post('/change_password', headers=headers)
-        if headers == html:
-            assert response.status_code == 302 and response.location == '/login', response.status_code
-            assert 'Bitte melde dich erneut an.' in stale.get(response.location).get_data(as_text=True)
-        else:
-            assert response.status_code == 401
-            assert response.json['code'] == 'authentication_required'
-            assert response.headers['WWW-Authenticate'] == 'Bearer'
-        with stale.session_transaction() as state:
-            assert '_user_id' not in state
-else:
-    assert b'<h1>Not Found</h1>' in missing.data
-    assert api.mimetype == 'text/html' and not api.is_json
-    assert 'X-Request-ID' not in missing.headers
-    assert missing.headers.get('Cache-Control') != 'no-store'
-    assert parse_qs(login.query) == {'next': ['/account?private=not-for-login']}, login
+assert b'Ploudrli' in missing.data and b'Referenz:' in missing.data
+assert missing.headers['X-Request-ID'].encode() in missing.data
+assert missing.headers['Cache-Control'] == api.headers['Cache-Control'] == 'no-store'
+assert api.is_json and api.get_json()['error']
+assert parse_qs(login.query) == {'next': ['/account']}, login
+form = client.get(protected.headers['Location'], headers=html)
+assert b'action="/login?next=/account"' in form.data
+assert b'action="/login?next=/fall"' in client.get('/login?next=/fall', headers=html).data
+for unsafe in ('//foreign.invalid', '/%2Fforeign.invalid', '/not-a-route', '/login'):
+    form = client.get('/login', query_string={'next': unsafe}, headers=html)
+    assert b'action="/login"' in form.data
+    assert b'action="/login?next=' not in form.data
+start = client.get('/?user=synthetic&private=not-for-login', headers=html)
+assert parse_qs(urlsplit(start.headers['Location']).query) == {'next': ['/?user=synthetic']}
+csrf = client.post('/login', headers=html, data={'username': 'synthetic'})
+assert csrf.status_code == 400, csrf.status_code
+assert b'Formular nicht gesendet' in csrf.data
+assert b'Es wurde nichts gespeichert' in csrf.data
+assert b'CSRF token' not in csrf.data
+for headers in (html, {'Accept': 'application/json'}):
+    stale = app.test_client()
+    with stale.session_transaction() as state:
+        state['_user_id'] = '2147483647:1'
+    response = stale.post('/change_password', headers=headers)
+    if headers == html:
+        assert response.status_code == 302 and response.location == '/login', response.status_code
+        assert 'Bitte melde dich erneut an.' in stale.get(response.location).get_data(as_text=True)
+    else:
+        assert response.status_code == 401
+        assert response.json['code'] == 'authentication_required'
+        assert response.headers['WWW-Authenticate'] == 'Bearer'
+    with stale.session_transaction() as state:
+        assert '_user_id' not in state
 """
     env = {
         **os.environ,
-        "CLINIC_MODE": clinic_mode,
         "CLINIC_WEB_ONLY": "0",
         "SPEAKR_SKIP_BACKGROUND_TASKS": "true",
         "RATELIMIT_ENABLED": "false",
@@ -345,6 +338,9 @@ else:
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'errors.db'}",
         "UPLOAD_FOLDER": str(tmp_path / "uploads"),
     }
+    env.pop("CLINIC_MODE", None)
+    if clinic_mode is not None:
+        env["CLINIC_MODE"] = clinic_mode
     result = subprocess.run([sys.executable, "-c", script], cwd=ROOT, env=env,
                             capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, result.stdout + result.stderr

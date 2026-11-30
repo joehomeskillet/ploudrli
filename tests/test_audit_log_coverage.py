@@ -299,7 +299,17 @@ def _tour(owner, reader, recording, token):
     base = f'/api/v1/recordings/{recording.id}'
     client.get(f'/api/recordings/{recording.id}')
     client.get(f'/audio/{recording.id}').close()
-    client.get(f'/audio/{recording.id}?download=true&name={MARK}').close()
+    # Clinic setup: an original-file download needs an explicit audio_export grant.
+    from src.clinic import policy
+
+    def own_audio_export(_user_id):
+        return [policy.Grant('own', frozenset({'audio_export'}))]
+
+    policy.register_grant_provider(own_audio_export)
+    try:
+        client.get(f'/audio/{recording.id}?download=true&name={MARK}').close()
+    finally:
+        policy._grant_providers.remove(own_audio_export)
     client.get(f'/recording/{recording.id}/download/transcript?format={MARK}')
     client.get(f'/recording/{recording.id}/download/summary?format={MARK}')
     headers = csrf_header(client)
@@ -348,9 +358,12 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
         assert audit.flush(timeout=20)
     lines = [r.getMessage() for r in caplog.records if r.name == 'speakr.audit']
     fallback = [line for line in lines if line.startswith('AUDIT-FALLBACK ')]
-    assert len(fallback) >= 8, lines
+    # Clinic answer: the stock transcript, summary and notes downloads are locked
+    # (stock_unversioned_export) and refused before their handler, so they write
+    # no recording.downloaded line; the original-file download writes its own.
+    assert len(fallback) >= 7, lines
     events_in_lines = {json.loads(line[len('AUDIT-FALLBACK '):])['event'] for line in fallback}
-    assert {'recording.viewed', 'recording.media.played', 'recording.downloaded',
+    assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded',
             'auth.login.failed', 'recording.content.read', 'audit.viewed'} <= events_in_lines
     for line in lines:
         for secret in secrets:
@@ -372,9 +385,13 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
 
     rows = rows_after(start)
     names = {row.event for row in rows}
-    assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded', 'recording.downloaded',
-            'recording.edited', 'recording.content.read', 'recording.deleted',
+    # Clinic answer: stock downloads and the hard delete are locked
+    # (stock_unversioned_export, clinical_user_hard_delete), so the tour writes
+    # no recording.downloaded or recording.deleted row.
+    assert {'recording.viewed', 'recording.media.played', 'recording.media.downloaded',
+            'recording.edited', 'recording.content.read',
             'admin.setting.changed', 'auth.login.failed', 'audit.viewed'} <= names, sorted(names)
+    assert not names & {'recording.downloaded', 'recording.deleted'}, sorted(names)
     assert names.isdisjoint(audit.HISTORICAL_EVENTS)
     dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
     for secret in secrets:

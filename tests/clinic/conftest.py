@@ -86,13 +86,13 @@ def _queue_table_quiet(request):
 
 @pytest.fixture
 def clinic_on(monkeypatch):
-    """Clinic mode on, CSRF off (the tests post JSON without a token)."""
-    monkeypatch.setenv('CLINIC_MODE', '1')
+    """CSRF off (the tests post JSON without a token). The clinic policy always applies."""
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', False)
 
 
 @pytest.fixture
 def clinic_off(monkeypatch):
+    """Retired CLINIC_MODE removed from the environment: the product stays the same."""
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', False)
 
@@ -100,7 +100,6 @@ def clinic_off(monkeypatch):
 @pytest.fixture
 def legacy_kis_delivery(monkeypatch):
     """Set the retired flag. It cannot enable a KIS write."""
-    monkeypatch.setenv('CLINIC_MODE', '1')
     monkeypatch.setenv('CLINIC_PROFILE', 'staging')
     monkeypatch.setenv('CLINIC_KIS_DELIVERY_ENABLED', '1')
 

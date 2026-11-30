@@ -150,8 +150,13 @@ def test_global_rename_keeps_the_sample_on_the_next_save(ctx):
     rec = _named_recording(user, {"SPEAKER_00": "Alice", "SPEAKER_01": "Ben"})
     alice = Speaker.query.filter_by(user_id=user.id, name="Alice").first()
 
+    # The stock rename route is locked (speaker_identification); its rename service is used directly.
     r = _client(user).put(f"/speakers/{alice.id}", json={"name": "Alicia"})
-    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.status_code == 403 and r.get_json()["feature"] == "speaker_identification"
+    from src.services.speaker_merge import rename_speaker_in_recordings
+    alice.name = "Alicia"
+    rename_speaker_in_recordings(user.id, "Alice", "Alicia", speaker_id=alice.id, new_speaker_id=alice.id)
+    db.session.commit()
     db.session.expire_all()
     assert db.session.get(Recording, rec.id).speaker_label_map["SPEAKER_00"] == "Alicia"
 
@@ -197,16 +202,21 @@ def _assert_completely_deleted(rec_id, sample_id):
     assert sample is not None and sample.recording_id is None
 
 
-def test_api_v1_batch_delete_is_a_complete_delete(ctx):
+def test_api_v1_batch_delete_is_refused_and_deletes_nothing(ctx):
+    """The hard delete is locked (clinical_user_hard_delete): nothing is removed."""
     user = _user()
     rec_id, sample_id = _with_trail(user)
     storage = MagicMock()
     with patch("src.services.storage.get_storage_service", return_value=storage):
         r = _client(user).delete("/api/v1/recordings/batch", json={"recording_ids": [rec_id]})
-    assert r.status_code == 200, r.get_data(as_text=True)
-    assert r.get_json()["deleted"] == 1
-    storage.delete.assert_called_once_with("local://recordings/x.mp3", missing_ok=True)
-    _assert_completely_deleted(rec_id, sample_id)
+    assert r.status_code == 403, r.get_data(as_text=True)
+    assert r.get_json()["code"] == "clinic_feature_disabled"
+    assert r.get_json()["feature"] == "clinical_user_hard_delete"
+    storage.delete.assert_not_called()
+    db.session.expire_all()
+    assert db.session.get(Recording, rec_id) is not None
+    assert ProcessingJob.query.filter_by(recording_id=rec_id).count() == 1
+    assert db.session.get(SpeakerVoiceSample, sample_id).recording_id == rec_id
 
 
 def test_merge_deletes_originals_through_the_complete_delete():
