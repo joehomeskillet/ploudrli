@@ -159,7 +159,8 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
                 raise AssertionError(f"no row in Aufnahmen: {recordings.inner_text()!r}; responses: {page.responses}") from exc
             link.click()
             correction.wait_for(state="visible", timeout=30000)
-            assert dictation in correction.inner_text()
+            assert correction.get_attribute("data-dictation-id") == dictation
+            assert dictation not in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
             assert correction.locator("[data-pool-name]").inner_text() == "Kein Sekretariat zugeordnet"
             back = page.locator("[data-testid=clinic-correction-back]")
@@ -175,7 +176,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-cell="author"]').inner_text().removeprefix('Diktiert von:').strip()
-            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Schreibdienst:').strip()
+            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Sekretariat:').strip()
             row.click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
@@ -204,7 +205,8 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
                 dispatchEvent(new PopStateEvent('popstate', {state}));
             }""")
             assert _hash(page) == f"#/diktat/{dictation}"
-            assert dictation in correction.inner_text()
+            assert correction.get_attribute("data-dictation-id") == dictation
+            assert dictation not in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
             assert correction.locator("[data-pool-name]").inner_text() == "Kein Sekretariat zugeordnet"
             assert not page.js_errors, page.js_errors

@@ -85,7 +85,7 @@ def _check_pool_links(browser, base, state):
         expect(table.get_by_role("columnheader", name="Diktierrolle", exact=True)).to_be_visible()
         expect(alpha.get_by_text("Diktierend", exact=True)).to_be_visible()
         expect(alpha.get_by_text("Aktiv", exact=True)).to_be_visible()
-        expect(alpha.get_by_text("Kein Pool zugewiesen", exact=True)).to_be_visible()
+        expect(alpha.get_by_text("Kein Sekretariat zugeordnet", exact=True)).to_be_visible()
         assert table.evaluate("el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth")
         assert alpha.get_by_role("cell").evaluate_all("cells => cells.every(cell => getComputedStyle(cell, '::before').content === 'none')")
         action_a = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_A}")
@@ -145,7 +145,7 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
 
         table = view.get_by_role("table", name="Diktierende")
         expect(table.get_by_role("columnheader")).to_have_text([
-            "Anzeigename", "Autorenpools", "Schreibkräfte-Pools", "Diktierrolle", "Kontostatus",
+            "Anzeigename", "Autorenpools", "Sekretariate", "Diktierrolle", "Kontostatus",
         ])
         expect(table.get_by_role("columnheader", name="Diktierrolle", exact=True)).to_be_visible()
         expect(table.locator("tbody").get_by_text("Diktierrolle", exact=True).filter(visible=True)).to_have_count(0)

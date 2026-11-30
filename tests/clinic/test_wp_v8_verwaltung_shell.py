@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # view id -> (hash route, label in admin navigation, heading the page component renders)
 PAGES = {
-    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibpools", "Schreibkräfte-Pools"),
+    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Sekretariate", "Sekretariate"),
     "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
     "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),

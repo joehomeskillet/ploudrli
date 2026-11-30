@@ -29,7 +29,7 @@ _FIXTURES = (browser, live_server)
 # Every entry of the grouped navigation, each exactly once (no Konten/Pools/Fachrechte/
 # Vorlagen duplicates of the composed pages).
 NAV_LABELS = [
-    "Benutzer", "Schreibpools", "Diktierende", "Verzeichnis",
+    "Benutzer", "Sekretariate", "Diktierende", "Verzeichnis",
     "Kategorien", "Regeln", "Spalten", "Wortschatz", "Befehle und Vorlagen",
     "Abnahme",
     "Vorgaben", "Sprachprofile", "Import", "Verarbeitung", "Diktatverlauf und Statistik",

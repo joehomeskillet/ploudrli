@@ -75,7 +75,7 @@ _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
-    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
+    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
@@ -445,7 +445,7 @@ def create_blueprint(
             abort(403)
         if name == 'send' and not row.is_report:
             return _problem(409, 'not_sendable_type',
-                            detail='Nur Berichte können an den Schreibdienst gesendet werden.')
+                            detail='Nur Berichte können an das Sekretariat gesendet werden.')
         if row is None or authorize(actor, permission, row) is not True:
             abort(403 if author_only else 404)
         key, expected = _command_headers(target)
@@ -639,7 +639,7 @@ def create_blueprint(
             return {'direct_destination': 'Eigene Korrektur'}
         if target.mode == 'person':
             recipient = db.session.get(User, target.recipient_user_ids[0])
-            return {'direct_destination': f'Schreibdienst ({recipient.username})' if recipient else 'Schreibdienst'}
+            return {'direct_destination': f'Sekretariat ({recipient.username})' if recipient else 'Sekretariat'}
         if target.mode == 'staff_pool':
             staff_pools = [pool for pool in staff_pools if pool.id in target.target_ids]
         return {'staff_service_names': pools.staff_service_names(staff_pools)}

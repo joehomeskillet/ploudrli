@@ -282,12 +282,12 @@ def _show_admin_pools(page, base: str) -> None:
     _open_admin(page, base)
     _expand_admin_nav(page)
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
-    pools = nav.get_by_role("button", name="Schreibpools", exact=True)
+    pools = nav.get_by_role("button", name="Sekretariate", exact=True)
     pools.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     assert pools.count() == 1
     pools.click()
     view = page.get_by_test_id("clinic-v8-view-admin-pools")
-    view.get_by_role("heading", name="Schreibkräfte-Pools", exact=True).wait_for(
+    view.get_by_role("heading", name="Sekretariate", exact=True).wait_for(
         state="visible", timeout=SHOW_TIMEOUT_MS
     )
 
@@ -321,7 +321,7 @@ PAGES: tuple[PageEntry, ...] = (
     PageEntry("P07", "Prüfen und Freigeben", "review", ("typist",), navigation.show_review),
     PageEntry("P08", "Archiv", "archive", ("author",), navigation.show_archive),
     PageEntry("P09", "Dateien und Geräteimport", "import", ("admin",), navigation.show_import),
-    PageEntry("P10", "Schreibkräfte-Pools", "admin/pools", ("admin",), _show_admin_pools),
+    PageEntry("P10", "Sekretariate", "admin/pools", ("admin",), _show_admin_pools),
     PageEntry("P11", "Diktierende und Autorenpools", "admin/authors", ("admin",), navigation.show_authors),
     PageEntry("P12", "Benutzer und Rollen", "admin/accounts", ("admin",), _show_admin_accounts),
     PageEntry("P13", "Wortschatz", "resources", ("author", "typist", "lead", "admin"), navigation.show_vocabulary),

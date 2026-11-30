@@ -530,7 +530,7 @@ describe('configured worklist columns', () => {
 describe('LY-04 next actor, scoped columns and sort label', () => {
     it('names the next actor for the author, assigned typist and lead on scoped rows', () => {
         const assigned = row('1', { status: 'zu_korrigieren', assignee_user_id: 9, assignee: { id: '9', display_name: 'A. Muster' } });
-        expect(nextActorText(assigned, 7)).toBe('Schreibdienst korrigiert – Sie müssen nichts tun');
+        expect(nextActorText(assigned, 7)).toBe('Sekretariat korrigiert – Sie müssen nichts tun');
         expect(nextActorText(assigned, 9)).toBe('Ihnen zugeteilt – bitte korrigieren');
         expect(nextActorText(assigned, 8)).toBe('Korrektur durch A. Muster');
         expect(nextActorText(row('1', { status: 'zu_korrigieren', recipient: null, staff_pools: [{ id: 'p', name: 'Bern' }] }), 8)).toBe('Noch nicht zugeteilt');

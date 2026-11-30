@@ -493,7 +493,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // templates/admin.html: a GET the API authorises; a page is withheld when it answers 403. 'admin' marks the
             // probes that reach the routes outside /api/clinic/v1.
             const CLINIC_ADMIN_VIEWS = [
-                { view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Schreibkräfte-Pools', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
+                { view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Sekretariate', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
                 { view: 'clinic-admin-authors', hash: '#/verwaltung/diktierende', label: 'Diktierende und Autorenpools', tag: 'clinic-authors-view', probe: '/admin/users', admin: true },
                 { view: 'clinic-admin-users', hash: '#/verwaltung/benutzer', label: 'Benutzer und Rollen', tag: 'clinic-users-view', probe: '/admin/users', admin: true },
                 { view: 'clinic-admin-vocabulary', hash: '#/verwaltung/wortschatz', label: 'Wortschatz', tag: 'clinic-vocabulary-view', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all' },

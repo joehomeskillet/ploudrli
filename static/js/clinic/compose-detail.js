@@ -52,11 +52,11 @@ export const TEXT = Object.freeze({
     reload: 'Aktuellen Stand laden',
     mismatch: 'Der Stand passt nicht zum angeforderten Diktat. Bitte neu laden.',
     author: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Sekretariat',
     takeover: 'Übernahme',
     target: 'Versandziel',
     goesTo: 'Geht an',
-    noPool: 'Kein Schreibdienst zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     noTakeover: 'Nicht übernommen',
     noTarget: 'Kein Versandziel',
     unknownPerson: 'Unbekannt',
@@ -340,7 +340,7 @@ export function createDetailViewController(options) {
             pool: pools.length ? pools.join(', ') : TEXT.noPool,
             takeover: personText(d.takeover) || TEXT.noTakeover,
             target: routingLabel(d.routing_target),
-            // «Geht an» falls back to the assigned Schreibdienst once the dictation is no longer a draft.
+            // «Geht an» falls back to the assigned Sekretariat once the dictation is no longer a draft.
             goesTo: d.routing_target?.label || (pools.length ? pools.join(', ') : TEXT.noTarget),
             recordingTime: time.text,
             recordingFallback: time.fallback,
@@ -674,7 +674,7 @@ const DetailBody = {
         <h2>{{ TEXT.metadata }}</h2>
         <dl>
           <div class="metadata-pair"><dt>{{ TEXT.author }}</dt><dd data-testid="author">{{ c.header().author }}</dd></div>
-          <div class="metadata-pair"><dt>{{ c.sentReport() ? 'Sekretariat' : TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
+          <div class="metadata-pair"><dt>{{ TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.takeover }}</dt><dd data-testid="takeover">{{ c.header().takeover }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.target }}</dt><dd data-testid="routing-target">{{ c.header().target }}</dd></div>
           <div class="metadata-pair">

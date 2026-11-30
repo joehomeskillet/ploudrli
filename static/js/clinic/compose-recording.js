@@ -145,7 +145,7 @@ export const TEXT = Object.freeze({
     info: 'Aufnahmeinformationen',
     authorHint: 'Angemeldete Person. Sie kann hier nicht geändert werden.',
     titleHint: 'Ein Titel ist erforderlich, bevor die Aufnahme startet.',
-    storageNote: '„Entwurf sichern“ speichert die Aufnahme auf dem Server. Mit „Einreichen“ geben Sie sie an den Schreibdienst weiter.',
+    storageNote: '„Entwurf sichern“ speichert die Aufnahme auf dem Server. Mit „Einreichen“ geben Sie sie an das Sekretariat weiter.',
     state: 'Stand',
     noValue: '–',
     cancel: 'Abbrechen',
@@ -229,7 +229,7 @@ export function isAudioFile(file) {
 const SEND_REFUSALS = Object.freeze({
     AUDIO_REQUIRED: 'Für diesen Entwurf liegt keine gültige Audiofassung vor.',
     NOT_DRAFT: 'Das Diktat ist kein neuer Entwurf mehr. Bitte den aktuellen Stand öffnen.',
-    NO_STAFF_POOL: 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
+    NO_STAFF_POOL: 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.',
     STALE_VERSION: 'Der Entwurf oder die Vorgabe wurde geändert. Bitte das Ziel erneut prüfen.',
     RECIPIENT_NOT_ELIGIBLE: 'Das gewählte Ziel ist nicht mehr verfügbar. Bitte das Ziel erneut prüfen.',
     CHOICE_DISABLED: 'Die erlaubten Ziele haben sich geändert. Bitte das Ziel erneut prüfen.',
@@ -300,12 +300,7 @@ export function createRecordingViewController(options) {
     let plannedDirectDestination = '';
     const serviceNames = (names) => Array.isArray(names)
         ? names.filter((name) => typeof name === 'string' && name.trim()) : [];
-    const singleService = (name) => /\bSchreibdienst\b/i.test(name) ? name : 'Schreibdienst ' + name;
-    const availableServicesLabel = (names) => {
-        if (!names.length) return '';
-        const services = names.length === 1 ? singleService(names[0]) : 'Schreibdienste ' + names.join(', ');
-        return 'Für diesen Bericht verfügbar: ' + services;
-    };
+    const availableServicesLabel = (names) => names.length ? 'Für diesen Bericht verfügbar: ' + names.join(', ') : '';
     const directDestination = (data) => typeof data?.direct_destination === 'string' ? data.direct_destination : '';
     let draft = null;
     let resumedDraftId = opts.draftId || null;
@@ -575,7 +570,7 @@ export function createRecordingViewController(options) {
         if (fileTarget?.mode === 'self_correction') return 'Sie korrigieren den Bericht selbst.';
         if (typeof fileTarget?.label === 'string' && fileTarget.label.trim()) return `Ziel beim Einreichen: ${fileTarget.label}`;
         if (routing === 'routingPending') return 'Das Ziel wird geprüft …';
-        return 'Der Schreibdienst konnte noch nicht bestätigt werden.';
+        return 'Das Sekretariat konnte noch nicht bestätigt werden.';
     }
 
     function receipt() {
@@ -1485,8 +1480,7 @@ export function createRecordingViewController(options) {
             && (useRecognition === true || ['PENDING', 'RUNNING'].includes(asrStatus));
         const secretariat = allowed() && !state.disposed && (starting || s.recordingType ? takeSecretariat : defaultSecretariat);
         const retry = retryingTake();
-        const destination = plannedDirectDestination || (plannedServices.length === 1 ? singleService(plannedServices[0])
-            : plannedServices.length ? 'Schreibdienste ' + plannedServices.join(', ') : '');
+        const destination = plannedDirectDestination || plannedServices.join(', ');
         const audience = !allowed() || state.disposed || pendingSend || savingDefault || submission === 'notDraft' ? null
             : submission === 'submitted' ? confirmedAudience
             : sendPreview ? targetAudience()

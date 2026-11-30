@@ -10,7 +10,7 @@
  * The primary label uses the current authorized case reference when available (W16).
  * The dictation-properties-ui panel is not mounted: it is a validate-only form with
  * title and recipient inputs and is not bound to the selected dictation.
- * Role separation (V8 P02): "Diktiert von", "Schreibdienst" and "Übernommen
+ * Role separation (V8 P02): "Diktiert von", "Sekretariat" and "Übernommen
  * von" are three separate columns fed by the additive row fields dictated_by,
  * staff_pools and lease_holder (staff display names only). The detail panel is
  * rendered only while a row is selected; without a selection no column is reserved.
@@ -147,8 +147,8 @@ export const TEXT = Object.freeze({
     acceptance: 'Pflichtfreigabe',
     history: 'Verlauf',
     close: 'Details schliessen',
-    noPool: 'Kein Schreibdienst zugeordnet',
-    subline: 'Diktate nach Schreibdienst und diktierender Person bearbeiten.',
+    noPool: 'Kein Sekretariat zugeordnet',
+    subline: 'Diktate nach Sekretariat und diktierender Person bearbeiten.',
     kpiAll: 'Alle Diktate',
     kpiOpen: 'Offen',
     kpiWorking: 'In Bearbeitung',
@@ -177,7 +177,7 @@ export const TEXT = Object.freeze({
 export const LIST_COLUMNS = Object.freeze([
     { key: 'status', label: 'Status' },
     { key: 'priority', label: 'Priorität' },
-    { key: 'staff_pools', label: 'Schreibdienst' },
+    { key: 'staff_pools', label: 'Sekretariat' },
     { key: 'dictated_by', label: 'Diktiert von' },
     { key: 'source_kind', label: 'Quelle' },
     { key: 'duration_seconds', label: 'Dauer' },
@@ -227,8 +227,8 @@ export function nextActorText(row, userId = null) {
     const name = assigneeName(row);
     if (assigned == null && !name) return 'Noch nicht zugeteilt';
     if (isViewer(assigned)) return correcting ? 'Ihnen zugeteilt – bitte korrigieren' : 'Ihnen zugeteilt – bitte schreiben';
-    if (isAuthor && correcting) return 'Schreibdienst korrigiert – Sie müssen nichts tun';
-    if (!name) return 'Dem Schreibdienst zugeteilt';
+    if (isAuthor && correcting) return 'Sekretariat korrigiert – Sie müssen nichts tun';
+    if (!name) return 'Dem Sekretariat zugeteilt';
     return (correcting ? 'Korrektur durch ' : 'Schreibt: ') + name;
 }
 
@@ -1356,7 +1356,7 @@ export const WorklistView = {
           <div ref="tableScroll" class="table-container">
             <div v-if="!tableView && c.refresh.hasLoaded.value" class="record-column-head record-row-grid" aria-hidden="true">
               <span class="record-time">Zeit</span><span class="record-text">Aufnahme</span>
-              <span class="record-author">Diktiert von</span><span class="record-team">Schreibdienst</span>
+              <span class="record-author">Diktiert von</span><span class="record-team">Sekretariat</span>
               <span class="record-workflow">Status</span><span class="record-duration">Dauer</span>
             </div>
             <div v-if="showEmptyNotice" class="record-empty" data-testid="empty-state">
@@ -1395,11 +1395,11 @@ export const WorklistView = {
                       <span class="record-subtitle">
                         <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                         {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
-                        <span class="record-tablet-team"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                        <span class="record-tablet-team"><span class="cl-sr-only">Sekretariat: </span>{{ c.cell(row, 'staff_pools') }}</span>
                       </span>
                     </span>
                     <span class="record-author" data-cell="author"><span class="cl-sr-only">Diktiert von: </span>{{ c.cell(row, 'dictated_by') }}</span>
-                    <span class="record-team" data-cell="pool"><span class="cl-sr-only">Schreibdienst: </span>{{ c.cell(row, 'staff_pools') }}</span>
+                    <span class="record-team" data-cell="pool"><span class="cl-sr-only">Sekretariat: </span>{{ c.cell(row, 'staff_pools') }}</span>
                     <span class="record-workflow">
                       <span class="status record-status" :class="c.statusTone(row)">
                         <i class="fa-regular" :class="c.statusTone(row) === 'erledigt' ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
@@ -1495,7 +1495,7 @@ export const WorklistView = {
                 </div>
                 <div class="detail-info" v-if="c.selectedRow.value">
                   <div class="detail-line"><span>Diktiert von</span><span>{{ c.cell(c.selectedRow.value, 'dictated_by') }}</span></div>
-                  <div class="detail-line"><span>Schreibdienst</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
+                  <div class="detail-line"><span>Sekretariat</span><span>{{ c.cell(c.selectedRow.value, 'staff_pools') }}</span></div>
                   <div class="detail-line"><span>Übernommen von</span><span>{{ c.cell(c.selectedRow.value, 'lease_holder') }}</span></div>
                   <div class="detail-line"><span>Quelle</span><span>{{ c.cell(c.selectedRow.value, 'source_kind') }}</span></div>
                   <div class="detail-line"><span>Dauer</span><span>{{ c.cell(c.selectedRow.value, 'duration_seconds') }}</span></div>
