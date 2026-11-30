@@ -239,7 +239,8 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
     if page_id == "P02":
         table_toggle = page.get_by_test_id("worklist-table-toggle")
         touch_target(table_toggle)
-        table_toggle.click()
+        # The row capture above already switched to the table view (SA-28); a second click would leave it.
+        expect(table_toggle).to_have_attribute("aria-pressed", "true")
         touch_target(page.locator(".worktable th.check label"))
         touch_target(page.locator(".worktable td.check label").first)
         for name in ("filter", "view"):

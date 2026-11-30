@@ -3,6 +3,8 @@
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
+
 from src.app import app, db
 from src.clinic import agent_channel, import_centre, import_source_config, policy
 from src.clinic.config import dev_defaults
@@ -15,6 +17,13 @@ from test_wp_v8_import_routes import _client
 
 
 PREFIX = "/api/clinic/v1/imports/"
+
+
+@pytest.fixture(autouse=True)
+def _csrf_enabled(monkeypatch):
+    # SA-29: the route now runs in this process. Other modules turn CSRF off for the
+    # whole process at import (tests/test_recording_list_batch.py).
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
 
 
 def _call(client, method, path, body, *, key=None, csrf=True):

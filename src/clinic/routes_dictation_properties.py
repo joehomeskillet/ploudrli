@@ -46,12 +46,15 @@ def content_unlocked(user_id: int, dictation_id: str) -> bool:
 def recording_content_unlocked(user_id: int, recording_id: int) -> bool:
     if not has_request_context() or "clinic_dictation_protection" not in current_app.extensions:
         return True
+    from src.clinic.policy import preloaded_dictation
     from src.clinic.web_ingest import dictation_for_recording
 
-    try:
-        dictation = dictation_for_recording(recording_id)
-    except MultipleResultsFound:
-        return False
+    preloaded, dictation = preloaded_dictation(recording_id)
+    if not preloaded:
+        try:
+            dictation = dictation_for_recording(recording_id)
+        except MultipleResultsFound:
+            return False
     return dictation is None or content_unlocked(user_id, dictation.id)
 
 

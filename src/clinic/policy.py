@@ -26,6 +26,7 @@ action to evaluate current staff links and scoped denies.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable
@@ -86,6 +87,39 @@ class Decision:
 
 _POOL_POLICY = 'clinic_pool_policy'
 _adapter_input: ContextVar[RecordingFacts | None] = ContextVar('clinic_pool_input', default=None)
+_preloaded: ContextVar[dict | None] = ContextVar('clinic_preloaded_dictations', default=None)
+
+
+@contextmanager
+def preloaded_dictations(recording_ids: Iterable[int]):
+    """Resolve the dictations of a list's recordings in one batch for the checks inside the block.
+
+    Without it every row of a list runs its own dictation lookups. Recordings
+    linked to several dictations stay out, so they keep the per-row lookup.
+    """
+    from src.clinic.web_ingest import dictations_for_recordings
+    from src.database import db
+    from src.models import Recording
+
+    ids = list(set(recording_ids))
+    ambiguous: set[int] = set()
+    found = dictations_for_recordings(ids, ambiguous=ambiguous, fresh=True) if ids else {}
+    # Keep the recordings loaded: the identity map holds them only weakly.
+    sources = [rec for start in range(0, len(ids), 500)
+               for rec in db.session.query(Recording).filter(Recording.id.in_(ids[start:start + 500]))]
+    token = _preloaded.set({rid: found.get(rid) for rid in ids if rid not in ambiguous})
+    try:
+        yield sources
+    finally:
+        _preloaded.reset(token)
+
+
+def preloaded_dictation(recording_id: int) -> tuple[bool, object | None]:
+    """(True, dictation or None) when the enclosing list preloaded this recording, else (False, None)."""
+    cache = _preloaded.get()
+    if cache is None or recording_id not in cache:
+        return False, None
+    return True, cache[recording_id]
 
 
 def recording_type_denial(dictation, user_id: int, action: str, *, source=None) -> Decision | None:
@@ -122,16 +156,22 @@ def _pool_decision(subject: Subject, action: str, rec: RecordingFacts) -> Decisi
 
     from src.clinic.models import ClinicDictation
 
-    dictation = (
-        ClinicDictation.query.filter_by(recording_id=rec.recording_id).populate_existing().one_or_none()
-    )
-    if dictation is None:
+    preloaded, dictation = preloaded_dictation(rec.recording_id)
+    if preloaded:
+        anchored = dictation is not None and dictation.recording_id == rec.recording_id
+    else:
+        dictation = (
+            ClinicDictation.query.filter_by(recording_id=rec.recording_id).populate_existing().one_or_none()
+        )
+        anchored = dictation is not None
+    if not anchored:
         from src.clinic.web_ingest import dictation_for_recording
         from src.database import db
         from src.models import Recording
 
         # Web capture may leave a separate worker recording behind the clinic anchor.
-        dictation = dictation_for_recording(rec.recording_id)
+        if not preloaded:
+            dictation = dictation_for_recording(rec.recording_id)
         if dictation is None or dictation.is_report:
             return recording_type_denial(
                 dictation, subject.user_id, action, source=db.session.get(Recording, rec.recording_id))
