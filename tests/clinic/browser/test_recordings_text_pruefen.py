@@ -218,7 +218,9 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
         long_row.scroll_into_view_if_needed()
         _capture(page, f'aufnahmen-{size}-{theme}-status')
 
-        action.click()
+        # The details check needs a seeded dictation without an original: since FX-AUDIO-02 a
+        # stored original without audio reads "Audio wird noch vorbereitet", not "keine Wiedergabe".
+        no_team.click()
         page.get_by_test_id('clinic-dictation-link-detail').click()
         identifier = page.get_by_test_id('full-dictation-id')
         expect(identifier).to_be_visible()
