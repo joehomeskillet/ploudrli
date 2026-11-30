@@ -177,6 +177,7 @@
                     '#/system/statistik': {'tab': 'stats', 'label': 'Systemstatistik'},
                     '#/system/einstellungen': {'tab': 'settings', 'label': 'Systemeinstellungen'},
                     '#/system/modelle': {'tab': 'models', 'label': 'Modellwahl'},
+                    '#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'},
                     '#/system/audit': {'tab': 'audit', 'label': 'Systemprotokoll'},
                 } %}
                 {% for hash, section in clinic_system_sections.items() %}
@@ -441,6 +442,7 @@
                 </div>
 
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
+                <clinic-recording-templates v-if="activeTab === 'recording-templates'"></clinic-recording-templates>
                 <!-- System Settings Tab -->
                 {% set clinic_setting_labels = {
                     'asr_async_jobs': 'Transkription im Hintergrund',
@@ -978,6 +980,7 @@
             createApp({
             components: {
                 ClinicModelSelection: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-task-models.js', v=app_version) }}")),
+                ClinicRecordingTemplates: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-recording-templates.js', v=app_version) }}")),
             },
             setup() {
                 
@@ -2285,7 +2288,7 @@
         const systemDefs = team ? [] : Object.values(clinicSystemSections).map(({ tab, label }) => ({ id: tab, label, system: true }));
         const NAV_GROUPS = [
             { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
-            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'acceptance'] },
+            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
             { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs'],
                 more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
             { id: 'reports', label: 'Auswertungen', ids: ['stats'],
