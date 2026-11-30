@@ -7785,8 +7785,10 @@
       "then": [
         "Kein solcher Bestandteil für Diktatfunktionen."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-003"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8065,8 +8067,10 @@
       "then": [
         "Validator schlägt fehl; Webalternative separat erfassen."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-017"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8105,8 +8109,10 @@
       "then": [
         "Validierung/Gate verweigert; nur explizite neue Nutzerentscheidung kann Scope verändern."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-019"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8125,8 +8131,10 @@
       "then": [
         "Paketstatus passed, Produktstatus not_run/blocked; keine 1:1-Freigabe."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-020"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     }

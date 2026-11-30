@@ -247,6 +247,11 @@
       "sha256": "c5dec20f4eaccbac0453c84164eb7fc66b781c57710eaa215efc12193fdd0f2e"
     },
     {
+      "path": "evidence/staging-acceptance-2026-12.json",
+      "bytes": 62649,
+      "sha256": "cea7c0b916caa343f16b638784bbf4b8d88685f31773dc46a59684b3edeaf2f8"
+    },
+    {
       "path": "evidence/upstream-lock.json",
       "bytes": 1647,
       "sha256": "8162a539c210103cde588dfe921cddc4b33e0955c928b95261aa99993917b2fd"
@@ -538,8 +543,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 274010,
-      "sha256": "b0777c1eb6a147777806503328089bef3cebd597d3bfac9e5fdb9cedf9ff2b2b"
+      "bytes": 274378,
+      "sha256": "0bea5a3d4b63b20843c5b228122448e02147676ab59312011eda3306c9bb4391"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",
