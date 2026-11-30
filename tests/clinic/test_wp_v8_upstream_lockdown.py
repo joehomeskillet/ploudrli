@@ -127,12 +127,24 @@ def test_vector_store_tab_is_absent_with_clinic_on_and_off(clinic_pages, upstrea
 
 def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):
     for pages in (clinic_pages, upstream_pages):
-        for marker in ('id="tab-account"', 'id="tab-preferences"', 'id="tab-organize"', 'id="tab-templates"',
+        for marker in ('id="tab-account"', 'id="tab-preferences"',
                        'id="tab-about"', 'v8-focus', 'data-recorder-only-hint'):
             assert marker in pages["/account"], marker
         for slug in ("statistik", "einstellungen", "audit"):
             assert pages["/admin"].count(f'href="#/system/{slug}"') == 1, slug
         assert 'id="clinic-admin-root"' in pages["/admin"]
+
+
+def test_account_has_no_speakr_organize_or_template_tabs(clinic_pages, upstream_pages):
+    # ACC-03 (Q-F1): the Speakr "Tags & folders" and "Templates" tabs, their panels, their
+    # inline JS and their scripts are gone; /account keeps Account, Preferences and About.
+    for pages in (clinic_pages, upstream_pages):
+        body = pages["/account"]
+        for absent in ('id="tab-organize"', 'id="tab-templates"', 'id="content-organize"',
+                       'id="content-templates"', 'id="tagModal"', 'id="folderModal"',
+                       "js/folder-tree.js", "js/organizer-modals.js", "function loadTemplates(", "function loadTags("):
+            assert absent not in body, absent
+        assert body.count('class="tab is-active"') + body.count('class="tab"') == 3
 
 
 def test_account_offers_the_ploudrli_source_and_keeps_the_speakr_attribution(clinic_pages, upstream_pages):

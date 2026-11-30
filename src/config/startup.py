@@ -26,6 +26,10 @@ from flask import current_app
 # start_single_instance() below rather than calling it directly, so that
 # adding a new one forces the question "which process should run this?" to be
 # answered rather than skipped.
+#
+# The lock names keep their historic 'speakr.' prefix on purpose. They are
+# durable cross-process keys: during a rolling update an old and a new process
+# must elect on the same name, or both would own the job queue at once.
 JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
@@ -68,16 +72,26 @@ def start_single_instance(app, lock_name, start, description):
         return False
 
 
+SKIP_BACKGROUND_TASKS_ENV = 'PLOUDRLI_SKIP_BACKGROUND_TASKS'
+# The old name stays accepted: the container entrypoint, maintenance scripts
+# and existing deployments still set it.
+LEGACY_SKIP_BACKGROUND_TASKS_ENV = 'SPEAKR_SKIP_BACKGROUND_TASKS'
+
+
 def background_tasks_skipped():
     """True when this process must start no background work at all.
 
-    Set SPEAKR_SKIP_BACKGROUND_TASKS=true before importing src.app in a
-    one-off command (such as scripts/clean_unreferenced_files.py) that runs
-    next to a live server. Such a process would otherwise take part in the
-    elections below and, on winning one, recover the server's running jobs or
-    start a second scheduler.
+    Set PLOUDRLI_SKIP_BACKGROUND_TASKS=true (or the old name
+    SPEAKR_SKIP_BACKGROUND_TASKS=true) before importing src.app in a one-off
+    command (such as scripts/clean_unreferenced_files.py) that runs next to a
+    live server. Such a process would otherwise take part in the elections
+    below and, on winning one, recover the server's running jobs or start a
+    second scheduler. Either name set to true skips.
     """
-    return os.environ.get('SPEAKR_SKIP_BACKGROUND_TASKS', '').strip().lower() in ('1', 'true', 'yes')
+    return any(
+        os.environ.get(name, '').strip().lower() in ('1', 'true', 'yes')
+        for name in (SKIP_BACKGROUND_TASKS_ENV, LEGACY_SKIP_BACKGROUND_TASKS_ENV)
+    )
 
 
 def scheduled_deletion_due():

@@ -1,4 +1,4 @@
-"""SA-DB, DB-01: the startup migration drops Speakr-only tables and nothing else."""
+"""SA-DB, DB-01, DB-03: the startup migration drops Speakr-only tables and nothing else."""
 
 import os
 import sqlite3
@@ -57,6 +57,11 @@ def _legacy_schema(engine):
             "status VARCHAR(20) NOT NULL, next_retry_at DATETIME)"))
         connection.execute(text(
             "CREATE INDEX idx_delivery_status_retry ON webhook_delivery (status, next_retry_at)"))
+        connection.execute(text(
+            "CREATE TABLE api_token (id INTEGER PRIMARY KEY, "
+            'user_id INTEGER NOT NULL REFERENCES "user"(id), token_hash VARCHAR(64) NOT NULL, '
+            "scopes TEXT, sso_client_id VARCHAR(255))"))
+        connection.execute(text("CREATE UNIQUE INDEX ix_api_token_token_hash ON api_token (token_hash)"))
         connection.execute(text("INSERT INTO \"user\" (id, username) VALUES (1, 'synthetic-a'), (2, 'synthetic-b')"))
         connection.execute(text("INSERT INTO recording (id, user_id, title) VALUES (10, 1, 'Diktat A'), (11, 2, 'Diktat B')"))
         connection.execute(text(
@@ -68,6 +73,8 @@ def _legacy_schema(engine):
             "INSERT INTO webhook (id, user_id, name, url) VALUES (5, 1, 'Hook', 'https://hook.invalid/a')"))
         connection.execute(text(
             "INSERT INTO webhook_delivery (webhook_id, status) VALUES (5, 'success'), (5, 'pending')"))
+        connection.execute(text(
+            "INSERT INTO api_token (user_id, token_hash) VALUES (1, 'synthetic-hash-a'), (2, 'synthetic-hash-b')"))
 
 
 def _kept_rows(engine):
@@ -83,6 +90,7 @@ def test_no_model_maps_a_dropped_table():
     assert not hasattr(src.models, "InquireSession")
     assert not hasattr(src.models, "Webhook")
     assert not hasattr(src.models, "WebhookDelivery")
+    assert not hasattr(src.models, "APIToken")
 
 
 def test_fresh_schema_has_nothing_to_drop(engine):
@@ -95,7 +103,8 @@ def test_fresh_schema_has_nothing_to_drop(engine):
 
 
 DROPS = ["DROP TABLE IF EXISTS push_subscriptions", "DROP TABLE IF EXISTS inquire_session",
-         "DROP TABLE IF EXISTS webhook_delivery", "DROP TABLE IF EXISTS webhook"]
+         "DROP TABLE IF EXISTS webhook_delivery", "DROP TABLE IF EXISTS webhook",
+         "DROP TABLE IF EXISTS api_token"]
 
 
 def _fk_engine(path):
@@ -131,7 +140,7 @@ def test_upgrade_drops_tables_and_keeps_the_rest(engine, connection_bind):
     with engine.connect() as connection:
         leftovers = connection.execute(text(
             "SELECT name FROM sqlite_master WHERE tbl_name IN "
-            "('push_subscriptions', 'inquire_session', 'webhook', 'webhook_delivery')")).fetchall()
+            "('push_subscriptions', 'inquire_session', 'webhook', 'webhook_delivery', 'api_token')")).fetchall()
     assert leftovers == []
 
 
@@ -172,6 +181,7 @@ def test_refuses_to_drop_a_table_a_kept_table_references(engine):
         assert connection.execute(text("SELECT COUNT(*) FROM push_subscriptions")).scalar() == 2
         assert connection.execute(text("SELECT COUNT(*) FROM inquire_session")).scalar() == 2
         assert connection.execute(text("SELECT COUNT(*) FROM webhook_delivery")).scalar() == 2
+        assert connection.execute(text("SELECT COUNT(*) FROM api_token")).scalar() == 2
 
 
 def test_refuses_to_drop_webhook_while_a_kept_table_references_it(engine):
@@ -204,7 +214,7 @@ def test_postgresql_also_drops_the_owned_sequence(monkeypatch):
             return True
 
         def get_table_names(self):
-            return ["user", "push_subscriptions", "inquire_session", "webhook_delivery", "webhook"]
+            return ["user", "push_subscriptions", "inquire_session", "webhook_delivery", "webhook", "api_token"]
 
         def get_foreign_keys(self, table):
             return []
@@ -216,7 +226,8 @@ def test_postgresql_also_drops_the_owned_sequence(monkeypatch):
     assert ran == ["DROP TABLE IF EXISTS push_subscriptions", "DROP SEQUENCE IF EXISTS push_subscriptions_id_seq",
                    "DROP TABLE IF EXISTS inquire_session", "DROP SEQUENCE IF EXISTS inquire_session_id_seq",
                    "DROP TABLE IF EXISTS webhook_delivery", "DROP SEQUENCE IF EXISTS webhook_delivery_id_seq",
-                   "DROP TABLE IF EXISTS webhook", "DROP SEQUENCE IF EXISTS webhook_id_seq"]
+                   "DROP TABLE IF EXISTS webhook", "DROP SEQUENCE IF EXISTS webhook_id_seq",
+                   "DROP TABLE IF EXISTS api_token", "DROP SEQUENCE IF EXISTS api_token_id_seq"]
     assert bind.ran == ran
 
 
@@ -235,6 +246,8 @@ def test_app_start_on_an_upgraded_speakr_database_drops_the_tables(tmp_path):
                 "0, 's', '[]', 1, 0, 0, '2026-01-01', '2026-01-01')")
     con.execute("INSERT INTO webhook_delivery (webhook_id, event_id, event_type, payload, attempt_count, status, "
                 "created_at) VALUES (7, 'e1', 'recording.created', '{}', 0, 'pending', '2026-01-01')")
+    con.execute("INSERT INTO api_token (id, user_id, token_hash, name, created_at, revoked) "
+                "VALUES (77, 1, 'synthetic-hash', 'cli', '2026-01-01', 0)")
     con.commit()
     con.close()
 
@@ -251,3 +264,43 @@ def test_app_start_on_an_upgraded_speakr_database_drops_the_tables(tmp_path):
     con = sqlite3.connect(path)
     assert con.execute('SELECT id, username, password FROM "user"').fetchall() == [(1, "synthetic", "hash")]
     con.close()
+
+
+def test_historical_api_token_audit_rows_stay_readable(tmp_path):
+    """DB-03: audit rows written by an API token survive the api_token drop."""
+    from src.models import AuditEvent
+    from src.services.audit import ACTOR_KINDS
+
+    assert "api_token" in ACTOR_KINDS
+    path = str(tmp_path / "audit.db")
+    con = sqlite3.connect(path)
+    with open(SCHEMA) as fh:
+        con.executescript(fh.read())
+    con.execute('INSERT INTO "user" (id, username, email, password) VALUES (1, \'synthetic\', \'s@example.invalid\', \'hash\')')
+    con.execute("INSERT INTO api_token (id, user_id, token_hash, name, created_at, revoked) "
+                "VALUES (77, 1, 'synthetic-hash', 'cli', '2026-01-01', 0)")
+    con.execute("CREATE TABLE audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at DATETIME NOT NULL, "
+                "event VARCHAR(48) NOT NULL, event_group VARCHAR(12) NOT NULL, actor_kind VARCHAR(12) NOT NULL, "
+                "actor_user_id INTEGER, actor_token_id INTEGER, ip VARCHAR(45), user_agent VARCHAR(160), "
+                "recording_id INTEGER, recording_owner_id INTEGER, target_user_id INTEGER, group_id INTEGER, "
+                "outcome VARCHAR(8) NOT NULL, details JSON, dedup_key VARCHAR(80))")
+    con.execute("INSERT INTO audit_event (id, created_at, event, event_group, actor_kind, actor_user_id, "
+                "actor_token_id, recording_id, outcome) VALUES (3, '2026-01-02 08:00:00', 'recording.view', "
+                "'access', 'api_token', 1, 77, 10, 'success')")
+    con.commit()
+    con.close()
+
+    app = Flask("db03_audit_test")
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    db.init_app(app)
+    with app.app_context():
+        initialize_database(app)
+        assert "api_token" not in inspect(db.engine).get_table_names()
+        row = db.session.get(AuditEvent, 3).to_dict()
+
+    assert row["actor_kind"] == "api_token"
+    assert row["actor_user_id"] == 1
+    assert row["actor_token_id"] == 77
+    assert row["event"] == "recording.view"
+    assert row["recording_id"] == 10

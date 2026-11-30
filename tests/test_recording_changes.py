@@ -23,10 +23,9 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import (APIToken, Recording, RecordingTag, RecordingTombstone,
+from src.models import (Recording, RecordingTag, RecordingTombstone,
                         Speaker, SystemSetting, Tag, User)
 from src.services import recording_changes as rc
-from tests.clinic.clinic_support import hash_legacy_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 PAST = datetime(2020, 1, 1, 12, 0, 0)
@@ -67,7 +66,6 @@ def world():
         RecordingTombstone.query.filter(RecordingTombstone.user_id.in_(users)).delete(synchronize_session=False)
         Tag.query.filter(Tag.user_id.in_(users)).delete(synchronize_session=False)
         Speaker.query.filter(Speaker.user_id.in_(users)).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_(users)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(users)).delete(synchronize_session=False)
         db.session.commit()
 
@@ -92,10 +90,8 @@ def _session(uid):
 
 
 def _add_token(uid, scopes=None):
-    plain = f"tok-{secrets.token_urlsafe(16)}"
-    db.session.add(APIToken(user_id=uid, token_hash=hash_legacy_token(plain), name="chg",
-                            scopes=json.dumps(scopes) if scopes else None))
-    return plain
+    """Any bearer string: the app accepts no personal API token, so no row exists."""
+    return f"tok-{secrets.token_urlsafe(16)}"
 
 
 # ------------------------------------------------------------ updated_at

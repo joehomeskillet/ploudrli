@@ -1,6 +1,6 @@
-"""Start Speakr from source the way the image runs it, for the browser smoke test.
+"""Start Ploudrli from source the way the image runs it, for the browser smoke test.
 
-    python tests/e2e/run_speakr.py --port 8899 --workdir /tmp/speakr-smoke
+    python tests/e2e/run_speakr.py --port 8899 --workdir /tmp/ploudrli-smoke
 
 Settings come from smoke_env.py (config/env.whisperx.example plus a few
 test changes). Like docker-entrypoint.sh, the database and the example's
@@ -25,7 +25,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8899)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--workdir", default="/tmp/speakr-smoke")
+    parser.add_argument("--workdir", default="/tmp/ploudrli-smoke")
     args = parser.parse_args()
 
     work = args.workdir
@@ -34,7 +34,7 @@ def main():
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR") if k in os.environ}
     env.update(smoke_settings())
     env.update({
-        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/instance/transcriptions.db",
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/instance/transcriptions.db", "PLOUDRLI_TEST_SQLITE": "1",
         "UPLOAD_FOLDER": f"{work}/uploads",
         "AUTO_EXPORT_DIR": f"{work}/exports",
         "AUTO_PROCESS_WATCH_DIR": f"{work}/auto-process",

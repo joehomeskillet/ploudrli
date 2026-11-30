@@ -1,6 +1,5 @@
 """Helpers shared by the clinic tests."""
 
-import hashlib
 import json
 from time import time
 
@@ -18,11 +17,6 @@ window.matchMedia = query => originalMatchMedia(
     query === '(max-width: 767px)' ? '(width: 0px)' : query
 );
 """
-
-
-def hash_legacy_token(token):
-    """Hash a synthetic credential for a historical token row."""
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def csrf_header(client):
