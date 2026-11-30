@@ -76,6 +76,48 @@ def test_settings_switch_dark_and_font_size(browser, app_base, role_states):
         context.close()
 
 
+def test_account_sections_switch_with_native_buttons(browser, app_base, role_states) -> None:
+    with browser.new_context(storage_state=role_states["author"]) as context:
+        page = context.new_page()
+        _open(page, app_base)
+        tabs = page.locator("#tabs-container")
+        expect(tabs.get_by_role("button")).to_have_count(3)
+        expect(tabs.get_by_role("link")).to_have_count(0)
+        account, preferences, about = (tabs.locator(f"#tab-{name}") for name in ("account", "preferences", "about"))
+        expect(account).to_have_attribute("aria-pressed", "true")
+        account.focus()
+        page.keyboard.press("Tab")
+        expect(preferences).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("#content-preferences")).to_be_visible()
+        expect(page.locator("#content-account")).to_be_hidden()
+        expect(preferences).to_have_attribute("aria-pressed", "true")
+        expect(account).to_have_attribute("aria-pressed", "false")
+        about.click()
+        expect(page.locator("#content-about")).to_be_visible()
+        expect(page.locator("#content-preferences")).to_be_hidden()
+        expect(about).to_have_attribute("aria-pressed", "true")
+        expect(preferences).to_have_attribute("aria-pressed", "false")
+        expect(page).to_have_url(app_base + "/account")
+
+
+def test_workstation_display_keeps_only_editor_settings(browser, app_base, role_states) -> None:
+    with browser.new_context(storage_state=role_states["author"]) as context:
+        page = context.new_page()
+        support._open_shell_view(page, app_base, "#/einstellungen")
+        toggle = page.get_by_role("button", name="Schreibplatz-Darstellung", exact=True)
+        toggle.click()
+        panel = page.locator("#clinic-settings-display")
+        for label in ("Position der Wiedergabe", "Tastenkürzel", "Zeitangaben im Text anzeigen", "Text automatisch speichern"):
+            expect(panel.get_by_label(label, exact=True)).to_be_visible()
+        for label in ("Akzentfarbe", "Sprache der Oberfläche", "Ansicht", "Dunkle Darstellung"):
+            expect(page.locator(".clinic-settings-view").get_by_text(label, exact=True)).to_have_count(0)
+        panel.get_by_label("Text automatisch speichern").select_option(label="Ein")
+        panel.get_by_role("button", name="Speichern", exact=True).click()
+        expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+        expect(panel.get_by_test_id("clinic-settings-origins")).to_contain_text("Text automatisch speichern")
+
+
 def test_account_screenshots(browser, app_base, role_states):
     if not SHOTS:
         return
@@ -93,12 +135,54 @@ def test_account_screenshots(browser, app_base, role_states):
                     for tab in ("account", "preferences") if width > 400 else ("phone",):
                         _open(page, app_base, None if tab == "phone" else tab)
                         if label == "rows" and tab == "account":
-                            expect(page.get_by_label("Ihre Berichte gehen an")).to_be_enabled(
-                                timeout=support.SHOW_TIMEOUT_MS)
+                            select = page.get_by_label("Ihre Berichte gehen an")
+                            expect(select).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+                            select.select_option(label="Schreibdienst V860")
+                            page.get_by_role("button", name="Speichern", exact=True).click()
+                            expect(page.locator("#account-save-status")).to_contain_text("Gespeichert.")
+                            expect(page.locator("body > div.fixed.top-4.right-4")).to_have_count(0, timeout=5000)
                         page.wait_for_timeout(300)
                         stem = f"acc04-{tab}-{label}-{size}-{theme}"
                         page.screenshot(path=str(out / f"{stem}.png"))
-                        if size == "1440x900":
-                            support.save_rendered_dom(page, out / f"{stem}.html")
+                        support.save_rendered_dom(page, out / f"{stem}.html")
+                finally:
+                    context.close()
+
+
+def test_workstation_display_screenshots(browser, app_base, role_states):
+    if not SHOTS:
+        return
+    out = Path(SHOTS)
+    out.mkdir(parents=True, exist_ok=True)
+    for label, role in (("rows", "author"), ("empty", "admin")):
+        for size, (width, height) in SIZES.items():
+            for theme in support.THEMES:
+                context = browser.new_context(storage_state=role_states[role], viewport={"width": width, "height": height},
+                                              **support.theme_context_options(theme))
+                try:
+                    context.add_init_script(support.theme_init_script(theme))
+                    page = context.new_page()
+                    support._open_shell_view(page, app_base, "#/einstellungen")
+                    if width > 400:
+                        page.get_by_test_id("settings-toggle-display").click()
+                        panel = page.locator("#clinic-settings-display")
+                        expect(panel).to_be_visible()
+                        select = panel.get_by_label("Text automatisch speichern", exact=True)
+                        expect(select).to_be_visible()
+                        if label == "rows":
+                            select.select_option(label="Aus" if select.input_value() == "true" else "Ein")
+                            panel.get_by_role("button", name="Speichern", exact=True).click()
+                            expect(panel.get_by_text("Gespeichert.", exact=True)).to_be_visible()
+                            expect(panel.get_by_test_id("clinic-settings-origins").locator("dl")).to_be_visible()
+                        else:
+                            expect(panel.get_by_test_id("clinic-settings-empty")).to_be_visible()
+                    else:
+                        expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
+                    stem = f"acc04-settings-display-{label}-{size}-{theme}"
+                    if width > 400:
+                        panel.screenshot(path=str(out / f"{stem}.png"), animations="disabled", caret="hide")
+                    else:
+                        page.screenshot(path=str(out / f"{stem}.png"), full_page=True, animations="disabled", caret="hide")
+                    support.save_rendered_dom(page, out / f"{stem}.html")
                 finally:
                     context.close()

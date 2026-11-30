@@ -208,6 +208,22 @@
             display: none;
         }
 
+        #tabs-container {
+            gap: var(--sp-2);
+            padding-block: var(--sp-2);
+        }
+        #tabs-container > .tab {
+            min-height: var(--ui-touch-min);
+            margin: 0;
+            border: var(--border-hairline) solid var(--text-muted);
+            border-radius: var(--radius-md);
+        }
+        #tabs-container > .tab.is-active {
+            background: var(--bg-tertiary);
+            border-color: var(--text-accent);
+            box-shadow: inset 0 -2px var(--text-accent);
+        }
+
         .tab-content-wrapper :is(h1, h2, h3, h4),
         .modal-overlay .modal-title {
             min-width: 0;
@@ -304,22 +320,21 @@
                 <!-- Tab strip using the .tabs primitive, wrapped in
                      .tabs-scroller so long strips get left/right chevron
                      buttons that appear when scrollable; wheel-over-tabs
-                     also maps to horizontal scroll. IDs preserved so
-                     existing tab-switching JS keeps working unchanged. -->
+                     also maps to horizontal scroll. -->
                 <div class="tabs-scroller flex-shrink-0" data-tabs-scroller>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--left" aria-label="Scroll left" data-i18n-aria-label="account.scrollTabsLeft">
                         <i class="fas fa-chevron-left"></i>
                     </button>
                 <nav class="tabs px-3 sm:px-4" aria-label="Tabs" data-i18n-aria-label="account.tabsLabel" id="tabs-container">
-                    <a href="#" id="tab-account" class="tab is-active">
+                    <button type="button" id="tab-account" class="tab is-active" aria-controls="content-account" aria-pressed="true">
                         <i class="fas fa-user-circle" aria-hidden="true"></i><span>Konto</span>
-                    </a>
-                    <a href="#" id="tab-preferences" class="tab">
+                    </button>
+                    <button type="button" id="tab-preferences" class="tab" aria-controls="content-preferences" aria-pressed="false">
                         <i class="fas fa-sliders-h" aria-hidden="true"></i><span>Einstellungen</span>
-                    </a>
-                    <a href="#" id="tab-about" class="tab">
-                        <i class="fas fa-info-circle"></i><span data-i18n="accountTabs.about">About</span>
-                    </a>
+                    </button>
+                    <button type="button" id="tab-about" class="tab" aria-controls="content-about" aria-pressed="false">
+                        <i class="fas fa-info-circle" aria-hidden="true"></i><span data-i18n="accountTabs.about">Über</span>
+                    </button>
                 </nav>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Scroll right" data-i18n-aria-label="account.scrollTabsRight">
                         <i class="fas fa-chevron-right"></i>
@@ -650,18 +665,17 @@
             function switchToTab(targetName) {
                 if (!tabs.some(({ name }) => name === targetName)) targetName = 'account';
                 for (const { tab, content, name } of tabs) {
-                    tab.classList.toggle('is-active', name === targetName);
-                    content.classList.toggle('hidden', name !== targetName);
+                    const active = name === targetName;
+                    tab.classList.toggle('is-active', active);
+                    tab.setAttribute('aria-pressed', String(active));
+                    content.classList.toggle('hidden', !active);
                 }
 
                 if (targetName === 'about') loadSystemInfo();
             }
 
             for (const { tab, name } of tabs) {
-                tab.addEventListener('click', event => {
-                    event.preventDefault();
-                    switchToTab(name);
-                });
+                tab.addEventListener('click', () => switchToTab(name));
             }
 
             async function loadSystemInfo() {

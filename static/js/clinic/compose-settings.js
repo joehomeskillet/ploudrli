@@ -35,6 +35,7 @@ import { getPedalWebHid } from './pedal-webhid.js';
 import { createSampleRecorder, createVoiceConsentController } from './voice-consent-ui.js';
 
 const WORKSTATION_PATH = /^\/preferences\/workstations\/[^/]+$/;
+const EDITOR_WORKSTATION_FIELDS = ['audio_player_position', 'keyboard_shortcuts', 'show_timestamps_simple_view', 'editor_autosave'];
 const ACTIVE_POOL_PATH = '/preferences/active-pool';
 
 const ACTIVE_POOL_LABELS = Object.freeze({
@@ -252,7 +253,7 @@ export function createSettingsController(deps) {
     }
 
     function originRows() {
-        return Object.keys(state.origins).map((key) => ({
+        return EDITOR_WORKSTATION_FIELDS.filter((key) => Object.hasOwn(state.origins, key)).map((key) => ({
             key,
             origin: state.origins[key],
             label: originLabel(state.origins[key]),
@@ -805,10 +806,70 @@ function createNotificationSettingsComponent(Vue, client, settingsState) {
 
 const SETTINGS_CARDS = Object.freeze({
     recipient: { title: 'Wohin gehen meine Berichte?', action: 'Ändern' },
+    summaries: { title: 'Meine Zusammenfassungen', action: 'Anpassen' },
     devices: { title: 'Abtippen und Geräte', action: 'Einrichten' },
     shortcuts: { title: 'Tastenkürzel', action: 'Ansehen und ändern' },
     notices: { title: 'Benachrichtigungen und Stimmprofil', action: 'Ändern' },
 });
+
+const SUMMARY_PATH = '/preferences/summary-templates';
+const SUMMARY_KINDS = Object.freeze({
+    sitzung: 'Sitzung', patientengespraech: 'Patientengespräch', notiz: 'Eigene Notizen', bericht: 'Bericht',
+});
+
+function useSummaryTemplates(Vue, client) {
+    const templates = Vue.ref(null);
+    const kind = Vue.ref('sitzung');
+    const busy = Vue.ref(false);
+    const message = Vue.ref('');
+    const failed = Vue.ref(false);
+    const selected = Vue.computed(() => templates.value?.items[kind.value]);
+    let epoch = 0;
+
+    function reset() {
+        epoch += 1;
+        templates.value = null;
+        kind.value = 'sitzung';
+        busy.value = failed.value = false;
+        message.value = '';
+    }
+
+    async function request(method = 'GET') {
+        if (busy.value) return;
+        if (method === 'DELETE' && !globalThis.confirm('Eigene Vorlage entfernen und wieder die Klinik-Vorlage verwenden?')) return;
+        const seen = epoch;
+        const type = kind.value;
+        busy.value = true;
+        failed.value = false;
+        message.value = method === 'GET' ? 'Vorlagen werden geladen …' : 'Wird gespeichert …';
+        try {
+            const result = method === 'GET' ? await client.request(SUMMARY_PATH)
+                : await client.request(`${SUMMARY_PATH}/${type}`, method === 'PUT'
+                    ? { method, body: { body_markdown: selected.value.draft } } : { method });
+            if (epoch !== seen) return;
+            if (result?.outcome !== 'ok') throw new Error('Summary template request failed');
+            const data = result.data;
+            if (method === 'GET') {
+                const items = Object.fromEntries(data.items.map((item) => [item.recording_type, { ...item, draft: item.body_markdown }]));
+                templates.value = { items, maxChars: data.max_chars };
+                message.value = '';
+            } else {
+                templates.value.items[type] = { ...data, draft: data.body_markdown };
+                message.value = method === 'PUT' ? 'Eigene Vorlage gespeichert.' : 'Sie verwenden wieder die Klinik-Vorlage.';
+            }
+        } catch {
+            if (epoch !== seen) return;
+            failed.value = true;
+            message.value = method === 'GET' ? 'Vorlagen konnten nicht geladen werden.'
+                : 'Die Änderung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.';
+        } finally {
+            if (epoch === seen) busy.value = false;
+        }
+    }
+
+    Vue.onBeforeUnmount(reset);
+    return { templates, kind, selected, busy, message, failed, request, reset };
+}
 
 export const SETTINGS_TEMPLATE = `
 <div class="clinic-settings-view v8-page ${HEADINGS} [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
@@ -842,6 +903,39 @@ export const SETTINGS_TEMPLATE = `
         </div>
         <div v-show="open === card" :id="'clinic-settings-panel-' + card" class="mt-4 space-y-3 min-w-0">
           <div v-if="card === 'recipient'" id="clinic-settings-recipient-content" class="clinic-settings-prefs ${CHILD_BUTTONS} ${CHOICES}"></div>
+          <div v-else-if="card === 'summaries'" data-testid="summary-template-settings">
+            <form v-if="summaryTemplates.selected" class="space-y-3" @submit.prevent="summaryTemplates.request('PUT')">
+              <div>
+                <label for="summary-template-kind" class="block font-semibold mb-1">Art der Aufnahme</label>
+                <select id="summary-template-kind" v-model="summaryTemplates.kind" :disabled="summaryTemplates.busy"
+                        style="border-color: var(--v8-text-2)"
+                        @change="summaryTemplates.message = ''; summaryTemplates.failed = false">
+                  <option v-for="(label, kind) in summaryKinds" :key="kind" :value="kind">{{ label }}</option>
+                </select>
+              </div>
+              <div>
+                <label for="summary-template-text" class="block font-semibold mb-1">Vorlage für {{ summaryKinds[summaryTemplates.kind] }}</label>
+                <p v-if="summaryTemplates.kind === 'bericht'" id="summary-template-hint" class="hint mb-2">
+                  Berichte, die ans Sekretariat gehen, verwenden immer die Klinik-Vorlage.
+                </p>
+                <textarea id="summary-template-text" v-model="summaryTemplates.selected.draft" rows="7" required
+                          style="border-color: var(--v8-text-2)"
+                          :maxlength="summaryTemplates.templates.maxChars" :readonly="summaryTemplates.busy"
+                          :aria-describedby="summaryTemplates.kind === 'bericht' ? 'summary-template-hint' : null"></textarea>
+              </div>
+              <div class="actions">
+                <button type="submit" class="primary" :disabled="summaryTemplates.busy || !summaryTemplates.selected.draft.trim()
+                        || summaryTemplates.selected.draft === summaryTemplates.selected.body_markdown">Speichern</button>
+                <button type="button" :disabled="summaryTemplates.busy || !summaryTemplates.selected.personal"
+                        @click="summaryTemplates.request('DELETE')">Klinik-Vorlage verwenden</button>
+              </div>
+            </form>
+            <p role="status" :class="summaryTemplates.message && (summaryTemplates.failed ? '${NOTE_WARNING}' : 'note')">
+              {{ summaryTemplates.message }}
+            </p>
+            <button v-if="!summaryTemplates.templates && summaryTemplates.failed" class="secondary" type="button"
+                    @click="summaryTemplates.request()">Erneut laden</button>
+          </div>
           <template v-else-if="card === 'devices'">
             <SessionTransportNotice :key="state.epoch" :client="client" :vue="vue" remote-only />
             <component :is="pedal" ref="pedalPanel" :active="open === 'devices'"></component>
@@ -860,7 +954,7 @@ export const SETTINGS_TEMPLATE = `
       </section>
     </div>
     <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
-            :aria-expanded="open === 'display'" @click="toggle('display')">Darstellung an diesem Arbeitsplatz</button>
+            :aria-expanded="open === 'display'" @click="toggle('display')">Schreibplatz-Darstellung</button>
     <section v-show="open === 'display'" id="clinic-settings-display" class="panel mt-3 ${CHILD_BUTTONS} ${CHOICES}">
       <component :is="preferences" :key="'p:' + state.epoch" :recipient-revision="state.recipientRevision"
                  recipient-target="#clinic-settings-recipient-content">
@@ -914,6 +1008,7 @@ export const SettingsView = {
         });
         const preferences = Vue.markRaw(createPreferencesComponent(Vue, ctrl.client, {
             workstationId: props.workstationId, issueWorkstation: true, t: props.t || undefined,
+            workstationFields: EDITOR_WORKSTATION_FIELDS,
         }));
         const correction = Vue.markRaw(CorrectionModes);
         const pedal = Vue.markRaw(createPedalSettingsComponent(Vue));
@@ -921,12 +1016,13 @@ export const SettingsView = {
         const consent = Vue.markRaw(createConsentComponent(Vue, ctrl.client, { t: props.t }));
         const keyBindings = Vue.markRaw(createKeyBindingsSettingsComponent(Vue, ctrl.client, () => ctrl.state.userId));
         const notifications = Vue.markRaw(createNotificationSettingsComponent(Vue, ctrl.client, ctrl.state));
+        const summaryTemplates = Vue.reactive(useSummaryTemplates(Vue, props.client));
         const open = Vue.ref(null);
         const hasRecipientCard = Vue.computed(() => ctrl.state.isAuthor || ctrl.state.activePool.pools.length > 0);
         // Retain the hidden recipient target even before the role request completes.
         const cards = Vue.computed(() => hasRecipientCard.value
-            ? ['recipient', 'notices', 'devices', 'shortcuts']
-            : ['devices', 'shortcuts', 'notices', 'recipient']);
+            ? ['recipient', 'summaries', 'notices', 'devices', 'shortcuts']
+            : ['summaries', 'devices', 'shortcuts', 'notices', 'recipient']);
         const canChooseActivePool = Vue.computed(() => ctrl.state.activePool.pools.length > 1
             || ctrl.state.activePool.status === 'reselection');
         const showActivePool = Vue.computed(() => canChooseActivePool.value
@@ -950,8 +1046,12 @@ export const SettingsView = {
                 : notices?.warning ? 'Hinweise nicht geladen' : 'Hinweise werden geladen';
             const voiceStatus = !voice || voice.loading ? 'wird geladen' : voice.error ? 'Status nicht verfügbar'
                 : CONSENT_SUMMARY[voice.status.value];
+            const items = summaryTemplates.templates?.items;
+            const personal = Object.entries(SUMMARY_KINDS).filter(([kind]) => items?.[kind]?.personal).map(([, label]) => label);
             return {
                 recipient: ctrl.state.recipientSummary || 'Vorgabe wird geladen …',
+                summaries: !items ? summaryTemplates.failed ? 'Vorlagen nicht verfügbar.' : 'Vorlagen werden geladen …'
+                    : personal.length ? `Eigene Vorlage für: ${personal.join(', ')}` : 'Sie verwenden die Klinik-Vorlagen.',
                 devices: `Fusspedal: ${pedalStatus} · Handmikrofon: ${handmicStatus}`,
                 shortcuts: shortcuts?.state.version != null
                     ? shortcuts.hasOverrides ? 'Sie verwenden eigene Kürzel.' : 'Es gelten die Standard-Kürzel.'
@@ -965,7 +1065,9 @@ export const SettingsView = {
         Vue.watch(() => userIdOf(props.currentUser), () => {
             open.value = null;
             ctrl.setUser(props.currentUser);
-            return ctrl.loadActivePool();
+            summaryTemplates.reset();
+            if (ctrl.state.denied) return;
+            return Promise.all([ctrl.loadActivePool(), summaryTemplates.request()]);
         }, { immediate: true });
         Vue.onBeforeUnmount(() => ctrl.dispose());
         return {
@@ -975,6 +1077,7 @@ export const SettingsView = {
             fieldLabels: WORKSTATION_FIELDS,
             open, toggle, cards, hasRecipientCard, showActivePool, canChooseActivePool, cardLabels: SETTINGS_CARDS, summaries,
             pedalPanel, handmicPanel, shortcutPanel, notificationPanel, consentPanel,
+            summaryTemplates, summaryKinds: SUMMARY_KINDS,
         };
     },
 };

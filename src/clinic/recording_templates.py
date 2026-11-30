@@ -106,6 +106,14 @@ def body_hash(text: str) -> str:
     return hashlib.sha256(normalise(text).encode("utf-8")).hexdigest()
 
 
+def normalise_summary(markdown: str) -> str:
+    if not isinstance(markdown, str) or not markdown.strip() or "\x00" in markdown:
+        raise RecordingTemplateError("invalid_summary_markdown")
+    if len(markdown) > SUMMARY_MAX_CHARS:
+        raise RecordingTemplateError("summary_markdown_too_large")
+    return normalise(markdown)
+
+
 def _check_type(recording_type) -> str:
     if recording_type not in RECORDING_TYPES:
         raise RecordingTemplateError("unknown_recording_type")
@@ -149,11 +157,7 @@ def save(recording_type: str, expected_version: int, body_markdown: str,
     if not isinstance(body_markdown, str) or not body_markdown.strip():
         raise RecordingTemplateError("invalid_markdown")
     if summary_markdown is not None:
-        if not isinstance(summary_markdown, str) or not summary_markdown.strip() or "\x00" in summary_markdown:
-            raise RecordingTemplateError("invalid_summary_markdown")
-        if len(summary_markdown) > SUMMARY_MAX_CHARS:
-            raise RecordingTemplateError("summary_markdown_too_large")
-        summary_markdown = normalise(summary_markdown)
+        summary_markdown = normalise_summary(summary_markdown)
     if letterhead_template_id is not None and not isinstance(letterhead_template_id, str):
         raise RecordingTemplateError("unknown_letterhead")
     latest = db.session.scalar(
