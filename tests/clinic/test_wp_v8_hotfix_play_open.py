@@ -159,5 +159,9 @@ def test_author_opens_own_dictation_from_aufnahmen(live_server):
             page.get_by_test_id('clinic-recordings-view').get_by_test_id('open-link').first.click()
             correction = page.get_by_test_id('clinic-correction-view')
             correction.wait_for(state='visible', timeout=5000)
-            assert dictation in correction.inner_text()
+            # Owner Q-UX-PANEL B4/B8 (2026-11-30): the author's own Schreibplatz shows no technical
+            # dictation id, so the opened dictation is checked on the view binding and the route.
+            assert correction.get_attribute('data-dictation-id') == dictation
+            assert page.url.endswith(f'#/diktat/{dictation}')
+            assert dictation not in correction.inner_text()
             assert not page.js_errors, page.js_errors
