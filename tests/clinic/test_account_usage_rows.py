@@ -9,7 +9,7 @@ import sys
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from src.app import app  # noqa: E402
 from src.api import auth as auth_mod  # noqa: E402
