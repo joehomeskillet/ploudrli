@@ -337,8 +337,14 @@ class FairJobQueue:
         logger.info(f"Started {TRANSCRIPTION_WORKERS} transcription workers, {SUMMARY_WORKERS} summary workers, "
                     f"and {CONVERT_WORKERS} convert workers")
 
-        from src.clinic.job_lease import start_lease_keeper
-        start_lease_keeper(self)
+        # The keeper renews the leases of this process's running jobs and requeues
+        # expired ones for its workers. Without a worker there is nothing to renew
+        # and nobody to take a requeued job, so a zero-worker process (the test
+        # suite) runs no background sweep that could requeue a row mid-test.
+        # start_job_queue() still recovers orphaned jobs once at startup.
+        if TRANSCRIPTION_WORKERS + SUMMARY_WORKERS + CONVERT_WORKERS > 0:
+            from src.clinic.job_lease import start_lease_keeper
+            start_lease_keeper(self)
 
     def stop(self):
         """Stop the worker threads gracefully."""
