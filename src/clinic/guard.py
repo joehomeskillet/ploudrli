@@ -1,12 +1,12 @@
-"""Flask guard: one app-level before_request hook for clinic mode.
+"""Flask guard: one app-level before_request hook for the clinic policy.
 
 Every request is looked up in the route-policy table (src/clinic/route_policy.py)
 before its handler runs. An endpoint that is not in the table is refused, so a
 new route is denied until someone classifies it. Requests that address a
 recording are decided by src/clinic/policy.py, whatever the handler does after.
 
-The route table and the policy decisions are unconditional. Only the request
-check is still inert while the app starts without the clinic mounts.
+The route table, the policy decisions and the request check are unconditional:
+there is no mode switch.
 """
 
 from __future__ import annotations
