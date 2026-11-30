@@ -11,10 +11,11 @@ from flask_wtf.csrf import validate_csrf
 from sqlalchemy.exc import MultipleResultsFound
 from wtforms.validators import ValidationError
 
-from src.clinic import policy, pool_policy, revisions
+from src.clinic import policy, pool_policy, recording_templates, revisions
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.llm_limits import local_text_client_ready
 from src.clinic.models import ClinicDictation, ClinicDictationSummary, ClinicOriginal
+from src.clinic.prompts import SUMMARY_TEMPLATES
 from src.database import db
 from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import audit, job_control, llm
@@ -195,8 +196,15 @@ def run_summary(job, params, current_attempt):
     attempt = (job.status, job.retry_count, job.started_at, job.created_at)
     job_id, user_id = job.id, job.user_id
     row, head, user = _authorized_input(job, params)
-    rec = db.session.get(Recording, row.recording_id)
-    instructions, _ = processing.resolve_summary_instructions(rec, user)
+    kind = row.recording_type
+    if kind in SUMMARY_TEMPLATES:
+        instructions = SUMMARY_TEMPLATES[kind]
+        template = recording_templates.current(kind)
+        if template is not None and template.summary_markdown is not None:
+            instructions = template.summary_markdown
+    else:
+        rec = db.session.get(Recording, row.recording_id)
+        instructions, _ = processing.resolve_summary_instructions(rec, user)
     limit = SystemSetting.get_setting('transcript_length_limit', 30000)
     text = head.body if limit == -1 else head.body[:limit]
     optimized, breaks = processing.prefix_cache_flags()

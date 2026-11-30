@@ -233,7 +233,7 @@ export default {
         const items = ref([]);
         const letterheads = ref([]);
         const selectedType = ref(null);
-        const draft = ref({ markdown: '', letterheadId: null });
+        const draft = ref({ markdown: '', summaryMarkdown: null, letterheadId: null });
         const busy = ref(false);
         const loaded = ref(false);
         const loadError = ref('');
@@ -243,7 +243,10 @@ export default {
         const versions = ref(null);
         const viewing = ref(null);
         const selected = computed(() => items.value.find((row) => row.recording_type === selectedType.value) || null);
+        const summaryText = computed(() => draft.value.summaryMarkdown ?? selected.value?.default_summary_markdown ?? '');
+        const summaryBlank = computed(() => draft.value.summaryMarkdown !== null && !summaryText.value.trim());
         const dirty = computed(() => !!selected.value && (draft.value.markdown !== selected.value.markdown
+            || draft.value.summaryMarkdown !== (selected.value.summary_markdown ?? null)
             || draft.value.letterheadId !== (selected.value.letterhead_template_id || null)));
         const check = computed(() => checkTemplate(draft.value.markdown));
         const viewingCheck = computed(() => viewing.value ? checkTemplate(viewing.value.markdown) : null);
@@ -260,7 +263,8 @@ export default {
 
         function take(row) {
             selectedType.value = row.recording_type;
-            draft.value = { markdown: row.markdown || '', letterheadId: row.letterhead_template_id || null };
+            draft.value = { markdown: row.markdown || '', summaryMarkdown: row.summary_markdown ?? null,
+                letterheadId: row.letterhead_template_id || null };
             versions.value = null;
             viewing.value = null;
         }
@@ -295,6 +299,26 @@ export default {
             saved.value = '';
         }
 
+        function editSummary(text) {
+            draft.value.summaryMarkdown = text === selected.value.default_summary_markdown ? null : text;
+            saved.value = '';
+        }
+
+        async function restoreSummary() {
+            const row = selected.value;
+            const text = draft.value.summaryMarkdown;
+            if (busy.value || text === null) return;
+            if (text !== row.summary_markdown && !(await props.ask({
+                title: 'Standard wiederherstellen?',
+                message: 'Ihre ungespeicherten Änderungen an der Zusammenfassungsvorlage gehen verloren.',
+                confirmLabel: 'Standard wiederherstellen', cancelLabel: 'Weiter bearbeiten', danger: true,
+            }))) return;
+            if (selected.value !== row || busy.value || draft.value.summaryMarkdown !== text) return;
+            draft.value.summaryMarkdown = null;
+            saved.value = row.summary_markdown == null ? 'Die Standardvorlage ist wieder im Feld.'
+                : 'Die Standardvorlage ist im Feld. Speichern Sie die Änderung als neue Version.';
+        }
+
         function pickLetterhead(id) {
             draft.value = { ...draft.value, letterheadId: id || null };
             saved.value = '';
@@ -323,7 +347,7 @@ export default {
             await load();
         }
 
-        async function save(markdown, letterheadId, fromVersion) {
+        async function save(markdown, letterheadId, summaryMarkdown, fromVersion) {
             if (busy.value || conflict.value) return;
             const result = checkTemplate(markdown);
             saved.value = '';
@@ -334,12 +358,15 @@ export default {
             try {
                 const res = await client.request(PATH + '/' + encodeURIComponent(kind), {
                     method: 'PUT',
-                    body: { expected_version: selected.value.version, markdown, letterhead_template_id: letterheadId },
+                    body: { expected_version: selected.value.version, markdown, letterhead_template_id: letterheadId,
+                        summary_markdown: summaryMarkdown },
                 });
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok') {
                     conflict.value = res.status === 409;
                     error.value = conflict.value ? 'Jemand hat die Vorlage inzwischen geändert. Ihre Fassung wurde nicht gespeichert. Bitte neu laden.'
+                        : res.code === 'summary_markdown_too_large' ? 'Die Vorlage für die Zusammenfassung ist zu lang (höchstens 8000 Zeichen).'
+                        : res.code === 'invalid_summary_markdown' ? 'Bitte prüfen Sie den Text der Vorlage für die Zusammenfassung.'
                         : res.status === 413 ? TOO_LONG
                         : res.status === 422 && letterheadId ? 'Der gewählte Briefkopf ist nicht mehr verfügbar. Bitte einen anderen Briefkopf wählen oder «Kein Briefkopf».'
                         : res.status === 422 ? 'Die Vorlage enthält eine nicht erlaubte Zeile. Bitte HTML, Links, Tabellen und Code entfernen.'
@@ -388,20 +415,21 @@ export default {
         async function adopt() {
             const old = viewing.value;
             if (!old || !(await leaveDraft())) return;
-            await save(old.markdown, old.letterhead_template_id || null, old.version);
+            await save(old.markdown, old.letterhead_template_id || null, old.summary_markdown ?? null, old.version);
         }
 
         onMounted(load);
         onBeforeUnmount(() => { if (!props.client) client.switchContext({ accountId: 'leave' }); });
         return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, error, conflict, saved, versions, viewing,
             dirty, check, viewingCheck, privacyMissing, letterheadChoices, letterheadName, changedText, when, PRIVACY_HINT,
-            edit, pickLetterhead, choose, reload, save, showVersions, view, adopt };
+            summaryText, summaryBlank, MAX_CHARS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
+            save, showVersions, view, adopt };
     },
     template: `
 <section class="v8-page clinic-recording-templates" aria-labelledby="rt-title" data-testid="clinic-recording-templates">
     <header class="pagehead"><div>
         <h1 id="rt-title">Diktatvorlagen</h1>
-        <p class="subline">Für jede Aufnahmeart gibt es eine Vorlage. Jede Änderung wird als neue Version gespeichert; frühere Versionen bleiben erhalten.</p>
+        <p class="subline">Für jede Aufnahmeart gibt es eine Vorlage für das Dokument und eine für die Zusammenfassung. Beim Speichern entsteht eine neue Version; frühere Versionen bleiben erhalten.</p>
     </div></header>
     <p v-if="busy && !items.length" role="status" class="note">Diktatvorlagen werden geladen …</p>
     <div v-if="loadError" class="note warning" role="alert">
@@ -445,6 +473,20 @@ export default {
                     <template-preview v-else :blocks="check.blocks"></template-preview>
                 </div>
             </div>
+            <div class="field mt-5">
+                <label for="rt-summary-markdown">Vorlage für die Zusammenfassung</label>
+                <small id="rt-summary-help">Überschriften und Regeln für die automatische Zusammenfassung dieser Aufnahmeart.</small>
+                <textarea id="rt-summary-markdown" :value="summaryText" rows="8" spellcheck="true"
+                    class="w-full font-mono" :maxlength="MAX_CHARS" :disabled="busy"
+                    :aria-describedby="summaryBlank ? 'rt-summary-help rt-summary-blank' : 'rt-summary-help'"
+                    :aria-invalid="summaryBlank ? 'true' : undefined" data-testid="rt-summary-markdown"
+                    @input="editSummary($event.target.value)"></textarea>
+                <small v-if="summaryBlank" id="rt-summary-blank" role="status">Geben Sie eine Vorlage ein oder stellen Sie den Standard wieder her.</small>
+                <div class="actions mt-2">
+                    <button type="button" class="!min-h-12" :disabled="busy || draft.summaryMarkdown === null"
+                        data-testid="rt-summary-restore" @click="restoreSummary">Standard wiederherstellen</button>
+                </div>
+            </div>
             <div class="field mt-5 max-w-xl">
                 <label for="rt-letterhead">Briefkopf für Word</label>
                 <select id="rt-letterhead" :value="draft.letterheadId || ''" class="!min-h-12" :disabled="busy"
@@ -461,8 +503,8 @@ export default {
             </div>
             <div class="actions mt-4">
                 <button type="button" class="primary !min-h-12" data-testid="rt-save"
-                    :disabled="busy || !dirty || conflict || !!check.issue"
-                    @click="save(draft.markdown, draft.letterheadId)">{{ busy ? 'Wird gespeichert …' : 'Als neue Version speichern' }}</button>
+                    :disabled="busy || !dirty || conflict || !!check.issue || summaryBlank"
+                    @click="save(draft.markdown, draft.letterheadId, draft.summaryMarkdown)">{{ busy ? 'Wird gespeichert …' : 'Als neue Version speichern' }}</button>
                 <button type="button" class="!min-h-12" data-testid="rt-versions" :disabled="busy" @click="showVersions">Frühere Versionen</button>
                 <span v-if="saved" role="status" data-testid="rt-saved" v-text="saved"></span>
             </div>
@@ -482,6 +524,8 @@ export default {
                 <p class="hint" v-text="'Briefkopf: ' + letterheadName(viewing)"></p>
                 <p v-if="viewingCheck.issue" class="hint" v-text="viewingCheck.issue.text"></p>
                 <template-preview v-else :blocks="viewingCheck.blocks"></template-preview>
+                <h4 class="mt-3">Vorlage für die Zusammenfassung</h4>
+                <p class="whitespace-pre-wrap break-words" v-text="viewing.summary_markdown ?? viewing.default_summary_markdown"></p>
                 <div class="actions mt-3">
                     <button type="button" class="!min-h-12" data-testid="rt-adopt" :disabled="busy || conflict" @click="adopt">Als neue Version übernehmen</button>
                     <button type="button" class="!min-h-12" :disabled="busy" @click="viewing = null">Schliessen</button>
