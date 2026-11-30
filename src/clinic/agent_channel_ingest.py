@@ -62,6 +62,8 @@ def _receipt(row, policy=None):
         "durability": "STORED" if stored else "RECEIVED",
         "decode_state": "PENDING" if stored else "NOT_STARTED",
         "completion": "UNKNOWN", "author_state": "UNRESOLVED",
+        # Durable: an agent retrying an earlier ingest must see the same
+        # correlation id, so the historic namespace string stays.
         "correlation_id": str(uuid.uuid5(uuid.NAMESPACE_URL, "speakr-agent-ingest/" + row.id)),
         "agent_id": row.agent_id, "intent_id": row.intent_id, "source_id": row.source_id,
         "snapshot_version": row.snapshot_version, "size": row.declared_size,

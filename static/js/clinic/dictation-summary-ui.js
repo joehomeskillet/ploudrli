@@ -1,4 +1,4 @@
-// Marked is already shipped with Speakr. Render its tokens as fixed Vue elements;
+// Marked is already shipped with Ploudrli. Render its tokens as fixed Vue elements;
 // model-provided strings only become text nodes, including raw HTML and link labels.
 export const SummaryText = {
     props: { text: { type: String, required: true } },

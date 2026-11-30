@@ -58,6 +58,23 @@ def test_the_owner_starts_the_queue_threads(clinic_on, fresh_queue, monkeypatch)
     assert _worker_count(fresh_queue) > 0
 
 
+def test_only_an_owner_with_workers_runs_the_lease_sweep(clinic_on, fresh_queue, monkeypatch):
+    """A zero-worker owner (the test suite) must not requeue processing rows in the background."""
+    started = []
+    monkeypatch.setattr(job_lease, 'start_lease_keeper', started.append)
+    for name in ('TRANSCRIPTION_WORKERS', 'SUMMARY_WORKERS', 'CONVERT_WORKERS'):
+        monkeypatch.setattr(f'src.services.job_queue.{name}', 0)
+    fresh_queue.mark_as_owner()
+    fresh_queue.start()
+    assert fresh_queue._running is True
+    assert started == []
+
+    fresh_queue.stop()
+    monkeypatch.setattr('src.services.job_queue.TRANSCRIPTION_WORKERS', 1)
+    fresh_queue.start()
+    assert started == [fresh_queue]
+
+
 # --- re-election ------------------------------------------------------------
 
 @pytest.fixture

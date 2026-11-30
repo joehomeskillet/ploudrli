@@ -53,4 +53,7 @@ def decide(
             grants += (policy.Grant('author_pool', frozenset({action}), pool_ids=assigned),)
     if scope in ('own', 'all'):
         grants += (policy.Grant(scope, frozenset({action})),)
+    if action == 'play' and entry is None and policy.routed_team_may_listen(subject.user_id, dictation):
+        # Owner Q-F3: listen before the lease. Bound to this author; denies above still win.
+        grants += (policy.Grant('author', frozenset({'play'}), author_ids=frozenset({facts.owner_id})),)
     return policy.decide(replace(subject, grants=grants, denies=denies), action, facts)

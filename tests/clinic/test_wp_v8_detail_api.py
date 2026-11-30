@@ -167,7 +167,8 @@ def test_audience_lists_assigned_people_and_their_current_rights_for_the_author(
     flow.routing_target_json = json.dumps(dict(mode='staff_pool', target_ids=[team.id],
                                               recipient_user_ids=[typist.id], default_version=1))
     db.session.commit()
-    row = dict(name=typist.name, teams=[team.name], audio=False, text=True)
+    # Owner Q-F3 (FX-AUDIO-03): the routed team may listen to a Bericht before the lease.
+    row = dict(name=typist.name, teams=[team.name], audio=True, text=True)
     assert author.get(url).json['audience'] == [row]
     assert 'audience' not in login_as(typist.id).get(url).json
 
