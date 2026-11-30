@@ -309,9 +309,10 @@ def _storage_usage(user):
 
 
 def _usage_limits(user):
-    """AI tokens and transcription minutes this month, and storage, each
-    against its limit when one is set, for the Account page (#413). The
-    numbers are in the interface language's notation (#481)."""
+    """Transcription minutes this month and storage, each against its limit
+    when one is set, for the Account page (#413). The numbers are in the
+    interface language's notation (#481). AI token usage is not shown
+    (ACC-02)."""
 
     def row(key, label_key, icon, used, limit, fmt):
         pct = round(used / limit * 100, 1) if limit else None
@@ -319,13 +320,6 @@ def _usage_limits(user):
                 'limit': fmt(limit) if limit else None, 'percentage': pct}
 
     rows = []
-    try:
-        from src.services.token_tracking import token_tracker
-        rows.append(row('tokens', 'account.aiTokensMonth', 'fa-coins',
-                        int(token_tracker.get_monthly_usage(user.id) or 0), user.monthly_token_budget,
-                        lambda n: format_number(int(n))))
-    except Exception as e:
-        current_app.logger.warning(f"Could not read token usage for user {user.id}: {e}")
     try:
         from src.services.transcription_tracking import transcription_tracker
         seconds = int(transcription_tracker.get_monthly_usage(user.id) or 0)
