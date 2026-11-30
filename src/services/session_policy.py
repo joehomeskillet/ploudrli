@@ -17,7 +17,7 @@ the session.
   the user in again right after the timeout.
 
 **Cookie warning.** SESSION_COOKIE_SECURE defaults to false so that a plain
-http installation works. When Speakr is reached over HTTPS, or APP_BASE_URL is
+http installation works. When Ploudrli is reached over HTTPS, or APP_BASE_URL is
 an https address, while the cookie is not marked Secure, a warning is logged:
 once at startup for APP_BASE_URL, and once per process for the first HTTPS
 request. The default is not changed.
