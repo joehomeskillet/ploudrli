@@ -5,25 +5,20 @@ flask-login==0.6.3
 flask-wtf==1.3.0
 flask-bcrypt==1.0.1
 Flask-Limiter[redis]==4.1.1
-flask-openapi3>=3.0.0
-pydantic>=2.14.1
-# authlib 1.7.x refused ID tokens that carry client_id in the JWS header
-# (issue #298, authlib/authlib#902); 1.8.0 fixed that. 1.9.1 fixes the
-# advisories published on 27 Oct 2026, among them an ID token nonce bypass
-# and JWS signature forgery.
-authlib>=1.9.1,<2.0
+# JOSE (ID token signature and claims) and the HTTP client for the prepared
+# Entra OIDC adapter (src/clinic/entra.py, src/clinic/entra_transport.py).
+joserfc>=1.7.7,<2.0
+requests>=2.34.2,<3.0
 itsdangerous>=2.2.0
 email-validator==2.3.0
 openai>=3.37.0
 httpx>=0.28.1,<1.0.0
 # Sans-IO WebSocket codec for the local Speaches realtime connector only.
 wsproto==1.3.2
-pywebpush==1.14.0
 werkzeug==3.1.9
 gunicorn==26.2.0
 python-dotenv==1.2.4
 markdown==3.11.1
-pytz==2026.5
 # IANA timezone data for zoneinfo when the OS has none (#412)
 tzdata==2026.5
 Babel==2.18.0

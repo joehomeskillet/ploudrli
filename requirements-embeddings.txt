@@ -1,2 +1,5 @@
-sentence-transformers==2.7.0
-huggingface-hub>=0.19.0
+# Packages the full image (LIGHTWEIGHT=0) adds to requirements.txt. None since
+# the semantic index was retired (SA-56): sentence-transformers and
+# huggingface-hub had no importer left. scripts/lock-requirements.sh still
+# writes requirements-embeddings.lock, which the Dockerfile installs for the
+# full image.
