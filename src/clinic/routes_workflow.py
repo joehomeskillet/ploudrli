@@ -674,6 +674,12 @@ def create_blueprint(
             names = pools.staff_service_names(teams)
             if names:
                 destination['default_secretariat'] = {'names': names, 'version': target.default_version}
+        elif target.default_version == 0 and target.mode == 'all_eligible':
+            # Q-PHONE-FALLBACK: without a stored default the phone sends to the
+            # author-pool route, the same target the desktop shows as «Geht an: …».
+            names = pools.staff_service_names(staff_pools)
+            if names:
+                destination['pool_route'] = {'names': names, 'version': 0}
         return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
