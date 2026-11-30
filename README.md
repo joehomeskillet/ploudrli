@@ -204,11 +204,12 @@ Ploudrli hat eigene [GitHub-CI-Prüfungen](.github/workflows/test.yml), darunter
 
 ## Erste Schritte
 
-Ausgangspunkt ist der Branch `main` mit der veröffentlichten Version. `config/docker-compose.example.yml` bezieht das Image `learnedmachine/speakr` des Originalprojekts von Docker Hub; es enthält Ploudrli nicht. Eine Compose-Datei für den Ploudrli-Stack liegt nicht im Repository.
+Ausgangspunkt ist der Branch `main` mit der veröffentlichten Version. Für Ploudrli gibt es kein veröffentlichtes Image: Sie bauen es lokal aus diesem Quellcode. [`config/docker-compose.example.yml`](config/docker-compose.example.yml) baut das lokale Image `ploudrli:local` und startet es zusammen mit einer PostgreSQL-16-Datenbank.
 
 ### Voraussetzungen
 
 - Git und Docker; der Image-Build ist für `linux/amd64` ausgelegt, weil der Prüfwert des DSS/DS2-Decoders nur für diese Architektur gilt
+- PostgreSQL: Ploudrli läuft nur mit PostgreSQL und startet ohne `postgresql://`-Datenbankadresse nicht. Das Compose-Beispiel stellt die Datenbank bereit.
 - ein OpenAI-kompatibler Spracherkennungsdienst unter einer lokalen oder privaten Adresse, zum Beispiel Speaches
 - für die Tests ohne Docker: Python 3.11 und ffmpeg unter Linux sowie Node.js 18 oder ab 20 für die JavaScript-Tests
 
@@ -217,12 +218,12 @@ Ausgangspunkt ist der Branch `main` mit der veröffentlichten Version. `config/d
 ```bash
 git clone -b main https://github.com/joehomeskillet/ploudrli.git
 cd ploudrli
-docker build --platform linux/amd64 -t ploudrli .
+docker build --platform linux/amd64 -t ploudrli:local .
 ```
 
 Das [`Dockerfile`](Dockerfile) installiert die Abhängigkeiten aus den Lock-Dateien mit Hash-Prüfung und baut den DSS/DS2-Decoder sowie das CSS. Mit `--build-arg LIGHTWEIGHT=1` entsteht ein Image ohne die Embedding-Abhängigkeiten.
 
-Die [Installationsanleitung](https://joehomeskillet.github.io/ploudrli/de/getting-started/installation/) führt durch lokale Modellauswahl, Netzwerk, Start und das erste Administratorkonto. Legen Sie die Umgebungsdatei ausserhalb des Build-Verzeichnisses ab. PostgreSQL ist die führende Datenbank der Klinikarchitektur. Weitere Optionen der Spracherkennung stehen in [`config/env.transcription.example`](config/env.transcription.example). Testen Sie die neue Installation mit einer kurzen synthetischen Aufnahme.
+Die [Installationsanleitung](https://joehomeskillet.github.io/ploudrli/de/getting-started/installation/) führt durch PostgreSQL-Datenbank, lokale Modellauswahl, Netzwerk, Start und das erste Administratorkonto. Legen Sie die Umgebungsdatei ausserhalb des Build-Verzeichnisses ab. Eine bestehende Speakr-Installation, auch eine mit SQLite, übernehmen Sie nach der Anleitung [Aktualisierung und Migration](https://joehomeskillet.github.io/ploudrli/de/admin-guide/migration-guide/). Weitere Optionen der Spracherkennung stehen in [`config/env.transcription.example`](config/env.transcription.example). Testen Sie die neue Installation mit einer kurzen synthetischen Aufnahme.
 
 ## Mitwirken
 

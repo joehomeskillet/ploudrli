@@ -204,11 +204,12 @@ Ploudrli has its own [GitHub CI checks](.github/workflows/test.yml), including P
 
 ## Getting started
 
-Start from the `main` branch, which holds the published version. `config/docker-compose.example.yml` pulls the original project's Docker Hub image `learnedmachine/speakr`, which does not contain Ploudrli. The repository has no compose file for the Ploudrli stack.
+Start from the `main` branch, which holds the published version. Ploudrli has no published image: you build it locally from this source tree. [`config/docker-compose.example.yml`](config/docker-compose.example.yml) builds the local image `ploudrli:local` and starts it together with a PostgreSQL 16 database.
 
 ### Prerequisites
 
 - Git and Docker; the image build targets `linux/amd64`, because the checksum of the DSS/DS2 decoder applies to that architecture only
+- PostgreSQL: Ploudrli runs on PostgreSQL only and does not start without a `postgresql://` database URL. The compose example provides the database.
 - an OpenAI-compatible speech recognition service at a local or private address, for example Speaches
 - for the tests without Docker: Python 3.11 and ffmpeg on Linux, and Node.js 18 or 20+ for the JavaScript tests
 
@@ -217,12 +218,12 @@ Start from the `main` branch, which holds the published version. `config/docker-
 ```bash
 git clone -b main https://github.com/joehomeskillet/ploudrli.git
 cd ploudrli
-docker build --platform linux/amd64 -t ploudrli .
+docker build --platform linux/amd64 -t ploudrli:local .
 ```
 
 The [`Dockerfile`](Dockerfile) installs the dependencies from the lock files with hash checks and builds the DSS/DS2 decoder and the CSS. With `--build-arg LIGHTWEIGHT=1`, you get an image without the embedding dependencies.
 
-The [installation guide](https://joehomeskillet.github.io/ploudrli/getting-started/installation/) covers local model configuration, networking, startup and the first administrator account. Keep the environment file outside the build directory. PostgreSQL is the primary database in the clinic architecture. Further speech recognition options are documented in [`config/env.transcription.example`](config/env.transcription.example). Test the installation with a short synthetic recording.
+The [installation guide](https://joehomeskillet.github.io/ploudrli/getting-started/installation/) covers the PostgreSQL database, local model configuration, networking, startup and the first administrator account. Keep the environment file outside the build directory. An existing Speakr installation, including one on SQLite, is moved over as described in the [upgrade and migration guide](https://joehomeskillet.github.io/ploudrli/admin-guide/migration-guide/). Further speech recognition options are documented in [`config/env.transcription.example`](config/env.transcription.example). Test the installation with a short synthetic recording.
 
 ## Contributing
 

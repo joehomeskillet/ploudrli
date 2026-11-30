@@ -173,6 +173,13 @@ describe('retention labels', () => {
 });
 
 describe('archive action boundaries', () => {
+    it('offers the guarded restore action per row as «Wiederherstellen» (owner Q-26)', () => {
+        const action = ArchiveView.components.ArchiveResumeAction.template;
+        expect(action).toMatch(/data-testid="archive-reopen"[^>]*>Wiederherstellen<\/button>/);
+        expect(action).toContain('aria-label="Diktat wiederherstellen"');
+        expect(action).not.toMatch(/>Bearbeiten</);
+    });
+
     it('has no delete or restore control and guards reopening per row', () => {
         expect(ArchiveView.template).not.toMatch(/Lösch|Loesch|delete|restore|zurücknehmen|wieder aktiv/i);
         expect(ArchiveView.template).toContain('<archive-resume-action v-if="canResume(row)"');
