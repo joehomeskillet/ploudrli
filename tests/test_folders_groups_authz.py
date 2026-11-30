@@ -339,15 +339,13 @@ def test_bulk_folder_move_only_affects_own_recordings():
                 "folder_id": attacker_folder.id,
             },
         )
-        assert resp.status_code == 200
-        body = resp.get_json()
-        # Only the attacker's own recording should have been updated.
-        assert body["updated_count"] == 1, (
-            f"Expected 1 updated, got {body['updated_count']} — victim record "
-            "may have been moved (IDOR)"
-        )
+        # Clinic answer: the guard refuses the whole bulk call when it names a
+        # recording the caller may not edit, answered like a missing one; the
+        # caller's own recording is not moved either.
+        assert resp.status_code == 404
+        assert resp.get_json()["code"] == "not_found"
         db.session.expire_all()
-        assert db.session.get(Recording, attacker_rec.id).folder_id == attacker_folder.id
+        assert db.session.get(Recording, attacker_rec.id).folder_id is None
         assert db.session.get(Recording, victim_rec.id).folder_id is None, (
             "Victim's recording was moved into the attacker's folder (IDOR)"
         )

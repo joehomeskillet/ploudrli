@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "Kontodaten gespeichert",
-      "loginRequired": "Melden Sie sich an, um diese Seite zu sehen.",
-      "pageExpired": "Die Seite war abgelaufen. Versuchen Sie es erneut."
+      "loginRequired": "Melden Sie sich an, um diese Seite zu sehen."
     },
     "password": {
       "needsLowercase": "Das Passwort muss mindestens einen Kleinbuchstaben enthalten.",

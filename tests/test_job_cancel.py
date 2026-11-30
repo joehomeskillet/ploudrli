@@ -333,16 +333,19 @@ def test_assembly_jobs_are_not_canceled(job_type):
 
 # --- who may cancel -------------------------------------------------------------
 
-def test_another_user_gets_403_and_a_missing_job_404():
+def test_another_user_and_a_missing_job_both_get_404():
+    # Clinic answer: a foreign job answers like a missing one (no id oracle).
     recording = _recording()
     job = _job(recording, status='processing')
     stranger = _user()
-    assert _cancel(stranger.id, job.id).status_code == 403
+    assert _cancel(stranger.id, job.id).status_code == 404
     assert _fresh(ProcessingJob, job.id).cancel_requested_at is None
     assert _cancel(recording.user_id, 987654321).status_code == 404
 
 
-def test_an_administrator_may_cancel_an_active_job_but_not_remove_a_finished_one():
+def test_an_administrator_has_no_shortcut_to_another_users_jobs():
+    # Clinic answer: being a site admin confers no right on another account's
+    # recording, so an admin can neither cancel nor remove its jobs.
     recording = _recording()
     running = _job(recording, status='processing')
     done = _job(_recording(db.session.get(User, recording.user_id), status='COMPLETED'),
@@ -350,9 +353,9 @@ def test_an_administrator_may_cancel_an_active_job_but_not_remove_a_finished_one
     admin = _user(admin=True)
     admin_id = admin.id
     try:
-        assert _cancel(admin_id, running.id).status_code == 202
-        assert _fresh(ProcessingJob, running.id).cancel_requested_at is not None
-        assert _cancel(admin_id, done.id).status_code == 403
+        assert _cancel(admin_id, running.id).status_code == 404
+        assert _fresh(ProcessingJob, running.id).cancel_requested_at is None
+        assert _cancel(admin_id, done.id).status_code == 404
         assert _exists(done.id) is not None
     finally:
         # SHARED-DB: other files count the administrators.

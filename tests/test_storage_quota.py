@@ -216,7 +216,9 @@ def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
         resp = c.post("/upload", headers={"Authorization": f"Bearer {plain}"},
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
                       content_type="multipart/form-data")
-    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+    # Clinic answer: the token is not a sign-in, so the upload is a JSON 401
+    # (not the stock redirect to the sign-in page) and nothing is stored.
+    assert resp.status_code == 401 and resp.get_json()["code"] == "authentication_required"
     assert Recording.query.filter_by(user_id=u.id).filter(not_dictation_anchor()).count() == 1
 
 

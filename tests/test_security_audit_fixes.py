@@ -62,10 +62,13 @@ def test_bulk_toggle_ignores_other_users_recording():
         try:
             resp = client.post("/api/recordings/bulk-toggle",
                                json={"recording_ids": [rec_id], "field": "highlight", "value": True})
-            assert resp.status_code == 200, resp.data
+            # Clinic answer: the guard refuses the call like a missing recording.
+            assert resp.status_code == 404, resp.data
             body = resp.get_json()
             # The victim's recording must NOT be reported as affected...
             assert rec_id not in body.get("affected_ids", [])
+            db.session.expire_all()
+            assert db.session.get(Recording, rec_id).is_highlighted is not True
         finally:
             db.session.delete(db.session.get(Recording, rec_id))
             db.session.delete(db.session.get(User, attacker.id))

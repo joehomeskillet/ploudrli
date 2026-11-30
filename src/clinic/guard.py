@@ -35,6 +35,9 @@ _LOCK_CONTROL_ENDPOINTS = {
     'clinic_live.resume',  # The live blueprint checks CSRF before object access.
 }
 _ADMIN_CONTENT_ENDPOINTS = {'clinic_admin_dictations.audio', 'clinic_admin_dictations.transcript'}
+# The audit log filters by recording id, often of a deleted recording. Its rows
+# carry ids, never content, so the filter is not a view of that recording.
+_AUDIT_LOG_ENDPOINTS = {'admin.admin_audit_log', 'admin.admin_audit_log_export'}
 
 
 def _refuse(status: int, code: str, **extra: Any):
@@ -310,6 +313,8 @@ def clinic_guard():
             refusal = _check_setting_write()
             if refusal is not None:
                 return refusal
+        if request.endpoint in _AUDIT_LOG_ENDPOINTS:
+            return None
         return _check_incidental_ids(rule)
     if rule.kind in (RECORDING, DISABLED):
         return _check_recordings(rule)
