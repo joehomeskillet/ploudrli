@@ -424,6 +424,12 @@ def _clinic_user_command(user_id=None, *, toggle=False):
         # No self-escalation: only an identity administrator changes that flag.
         return _clinic_identity_error('identity_admin_required',
                                       'Dieses Recht kann nur eine Identitätsadministration ändern.', 403)
+    if user_id is not None and not actor.is_identity_admin:
+        target_policy = db.session.get(identity.ClinicAccountPolicy, user_id)
+        if target_policy is not None and target_policy.is_identity_admin:
+            # A plain administrator never changes an identity administrator's account.
+            return _clinic_identity_error('identity_admin_required',
+                                          'Dieses Konto kann nur eine Identitätsadministration ändern.', 403)
     try:
         profile = _clinic_profile(data)
         if 'adopt_existing_local' in data:

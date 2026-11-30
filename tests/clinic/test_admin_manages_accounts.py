@@ -118,9 +118,23 @@ def test_plain_admin_cannot_grant_the_identity_admin_flag(accounts):
         assert not db.session.get(identity.ClinicAccountPolicy, accounts['member']).is_identity_admin
 
 
+@pytest.mark.parametrize('mutation', [{'status': 'disabled'}, {'is_admin': False}, {'email': 'qa-x@example.invalid'},
+                                      {'issue_recovery': True}])
+def test_plain_admin_cannot_change_an_identity_admin_account(accounts, mutation):
+    client = sign_in('qa_plain_admin')
+    target = accounts['identity_admin']
+    refused = command(client, 'PUT', f'/admin/users/{target}', expected_version=1, **mutation)
+    assert refused.status_code == 403 and refused.json['code'] == 'identity_admin_required'
+    with app.app_context():
+        policy = db.session.get(identity.ClinicAccountPolicy, target)
+        user = db.session.get(User, target)
+        assert (policy.status, policy.is_identity_admin, user.is_admin) == ('active', True, True)
+        assert user.email == 'qa-identity@example.invalid'
+
+
 @pytest.mark.parametrize('mutation', [{'status': 'disabled'}, {'is_admin': False}])
 def test_last_local_identity_admin_stays_protected(accounts, mutation):
-    client = sign_in('qa_plain_admin')
+    client = sign_in('qa_identity')
     target = accounts['identity_admin']
     refused = command(client, 'PUT', f'/admin/users/{target}', expected_version=1, **mutation)
     assert refused.status_code == 409 and refused.json['code'] == 'last_local_identity_admin'
