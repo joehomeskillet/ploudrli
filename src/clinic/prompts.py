@@ -1,13 +1,19 @@
 """German clinic defaults for the summary and title prompts.
 
-The upstream defaults in src/config/prompts.py stay untouched. The shipped
-default and an admin value that is still the upstream default resolve to the
-German clinic prompts below. Any other admin, user, tag or folder prompt wins.
+Clinic dictation summaries use the templates by recording type. The generic
+prompt resolution still uses the German defaults if no custom prompt wins.
 """
 
 from __future__ import annotations
 
-CLINIC_DEFAULT_SUMMARY_PROMPT = """Fasse das ärztliche Diktat aus einer Suchtklinik (Entzugs- und Suchtbehandlung) als strukturierte Klinik-Zusammenfassung auf Deutsch zusammen.
+SUMMARY_RULES = """Regeln:
+- Verwende ausschliesslich Inhalte aus dem Transkript. Erfinde nichts.
+- Lasse einen Abschnitt vollständig weg, wenn das Diktat dazu nichts sagt.
+- Füge keine zusätzlichen Diagnosen, Dosierungen oder Empfehlungen hinzu.
+- Übernimm Zahlen, Dosierungen, Daten und Namen exakt wie diktiert.
+- Markiere unsichere oder unverständliche Passagen der Spracherkennung mit «[bitte prüfen]», statt zu raten."""
+
+CLINIC_DEFAULT_SUMMARY_PROMPT = f"""Fasse das ärztliche Diktat aus einer Suchtklinik (Entzugs- und Suchtbehandlung) als strukturierte Klinik-Zusammenfassung auf Deutsch zusammen. Schreibe in medizinischem Deutsch, knapp, in Stichpunkten oder kurzen Sätzen.
 
 Gliedere in Markdown mit diesen Überschriften, in dieser Reihenfolge:
 
@@ -17,7 +23,7 @@ Gliedere in Markdown mit diesen Überschriften, in dieser Reihenfolge:
 Substanzen, Konsummuster, letzte Einnahme, frühere Entzüge und Therapien.
 
 ### Aktueller Befund / Psychischer Status
-Einschließlich Entzugssymptomen und genannter Scores (z. B. CIWA-Ar, COWS).
+Einschliesslich Entzugssymptomen und genannter Scores (z. B. CIWA-Ar, COWS).
 
 ### Diagnosen
 Wie diktiert; ICD-10-Codes nur, wenn sie genannt werden.
@@ -29,13 +35,39 @@ Wie diktiert; ICD-10-Codes nur, wenn sie genannt werden.
 ### Offene Punkte / Unklarheiten
 Unklare oder widersprüchliche Stellen im Diktat.
 
-Regeln:
-- Verwende ausschließlich Inhalte aus dem Transkript. Erfinde nichts.
-- Lasse einen Abschnitt vollständig weg, wenn das Diktat dazu nichts sagt.
-- Füge keine zusätzlichen Diagnosen, Dosierungen oder Empfehlungen hinzu.
-- Übernimm Zahlen, Dosierungen, Daten und Namen exakt wie diktiert.
-- Schreibe in medizinischem Deutsch, knapp, in Stichpunkten oder kurzen Sätzen.
-- Markiere unsichere oder unverständliche Passagen der Spracherkennung mit «[bitte prüfen]», statt zu raten."""
+{SUMMARY_RULES}"""
+
+SUMMARY_TEMPLATES: dict[str, str] = {
+    'bericht': CLINIC_DEFAULT_SUMMARY_PROMPT,
+    'sitzung': f"""Fasse die Sitzung knapp auf Deutsch zusammen. Verwende diese Markdown-Überschriften:
+
+### Teilnehmende
+### Themen
+### Besprochenes
+### Beschlüsse
+### Aufgaben (wer, was, bis wann)
+### Offene Punkte
+### Nächster Termin
+
+{SUMMARY_RULES}""",
+    'patientengespraech': f"""Fasse das Patientengespräch knapp auf Deutsch zusammen. Erwähne Diagnosen nur, wenn sie im Gespräch genannt werden. Verwende diese Markdown-Überschriften:
+
+### Anlass des Gesprächs
+### Anliegen der Patientin oder des Patienten
+### Wichtigste Inhalte
+### Vereinbarungen
+### Nächste Schritte
+### Offene Punkte
+
+{SUMMARY_RULES}""",
+    'notiz': f"""Fasse die persönlichen Notizen auf Deutsch in kurzen Stichpunkten zusammen. Verwende diese Markdown-Überschriften und keine klinischen Überschriften:
+
+### Gedanken
+### Ideen
+### Zu erledigen
+
+{SUMMARY_RULES}""",
+}
 
 CLINIC_DEFAULT_TITLE_PROMPT = """- Titel auf Deutsch
 - Höchstens 8 Wörter
