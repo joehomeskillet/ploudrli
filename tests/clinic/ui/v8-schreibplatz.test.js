@@ -56,8 +56,8 @@ describe('V8 Schreibplatz markup (prototype structure, test ids kept)', () => {
     it('uses the assignment fallback for each missing metadata prop in both locations', () => {
         expect(TEXT.openAssignment).toBe('Zuordnung offen');
         expect(TEXT.noPool).toBe('Kein Schreibdienst zugeordnet');
-        expect(body().split('{{ dictator || TEXT.openAssignment }}')).toHaveLength(3);
-        expect(body().split('{{ pool || TEXT.noPool }}')).toHaveLength(3);
+        expect(body().split('{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}')).toHaveLength(3);
+        expect(body().split('{{ pool || detailPeople?.pool || TEXT.noPool }}')).toHaveLength(3);
     });
 
     it('is labelled in German, has no hard colours and no patient data', () => {
