@@ -152,7 +152,7 @@ def test_stale_profile_version_is_recorded_not_applied(ctx):
 
 def test_clinic_profile_applies_without_clinic_mode(ctx, monkeypatch):
     # SA-24: the clinic profile is unconditional; the retired switch changes nothing.
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     monkeypatch.delenv("CLINIC_ASR_PROMPTS_ENABLED", raising=False)
     p = resolve_transcription_params(
         _recording(ctx["author"]), {"initial_prompt": "Befund", "hotwords": "x"})

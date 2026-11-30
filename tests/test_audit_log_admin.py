@@ -79,7 +79,9 @@ def test_user_lifecycle(created):
     assert issued.get_json()['purpose'] == 'activate_local'
     refused = client.delete(path)
     assert refused.status_code == 403
-    assert refused.get_json()['code'] == 'disable_instead'
+    # The guard refuses the locked hard delete before the handler's 'disable_instead'.
+    assert refused.get_json()['code'] == 'clinic_feature_disabled'
+    assert refused.get_json()['feature'] == 'clinical_user_hard_delete'
     disabled = client.put(path, json={'expected_version': 4, 'status': 'disabled'})
     assert disabled.status_code == 200
     assert disabled.get_json()['status'] == 'disabled'

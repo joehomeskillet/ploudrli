@@ -176,7 +176,7 @@ def test_schedule_is_admin_only_and_read_only(monkeypatch, legacy_mode):
     author = _user(admin=False)
     db.session.commit()
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
 

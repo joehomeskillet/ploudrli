@@ -70,8 +70,9 @@ def test_password_sign_in_and_sign_out(created):
     client = anonymous_client()
     assert _post_login(client, user.email, PASSWORD, remember=True).status_code == 302
     assert client.post('/logout', headers=csrf_header(client)).status_code == 302
-    # A second sign-out without a session records nothing.
-    assert client.post('/logout', headers=csrf_header(client)).status_code == 302
+    # A second sign-out without a session records nothing. Clinic answer: the
+    # guard refuses it as anonymous (401) instead of the stock redirect.
+    assert client.post('/logout', headers=csrf_header(client)).status_code == 401
     rows = rows_after(start)
     assert names(rows) == ['auth.login.succeeded', 'auth.logout']
     signed_in, signed_out = rows

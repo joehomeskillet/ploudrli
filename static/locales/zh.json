@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "账户信息已保存",
-      "loginRequired": "登录后即可查看此页面。",
-      "pageExpired": "页面已过期，请重试。"
+      "loginRequired": "登录后即可查看此页面。"
     },
     "password": {
       "needsLowercase": "密码必须至少包含一个小写字母。",
