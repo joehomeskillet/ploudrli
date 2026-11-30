@@ -29,6 +29,11 @@ AUTH: tuple[str, ...] = (
     'clinic_dictation_detail.get_detail',
     'clinic_dictation_detail.get_review',
     'clinic_dictation_detail.summary',
+    # Dictation document (TPL-04): pool policy plus owner-only private types in the handler.
+    'clinic_dictation_documents.read_document',
+    'clinic_dictation_documents.save_document',
+    'clinic_dictation_documents.generate_document',
+    'clinic_dictation_documents.download_docx',
     'clinic_context.get_context',
     'clinic_context.post_context',
     'clinic_case.view',

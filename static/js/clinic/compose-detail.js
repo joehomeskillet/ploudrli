@@ -29,6 +29,7 @@ import { STATUS_LABELS, formatAudioDuration, formatPriority } from './worklist-u
 import { createDetailClient, ensureHostedStyles, statusTone } from './compose-worklist.js';
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
+import { DocumentTabs } from './document-ui.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
@@ -452,7 +453,7 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes the lease and clears all data. */
 const DetailBody = {
     name: 'ClinicDetailBody',
-    components: { DetailPlayback, DictationSummary },
+    components: { DetailPlayback, DictationSummary, DocumentTabs },
     props: BODY_PROPS,
     emits: ['back', 'open-editor'],
     setup(props, ctx) {
@@ -475,6 +476,11 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
+        const documentTabs = V.ref(null);
+        // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
+        async function goBack() {
+            if (!documentTabs.value || await documentTabs.value.confirmLeave()) c.back();
+        }
         const assignmentVersion = V.ref(0);
         const leaseActionError = V.ref('');
         const leaseActionBusy = V.ref(false);
@@ -502,7 +508,11 @@ const DetailBody = {
             return c.load();
         }
         if (typeof V.watch === 'function') {
-            V.watch(c.historyVersion, () => historySummary.value?.focus(), { flush: 'post' });
+            V.watch(c.historyVersion, async () => {
+                if (documentTabs.value && !(await documentTabs.value.select('first'))) return;
+                await V.nextTick();
+                historySummary.value?.focus();
+            }, { flush: 'post' });
         }
         // Ctrl+I is a page shortcut. A click on a non-focusable control leaves focus on body, so the section keydown never sees it.
         const doc = typeof document !== 'undefined' ? document : null;
@@ -534,14 +544,14 @@ const DetailBody = {
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
-        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, assignmentVersion, metadataDone,
+        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentTabs, goBack, assignmentVersion, metadataDone,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
   <div v-if="!shellBack" class="record-backbar">
-    <button type="button" class="back-link" data-testid="back" @click="c.back()">← {{ TEXT.back }}</button>
+    <button type="button" class="back-link" data-testid="back" @click="goBack()">← {{ TEXT.back }}</button>
   </div>
 
   <p v-if="status === 'loading' && !c.data.value" role="status" aria-live="polite" class="note" data-testid="loading-state">{{ TEXT.loading }}</p>
@@ -578,6 +588,8 @@ const DetailBody = {
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>
 
+    <DocumentTabs ref="documentTabs" :client="client" :dictation-id="dictationId" first-label="Diktat" id-prefix="cdv-doc"
+                  :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null">
     <section v-if="status === 'ready'" class="record-player" :aria-label="TEXT.listen" data-testid="detail-playback">
       <DetailPlayback v-if="c.audio.value?.src" :key="c.audio.value.src" :audio="c.audio.value" :vue="c.vue"
                       :dictation-id="dictationId" @error="c.mediaFailed" />
@@ -647,6 +659,7 @@ const DetailBody = {
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>
+    </DocumentTabs>
   </template>
 </section>`,
 };
