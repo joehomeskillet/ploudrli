@@ -51,6 +51,7 @@ const LABELS = Object.freeze({
     'clinic.preferences.mode.staff_pool': 'Schreibteam',
     'clinic.preferences.mode.self_correction': 'Selbstkorrektur',
     'clinic.preferences.target': 'Empfänger auswählen',
+    'clinic.preferences.target_unknown': 'Unbekannter Empfänger',
     'clinic.preferences.choice': 'Abweichende Auswahl beim Diktat',
     'clinic.preferences.choice.default_only': 'Nur der Standardempfänger',
     'clinic.preferences.choice.staff_pools_only': 'Nur Schreibteams',
@@ -165,7 +166,7 @@ export function createPreferencesController(deps) {
         if (!Array.isArray(list)) return [];
         return list.map((x) => {
             const value = String(x && typeof x === 'object' ? x.id : x);
-            return { value, name: x?.name || value };
+            return { value, name: x?.name || label('clinic.preferences.target_unknown') };
         });
     }
 

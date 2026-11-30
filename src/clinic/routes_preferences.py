@@ -324,7 +324,7 @@ class PreferenceRoutes:
     def _default_targets(
         self, pool_id: str | None, grant: str, row: rd.ClinicRecipientDefault | None,
     ) -> dict[str, list[dict[str, str]]]:
-        """Named personal-default targets under the administrative grant, not send overrides."""
+        """Named personal-default targets under the applicable choice rule, not send overrides."""
         targets: dict[str, list[dict[str, str]]] = {"persons": [], "staff_pools": []}
         if not pool_id:
             return targets
@@ -359,16 +359,14 @@ class PreferenceRoutes:
             choice = rd.effective_choice(row, grant)
             pool_id = self._author_pool_for(actor)
             overrides = rd.selectable_overrides(actor, pool_id) if pool_id else None
-            metadata = {} if grant is None else {
-                "recipient_choice_grant": grant,
-                "default_targets": self._default_targets(pool_id, grant, row),
-            }
+            metadata = {"recipient_choice_grant": grant} if grant is not None else {}
             return jsonify(
                 version=0 if row is None else row.version,
                 mode=None if row is None else row.mode,
                 target_ids=[] if row is None else row.target_ids,
                 choice=choice,
                 overrides=overrides,
+                default_targets=self._default_targets(pool_id, grant or rd.CHOICE_OPEN, row),
                 **metadata,
             )
         body = _body()
