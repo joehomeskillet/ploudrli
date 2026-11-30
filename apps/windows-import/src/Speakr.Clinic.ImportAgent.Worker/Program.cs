@@ -41,7 +41,7 @@ public static class Program
         }
         catch (SecretStoreException ex)
         {
-            var text = "Speakr clinic import agent stopped. " + ex.Message;
+            var text = "Ploudrli import agent stopped. " + ex.Message;
             Console.Error.WriteLine(text);
             WindowsEventLog.Write(text);
             return 1;
@@ -71,6 +71,7 @@ public static class Program
     private static IHost BuildHost(string[] args, ServerAddressSettings settings)
     {
         var builder = Host.CreateApplicationBuilder(args);
+        // The service name stays: installed services, their ACLs and the update checks bind to it.
         builder.Services.AddWindowsService(options => options.ServiceName = "SpeakrClinicImportAgent");
         builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection("ImportAgent"));
         builder.Services.PostConfigure<AgentOptions>(options =>

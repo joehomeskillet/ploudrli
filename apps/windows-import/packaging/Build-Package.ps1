@@ -1,4 +1,4 @@
-# Offline distribution artifact for the clinic import-agent worker.
+# Offline distribution artifact for the Ploudrli import-agent worker.
 # Writes OutputDirectory only. No service install, no rollout, no certificate-store lookup.
 # shortcut: signature step binds the authorized identity and the payload hash; Authenticode waits for a Windows signing host (w073).
 [CmdletBinding()]
@@ -19,6 +19,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# package_id and worker_project keep their historical names: installed agents and their updates match on them.
 $PackagePolicyJson = @'
 {
   "package_id": "speakr-clinic-import-agent",
@@ -285,6 +286,7 @@ $manifest = [ordered]@{
     self_contained = $false
     restore_during_package = $false
     deterministic = $true
+    # AGPL source offer: names the Speakr base that source_pin points to.
     source_offer = [ordered]@{
         product = 'speakr'
         version = $useVersion
