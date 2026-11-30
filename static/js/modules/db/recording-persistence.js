@@ -3,6 +3,9 @@
  * Handles saving recording chunks to IndexedDB for crash recovery
  */
 
+// Kept from before the Ploudrli rename (SA-49): an unfinished recording saved
+// by an earlier release is recovered under this name, and the sign-out wipe in
+// service-worker-client.js clears it. Renaming would orphan the draft.
 const DB_NAME = 'SpeakrRecordings';
 const DB_VERSION = 1;
 const STORE_NAME = 'activeRecording';
