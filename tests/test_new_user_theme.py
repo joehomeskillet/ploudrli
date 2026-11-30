@@ -327,7 +327,7 @@ def test_an_admin_created_user_follows_the_system_setting(cleanup):
 def _admin_env(work, **extra):
     env_vars = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
     env_vars.update({
-        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db",
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db", "PLOUDRLI_TEST_SQLITE": "1",
         "UPLOAD_FOLDER": f"{work}/uploads",
         "SECRET_KEY": "admin-test",
         "TEXT_MODEL_API_KEY": "test-key",

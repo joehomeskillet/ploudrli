@@ -9,7 +9,7 @@ and always submits. A saved task is used only for the same service and the
 same audio bytes.
 
 The WhisperX ASR service's asynchronous jobs (asr_endpoint) are saved the
-same way, so a restart of Speakr resumes polling the remote job instead of
+same way, so a restart of Ploudrli resumes polling the remote job instead of
 running the audio through the GPU again. A remote job saved on a processing
 job is cancelled when that job or its recording is deleted
 (cancel_remote_tasks), and removed when the processing job ends for good
@@ -102,6 +102,8 @@ def provider_task_context(recording_id, provider, audio_path):
         return result.rowcount > 0
 
     from src.services.job_queue import job_progress_writer
+    # Durable request identity sent to the service (Idempotency-Key): a retry
+    # after an update must repeat the key of the saved task, so it stays.
     key = f"speakr-{recording_id}-{job_id}-{audio_sha256[:16]}"
     # A service that reports progress reports a share of the work (0..1).
     return ProviderTaskContext(saved, save, key, job_progress_writer(job_id, 'fraction'))

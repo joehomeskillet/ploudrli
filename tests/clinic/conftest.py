@@ -26,9 +26,9 @@ from src.clinic.append_only_guards import (
     trigger_names,
 )
 from src.models import (
-    APIToken, AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
+    AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
 )
-from tests.clinic.clinic_support import SECRET_MARKER, hash_legacy_token
+from tests.clinic.clinic_support import SECRET_MARKER
 
 # Claim takes a queued row and the orphan sweep requeues a processing row.
 # Each pytest process has its own database (root conftest), so a file lock
@@ -136,17 +136,17 @@ def world(_queue_table_quiet):
                           summary=f'{SECRET_MARKER}B-summary')
         db.session.add_all([rec_a, rec_b])
         db.session.commit()
+        # Any bearer string: the app accepts no API token, so no token row exists.
         plain = f'tok-{secrets.token_urlsafe(16)}'
-        token = APIToken(user_id=users['a'].id, token_hash=hash_legacy_token(plain), name='clinic-test')
         job_a = ProcessingJob(user_id=users['a'].id, recording_id=rec_a.id, job_type='transcribe', status='queued')
         job_b = ProcessingJob(user_id=users['b'].id, recording_id=rec_b.id, job_type='transcribe', status='queued')
         # a failed new upload: DELETE on it removes its recording as well
         job_a_new = ProcessingJob(user_id=users['a'].id, recording_id=rec_a.id, job_type='summarize',
                                   status='failed', is_new_upload=True)
-        db.session.add_all([token, job_a, job_b, job_a_new])
+        db.session.add_all([job_a, job_b, job_a_new])
         db.session.commit()
         w.update(job_a=job_a.id, job_b=job_b.id, job_a_new=job_a_new.id)
-        w.update(rec_a=rec_a.id, rec_b=rec_b.id, token=plain, token_id=token.id)
+        w.update(rec_a=rec_a.id, rec_b=rec_b.id, token=plain)
     yield w
     with app.app_context():
         db.session.rollback()
@@ -154,7 +154,6 @@ def world(_queue_table_quiet):
             _purge_clinic_rows()  # foreign keys are enforced: clinic rows first
         ProcessingJob.query.filter(ProcessingJob.recording_id.in_([w['rec_a'], w['rec_b']])).delete(
             synchronize_session=False)
-        APIToken.query.filter_by(user_id=w['user_a']).delete()
         for key in ('rec_a', 'rec_b'):
             obj = db.session.get(Recording, w[key])
             if obj is not None:

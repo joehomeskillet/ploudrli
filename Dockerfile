@@ -137,6 +137,13 @@ RUN tailwindcss -c tailwind.config.js -i static/css/tailwind.input.css -o static
 ###############################################################################
 FROM python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
 
+# Ploudrli is built locally and never published to a registry. Derived from
+# Speakr (AGPL-3.0); the source stays available to users of the web app.
+LABEL org.opencontainers.image.title="Ploudrli" \
+      org.opencontainers.image.description="Clinic dictation web app for Klinik Südhang, derived from Speakr" \
+      org.opencontainers.image.licenses="AGPL-3.0" \
+      org.opencontainers.image.source="https://github.com/joehomeskillet/ploudrli"
+
 WORKDIR /app
 
 # Copy static ffmpeg binaries (~150MB vs ~450MB from apt)
@@ -170,7 +177,8 @@ RUN mkdir -p /data/uploads /data/instance && chmod 755 /data/uploads /data/insta
 
 # Set environment variables
 ENV FLASK_APP=src/app.py
-ENV SQLALCHEMY_DATABASE_URI=sqlite:////data/instance/transcriptions.db
+# No database default: the deployment sets SQLALCHEMY_DATABASE_URI to its
+# PostgreSQL database, and startup refuses any other backend.
 ENV UPLOAD_FOLDER=/data/uploads
 ENV PYTHONPATH=/app
 ENV HF_HOME=/data/instance/huggingface
@@ -187,6 +195,6 @@ ENTRYPOINT ["docker-entrypoint.sh"]
 # requests) hold a request slot for their duration; with sync workers 3 such
 # streams made the whole app unresponsive (#374). gthread gives 3x8 = 24
 # concurrent requests; the app is thread-tolerant (background job threads,
-# SQLite WAL) and streams are I/O-bound. The control socket of gunicorn 25.1+
+# pooled PostgreSQL connections) and streams are I/O-bound. The control socket of gunicorn 25.1+
 # (runtime worker management through gunicornc) is not used, so it is off.
 CMD ["gunicorn", "--workers", "3", "--worker-class", "gthread", "--threads", "8", "--bind", "0.0.0.0:8899", "--timeout", "600", "--no-control-socket", "src.app:app"]

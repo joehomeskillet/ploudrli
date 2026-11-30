@@ -270,6 +270,32 @@ def test_shell_limits_aufnahmen_and_explains_offline_denial(live_server, width, 
             browser.close()
 
 
+def test_rendered_pages_show_ploudrli(live_server):
+    """SA-34: the sign-in footer, the app title and the account tab footer say Ploudrli."""
+    from playwright.sync_api import expect, sync_playwright
+
+    base, _ = live_server
+    with sync_playwright() as playwright:
+        browser = _launch(playwright)
+        try:
+            anonymous = browser.new_page()
+            anonymous.goto(base + "/login")
+            expect(anonymous.locator("footer.footerline")).to_contain_text("Ploudrli ©")
+            assert "Speakr" not in anonymous.locator("footer.footerline").inner_text()
+            page = _login(browser, base, 1280, 720)
+            assert page.title() == "Ploudrli"
+            page.goto(base + "/account")
+            page.wait_for_function(
+                "getComputedStyle(document.documentElement).getPropertyValue('--footer-version-text')"
+                ".includes('Ploudrli')", timeout=20000)
+            footer = page.evaluate(
+                "getComputedStyle(document.documentElement).getPropertyValue('--footer-version-text')")
+            assert "Speakr" not in footer, footer
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
 def _check_oversized_suffix(tmp):
     owner, _stranger, active, _archived = _scene(tmp)
     url = f"{PREFIX}/dictations/{active}/audio/derived"

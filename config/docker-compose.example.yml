@@ -1,9 +1,32 @@
 services:
-  app:
-    # Use 'lite' tag for a smaller image (~700MB vs ~4.4GB) without PyTorch
-    image: learnedmachine/speakr:latest
-    container_name: speakr
+  # Ploudrli runs on PostgreSQL only. The user and database name "speakr" are
+  # kept from the Speakr base so existing data volumes keep working.
+  db:
+    image: postgres:16.15-alpine
     restart: unless-stopped
+    environment:
+      POSTGRES_DB: speakr
+      POSTGRES_USER: speakr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U speakr -d speakr"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    # Ploudrli has no published image: build it locally from this source tree.
+    # Build with --build-arg LIGHTWEIGHT=1 for a smaller image without PyTorch.
+    build:
+      context: .
+    image: ploudrli:local
+    container_name: ploudrli
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8899:8899"
 
@@ -30,12 +53,16 @@ services:
     #    - TRANSCRIPTION_API_KEY (for OpenAI) or ASR_BASE_URL (for self-hosted)
     #    - TEXT_MODEL_API_KEY for summaries, titles, and chat (not needed for a local server without a key)
     #
-    # 4. Start Speakr:
-    #    docker compose up -d
+    # 4. Set POSTGRES_PASSWORD in the .env file.
+    #
+    # 5. Start Ploudrli:
+    #    docker compose up -d --build
     env_file:
       - .env
-    
+
     environment:
+      # PostgreSQL service above; this wins over a database URI in .env
+      - SQLALCHEMY_DATABASE_URI=postgresql://speakr:${POSTGRES_PASSWORD}@db:5432/speakr
       # Set log level for troubleshooting
       # Use ERROR for production (minimal logs)
       # Use INFO for debugging issues (recommended when troubleshooting)

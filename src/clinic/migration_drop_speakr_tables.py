@@ -15,11 +15,14 @@ Dropped:
   dispatcher was retired earlier; the models and their column and index
   migrations are gone. Only ``webhook_delivery`` references ``webhook``, so
   ``webhook_delivery`` is dropped first.
+- ``api_token``: Speakr personal API tokens (DB-03). The app accepts no API
+  token; the model and its column migrations are gone. No kept table
+  references it. Audit rows keep ``actor_kind='api_token'`` and
+  ``actor_token_id`` as plain values (no foreign key), so history stays
+  readable.
 
 Still used, therefore kept (evidence in the SA-DB work-package report):
-``api_token`` (model in ``src/models/``, column migrations in
-``src/init_db.py``, and tests that assert no token is accepted; dropping it
-needs a test-migration package), ``export_template``
+``export_template``
 (``src/api/export_templates.py``, foreign keys from ``tag`` and ``folder``),
 ``recording_external_ref`` (``src/api/api_v1.py``, ``src/services/external_refs.py``)
 and ``clinic_delivery`` (read-only history in ``src/clinic/routes_history.py``).
@@ -37,7 +40,7 @@ from __future__ import annotations
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-TABLES = ("push_subscriptions", "inquire_session", "webhook_delivery", "webhook")
+TABLES = ("push_subscriptions", "inquire_session", "webhook_delivery", "webhook", "api_token")
 
 
 def _blocking_references(inspector, present: list[str]) -> list[str]:
