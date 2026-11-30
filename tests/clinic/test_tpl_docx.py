@@ -160,6 +160,20 @@ def test_bad_letterhead_raises_template_mark_error(source, mark, code):
     assert caught.value.code == code
 
 
+@pytest.mark.parametrize('part', ['word/document.xml', 'word/styles.xml'])
+def test_doctype_in_a_letterhead_part_is_refused(part):
+    parts = _parts(_letterhead('Briefanfang', MARK))
+    body = parts[part].split(b'?>', 1)
+    parts[part] = body[0] + b'?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/hostname">]>' + body[1]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as out:
+        for name, payload in parts.items():
+            out.writestr(name, payload)
+    with pytest.raises(TemplateMarkError) as caught:
+        _render(_template(buffer.getvalue()))
+    assert caught.value.code == 'invalid'
+
+
 def test_without_letterhead_is_a_valid_docx_with_word_styles():
     out = _render(None)
     document = Document(io.BytesIO(out))

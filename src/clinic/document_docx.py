@@ -41,6 +41,21 @@ OPTIONAL_MARKS = ('DICTATION_TITLE', 'DATE', 'PROVIDER_NAME', 'PATIENT_NAME')
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _ZONE = ZoneInfo('Europe/Zurich')
 _FALLBACK_HEADING_SIZE = '24'  # half-points: 12 pt
+# Letterheads are uploaded files: no entities, no DTD, no network, no huge trees.
+_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, dtd_validation=False, huge_tree=False)
+
+
+def _parse_part(data: bytes) -> etree._Element:
+    """Parse one OOXML part; a DOCTYPE or broken XML is ``TemplateMarkError('invalid')``."""
+    if b'<!DOCTYPE' in data.upper():
+        raise TemplateMarkError('invalid')
+    try:
+        root = etree.fromstring(data, _PARSER)
+    except etree.XMLSyntaxError as exc:
+        raise TemplateMarkError('invalid') from exc
+    if root.getroottree().docinfo.internalDTD is not None:
+        raise TemplateMarkError('invalid')
+    return root
 
 
 def render_document_docx(
@@ -142,10 +157,7 @@ def _with_letterhead(template: bytes, mark: str | None, blocks: list[Block], val
         trees: dict[str, etree._Element] = {}
         hits: list[tuple[str, etree._Element]] = []
         for name in _xml_parts(names):
-            try:
-                trees[name] = etree.fromstring(source.read(name))
-            except etree.XMLSyntaxError as exc:
-                raise TemplateMarkError('invalid') from exc
+            trees[name] = _parse_part(source.read(name))
             hits.extend((name, paragraph) for paragraph in _mark_paragraphs(trees[name], mark))
         if len(hits) != 1:
             raise TemplateMarkError('missing' if not hits else 'ambiguous')
@@ -179,10 +191,7 @@ def _with_letterhead(template: bytes, mark: str | None, blocks: list[Block], val
 def _style_ids(source: zipfile.ZipFile, names: list[str]) -> set[str]:
     if 'word/styles.xml' not in names:
         return set()
-    try:
-        root = etree.fromstring(source.read('word/styles.xml'))
-    except etree.XMLSyntaxError:
-        return set()
+    root = _parse_part(source.read('word/styles.xml'))
     return {node.get(qn('w:styleId')) for node in root.iter(qn('w:style')) if node.get(qn('w:styleId'))}
 
 
