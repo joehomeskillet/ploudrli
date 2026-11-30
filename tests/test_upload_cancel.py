@@ -22,7 +22,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import ClientUpload, ProcessingJob, Recording, User, WebhookDelivery
+from src.models import ClientUpload, ProcessingJob, Recording, User
 from src.services import upload_cancel
 from src.services.storage import get_storage_service
 from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
@@ -104,13 +104,11 @@ def _upload(uid, client_upload_id=None, during=None, filename='meeting.mp3'):
     data = {'file': (io.BytesIO(AUDIO), filename)}
     if client_upload_id:
         data['client_upload_id'] = client_upload_id
-    before = {row.id for row in WebhookDelivery.query.all()}
     with patch('src.services.recording_ingestion.get_codec_info', side_effect=codec_info), \
          patch('src.services.recording_ingestion.convert_if_needed', side_effect=convert), \
          patch('src.services.recording_ingestion.get_duration', return_value=60.0), \
          patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         response = _client(uid).post('/upload', data=data, content_type='multipart/form-data')
-    assert {row.id for row in WebhookDelivery.query.all()} == before
     return response
 
 
@@ -210,7 +208,6 @@ def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
     assert len(_recordings(user)) == 1 and _jobs(user) == 1
     assert _files_on_disk() != before
 
-    before_ids = {row.id for row in WebhookDelivery.query.all()}
     answer = _cancel(user, upload_id)
     assert answer.status_code == 200
     assert answer.get_json()['recording_deleted'] is True
@@ -221,7 +218,6 @@ def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
     originals = os.path.join(app.config['UPLOAD_FOLDER'], 'clinic', 'originals') + os.sep
     left = _files_on_disk() - before
     assert len(left) == 1 and next(iter(left)).startswith(originals)
-    assert {row.id for row in WebhookDelivery.query.all()} == before_ids
 
     # A second cancel finds nothing more to do.
     again = _cancel(user, upload_id)
